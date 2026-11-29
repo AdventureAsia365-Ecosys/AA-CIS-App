@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: catalog.http.v1 (AA-CIS-App → AA-Partner CRM, published tour content and AA-authored content)
-  version: "1.5"
+  version: "1.6"
   description: >-
     Read-only HTTP view of CIS published content for the partner CRM (root ADR 0010 decision 4), because the CRM
     holds no grant on the catalog schema (root ADR 0008a decision 1). Two parts: (1) published tours with days,
@@ -58,10 +58,17 @@ info:
     answer (the setting's own cache window). The CRM hides every currency outside `enabled` (pickers, VND columns and
     inputs) and refuses a write in one with 422; when CIS cannot be read it keeps its last answer, else USD only. No
     tour body changes, so no content_hash moves.
+    v1.6 (AA-1054, additive; root ADR 0006a A15): `getPilotFence` serves the pilot fence switch in force (the CIS
+    setting cis.platform.pilot_e2e_fence, Platform › Settings): `state` is `on`, `off` or `unknown` (CIS itself cannot
+    confirm the value: no settings snapshot yet, or the stored value was refused); `cache_s` is how long the consumer
+    may keep the answer (the setting's own cache window). While the state is `on` the CRM refuses every Dev-only E2E
+    staff identity (an address of the E2E mailbox domain) with 403 `e2e_pilot_fence`; while it is `unknown`, or while
+    the CRM cannot read this route, with 403 `e2e_pilot_fence_unknown` (fail closed). Only those identities depend on
+    it: real staff never read it. No tour body changes, so no content_hash moves.
   x-aa-contract: catalog.http.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner]
-  x-aa-issues: [AA-928, AA-976, AA-977, AA-1040, AA-1152, AA-1191]
+  x-aa-issues: [AA-928, AA-976, AA-977, AA-1040, AA-1152, AA-1191, AA-1054]
 servers:
   - url: /catalog/v1
 security:
@@ -179,6 +186,25 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Currencies"}
+        "304":
+          description: Not modified
+        "401": {$ref: "#/components/responses/Problem"}
+        "403": {$ref: "#/components/responses/Problem"}
+        "503": {$ref: "#/components/responses/Problem"}
+  /pilot-fence:
+    parameters:
+      - $ref: "#/components/parameters/IfNoneMatch"
+    get:
+      operationId: getPilotFence
+      responses:
+        "200":
+          description: The pilot fence switch in force
+          headers:
+            ETag: {$ref: "#/components/headers/ETag"}
+            Cache-Control: {$ref: "#/components/headers/CacheControl"}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PilotFence"}
         "304":
           description: Not modified
         "401": {$ref: "#/components/responses/Problem"}
@@ -470,6 +496,16 @@ components:
           items: {type: string, pattern: "^[A-Z]{3}$"}
           description: USD first (always enabled), then the other enabled currencies in the setting's order.
         base: {type: string, enum: [USD]}
+        cache_s: {type: integer, minimum: 1}
+    PilotFence:
+      type: object
+      additionalProperties: false
+      required: [state, cache_s]
+      properties:
+        state:
+          type: string
+          enum: ["on", "off", "unknown"]
+          description: unknown = CIS cannot confirm the switch; a consumer treats it as on.
         cache_s: {type: integer, minimum: 1}
     AaContentKind:
       type: string

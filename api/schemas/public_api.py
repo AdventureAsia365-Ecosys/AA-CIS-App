@@ -227,6 +227,13 @@ class CatalogCurrencies(_CatalogModel):
     cache_s: int
 
 
+class CatalogPilotFence(_CatalogModel):
+    """GET /catalog/v1/pilot-fence — the pilot fence switch in force (AA-1054, contract 1.6): on, off or unknown (CIS
+    cannot confirm it; the CRM treats unknown as on) and how long the CRM may keep the answer."""
+    state: Literal["on", "off", "unknown"]
+    cache_s: int
+
+
 class CatalogAaContentSummary(_CatalogModel):
     """One item in a ``listAaContent`` page: the latest published version of an item that is not retired (AA-977)."""
     content_id: str

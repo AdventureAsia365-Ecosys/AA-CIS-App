@@ -2269,6 +2269,31 @@
         "title": "CatalogPhoto",
         "type": "object"
       },
+      "CatalogPilotFence": {
+        "additionalProperties": false,
+        "description": "GET /catalog/v1/pilot-fence — the pilot fence switch in force (AA-1054, contract 1.6): on, off or unknown (CIS\ncannot confirm it; the CRM treats unknown as on) and how long the CRM may keep the answer.",
+        "properties": {
+          "cache_s": {
+            "title": "Cache S",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "cache_s"
+        ],
+        "title": "CatalogPilotFence",
+        "type": "object"
+      },
       "CatalogPlace": {
         "additionalProperties": false,
         "properties": {
@@ -66288,6 +66313,28 @@
           }
         },
         "summary": "Get Destination",
+        "tags": [
+          "catalog-http"
+        ]
+      }
+    },
+    "/catalog/v1/pilot-fence": {
+      "get": {
+        "description": "The pilot fence switch in force (Platform › Settings, ``cis.platform.pilot_e2e_fence``, root ADR 0006a A15) as\nthis process reads it: ``on``, ``off`` or ``unknown`` (no settings snapshot yet or the stored value refused; the\nCRM treats it as on). ``cache_s`` is the setting's own cache window: the CRM keeps the answer that long. The CRM\nreads it only for a Dev-only E2E staff identity, so no real staff request waits on this route.",
+        "operationId": "get_pilot_fence_catalog_v1_pilot_fence_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogPilotFence"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pilot Fence",
         "tags": [
           "catalog-http"
         ]

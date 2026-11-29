@@ -11,6 +11,7 @@ schema (ADR 0008a decision 1), so it reads published content here.
                                                          that is not retired (kind, locale, cursor, limit)
   GET /catalog/v1/aa-content/{content_id}/versions/{v}   one published version (also after a newer publish or retire)
   GET /catalog/v1/currencies                             AA-1191 (contract 1.5): the enabled currencies in force
+  GET /catalog/v1/pilot-fence                            AA-1054 (contract 1.6): the pilot fence switch in force
 
 ``updated_since`` filters ``catalog.v_tour.updated_at`` only (the published Master row). Place, time-zone, photo and
 component changes move ``content_hash`` without moving it, so the contract tells an incremental CRM sync to also run
@@ -54,9 +55,10 @@ import structlog
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 
-from api.core import m2m_auth
+from api.core import m2m_auth, pilot_fence
 from api.schemas.public_api import (  # AA-899: doc only
-    CatalogAaContent, CatalogAaContentPage, CatalogCurrencies, CatalogDestination, CatalogTour, CatalogTourPage,
+    CatalogAaContent, CatalogAaContentPage, CatalogCurrencies, CatalogDestination, CatalogPilotFence, CatalogTour,
+    CatalogTourPage,
 )
 from services.aa_content import reader as aa_reader
 from services.aa_content import validate as aa_validate
@@ -251,6 +253,23 @@ async def get_currencies(request: Request,
     body = {"enabled": list(allowed), "base": enabled_currency.BASE,
             "cache_s": enabled_currency.cache_seconds()}
     logger.info("catalog_http_served", op="getCurrencies", client_id=caller.client_id, enabled=len(allowed))
+    return _cached(request, body, _body_hash(body))
+
+
+# ── Pilot fence (AA-1054, contract 1.6) ───────────────────────────────────────
+
+@router.get("/pilot-fence", responses={200: {"model": CatalogPilotFence}})
+async def get_pilot_fence(request: Request,
+                          caller: m2m_auth.M2MCaller = Depends(require_catalog_reader)) -> Response:
+    """The pilot fence switch in force (Platform › Settings, ``cis.platform.pilot_e2e_fence``, root ADR 0006a A15) as
+    this process reads it: ``on``, ``off`` or ``unknown`` (no settings snapshot yet or the stored value refused; the
+    CRM treats it as on). ``cache_s`` is the setting's own cache window: the CRM keeps the answer that long. The CRM
+    reads it only for a Dev-only E2E staff identity, so no real staff request waits on this route."""
+    from shared import settings
+
+    await settings.ensure_loaded()
+    body = {"state": pilot_fence.state(), "cache_s": pilot_fence.cache_seconds()}
+    logger.info("catalog_http_served", op="getPilotFence", client_id=caller.client_id, state=body["state"])
     return _cached(request, body, _body_hash(body))
 
 

@@ -47,6 +47,14 @@ test("value and bounds text", () => {
   assert.equal(boundsText(INT), "1 – 1000 posts/day");
   assert.equal(boundsText(MODE), "one of soft, hard");
   assert.equal(boundsText({ ...INT, min_value: null, max_value: null }), "");
+  // S298: a list key with allowed values (cis.billing.enabled_currencies) showed "Allowed —"
+  const LIST = { ...INT, value_type: "list", unit: null, min_value: null, max_value: null,
+    allowed_values: ["USD", "VND"] };
+  assert.equal(boundsText(LIST), "any of USD, VND");
+  assert.equal(boundsText({ ...LIST, allowed_values: [] }), "");
+  assert.equal(boundsText({ ...LIST, allowed_values: null }), "");
+  assert.equal(boundsText({ ...LIST, allowed_values: [1, 2], min_value: 1, unit: "days" }), "any of 1, 2 · 1 – … days");
+  assert.equal(boundsText({ ...LIST, allowed_values: null, min_value: 0, max_value: 5 }), "0 – 5");
 });
 
 test("parseDraft follows the definition (the reader's rules)", () => {
@@ -316,7 +324,8 @@ const row = (over = {}) => ({ id: "v", key: INT.key, tenant_id: null, value: 30,
   self_approved: false, decided_by: "admin:a", decided_at: "2026-11-13T10:00:00Z", decision_note: null, ...over });
 
 test("the page's words: on / off, 'one of', units, a share with its percentage, a table with its unit", () => {
-  const vi = { on: "bật", off: "tắt", oneOf: (l) => `một trong ${l}`, unit: (u) => (u === "posts/day" ? "bài/ngày" : u) };
+  const vi = { on: "bật", off: "tắt", oneOf: (l) => `một trong ${l}`, anyOf: (l) => `các giá trị trong ${l}`,
+    unit: (u) => (u === "posts/day" ? "bài/ngày" : u) };
   assert.equal(formatValue(true, FLAG, vi), "bật");
   assert.equal(formatValue(20, INT, vi), "20 bài/ngày");
   assert.equal(boundsText(MODE, vi), "một trong soft, hard");

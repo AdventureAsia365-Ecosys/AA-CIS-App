@@ -16,7 +16,10 @@ and from then on:
   staff directory's create / re-enable / sync of an E2E row, ``docs.owner_read``, the E2E Booking grant rule, the Learn
   test hook) is closed too;
 - the AA-Booking API reads the same value through ``catalog.v_pilot_fence_v1`` (CIS 496, a read-only contract view:
-  no write grant across apps) and refuses the same identities (AA-Booking ``app/auth/pilot_fence.py``).
+  no write grant across apps) and refuses the same identities (AA-Booking ``app/auth/pilot_fence.py``);
+- the AA-Partner CRM API reads :func:`state` over ``catalog.http.v1`` 1.6 (``GET /catalog/v1/pilot-fence``, S298: the
+  CRM holds no grant on any CIS schema) and refuses its Dev-only E2E staff identities the same way (AA-Partner
+  ``app/auth/pilot_fence.py``).
 
 Who counts as an E2E identity (:func:`is_e2e_identity`): an address whose domain, after trimming and lower-casing, is
 the E2E mailbox domain, on the directory row OR on the token, whatever the local part (a new or a look-alike E2E
@@ -109,6 +112,16 @@ def state() -> str:
             _log_once("pilot_fence_switch_unconfirmed", reason="no_snapshot")
             return UNKNOWN
     return OFF if res.value is False else ON
+
+
+def cache_seconds() -> int:
+    """How long a reader outside CIS (the partner CRM) may keep :func:`state`: the key's own cache window."""
+    from shared import settings
+
+    try:
+        return int(settings.definition(PILOT_E2E_FENCE).cache_s)
+    except KeyError:
+        return int(settings.Definition.__dataclass_fields__["cache_s"].default)
 
 
 def on() -> bool:
