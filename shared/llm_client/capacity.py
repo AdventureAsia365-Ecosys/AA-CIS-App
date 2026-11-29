@@ -109,6 +109,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "recompute": None, "report_email": None,
     "report_generate": None, "retention_cost_explorer_snapshot": None, "retention_decision_log": None,
     "retention_job": None, "retention_llm_call_log": None, "retention_tenant_api_usage": None,
+    "retention_llm_cassette": None,  # AA-1186: the cassette's 30-day delete (database only, no LLM call)
     "s1_seo_prefetch": None,
     "source_fanout": None,       # AA-1052 W6: the source-change fan-out marks (database reads and upserts only)
     "staff_directory_reconcile": None, "staff_invite_email": None, "supply_media_purge": None,

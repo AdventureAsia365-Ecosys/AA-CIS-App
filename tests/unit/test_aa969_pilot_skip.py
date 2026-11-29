@@ -22,5 +22,12 @@ def test_platform_tables_have_no_pilot_guard():
         assert all("is_pilot" not in p.where for p in policy.SPECS[kind].parts), kind
 
 
+def test_the_cassette_ttl_covers_the_pilot_too():
+    # AA-1186: the cassette holds tenant_id (attribution and the erasure key), but a row is a replay cache, not tenant
+    # state; its 30-day window is a privacy promise the pilot does not suspend (decision in the AA-1186 notes)
+    spec = policy.SPECS["retention_llm_cassette"]
+    assert spec.table == "shared.llm_cassette" and all("is_pilot" not in p.where for p in spec.parts)
+
+
 def test_the_e2e_identity_never_treats_the_pilot_as_synthetic():
     assert "is_pilot IS NOT TRUE" in e2e_staff.SYNTHETIC_TENANT_SQL

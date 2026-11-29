@@ -151,7 +151,8 @@
   `cassette.bind_owner(content_piece_id, tour_id, eval_item)`. Its ledger row is found through `route_trace` +
   `attempt_no` (`get_by_call_log_id`; no FK, the ledger insert is unchanged); `get_by_request_sha` is the replay
   read. Switch `LLM_CASSETTE=record|off` (default record; unit and integration tests default off). Retention 30 days
-  proposed (root data standards DM-7.1), no TTL job yet; the tenant erasure deletes a tenant's rows.
+  (root data standards DM-7.1): the retention kind `retention_llm_cassette` (AA-1186) deletes older rows, no archive,
+  window = setting `cis.retention.llm_cassette_days` (CIS 500); the tenant erasure deletes a tenant's rows.
   S272 (no migration): an attempt that ends **billed but unusable** gets its row too (`cassette.record_unusable_attempt`
   from `_attempt`'s except path): the reply the `BilledUnusableReply` carries (`reply_facts`, set by the Converse,
   Anthropic API and OpenAI-format adapters; empty when none), marked `stop_reason = 'billed_unusable[:<provider stop
