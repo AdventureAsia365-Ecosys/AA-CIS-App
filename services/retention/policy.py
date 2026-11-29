@@ -10,7 +10,8 @@ Changing a window is a DM-7.5 decision (Nghiệp approves) and makes the next sc
 again (the job compares windows with the last live run).
 
 S279 thresholds L1: the windows of llm_call_log, tenant_api_usage and shared.job are settings (Platform › Settings,
-cis.retention.*; WINDOW_SETTINGS). SPECS holds their compiled defaults (the migration seed); `current()` /
+cis.retention.*; WINDOW_SETTINGS), and so is the AI reply cassette's (AA-1186,
+cis.retention.llm_cassette_days). SPECS holds their compiled defaults (the migration seed); `current()` /
 `current_specs()` apply the values in force, and the job and the status page read those.
 """
 from __future__ import annotations
@@ -66,6 +67,7 @@ WINDOW_SETTINGS: dict[tuple[str, str], str] = {
     ("retention_tenant_api_usage", "raw"): "cis.retention.tenant_api_usage_days",
     ("retention_job", "succeeded"): "cis.retention.job_succeeded_days",
     ("retention_job", "failed"): "cis.retention.job_failed_days",
+    ("retention_llm_cassette", "raw"): "cis.retention.llm_cassette_days",
 }
 
 
@@ -112,6 +114,15 @@ SPECS: dict[str, TableSpec] = {s.kind: s for s in (
             "EXISTS (SELECT 1 FROM shared.cost_explorer_snapshot n "
             "WHERE n.account_id = t.account_id AND n.service = t.service "
             "AND n.period_start = t.period_start AND n.fetched_at > t.fetched_at)")),),
+    ),
+    TableSpec(
+        # AA-1186 (S295 audit): the raw model replies of the AI gateway (CIS 385) for 30 days (DM-7.1), then gone: no
+        # archive, no rollup (a replay older than the window re-runs the call). No pilot guard on purpose: a cassette
+        # row is a replay cache, not tenant state (services/tenant_backup/catalogue.py), and the window is a privacy
+        # promise that the pilot does not suspend.
+        kind="retention_llm_cassette", table="shared.llm_cassette", archive_name="llm_cassette",
+        ts_col="created_at", id_type="uuid",
+        parts=(Part("raw", _seed("retention_llm_cassette", "raw"), archive=False),),
     ),
 )}
 

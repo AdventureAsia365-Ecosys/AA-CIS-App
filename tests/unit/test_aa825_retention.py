@@ -33,6 +33,8 @@ def test_windows_and_archive_flags_match_the_approved_table():
     assert _windows("retention_job") == {"succeeded": (30, False), "failed": (90, True)}
     assert _windows("retention_decision_log") == {"unlabelled": (180, True)}
     assert _windows("retention_cost_explorer_snapshot") == {"superseded": (1, False)}
+    assert _windows("retention_llm_cassette") == {"raw": (30, False)}   # AA-1186: 30 days, no archive
+    assert SPECS["retention_llm_cassette"].rollup is None
     assert SPECS["retention_llm_call_log"].rollup == "llm_call_daily"
     assert SPECS["retention_tenant_api_usage"].rollup == "tenant_api_usage_monthly"
 
@@ -153,6 +155,59 @@ def test_batches_use_the_ts_id_keyset_lock_rows_and_respect_fk_refs():
     assert "to_jsonb" not in runner.batch_sql(spec, spec.parts[0], refs, after=False)
     assert runner.delete_sql(SPECS["retention_decision_log"]) == \
         "DELETE FROM shared.decision_log WHERE id = ANY($1::bigint[])"
+
+
+def test_a_part_without_an_archive_deletes_on_the_keyset_without_a_row_lock():
+    # AA-1186: FOR UPDATE needs the UPDATE privilege; cis_app has only SELECT, INSERT, DELETE on shared.llm_cassette.
+    spec = SPECS["retention_llm_cassette"]
+    part = spec.parts[0]
+    first = runner.delete_batch_sql(spec, part, [], after=False)
+    nxt = runner.delete_batch_sql(spec, part, [], after=True)
+    assert first.startswith("DELETE FROM shared.llm_cassette d WHERE d.id IN (SELECT t.id FROM shared.llm_cassette t ")
+    assert "ORDER BY t.created_at, t.id LIMIT $2) RETURNING d.created_at AS ts, d.id AS id" in first
+    assert "(t.created_at, t.id) > ($3, $4::uuid)" in nxt
+    assert "FOR UPDATE" not in first + nxt
+    with pytest.raises(ValueError):
+        runner.delete_batch_sql(SPECS["retention_job"], SPECS["retention_job"].parts[1], [], after=False)
+
+
+class _TxConn:
+    """A connection fake for delete_part: fetch answers from `batches` in order, transaction() is a no-op."""
+
+    def __init__(self, batches):
+        self.batches, self.sql = list(batches), []
+
+    def transaction(self):
+        conn = self
+
+        class _Tx:
+            async def __aenter__(self):
+                return conn
+
+            async def __aexit__(self, *exc):
+                return False
+        return _Tx()
+
+    async def execute(self, sql, *args):
+        self.sql.append(sql)
+        return "DELETE 0"
+
+    async def fetch(self, sql, *args):
+        self.sql.append(sql)
+        return self.batches.pop(0) if self.batches else []
+
+
+@pytest.mark.asyncio
+async def test_delete_part_without_an_archive_resumes_after_the_largest_row_removed():
+    spec = SPECS["retention_llm_cassette"]
+    part = spec.parts[0]
+    t1, t2 = datetime(2026, 1, 1, tzinfo=timezone.utc), datetime(2026, 1, 2, tzinfo=timezone.utc)
+    conn = _TxConn([[{"ts": t2, "id": "b"}, {"ts": t1, "id": "a"}], []])   # RETURNING comes back in any order
+    res = runner.PartResult(part=part.name, window_days=30, archive=False, cutoff="x")
+    out = await runner.delete_part(conn, spec, part, [], t2, res, limit_rows=10, pause_s=0)
+    assert out.deleted == 2 and out.batches == 1 and out.archived_rows == 0
+    assert out.cursor == {"ts": t2.isoformat(), "id": "b"}
+    assert not any("FOR UPDATE" in s or "= ANY(" in s for s in conn.sql)
 
 
 def test_batch_size_is_capped_at_5000():
@@ -293,7 +348,8 @@ def test_schedule_all_never_sends_an_override():
     assert '{"trigger": "schedule"}' in src.split("async def schedule_all")[1].split("def ")[0]
 
 
-@pytest.mark.parametrize("kind", ["retention_job", "retention_decision_log", "retention_cost_explorer_snapshot"])
+@pytest.mark.parametrize("kind", ["retention_job", "retention_decision_log", "retention_cost_explorer_snapshot",
+                                  "retention_llm_cassette"])
 def test_override_is_refused_for_kinds_without_a_rollup(kind):
     with pytest.raises(NonRetryable):
         retention_job.override_cutoff(kind, OVR, TODAY, "dev")

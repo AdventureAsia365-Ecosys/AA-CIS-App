@@ -5,6 +5,7 @@
   retention_job                      succeeded 30 d; failed / cancelled / stopped_budget 90 d (archive)
   retention_decision_log            180 d (= Jev cache max age), rows with a human outcome kept, archive
   retention_cost_explorer_snapshot  rows superseded by a newer fetch of the same (account, service, day)
+  retention_llm_cassette             30 d raw model replies of the AI gateway (AA-1186), no archive, no rollup
 
 Payload: {"trigger": "schedule" | "manual" | "manual_override", "dry_run": bool, "max_rows": int,
           "batch_size": int, "pause_ms": int, "older_than": "YYYY-MM-DD" (manual_override only)}

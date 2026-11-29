@@ -4,8 +4,10 @@ Deletes run in batches (<= BATCH_SIZE_MAX rows, one transaction each, `statement
 selected by keyset on the indexed (retention column, id) pair, never by `id` alone (random uuids),
 with a short pause between batches. For an archived part each batch is written to S3 first; the
 DELETE runs in the same transaction as the row lock and must remove exactly the archived rows, or
-the transaction rolls back. Never VACUUM FULL: autovacuum reclaims the space (migration 233 tunes
-it for these ledgers).
+the transaction rolls back. A part without an archive takes no row lock: one DELETE picks the batch
+and removes it (AA-1186: SELECT ... FOR UPDATE needs the UPDATE privilege, which a delete-only grant
+such as cis_app's on shared.llm_cassette, CIS 385, does not give). Never VACUUM FULL: autovacuum
+reclaims the space (migration 233 tunes it for these ledgers).
 """
 from __future__ import annotations
 
@@ -119,6 +121,18 @@ def delete_sql(spec: TableSpec) -> str:
     return f"DELETE FROM {spec.table} WHERE id = ANY($1::{spec.id_type}[])"
 
 
+def delete_batch_sql(spec: TableSpec, part: Part, refs, *, after: bool) -> str:
+    """A part without an archive: $1 cutoff, $2 limit, [$3 last ts, $4 last id]. One statement picks the oldest
+    candidates on the same keyset as :func:`batch_sql` and deletes them, without a row lock; it returns the rows it
+    removed (a row another session removed first is simply not returned)."""
+    if part.archive:
+        raise ValueError(f"{spec.kind}/{part.name} archives before delete: it needs the locking batch_sql")
+    keyset = f" AND (t.{spec.ts_col}, t.id) > ($3, $4::{spec.id_type})" if after else ""
+    return (f"DELETE FROM {spec.table} d WHERE d.id IN (SELECT t.id FROM {spec.table} t "
+            f"WHERE {predicate(spec, part, refs)}{keyset} ORDER BY t.{spec.ts_col}, t.id LIMIT $2) "
+            f"RETURNING d.{spec.ts_col} AS ts, d.id AS id")
+
+
 def _iso(v) -> Optional[str]:
     return v.isoformat() if v is not None else None
 
@@ -147,6 +161,19 @@ async def count_part(conn, spec: TableSpec, part: Part, refs, cut: datetime) -> 
 ProgressFn = Callable[[PartResult], Awaitable[None]]
 
 
+async def _archive_and_delete(conn, spec: TableSpec, part: Part, rows: list, batch_no: int, archiver,
+                              del_sql: str) -> tuple:
+    """An archived part, inside the batch transaction: one month of the locked rows to S3, then exactly those rows
+    deleted. Returns (rows, deleted, object key)."""
+    rows = same_month_prefix(rows)
+    key = await archiver.put(spec.archive_name, part.name, batch_no, rows[0]["ts"], [r["doc"] for r in rows])
+    status = await conn.execute(del_sql, [r["id"] for r in rows])
+    deleted = int(status.split()[-1])
+    if deleted != len(rows):
+        raise CountMismatch(f"{spec.table}: locked {len(rows)} rows, DELETE removed {deleted}")
+    return rows, deleted, key
+
+
 async def delete_part(conn, spec: TableSpec, part: Part, refs, cut: datetime, res: PartResult, *,
                       limit_rows: int, batch_size: int = BATCH_SIZE_MAX, archiver=None,
                       cursor: Optional[tuple] = None, pause_s: float = 0.2,
@@ -157,8 +184,8 @@ async def delete_part(conn, spec: TableSpec, part: Part, refs, cut: datetime, re
     if part.archive and archiver is None:
         raise ValueError(f"{spec.kind}/{part.name} archives before delete but no archiver was given")
     batch_size = max(1, min(int(batch_size), BATCH_SIZE_MAX))
-    first_sql = batch_sql(spec, part, refs, after=False)
-    next_sql = batch_sql(spec, part, refs, after=True)
+    pick = batch_sql if part.archive else delete_batch_sql
+    first_sql, next_sql = pick(spec, part, refs, after=False), pick(spec, part, refs, after=True)
     del_sql = delete_sql(spec)
     while res.deleted < limit_rows:
         n = min(batch_size, limit_rows - res.deleted)
@@ -171,13 +198,11 @@ async def delete_part(conn, spec: TableSpec, part: Part, refs, cut: datetime, re
             if not rows:
                 break
             if part.archive:
-                rows = same_month_prefix(rows)
-                key = await archiver.put(spec.archive_name, part.name, res.batches + 1, rows[0]["ts"],
-                                         [r["doc"] for r in rows])
-            status = await conn.execute(del_sql, [r["id"] for r in rows])
-            deleted = int(status.split()[-1])
-            if deleted != len(rows):
-                raise CountMismatch(f"{spec.table}: locked {len(rows)} rows, DELETE removed {deleted}")
+                rows, deleted, key = await _archive_and_delete(conn, spec, part, rows, res.batches + 1, archiver,
+                                                               del_sql)
+            else:
+                # The DELETE already ran; RETURNING has no order, so the keyset resumes after the largest (ts, id).
+                rows, deleted = sorted(rows, key=lambda r: (r["ts"], r["id"])), len(rows)
         # committed
         res.batches += 1
         res.deleted += deleted

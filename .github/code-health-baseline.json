@@ -275,7 +275,6 @@
   "services/reports/money_sources.py::collect_month": 12,
   "services/reports/quality.py::catalog_actions": 12,
   "services/reports/reliability.py::job_health": 12,
-  "services/retention/runner.py::delete_part": 11,
   "services/seo_intelligence/dfs_queue.py::StandardQueue.serps": 11,
   "services/seo_intelligence/dfs_queue.py::StandardQueue.wait": 12,
   "services/seo_intelligence/handler.py::process_seo": 20,

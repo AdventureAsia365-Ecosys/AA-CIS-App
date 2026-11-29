@@ -144,8 +144,10 @@
     `shared.llm_call_daily`), `retention_tenant_api_usage` (90 d, monthly rollup
     `shared.tenant_api_usage_monthly`), `retention_job` (succeeded 30 d; failed/cancelled/stopped_budget
     90 d), `retention_decision_log` (180 d = Jev `CACHE_MAX_AGE_DAYS`; rows with a human `outcome`
-    kept), `retention_cost_explorer_snapshot` (rows superseded by a newer fetch of the same day). The two
-    tenant-row kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16).
+    kept), `retention_cost_explorer_snapshot` (rows superseded by a newer fetch of the same day),
+    `retention_llm_cassette` (AA-1186: the AI gateway's raw replies, 30 d, setting `cis.retention.llm_cassette_days`,
+    no archive, no rollup). The two tenant-row kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16); the cassette does
+    not (a replay cache, not tenant state: its 30 days are a privacy promise).
     Policies in `services/retention/policy.py`. Rollups are written before raw rows are deleted;
     batches of <= 5,000 rows by (ts, id) keyset, archived first to
     `s3://<bronze bucket>/archive/<table>/yyyy/mm/` (`shared/aws_client/bronze.py`) as gzipped JSONL (pyarrow is not a
