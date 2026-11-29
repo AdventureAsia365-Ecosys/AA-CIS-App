@@ -7,7 +7,9 @@
 //   5. the pages: every content reader opens them (the viewer too, read-only), the tenant desk roles do not; the
 //      editor's write controls follow content.write and "link every suggestion" content.publish;
 //   6. the tour type choices come from the options (admin data) and keep a type the tour holds that was removed;
-//   7. the notes above the editor (sheet tour, reader role, live facts, two-person read-only facts).
+//   7. the notes above the editor (sheet tour, reader role, live facts, two-person read-only facts);
+//   8. AA-1181 (g): picking a supplier fills an empty country from its Booking record, never a chosen one;
+//   9. AA-1181 (c): the place picker's catalog key, search URL, exact match and typed-place marks.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -15,6 +17,7 @@ import { test } from "node:test";
 import {
   addItems, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, missingItems, moveDay, splitItems,
   noticeKeys, savedTypeLabel, stateTone, tourHref, tourTypeChoices, unlinkedUrl,
+  exactPlace, isTypedPlace, placeKey, placesUrl, supplierPrefill, supplierRecord, typedFromChecklist,
 } from "./contentWorkspace.ts";
 import { can, canSeePage } from "./rbac.ts";
 
@@ -107,4 +110,53 @@ test("7. the notes above the editor", () => {
   assert.deepEqual(noticeKeys(null, true), []);
   assert.equal(savedTypeLabel(live), "Zz small group");
   assert.equal(savedTypeLabel(null), null);
+});
+
+const SUPS = [
+  { id: "s-vn", code: "SUP-1", company_name: "Zz Delta Ways", categories: ["dmc"], country_code: "VN", status: "active" },
+  { id: "s-xx", code: "SUP-2", company_name: "Zz Nowhere", categories: ["hotel"], country_code: "XX", status: "active" },
+  { id: "s-none", code: null, company_name: "Zz Plain", categories: [], country_code: null, status: "pending" },
+];
+const COUNTRIES = [{ iso2: "VN", name: "Vietnam" }, { iso2: "LA", name: "Laos" }];
+
+test("8. picking a supplier fills an empty country from its Booking record", () => {
+  const blank = emptyForm();
+  assert.deepEqual(supplierPrefill(blank, "s-vn", SUPS, COUNTRIES),
+    { patch: { supplier_id: "s-vn", country: "VN" }, filled: ["country"] });
+  // a country the person chose is never overwritten
+  assert.deepEqual(supplierPrefill({ ...blank, country: "LA" }, "s-vn", SUPS, COUNTRIES),
+    { patch: { supplier_id: "s-vn" }, filled: [] });
+  // a code the form does not offer, no country, an unknown id, clearing the supplier: only the supplier changes
+  for (const id of ["s-xx", "s-none", "s-gone", ""]) {
+    assert.deepEqual(supplierPrefill(blank, id, SUPS, COUNTRIES), { patch: { supplier_id: id }, filled: [] });
+  }
+  // the record shown: from the list, else the linked one, else none
+  assert.equal(supplierRecord("s-vn", SUPS, null)?.code, "SUP-1");
+  const linked = { ...SUPS[1], id: "s-old", status: "inactive" };
+  assert.equal(supplierRecord("s-old", [], linked)?.status, "inactive");
+  assert.equal(supplierRecord("s-old", null, null), null);
+  assert.equal(supplierRecord("", SUPS, linked), null);
+});
+
+test("9. the place picker: catalog key, search URL, exact match, typed marks", () => {
+  assert.equal(placeKey("Hội An"), "hoi an");
+  assert.equal(placeKey(" HOI-AN "), "hoi an");
+  assert.equal(placeKey("Đà Lạt"), "da lat");
+  assert.equal(placeKey("The Old Quarter"), "old quarter");
+  assert.equal(placesUrl(" quill ", "VN"), "/api/admin/content-workspace/places?q=quill&country=VN");
+  assert.equal(placesUrl("a&b", ""), "/api/admin/content-workspace/places?q=a%26b");
+  const results = [{ id: "d-1", name: "Quillmoor Falls", country: "Vietnam", country_iso2: "VN" },
+    { id: "d-2", name: "Quillmoor", country: "Vietnam", country_iso2: "VN" }];
+  assert.equal(exactPlace("quillmoor", results)?.id, "d-2");
+  assert.equal(exactPlace("Quill", results), undefined);
+  const server = typedFromChecklist([
+    { key: "day_places", ok: true, required: true, message: "", params: {} },
+    { key: "day_places_catalog", ok: false, required: false, message: "", params: { missing: [2], places: ["Nowhere Bay"] } },
+  ]);
+  assert.deepEqual([...server], ["nowhere bay"]);
+  assert.deepEqual([...typedFromChecklist(undefined)], []);
+  assert.equal(isTypedPlace("Nowhere bay", {}, server), true);          // the API says typed
+  assert.equal(isTypedPlace("Nowhere Bay", { "nowhere bay": "catalog" }, server), false);   // picked since
+  assert.equal(isTypedPlace("Quiet Cove", { "quiet cove": "typed" }, new Set()), true);    // typed now
+  assert.equal(isTypedPlace("Quillmoor", {}, server), false);
 });

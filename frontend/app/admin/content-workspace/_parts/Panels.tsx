@@ -17,8 +17,8 @@ import { stack } from "./stack";
 type T = Translator<typeof CW.en>;
 
 type ReqKey = "req_name" | "req_country" | "req_supplier" | "req_nights" | "req_nights_match" | "req_day_titles"
-  | "req_day_places" | "req_day_descriptions" | "req_overnight" | "req_no_overlap" | "req_wording"
-  | "req_wording_days";
+  | "req_day_places" | "req_day_places_catalog" | "req_day_descriptions" | "req_overnight" | "req_no_overlap"
+  | "req_wording" | "req_wording_days";
 
 /** The label of a checklist item in the UI language (the backend's English message for an unknown key). */
 export function itemLabel(item: CheckItem, t: T): string {
@@ -66,6 +66,15 @@ function missingDays(item: CheckItem): number[] {
   return !item.ok && Array.isArray(item.params?.missing) ? (item.params.missing as number[]) : [];
 }
 
+/** The line under an item that names days: the typed places and their days (AA-1181 c), else the days missing. */
+function dayLine(item: CheckItem, missing: number[], t: T): string {
+  if (item.key === "day_places_catalog") {
+    const names = Array.isArray(item.params?.places) ? (item.params.places as string[]) : [];
+    return t("req_typed_on", missing.join(", "), names.join(", "));
+  }
+  return t("req_days_missing", missing.join(", "));
+}
+
 function Row({ item, t, hint = false }: { item: CheckItem; t: T; hint?: boolean }) {
   const missing = missingDays(item);
   return (
@@ -76,7 +85,7 @@ function Row({ item, t, hint = false }: { item: CheckItem; t: T; hint?: boolean 
         {hint && <span style={{ color: K.muted }}>{t("hint")}: </span>}
         {itemLabel(item, t)}
         {missing.length > 0 && (
-          <span style={{ display: "block", fontSize: 12, color: K.muted }}>{t("req_days_missing", missing.join(", "))}</span>
+          <span style={{ display: "block", fontSize: 12, color: K.muted }}>{dayLine(item, missing, t)}</span>
         )}
       </span>
     </li>

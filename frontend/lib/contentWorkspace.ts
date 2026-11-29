@@ -3,8 +3,8 @@
 // Booking, and the report of old tours whose supplier is only the sheet's text. Plain data and pure helpers (no
 // React), shared by the pages under app/admin/content-workspace/ and lib/contentWorkspace.test.mjs.
 //
-// API (CIS BFF /api/admin → api/routers/admin_content_workspace.py): options, suppliers, tours (list, create, read,
-// save facts), supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the
+// API (CIS BFF /api/admin → api/routers/admin_content_workspace.py): options, suppliers, places (the catalog place
+// picker, AA-1181), tours (list, create, read, save facts), supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the
 // tour draft routes of AA-1146 (app/admin/_components/TourDraftEditor.tsx).
 
 export const CW_API = "/api/admin/content-workspace";
@@ -54,7 +54,12 @@ export interface Options {
   quick_exclusions: string[];
   suppliers_available: boolean;
   two_person_publish: boolean;
+  // The place picker (Platform > Settings, CIS 501): places per search, whether a place outside the catalog may be typed.
+  place_picker?: PlacePickerOptions;
 }
+export interface PlacePickerOptions { search_limit: number; typed_allowed: boolean }
+/** A catalog place (shared.destinations) offered by the place picker. */
+export interface CatalogPlace { id: string; name: string; country: string | null; country_iso2: string | null }
 export interface CheckItem {
   key: string; ok: boolean; required: boolean; message: string; params: Record<string, unknown>;
 }
@@ -234,3 +239,67 @@ export function unlinkedUrl(p: { country?: string; q?: string; onlySuggested?: b
 
 /** The required items that are not done, in list order. */
 export const missingItems = (items: CheckItem[]): CheckItem[] => items.filter((i) => i.required && !i.ok);
+
+// ── AA-1181 (g): the supplier fields filled from the Booking supplier record ────────────────────────────────────────
+
+export type PrefilledField = "country";
+
+/** The form change of picking supplier `id`: the supplier, and the fields the Booking record fills (supply.supplier.v1
+ * carries the supplier's country; the provider name is set by the API from the record). A field is filled only while
+ * it is empty and the value is one the form offers, so a choice the person made is never overwritten. */
+export function supplierPrefill(form: FactsForm, id: string, suppliers: readonly Supplier[],
+  countries: readonly { iso2: string }[]): { patch: Partial<FactsForm>; filled: PrefilledField[] } {
+  const patch: Partial<FactsForm> = { supplier_id: id };
+  const filled: PrefilledField[] = [];
+  const s = suppliers.find((x) => x.id === id);
+  const cc = (s?.country_code ?? "").trim().toUpperCase();
+  if (!form.country && cc && countries.some((c) => c.iso2 === cc)) {
+    patch.country = cc;
+    filled.push("country");
+  }
+  return { patch, filled };
+}
+
+/** The supplier record shown under the picker: the one picked from the list, else the one the tour is linked to. */
+export function supplierRecord(id: string, suppliers: readonly Supplier[] | null,
+  linked: Supplier | null | undefined): Supplier | null {
+  if (!id) return null;
+  return (suppliers ?? []).find((s) => s.id === id) ?? (linked?.id === id ? linked : null);
+}
+
+// ── AA-1181 (c): the catalog place picker of the day cards ──────────────────────────────────────────────────────────
+
+/** The catalog key of a place name, close to the API's (services/places/names.name_norm): accents, case and
+ * punctuation do not count ("Hội An" = "hoi-an"). Used to tell an exact catalog match from a typed name. */
+export function placeKey(name: string): string {
+  return name.replace(/[đĐ]/g, "d").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/'/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+}
+
+/** The picker's search URL (empty query: no request). */
+export function placesUrl(q: string, country: string): string {
+  const s = new URLSearchParams({ q: q.trim() });
+  if (country) s.set("country", country);
+  return `${CW_API}/places?${s.toString()}`;
+}
+
+/** The catalog result that is the typed text itself, if any (then "add as typed" is not offered). */
+export const exactPlace = (q: string, results: readonly CatalogPlace[]): CatalogPlace | undefined =>
+  results.find((r) => placeKey(r.name) === placeKey(q));
+
+/** What the editor knows about a place name: picked from the catalog or typed in this session (by catalog key). */
+export type PlaceMarks = Record<string, "catalog" | "typed">;
+
+/** The typed names the API's required list reports (item day_places_catalog), as catalog keys. */
+export function typedFromChecklist(items: readonly CheckItem[] | undefined): Set<string> {
+  const item = (items ?? []).find((i) => i.key === "day_places_catalog");
+  const names = Array.isArray(item?.params?.places) ? (item.params.places as string[]) : [];
+  return new Set(names.map(placeKey));
+}
+
+/** Whether a day card's place is a typed one: typed in this session, or reported typed by the API and not picked from
+ * the catalog since. */
+export function isTypedPlace(name: string, marks: PlaceMarks, serverTyped: ReadonlySet<string>): boolean {
+  const k = placeKey(name);
+  return marks[k] === "typed" || (marks[k] !== "catalog" && serverTyped.has(k));
+}

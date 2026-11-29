@@ -379,8 +379,17 @@
     edits: `cis.content.manual_tour.tour_types` (json `[{code, label, label_vi}]`, seeded private / join-in; a save
     accepts a listed code or the one the tour already holds, and the tour keeps the label it was saved with in
     `manual_facts.tour_type_label`, rendered as "Tour type: <label>"), `cis.content.manual_tour.quick_inclusions` and
-    `…quick_exclusions` (the one-click chips), all served by `GET /admin/content-workspace/options`. The editor's price panel shows `booking.v_from_prices` read-only. Code:
-    `api/routers/admin_content_workspace.py`, `services/content_workspace/` (facts, suppliers, store, policy).
+    `…quick_exclusions` (the one-click chips), all served by `GET /admin/content-workspace/options`. The editor's price panel shows `booking.v_from_prices` read-only.
+    **Supplier prefill** (AA-1181 g): picking a supplier fills an empty country from its Booking record (the
+    `country_code` of `supply.supplier.v1`; never over a country the person chose) and shows the record (code,
+    categories, country, status) read-only under the picker. **Place picker** (AA-1181 c): a day card's places are
+    picked from the catalog (`GET /admin/content-workspace/places`: `shared.destinations` without merged rows,
+    matched on `name_norm`, the exact name first, then a prefix, then the tour's country; at most
+    `cis.content.manual_tour.place_search_limit`, 20). `manual_facts.days[].places` still stores names (a picked place
+    under its catalog name), so no reader changed. A name matching no catalog place is a typed place: allowed while
+    `cis.content.manual_tour.typed_places` is on (default), flagged on the card and listed by the required list item
+    `day_places_catalog` (a hint; required when the setting is off). Both settings are CIS 501. Code:
+    `api/routers/admin_content_workspace.py`, `services/content_workspace/` (facts, suppliers, places, store, policy).
   - **Atomize retires what the new text no longer has** (AA-645 step 0): the per-day path soft-deletes live atoms on a
     day the itinerary no longer has (and day-less legacy rows), also on an all-skipped run (C6); the legacy path (no
     `Day N —` headers, random ids) soft-deletes the tour's earlier atoms after a good read (L1). An atomize that changed

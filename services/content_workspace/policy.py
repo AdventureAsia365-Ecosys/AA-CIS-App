@@ -13,6 +13,12 @@ and the business option lists of the hand-made tour form (data an administrator 
     cis.content.manual_tour.quick_inclusions the one-click "What is included" items
     cis.content.manual_tour.quick_exclusions the one-click "What is not included" items
 
+and the place picker of the day cards (AA-1181 slice c, CIS 501):
+
+    cis.content.manual_tour.place_search_limit  the most catalog places one search of the picker lists
+    cis.content.manual_tour.typed_places        whether a place that is not in the catalog may be typed (a hint in
+                                                the required list) or every place must be picked (a required item)
+
 :func:`limits` reads the four limits and :func:`form_options` the three lists (the reader's cache; the compiled defaults
 when the database cannot be read). A malformed entry of a list is skipped, never an error: an administrator's typo
 hides one option, it does not break the form. Same file in the migration PR (CIS 478, which seeds the keys) and the
@@ -31,8 +37,10 @@ BULK_MAX_KEY = "cis.content.supplier_link.bulk_max"
 TOUR_TYPES_KEY = "cis.content.manual_tour.tour_types"
 QUICK_INCLUSIONS_KEY = "cis.content.manual_tour.quick_inclusions"
 QUICK_EXCLUSIONS_KEY = "cis.content.manual_tour.quick_exclusions"
+PLACE_SEARCH_LIMIT_KEY = "cis.content.manual_tour.place_search_limit"
+TYPED_PLACES_KEY = "cis.content.manual_tour.typed_places"
 KEYS: tuple[str, ...] = (MAX_DAYS_KEY, MIN_INCLUSIONS_KEY, MIN_EXCLUSIONS_KEY, BULK_MAX_KEY, TOUR_TYPES_KEY,
-                         QUICK_INCLUSIONS_KEY, QUICK_EXCLUSIONS_KEY)
+                         QUICK_INCLUSIONS_KEY, QUICK_EXCLUSIONS_KEY, PLACE_SEARCH_LIMIT_KEY, TYPED_PLACES_KEY)
 # The shape of an option entry: a code is a stored identifier, a label fits one form line.
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _LABEL_MAX = 200  # technical-constant: request size bound of one label, like facts.TEXT_SHORT
@@ -114,6 +122,23 @@ async def form_options() -> FormOptions:
     )
 
 
+@dataclass(frozen=True)
+class PlacePicker:
+    search_limit: int       # the most catalog places one search lists
+    typed_allowed: bool     # a place outside the catalog may be typed (flagged), else every place is picked
+
+    def as_dict(self) -> dict:
+        return {"search_limit": self.search_limit, "typed_allowed": self.typed_allowed}
+
+
+async def place_picker() -> PlacePicker:
+    """The place picker values in force (platform scope; the compiled defaults until CIS 501 is applied)."""
+    from shared import settings
+
+    return PlacePicker(search_limit=int(await settings.aget(PLACE_SEARCH_LIMIT_KEY)),
+                       typed_allowed=bool(await settings.aget(TYPED_PLACES_KEY)))
+
+
 __all__ = ["BULK_MAX_KEY", "FormOptions", "KEYS", "Limits", "MAX_DAYS_KEY", "MIN_EXCLUSIONS_KEY", "MIN_INCLUSIONS_KEY",
-           "QUICK_EXCLUSIONS_KEY", "QUICK_INCLUSIONS_KEY", "TOUR_TYPES_KEY", "clean_items", "clean_tour_types",
-           "form_options", "limits"]
+           "PLACE_SEARCH_LIMIT_KEY", "PlacePicker", "QUICK_EXCLUSIONS_KEY", "QUICK_INCLUSIONS_KEY", "TOUR_TYPES_KEY",
+           "TYPED_PLACES_KEY", "clean_items", "clean_tour_types", "form_options", "limits", "place_picker"]

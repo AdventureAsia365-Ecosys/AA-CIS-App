@@ -42,6 +42,7 @@ import structlog
 
 from services.acp_shared.audit_log import write_audit_log
 from services.content_workspace import facts as F
+from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import suppliers as S
 
@@ -236,10 +237,19 @@ async def wording_of(conn, tour_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+async def place_args(pool, facts: dict) -> dict:
+    """The place arguments of the required list (AA-1181 c): the typed places of the day cards (names that are not
+    catalog places; nothing when the catalog cannot be read) and whether typed places are allowed (setting)."""
+    picker = await policy.place_picker()
+    catalog = await P.known(pool, P.day_places(facts))
+    return {"typed_places": P.typed(facts, catalog), "typed_allowed": picker.typed_allowed}
+
+
 async def checklist_for(pool, conn, row, facts: dict, *, limits: policy.Limits) -> tuple[list[dict], Optional[dict]]:
     supplier, _ok = await _supplier_of(pool, row["supplier_id"])
     wording = await wording_of(conn, row["tour_id"])
-    items = F.checklist(facts, limits=limits, country_ok=bool(row["country"]), supplier=supplier, wording=wording)
+    items = F.checklist(facts, limits=limits, country_ok=bool(row["country"]), supplier=supplier, wording=wording,
+                        **await place_args(pool, facts))
     return items, supplier
 
 
@@ -467,7 +477,7 @@ async def _refuse_incomplete_live(pool, conn, tour_id: str, stored: dict, countr
     drafts (nobody outside sees it; the publish checks the list)."""
     supplier, _ok = await _supplier_of(pool, supplier_id)
     items = F.checklist(stored, limits=lim, country_ok=bool(country), supplier=supplier,
-                        wording=await wording_of(conn, tour_id))
+                        wording=await wording_of(conn, tour_id), **await place_args(pool, stored))
     gaps = F.missing(items)
     if gaps:
         raise WorkspaceError(409, "required_missing", _missing_message(gaps), {"items": _missing_items(gaps)})
@@ -547,8 +557,9 @@ async def required_gaps(conn, tour_id: str, *, wording: Optional[dict] = None, p
     lim = await policy.limits()
     supplier, _ok = await _supplier_of(pool or _OneConn(conn), row["supplier_id"])
     w = wording if wording is not None else await wording_of(conn, row["tour_id"])
-    items = F.checklist(F.facts_from_row(row), limits=lim, country_ok=bool(row["country"]), supplier=supplier,
-                        wording=w)
+    stored = F.facts_from_row(row)
+    items = F.checklist(stored, limits=lim, country_ok=bool(row["country"]), supplier=supplier, wording=w,
+                        **await place_args(pool or _OneConn(conn), stored))
     return F.missing(items)
 
 

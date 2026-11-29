@@ -3,6 +3,8 @@
 // Basics (name, country, AA supplier, summary, nights, group, type, languages, best time), Day by day (one card per
 // day: title, places, meals, overnight, description; move, duplicate, remove) and the included / not included lists.
 // Controlled: the parent owns the form and saves it (TourWorkspaceEditor.tsx). Kit controls only (ADR 0016).
+// AA-1181: picking a supplier fills the empty country from its Booking record and shows the record (g); the places of
+// a day card are picked from the catalog (PlacePicker.tsx, c).
 
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
@@ -10,10 +12,11 @@ import {
   Badge, Button, Checkbox, ChipButton, Field, Input, K, Section, Select, Textarea, useLang, useT, type Translator,
 } from "../../../_kit";
 import {
-  MEALS, addItems, duplicateDay, emptyDay, moveDay, splitItems, tourTypeChoices, usualNights, type DayForm,
-  type FactsForm, type Options, type Supplier,
+  MEALS, addItems, duplicateDay, emptyDay, moveDay, splitItems, supplierPrefill, supplierRecord, tourTypeChoices,
+  usualNights, type DayForm, type FactsForm, type Options, type Supplier,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
+import { PlacePicker, type PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
 
 type T = Translator<typeof CW.en>;
@@ -21,16 +24,19 @@ type SetForm = (patch: Partial<FactsForm>) => void;
 
 // The one-click items and the tour types are admin data (Platform > Settings, CIS 478), read from the options.
 export function FactsForm({ form, set, options, suppliers, supplierQuery, setSupplierQuery, readOnly,
-  tourTypeLabel }: {
+  tourTypeLabel, linkedSupplier, placeCtx }: {
   form: FactsForm; set: SetForm; options: Options | undefined; suppliers: Supplier[] | null; supplierQuery: string;
   setSupplierQuery: (q: string) => void; readOnly: boolean; tourTypeLabel?: string | null;
+  linkedSupplier: Supplier | null; placeCtx: PlaceCtx;
 }) {
   const t = useT(CW);
   return (
     <div style={stack(16)}>
       <Basics form={form} set={set} options={options} suppliers={suppliers} supplierQuery={supplierQuery}
-        setSupplierQuery={setSupplierQuery} readOnly={readOnly} t={t} tourTypeLabel={tourTypeLabel} />
-      <Days form={form} set={set} maxDays={options?.limits.max_days ?? 0} readOnly={readOnly} t={t} />
+        setSupplierQuery={setSupplierQuery} readOnly={readOnly} t={t} tourTypeLabel={tourTypeLabel}
+        linkedSupplier={linkedSupplier} />
+      <Days form={form} set={set} maxDays={options?.limits.max_days ?? 0} readOnly={readOnly} t={t}
+        placeCtx={placeCtx} />
       <ItemList title={t("included")} items={form.inclusions} quick={options?.quick_inclusions ?? []} readOnly={readOnly} t={t}
         testId="cw-included" onChange={(inclusions) => set({ inclusions })} />
       <ItemList title={t("excluded")} items={form.exclusions} quick={options?.quick_exclusions ?? []} readOnly={readOnly} t={t}
@@ -45,9 +51,34 @@ function supplierLabel(s: Supplier, t: T): string {
   return `${s.company_name ?? s.id}${tags.length ? ` (${tags.join(", ")})` : ""}`;
 }
 
-function SupplierField({ value, onChange, suppliers, query, setQuery, readOnly, t }: {
+/** The Booking supplier record of the chosen supplier (contract supply.supplier.v1: identity only), read-only. */
+function SupplierCard({ supplier, t }: { supplier: Supplier; t: T }) {
+  const row = (label: string, value: React.ReactNode) => (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <span style={{ color: K.muted, minWidth: 90 }}>{label}</span><span style={{ color: K.ink }}>{value}</span>
+    </div>
+  );
+  const cats = supplier.categories.map((c) => {
+    const key = `cat_${c}`;
+    return key in CW.en ? t(key as "cat_hotel") : c;
+  });
+  const statusKey = `sup_${supplier.status}`;
+  return (
+    <div data-testid="cw-supplier-record" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px",
+      background: K.panel, fontSize: 12, display: "grid", gap: 4, minWidth: 0 }}>
+      <strong style={{ color: K.ink3, fontSize: 12 }}>{t("supplierRecord")}</strong>
+      {supplier.company_name && <span style={{ color: K.ink, overflowWrap: "anywhere" }}>{supplier.company_name}</span>}
+      {supplier.code && row(t("supplierCode"), supplier.code)}
+      {cats.length > 0 && row(t("supplierCategories"), cats.join(", "))}
+      {supplier.country_code && row(t("supplierCountry"), supplier.country_code)}
+      {row(t("supplierStatus"), statusKey in CW.en ? t(statusKey as "sup_active") : supplier.status)}
+    </div>
+  );
+}
+
+function SupplierField({ value, onChange, suppliers, query, setQuery, readOnly, t, record, note }: {
   value: string; onChange: (id: string) => void; suppliers: Supplier[] | null; query: string;
-  setQuery: (q: string) => void; readOnly: boolean; t: T;
+  setQuery: (q: string) => void; readOnly: boolean; t: T; record: Supplier | null; note: string | null;
 }) {
   const down = suppliers === null;
   const options = (suppliers ?? []).map((s) => ({ value: s.id, label: supplierLabel(s, t) }));
@@ -61,6 +92,8 @@ function SupplierField({ value, onChange, suppliers, query, setQuery, readOnly, 
         )}
         <Select value={value} disabled={readOnly || down} placeholder={t("chooseSupplier")} options={options}
           onChange={(e) => onChange(e.target.value)} style={{ width: "100%" }} />
+        {note && <span role="status" style={{ fontSize: 12, color: K.ink3 }}>{note}</span>}
+        {record && <SupplierCard supplier={record} t={t} />}
       </div>
     </Field>
   );
@@ -77,11 +110,28 @@ function NightsField({ value, days, readOnly, t, onChange }: {
   );
 }
 
-function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery, readOnly, t, tourTypeLabel }: {
+/** Picking a supplier fills the empty country from its Booking record and says so (AA-1181 g). */
+function useSupplierPick(form: FactsForm, set: SetForm, options: Options | undefined, suppliers: Supplier[] | null,
+  t: T) {
+  const [note, setNote] = useState<string | null>(null);
+  const countries = options?.countries ?? [];
+  const pick = (id: string) => {
+    const { patch, filled } = supplierPrefill(form, id, suppliers ?? [], countries);
+    set(patch);
+    const name = countries.find((c) => c.iso2 === patch.country)?.name ?? patch.country ?? "";
+    setNote(filled.includes("country") ? t("supplierPrefilled", name) : null);
+  };
+  return { note, pick };
+}
+
+function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery, readOnly, t, tourTypeLabel,
+  linkedSupplier }: {
   form: FactsForm; set: SetForm; options: Options | undefined; suppliers: Supplier[] | null; supplierQuery: string;
   setSupplierQuery: (q: string) => void; readOnly: boolean; t: T; tourTypeLabel?: string | null;
+  linkedSupplier: Supplier | null;
 }) {
   const lang = useLang();
+  const supplierPick = useSupplierPick(form, set, options, suppliers, t);
   const days = form.days.length;
   const types = tourTypeChoices(options?.tour_types ?? [], form.tour_type, tourTypeLabel, lang);
   const grid2: React.CSSProperties = {
@@ -100,8 +150,9 @@ function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery
               options={(options?.countries ?? []).map((c) => ({ value: c.iso2, label: c.name }))}
               onChange={(e) => set({ country: e.target.value })} />
           </Field>
-          <SupplierField value={form.supplier_id} onChange={(supplier_id) => set({ supplier_id })} suppliers={suppliers}
-            query={supplierQuery} setQuery={setSupplierQuery} readOnly={readOnly} t={t} />
+          <SupplierField value={form.supplier_id} onChange={supplierPick.pick} suppliers={suppliers}
+            query={supplierQuery} setQuery={setSupplierQuery} readOnly={readOnly} t={t} note={supplierPick.note}
+            record={supplierRecord(form.supplier_id, suppliers, linkedSupplier)} />
         </div>
         <Field label={t("summary")}>
           <Textarea value={form.summary} rows={3} maxLength={2000} disabled={readOnly} style={{ width: "100%" }}
@@ -138,7 +189,9 @@ function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery
   );
 }
 
-function Days({ form, set, maxDays, readOnly, t }: { form: FactsForm; set: SetForm; maxDays: number; readOnly: boolean; t: T }) {
+function Days({ form, set, maxDays, readOnly, t, placeCtx }: {
+  form: FactsForm; set: SetForm; maxDays: number; readOnly: boolean; t: T; placeCtx: PlaceCtx;
+}) {
   const setDay = (i: number, patch: Partial<DayForm>) =>
     set({ days: form.days.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
   const full = maxDays > 0 && form.days.length >= maxDays;
@@ -147,6 +200,7 @@ function Days({ form, set, maxDays, readOnly, t }: { form: FactsForm; set: SetFo
       <div style={stack(12)}>
         {form.days.map((d, i) => (
           <DayCard key={i} n={i + 1} day={d} last={i === form.days.length - 1} readOnly={readOnly} t={t}
+            placeCtx={placeCtx}
             onChange={(patch) => setDay(i, patch)}
             onMove={(to) => set({ days: moveDay(form.days, i, to) })}
             onDuplicate={full ? undefined : () => set({ days: duplicateDay(form.days, i) })}
@@ -164,16 +218,11 @@ function Days({ form, set, maxDays, readOnly, t }: { form: FactsForm; set: SetFo
   );
 }
 
-function DayCard({ n, day, last, readOnly, t, onChange, onMove, onDuplicate, onRemove }: {
-  n: number; day: DayForm; last: boolean; readOnly: boolean; t: T; onChange: (p: Partial<DayForm>) => void;
-  onMove: (to: number) => void; onDuplicate?: () => void; onRemove: () => void;
+function DayCard({ n, day, last, readOnly, t, placeCtx, onChange, onMove, onDuplicate, onRemove }: {
+  n: number; day: DayForm; last: boolean; readOnly: boolean; t: T; placeCtx: PlaceCtx;
+  onChange: (p: Partial<DayForm>) => void; onMove: (to: number) => void; onDuplicate?: () => void;
+  onRemove: () => void;
 }) {
-  const [place, setPlace] = useState("");
-  const addPlaces = () => {
-    const items = splitItems(place);
-    if (items.length) onChange({ places: addItems(day.places, items) });
-    setPlace("");
-  };
   return (
     <div data-testid={`cw-day-${n}`} style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: 12,
       background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
@@ -198,24 +247,8 @@ function DayCard({ n, day, last, readOnly, t, onChange, onMove, onDuplicate, onR
         <Input value={day.title} maxLength={200} disabled={readOnly} style={{ width: "100%" }}
           onChange={(e) => onChange({ title: e.target.value })} />
       </Field>
-      <Field label={t("places")} required as="div">
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: day.places.length ? 6 : 0 }}>
-          {day.places.map((p) => (
-            <ChipButton key={p} size="sm" selected disabled={readOnly} aria-label={t("removeItem", p)}
-              onClick={() => onChange({ places: day.places.filter((x) => x !== p) })}>
-              {p}{!readOnly && <X size={11} />}
-            </ChipButton>
-          ))}
-        </div>
-        {!readOnly && (
-          <div style={{ display: "flex", gap: 6 }}>
-            <Input value={place} aria-label={t("places")} style={{ flex: 1, minWidth: 0 }}
-              onChange={(e) => setPlace(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addPlaces(); } }} onBlur={addPlaces} />
-            <Button size="sm" onClick={addPlaces}>{t("addPlace")}</Button>
-          </div>
-        )}
-      </Field>
+      <PlacePicker places={day.places} readOnly={readOnly} ctx={placeCtx}
+        onChange={(places) => onChange({ places })} />
       <Field label={t("meals")} as="div">
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
           {MEALS.map((m) => (
