@@ -25,9 +25,9 @@ from tests.unit.aa976_m2m import OTHER_CLIENT, install_m2m
 
 CONTRACT = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "catalog.http.v1.openapi.yaml"
 DOC = yaml.safe_load(CONTRACT.read_text(encoding="utf-8"))
-# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.5). Update the root file first,
+# sha256 of AA-Ecosys docs/contracts/catalog.http.v1.openapi.yaml (info.version 1.6). Update the root file first,
 # copy it here byte for byte, then set this to `sha256sum` of the root file.
-ROOT_CONTRACT_SHA256 = "b69b90b9d29332065da863a10d93e85f510133ba2383e1e433a6315e2a86babe"
+ROOT_CONTRACT_SHA256 = "deb05193f7e0479c5e4a60cb527f257bdc218e2a59f669b8752a4d221c415283"
 
 
 def test_copy_is_the_pinned_root_contract():
@@ -43,6 +43,7 @@ SERVED = {
     "listAaContent": ("/aa-content", "get"),
     "getAaContentVersion": ("/aa-content/{content_id}/versions/{version}", "get"),
     "getCurrencies": ("/currencies", "get"),      # AA-1191, contract 1.5
+    "getPilotFence": ("/pilot-fence", "get"),     # AA-1054, contract 1.6
 }
 
 
@@ -202,6 +203,24 @@ def test_get_currencies_every_status(client, issuer, monkeypatch):
     _check("getCurrencies", client.get("/catalog/v1/currencies", headers=_h(issuer, client_id=OTHER_CLIENT)))
 
 
+def test_get_pilot_fence_every_status(client, issuer, monkeypatch):
+    """AA-1054 (contract 1.6): the state this process reads (off by default under ENVIRONMENT=test), on and unknown
+    as pilot_fence.state() answers them, the setting's cache window, ETag / 304, the auth errors."""
+    from api.core import pilot_fence
+
+    ok = _check("getPilotFence", client.get("/catalog/v1/pilot-fence", headers=_h(issuer)))
+    assert ok.status_code == 200 and ok.json() == {"state": "off", "cache_s": pilot_fence.cache_seconds()}
+    assert ok.json()["cache_s"] == 30   # the CIS 495 seed's cache window
+    _check("getPilotFence", client.get("/catalog/v1/pilot-fence",
+                                       headers={**_h(issuer), "If-None-Match": ok.headers["etag"]}))
+    for state in ("on", "unknown"):
+        monkeypatch.setattr(pilot_fence, "state", lambda s=state: s)
+        got = _check("getPilotFence", client.get("/catalog/v1/pilot-fence", headers=_h(issuer)))
+        assert got.json()["state"] == state and got.headers["etag"] != ok.headers["etag"]
+    _check("getPilotFence", client.get("/catalog/v1/pilot-fence"))
+    _check("getPilotFence", client.get("/catalog/v1/pilot-fence", headers=_h(issuer, client_id=OTHER_CLIENT)))
+
+
 def test_served_tour_never_carries_a_price_or_person_field(client, issuer):
     body = client.get(f"/catalog/v1/tours/cis/{SID_A}", headers=_h(issuer)).json()
     text = str(body).lower()
@@ -217,7 +236,7 @@ def test_openapi_doc_models_match_the_contract_and_the_served_bodies(client, iss
     pairs = {"TourPage": m.CatalogTourPage, "TourSummary": m.CatalogTourSummary, "Tour": m.CatalogTour,
              "TourDay": m.CatalogTourDay, "Place": m.CatalogPlace, "Exclusion": m.CatalogExclusion,
              "Facets": m.CatalogFacets, "Photo": m.CatalogPhoto, "Destination": m.CatalogDestination,
-             "Currencies": m.CatalogCurrencies}
+             "Currencies": m.CatalogCurrencies, "PilotFence": m.CatalogPilotFence}
     for name, model in pairs.items():
         schema = DOC["components"]["schemas"][name]
         assert set(model.model_fields) == set(schema["properties"]), name
