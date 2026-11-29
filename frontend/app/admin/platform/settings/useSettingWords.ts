@@ -18,7 +18,10 @@ export function useSettingWords(): SettingWords {
   const t = useT(SETTINGS);
   const lang = useLang();
   return useMemo(() => ({
-    words: { on: t("on"), off: t("off"), oneOf: (list: string) => t("oneOf", list), unit: (u: string) => unitName(u, lang) },
+    words: {
+      on: t("on"), off: t("off"), oneOf: (list: string) => t("oneOf", list), anyOf: (list: string) => t("anyOf", list),
+      unit: (u: string) => unitName(u, lang),
+    },
     problem: (p) => (p ? t(`problem_${p.id}`).replace("{0}", p.arg ?? "") : null),
     area: (id: string) => areaName(id, lang),
   }), [t, lang]);

@@ -158,9 +158,12 @@ export interface ValueWords {
   on: string;
   off: string;
   oneOf: (list: string) => string;
+  /** A list setting's choices (S298: a list key with allowed values showed "Allowed —"). */
+  anyOf: (list: string) => string;
   unit: (unit: string) => string;
 }
-export const EN_WORDS: ValueWords = { on: "on", off: "off", oneOf: (list) => `one of ${list}`, unit: (u) => u };
+export const EN_WORDS: ValueWords = { on: "on", off: "off", oneOf: (list) => `one of ${list}`,
+  anyOf: (list) => `any of ${list}`, unit: (u) => u };
 
 /** The unit the page writes after a number, list or table ("" = none; USD and % are written by the number). */
 function unitAfter(d: Pick<SettingDefinition, "value_type" | "unit">, w: ValueWords): string {
@@ -187,11 +190,18 @@ export function formatValue(value: SettingValue | undefined | null, d: Pick<Sett
   return `${JSON.stringify(value)}${unitAfter(d, w)}`;
 }
 
-/** The bounds as text ("1 – 1000 posts/day", "one of soft, hard"); "" when the setting has none. */
+/** The bounds as text ("1 – 1000 posts/day", "one of soft, hard", "any of USD, VND" for a list key with allowed
+ *  values, which may also carry an entry range); "" when the setting has none. */
 export function boundsText(d: Pick<SettingDefinition, "value_type" | "min_value" | "max_value" | "allowed_values" | "unit">,
   w: ValueWords = EN_WORDS): string {
   if (d.value_type === "enum" && d.allowed_values) return w.oneOf(d.allowed_values.join(", "));
-  if (d.min_value == null && d.max_value == null) return "";
+  const choices = d.value_type === "list" && d.allowed_values?.length ? w.anyOf(d.allowed_values.join(", ")) : "";
+  if (d.min_value == null && d.max_value == null) return choices;
+  if (choices) return `${choices} · ${rangeText(d, w)}`;
+  return rangeText(d, w);
+}
+
+function rangeText(d: Pick<SettingDefinition, "min_value" | "max_value" | "unit">, w: ValueWords): string {
   const lo = d.min_value == null ? "…" : String(d.min_value);
   const hi = d.max_value == null ? "…" : String(d.max_value);
   return `${lo} – ${hi}${d.unit ? ` ${w.unit(d.unit)}` : ""}`;
