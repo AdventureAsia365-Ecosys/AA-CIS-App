@@ -83,6 +83,13 @@ export function bookingAgencyInvoicesUrl(tenantId: string): string {
   return `${BOOKING_ADMIN_URL}/agency-billing?${q.toString()}`;
 }
 
+/** AA-1189 D2 — Tenant 360 › Billing › "Commercial terms": the agency's Commercial panel in Booking admin (tier, rate
+ *  cards, the assortment of AA tours it sees and sells, with maker-checker), found by its CIS tenant id. */
+export function bookingAgencyCommercialUrl(tenantId: string): string {
+  const q = new URLSearchParams({ tenant: tenantId });
+  return `${BOOKING_ADMIN_URL}/pricing/agency-tiers/commercial?${q.toString()}`;
+}
+
 /** Booking admin page of one staff account (Booking route app/(staff)/staff/[cisUserId]). */
 export function bookingStaffUrl(cisUserId: string): string {
   return `${BOOKING_ADMIN_URL}/staff/${encodeURIComponent(cisUserId)}`;

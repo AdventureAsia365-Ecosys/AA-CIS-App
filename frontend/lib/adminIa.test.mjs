@@ -34,7 +34,7 @@ import {
 import {
   API_WRITE_RULES, PAGE_RULES, STAFF_ROLES, can, canReadAdminPath, canSeeNavItem, canSeePage, canWriteAdminPath, pageRule,
 } from "./rbac.ts";
-import { BOOKING_ADMIN_URL, appPageUrl, bookingAgencyInvoicesUrl } from "./apps.ts";
+import { BOOKING_ADMIN_URL, appPageUrl, bookingAgencyCommercialUrl, bookingAgencyInvoicesUrl } from "./apps.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const APP = join(FRONTEND, "app");
@@ -378,6 +378,8 @@ test("13. Trade (AA-1037, ADR 0019 d9): Booking admin pages through the app regi
   const t = "11111111-2222-3333-4444-555555555555";
   assert.equal(bookingAgencyInvoicesUrl(t), `${BOOKING_ADMIN_URL}/agency-billing?tab=invoices&tenant=${t}`);
   assert.equal(bookingAgencyInvoicesUrl("a&b=c"), `${BOOKING_ADMIN_URL}/agency-billing?tab=invoices&tenant=a%26b%3Dc`);
+  // AA-1189 D2: the agency's Commercial panel (assortment) in Booking, by tenant id.
+  assert.equal(bookingAgencyCommercialUrl(t), `${BOOKING_ADMIN_URL}/pricing/agency-tiers/commercial?tenant=${t}`);
 
   // adminNav.tsx: external entries are built through the registry, never active, followed in the same tab.
   const nav = read("app/_kit/adminNav.tsx");

@@ -1789,7 +1789,7 @@ async def start_write(
     # -> 409 tour_discontinued / tour_paused (router), instead of the old 500 when the atom left the live view.
     async with pool.acquire() as conn:
         tour_of = (await _tl.request_tours(conn, tenant_id, [request_id])).get(str(request_id))
-        await _tl.ensure_served(conn, tour_of, "write new content")
+        await _tl.ensure_served(conn, tour_of, "write new content", tenant_id=tenant_id)
     if req["status"] != "approved":
         raise RequestNotReadyError(
             f"request_id={request_id} is status={req['status']!r}, expected 'approved' — "

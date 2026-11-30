@@ -45,6 +45,19 @@ soft). `GET /v1/marketplace` (the studio's "In my catalog") reads it the same wa
 `price_usd` = its amount when the currency is USD. CIS never computes a price and never shows `raw_tours.price_raw` as
 one (ADR 0005 d7); since AA-1188 no tenant read selects it.
 
+CIS as a consumer of the per-agency assortment (AA-1189 D2, contract `booking.assortment.v1`, AA-Ecosys
+`docs/contracts/booking.assortment.v1.md`; Booking bk-079 grants `booking.v_tenant_assortment_v1` to `cis_app`): which
+AA tours an agency sees and sells is Booking's data (one source of truth, root ADR 0019 b15 as amended S299).
+`shared/booking_assortment.py` reads the tenant's rules on MAIN (a tour rule beats a country rule, a country rule beats
+the mode `all` | `allow_list`; key = the catalog key, country = `raw_tours.country_iso2`) and the Content studio applies
+them: `GET /v1/tours/pool` filters in SQL (rows, total and the country list; read before the tenant block, like the
+AA-859 MAIN exceptions), `GET /v1/marketplace` ("In my catalog") leaves such a tour out (the tenant's versions are
+kept), and new work on such a tour (add / rewrite, retry, T8 goal, T9 write, publish, put back online) answers 409
+`tour_not_offered` through `shared.tour_liveness.ensure_served`, before any charge. A tour without a known country is
+not offered while a country is denied. The view not there (42P01) or not granted (42501) = no restriction; once
+Booking registered bk-079 that raises the ops check `booking_assortment_unavailable`; any other read error is raised. Staff edit the rules in
+Booking admin (Pricing → Agency tiers → Commercial); Tenant 360 › Billing links there ("Commercial terms").
+
 **Tour reference prices (AA-1091, root ADR 0005 d7; CIS 402 / 403).** The structured REFERENCE price of an AA tour
 (amount, currency, basis `per_person` | `per_group` | `from`) lives in `silver_aa_internal.tour_reference_price`, one row
 per catalog key (`raw_tours.source_key`, stable across source versions); the free text stays in `raw_tours.price_raw`

@@ -297,6 +297,24 @@ def _served_state_unknown(request, monkeypatch):
     monkeypatch.setattr(tour_liveness, "request_tours", _no_tours)
 
 
+# AA-1189 D2: the Content studio reads the agency's AA assortment from AA-Booking's view booking.v_tenant_assortment_v1
+# on the main pool (shared/booking_assortment.py: the pool, "In my catalog" and every new-work check). Unit tests have
+# no Booking schema and script their pools call by call: by default the read answers "every tour" without touching
+# them. The reads are tested in tests/unit/test_aa1189_assortment.py and on Postgres
+# (tests/integration/test_aa1189_assortment_pool.py). Mark a test `real_assortment` to keep the real functions.
+@pytest.fixture(autouse=True)
+def _assortment_every_tour(request, monkeypatch):
+    if "real_assortment" in request.keywords:
+        return
+    from shared import booking_assortment
+
+    async def _open(*_args, **_kwargs):
+        return booking_assortment.OPEN
+
+    monkeypatch.setattr(booking_assortment, "load", _open)
+    monkeypatch.setattr(booking_assortment, "load_on", _open)
+
+
 # AA-1002 (gateway slice S2): every catalog-key call asks shared/llm_client/vendor_route.py whether an Anthropic API
 # deployment comes first, which reads the connection registry (a DB read, cached in process). Unit tests have no DB:
 # by default the registry is EMPTY (today's path), so no test opens a connection and none depends on what another

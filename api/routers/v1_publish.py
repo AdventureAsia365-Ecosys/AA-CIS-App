@@ -526,8 +526,8 @@ async def publish(piece_id: UUID, request: Request, tenant=Depends(get_tenant),
     pool = request.app.state.pool
     tenant_id = tenant["sub"]
 
-    # 1. the caller's piece (ownership + approval in one query; 404 covers "not yours" and "not found") and its
-    #    channel's connection
+    # 1. the caller's piece (ownership + approval, one query; 404 = not yours / not found) and its channel connection
+    offer = await _tl.load_offer(pool, tenant_id)  # AA-1189 D2: the agency's AA assortment (MAIN, before the block)
     async with acquire_scoped_conn(request, tenant_id, PUBLISH_FLAG, fail_closed=True) as (conn, used_tenant_pool):
         logger.info("aa859_publish", piece_id=str(piece_id), tenant_id=tenant_id, used_tenant_pool=used_tenant_pool)
         piece = await conn.fetchrow(_PUBLISH_PIECE_SQL.format(tenant_cond=_PUBLISH_PIECE_TENANT_COND),
@@ -537,7 +537,7 @@ async def publish(piece_id: UUID, request: Request, tenant=Depends(get_tenant),
         req_id = piece.get("request_id")
         tour_of = (await _tl.request_tours(conn, tenant_id, [req_id])).get(req_id) if req_id else None
         try:
-            await _tl.ensure_served(conn, tour_of, "publish a new post")
+            await _tl.ensure_served(conn, tour_of, "publish a new post", offer=offer)
         except TourNotServedError as exc:
             raise refuse_http(exc) from exc
         integ = await conn.fetchrow(_PUBLISH_INTEGRATION_SQL, tenant_id, INTEGRATION_TYPE[channel])
@@ -646,10 +646,9 @@ async def publish(piece_id: UUID, request: Request, tenant=Depends(get_tenant),
     logger.info("channel_publish", tenant_id=tenant_id, piece_id=str(piece_id), channel=channel,
                 success=success, external_id=external_id, error=error_msg, used_tenant_pool=used_for_finish)
 
-    # AA-613 — audit every publish attempt so admin monitor can count publishes per tenant/
-    # channel/time (publish_log already records the row; this is the tenant-activity feed's own
-    # semantic event, same as export's CONTENT_EXPORTED). Best-effort — a lost audit row must
-    # never turn a real successful publish into an error the tenant sees.
+    # AA-613 — audit every publish attempt so admin monitor can count publishes per tenant/channel/time (publish_log
+    # already records the row; this is the tenant-activity feed's own semantic event, same as export's
+    # CONTENT_EXPORTED). Best-effort — a lost audit row must never turn a real successful publish into an error.
     # AA-859 MAIN exception: audit_log has no RLS and no aa_app_user grant; written after the tenant blocks.
     try:
         await write_audit_log(
@@ -780,6 +779,7 @@ async def put_back(publish_id: UUID, request: Request, tenant=Depends(get_tenant
     try:
         async with pool.acquire() as conn:
             page = await conn.fetchrow(_pb.DRAFTED_PAGE_SQL, tenant_id, list(_pb.WORDPRESS_CHANNELS), pid)
+            offer = await _tl.load_offer_on(conn, tenant_id) if page is not None else None  # AA-1189 D2 assortment
     except asyncpg.UndefinedTableError:
         page = None
     if page is None:
@@ -805,7 +805,7 @@ async def put_back(publish_id: UUID, request: Request, tenant=Depends(get_tenant
         tour_of = ((await _tl.request_tours(conn, tenant_id, [row["request_id"]])).get(row["request_id"])
                    if row["request_id"] else None)
         try:
-            await _tl.ensure_served(conn, tour_of, "put this page back online")
+            await _tl.ensure_served(conn, tour_of, "put this page back online", offer=offer)
         except TourNotServedError as exc:
             raise refuse_http(exc) from exc
         integ = await conn.fetchrow(_PUBLISH_INTEGRATION_SQL, tenant_id, INTEGRATION_TYPE["blog"])
