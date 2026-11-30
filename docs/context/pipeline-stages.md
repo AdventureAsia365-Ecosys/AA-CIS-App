@@ -355,7 +355,7 @@
     publish of a facts draft that another person published is reviewed and does not count); while
     `cis.content.publish_two_person` is on, an **automatic exit** (S1 auto publish, recompose, lambda) refuses a hand-made tour whose facts a person wrote since
     its last publish, or that was never published (`FactsReviewRequiredError`, version -> `hitl`; S1 files it in the
-    Review Queue, where the approve counts the facts writers). **The drawer** (`PATCH /admin/tours/{id}/raw`) refuses a
+    Review Queue, where the approve counts the facts writers). **The drawer** (`PATCH /admin/tours/{id}/raw`, and `PATCH …/country`) refuses a
     hand-made tour's facts (409 `manual_tour_use_workspace`; only `price_raw` stays there) and its Original tab shows
     them read-only with a link to the workspace (`raw.entry_origin` in the detail); a supplier sheet never merges into,
     replaces or joins it (Excel re-import T1 above). **Facts saves** (`PUT …/tours/{id}/facts`, content.write; hand-made tours only, 409 `not_hand_made`): before the
@@ -368,9 +368,12 @@
     `raw_tour.facts_draft_saved` per save; a save back to the live values discards it). The editor shows "Draft
     pending review" with the diff against the live facts (served columns, then the cover and each day's photos) and
     edits the draft's form. It is published or discarded through the same `/admin/tours/{id}/fact-draft` routes:
-    the publish runs the two-person rule over **every person who saved the draft**, a live source, a stale check
+    the publish carries the draft version the reviewer saw (`expected_version`, 409 `fact_draft_changed` when it was
+    saved since; the tour row is locked before the draft) and runs the two-person rule over **every person who saved
+    the draft**, a live source, a stale check
     against the live values it was made from (409 `fact_draft_stale`) and the required list on the draft's facts (409
-    `required_missing`), then writes the served columns, one `staff_edit` history row (the draft's author and reason),
+    `required_missing`), then writes the served columns the draft changes (any other value, e.g. a supplier link made
+    meanwhile, stays), one `staff_edit` history row (the draft's author and reason),
     the draft's status, the audit row `raw_tour.facts_draft_published` (the publisher) and the source fan-out; GET
     answers `kind: workspace`; the hand-made refusal of sheet drafts does not apply to it. A save carries the
     `expected_saved_at` it loaded (the draft's while one is open; 422 `expected_saved_at_required` without it once the
