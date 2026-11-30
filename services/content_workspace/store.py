@@ -515,10 +515,10 @@ async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: 
             live = _check_savable(row, old, expected_saved_at=expected_saved_at, reason=why,
                                   two_person=await gate.switch_on(conn))
             stored = F.normalize(form, tour_type_label=_tour_type_label(form.tour_type, old, opts))
-            await _check_images(conn, stored, old)
             new_cols, sup, changed, hist_b, hist_a = await _plan_save(pool, row, form, stored, old, country)
             if not changed:
                 return {"tour_id": tour_id, "saved": False, "saved_at": old.get("saved_at")}
+            await _check_images(conn, stored, old)
             if live:                     # AA-1148 review: a live tour stays complete
                 await _refuse_incomplete_live(pool, conn, tour_id, stored, country, sup, lim)
             stored["saved_at"] = _now_iso()

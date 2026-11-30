@@ -1,11 +1,12 @@
 """AA-1181 (S299) slice (f) — images on hand-made tours on real Postgres (migration 505):
 
 - shared.v_tour_photos lists a hand-made tour's picks first (cover = position 1, then each day's photos in order, a
-  photo picked twice once), with the canonical path of the file and match_source manual, then the tour's own Drive
-  photos; a rejected or unserved pick and a malformed id are left out; a malformed manual_facts never fails the view;
+  file picked twice once, even through two rows of the same sha256), with the canonical path of the file and
+  match_source manual, then the tour's own Drive photos (a Drive copy of a picked file once); a rejected or unserved
+  pick and a malformed id are left out; a malformed manual_facts never fails the view;
 - a sheet tour's rows and positions are exactly 290's, and the tour the library photo belongs to keeps it;
-- the photo library reads of services/content_workspace/images.py: one row per file (the canonical copy), the country
-  filter, the day's places first, describe / check_picks against served rows;
+- the photo library reads of services/content_workspace/images.py: one row per file (the canonical copy chosen across
+  every country, then the country filter), the day's places first, describe / check_picks against served rows;
 - re-applying 505 is a no-op (its own guard passes).
 
 Each test runs in one transaction that is rolled back (the re-apply test commits nothing new). Invented names only."""
@@ -109,27 +110,31 @@ async def _rows(c, tour_id):
 
 
 @pytest.mark.asyncio
-async def test_a_hand_made_tour_lists_its_picks_first_then_its_own_photos(conn):
+async def test_a_hand_made_tour_lists_its_picks_first_once_per_file_then_its_own_photos(conn):
     c = conn
     sheet = await _tour(c)
     canonical = await _photo(c, sha="c" * 64, tour_id=sheet, age=timedelta(days=2), file_name="b.jpg")
     copy = await _photo(c, sha="c" * 64, age=timedelta(days=1))           # same file, later row
-    day1 = await _photo(c, sha="d" * 64, tour_id=sheet, file_name="a.jpg")
+    day1 = await _photo(c, sha="d" * 64, tour_id=sheet, file_name="a.jpg", age=timedelta(hours=1))
+    day1_twin = await _photo(c, sha="d" * 64, tour_id=sheet, file_name="c.jpg")   # a Drive copy in the same tour
     rejected = await _photo(c, sha="e" * 64, status="rejected")
     unserved = await _photo(c, sha="f" * 64, served=False)
-    hand = await _tour(c, manual_facts=_facts(copy, [day1, copy, rejected], ["zz-not-an-id", unserved, day1]))
+    hand = await _tour(c, manual_facts=_facts(copy, [day1, copy, rejected],
+                                              ["zz-not-an-id", unserved, canonical, day1_twin]))
     own = await _photo(c, sha="9" * 64, tour_id=hand, file_name="own.jpg")
+    await _photo(c, sha="c" * 64, tour_id=hand, file_name="dup.jpg")      # a Drive copy of the picked cover's file
 
     rows = await _rows(c, hand)
-    assert [r["photo_id"] for r in rows] == [copy, day1, own]
+    assert [r["photo_id"] for r in rows] == [copy, day1, own]                 # each file once, first place wins
     assert [r["position"] for r in rows] == [1, 2, 3]
     assert rows[0]["path"] == f"/content/photos/{canonical}"              # one URL per file (290)
+    assert rows[1]["path"] == f"/content/photos/{day1}"
     assert [r["match_source"] for r in rows] == ["manual", "manual", "auto"]
 
-    # the sheet tour the library photos belong to keeps them, in 290's order
+    # the sheet tour the library photos belong to keeps them, in 290's order (its two copies of one file included)
     sheet_rows = await _rows(c, sheet)
     old = {str(r["photo_id"]): r["position"] for r in await c.fetch(OLD_POSITIONS, sheet)}
-    assert {r["photo_id"]: r["position"] for r in sheet_rows} == old == {day1: 1, canonical: 2}
+    assert {r["photo_id"]: r["position"] for r in sheet_rows} == old == {day1: 1, canonical: 2, day1_twin: 3}
 
 
 @pytest.mark.asyncio
@@ -174,15 +179,21 @@ async def test_the_library_lists_one_row_per_file_by_country_with_the_day_places
     first = await _photo(c, sha="4" * 64, age=timedelta(days=1), label="zzbeach morning", credit="Zz Studio")
     await _photo(c, sha="4" * 64, label="zzbeach morning")                 # a copy: not listed again
     on_place = await _photo(c, sha="5" * 64, destination_id=dest, label="zzbeach cove")
-    await _photo(c, sha="6" * 64, country="Bhutan", label="zzbeach far")
+    far = await _photo(c, sha="6" * 64, country="Bhutan", label="zzbeach far")
     await _photo(c, sha="7" * 64, status="rejected", label="zzbeach rejected")
+    # a file whose canonical (earliest) copy is filed under another country: listed for Vietnam under that id
+    abroad = await _photo(c, sha="a2" * 32, country="Bhutan", age=timedelta(days=3), label="zzbeach shared")
+    await _photo(c, sha="a2" * 32, label="zzbeach shared")
     pool = _OneConnPool(c)
 
     out = await IMG.search(pool, "zzbeach", country="VN", places=["Zzquill  Cove"], limit=10)
-    assert [r["id"] for r in out] == [on_place, first]
+    assert [r["id"] for r in out][:2] == [on_place, first]
+    assert {r["id"] for r in out} == {on_place, first, abroad}           # the view's path id, not the local copy
     assert out[1]["credit"] == "Zz Studio" and out[0]["place"] == "Zzquill Cove"
     every = await IMG.search(pool, "zzbeach", country=None, limit=10)
-    assert len(every) == 3                                               # Bhutan too; never the rejected one
+    assert len(every) == 4                                               # Bhutan too; never the rejected one
+    bhutan = await IMG.search(pool, "zzbeach", country="BT", limit=10)
+    assert {r["id"] for r in bhutan} == {abroad, far}
     assert len(await IMG.search(pool, "zzbeach", country=None, limit=1)) == 1
 
 
@@ -227,6 +238,33 @@ async def test_a_published_hand_made_tour_shows_its_cover_in_the_catalog(conn):
     paths = [r["path"] for r in await c.fetch(
         "SELECT path FROM catalog.v_tour_photo WHERE tour_id = $1::uuid ORDER BY position", hand)]
     assert paths == [f"/content/photos/{cover}", f"/content/photos/{day}"]
+
+
+def _guard_sql() -> str:
+    text = open(MIGRATION).read()
+    start = text.index("PERFORM set_config('aa.m505_before', (") + len("PERFORM set_config('aa.m505_before', (")
+    return text[start:text.index("), true);", start)]
+
+
+def _view_sql() -> str:
+    text = open(MIGRATION).read()
+    start = text.index("CREATE OR REPLACE VIEW shared.v_tour_photos")
+    return text[start:text.index("COMMENT ON VIEW shared.v_tour_photos")]
+
+
+@pytest.mark.asyncio
+async def test_the_guard_catches_a_reordered_pipeline_gallery(conn):
+    c = conn
+    sheet = await _tour(c)
+    await _photo(c, sha="b4" * 32, tour_id=sheet, file_name="a.jpg")
+    await _photo(c, sha="b5" * 32, tour_id=sheet, file_name="b.jpg")
+    guard = _guard_sql()
+    before = await c.fetchval(guard)
+    await c.execute(_view_sql())                                       # the same statement: the guard passes
+    assert await c.fetchval(guard) == before
+    await c.execute(_view_sql().replace("(r.match_source = 'manual') DESC, r.file_name)",
+                                        "(r.match_source = 'manual') DESC, r.file_name DESC)"))
+    assert await c.fetchval(guard) != before                           # a reordered gallery (and cover) is caught
 
 
 @pytest.mark.asyncio

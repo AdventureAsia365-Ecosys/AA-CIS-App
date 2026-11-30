@@ -398,8 +398,9 @@
     person shows every country, the day's places first, with their credit; at most
     `cis.content.manual_tour.photo_search_limit`, 24), never uploaded. They are facts (`manual_facts.cover_photo`,
     `days[].photos`, stored only when set) saved with the form (422 `photo_unknown` for a new id the library does not
-    serve, `too_many_photos` above `cis.content.manual_tour.max_day_photos`, 6). `shared.v_tour_photos` lists them
-    first for the tour (cover = position 1, then the days in order, `match_source` manual, the file's canonical path),
+    serve, `too_many_photos` for a photo added to a day over `cis.content.manual_tour.max_day_photos`, 6). `shared.v_tour_photos` lists them
+    first for the tour (cover = position 1, then the days in order, once per file, `match_source` manual, the file's
+    canonical path; ids read by `shared.manual_tour_photo_ids`),
     so `catalog.v_tour` (cover, photo count), `catalog.v_tour_photo`, the agency pool cover and Booking show them once
     the tour is published; a photo rejected on the Photos page leaves the tour too. A missing cover is the hint
     `cover_image` (required while `cis.content.manual_tour.cover_required` is on). Code:

@@ -133,6 +133,9 @@ def test_a_search_passes_the_country_name_the_query_the_day_places_and_the_limit
     assert args == ("Vietnam", "quillmoor", "%quillmoor%", "%quíllmoor%", ["hoi an", "quillmoor"], 7)
     assert "shared.place_photo" in sql and "status = 'matched'" in sql and "s3_key_large IS NOT NULL" in sql
     assert "DISTINCT ON (COALESCE(p.sha256" in sql                 # one row per file: the canonical copy
+    inner, outer = sql.split("SELECT lib.id", 1)
+    assert "bool_or(" in inner and "p.country" not in inner.split("WHERE", 1)[1]   # canonical across countries
+    assert "lib.in_country" in outer                                # then the country filter
     assert out[0]["id"] == P1 and out[0]["credit"] == "Zz Studio" and out[0]["available"] is True
     assert out[0]["path"] == f"/content/photos/{P1}"
     assert out[0]["url_small"].endswith(f"/content/photos/{P1}?size=small")
@@ -176,6 +179,20 @@ def test_a_day_with_more_photos_than_the_setting_is_refused():
         asyncio.run(IMG.check_picks(_Pool(), F.normalize(_form(None, [P1], [P1, P2, P3])), {}))
     assert e.value.status == 422 and e.value.code == "too_many_photos"
     assert e.value.extra == {"max_day_photos": 2, "days": [2]}
+
+
+def test_a_day_over_a_lowered_cap_blocks_only_a_save_that_adds_to_it():
+    p4 = "aaaaaaaa-0000-4000-8000-000000000004"
+    old = F.normalize(_form(None, [P1, P2, P3], []))     # saved while the cap was higher
+    with _rules(max_day_photos=2):
+        quiet = _Pool()
+        asyncio.run(IMG.check_picks(quiet, F.normalize(_form(P1, [P1, P2, P3], [])), old))   # nothing new
+        elsewhere = _Pool(rows=[{"id": p4}])
+        asyncio.run(IMG.check_picks(elsewhere, F.normalize(_form(None, [P1, P2, P3], [p4])), old))
+        with pytest.raises(IMG.ImageError) as e:
+            asyncio.run(IMG.check_picks(_Pool(), F.normalize(_form(None, [P1, P2, P3, p4], [])), old))
+    assert quiet.calls == [] and elsewhere.calls[0][1] == ([p4],)    # the crowded day 1 gained nothing: allowed
+    assert e.value.code == "too_many_photos" and e.value.extra == {"max_day_photos": 2, "days": [1]}
 
 
 def test_a_new_photo_must_be_served_by_the_library():

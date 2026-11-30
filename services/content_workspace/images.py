@@ -4,7 +4,8 @@ CIS already holds, instead of uploading files.
 The library is shared.place_photo (AA-708): the AA photos synced from the CON board's Drive folders, stored in S3 with
 their renditions, served at /content/photos/<id> (a redirect to the photos CDN) and carrying their ``credit``. Only a
 matched photo with its renditions is offered (the rows the photo read views serve), one row per file: copies of the
-same file (sha256) collapse to the canonical row, the id shared.v_tour_photos names in ``path`` (CIS 290). No upload,
+same file (sha256) collapse to the canonical row, the id shared.v_tour_photos names in ``path`` (CIS 290), chosen across
+every country before the country filter. No upload,
 no new bucket, no new IAM: a staff upload of new files would need a write path to the photos prefix the API does not
 have (follow-up in docs/implementation-notes/AA-1181.md).
 
@@ -13,7 +14,7 @@ workspace/facts.py), saved with the facts. shared.v_tour_photos (CIS 505) lists 
 views, the agency pool cover and Booking read them like the Drive photos of a sheet tour.
 
 Every read fails soft (None) except :func:`check_picks`, which refuses a save that adds a photo the library does not
-serve (422 ``photo_unknown``) or more photos on a day than the setting allows (422 ``too_many_photos``). A photo picked
+serve (422 ``photo_unknown``) or adds a photo to a day over the setting's cap (422 ``too_many_photos``). A photo picked
 earlier and rejected since on the Photos page never blocks a save: it is shown as unavailable and the view leaves it
 out.
 """
@@ -30,20 +31,25 @@ logger = structlog.get_logger()
 
 # A served library photo: matched, with its 1600 w rendition (the rule of shared.v_tour_photos).
 _SERVED = "p.status = 'matched' AND p.s3_key_large IS NOT NULL"
-# The canonical row of each file: the earliest served row of the same sha256 (CIS 290), else the row itself.
+# The canonical row of each file: the earliest served row of the same sha256 (CIS 290), else the row itself, chosen
+# across every country (the id shared.v_tour_photos names in ``path``); a file is listed for a country when any served
+# copy of it is in that country (the window runs before DISTINCT ON).
 _LIBRARY_SQL = f"""
     WITH lib AS (
         SELECT DISTINCT ON (COALESCE(p.sha256, p.id::text))
                p.id, p.place_label, p.country, p.credit, p.width, p.height, p.tour_folder, p.file_name,
-               d.name AS place, COALESCE(d.name_norm, lower(d.name)) AS place_key, p.created_at
+               d.name AS place, COALESCE(d.name_norm, lower(d.name)) AS place_key, p.created_at,
+               bool_or($1::text IS NULL OR lower(p.country) = lower($1))
+                   OVER (PARTITION BY COALESCE(p.sha256, p.id::text)) AS in_country
           FROM shared.place_photo p
           LEFT JOIN shared.destinations d ON d.id = p.destination_id
-         WHERE {_SERVED} AND ($1::text IS NULL OR lower(p.country) = lower($1))
+         WHERE {_SERVED}
          ORDER BY COALESCE(p.sha256, p.id::text), p.created_at, p.id
     )
     SELECT lib.id::text AS id, lib.place_label, lib.country, lib.credit, lib.width, lib.height, lib.place
       FROM lib
-     WHERE ($2::text = '' OR lib.place_key LIKE $3 OR lower(COALESCE(lib.place_label, '')) LIKE $4
+     WHERE lib.in_country
+       AND ($2::text = '' OR lib.place_key LIKE $3 OR lower(COALESCE(lib.place_label, '')) LIKE $4
             OR lower(COALESCE(lib.tour_folder, '')) LIKE $4)
      ORDER BY COALESCE(lib.place_key = ANY($5::text[]), false) DESC, COALESCE(lib.place_key = $2, false) DESC,
               lib.place NULLS LAST,
@@ -154,18 +160,20 @@ async def checklist_args(pool, facts: dict) -> dict:
 
 
 async def check_picks(db, stored: dict, old: dict) -> None:
-    """Refuse a save whose day holds more photos than ``max_day_photos`` (422 ``too_many_photos``) or that adds a photo
-    the library does not serve (422 ``photo_unknown``). Photos the tour already held are not checked again: a photo
-    rejected since never blocks a save. ``db`` has ``fetch`` (a connection, or the pool)."""
-    rules = await policy.images()
-    cap = rules.max_day_photos
-    crowded = [i + 1 for i, d in enumerate(stored.get("days") or []) if len(d.get("photos") or []) > cap]
+    """Refuse a save that adds a photo to a day already holding more than ``max_day_photos`` (422 ``too_many_photos``)
+    or that adds a photo the library does not serve (422 ``photo_unknown``). Only what the save adds is checked: a day
+    over the cap with no new photo (the setting was lowered since) and a photo held before and rejected since never
+    block a save. ``db`` has ``fetch`` (a connection, or the pool)."""
+    held = set(picked(old))
+    new = [p for p in picked(stored) if p not in held]
+    if not new:
+        return
+    cap = (await policy.images()).max_day_photos
+    crowded = [i + 1 for i, d in enumerate(stored.get("days") or [])
+               if len(d.get("photos") or []) > cap and any(p not in held for p in d.get("photos") or [])]
     if crowded:
         raise ImageError(422, "too_many_photos", f"A day holds at most {cap} photos",
                          {"max_day_photos": cap, "days": crowded})
-    new = [p for p in picked(stored) if p not in set(picked(old))]
-    if not new:
-        return
     served = {r["id"] for r in await db.fetch(_SERVED_IDS_SQL, new)}
     unknown = [p for p in new if p not in served]
     if unknown:
