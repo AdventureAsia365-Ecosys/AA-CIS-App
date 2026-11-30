@@ -308,10 +308,13 @@ def _definition(key: str) -> Definition:
 def shape_problem(key: str, value: Any) -> Optional[str]:
     """Why ``value`` breaks the shape its key needs beyond the generic value-type check (None = fine). A json key with a
     structured value names its check here: ``cis.content.ai_disclosure`` (AA-1168, CIS 463): an English line, every
-    line non-empty and one line, one hashtag; the disclosure can be reworded, never blanked."""
+    line non-empty and one line, one hashtag; the disclosure can be reworded, never blanked.
+    ``cis.spend.fixed_plan_costs_usd`` (AA-1197, CIS 503): plans with usd 0..100000 and a from / to month window."""
+    from api.services import cost_statement_settings
     from services.acp_content_writing import ai_disclosure_setting
 
-    checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem}
+    checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
+              cost_statement_settings.KEY: cost_statement_settings.value_problem}
     check = checks.get(key)
     return check(value) if check else None
 

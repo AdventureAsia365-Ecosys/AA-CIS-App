@@ -387,6 +387,9 @@ export const API_READ_RULES: { prefix: string; caps: readonly Capability[]; role
   // AA-1197 — backend /admin/aws-bills/* (the monthly AWS bill per account): the AI & spend roles, re-checked by the
   // backend (staff_policy, spend.read; refresh spend.write; close: the admin role and a Cognito session).
   { prefix: "aws-bills", caps: ["spend.read"], roles: AI_SPEND },
+  // AA-1197 slice 3 — backend /admin/cost-statement/* (the whole system's monthly cost statement, JSON / CSV / PDF):
+  // the AI & spend roles, re-checked by the backend (staff_policy, spend.read).
+  { prefix: "cost-statement", caps: ["spend.read"], roles: AI_SPEND },
 ];
 
 /** May `role` call backend /admin/{path} at all (any method)? (path without the leading slash) */

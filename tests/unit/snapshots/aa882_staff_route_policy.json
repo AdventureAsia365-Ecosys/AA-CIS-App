@@ -247,6 +247,10 @@
     "capability": "spend.read",
     "module": "api.routers.admin_aws_bills"
   },
+  "GET /admin/aws-bills/{account_key}/{month}/pdf": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bills"
+  },
   "GET /admin/billing": {
     "capability": "tenant.read|billing.read",
     "module": "api.routers.admin_pipeline"
@@ -358,6 +362,18 @@
   "GET /admin/cost-ops/forecast": {
     "capability": "spend.read",
     "module": "api.routers.admin_llm_ops"
+  },
+  "GET /admin/cost-statement/{month}": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_cost_statement"
+  },
+  "GET /admin/cost-statement/{month}/csv": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_cost_statement"
+  },
+  "GET /admin/cost-statement/{month}/pdf": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_cost_statement"
   },
   "GET /admin/dashboard/hubs": {
     "capability": null,

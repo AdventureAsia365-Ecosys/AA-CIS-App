@@ -271,12 +271,12 @@ POLICY: dict[tuple[str, str], Any] = {
     # admin_llm_ops — money reads (Cost Operations page, admin-only)
     ("GET", "/admin/cost-explorer"): SPEND_READ, ("GET", "/admin/dfs-balance"): SPEND_READ,
     ("GET", "/admin/dfs-usage"): SPEND_READ, ("GET", "/admin/dfs-usage/by-country"): SPEND_READ,
-    ("GET", "/admin/dfs-usage/runs"): SPEND_READ,          # AA-665 C2 — DFS spend by job
-    ("GET", "/admin/cost-ops/forecast"): SPEND_READ,       # AA-665 C3 — month-end forecast vs budget
+    ("GET", "/admin/dfs-usage/runs"): SPEND_READ, ("GET", "/admin/cost-ops/forecast"): SPEND_READ,  # AA-665 C2, C3
     ("GET", "/admin/llm-usage/calls"): SPEND_READ, ("GET", "/admin/llm-usage/tree"): SPEND_READ,
     ("GET", "/admin/spend/daily"): SPEND_READ, ("GET", "/admin/aws-bills"): SPEND_READ,   # AA-1197 Monthly bills
     ("GET", "/admin/aws-bills/{account_key}/{month}"): SPEND_READ, ("POST", "/admin/aws-bills/refresh"): SPEND_WRITE,
-    ("GET", "/admin/aws-bills/{account_key}/{month}/csv"): SPEND_READ,
+    **{("GET", "/admin/aws-bills/{account_key}/{month}/" + f): SPEND_READ for f in ("csv", "pdf")},  # pdf: slice 3
+    **{("GET", "/admin/cost-statement/{month}" + p): SPEND_READ for p in ("", "/csv", "/pdf")},  # AA-1197 slice 3
     ("POST", "/admin/aws-bills/{account_key}/{month}/close"): SPEND_WRITE,   # + admin role, Cognito (its router)
     # admin_llm_ops — primary vs shadow model cost (Settings › LLM Models, admin-only tab)
     ("GET", "/admin/llm-shadow/report"): SPEND_READ,

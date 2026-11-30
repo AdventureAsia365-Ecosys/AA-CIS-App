@@ -52,6 +52,22 @@
     month with a weaker answer (empty, zero, or usage down by more than `cis.spend.aws_bill_weak_answer_drop_share`: the
     months before an organization move), it lists
     it under `kept_stored`; a backfill payload stores a range of months once.
+  - **Bill PDF and the monthly cost statement** (AA-1197 slice 3, CIS 503). `GET /admin/aws-bills/{account_key}/{month}/pdf`
+    renders the stored bill as a PDF on the server (`api/services/bill_pdf.py` with the dependency-free, deterministic
+    writer `api/services/pdf_writer.py`, ported from the partner CRM's; standard PDF fonts, no compression, no clock in
+    the bytes). A closed month is sealed: its SHA-256 per renderer version with the account label and ID frozen, in
+    `shared.aws_bill_pdf` (insert-only, only for a closed bill), written at the close or an administrator's download,
+    never while the account ID is unresolved; every later rendering prints the frozen values and is compared
+    (`X-Pdf-Seal`, `pdf_seal` in the bill detail, a red badge and a PDF warning on a mismatch). The bytes are not
+    stored (no write-once bucket for the CIS role). `GET /admin/cost-statement/{month}` (+ `/csv`, `/pdf`;
+    `api/services/cost_statement.py`, Spend › Statement, `?tab=statement`) adds, per month, each AWS account's stored
+    bill (basis "AWS bill", its status), the vendor spend of the system's own ledgers (basis "System ledger
+    (estimate)": Anthropic / OpenAI / Azure OpenAI API connections from `llm_call_daily` + `llm_call_log`, Jev, DataForSEO,
+    the geocoder) and the fixed plans of `cis.spend.fixed_plan_costs_usd` (basis "Fixed plan"); totals per basis and a
+    grand total (sums of the amounts as shown). Ledger rows served by Amazon Bedrock are listed as left out per serving
+    account (inside its AWS bill, or "not stored: not in the totals"); nothing is counted twice. Fixed plans count
+    only in the months of their from..to window. CSV text cells are guarded against formulas. Reads only: no AWS or
+    vendor call.
   - **How the admin names an AWS account** (AA-998): never by the internal key (acc2 / acc3 stay as keys in
     `account_route`, `llm_call_log.account` and the cost rows) but by its 12-digit account ID, read at run time
     (acc2: STS of the task's own credentials, once per process; acc3: `BEDROCK_ACCT_PRIMARY`) by

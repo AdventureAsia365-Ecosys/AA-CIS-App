@@ -41,8 +41,8 @@ logger = structlog.get_logger()
 
 __all__ = ["ALL", "AUDIT_ACTION", "AUDIT_CORRECTION_QUEUED", "AUDIT_REVISION", "BillStateConflict", "BillsUnavailable",
            "SYSTEM_ACTOR", "WEAK_ANSWER_DROP_SHARE", "audit_correction_queued", "backfill_months", "bill_accounts",
-           "bill_csv", "close_day", "close_month", "get_bill", "list_bills", "months_to_refresh", "parse_month",
-           "refresh", "refresh_enabled", "status_for", "usage_of", "weak_answer", "weak_drop_share"]
+           "bill_csv", "close_day", "close_month", "csv_text", "get_bill", "list_bills", "months_to_refresh",
+           "parse_month", "refresh", "refresh_enabled", "status_for", "usage_of", "weak_answer", "weak_drop_share"]
 
 AUDIT_ACTION = "aws_bill.close"
 AUDIT_CORRECTION_QUEUED = "aws_bill.correction_queued"
@@ -411,7 +411,7 @@ _LINES_SQL = """
     SELECT dimension, service, billing_entity, record_type, unblended, net_unblended, estimated
       FROM shared.aws_bill_line
      WHERE bill_id = $1
-     ORDER BY dimension, coalesce(service, billing_entity), record_type
+     ORDER BY dimension, coalesce(service, billing_entity) COLLATE "C", record_type COLLATE "C"
 """
 
 
@@ -419,7 +419,7 @@ def _iso(v: Optional[datetime]) -> Optional[str]:
     return v.isoformat() if v is not None else None
 
 
-def _account_meta(account_key: str) -> dict:
+def account_meta(account_key: str) -> dict:
     try:
         account_id = ce.bill_account_id(account_key)
     except Exception as e:  # noqa: BLE001 — a label never fails the page
@@ -471,7 +471,7 @@ async def list_bills(pool: Any) -> dict:
     for k in keys:
         if k not in read and k not in by_account:
             continue
-        accounts.append({**_account_meta(k), "refreshed": k in read, "months": by_account.get(k, [])})
+        accounts.append({**account_meta(k), "refreshed": k in read, "months": by_account.get(k, [])})
     return {"accounts": accounts,
             "settings": {"refresh_enabled": refresh_enabled(), "close_day": close_day(),
                          "accounts": list(bill_accounts())}}
@@ -511,13 +511,24 @@ async def get_bill(pool: Any, account_key: str, month: date, revision: Optional[
     except asyncpg.exceptions.UndefinedTableError as e:
         raise BillsUnavailable("the AWS bill tables are not migrated yet (CIS 502)") from e
     bill = _bill_row(row)
-    bill.update(_account_meta(account_key))
+    bill.update(account_meta(account_key))
     bill["lines"] = [{"dimension": r["dimension"], "service": r["service"], "billing_entity": r["billing_entity"],
                       "record_type": r["record_type"], "unblended": _plain(r["unblended"]),
                       "net_unblended": _plain(r["net_unblended"]), "estimated": r["estimated"]} for r in lines]
     bill["by_service"] = _group(lines, "service")
     bill["by_billing_entity"] = _group(lines, "billing_entity")
     return bill
+
+
+FORMULA_LEADS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_text(value: Any) -> str:
+    """A text cell safe for a spreadsheet: one that starts with a formula character (= + - @ tab CR) gets a leading
+    apostrophe, so a name taken from AWS or a setting is shown, never run (CSV formula injection). Amounts are not
+    passed through it (a negative amount stays a number)."""
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(FORMULA_LEADS) else text
 
 
 CSV_COLUMNS = ("account_key", "month", "revision", "status", "fetched_at", "row", "dimension", "key", "record_type",
@@ -527,15 +538,15 @@ CSV_COLUMNS = ("account_key", "month", "revision", "status", "fetched_at", "row"
 def bill_csv(bill: dict) -> str:
     """The CSV of one stored bill (no AWS call): one row per line (amounts at stored precision), then one row per total
     (rounded to cents, as on the page), each with the bill's account, month, revision, status and fetched_at. The
-    account ID is not in the file (it is shown on the page only)."""
+    account ID is not in the file (it is shown on the page only). Text cells go through :func:`csv_text`."""
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(CSV_COLUMNS)
     head = [bill["account_key"], bill["month"], bill["revision"], bill["status"], bill["fetched_at"] or ""]
     for r in bill["lines"]:
         key = r["service"] if r["dimension"] == "service" else r["billing_entity"]
-        w.writerow([*head, "line", r["dimension"], key, r["record_type"], r["unblended"], r["net_unblended"],
-                    "true" if r["estimated"] else "false"])
+        w.writerow([*head, "line", r["dimension"], csv_text(key), csv_text(r["record_type"]), r["unblended"],
+                    r["net_unblended"], "true" if r["estimated"] else "false"])
     for f in TOTAL_FIELDS:
         net = bill["net_unblended_total_exact"] if f == "unblended_total" else ""
         w.writerow([*head, "total", "", f, "", _cents(bill[f"{f}_exact"]), _cents(net) if net else "",

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  accountText, billPath, billRows, canClose, csvFilename, monthText, statusTone,
+  accountText, billPath, billRows, canClose, csvFilename, monthText, pdfFilename, sealNote, statusTone,
 } from "./awsBills.ts";
 import { canReadAdminPath, canWriteAdminPath } from "./rbac.ts";
 
@@ -58,10 +58,24 @@ test("paths and the CSV file name", () => {
   assert.equal(billPath("infra", "2026-10"), "/api/admin/aws-bills/infra/2026-10");
   assert.equal(billPath("infra", "2026-10", { csv: true, revision: 2 }), "/api/admin/aws-bills/infra/2026-10/csv?revision=2");
   assert.equal(billPath("infra", "2026-10", { close: true }), "/api/admin/aws-bills/infra/2026-10/close");
+  assert.equal(billPath("infra", "2026-10", { pdf: true, revision: 1 }), "/api/admin/aws-bills/infra/2026-10/pdf?revision=1");
+  assert.equal(pdfFilename({ account_key: "infra", month: "2026-10", revision: 1, status: "closed" }),
+    "aws-bill-infra-2026-10-r1-closed.pdf");
   assert.equal(csvFilename({ account_key: "infra", month: "2026-10", revision: 1, status: "closed" }),
     "aws-bill-infra-2026-10-r1-closed.csv");
   assert.equal(monthText("2026-10"), "October 2026");
   assert.equal(monthText("bad"), "bad");
+});
+
+test("seal notes: sealed or matching is fine, a mismatch is an alarm, pending and unresolved are plain notes", () => {
+  const seal = (state) => ({ state, sha256: null, rendered_sha256: "x", match: null, renderer: "r", generated_at: null });
+  assert.deepEqual(sealNote(seal("sealed")), { key: "sealOk", alarm: false });
+  assert.deepEqual(sealNote(seal("match")), { key: "sealOk", alarm: false });
+  assert.deepEqual(sealNote(seal("mismatch")), { key: "sealMismatch", alarm: true });
+  assert.deepEqual(sealNote(seal("unsealed")), { key: "sealPending", alarm: false });
+  assert.deepEqual(sealNote(seal("unresolved")), { key: "sealUnresolved", alarm: false });
+  assert.equal(sealNote(seal("unavailable")), null);
+  assert.equal(sealNote(null), null);
 });
 
 test("BFF: the AI & spend roles read the bills; refresh and close are writes of admin / ai_ops only", () => {
@@ -75,7 +89,8 @@ test("BFF: the AI & spend roles read the bills; refresh and close are writes of 
 
 test("the Spend page has the Monthly bills tab, rendered by AwsBills with its own month view", () => {
   const page = read("../app/admin/spend/page.tsx");
-  assert.match(page, /key: SPEND_BILLS_TAB, label: "tabBills"/);
+  assert.match(page, /\.\.\.MONTH_VIEW_TAB_ITEMS/);
+  assert.match(read("../app/admin/spend/SpendMonthViews.tsx"), /key: SPEND_BILLS_TAB, label: "tabBills"/);
   assert.match(page, /<MonthView tab=\{tab\}/);
   assert.match(read("./awsBills.ts"), /export const SPEND_BILLS_TAB = "bills";/);
   assert.match(read("../app/admin/spend/SpendMonthViews.tsx"), /return <AwsBills \/>/);
