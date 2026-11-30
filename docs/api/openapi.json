@@ -15689,6 +15689,34 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "tenant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tenant Id"
+          },
+          "writer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "t2",
+                  "t9_blog",
+                  "t9_social"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writer"
           }
         },
         "required": [

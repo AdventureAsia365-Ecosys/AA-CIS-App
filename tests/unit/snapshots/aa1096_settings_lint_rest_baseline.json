@@ -420,8 +420,6 @@
   "services/writing_memory/mining.py:MAX_PHRASE_CLUSTERS_PER_OWNER",
   "services/writing_memory/preference.py:MAX_EXAMPLES",
   "services/writing_memory/preference.py:MAX_TOKENS",
-  "services/writing_memory/preference.py:MIN_PIECES",
-  "services/writing_memory/preference.py:MIN_SIGNALS",
   "services/writing_memory/r2.py:MAX_SAMPLE_IDS",
   "services/writing_memory/releases.py:MAX_RULES",
   "services/writing_memory/releases.py:MIN_R0_INPUTS",

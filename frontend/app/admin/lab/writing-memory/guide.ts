@@ -210,6 +210,9 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "reference to the program owner's decision. Two command-line tools do this: the release 0 tool (it "
             + "approved the platform release 0) and the rollback drill (it approved the test tenant's releases 0 and "
             + "1).",
+          "Approving a release also approves the candidate rules it holds (candidate → approved), so the rules that "
+            + "were evaluated are the rules approved. A rule rejected or edited since the draft refuses the approval: "
+            + "draft a new release.",
           "One regular release per writer and owner per month (the monthly train). Lexicon rules, emergencies and "
             + "rollbacks do not wait for it.",
           "A live release is flagged 'reverify' when the golden set, a model route or the gates changed since its "
@@ -403,8 +406,8 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "today (T9, through L0)." },
           { term: "writer_instruction", text: "A short instruction to the writer. Needs a release." },
           { term: "repair_hint", text: "A hint for the repair step. Needs a release." },
-          { term: "preference_summary", text: "A tenant's taste in at most 5 sentences. Planned; the miner does not "
-            + "draft it yet." },
+          { term: "preference_summary", text: "A tenant's voice in at most 5 sentences, drafted from its own edits "
+            + "(Tenant 360 › Brand & voice). Needs a release." },
         ] },
         { kind: "subheading", text: "Lint badges (green = passed, red = failed; hover for the detail)" },
         { kind: "terms", uiLabels: true, items: [
@@ -525,8 +528,6 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
         ] },
         { kind: "subheading", text: "Not built anywhere yet" },
         { kind: "list", items: [
-          "Approving a candidate (candidate → approved). So rules other than T9 lexicon rules cannot move forward "
-            + "yet.",
           "Writers reading rules from a release. Today only empty releases can be active.",
           "Tenant names, the numbers of a dry run or baseline (Platform › Jobs only), and more than 200 signals in "
             + "the list.",

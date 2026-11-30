@@ -13,9 +13,12 @@ one click), where insertion.rule_line renders it as "- Voice: ...".
                     a specific (a digit, or a mask token [N] / [PRICE] / [TIME] / [URL] / [NAME]) or an add-verb
                     (lint.constraint_only). A voice summary describes tone and form; it never states a fact.
 
-The LLM path is OFF by default (PREF_ENV unset): `run_preference` then makes no call and returns
-`state: needs_llm_path`, and the admin route answers 409 `needs_llm_path`. Switch it on with
-WRITING_MEMORY_PREF_SUMMARY=true on the worker once the judge route answers again (S260: every LLM path is failing).
+The drafter is OFF by default: the setting `cis.writing_memory.pref_summary_enabled` (CIS 509, Platform > Settings;
+it replaced the worker env WRITING_MEMORY_PREF_SUMMARY) is false, so `run_preference` makes no call and returns
+`state: needs_llm_path`, and the admin route answers 409 `needs_llm_path`. Its thresholds are settings too (CIS 509):
+`cis.writing_memory.pref_min_signals` (>= 4 edits) on `cis.writing_memory.pref_min_pieces` (>= 2 pieces) of one tenant
+and writer, and at most `cis.writing_memory.pref_max_drafts_per_run` (10) calls a run. A run may be narrowed to one
+tenant (and one writer): the Tenant 360 Brand & voice tab drafts for its tenant only (S300).
 The calls go through the Model Gateway (stage `writing_memory_mine`, the judge route of CIS 280), under the same run
 ($1) and month ($25) caps as the miner, and each one writes its llm_call_log row.
 """
@@ -23,7 +26,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -34,14 +36,16 @@ import structlog
 from services.writing_memory import config as cfg
 from services.writing_memory import lint as lint_mod
 from services.writing_memory.masking import excerpt
+from shared import settings
 
 logger = structlog.get_logger()
 
-PREF_ENV = "WRITING_MEMORY_PREF_SUMMARY"
+ENABLED_SETTING = "cis.writing_memory.pref_summary_enabled"
+MIN_SIGNALS_SETTING = "cis.writing_memory.pref_min_signals"
+MIN_PIECES_SETTING = "cis.writing_memory.pref_min_pieces"
+MAX_DRAFTS_SETTING = "cis.writing_memory.pref_max_drafts_per_run"
 KIND = "preference_summary"
 WRITERS = ("t2", "t9_blog", "t9_social")
-MIN_SIGNALS = 4                  # >= 4 human pass signals ...
-MIN_PIECES = 2                   # ... on >= 2 pieces of one tenant and writer
 MAX_EXAMPLES = 10
 # S271: 400 -> 4096 (same reason as drafter.MAX_TOKENS: the judge route's reasoning model thinks inside the ceiling)
 MAX_TOKENS = 4096
@@ -74,12 +78,27 @@ SUMMARY_SCHEMA = {
 
 
 def enabled() -> bool:
-    """True only when the worker env opts in (default off: the LLM path is not available)."""
-    return os.getenv(PREF_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+    """The administrator's switch (CIS 509; default off: no call)."""
+    return bool(settings.get(ENABLED_SETTING))
+
+
+def min_signals() -> int:
+    return max(1 + cfg.PREDICT_MIN_EXPLAINED, int(settings.get(MIN_SIGNALS_SETTING)))
+
+
+def min_pieces() -> int:
+    return max(2, int(settings.get(MIN_PIECES_SETTING)))
+
+
+def max_drafts() -> int:
+    return max(1, int(settings.get(MAX_DRAFTS_SETTING)))
 
 
 def state() -> dict:
-    return {"enabled": enabled(), "state": "ready" if enabled() else STATE_OFF, "env": PREF_ENV}
+    """What the admin pages show: the switch (and the key that turns it), the thresholds in force."""
+    on = enabled()
+    return {"enabled": on, "state": "ready" if on else STATE_OFF, "setting": ENABLED_SETTING,
+            "min_signals": min_signals(), "min_pieces": min_pieces(), "max_drafts_per_run": max_drafts()}
 
 
 @dataclass
@@ -100,21 +119,44 @@ class Group:
         return sorted({s["channel"] for s in self.signals if s.get("channel")})[:8]
 
 
-def build_groups(signals: Iterable[dict]) -> list[Group]:
-    """Tenant human edits with text that passed the fact filter, per (tenant, writer), over the thresholds. Never
-    another tenant's signal in a group; deterministic order (tenant, writer, signal id)."""
+def usable(s: dict) -> bool:
+    """A signal the drafter may learn from: a tenant human edit with text that passed the fact filter."""
+    return not (s.get("scope") != "tenant" or not s.get("tenant_id") or s.get("writer") not in WRITERS
+                or s.get("fact_status") != "pass" or s.get("actor_type") not in ("admin", "tenant")
+                or s.get("after_text") is None or not (s.get("before_text") or "").strip())
+
+
+def build_groups(signals: Iterable[dict], *, need_signals: Optional[int] = None,
+                 need_pieces: Optional[int] = None) -> list[Group]:
+    """Usable signals per (tenant, writer), over the thresholds (the settings unless given). Never another tenant's
+    signal in a group; deterministic order (tenant, writer, signal id)."""
+    need_s = min_signals() if need_signals is None else need_signals
+    need_p = min_pieces() if need_pieces is None else need_pieces
     by: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for s in signals:
-        if (s.get("scope") != "tenant" or not s.get("tenant_id") or s.get("writer") not in WRITERS
-                or s.get("fact_status") != "pass" or s.get("actor_type") not in ("admin", "tenant")
-                or s.get("after_text") is None or not (s.get("before_text") or "").strip()):
-            continue
-        by[(s["tenant_id"], s["writer"])].append(s)
+        if usable(s):
+            by[(s["tenant_id"], s["writer"])].append(s)
     out = []
     for (tid, writer), sigs in sorted(by.items()):
         sigs = sorted(sigs, key=lambda x: x["signal_id"])
-        if len(sigs) >= MIN_SIGNALS and len({x["source_id"] for x in sigs}) >= MIN_PIECES:
+        if len(sigs) >= need_s and len({x["source_id"] for x in sigs}) >= need_p:
             out.append(Group(tid, writer, sigs))
+    return out
+
+
+def eligibility(signals: Iterable[dict], tenant_id: str) -> dict[str, dict]:
+    """Per writer of one tenant: its usable edits and pieces against the thresholds ($0; the Brand & voice tab)."""
+    need_s, need_p = min_signals(), min_pieces()
+    out = {w: {"signals": 0, "pieces": 0, "need_signals": need_s, "need_pieces": need_p, "eligible": False}
+           for w in WRITERS}
+    pieces: dict[str, set] = defaultdict(set)
+    for s in signals:
+        if usable(s) and str(s["tenant_id"]) == str(tenant_id):
+            out[s["writer"]]["signals"] += 1
+            pieces[s["writer"]].add(s["source_id"])
+    for w, row in out.items():
+        row["pieces"] = len(pieces[w])
+        row["eligible"] = row["signals"] >= need_s and row["pieces"] >= need_p
     return out
 
 
@@ -210,16 +252,29 @@ _SIGNALS_SQL = """
       FROM shared.writing_signal
      WHERE scope = 'tenant' AND fact_status = 'pass' AND writer IN ('t2', 't9_blog', 't9_social')
        AND created_at >= now() - make_interval(days => $1)
+       AND ($2::uuid IS NULL OR tenant_id = $2::uuid)
      ORDER BY signal_id
 """
 
 
-async def run_preference(pool, ctx, *, max_calls: int = cfg.MINE_MAX_CALLS) -> dict:
+async def tenant_signals(conn, tenant_id: str) -> list[dict]:
+    """The usable-signal candidates of one tenant (explicit tenant filter: cis_app's policies are USING (true))."""
+    return [dict(r) for r in await conn.fetch(_SIGNALS_SQL, cfg.SIGNAL_WINDOW_DAYS, str(tenant_id))]
+
+
+async def run_preference(pool, ctx, *, max_calls: Optional[int] = None, tenant_id: Optional[str] = None,
+                         writer: Optional[str] = None) -> dict:
     """One preference-summary run (the writing_memory_mine job with mode preference_summary). Off: no call, the
     `needs_llm_path` state. On: one draft per tenant and writer over threshold that has no open summary, linted and
-    stored (candidate, or rejected by the lint with `quarantine` when it made a claim)."""
+    stored (candidate, or rejected by the lint with `quarantine` when it made a claim). `tenant_id` / `writer` narrow
+    the run to one tenant (and one of its writers)."""
+    if pool is not None and ctx is None:
+        await settings.ensure_fresh(pool)       # a script's own pool: read the approved values, not the defaults
     if not enabled():
         return {"ran": False, "mode": KIND, "state": STATE_OFF, "calls": 0, "cost_usd": 0.0}
+    if writer is not None and writer not in WRITERS:
+        raise ValueError(f"writer must be one of {list(WRITERS)}")
+    max_calls = max_drafts() if max_calls is None else max_calls
     # AA-900 W0 (ADR 0020, critic F4): the drafter is mining too; frozen at $0 until some writer has an R1 record,
     # and it drafts only for writers that have one.
     from services.writing_memory import r1_gate
@@ -236,13 +291,14 @@ async def run_preference(pool, ctx, *, max_calls: int = cfg.MINE_MAX_CALLS) -> d
     from services.writing_memory.mining import _corpora
 
     async with pool.acquire() as conn:
-        sigs = [dict(r) for r in await conn.fetch(_SIGNALS_SQL, cfg.SIGNAL_WINDOW_DAYS)]
+        sigs = [dict(r) for r in await conn.fetch(_SIGNALS_SQL, cfg.SIGNAL_WINDOW_DAYS, tenant_id)]
         open_keys = await rules_mod.open_cluster_keys(conn)
         month = await load_month_budget(conn)
         _, names, missing = await _corpora(conn)
     run_budget = await load_run_budget(pool, "bedrock", cfg.MINE_STAGE, day_scope="kind")
-    groups = build_groups(sigs)
+    groups = [g for g in build_groups(sigs) if writer is None or g.writer == writer]
     result: dict = {"ran": True, "mode": KIND, "state": "ready", "groups": len(groups), "skipped_open": 0,
+                    "tenant_id": tenant_id, "writer": writer, "max_calls": max_calls,
                     "candidates": 0, "quarantined": 0, "lint_rejected": 0, "none": 0, "unusable": 0, "calls": 0,
                     "cost_usd": 0.0, "stopped": None, "rules": []}
     for g in groups:
@@ -300,6 +356,7 @@ async def run_preference(pool, ctx, *, max_calls: int = cfg.MINE_MAX_CALLS) -> d
     return result
 
 
-__all__ = ["KIND", "PREF_ENV", "STATE_OFF", "SUMMARY_SCHEMA", "SYSTEM_PROMPT", "build_groups", "build_user_prompt",
-           "draft_summary", "enabled", "lint_summary", "parse_summary", "run_preference", "split", "state",
-           "unsourced_claim"]
+__all__ = ["ENABLED_SETTING", "KIND", "MAX_DRAFTS_SETTING", "MIN_PIECES_SETTING", "MIN_SIGNALS_SETTING", "STATE_OFF",
+           "SUMMARY_SCHEMA", "SYSTEM_PROMPT", "build_groups", "build_user_prompt", "draft_summary", "eligibility",
+           "enabled", "lint_summary", "max_drafts", "min_pieces", "min_signals", "parse_summary", "run_preference",
+           "split", "state", "tenant_signals", "unsourced_claim", "usable"]

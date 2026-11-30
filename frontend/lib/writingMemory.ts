@@ -378,9 +378,62 @@ export interface VoiceMemory {
   exemplars: { writer: ExemplarWriter; channel: string; status: ExemplarStatus; n: number }[];
   releases: { release_id: string; writer: Writer; release_no: number; status: ReleaseStatus;
     content_class: ContentClass; rules: number; activated_at: string | null }[];
-  preference: { enabled: boolean; state: "ready" | "needs_llm_path"; env: string };
+  preference: VoicePreferenceState;
+  /** S300: the newest preference summary per writer (any status) with its lint verdict. */
+  summaries: VoiceSummary[];
+  /** S300: per writer, the tenant's usable edits and pieces against the thresholds. */
+  eligibility: Partial<Record<SummaryWriter, SummaryEligibility>>;
   totals: { active_rules: number; candidate_rules: number; summaries: number; exemplars: number;
     active_releases: number };
+}
+
+// ── AA-921 WM-28 (S300) — the voice summary on Tenant 360 › Brand & voice (services/writing_memory/preference.py) ──
+
+export const SUMMARY_WRITERS = ["t2", "t9_blog", "t9_social"] as const;
+export type SummaryWriter = (typeof SUMMARY_WRITERS)[number];
+/** The setting that switches the drafter (CIS 509); Platform › Settings opens on it. */
+export const PREF_SUMMARY_SETTING = "cis.writing_memory.pref_summary_enabled";
+export const PREF_SETTINGS_HREF = `/admin/platform/settings?app=cis&area=quality&key=${PREF_SUMMARY_SETTING}`;
+export const RELEASES_HREF = "/admin/lab/writing-memory?tab=releases";
+
+export interface VoicePreferenceState {
+  enabled: boolean; state: "ready" | "needs_llm_path"; setting: string;
+  min_signals: number; min_pieces: number; max_drafts_per_run: number;
+}
+export interface SummaryEligibility {
+  signals: number; pieces: number; need_signals: number; need_pieces: number; eligible: boolean;
+}
+export type SummaryShownStatus = RuleStatus | "quarantined";
+export interface VoiceSummary {
+  rule_id: string; writer: SummaryWriter; status: RuleStatus; shown_status: SummaryShownStatus; rule_text: string;
+  quarantined: boolean; lint_ok: boolean; failed_checks: { check: string; detail: string }[];
+  support_signals: number | null; support_pieces: number | null; drafted_by: string | null;
+  rejected_by: string | null; rejected_reason: string | null; approved_at: string | null; created_at: string | null;
+  updated_at: string | null;
+}
+
+/** A summary still in play: a new draft for its writer would be refused by the open-cluster rule, so none is offered. */
+export function summaryOpen(s: VoiceSummary | undefined): boolean {
+  return !!s && (s.status === "candidate" || s.status === "approved" || s.status === "active");
+}
+
+export function summaryTone(status: SummaryShownStatus): "success" | "info" | "warning" | "danger" | "neutral" {
+  if (status === "active") return "success";
+  if (status === "approved") return "info";
+  if (status === "candidate") return "warning";
+  if (status === "quarantined" || status === "rejected") return "danger";
+  return "neutral";
+}
+
+/** Why "Draft summary" is not offered for one writer, or null when it is (the API refuses the same cases). */
+export type DraftBlock = "off" | "not_eligible" | "open" | "no_permission";
+export function draftBlock(pref: VoicePreferenceState, elig: SummaryEligibility | undefined,
+  current: VoiceSummary | undefined, canWrite: boolean): DraftBlock | null {
+  if (!canWrite) return "no_permission";
+  if (!pref.enabled) return "off";
+  if (summaryOpen(current)) return "open";
+  if (!elig?.eligible) return "not_eligible";
+  return null;
 }
 
 // ── AA-922 WM-30 / WM-31 — Metrics tab (services/writing_memory/kpi.py, disagreements.py; CIS 314) ─────────────────

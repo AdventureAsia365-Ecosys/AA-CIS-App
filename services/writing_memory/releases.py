@@ -717,7 +717,13 @@ async def attach_evidence(conn, release_id: str, *, r0_run_id: Optional[str] = N
 async def approve(conn, release_id: str, *, approved_by: str, approval_ref: Optional[str] = None,
                   allow_agent: bool = False) -> dict:
     """evaluated -> approved: one human's click (ADR 0010 decision 1). `allow_agent` (the release-0 CLI only, empty
-    class, with the human decision in approval_ref) is the ADR 0010 note's exception."""
+    class, with the human decision in approval_ref) is the ADR 0010 note's exception.
+
+    AA-921 (S300): the same click approves the release's rules. A rule other than an L0 lexicon rule has no approval
+    of its own (ADR 0010: it reaches a writer only through a release), so its `candidate` -> `approved` happens here,
+    with the release's approver, in the caller's transaction: the rules the release was evaluated with are the rules
+    the human approved. A rule that left the pool meanwhile (rejected / expired) refuses the approval
+    (409 rules_not_ready); the writer's token cap (trigger writing_rule_token_cap) refuses it as 409 token_cap."""
     rel = await get_release(conn, release_id, for_update=True)
     if rel is None:
         raise ReleaseError(404, "not_found", "Unknown release")
@@ -727,14 +733,45 @@ async def approve(conn, release_id: str, *, approved_by: str, approval_ref: Opti
         raise ReleaseError(403, "no_actor", "an approval needs a signed-in admin (never a job)")
     if rel["status"] != "evaluated":
         raise ReleaseError(409, "not_evaluated", f"a {rel['status']} release cannot be approved (evaluate it first)")
+    promoted = await _approve_rules(conn, rel, approved_by=str(approved_by))
     row = await conn.fetchrow(
         f"""UPDATE shared.writing_memory_release SET status = 'approved', approved_by = $2, approved_at = now(),
                    approval_ref = $3 WHERE release_id = $1::uuid RETURNING {_COLUMNS}""",
         str(release_id), str(approved_by)[:128], (approval_ref or None) and approval_ref[:300])
     out = dict(row)
     await _audit(conn, out, f"admin:{approved_by}" if is_human(approved_by) else str(approved_by), "approved",
-                 {"approval_ref": approval_ref})
+                 {"approval_ref": approval_ref, "rules_approved": promoted})
     return out
+
+
+async def _approve_rules(conn, rel: dict, *, approved_by: str) -> list[str]:
+    """The release's `candidate` rules -> `approved` (see approve). Returns the ids it moved."""
+    ids = [str(r) for r in (rel.get("rule_ids") or [])]
+    if not ids:
+        return []
+    rows = await conn.fetch("SELECT rule_id::text AS rule_id, status FROM shared.writing_rule "
+                            "WHERE rule_id = ANY($1::uuid[]) FOR UPDATE", ids)
+    gone = [r["rule_id"] for r in rows if r["status"] not in ("candidate", "approved", "active")]
+    if gone or len(rows) != len(set(ids)):
+        raise ReleaseError(409, "rules_not_ready", f"{len(gone) or len(set(ids)) - len(rows)} of the release's rules "
+                                                   "were rejected, expired or removed since the draft")
+    from services.writing_memory.insertion import attach_items
+    if (await attach_items(conn, rel, rel["writer"]) or {}).get("items") is None:
+        raise ReleaseError(409, "items_changed", "the release's rules or examples changed since the draft (their hash "
+                                                 "no longer matches): draft a new release")
+    todo = [r["rule_id"] for r in rows if r["status"] == "candidate"]
+    if not todo:
+        return []
+    try:
+        await conn.execute("UPDATE shared.writing_rule SET status = 'approved', approved_by = $2, approved_at = now(), "
+                           "updated_at = now() WHERE rule_id = ANY($1::uuid[]) AND status = 'candidate'",
+                           todo, approved_by[:128])
+    except Exception as e:  # noqa: BLE001
+        if type(e).__name__ in ("CheckViolationError", "RaiseError"):
+            raise ReleaseError(409, "token_cap", f"approving the release's rules would pass the writer's token cap: "
+                                                 f"{str(e)[:200]}")
+        raise
+    return sorted(todo)
 
 
 async def reject(conn, release_id: str, *, actor: str, reason: str) -> dict:

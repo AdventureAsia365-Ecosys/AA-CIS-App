@@ -27,6 +27,13 @@ from services.writing_memory import signals as wm  # noqa: E402
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 
+def _switch(monkeypatch, on: bool, **values):
+    """The CIS 509 settings as an administrator set them (the reader's other keys keep their defaults)."""
+    real = pref.settings.get
+    vals = {pref.ENABLED_SETTING: on, **{getattr(pref, k): v for k, v in values.items()}}
+    monkeypatch.setattr(pref.settings, "get", lambda key, tenant_id=None: vals[key] if key in vals else real(key))
+
+
 class _OneConnPool:
     def __init__(self, conn):
         self.conn = conn
@@ -76,7 +83,7 @@ def _stub(summary):
 
 @pytest.mark.asyncio
 async def test_a_summary_with_an_unsourced_promise_is_quarantined(conn, monkeypatch):
-    monkeypatch.setenv(pref.PREF_ENV, "true")
+    _switch(monkeypatch, True)
     t = str(uuid.uuid4())
     await _signals(conn, t)
     with patch.object(pref, "draft_summary", AsyncMock(side_effect=_stub(
@@ -93,7 +100,7 @@ async def test_a_summary_with_an_unsourced_promise_is_quarantined(conn, monkeypa
 
 @pytest.mark.asyncio
 async def test_a_tone_summary_is_a_candidate_and_is_not_redrafted(conn, monkeypatch):
-    monkeypatch.setenv(pref.PREF_ENV, "true")
+    _switch(monkeypatch, True)
     t = str(uuid.uuid4())
     sids = await _signals(conn, t, n=6)
     stub = AsyncMock(side_effect=_stub("Keep sentences short and calm. Avoid exclamation marks."))
@@ -109,7 +116,7 @@ async def test_a_tone_summary_is_a_candidate_and_is_not_redrafted(conn, monkeypa
 
 @pytest.mark.asyncio
 async def test_off_by_default_no_call_nothing_stored(conn, monkeypatch):
-    monkeypatch.delenv(pref.PREF_ENV, raising=False)
+    _switch(monkeypatch, False)
     t = str(uuid.uuid4())
     await _signals(conn, t)
     stub = AsyncMock()
