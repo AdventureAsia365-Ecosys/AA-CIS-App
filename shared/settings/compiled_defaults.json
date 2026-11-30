@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 504_s299_jev_spend_index_ops_sample_retention.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -14650,6 +14650,42 @@
      "lower": "dev (lựa chọn chặt hơn): không đọc được ngân sách thì việc viết của tenant đó dừng tới khi đọc được.",
      "when": "Đặt prod trên môi trường production; giữ dev trên Dev và môi trường test. Muốn xem hành vi prod trên Dev thì đặt prod, kiểm thử, rồi đặt lại dev.",
      "example": "Với mặc định dev: đọc ngân sách lỗi thì bản viết lại của tenant chờ và chạy lại sau. Với prod: bản viết lại vẫn chạy và chuông admin báo không đọc được ngân sách."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.fixed_plan_costs_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "Cost statement: fixed monthly plans (USD)",
+   "description": "The subscriptions the platform pays a fixed price for every month and that no call ledger records (hosting plans, code hosting, tracker, design or chat seats), by plan name: {\"<plan name>\": {\"usd\": <USD per month>, \"from\": \"YYYY-MM\", \"to\": \"YYYY-MM\"}}, \"to\" optional and inclusive, at most 50 plans, each amount 0..100000, for example {\"Vercel Pro\": {\"usd\": 20, \"from\": \"2026-10\"}}. The monthly cost statement (AI & spend > Spend > Statement, its CSV and PDF) adds each plan as a row with basis \"Fixed plan\" in the months of its window only, next to the AWS bills and the system ledger rows. Never list something already in an AWS bill (AWS Support, Marketplace subscriptions) or in a call ledger (the Anthropic, OpenAI, Jev, DataForSEO and geocoder APIs): it would be counted twice. Read only by the statement (api/services/cost_statement.py); nothing is charged or capped by it.",
+   "value_type": "json",
+   "unit": "USD/month",
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {},
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The fixed monthly subscriptions the statement adds to the AWS bills and the providers the system records itself: per plan its USD per month and the months it runs (from, and to when it ended).",
+     "raise": "Adding a plan or a higher price: the statement's fixed plan total and grand total go up by that amount in every month of the plan's window.",
+     "lower": "Ending a plan (set \"to\") or removing it: later months no longer show it; removing it also takes it off past statements, so prefer setting \"to\".",
+     "when": "Update it on the day a subscription starts, changes price or ends, so the statement of that month is complete. A price change is the old plan with \"to\" and a new entry with \"from\". Leave out anything an AWS bill or a call ledger already holds.",
+     "example": "With {\"Vercel Pro\": {\"usd\": 20, \"from\": \"2026-10\"}, \"GitHub Team\": {\"usd\": 8, \"from\": \"2026-01\", \"to\": \"2026-09\"}}, the October statement shows one fixed plan row of 20.00 USD; September's shows only GitHub Team, 8.00 USD."
+    },
+    "vi": {
+     "what": "Các gói thuê bao giá cố định hằng tháng mà bảng kê cộng thêm vào hoá đơn AWS và các nhà cung cấp mà hệ thống tự ghi nhận: mỗi gói có số USD mỗi tháng và các tháng gói chạy (từ, và đến khi đã kết thúc).",
+     "raise": "Thêm một gói hoặc tăng giá: tổng gói cố định và tổng cộng của bảng kê tăng đúng số đó trong mọi tháng thuộc khoảng của gói.",
+     "lower": "Kết thúc một gói (đặt \"to\") hoặc bỏ gói: các tháng sau không còn hiện gói đó; bỏ gói còn làm gói biến mất khỏi bảng kê các tháng cũ, nên ưu tiên đặt \"to\".",
+     "when": "Cập nhật ngay trong ngày một thuê bao bắt đầu, đổi giá hoặc kết thúc, để bảng kê tháng đó đủ. Đổi giá là gói cũ có \"to\" và một mục mới có \"from\". Không ghi những gì hoá đơn AWS hoặc sổ ghi lượt gọi đã có.",
+     "example": "Với {\"Vercel Pro\": {\"usd\": 20, \"from\": \"2026-10\"}, \"GitHub Team\": {\"usd\": 8, \"from\": \"2026-01\", \"to\": \"2026-09\"}}, bảng kê tháng 10 hiện một dòng gói cố định 20.00 USD; tháng 9 chỉ hiện GitHub Team, 8.00 USD."
     }
    }
   },

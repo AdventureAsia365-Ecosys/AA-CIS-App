@@ -3,7 +3,8 @@
 //
 // Tabs: Facts (FactsForm), Customer wording (the AA-1146 draft editor: save with a reason, run the checks, publish
 // through the one gate), Preview (facts + the saved wording draft), History (the fact changes). Beside them: the
-// required list (the publish is refused while a required item is missing) and the read-only price from Booking.
+// required list (the publish is refused while a required item is missing), the impact box (who a publish reaches,
+// AA-1181 e) and the read-only price from Booking.
 //
 // Saving: a new tour is created with Create (it needs a name). A tour that was never published saves by itself 1.5 s
 // after the last change ("Saving…", "Saved 10:42", "Could not save. Retry"); the save carries the time of the last
@@ -25,6 +26,7 @@ import {
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { FactsForm as FactsSections } from "./FactsForm";
+import { ImpactPanel } from "./ImpactPanel";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
 import type { PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
@@ -207,6 +209,7 @@ function Aside({ view }: { view: TourView | null }) {
   return (
     <>
       <Checklist items={view.checklist} completeness={view.completeness} />
+      <ImpactPanel tourId={view.tour_id} state={view.state} />
       <PricePanel price={view.from_price} />
     </>
   );
