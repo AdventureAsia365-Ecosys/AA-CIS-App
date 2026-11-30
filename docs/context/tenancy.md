@@ -234,7 +234,8 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
   tenant" check (`api/core/e2e_staff.py`) is false for it whatever its canary flag. Not changed, with reasons in
   `docs/implementation-notes/AA-969-l1-aa969-d16.md`: the A1-A3 waves (AA's own catalogue, not tenant data), the
   tenant's own T2 / T7-T9 jobs, the ADR 0015 retirement propagation, `data_erasure` (approved DRY RUN process),
-  the platform retention kinds (`retention_job`, `retention_decision_log`, `retention_cost_explorer_snapshot`).
+  the platform retention kinds (`retention_job`, `retention_decision_log`, `retention_cost_explorer_snapshot`,
+  `retention_ops_sample`).
 
 Not yet: retiring `shared.tenant_ai_budget` into overrides, the billing tick (`past_due` -> `suspended` after the
 grace), moving the limiter onto the entitlement (it still reads `shared.tenants.rate_limit_rpm`, mirrored by CIS 356).

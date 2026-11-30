@@ -2,8 +2,8 @@
 twenty-one cis.ops.status_* settings rows equal the compiled defaults with a complete guide, values outside the bounds
 are refused, acp_shared.ops_sample / acp_shared.ops_event take the rows the status sampler writes and refuse the shapes
 it must never write (unknown kind or state, an oversized value, an event that ends before it starts, a duplicate
-dedupe key), cis_app may read, insert and update but not delete, and a re-run changes nothing. Runs in a transaction
-that is rolled back; invented service and alarm names only."""
+dedupe key), cis_app may read, insert and update but not delete (ops_sample: delete since CIS 504, its retention
+kind), and a re-run changes nothing. Runs in a transaction that is rolled back; invented service and alarm names only."""
 import json
 import os
 import sys
@@ -115,7 +115,10 @@ async def test_cis_app_reads_inserts_updates_but_never_deletes(conn):
     got = {(r["t"], r["p"]) for r in privs}
     for table in ("ops_sample", "ops_event"):
         assert {(table, p) for p in ("SELECT", "INSERT", "UPDATE")} <= got
-        assert (table, "DELETE") not in got
+    # S299: CIS 504 grants DELETE on ops_sample for its retention kind (retention_ops_sample, run by cis_app);
+    # ops_event has no deletion job yet, so still no DELETE.
+    assert ("ops_sample", "DELETE") in got
+    assert ("ops_event", "DELETE") not in got
 
 
 @pytest.mark.asyncio
