@@ -644,11 +644,8 @@ _FACTS_EDITORS_SQL = """
       FROM silver_aa_internal.raw_tour_revision r
       LEFT JOIN gold_aa_internal.published_tours pt ON pt.tour_id = r.tour_id
      WHERE r.tour_id = $1::uuid AND r.source = 'staff_edit'
-       AND (pt.tour_id IS NULL OR r.created_at > pt.updated_at)
-       AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.raw_tour_fact_draft d    -- AA-1181 d: reviewed by another
-                        WHERE d.tour_id = r.tour_id AND d.revision_num = r.revision_num AND d.status = 'published'
-                          AND d.decided_by IS DISTINCT FROM r.actor)
-"""
+       AND (pt.tour_id IS NULL OR r.created_at > pt.updated_at)""" + FD.REVIEWED_SQL     # AA-1181 d: reviewed drafts
+
 _CREATOR_SQL = """
     SELECT a.actor FROM acp_shared.audit_log a
      WHERE a.action = 'raw_tour.manual_created' AND a.resource_id = $1
@@ -668,6 +665,7 @@ async def facts_editors(conn, tour_id: str) -> list[str]:
         async with conn.transaction():   # a savepoint: a missing history table never fails the publish
             rows = await conn.fetch(_FACTS_EDITORS_SQL, tour_id)
             creator = await conn.fetch(_CREATOR_SQL, str(tour_id), tour_id)
+            rows = [*rows, *({"actor": a} for a in await FD.self_published_editors(conn, str(tour_id)))]
     except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
         return []
     return sorted({r["actor"] for r in [*rows, *creator] if r["actor"]})

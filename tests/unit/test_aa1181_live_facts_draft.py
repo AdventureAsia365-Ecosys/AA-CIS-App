@@ -55,10 +55,21 @@ def test_a_workspace_draft_is_told_from_a_sheet_draft_by_its_form():
 
 
 def test_the_overlay_is_the_tour_once_the_draft_is_published():
-    row = FD.overlay(_row(), _draft())
+    row = FD.overlay(_row(), _draft(fields=("exclusions", "country", "manual_facts")))
     assert row["exclusions"] == "Drinks\nTips" and row["country"] == "Laos" and row["country_iso2"] == "LA"
     assert json.loads(row["manual_facts"])["cover_photo"] == "p-9"
     assert row["master_status"] == "active"           # the state stays the live tour's
+
+
+def test_the_overlay_takes_only_the_drafts_own_columns_so_a_supplier_link_made_since_is_kept():
+    """A supplier linked (supplier-links report) while a draft that does not change the supplier waits: the editor
+    shows the new link, a save keeps it and the publish never writes the draft's old copy back."""
+    d = _draft(supplier_id="s-old", provider="Zz Old Co")          # the target copies the supplier of its save time
+    row = FD.overlay(_row(supplier_id="s-new", provider="Zz New Co"), d)
+    assert (row["supplier_id"], row["provider"], row["country"], row["country_iso2"]) == (
+        "s-new", "Zz New Co", "Vietnam", "VN")
+    assert row["exclusions"] == "Drinks\nTips"
+    assert FD._own(d) == {"exclusions": "Drinks\nTips"}
 
 
 def test_the_stale_check_compares_the_live_values_with_the_drafts_base():
@@ -79,10 +90,12 @@ def test_the_diff_lists_the_changed_columns_then_the_image_picks():
 
 
 class _SaveConn:
-    def __init__(self):
-        self.calls = []
+    def __init__(self, sheet_open=False):
+        self.calls, self.sheet_open = [], sheet_open
 
     async def fetchval(self, sql, *args):
+        if "SELECT 1 AS open" in sql:
+            return 1 if self.sheet_open else None
         self.calls.append(("fetchval", sql, args))
         return 11
 
@@ -114,13 +127,25 @@ def test_a_first_save_opens_the_draft_and_writes_nothing_served():
     after = json.loads(args[3])
     assert after["manual_facts"]["saved_at"] == "2026-11-30T02:00:00+00:00" and after["supplier_id"] == "s-1"
     assert audit.await_args.kwargs["action"] == FD.SAVED and audit.await_args.kwargs["actor"] == "admin:b"
+    changes = audit.await_args.kwargs["details"]["changes"]          # what this save changed, with the new values
+    assert changes["exclusions"] == "Drinks\nTips" and changes["manual_facts"]["exclusions"] == ["Drinks", "Tips"]
+
+
+def test_a_legacy_sheet_draft_on_the_tour_is_a_clear_409_not_a_500():
+    with pytest.raises(store.WorkspaceError) as e:
+        _save(_SaveConn(sheet_open=True), None, stored={**LIVE_FACTS, "exclusions": ["Drinks", "Tips"]}, plan=_plan())
+    assert (e.value.status, e.value.code) == (409, "fact_draft_open") and "tour drawer" in e.value.message
 
 
 def test_a_later_save_updates_the_draft_and_keeps_its_base():
     conn = _SaveConn()
     d = _draft(before={"exclusions": "Drinks (old base)"})
-    out, _ = _save(conn, d, stored={**LIVE_FACTS, "exclusions": ["Drinks", "Visa"]}, plan=_plan())
+    cols, sup, changed, live, new = _plan()
+    plan = ({**cols, "exclusions": "Drinks\nVisa"}, sup, changed, live, new)
+    out, audit = _save(conn, d, stored={**LIVE_FACTS, "exclusions": ["Drinks", "Visa"]}, plan=plan)
     (kind, sql, args), = conn.calls
+    # against the draft before this save: the exclusions changed again, the supplier did not
+    assert set(audit.await_args.kwargs["details"]["changes"]) == {"exclusions", "manual_facts"}
     assert kind == "execute" and "UPDATE silver_aa_internal.raw_tour_fact_draft" in sql and args[0] == 4
     assert json.loads(args[2]) == {"exclusions": "Drinks (old base)"}       # the base the draft was made from
     assert out["fact_draft_id"] == 4
@@ -155,28 +180,35 @@ def test_the_publish_gate_counts_every_writer_before_anything_else():
         raise HTTPException(status_code=403, detail={"code": "same_person"})
     with patch.object(store, "_refuse_incomplete_live", AsyncMock()) as req:
         with pytest.raises(HTTPException):
-            _run(FD._publish_checks(None, _CheckConn(), _row(exclusions="stale"), _draft(), gate))
+            _run(FD._publish_checks(None, _CheckConn(), _row(exclusions="stale"), _draft(), gate, None))
     assert seen == [["admin:a", "admin:c"]] and not req.await_count
 
 
-@pytest.mark.parametrize("row, code", [(None, "not_hand_made"), (_row(entry_origin="sheet"), "not_hand_made"),
-                                       (_row(deleted_at="x"), "tour_retired"),
-                                       (_row(exclusions="Drinks\nPorter"), "fact_draft_stale")])
-def test_the_publish_refusals(row, code):
+V1 = "2026-11-30T01:00:00+00:00"     # the default draft's version (its form's save stamp)
+
+
+@pytest.mark.parametrize("row, version, code", [
+    (None, V1, "not_hand_made"), (_row(entry_origin="sheet"), V1, "not_hand_made"),
+    (_row(), None, "expected_version_required"), (_row(), "2026-11-30T00:30:00+00:00", "fact_draft_changed"),
+    (_row(deleted_at="x"), V1, "tour_retired"), (_row(exclusions="Drinks\nPorter"), V1, "fact_draft_stale")])
+def test_the_publish_refusals(row, version, code):
     with patch.object(store, "_refuse_incomplete_live", AsyncMock()), \
             patch.object(store.policy, "limits", AsyncMock()):
         with pytest.raises(store.WorkspaceError) as e:
-            _run(FD._publish_checks(None, _CheckConn(), row, _draft(), AsyncMock()))
+            _run(FD._publish_checks(None, _CheckConn(), row, _draft(), AsyncMock(), version))
     assert e.value.code == code
+    if code == "fact_draft_changed":
+        assert e.value.extra == {"version": V1}
 
 
 def test_a_complete_fresh_draft_passes_to_the_required_list_of_its_own_facts():
     with patch.object(store, "_refuse_incomplete_live", AsyncMock()) as req, \
             patch.object(store.policy, "limits", AsyncMock(return_value="lim")):
-        wrote = _run(FD._publish_checks("pool", _CheckConn(), _row(), _draft(), AsyncMock()))
+        wrote = _run(FD._publish_checks("pool", _CheckConn(), _row(), _draft(), AsyncMock(), V1))
     assert wrote == ["admin:a", "admin:c"]
     args = req.await_args.args
-    assert args[3]["exclusions"] == ["Drinks", "Tips"] and args[4:] == ("Laos", "s-1", "lim")
+    # the draft's facts; the country and supplier are the live ones (the draft does not change them)
+    assert args[3]["exclusions"] == ["Drinks", "Tips"] and args[4:] == ("Vietnam", "s-1", "lim")
 
 
 def test_the_routes_send_a_workspace_draft_to_the_workspace_and_a_sheet_draft_to_the_sheet_path():
@@ -210,6 +242,18 @@ def test_the_frontend_diff_list_matches_the_module():
 
 
 def test_reviewed_draft_rows_do_not_count_as_unreviewed_facts_writers():
+    """A history row of a publish is reviewed only when the publisher was not one of the draft's editors (the publish
+    audit row names both); a draft one of its editors published counts every editor."""
     sql = store._FACTS_EDITORS_SQL
-    assert "raw_tour_fact_draft" in sql and "d.revision_num = r.revision_num" in sql
-    assert "d.decided_by IS DISTINCT FROM r.actor" in sql
+    assert FD.REVIEWED_SQL in sql and "a.details ->> 'revision_num' = r.revision_num::text" in sql
+    assert "NOT (COALESCE(a.details -> 'editors', '[]'::jsonb) ? a.actor)" in sql
+    assert "a.details -> 'editors' ? a.actor" in FD._SELF_PUBLISHED_SQL
+
+
+def test_the_country_route_refuses_a_hand_made_tour():
+    from api.routers.admin_pipeline import tour_detail as td
+
+    with pytest.raises(HTTPException) as e:
+        td._refuse_hand_made({"entry_origin_probe": "manual"}, ["country"])
+    assert e.value.detail["code"] == "manual_tour_use_workspace"
+    td._refuse_hand_made({"entry_origin_probe": None}, ["country"])         # a sheet tour passes

@@ -13,6 +13,10 @@ export const CW_API = "/api/admin/content-workspace";
 export const CW_PAGE = "/admin/content-workspace";
 /** The fact-draft routes of a tour (api/routers/admin_pipeline/fact_drafts.py): GET, POST …/publish, DELETE. */
 export const factDraftApi = (tourId: string): string => `/api/admin/tours/${encodeURIComponent(tourId)}/fact-draft`;
+/** The publish of a facts draft: a content workspace draft carries the version the reviewer saw (409
+ *  fact_draft_changed when someone saved it since); a sheet draft has none. */
+export const factDraftPublishUrl = (tourId: string, version?: string | null): string =>
+  `${factDraftApi(tourId)}/publish${version ? `?expected_version=${encodeURIComponent(version)}` : ""}`;
 
 export type Meal = "breakfast" | "lunch" | "dinner";
 export const MEALS: readonly Meal[] = ["breakfast", "lunch", "dinner"];
@@ -92,8 +96,8 @@ export interface DraftField {
 /** The open facts draft of a published hand-made tour (AA-1181 d): it waits for review; the served tour keeps the
  *  live facts until a person publishes it. */
 export interface FactsDraft {
-  id: number; kind: "workspace"; author: string; editors: string[]; reason: string; created_at: string | null;
-  stale: string[]; fields: DraftField[];
+  id: number; kind: "workspace"; version: string | null; author: string; editors: string[]; reason: string;
+  created_at: string | null; stale: string[]; fields: DraftField[];
 }
 export interface TourView {
   tour_id: string;

@@ -14,12 +14,14 @@ import {
   K, Badge, Button, DataTable, useAdminIdentity, useT, useToast, type ColumnDef, type Translator,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
+import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
 import { can } from "@/lib/rbac";
 import { D } from "./tourDraft.messages";
 
 interface FactField { field: string; before: unknown; after: unknown; current: unknown; stale: boolean }
 interface FactDraft {
   id: number; author: string; reason: string; stale: string[]; fields: FactField[]; kind?: "sheet" | "workspace";
+  version?: string | null;   // a content workspace draft: the version a publish carries (AA-1181 d)
 }
 interface FactState { draft: FactDraft | null; two_person_publish: boolean; price_editable: boolean; hand_made?: boolean }
 
@@ -71,7 +73,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   async function act(method: "POST" | "DELETE", ok: string) {
     setBusy(true);
     try {
-      const url = `/api/admin/tours/${tourId}/fact-draft${method === "POST" ? "/publish" : ""}`;
+      const url = method === "POST" ? factDraftPublishUrl(tourId, draft?.version) : factDraftApi(tourId);
       const r = await fetch(url, { method });
       const body = await r.json().catch(() => ({}));
       if (r.ok) { toast.success(ok, 5000); reload(); }

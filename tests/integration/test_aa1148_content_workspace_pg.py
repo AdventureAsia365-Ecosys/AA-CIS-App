@@ -457,7 +457,8 @@ async def test_a_live_facts_save_cannot_make_the_tour_incomplete(conn):
                                      actor=ACTOR)
         assert out["draft"]
         with pytest.raises(HTTPException) as e:
-            await ap.publish_fact_draft(tour_id, _request(conn), x_admin_secret="s")
+            await ap.publish_fact_draft(tour_id, _request(conn), x_admin_secret="s",
+                                        expected_version=(await store.read_tour(pool, tour_id))["facts_draft"]["version"])
         assert (e.value.status_code, e.value.detail["code"]) == (409, "required_missing")
         assert {i["key"] for i in e.value.detail["items"]} == {"supplier", "exclusions"}
         assert await conn.fetchval("SELECT exclusions AS x FROM silver_aa_internal.raw_tours WHERE tour_id = "

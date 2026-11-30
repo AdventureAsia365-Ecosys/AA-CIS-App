@@ -22,9 +22,15 @@ live values of those columns when the draft first named them (the stale check). 
 partial unique index): a later save updates it; a save that brings every field back to the live values discards it.
 
 Who wrote it: the draft's ``author`` (the first save) and every person whose save changed it (the audit rows
-``raw_tour.facts_draft_saved`` of the draft). The publish passes them to the two-person gate as the editors. The history
-row of the publish names the author; facts_editors (store.py) skips a history row written by the publish of a draft
-that another person published, so reviewed facts no longer hold the wording's two-person rule or the automatic exits.
+``raw_tour.facts_draft_saved`` of the draft, each with the values that save changed). The publish passes them to the
+two-person gate as the editors. The history row of the publish names the author (raw_tour_revision has one actor
+column), the publish audit row names every editor; facts_editors (store.py) skips the history row of a publish whose
+publisher was not one of the editors (reviewed), and counts every editor of a publish whose publisher was one.
+
+The version: a draft's version is its form's save stamp (``version`` in the GET); a publish carries the one the
+reviewer saw (``expected_version``) and is refused (409 ``fact_draft_changed``) when someone saved the draft since.
+Only the columns the draft names in ``fields`` come from it (the editor's overlay, the required list, the publish
+write); every other served value is the live tour's, so a supplier link made while a draft waits is kept.
 
 No DB objects of its own: no migration. The required list runs at publish only, so a person can save an incomplete
 draft and finish it later; the editor shows the list of the draft's facts.
@@ -72,6 +78,25 @@ _DECIDE_SQL = """
        SET status = $2, decided_by = $3, decided_at = now(), revision_num = $4
      WHERE id = $1 AND status = 'draft'
 """
+_ANY_OPEN_SQL = """
+    SELECT 1 AS open FROM silver_aa_internal.raw_tour_fact_draft WHERE tour_id = $1::uuid AND status = 'draft'
+"""
+# facts_editors (store.py): a history row written by the publish of a draft that a person who did not write it
+# published is reviewed (the publish audit row names the editors and the revision); r = raw_tour_revision.
+REVIEWED_SQL = """
+       AND NOT EXISTS (SELECT 1 FROM acp_shared.audit_log a
+                        WHERE a.action = 'raw_tour.facts_draft_published' AND a.resource_id = r.tour_id::text
+                          AND a.details ->> 'revision_num' = r.revision_num::text
+                          AND NOT (COALESCE(a.details -> 'editors', '[]'::jsonb) ? a.actor))
+"""
+# ... and every editor of a draft one of its own editors published since the tour's last publish still counts
+_SELF_PUBLISHED_SQL = """
+    SELECT DISTINCT e.actor FROM acp_shared.audit_log a
+     CROSS JOIN LATERAL jsonb_array_elements_text(COALESCE(a.details -> 'editors', '[]'::jsonb)) AS e (actor)
+      LEFT JOIN gold_aa_internal.published_tours pt ON pt.tour_id = $2::uuid
+     WHERE a.action = 'raw_tour.facts_draft_published' AND a.resource_id = $1
+       AND a.details -> 'editors' ? a.actor AND (pt.tour_id IS NULL OR a.created_at > pt.updated_at)
+"""
 _EDITORS_SQL = """
     SELECT DISTINCT a.actor FROM acp_shared.audit_log a
      WHERE a.action = $1 AND a.resource_id = $2 AND a.details ->> 'fact_draft_id' = $3
@@ -103,15 +128,32 @@ def facts_of(d) -> dict:
     return _json(_json(d["after"])[FORM])
 
 
+def version(d) -> Optional[str]:
+    """The draft's version: its form's save stamp (every save of the draft sets a new one)."""
+    return facts_of(d).get("saved_at")
+
+
+def _own(d) -> dict:
+    """The served values the draft changes (the columns its ``fields`` name), from its target."""
+    after, fields = _json(d["after"]), set(d["fields"])
+    return {c: after.get(c) for c in DIFF_COLS if c in fields}
+
+
+async def self_published_editors(conn, tour_id: str) -> list[str]:
+    """Every editor of a facts draft that one of its own editors published since the tour's last publish (switch
+    off): those facts went live without a second person."""
+    return [r["actor"] for r in await conn.fetch(_SELF_PUBLISHED_SQL, tour_id, tour_id)]
+
+
 def overlay(row, d) -> dict:
     """The tour row as it will be once the draft is published: the draft's served values, its form, and the ISO code
     of its country (the required list and the editor read the row)."""
     from shared import countries
 
-    after = _json(d["after"])
-    out = {**dict(row), **{c: after[c] for c in DIFF_COLS if c in after}, FORM: json.dumps(after[FORM])}
-    c = countries.resolve(after["country"]) if after.get("country") else None
-    out["country_iso2"] = c.iso2 if c else None
+    out = {**dict(row), **_own(d), FORM: json.dumps(_json(d["after"])[FORM])}
+    if "country" in d["fields"]:
+        c = countries.resolve(out["country"]) if out.get("country") else None
+        out["country_iso2"] = c.iso2 if c else None
     return out
 
 
@@ -161,7 +203,7 @@ def diff(row, d) -> list[dict]:
 
 async def describe(conn, row, d) -> dict:
     """The draft as the editor and the tour drawer show it (``row``: the live tour row)."""
-    return {"id": d["id"], "kind": "workspace", "staging_id": None, "author": d["author"],
+    return {"id": d["id"], "kind": "workspace", "version": version(d), "staging_id": None, "author": d["author"],
             "editors": await editors(conn, d), "reason": d["reason"],
             "created_at": d["created_at"].isoformat() if d["created_at"] else None, "resolutions": {},
             "stale": stale(row, d), "fields": diff(row, d)}
@@ -193,9 +235,14 @@ async def save(conn, row, d, *, stored: dict, plan: tuple, reason: str, actor: s
     if d is not None and _bare(facts_of(d)) == _bare(stored) and _json(d["after"]).get("supplier_id") == sup:
         return {"tour_id": tour_id, "saved": False, "saved_at": facts_of(d).get("saved_at"), "draft": True,
                 "fact_draft_id": d["id"]}
+    if d is None and await conn.fetchval(_ANY_OPEN_SQL, tour_id):
+        from services.content_workspace import store
+        raise store.WorkspaceError(409, "fact_draft_open", "This tour has a supplier sheet draft waiting: discard the "
+                                   "sheet draft in the tour drawer first")
     stored = {**stored, "saved_at": now}
     after = {**new_cols, "supplier_id": sup, FORM: stored}
     before = {**live_before, **{k: v for k, v in (_json(d["before"]) if d else {}).items() if k in changed}}
+    changes = _this_save(row, d, after, changed)
     if d is None:
         draft_id = await conn.fetchval(_INSERT_SQL, tour_id, sorted(changed), json.dumps(before, default=str),
                                        json.dumps(after, default=str, ensure_ascii=False), actor[:64], reason)
@@ -204,16 +251,27 @@ async def save(conn, row, d, *, stored: dict, plan: tuple, reason: str, actor: s
         await conn.execute(_UPDATE_SQL, draft_id, sorted(changed), json.dumps(before, default=str),
                            json.dumps(after, default=str, ensure_ascii=False), reason)
     await _audit(conn, SAVED, actor=actor, tour_id=tour_id, details={
-        "fact_draft_id": draft_id, "fields": sorted(changed), "reason": reason, "new": d is None})
+        "fact_draft_id": draft_id, "fields": sorted(changed), "reason": reason, "new": d is None, "changes": changes})
     logger.info("aa1181_facts_draft_saved", tour_id=tour_id, fact_draft_id=draft_id, fields=sorted(changed))
     return {"tour_id": tour_id, "saved": True, "saved_at": now, "fields": sorted(changed), "draft": True,
             "fact_draft_id": draft_id}
 
 
+def _this_save(row, d, after: dict, changed: list) -> dict:
+    """{field: new value} of the fields this save changed: against the draft before it (else the live tour)."""
+    prev = _json(d["after"]) if d is not None else {c: _live_value(row, c) for c in changed}
+    out = {}
+    for f in changed:
+        new, old = (_bare(after[FORM]), _bare(prev.get(FORM))) if f == FORM else (after.get(f), prev.get(f))
+        if new != old:
+            out[f] = new
+    return out
+
+
 Gate = Callable[[Any, list], Awaitable[None]]
 
 
-async def _publish_checks(pool, conn, row, d, gate: Gate) -> list[str]:
+async def _publish_checks(pool, conn, row, d, gate: Gate, expected_version: Optional[str]) -> list[str]:
     """The gate of a workspace draft's publish, in the publish transaction; returns the draft's editors. Raises
     store.WorkspaceError (the router maps it) or the gate's 403."""
     from services.content_workspace import policy, store
@@ -222,6 +280,12 @@ async def _publish_checks(pool, conn, row, d, gate: Gate) -> list[str]:
         raise store.WorkspaceError(409, "not_hand_made", "This draft belongs to a tour that is not made by hand")
     wrote = await editors(conn, d)
     await gate(conn, wrote)
+    if not expected_version:
+        raise store.WorkspaceError(422, "expected_version_required", "Say which version of the draft you reviewed "
+                                   "(expected_version): reload the tour and publish again")
+    if expected_version != version(d):
+        raise store.WorkspaceError(409, "fact_draft_changed", "Someone saved this draft since you opened it: reload "
+                                   "it, check the changes, then publish", {"version": version(d)})
     if store._state(row) == "retired":
         raise store.WorkspaceError(409, "tour_retired", "This tour was deleted: restore it before you publish its "
                                    "facts, or discard the draft")
@@ -229,13 +293,14 @@ async def _publish_checks(pool, conn, row, d, gate: Gate) -> list[str]:
     if gone:
         raise store.WorkspaceError(409, "fact_draft_stale", "The tour changed since this draft was saved: discard the "
                                    "draft and make the change again", {"fields": gone})
-    after = _json(d["after"])
-    await store._refuse_incomplete_live(pool, conn, row["tour_id"], facts_of(d), after.get("country"),
-                                        after.get("supplier_id"), await policy.limits())
+    target = {**dict(row), **_own(d)}
+    await store._refuse_incomplete_live(pool, conn, row["tour_id"], facts_of(d), target["country"],
+                                        target["supplier_id"], await policy.limits())
     return wrote
 
 
-async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate) -> dict:
+async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate,
+                  expected_version: Optional[str] = None) -> dict:
     """Publish the open workspace draft ``d`` (locked by the caller, in its transaction): the checks, then the write
     of the served columns, the history row, the draft's status and the audit row. The caller runs the source fan-out
     after the commit with ``changed_at`` and ``fanout``."""
@@ -243,7 +308,7 @@ async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate) -> dic
     from services.content_workspace import store
 
     row = await conn.fetchrow(store._TOUR_SQL + " FOR UPDATE OF rt", tour_id)
-    wrote = await _publish_checks(pool, conn, row, d, gate)
+    wrote = await _publish_checks(pool, conn, row, d, gate, expected_version)
     after, fields = _json(d["after"]), list(d["fields"])
     # only the columns the draft changes (a value another writer set in a column the draft leaves alone stays), and
     # the form (its save stamp is the next save's expected_saved_at)
@@ -254,7 +319,7 @@ async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate) -> dic
         "RETURNING now() AS changed_at", tour_id, json.dumps(after[FORM], ensure_ascii=False),
         *[after[c] for c in cols])
     new = {f: (_bare(after[FORM]) if f == FORM else after.get(f)) for f in fields}
-    # the history row names the person who wrote the change (the draft's author); the audit row the publisher
+    # the history row names the draft's author (one actor column); the audit row the publisher and every editor
     revision = await record_raw_revision(conn, tour_id, source="staff_edit", before=_json(d["before"]), after=new,
                                          actor=d["author"], reason=d["reason"])
     await conn.execute(_DECIDE_SQL, d["id"], "published", actor[:64], revision)
@@ -266,5 +331,6 @@ async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate) -> dic
             "revision_num": revision, "changed_at": changed_at, "fanout": [f for f in fields if f != FORM]}
 
 
-__all__ = ["DIFF_COLS", "DISCARDED", "FORM", "PUBLISHED", "SAVED", "describe", "diff", "discard", "editors",
-           "facts_of", "is_workspace", "open_draft", "overlay", "publish", "save", "stale"]
+__all__ = ["DIFF_COLS", "DISCARDED", "FORM", "PUBLISHED", "REVIEWED_SQL", "SAVED", "describe", "diff", "discard",
+           "editors", "facts_of", "is_workspace", "open_draft", "overlay", "publish", "save", "self_published_editors",
+           "stale", "version"]

@@ -19,7 +19,7 @@ import {
   addItems, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, missingItems, moveDay, splitItems,
   noticeKeys, savedTypeLabel, stateTone, tourHref, tourTypeChoices, unlinkedUrl,
   exactPlace, isTypedPlace, placeKey, placesUrl, supplierPrefill, supplierRecord, typedFromChecklist,
-  DRAFT_TEXT_FIELDS, draftActions, draftValue, editorKey, factDraftApi,
+  DRAFT_TEXT_FIELDS, draftActions, draftValue, editorKey, factDraftApi, factDraftPublishUrl,
 } from "./contentWorkspace.ts";
 import { can, canSeePage } from "./rbac.ts";
 
@@ -165,6 +165,9 @@ test("9. the place picker: catalog key, search URL, exact match, typed marks", (
 
 test("10. AA-1181 (d): the facts draft of a published tour", () => {
   assert.equal(factDraftApi("t 1"), "/api/admin/tours/t%201/fact-draft");
+  assert.equal(factDraftPublishUrl("t-1", "2026-11-30T01:00:00+00:00"),
+    "/api/admin/tours/t-1/fact-draft/publish?expected_version=2026-11-30T01%3A00%3A00%2B00%3A00");
+  assert.equal(factDraftPublishUrl("t-1", null), "/api/admin/tours/t-1/fact-draft/publish");   // a sheet draft
   assert.equal(editorKey(null, undefined), "new:live");
   assert.equal(editorKey("t-1", { facts_draft: null }), "t-1:live");
   assert.equal(editorKey("t-1", { facts_draft: { id: 7 } }), "t-1:7");        // a new draft remounts the form

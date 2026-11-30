@@ -47,6 +47,7 @@ LEAD_B = "00000000-0000-4000-8000-0000000d11e2"
 LEAD_C = "00000000-0000-4000-8000-0000000d11e3"
 LEAD_D = "00000000-0000-4000-8000-0000000d11e4"
 DMC = "aa118100-0000-4000-8000-00000000d001"
+HOTEL = "aa118100-0000-4000-8000-00000000d002"
 COVER = "aa118100-0000-4000-8000-00000000d0c1"
 LIMITS = policy.Limits(max_days=21, min_inclusions=3, min_exclusions=1, bulk_max=2)
 OPTIONS = policy.FormOptions(tour_types=(), quick_inclusions=(), quick_exclusions=())
@@ -86,7 +87,8 @@ async def conn():
             CREATE VIEW booking.v_supply_suppliers AS
             SELECT v.id::uuid AS id, v.code, v.company_name, v.categories::text[] AS categories,
                    v.country_code, v.status, now() AS updated_at
-              FROM (VALUES ('{DMC}', 'SUP-ZD1', 'Zephyr Delta Journeys', '{{dmc}}', 'VN', 'active'))
+              FROM (VALUES ('{DMC}', 'SUP-ZD1', 'Zephyr Delta Journeys', '{{dmc}}', 'VN', 'active'),
+                           ('{HOTEL}', 'SUP-ZD2', 'Quillmoor Riverside Hotels', '{{dmc}}', 'VN', 'active'))
                    AS v (id, code, company_name, categories, country_code, status)""")
         with patch.object(ap, "verify_admin_secret", MagicMock()), \
                 patch.object(policy, "limits", AsyncMock(return_value=LIMITS)), \
@@ -159,6 +161,17 @@ async def _save(conn, tour_id, form, *, actor, reason="zz the supplier changed i
     return await store.save_facts(pool, tour_id, form, expected_saved_at=at, reason=reason, actor=actor)
 
 
+async def _version(conn, tour_id):
+    """The draft version the reviewer sees (GET /admin/tours/{id}/fact-draft)."""
+    return (await ap.get_fact_draft(tour_id, _request(conn), x_admin_secret="s"))["draft"]["version"]
+
+
+async def _publish(conn, tour_id, *, version=None, **who):
+    """Publish as a reviewer who just read the draft (the version they saw), or with ``version``."""
+    seen = version if version is not None else await _version(conn, tour_id)
+    return await ap.publish_fact_draft(tour_id, _request(conn, **who), x_admin_secret="s", expected_version=seen)
+
+
 async def _revisions(conn, tour_id) -> int:
     return await conn.fetchval("SELECT count(*) AS n FROM silver_aa_internal.raw_tour_revision WHERE tour_id = "
                                "$1::uuid", tour_id)
@@ -205,13 +218,13 @@ async def test_a_live_edit_waits_as_a_draft_until_a_second_person_publishes_it(c
         # nobody who wrote it publishes it; a content user cannot publish; another lead can
         for who in (LEAD_B, LEAD_C):
             with pytest.raises(HTTPException) as e:
-                await ap.publish_fact_draft(tour_id, _request(conn, user=who), x_admin_secret="s")
+                await _publish(conn, tour_id, user=who)
             assert (e.value.status_code, e.value.detail["code"]) == (403, "same_person")
         with pytest.raises(HTTPException) as e:
-            await ap.publish_fact_draft(tour_id, _request(conn, role="content", user=EDITOR), x_admin_secret="s")
+            await _publish(conn, tour_id, role="content", user=EDITOR)
         assert (e.value.status_code, e.value.detail["code"]) == (403, "two_person_required")
         assert await _served(conn, tour_id) == served
-        res = await ap.publish_fact_draft(tour_id, _request(conn, user=LEAD_D), x_admin_secret="s")
+        res = await _publish(conn, tour_id, user=LEAD_D)
 
     assert res["published"] and res["fact_draft_id"] == d["id"] and "changed_at" not in res
     now = await _served(conn, tour_id)
@@ -223,7 +236,11 @@ async def test_a_live_edit_waits_as_a_draft_until_a_second_person_publishes_it(c
                                                             "zz the visa is not included either")
     d = await _draft_row(conn, tour_id)
     assert (d["status"], d["decided_by"], d["revision_num"]) == ("published", f"admin:{LEAD_D}", res["revision_num"])
-    assert sorted(r["actor"] for r in await _audit(conn, tour_id, FD.SAVED)) == [f"admin:{LEAD_B}", f"admin:{LEAD_C}"]
+    saved = await _audit(conn, tour_id, FD.SAVED)
+    assert sorted(r["actor"] for r in saved) == [f"admin:{LEAD_B}", f"admin:{LEAD_C}"]
+    by = {r["actor"]: json.loads(r["details"])["changes"] for r in saved}
+    assert by[f"admin:{LEAD_C}"]["exclusions"] == "Drinks\nTips\nVisa"           # the new value of that save
+    assert "src_itineraries" in by[f"admin:{LEAD_B}"] and "src_itineraries" not in by[f"admin:{LEAD_C}"]
     pub = await _audit(conn, tour_id, FD.PUBLISHED)
     assert len(pub) == 1 and pub[0]["actor"] == f"admin:{LEAD_D}"
     assert json.loads(pub[0]["details"])["editors"] == sorted([f"admin:{LEAD_B}", f"admin:{LEAD_C}"])
@@ -276,7 +293,7 @@ async def test_a_stale_draft_and_a_save_from_an_older_load_are_refused(conn):
     assert (await store.read_tour(pool, tour_id))["facts_draft"]["stale"] == ["exclusions"]
     with patch(SWITCH, AsyncMock(return_value=False)):
         with pytest.raises(HTTPException) as e:
-            await ap.publish_fact_draft(tour_id, _request(conn), x_admin_secret="s")
+            await _publish(conn, tour_id)
     assert (e.value.status_code, e.value.detail["code"]) == (409, "fact_draft_stale")
     assert e.value.detail["fields"] == ["exclusions"]
     assert (await _draft_row(conn, tour_id))["status"] == "draft"
@@ -287,16 +304,20 @@ async def test_with_the_switch_off_the_author_publishes_and_still_counts_as_a_fa
     tour_id = await _live_tour(conn)
     with patch(SWITCH, AsyncMock(return_value=False)):
         await _save(conn, tour_id, _change(), actor=f"admin:{LEAD_B}")
+        await _save(conn, tour_id, _form(exclusions=["Drinks", "Tips"], days=_days(("Quillmoor", "Ombre Bridge")),
+                                         cover_photo=COVER, inclusions=["Transport", "Guide", "Entrance fees", "Water"]),
+                    actor=f"admin:{LEAD_C}")
         # another writer sets a column the draft leaves alone: the publish keeps it (only the changed columns move)
         await conn.execute("UPDATE silver_aa_internal.raw_tours SET best_time_to_go = 'Zz dry season' "
                            "WHERE tour_id = $1::uuid", tour_id)
-        res = await ap.publish_fact_draft(tour_id, _request(conn, user=LEAD_B), x_admin_secret="s")
+        res = await _publish(conn, tour_id, user=LEAD_B)
     assert res["published"]
     assert (await _served(conn, tour_id))["exclusions"] == "Drinks\nTips"
     assert await conn.fetchval("SELECT best_time_to_go AS b FROM silver_aa_internal.raw_tours WHERE tour_id = "
                                "$1::uuid", tour_id) == "Zz dry season"
-    # nobody else saw these facts: if the switch is turned on, the next publish still needs a second person
-    assert await store.facts_editors(conn, tour_id) == [f"admin:{LEAD_B}"]
+    # nobody else saw these facts: if the switch is turned on, the next publish still needs a second person — for
+    # every writer of the draft, the co-editor too (the history row names the author only)
+    assert await store.facts_editors(conn, tour_id) == sorted([f"admin:{LEAD_B}", f"admin:{LEAD_C}"])
 
 
 @pytest.mark.asyncio
@@ -313,3 +334,87 @@ async def test_a_sheet_draft_still_answers_as_a_sheet_draft(conn):
     got = await ap.get_fact_draft(str(sheet), _request(conn), x_admin_secret="s")
     assert got["draft"]["kind"] == "sheet" and not got["hand_made"]
     assert await FD.open_draft(conn, str(sheet)) is None
+
+
+@pytest.mark.asyncio
+async def test_the_publish_carries_the_version_the_reviewer_saw(conn):
+    """The author saves again between the reviewer's read and the publish: the reviewer did not see that change, so
+    the publish is refused (409 fact_draft_changed) and nothing served moves; after a reload it goes through."""
+    tour_id = await _live_tour(conn)
+    served = await _served(conn, tour_id)
+    with patch(SWITCH, AsyncMock(return_value=True)):
+        await _save(conn, tour_id, _change(), actor=f"admin:{LEAD_B}")
+        seen = await _version(conn, tour_id)                             # the reviewer opens the draft
+        await _save(conn, tour_id, _form(exclusions=["Drinks", "Tips", "Zz everything else"],
+                                         days=_days(("Quillmoor", "Ombre Bridge")), cover_photo=COVER),
+                    actor=f"admin:{LEAD_B}", reason="zz one more change after the review started")
+        with pytest.raises(HTTPException) as e:
+            await _publish(conn, tour_id, version=seen, user=LEAD_D)
+        assert (e.value.status_code, e.value.detail["code"]) == (409, "fact_draft_changed")
+        assert e.value.detail["version"] == await _version(conn, tour_id) != seen
+        with pytest.raises(HTTPException) as e:                          # a publish must say what it reviewed
+            await ap.publish_fact_draft(tour_id, _request(conn, user=LEAD_D), x_admin_secret="s")
+        assert (e.value.status_code, e.value.detail["code"]) == (422, "expected_version_required")
+        assert await _served(conn, tour_id) == served and (await _draft_row(conn, tour_id))["status"] == "draft"
+        res = await _publish(conn, tour_id, user=LEAD_D)                 # reloaded: the version it now sees
+    assert res["published"] and (await _served(conn, tour_id))["exclusions"] == "Drinks\nTips\nZz everything else"
+
+
+@pytest.mark.asyncio
+async def test_a_supplier_link_made_while_a_draft_waits_is_kept(conn):
+    """The supplier-links report links the tour to another supplier while a draft that does not change the supplier
+    waits: the editor shows the new link, a later save keeps it, and the publish does not write the old one back."""
+    pool = _OneConnPool(conn)
+    tour_id = await _live_tour(conn)
+    await _save(conn, tour_id, _change(), actor=f"admin:{LEAD_B}")
+    await store.link_tours(pool, [tour_id], HOTEL, reason="zz the supplier was renamed", actor=ACTOR)
+    view = await store.read_tour(pool, tour_id)
+    assert view["facts"]["supplier_id"] == HOTEL and view["facts_draft"]["stale"] == []
+    assert "supplier_id" not in {f["field"] for f in view["facts_draft"]["fields"]}
+    form = _form(supplier_id=view["facts"]["supplier_id"], exclusions=["Drinks", "Tips", "Visa"],
+                 days=_days(("Quillmoor", "Ombre Bridge")), cover_photo=COVER)
+    out = await _save(conn, tour_id, form, actor=f"admin:{LEAD_B}")
+    assert "supplier_id" not in out["fields"]
+    with patch(SWITCH, AsyncMock(return_value=True)):
+        await _publish(conn, tour_id, user=LEAD_D)
+    assert await conn.fetchval("SELECT supplier_id::text AS s FROM silver_aa_internal.raw_tours WHERE tour_id = "
+                               "$1::uuid", tour_id) == HOTEL
+    assert (await _served(conn, tour_id))["exclusions"] == "Drinks\nTips\nVisa"
+
+
+@pytest.mark.asyncio
+async def test_a_legacy_sheet_draft_blocks_a_workspace_save_with_a_clear_409(conn):
+    tour_id = await _live_tour(conn)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, staging_id, fields, before, after, author, "
+        "reason) VALUES ($1::uuid, $2, '{exclusions}', '{\"exclusions\": \"Drinks\"}', "
+        "'{\"exclusions\": \"Drinks, tips\"}', $3, 'zz an old sheet merge')", tour_id, uuid.uuid4(), ACTOR)
+    with pytest.raises(store.WorkspaceError) as e:
+        await _save(conn, tour_id, _change(), actor=f"admin:{LEAD_B}")
+    assert (e.value.status, e.value.code) == (409, "fact_draft_open")
+
+
+@pytest.mark.asyncio
+async def test_the_country_route_refuses_a_hand_made_tour_and_records_a_sheet_tours_change(conn):
+    from api.routers.admin_pipeline._shared import CountryUpdateRequest
+
+    tour_id = await _live_tour(conn)
+    with pytest.raises(HTTPException) as e:
+        await ap.tour_detail.update_tour_country(tour_id, CountryUpdateRequest(country="LA"), _request(conn),
+                                                 x_admin_secret="s")
+    assert (e.value.status_code, e.value.detail["code"]) == (409, "manual_tour_use_workspace")
+    assert await conn.fetchval("SELECT country AS c FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid",
+                               tour_id) == "Vietnam"
+    sheet = uuid.uuid4()
+    await conn.execute("INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country) "
+                       "VALUES ($1, '00000000-0000-0000-0000-000000000001', $2, 'Ombre Lake Walk', 'Vietnam')", sheet,
+                       uuid.uuid4())
+    out = await ap.tour_detail.update_tour_country(str(sheet), CountryUpdateRequest(country="LA"),
+                                                   _request(conn, user=LEAD_C), x_admin_secret="s")
+    assert out["country"] == "Laos"
+    rev = await conn.fetchrow("SELECT source, actor, before::text AS b, after::text AS a FROM "
+                              "silver_aa_internal.raw_tour_revision WHERE tour_id = $1", sheet)
+    assert (rev["source"], rev["actor"]) == ("staff_edit", f"admin:{LEAD_C}")
+    assert json.loads(rev["b"]) == {"country": "Vietnam"} and json.loads(rev["a"]) == {"country": "Laos"}
+    audit = await _audit(conn, str(sheet), "raw_tour.fields_edited")
+    assert len(audit) == 1 and json.loads(audit[0]["details"])["fields"] == ["country"]

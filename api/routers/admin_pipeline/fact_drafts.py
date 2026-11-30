@@ -19,8 +19,10 @@
 
 AA-1181 slice (d): the same routes carry the facts draft of a published hand-made tour (a content workspace save,
 services/content_workspace/facts_draft.py; ``kind`` workspace in the GET). Its publish runs that module's gate (the
-two-person rule over everyone who saved the draft, a live source, a stale check, the required list) instead of the
-sheet checks; the hand-made refusal below applies to sheet drafts only.
+two-person rule over everyone who saved the draft, the version the reviewer saw (``expected_version``, 409
+``fact_draft_changed``), a live source, a stale check, the required list) instead of the sheet checks; the hand-made
+refusal below applies to sheet drafts only. Lock order of every facts write: the raw_tours row, then the draft (the
+workspace save does the same); a deadlock anyway is a 409 ``fact_draft_busy`` to retry.
 
 The draft is written by POST /admin/upload-staging/{id}/decide with decision ``merge`` (uploads.py,
 :func:`create_fact_draft`): the tour is not touched until a person publishes. One open draft per tour (CIS 457 partial
@@ -170,7 +172,7 @@ async def _draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:
     return await cw_draft.describe(conn, await conn.fetchrow(cw_store._TOUR_SQL, tour_id), d)
 
 
-async def _publish_workspace(pool, conn, request: Request, tour_id: str, d) -> dict:
+async def _publish_workspace(pool, conn, request: Request, tour_id: str, d, expected_version=None) -> dict:
     """AA-1181 d: publish a content workspace facts draft (services/content_workspace/facts_draft.py), its refusals
     as the workspace's HTTP answers."""
     from services.content_workspace import store as cw_store
@@ -178,7 +180,8 @@ async def _publish_workspace(pool, conn, request: Request, tour_id: str, d) -> d
     async def _gate(c, editors):
         await enforce_publish_gate(c, request, editors=editors)
     try:
-        return await cw_draft.publish(pool, conn, tour_id, d, actor=request_actor(request), gate=_gate)
+        return await cw_draft.publish(pool, conn, tour_id, d, actor=request_actor(request), gate=_gate,
+                                      expected_version=expected_version)
     except cw_store.WorkspaceError as e:
         raise HTTPException(status_code=e.status, detail=e.detail(), headers={"X-Error-Code": e.code})
 
@@ -203,19 +206,35 @@ async def _fd_publish_checks(conn, request: Request, tour_id: str, d) -> dict:
     return current or {}
 
 
+_LOCK_TOUR_SQL = "SELECT 1 AS locked FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid FOR UPDATE"
+_BUSY = {"code": "fact_draft_busy", "message": "Someone else is changing this tour right now: try again"}
+
+
+async def _publish_locked(pool, request: Request, tour_id: str, expected_version) -> tuple:
+    """(the publish result, the draft) in one transaction: the tour row is locked before the draft (one lock order)."""
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.fetchval(_LOCK_TOUR_SQL, tour_id)
+            d = await open_fact_draft(conn, tour_id, lock=True)
+            if d is None:
+                raise HTTPException(status_code=404, detail="This tour has no draft of its facts")
+            if cw_draft.is_workspace(d):
+                return await _publish_workspace(pool, conn, request, tour_id, d, expected_version), d
+            return await _publish_sheet(pool, conn, request, tour_id, d), d
+
+
 @router.post("/tours/{tour_id}/fact-draft/publish")
-async def publish_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
-    """Write the open draft into the tour through the gate (see the module doc)."""
+async def publish_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None),
+                             expected_version: Optional[str] = None):
+    """Write the open draft into the tour through the gate (see the module doc). ``expected_version``: the version of
+    a content workspace draft the reviewer saw (required for such a draft; a sheet draft does not change)."""
     from api.routers.admin_pipeline.tour_detail import _source_fanout_raw
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            d = await open_fact_draft(conn, tour_id, lock=True)
-            if d is None:
-                raise HTTPException(status_code=404, detail="This tour has no sheet draft")
-            publish = _publish_workspace if cw_draft.is_workspace(d) else _publish_sheet
-            out = await publish(pool, conn, request, tour_id, d)
+    try:
+        out, d = await _publish_locked(pool, request, tour_id, expected_version)
+    except asyncpg.exceptions.DeadlockDetectedError:
+        raise HTTPException(status_code=409, detail=_BUSY, headers={"X-Error-Code": _BUSY["code"]})
     changed_at, fanout = out.pop("changed_at"), out.pop("fanout")
     await _source_fanout_raw(pool, tour_id, changed_at, fanout)
     logger.info("fact_draft_published", tour_id=tour_id, fact_draft_id=d["id"], fields=out["updated"])

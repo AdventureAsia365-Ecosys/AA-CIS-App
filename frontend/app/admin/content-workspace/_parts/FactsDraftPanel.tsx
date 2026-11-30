@@ -4,7 +4,8 @@
 // A save of a published tour's facts waits as a draft; the served tour keeps its published facts until a person
 // publishes it. The panel says so, shows who wrote it and why, the diff against the live facts (served columns, then
 // the cover and each day's photos), and Publish (POST /api/admin/tours/{id}/fact-draft/publish: the two-person rule,
-// the stale check and the required list are the API's) and Discard (DELETE). A stale draft cannot be published.
+// the stale check and the required list are the API's; it carries the draft version shown, so a save since is 409
+// fact_draft_changed) and Discard (DELETE). A stale draft cannot be published.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import {
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
-  DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, type DraftField, type DraftTextField, type FactsDraft,
+  DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { stack } from "./stack";
@@ -35,13 +36,15 @@ function valueText(v: unknown, t: T): string {
   return typeof shown === "number" ? t("fdPhotos", shown) : shown;
 }
 
-/** The toast of a refused publish: the incomplete required list in the page's words, else the API's message. */
+/** The toast of a refused publish: the incomplete required list and a draft saved since in the page's words, else
+ *  the API's message. */
 function refusal(e: unknown, t: T): string {
   if (e instanceof ApiError && e.code === "required_missing") return t("fdIncomplete");
+  if (e instanceof ApiError && e.code === "fact_draft_changed") return t("fdChanged");
   return (e as Error).message;
 }
 
-function useDraftAction(tourId: string, t: T) {
+function useDraftAction(tourId: string, version: string | null, t: T) {
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ function useDraftAction(tourId: string, t: T) {
     if (!publish && !window.confirm(t("fdDiscardConfirm"))) return;
     setBusy(true);
     try {
-      await apiSend(publish ? `${factDraftApi(tourId)}/publish` : factDraftApi(tourId),
+      await apiSend(publish ? factDraftPublishUrl(tourId, version) : factDraftApi(tourId),
         { method: publish ? "POST" : "DELETE" });
       toast.success(publish ? t("fdPublished") : t("fdDiscarded"), 4000);
       void qc.invalidateQueries({ queryKey: ["content-workspace-tour", tourId] });
@@ -69,7 +72,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
 }) {
   const t = useT(CW);
   const { role } = useAdminIdentity();
-  const { busy, run } = useDraftAction(tourId, t);
+  const { busy, run } = useDraftAction(tourId, draft.version, t);
   const acts = draftActions(draft, {
     publish: can(role, "content.publish") || can(role, "review.act"), write: can(role, "content.write"),
   });

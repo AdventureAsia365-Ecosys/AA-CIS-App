@@ -57231,6 +57231,7 @@
     },
     "/admin/tours/{tour_id}/country": {
       "patch": {
+        "description": "Set a source tour's country. AA-1181 d: a hand-made tour's country is a fact of the content workspace (409\n``manual_tour_use_workspace``, as PATCH /raw); a change writes one history row (raw_tour_revision, staff_edit) and\none audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw.",
         "operationId": "update_tour_country_admin_tours__tour_id__country_patch",
         "parameters": [
           {
@@ -57823,7 +57824,7 @@
     },
     "/admin/tours/{tour_id}/fact-draft/publish": {
       "post": {
-        "description": "Write the open draft into the tour through the gate (see the module doc).",
+        "description": "Write the open draft into the tour through the gate (see the module doc). ``expected_version``: the version of\na content workspace draft the reviewer saw (required for such a draft; a sheet draft does not change).",
         "operationId": "publish_fact_draft_admin_tours__tour_id__fact_draft_publish_post",
         "parameters": [
           {
@@ -57833,6 +57834,22 @@
             "schema": {
               "title": "Tour Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Version"
             }
           },
           {
