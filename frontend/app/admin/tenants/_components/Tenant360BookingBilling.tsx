@@ -11,7 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { Badge, DateText, ErrorState, K, KpiTile, Money, Section, Spinner, apiGet, sans, useT } from "../../../_kit";
-import { bookingAgencyInvoicesUrl } from "@/lib/apps";
+import { bookingAgencyCommercialUrl, bookingAgencyInvoicesUrl } from "@/lib/apps";
 import {
   accountStatusTone, bookingBillingKey, bookingBillingPath, bookingStatusTone, overdueEntries, type BookingBillingResp,
 } from "@/lib/bookingBilling";
@@ -19,17 +19,25 @@ import { T360_BOOKING } from "./bookingBilling.messages";
 
 const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
 
+const linkStyle = {
+  display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600,
+  color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
+} as const;
+
 function OpenInBooking({ tenantId }: { tenantId: string }) {
   const t = useT(T360_BOOKING);
   return (
-    <a href={bookingAgencyInvoicesUrl(tenantId)} target="_blank" rel="noopener noreferrer"
-      title={t("openInBookingTitle")} data-testid="t360-open-in-booking"
-      style={{
-        display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600,
-        color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
-      }}>
-      {t("openInBooking")} <ExternalLink size={12} />
-    </a>
+    <span style={{ display: "inline-flex", gap: 14, flexWrap: "wrap" }}>
+      {/* AA-1189 D2: the agency's commercial terms and AA tour assortment live in Booking (one source of truth). */}
+      <a href={bookingAgencyCommercialUrl(tenantId)} target="_blank" rel="noopener noreferrer"
+        title={t("openCommercialTitle")} data-testid="t360-open-commercial" style={linkStyle}>
+        {t("openCommercial")} <ExternalLink size={12} />
+      </a>
+      <a href={bookingAgencyInvoicesUrl(tenantId)} target="_blank" rel="noopener noreferrer"
+        title={t("openInBookingTitle")} data-testid="t360-open-in-booking" style={linkStyle}>
+        {t("openInBooking")} <ExternalLink size={12} />
+      </a>
+    </span>
   );
 }
 

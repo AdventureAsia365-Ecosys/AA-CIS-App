@@ -39,6 +39,7 @@ from api.core.aa544_tenant_pool import MARKETPLACE_FLAG, acquire_scoped_conn
 from api.routers._tenant_projection import project_version, tenant_version_state  # AA-796 — shared rule
 from api.routers.v1_tours import _from_prices, get_tenant
 from services.acp_shared.marketplace_estimates import runway_months
+from shared import booking_assortment as _assortment  # AA-1189 D2
 from shared import tour_liveness as _tl
 from shared.tour_liveness import with_served
 
@@ -90,6 +91,7 @@ _MARKETPLACE_QUERY = """
         pt.id AS published_tour_id, pt.tour_id, pt.aa_name AS name,
         rt.country, rt.duration,
         (COALESCE(rt.source_group_id, rt.tour_id))::text AS catalog_source_id,
+        rt.country_iso2::text AS country_iso2,
         COALESCE(ac.atom_count, 0) AS atom_count
     FROM latest_versions lv
     JOIN gold_aa_internal.published_tours pt ON pt.id = lv.published_tour_id
@@ -143,6 +145,11 @@ async def get_marketplace(request: Request, tenant=Depends(get_tenant)):
         served = await _tl.served_states(conn, [str(r["tour_id"]) for r in rows])   # AA-986 L3
 
     posts_per_week = tenant_row["posts_per_week"] if tenant_row else None
+    # AA-1189 D2: a tour outside the agency's assortment (AA-Booking's rules, booking.assortment.v1) leaves "In my
+    # catalog" (the tenant's versions are kept; the tour comes back when AA opens it again).
+    offer = await _assortment.load(pool, tenant_id)
+    if offer.restricted:
+        rows = [r for r in rows if offer.offers(r.get("catalog_source_id"), r.get("country_iso2"))]
 
     tours = []
     total_atoms = 0
@@ -153,6 +160,7 @@ async def get_marketplace(request: Request, tenant=Depends(get_tenant)):
     for r, key in zip(rows, keys):
         t = _safe(project_version(r))  # AA-796 — drops gate fields even if the query ever selects them
         t.pop("catalog_source_id", None)
+        t.pop("country_iso2", None)
         # AA-770/AA-796 — no QA states on the tenant side (shared rule in _tenant_projection)
         t["status"] = tenant_version_state(t.get("status"))
         from_price = prices.get(key) if key else None

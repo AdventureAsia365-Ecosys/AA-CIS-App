@@ -283,6 +283,7 @@ LIVE_POST_TOUR_STATE_SQL = f"""
 
 TOUR_DISCONTINUED = "tour_discontinued"
 TOUR_PAUSED = "tour_paused"
+TOUR_NOT_OFFERED = "tour_not_offered"  # AA-1189 D2: outside the agency's AA assortment (shared/booking_assortment.py)
 # A4 refuses to mark a live post about a retired tour (ADR 0015 Q3: the tenant's flag + one-click removal stay).
 TENANT_REMOVES_POST = "tenant_removes_post"
 
@@ -355,13 +356,18 @@ class TourNotServedError(Exception):
         super().__init__(state, work)
         self.state = state
         self.work = work
-        self.code = TOUR_DISCONTINUED if state.state == "retired" else TOUR_PAUSED
+        self.code = (TOUR_NOT_OFFERED if state.state == TOUR_NOT_OFFERED  # AA-1189 D2 (TourNotOfferedError)
+                     else TOUR_DISCONTINUED if state.state == "retired" else TOUR_PAUSED)
 
     def __str__(self) -> str:
         return self.detail
 
     @property
     def detail(self) -> str:
+        if self.code == TOUR_NOT_OFFERED:
+            return (f"{TOUR_NOT_OFFERED}: this tour is not in your agency's AA assortment, so you can't "
+                    f"{self.work} for it. Ask Adventure Asia to open it for your agency. What you already made for it "
+                    "stays in your account.")
         if self.code == TOUR_DISCONTINUED:
             return (f"{TOUR_DISCONTINUED}: Adventure Asia no longer offers this tour, so you can't {self.work} for "
                     "it. What you already made for it stays in your account.")
@@ -376,13 +382,51 @@ class TourNotServedError(Exception):
         return {"X-Error-Code": self.code}
 
 
-async def ensure_served(conn, tour_id, work: str) -> None:
-    """Raise TourNotServedError when the key of ``tour_id`` is retired or paused. No tour id = nothing to check."""
+class TourNotOfferedError(TourNotServedError):
+    """AA-1189 D2: new tenant work on a tour outside the agency's AA assortment (AA-Booking's rules): 409
+    ``tour_not_offered``, through the same handlers as a tour AA does not serve. Build it with :func:`not_offered`."""
+
+
+NOT_OFFERED_STATE = ServedState(TOUR_NOT_OFFERED, TOUR_NOT_OFFERED)
+
+
+def not_offered(work: str) -> TourNotOfferedError:
+    return TourNotOfferedError(NOT_OFFERED_STATE, work)
+
+
+async def load_offer(pool, tenant_id):
+    """AA-1189 D2: the tenant's AA assortment on the MAIN pool (shared/booking_assortment.py), for a route whose own
+    connection is the tenant pool (``aa_app_user`` cannot read Booking's view)."""
+    from shared import booking_assortment  # local: booking_assortment imports this module's error lazily
+
+    return await booking_assortment.load(pool, tenant_id)
+
+
+async def load_offer_on(conn, tenant_id):
+    """:func:`load_offer` on a ``cis_app`` connection the caller already holds."""
+    from shared import booking_assortment  # local: see load_offer
+
+    return await booking_assortment.load_on(conn, tenant_id)
+
+
+async def ensure_served(conn, tour_id, work: str, *, tenant_id=None, offer=None) -> None:
+    """Raise TourNotServedError when the key of ``tour_id`` is retired or paused. No tour id = nothing to check.
+
+    AA-1189 D2: with ``offer`` (the tenant's assortment, :func:`load_offer`) or ``tenant_id`` (read on ``conn``, which
+    must then be a ``cis_app`` connection), raise TourNotOfferedError when that assortment does not offer the tour."""
     if not tour_id:
         return
     state = (await served_states(conn, [tour_id])).get(str(tour_id))
     if state is not None and not state.served:
         raise TourNotServedError(state, work)
+    if offer is None and tenant_id is None:
+        return
+    from shared import booking_assortment  # local: see load_offer
+
+    if offer is None:
+        offer = await booking_assortment.load_on(conn, tenant_id)
+    if not await booking_assortment.offers_tour_on(conn, offer, tour_id):
+        raise not_offered(work)
 
 
 async def request_served_states(conn, tenant_id, request_ids) -> dict:

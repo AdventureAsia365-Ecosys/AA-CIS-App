@@ -19,7 +19,7 @@ from api.services.rewrite_ledger import (REWRITE_EDIT_SOURCES_SQL,  # AA-1127: o
 from services.acp_shared.audit_log import TenantAuditAction, write_audit_log
 from api.routers._served import annotate as _annotate_served, refuse_http as _refuse_not_served
 from api.routers._path_ids import require_uuid as _require_uuid  # AA-1144 S285: a non-UUID path id is a 404
-from shared import settings as platform_settings
+from shared import booking_assortment as _assortment, settings as platform_settings  # AA-1189 D2
 from shared import tour_liveness as _tl
 from shared.tour_liveness import TourNotServedError, live_source_sql
 from api.core import ai_allowance  # AA-1126 L1: 402 ai_quota_exhausted
@@ -258,7 +258,7 @@ _POOL_COUNTRIES_SQL = f"""
       AND pt.master_status = 'active'
       AND pt.deleted_at IS NULL
       AND {live_source_sql("rt")}
-      AND rt.country IS NOT NULL
+      AND rt.country IS NOT NULL AND {{offered}}
     ORDER BY rt.country
 """
 
@@ -297,19 +297,18 @@ async def browse_pool(
     unknown query params).
     """
     tenant_id = tenant["sub"]
-    # The listing is the AA master tenant's published tours (the shared pool itself), read by every
-    # active tenant. AA-859 W5: on the tenant pool aa_app_user reads them through 239's master-read
-    # policies, and the `already_rewritten` EXISTS sees only the caller's own tenant_tour_versions (229
-    # RLS) even if its tenant condition were wrong. Flag off: the admin pool, as before (AA-544 Round 2
-    # decision (a)).
+    # The listing is the AA master tenant's published tours (the shared pool itself), read by every active tenant.
+    # AA-859 W5: on the tenant pool aa_app_user reads them through 239's master-read policies, and the
+    # `already_rewritten` EXISTS sees only the caller's own tenant_tour_versions (229 RLS) even if its tenant condition
+    # were wrong. Flag off: the admin pool, as before (AA-544 Round 2 decision (a)).
     offset = (page - 1) * page_size
 
-    # AA-441 (bug #6, AA-438-00-SUMMARY #8): was missing the master_status/deleted_at gate that
-    # acp_contract.v_trip_registry already applies (migrations 078/083/090) — a tour an admin
-    # trashes/deactivates in Master Content stayed fully visible and rewritable to every tenant
-    # here. Same condition v_trip_registry uses: master_status='active' AND deleted_at IS NULL.
+    # AA-441 (bug #6, AA-438-00-SUMMARY #8): the master_status/deleted_at gate of acp_contract.v_trip_registry
+    # (migrations 078/083/090) was missing: a tour trashed/deactivated in Master Content stayed visible and rewritable.
+    # AA-1189 D2: and only the tours the agency's AA assortment offers (AA-Booking's rules, read on MAIN first).
     conditions = list(_POOL_BASE_CONDITIONS)
     params: list = []
+    offer = await _assortment.narrow(request.app.state.pool, tenant_id, conditions, params)
 
     if country:
         params.append(country)
@@ -357,7 +356,7 @@ async def browse_pool(
         count_sql = _POOL_COUNT_SQL.format(facet_join=facet_join if count_needs_facets else "", where=where)
         total = await conn.fetchval(count_sql, *params)
         rows = await conn.fetch(rows_sql, *params_paged)
-        countries = await conn.fetch(_POOL_COUNTRIES_SQL)
+        countries = await conn.fetch(*_assortment.with_offered(_POOL_COUNTRIES_SQL, offer))
         data = await _annotate_served(conn, [_pool_facets(project_tour(r)) for r in rows])   # AA-986 L3
     _log_t2_read("pool", tenant_id, used_tenant_pool, count=len(rows))
     data = await _with_from_prices(request.app.state.pool, data)   # AA-1029: on MAIN, after the tenant block
@@ -615,6 +614,7 @@ async def trigger_rewrite(
     pool = request.app.state.pool
     # AA-1126 L1: no new rewrite (and no quota charge) while the plan's AI allowance is used up: 402
     await refuse_if_allowance_used(pool, tenant_id, action="rewrite")
+    await _assortment.refuse_unless_offered(pool, tenant_id, published_tour_id)  # AA-1189 D2: 409, nothing charged
 
     # AA-741 pre-audit: validate first, charge last, all in ONE transaction. Before, the quota was
     # consumed (autocommit) before the tour was even looked up, so a 404, an inactive Master or a
@@ -640,7 +640,7 @@ async def trigger_rewrite(
             tour_of = await conn.fetchval(
                 "SELECT tour_id FROM gold_aa_internal.published_tours WHERE id = $1::uuid", published_tour_id)
             try:
-                await _tl.ensure_served(conn, tour_of, "start a new rewrite")
+                await _tl.ensure_served(conn, tour_of, "start a new rewrite", tenant_id=tenant_id)
             except TourNotServedError as exc:
                 raise _refuse_not_served(exc) from exc
             raise HTTPException(status_code=404, detail="Tour not found in pool")
@@ -836,7 +836,7 @@ async def retry_rewrite(version_id: str, request: Request, tenant=Depends(get_te
         if row and row["status"] == "failed" and row["job_id"] is not None:
             # AA-986 L3: no retry (LLM spend) on a tour AA no longer serves or has paused
             try:
-                await _tl.ensure_served(conn, row.get("tour_id"), "retry this rewrite")
+                await _tl.ensure_served(conn, row.get("tour_id"), "retry this rewrite", tenant_id=tenant_id)
             except TourNotServedError as exc:
                 raise _refuse_not_served(exc) from exc
     if not row:

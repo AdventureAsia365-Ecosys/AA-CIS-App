@@ -180,6 +180,11 @@ CHECKS: dict[str, Check] = {
                                      "(fail-closed routes answer 503). Check the aa_app_user pool and RDS."),
     "tenant_guc_not_applied": Check("Tenant context not applied", "app.tenant_id did not take on a tenant-pool "
                                     "connection; the route answered 503. Check the aa_app_user pool setup."),
+    "booking_assortment_unavailable": Check("Agency assortment unreadable", "CIS could not read AA-Booking's view "
+                                            "booking.v_tenant_assortment_v1 (missing or not granted to cis_app) "
+                                            "although Booking registered bk-079: the Content studio shows every tour "
+                                            "to every agency until it is fixed (fail soft). Check the bk-079 grant "
+                                            "and the AA-CIS-Infra consumer grant.", "/admin/tenants"),
     "tenant_route_admin_pool": Check("Tenant route on the admin pool", "A tenant route ran on the admin pool "
                                      "(BYPASSRLS): a route flag is rolled back. Find who set it to false."),
     # AA-1090 R8: services/jobs/tripplanner_custom_domain_job.py (the daily agency-edge check and the pending edge
@@ -326,6 +331,8 @@ EVENT_CHECKS: dict[str, str] = {
     "aa817_tenant_flag_unrecognized": "tenant_flag_unrecognized",
     "aa817_tenant_pool_unavailable": "tenant_pool_unavailable",
     "aa817_tenant_guc_not_applied": "tenant_guc_not_applied",
+    # AA-1189 D2: shared/booking_assortment.py could not read Booking's assortment view after bk-079 was registered
+    "aa1189_assortment_view_unavailable": "booking_assortment_unavailable",
 }
 
 # Routes rolled back to the admin pool ON PURPOSE (their log event): left out of tenant_route_admin_pool. Keep it short
