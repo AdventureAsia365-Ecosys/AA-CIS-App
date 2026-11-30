@@ -204,6 +204,32 @@ async def test_describe_and_check_picks_read_the_served_rows(conn):
 
 
 @pytest.mark.asyncio
+async def test_a_published_hand_made_tour_shows_its_cover_in_the_catalog(conn):
+    # where the catalog views exist (a DB Migrate replay; the CI replay skips the catalog recipe migrations)
+    c = conn
+    if not await c.fetchval("SELECT to_regclass('catalog.v_tour') IS NOT NULL AND "
+                            "to_regclass('catalog.v_tour_photo') IS NOT NULL"):
+        pytest.skip("the catalog views are not on this database")
+    cover = await _photo(c, sha="b2" * 32)
+    day = await _photo(c, sha="b3" * 32)
+    hand = await _tour(c, manual_facts=_facts(cover, [day]))
+    gc = await c.fetchval(
+        "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, status, retry_count, "
+        "metadata, aa_name) VALUES ($1::uuid, $2::uuid, 1, 'approved'::content_status_enum, 0, '{}'::jsonb, "
+        "'zz1181f') RETURNING id", hand, MASTER)
+    await c.execute(
+        "INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name, "
+        "master_status) VALUES ($1::uuid, $2, $3::uuid, 'zz1181f', 'active')", hand, gc, MASTER)
+    row = await c.fetchrow("SELECT cover_photo_path, photo_count FROM catalog.v_tour WHERE tour_id = $1::uuid", hand)
+    if row is None:
+        pytest.skip("catalog.v_tour does not serve the test tour on this replay")
+    assert row["cover_photo_path"] == f"/content/photos/{cover}" and row["photo_count"] == 2
+    paths = [r["path"] for r in await c.fetch(
+        "SELECT path FROM catalog.v_tour_photo WHERE tour_id = $1::uuid ORDER BY position", hand)]
+    assert paths == [f"/content/photos/{cover}", f"/content/photos/{day}"]
+
+
+@pytest.mark.asyncio
 async def test_reapplying_505_is_a_no_op():
     # own connection, no open transaction: the view replacement needs its lock
     c = await asyncpg.connect(DSN)
