@@ -1,0 +1,116 @@
+// frontend/lib/awsBills.ts — AA-1197 slice 1: the types and pure helpers of AI & spend › Spend › Monthly bills (the
+// monthly AWS bill of each ecosystem account, backend api/routers/admin_aws_bills.py → api/services/aws_bills.py).
+// Pure, so lib/aa1197AwsBills.test.mjs can check it; app/admin/spend/AwsBills.tsx renders it with the kit.
+// The account is shown by its AWS account ID (sent by the API at run time) and a role label, never an internal key.
+
+export type BillStatus = "estimated" | "final" | "closed";
+
+export interface BillMonth {
+  bill_id: number;
+  account_key: string;
+  month: string; // YYYY-MM
+  revision: number;
+  revisions?: number;
+  status: BillStatus;
+  estimated: boolean;
+  fetched_at: string | null;
+  final_at: string | null;
+  closed_at: string | null;
+  closed_by: string | null;
+  unblended_total: number;
+  net_unblended_total: number;
+  tax_total: number;
+  credit_total: number;
+  refund_total: number;
+  marketplace_total: number;
+  unblended_total_exact?: string;
+}
+
+export interface BillAccount {
+  account_key: string;
+  label: string;
+  account_id: string | null;
+  configured: boolean;
+  refreshed: boolean;
+  months: BillMonth[];
+}
+
+export interface BillsResp {
+  accounts: BillAccount[];
+  settings: { refresh_enabled: boolean; close_day: number; accounts: string[] };
+}
+
+export interface BillGroup {
+  key: string;
+  unblended: number;
+  net_unblended: number;
+  unblended_exact: string;
+  record_types: { record_type: string; unblended: number; net_unblended: number; unblended_exact: string;
+    estimated: boolean }[];
+}
+
+export interface BillDetail extends BillMonth {
+  label: string;
+  account_id: string | null;
+  by_service: BillGroup[];
+  by_billing_entity: BillGroup[];
+}
+
+export interface BillRow extends BillMonth {
+  label: string;
+  account_id: string | null;
+}
+
+export type BadgeTone = "warning" | "success" | "neutral";
+
+/** The kit Badge tone of a status: estimated = warning (AWS may still revise it), final = success, closed = neutral. */
+export function statusTone(status: BillStatus): BadgeTone {
+  return status === "estimated" ? "warning" : status === "final" ? "success" : "neutral";
+}
+
+/** One table row per (account, month), newest month first, then the account order of the API. */
+export function billRows(resp: BillsResp | undefined): BillRow[] {
+  if (!resp) return [];
+  const rows: BillRow[] = [];
+  resp.accounts.forEach((a) => {
+    a.months.forEach((m) => rows.push({ ...m, label: a.label, account_id: a.account_id }));
+  });
+  const order = new Map(resp.accounts.map((a, i) => [a.account_key, i] as const));
+  return rows.sort((x, y) => (x.month === y.month
+    ? (order.get(x.account_key) ?? 0) - (order.get(y.account_key) ?? 0)
+    : x.month < y.month ? 1 : -1));
+}
+
+/** The account as the page names it: "<12-digit ID> · <role>", or the role alone when the ID is unknown. */
+export function accountText(label: string, accountId: string | null): string {
+  return accountId ? `${accountId} · ${label}` : label;
+}
+
+/** Only an administrator may close, and only a final month. */
+export function canClose(role: string, status: BillStatus): boolean {
+  return role === "admin" && status === "final";
+}
+
+/** The BFF path of a bill (same-origin; the BFF adds the admin secret). `csv` = its server-built CSV. */
+export function billPath(accountKey: string, month: string, opts: { csv?: boolean; close?: boolean;
+  revision?: number } = {}): string {
+  const base = `/api/admin/aws-bills/${encodeURIComponent(accountKey)}/${encodeURIComponent(month)}`;
+  const tail = opts.csv ? "/csv" : opts.close ? "/close" : "";
+  return `${base}${tail}${opts.revision ? `?revision=${opts.revision}` : ""}`;
+}
+
+/** The file name the CSV download gets (the server sends the same in Content-Disposition). */
+export function csvFilename(b: Pick<BillMonth, "account_key" | "month" | "revision" | "status">): string {
+  return `aws-bill-${b.account_key}-${b.month}-r${b.revision}-${b.status}.csv`;
+}
+
+/** A month "YYYY-MM" as "October 2026" (UTC; English or Vietnamese month names from Intl). */
+export function monthText(month: string, locale = "en"): string {
+  const d = new Date(`${month}-01T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return month;
+  return d.toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", { month: "long", year: "numeric",
+    timeZone: "UTC" });
+}
+
+/** The Monthly bills tab of the Spend page (`/admin/spend?tab=bills`). */
+export const SPEND_BILLS_TAB = "bills";

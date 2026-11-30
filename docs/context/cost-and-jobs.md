@@ -34,6 +34,19 @@
     Settings, area spend; about 3 CE requests, ~0.03 USD a run, reported as the job's own cost). The two Spend reads
     (forecast, By app) carry `ce_freshness`; the page shows "AWS figures stale" when the older of the two newest
     fetches is older than `cis.spend.ce_stale_after_hours`.
+  - **Monthly AWS bills** (AA-1197 slice 1, CIS 502): `shared.aws_bill_month` (one row per logical account key
+    `infra` / `llm_fallback` / `llm_serving` / `management`, month and revision; never an account ID) and
+    `shared.aws_bill_line` (its lines by service x record type and by billing entity x record type) hold each month's
+    bill as Cost Explorer reports it (MONTHLY UnblendedCost + NetUnblendedCost, Estimated flag;
+    `cost_explorer.fetch_month_bills`, 2 requests per account). Status estimated -> final (from the close day
+    `cis.spend.aws_bill_close_day` of the next month, once Cost Explorer drops Estimated) -> closed (an administrator,
+    `POST /admin/aws-bills/{account_key}/{month}/close`, audited). The table guard freezes a closed month and its
+    lines; a correction is a new revision. Job kind `aws_bill_refresh` (`services/jobs/aws_bill_refresh_job.py`, core
+    `api/services/aws_bills.py`) refreshes the current month and, until it is final, the previous one, queued once
+    per UTC day by the ops metrics sampler from the hour of `cis.spend.ce_daily_refresh_hour_utc` while
+    `cis.spend.aws_bill_refresh_enabled` is on, for the accounts of `cis.spend.aws_bill_accounts` (an account with no
+    Cost Explorer reader yet is listed as not configured). Spend › Monthly bills (`?tab=bills`) shows them, with a CSV
+    built on the server from the stored bill.
   - **How the admin names an AWS account** (AA-998): never by the internal key (acc2 / acc3 stay as keys in
     `account_route`, `llm_call_log.account` and the cost rows) but by its 12-digit account ID, read at run time
     (acc2: STS of the task's own credentials, once per process; acc3: `BEDROCK_ACCT_PRIMARY`) by

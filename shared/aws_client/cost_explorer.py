@@ -27,7 +27,8 @@ from __future__ import annotations
 
 import json
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any, Optional
 
 import asyncpg
@@ -504,4 +505,180 @@ async def read_app_cost_range(pool: asyncpg.Pool, start: date, end_exclusive: da
         "fetched_at": max(r["fetched_at"] for r in db_rows).isoformat(),
         "oldest_fetched_at": min(r["fetched_at"] for r in db_rows).isoformat(),
         "day_fetched_at": {d.isoformat(): f.isoformat() for d, f in sorted(day_fetched.items())},
+    }
+
+
+# ---------------------------------------------------------------- AA-1197: the monthly bill of an account
+# A month's bill as Cost Explorer reports it: MONTHLY UnblendedCost + NetUnblendedCost, two requests per account
+# (GroupBy is ONE list of at most two entries): SERVICE x RECORD_TYPE, then BILLING_ENTITY x RECORD_TYPE. Each
+# ResultsByTime of a MONTHLY request is one month with its own ``Estimated`` flag, so one period covering several months
+# costs the same two requests (pages included, ~$0.01 each). Amounts stay Decimal at Cost Explorer precision (stored
+# numeric(20,10)).
+#
+# BILL_ACCOUNTS maps the logical account key a bill is stored under (shared.aws_bill_month.account_key, never an ID) to
+# the Cost Explorer client of this module ("acc2" = this task's own account, a _SATELLITE_ACCOUNTS key = AssumeRole).
+# A key mapped to None has no Cost Explorer reader yet: the bill job lists it as not configured and asks nothing. Adding
+# the LLM-serving or management account later = a reader role in AA-CIS-Infra, its _SATELLITE_ACCOUNTS entry and its
+# client key here; the account ID itself comes from runtime config (the role env / registry), never from this file.
+BILL_ACCOUNTS: dict[str, Optional[str]] = {
+    "infra": "acc2",
+    "llm_fallback": "acc3",
+    "llm_serving": None,
+    "management": None,
+}
+BILL_DIMENSIONS = (("service", "SERVICE"), ("billing_entity", "BILLING_ENTITY"))
+MARKETPLACE_ENTITY = "AWS Marketplace"
+TAX_RECORD_TYPE, CREDIT_RECORD_TYPE, REFUND_RECORD_TYPE = "Tax", "Credit", "Refund"
+_BILL_METRICS = ("UnblendedCost", "NetUnblendedCost")
+
+
+class BillAccountNotConfigured(ValueError):
+    """The logical account has no Cost Explorer reader in BILL_ACCOUNTS yet (or is unknown)."""
+
+
+def bill_source(account_key: str) -> str:
+    """The Cost Explorer client key of a bill account; BillAccountNotConfigured when it has none (or is unknown)."""
+    source = BILL_ACCOUNTS.get(account_key)
+    if source is None or (source != "acc2" and source not in _SATELLITE_ACCOUNTS):
+        raise BillAccountNotConfigured(account_key)
+    return source
+
+
+def bill_account_id(account_key: str) -> Optional[str]:
+    """The 12-digit ID of a bill account for the page (runtime: STS / task env / registry), None when unknown."""
+    from shared.aws_client import accounts   # late: accounts imports the LLM connection registry
+    source = BILL_ACCOUNTS.get(account_key)
+    return accounts.account_id(source) if source else None
+
+
+def _month_start(d: date) -> date:
+    return d.replace(day=1)
+
+
+def _next_month(d: date) -> date:
+    return (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+
+def bill_period(first_month: date, last_month: date, today: date) -> tuple[date, date]:
+    """[start, end) of a MONTHLY request covering first_month..last_month: end = min(the 1st after last_month,
+    tomorrow), as platform_cost.month_window. ValueError when the period is empty (a month after the current one)."""
+    start, end = _month_start(first_month), min(_next_month(_month_start(last_month)), today + timedelta(days=1))
+    if not start < end:
+        raise ValueError(f"no billable day between {start} and {end}")
+    return start, end
+
+
+def _amount(metrics: dict, name: str) -> Decimal:
+    raw = (metrics.get(name) or {}).get("Amount")
+    try:
+        return Decimal(str(raw)) if raw is not None else Decimal(0)
+    except InvalidOperation:
+        return Decimal(0)
+
+
+def parse_bill_results(dimension: str, results_by_time: list[dict[str, Any]]) -> dict[date, dict[str, Any]]:
+    """{month: {"estimated", "lines": {(key, record_type): {"unblended", "net_unblended", "estimated"}}}} of the
+    ResultsByTime of one MONTHLY request grouped by <dimension> x RECORD_TYPE, every page merged (one group of a month
+    may come back on two pages: summed)."""
+    out: dict[date, dict[str, Any]] = {}
+    for rbt in results_by_time:
+        month = _month_start(_to_date(rbt["TimePeriod"]["Start"]))
+        estimated = bool(rbt.get("Estimated", False))
+        entry = out.setdefault(month, {"estimated": False, "lines": {}})
+        entry["estimated"] = entry["estimated"] or estimated
+        for group in rbt.get("Groups", []) or []:
+            keys = group.get("Keys") or []
+            key = keys[0] if keys and keys[0] else "Unknown"
+            record_type = keys[1] if len(keys) > 1 and keys[1] else "Unknown"
+            metrics = group.get("Metrics", {}) or {}
+            line = entry["lines"].setdefault((key, record_type), {
+                "unblended": Decimal(0), "net_unblended": Decimal(0), "estimated": estimated})
+            line["unblended"] += _amount(metrics, "UnblendedCost")
+            line["net_unblended"] += _amount(metrics, "NetUnblendedCost")
+            line["estimated"] = line["estimated"] or estimated
+    return out
+
+
+def _bill_request(client: Any, start: date, end: date, ce_key: str, stats: Optional[dict[str, int]]) -> list[dict]:
+    kwargs: dict[str, Any] = {
+        "TimePeriod": {"Start": start.isoformat(), "End": end.isoformat()},
+        "Granularity": "MONTHLY",
+        "Metrics": list(_BILL_METRICS),
+        "GroupBy": [{"Type": "DIMENSION", "Key": ce_key}, {"Type": "DIMENSION", "Key": "RECORD_TYPE"}],
+    }
+    results: list[dict] = []
+    while True:
+        _count_request(stats)
+        resp = client.get_cost_and_usage(**kwargs)
+        results.extend(resp.get("ResultsByTime", []))
+        token = resp.get("NextPageToken")
+        if not token:
+            return results
+        kwargs["NextPageToken"] = token
+
+
+def merge_bill_dimensions(parsed: dict[str, dict[date, dict[str, Any]]]) -> dict[date, dict[str, Any]]:
+    """The two parsed groupings -> {month: {"month", "estimated", "lines": [line rows]}}; a line row is
+    {"dimension", "service", "billing_entity", "record_type", "unblended", "net_unblended", "estimated"}, sorted."""
+    months: dict[date, dict[str, Any]] = {}
+    for dimension, by_month in parsed.items():
+        for month, entry in by_month.items():
+            bill = months.setdefault(month, {"month": month, "estimated": False, "lines": []})
+            bill["estimated"] = bill["estimated"] or entry["estimated"]
+            for (key, record_type), v in entry["lines"].items():
+                bill["lines"].append({
+                    "dimension": dimension,
+                    "service": key if dimension == "service" else None,
+                    "billing_entity": key if dimension == "billing_entity" else None,
+                    "record_type": record_type, "unblended": v["unblended"], "net_unblended": v["net_unblended"],
+                    "estimated": v["estimated"]})
+    for bill in months.values():
+        bill["lines"].sort(key=lambda r: (r["dimension"], r["service"] or r["billing_entity"] or "", r["record_type"]))
+    return months
+
+
+def fetch_month_bills(account_key: str, first_month: date, last_month: date, *, today: Optional[date] = None,
+                      stats: Optional[dict[str, int]] = None) -> dict[date, dict[str, Any]]:
+    """The bills of first_month..last_month of one logical account (BILL_ACCOUNTS), two MONTHLY requests (pages
+    followed). Raises BillAccountNotConfigured, ValueError (an empty period) and CostExplorerUnavailable (AWS error;
+    its text names the account, so the caller logs it and reports only the class). ``stats["requests"]`` counts every
+    request made, failed ones included."""
+    source = bill_source(account_key)
+    start, end = bill_period(first_month, last_month, today or datetime.now(timezone.utc).date())
+    parsed: dict[str, dict[date, dict[str, Any]]] = {}
+    try:
+        client = _get_ce_client(source)
+        for dimension, ce_key in BILL_DIMENSIONS:
+            parsed[dimension] = parse_bill_results(dimension, _bill_request(client, start, end, ce_key, stats))
+    except (ClientError, BotoCoreError) as e:
+        raise CostExplorerUnavailable(f"GetCostAndUsage MONTHLY failed for bill account {account_key}: {e}") from e
+    return merge_bill_dimensions(parsed)
+
+
+def fetch_month_bill(account_key: str, month: date, *, today: Optional[date] = None,
+                     stats: Optional[dict[str, int]] = None) -> dict[str, Any]:
+    """One month's bill of one logical account (see fetch_month_bills); a month with no spend has no lines."""
+    month = _month_start(month)
+    bills = fetch_month_bills(account_key, month, month, today=today, stats=stats)
+    return bills.get(month) or {"month": month, "estimated": True, "lines": []}
+
+
+def bill_totals(lines: list[dict[str, Any]]) -> dict[str, Any]:
+    """The totals of a bill from its lines: unblended / net from the service lines (by record type: tax, credit,
+    refund), marketplace from the billing-entity lines of AWS Marketplace; ``groupings_gap`` = |sum of the service
+    lines - sum of the billing-entity lines| (both cover the same spend; a gap above a cent is worth a look)."""
+    service = [r for r in lines if r["dimension"] == "service"]
+    entity = [r for r in lines if r["dimension"] == "billing_entity"]
+
+    def total(rows: list[dict[str, Any]], field: str = "unblended") -> Decimal:
+        return sum((Decimal(r[field]) for r in rows), Decimal(0))
+
+    return {
+        "unblended_total": total(service),
+        "net_unblended_total": total(service, "net_unblended"),
+        "tax_total": total([r for r in service if r["record_type"] == TAX_RECORD_TYPE]),
+        "credit_total": total([r for r in service if r["record_type"] == CREDIT_RECORD_TYPE]),
+        "refund_total": total([r for r in service if r["record_type"] == REFUND_RECORD_TYPE]),
+        "marketplace_total": total([r for r in entity if r["billing_entity"] == MARKETPLACE_ENTITY]),
+        "groupings_gap": abs(total(service) - total(entity)) if entity else Decimal(0),
     }

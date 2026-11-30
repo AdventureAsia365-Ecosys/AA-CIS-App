@@ -252,8 +252,7 @@ _TENANT_QA_READ = any_of(TENANT_CONTENT_READ, TENANT_CONTENT_BOOK_READ)
 
 POLICY: dict[tuple[str, str], Any] = {
     # ── admin_llm_ops — stage model, fallback route, catalog (GĐ1)
-    ("PATCH", "/admin/llm-config/{stage}"): AI_ADMIN,
-    ("PATCH", "/admin/llm-config/{stage}/route"): AI_ADMIN,
+    ("PATCH", "/admin/llm-config/{stage}"): AI_ADMIN, ("PATCH", "/admin/llm-config/{stage}/route"): AI_ADMIN,
     # AA-642 A1 — the stage kill switch (llm_role_config.is_active, audited)
     ("PATCH", "/admin/llm-config/{stage}/switch"): AI_ADMIN,
     ("PATCH", "/admin/llm-catalog/{model_key}"): AI_ADMIN,
@@ -265,19 +264,20 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/llm-connections/{connection_key}/test"): AI_ADMIN,
     # AA-1002 S10 — month-to-date spend per connection budget + the nightly reconciliation rows (admin-only read), and
     # queueing a reconcile run ($0; reads a usage key only on a connection that names one)
-    ("GET", "/admin/llm-connections/costs"): AI_ADMIN,
-    ("POST", "/admin/llm-connections/reconcile"): AI_ADMIN,
+    ("GET", "/admin/llm-connections/costs"): AI_ADMIN, ("POST", "/admin/llm-connections/reconcile"): AI_ADMIN,
     # admin_llm_ops — on-demand / scheduled spend + Jev probes (the Lambda ones are MACHINE_ROUTES)
-    ("POST", "/admin/dfs-balance/check"): OPS_WRITE,
-    ("POST", "/admin/cost-explorer/check"): SPEND_WRITE,
+    ("POST", "/admin/dfs-balance/check"): OPS_WRITE, ("POST", "/admin/cost-explorer/check"): SPEND_WRITE,
     ("POST", "/admin/jev-canary/check"): OPS_WRITE, ("POST", "/admin/jev/402-sweep"): OPS_WRITE,
     # admin_llm_ops — money reads (Cost Operations page, admin-only)
     ("GET", "/admin/cost-explorer"): SPEND_READ, ("GET", "/admin/dfs-balance"): SPEND_READ,
     ("GET", "/admin/dfs-usage"): SPEND_READ, ("GET", "/admin/dfs-usage/by-country"): SPEND_READ,
     ("GET", "/admin/dfs-usage/runs"): SPEND_READ,          # AA-665 C2 — DFS spend by job
     ("GET", "/admin/cost-ops/forecast"): SPEND_READ,       # AA-665 C3 — month-end forecast vs budget
-    ("GET", "/admin/llm-usage/calls"): SPEND_READ,
-    ("GET", "/admin/llm-usage/tree"): SPEND_READ, ("GET", "/admin/spend/daily"): SPEND_READ,
+    ("GET", "/admin/llm-usage/calls"): SPEND_READ, ("GET", "/admin/llm-usage/tree"): SPEND_READ,
+    ("GET", "/admin/spend/daily"): SPEND_READ, ("GET", "/admin/aws-bills"): SPEND_READ,   # AA-1197 Monthly bills
+    ("GET", "/admin/aws-bills/{account_key}/{month}"): SPEND_READ, ("POST", "/admin/aws-bills/refresh"): SPEND_WRITE,
+    ("GET", "/admin/aws-bills/{account_key}/{month}/csv"): SPEND_READ,
+    ("POST", "/admin/aws-bills/{account_key}/{month}/close"): SPEND_WRITE,   # + admin role, Cognito (its router)
     # admin_llm_ops — primary vs shadow model cost (Settings › LLM Models, admin-only tab)
     ("GET", "/admin/llm-shadow/report"): SPEND_READ,
     # admin_llm_ops — market requests tenants made that no market covers (Tenants page, admin-only)

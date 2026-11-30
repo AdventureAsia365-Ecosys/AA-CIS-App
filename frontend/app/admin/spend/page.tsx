@@ -7,7 +7,7 @@
 // stage; the AA-505/AA-617 LLM tree (account/fallback/tokens) + AA-618 DFS log. Tabs: Overview (+ AA-665 C3 month-end
 // forecast vs budget, ForecastPanel), AI & data spend (views LLM, DataForSEO (+ C2 runs by job, DfsRunsPanel), Jev
 // (JevPanel, the Jev Decisions endpoints)), AWS bill (the AA-623 Cost Explorer reconciliation), By app (one UTC month
-// per app, AWS and AI together; its own month picker, so the day window and filters are hidden there).
+// per app, AWS and AI together) and Monthly bills (AA-1197, AwsBills.tsx): month views of their own (SpendMonthViews).
 // Deep link: /admin/spend?tab=<key>. AA-804 UI part 2: Budgets moved to AI gateway › Budgets; the old
 // `?tab=budgets` link is replaced in the browser by the new page (lib/aiGateway RETIRED_COST_OPS_TABS).
 // AA-804 UI part 3: the LLM, DataForSEO and Jev tabs became the views of one "AI & data spend" tab
@@ -39,7 +39,7 @@ import {
 import {
   RETIRED_COST_OPS_TABS, SPEND_APPS_TAB, SPEND_TAB, SPEND_VIEWS, parseSpendView, retiredTabTarget, type SpendView,
 } from "@/lib/aiGateway";
-import CostByApp from "./CostByApp";
+import { MonthView, SPEND_BILLS_TAB, isMonthView } from "./SpendMonthViews";
 import { TripPlannerCapsSection } from "../platform/apps/TpStageCaps";
 import { COST } from "./messages";
 
@@ -549,7 +549,7 @@ function FallbackModal({ tenantId, tenantLabel, rangeQs, rangeLabel, onClose }: 
 
 const TABS = [
   { key: "overview", label: "tabOverview" }, { key: SPEND_TAB, label: "tabSpend" }, { key: "aws", label: "tabAws" },
-  { key: SPEND_APPS_TAB, label: "tabApps" },
+  { key: SPEND_APPS_TAB, label: "tabApps" }, { key: SPEND_BILLS_TAB, label: "tabBills" },
 ] as const;
 const VIEW_LABEL: Record<SpendView, "tabLlm" | "tabDfs" | "tabJev"> = { llm: "tabLlm", dfs: "tabDfs", jev: "tabJev" };
 
@@ -606,8 +606,8 @@ function CostOperationsInner() {
   // The Jev view and the By app tab load their own data (the page's spend fetch, its loading and error states, its
   // day window and its tenant / account filters do not apply).
   const jevView = tab === SPEND_TAB && view === "jev";
-  const byApp = tab === SPEND_APPS_TAB;
-  const selfLoading = jevView || byApp;
+  const ownView = isMonthView(tab);   // By app and Monthly bills: a month view of their own
+  const selfLoading = jevView || ownView;
   const tabs = useMemo(() => TABS.map(x => ({ key: x.key, label: t(x.label) })), [t]);
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [dfs, setDfs] = useState<{ summary: DfsSummary; branches: DfsBranch[] } | null>(null);
@@ -831,7 +831,7 @@ function CostOperationsInner() {
         <PageHeader
           title={t("title")}
           description={t("description")}
-          actions={byApp ? undefined :
+          actions={ownView ? undefined :
             <>
               {DAY_OPTIONS.map(d => (
                 <Button key={d} size="sm" variant={!custom && days === d ? "primary" : "secondary"}
@@ -850,7 +850,7 @@ function CostOperationsInner() {
         />
 
         {/* Filters — tenant + account, apply to every tab but By app (a month view of its own) */}
-        {!byApp && <Section style={{ marginBottom: 16 }} bodyStyle={{ padding: "12px 16px" }}>
+        {!ownView && <Section style={{ marginBottom: 16 }} bodyStyle={{ padding: "12px 16px" }}>
           {/* S262 C4 (live finding F1): every part may wrap and shrink, so the account chips never push the page
               sideways on a phone (the row measured 747 px at 390). */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", minWidth: 0 }}>
@@ -912,8 +912,8 @@ function CostOperationsInner() {
         {/* AA-665 C1 — Jev spend and credit from the Jev Decisions endpoints; the page's window (max 90 days) applies. */}
         {jevView && <JevPanel days={windowDays} />}
 
-        {/* AA-1039 R6 slice 3 — the "Cost per app" page, now this tab (its own month picker). */}
-        {byApp && <CostByApp onOpenSpend={() => setTab(SPEND_TAB)} />}
+        {/* AA-1039 R6 slice 3 — the "Cost per app" page as By app; AA-1197 Monthly bills (their own month pickers). */}
+        <MonthView tab={tab} onOpenSpend={() => setTab(SPEND_TAB)} />
 
         {!selfLoading && loading && <LoadingScreen message={t("loadingSpend")} />}
         {!selfLoading && !loading && error && (

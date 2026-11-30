@@ -235,6 +235,18 @@
     "capability": null,
     "module": "api.routers.admin_llm_ops"
   },
+  "GET /admin/aws-bills": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bills"
+  },
+  "GET /admin/aws-bills/{account_key}/{month}": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bills"
+  },
+  "GET /admin/aws-bills/{account_key}/{month}/csv": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bills"
+  },
   "GET /admin/billing": {
     "capability": "tenant.read|billing.read",
     "module": "api.routers.admin_pipeline"
@@ -1470,6 +1482,14 @@
   "POST /admin/atoms/atomize": {
     "capability": "atoms.write",
     "module": "api.routers.admin_atoms"
+  },
+  "POST /admin/aws-bills/refresh": {
+    "capability": "spend.write",
+    "module": "api.routers.admin_aws_bills"
+  },
+  "POST /admin/aws-bills/{account_key}/{month}/close": {
+    "capability": "spend.write",
+    "module": "api.routers.admin_aws_bills"
   },
   "POST /admin/brand-identity": {
     "capability": "content.settings.write",

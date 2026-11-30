@@ -333,6 +333,8 @@ export const API_WRITE_RULES: { prefix: string; caps: readonly Capability[]; rol
   // S279 thresholds L1 — Platform › Settings (backend /admin/settings/registry): propose / approve / reject a setting
   // value; admin only, re-checked by the backend (settings.write / settings.approve).
   { prefix: "settings/registry", caps: ["settings.write"], roles: ["admin"] },
+  // AA-1197 — Monthly bills: refresh (spend.write) and close a month (the backend narrows it to the admin role).
+  { prefix: "aws-bills/", caps: ["spend.write"], roles: ["admin", "ai_ops"] },
 ];
 
 // AA-577 follow-up — /api/admin/ paths that NO method may reach unless the role is listed (reads
@@ -382,6 +384,9 @@ export const API_READ_RULES: { prefix: string; caps: readonly Capability[]; role
   // AA-1045 — backend /admin/usage-explorer/* (usage, cost and the caller's saved views): the AI & spend roles, re-checked
   // by the backend (staff_policy, spend.read; a re-roll ops.write).
   { prefix: "usage-explorer", caps: ["spend.read"], roles: AI_SPEND },
+  // AA-1197 — backend /admin/aws-bills/* (the monthly AWS bill per account): the AI & spend roles, re-checked by the
+  // backend (staff_policy, spend.read; refresh spend.write; close: the admin role and a Cognito session).
+  { prefix: "aws-bills", caps: ["spend.read"], roles: AI_SPEND },
 ];
 
 /** May `role` call backend /admin/{path} at all (any method)? (path without the leading slash) */
