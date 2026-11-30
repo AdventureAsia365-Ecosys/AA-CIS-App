@@ -79,7 +79,23 @@ class FakeCe:
 def fake_ce(monkeypatch):
     fake = FakeCe()
     monkeypatch.setattr(ce, "_get_ce_client", lambda source: fake)
+    _fake_ids(monkeypatch)
     return fake
+
+
+# Invented account IDs, built at run time (no 12-digit literal in this public repo).
+INFRA_ID, FALLBACK_ID, SERVING_ID, MGMT_ID = "2" * 12, "3" * 12, "1" * 12, "4" * 12
+
+
+def _fake_ids(monkeypatch, readers=False):
+    monkeypatch.setattr(ce, "acc2_account_id", lambda: INFRA_ID)
+    monkeypatch.setitem(ce._SATELLITE_ACCOUNTS, "acc3", {**ce._SATELLITE_ACCOUNTS["acc3"], "account_id": FALLBACK_ID})
+    if readers:
+        monkeypatch.setenv("BEDROCK_ACCT_PAYER", SERVING_ID)
+        monkeypatch.setenv("AWS_MGMT_ACCOUNT_ID", MGMT_ID)
+    else:
+        monkeypatch.delenv("BEDROCK_ACCT_PAYER", raising=False)
+        monkeypatch.delenv("AWS_MGMT_ACCOUNT_ID", raising=False)
 
 
 # ── Cost Explorer ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -141,8 +157,108 @@ def test_an_account_without_a_reader_asks_nothing(fake_ce):
     assert set(ce.BILL_ACCOUNTS) == {"infra", "llm_fallback", "llm_serving", "management"}
 
 
+def test_every_bill_request_counts_the_account_itself(fake_ce):
+    """A payer's Cost Explorer also holds its linked accounts: every request filters LINKED_ACCOUNT on the account."""
+    ce.fetch_month_bills("infra", date(2026, 10, 1), date(2026, 10, 1), today=date(2026, 11, 29))
+    ce.fetch_month_bills("llm_fallback", date(2026, 10, 1), date(2026, 10, 1), today=date(2026, 11, 29))
+    filters = [c["Filter"] for c in fake_ce.calls]
+    # 3 requests per account: SERVICE (2 pages in the fake) and BILLING_ENTITY
+    assert filters == [{"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [INFRA_ID]}}] * 3 + [
+        {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [FALLBACK_ID]}}] * 3
+
+
+def test_the_reader_roles_are_built_from_the_task_env(monkeypatch, fake_ce):
+    _fake_ids(monkeypatch, readers=True)
+    serving, mgmt = ce.bill_reader("llm_serving"), ce.bill_reader("management")
+    assert serving == {"role_arn": f"arn:aws:iam::{SERVING_ID}:role/AA1-CostExplorer-Reader",
+                       "external_id": "aa1197-cost-reader-acc1", "account_id": SERVING_ID}
+    assert mgmt == {"role_arn": f"arn:aws:iam::{MGMT_ID}:role/AA4-CostExplorer-Reader",
+                    "external_id": "aa1197-cost-reader-mgmt", "account_id": MGMT_ID}
+    assert ce.bill_source("llm_serving") == "llm_serving" and ce.bill_source("management") == "management"
+    assert ce.bill_account_id("llm_serving") == SERVING_ID and ce.bill_account_id("management") == MGMT_ID
+    ce.fetch_month_bills("llm_serving", date(2026, 10, 1), date(2026, 10, 1), today=date(2026, 11, 29))
+    ce.fetch_month_bills("management", date(2026, 10, 1), date(2026, 10, 1), today=date(2026, 11, 29))
+    assert [c["Filter"]["Dimensions"]["Values"] for c in fake_ce.calls] == [[SERVING_ID]] * 3 + [[MGMT_ID]] * 3
+
+
+def test_the_reader_session_assumes_its_role_with_its_external_id(monkeypatch):
+    _fake_ids(monkeypatch, readers=True)
+    seen = []
+
+    class Sts:
+        def assume_role(self, **kw):
+            seen.append(kw)
+            return {"Credentials": {"AccessKeyId": "a", "SecretAccessKey": "b", "SessionToken": "c",
+                                    "Expiration": datetime(2030, 1, 1, tzinfo=timezone.utc)}}
+
+    monkeypatch.setattr(ce.boto3, "client", lambda name, **kw: Sts())
+    monkeypatch.setattr(ce.boto3, "Session", lambda **kw: kw)
+    monkeypatch.setattr(ce, "_cached_sessions", {})
+    monkeypatch.setattr(ce, "_cached_session_expiry", {})
+    ce._get_satellite_session("management")
+    assert seen[0]["RoleArn"] == f"arn:aws:iam::{MGMT_ID}:role/AA4-CostExplorer-Reader"
+    assert seen[0]["ExternalId"] == "aa1197-cost-reader-mgmt"
+
+
+@pytest.mark.parametrize("value", ["", "  ", "12345", "abcdefghijkl", "1" * 13])
+def test_a_missing_or_bad_env_leaves_the_account_not_configured(monkeypatch, fake_ce, value):
+    monkeypatch.setenv("BEDROCK_ACCT_PAYER", value)
+    assert ce.bill_reader("llm_serving") is None and ce.bill_account_id("llm_serving") is None
+    with pytest.raises(ce.BillAccountNotConfigured):
+        ce.bill_source("llm_serving")
+    assert ce.bill_reader("infra") is None   # only the slice-2 keys have a reader
+
+
+def test_an_unresolved_own_id_refuses_instead_of_reading_a_payer_view(monkeypatch, fake_ce):
+    monkeypatch.setitem(ce._SATELLITE_ACCOUNTS, "acc3", {**ce._SATELLITE_ACCOUNTS["acc3"], "account_id": ""})
+    monkeypatch.setattr(ce, "_satellite_cfg", lambda account: {"role_arn": "x", "external_id": "y", "account_id": ""})
+    with pytest.raises(ce.CostExplorerUnavailable):
+        ce.fetch_month_bills("llm_fallback", date(2026, 10, 1), date(2026, 10, 1), today=date(2026, 11, 29))
+    assert fake_ce.calls == []
+
+
+# ── the weak-answer guard and the backfill (the organization move) ────────────────────────────────────────────────
+
+def _usage(amount):
+    return [{"dimension": "service", "service": "Amazon Zz", "billing_entity": None, "record_type": "Usage",
+             "unblended": Decimal(amount), "net_unblended": Decimal(amount), "estimated": False}]
+
+
+def test_a_weaker_answer_never_replaces_a_stored_bill():
+    D = Decimal
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), [], D(0)) == "no_groups"
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), _usage("0"), D(0)) == "zero_total"
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), _usage("100"), D(100)) == "usage_drop"   # -53 %
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), _usage("110"), D(110)) is None           # -49 %
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), _usage("250"), D(250)) is None           # grows
+    # a late credit lowers the total but not the usage: not weaker
+    credit = _usage("213.87") + [{**_usage("-150")[0], "record_type": "Credit"}]
+    assert aws_bills.weak_answer(D("213.87"), D("213.87"), credit, D("63.87")) is None
+    # nothing worth keeping stored: any answer may replace it
+    assert aws_bills.weak_answer(D(0), D(0), [], D(0)) is None
+    assert aws_bills.WEAK_ANSWER_DROP_SHARE == D("0.5")
+
+
+def test_backfill_months():
+    assert aws_bills.backfill_months(date(2026, 7, 1), date(2026, 11, 1)) == [
+        date(2026, 7, 1), date(2026, 8, 1), date(2026, 9, 1), date(2026, 10, 1), date(2026, 11, 1)]
+    assert aws_bills.backfill_months(date(2026, 12, 1), date(2027, 1, 1)) == [date(2026, 12, 1), date(2027, 1, 1)]
+    with pytest.raises(ValueError):
+        aws_bills.backfill_months(date(2026, 11, 1), date(2026, 7, 1))
+
+
+def test_the_job_backfill_payload():
+    assert job._months({"backfill": {"from": "2026-07", "to": "2026-11"}}) == aws_bills.backfill_months(
+        date(2026, 7, 1), date(2026, 11, 1))
+    for bad in ({"from": "2026-11", "to": "2026-07"}, {"from": "2026-7", "to": "2026-11"}, "2026-07",
+                {"from": "2024-01", "to": "2026-11"}):
+        with pytest.raises(NonRetryable):
+            job._months({"backfill": bad})
+
+
 def test_an_aws_error_is_cost_explorer_unavailable(monkeypatch):
     from botocore.exceptions import ClientError
+    _fake_ids(monkeypatch)
 
     class Boom:
         def get_cost_and_usage(self, **kw):
@@ -198,25 +314,36 @@ def test_the_write_plan():
 
 
 def test_settings_readers_serve_the_defaults_and_fall_back(monkeypatch):
-    assert aws_bills.ALL == (aws_bills.REFRESH_ENABLED, aws_bills.CLOSE_DAY, aws_bills.ACCOUNTS)
+    every = ("infra", "llm_fallback", "llm_serving", "management")
+    assert aws_bills.ALL == (aws_bills.REFRESH_ENABLED, aws_bills.CLOSE_DAY, aws_bills.ACCOUNTS,
+                             aws_bills.WEAK_DROP_SHARE)
     assert aws_bills.refresh_enabled() is True and aws_bills.close_day() == 5
-    assert aws_bills.bill_accounts() == ("infra", "llm_fallback")
+    assert aws_bills.bill_accounts() == every and aws_bills.weak_drop_share() == Decimal("0.5")
 
     def boom(key, tenant_id=None):
         raise RuntimeError("registry down")
 
     monkeypatch.setattr(settings, "get", boom)
     assert aws_bills.refresh_enabled() is True and aws_bills.close_day() == 5
-    assert aws_bills.bill_accounts() == ("infra", "llm_fallback")
-    odd = {aws_bills.REFRESH_ENABLED: "yes", aws_bills.CLOSE_DAY: 31, aws_bills.ACCOUNTS: "infra"}
-    monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: odd[key])
-    assert aws_bills.refresh_enabled() is True and aws_bills.close_day() == 5
-    assert aws_bills.bill_accounts() == ("infra", "llm_fallback")
+    assert aws_bills.bill_accounts() == every and aws_bills.weak_drop_share() == aws_bills.WEAK_ANSWER_DROP_SHARE
+    for bad_share in (0.05, 0.95, True, "0.5"):
+        odd = {aws_bills.REFRESH_ENABLED: "yes", aws_bills.CLOSE_DAY: 31, aws_bills.ACCOUNTS: "infra",
+               aws_bills.WEAK_DROP_SHARE: bad_share}
+        monkeypatch.setattr(settings, "get", lambda key, tenant_id=None, odd=odd: odd[key])
+        assert aws_bills.refresh_enabled() is True and aws_bills.close_day() == 5
+        assert aws_bills.bill_accounts() == every and aws_bills.weak_drop_share() == Decimal("0.5")
     chosen = {aws_bills.REFRESH_ENABLED: False, aws_bills.CLOSE_DAY: 10,
-              aws_bills.ACCOUNTS: ["management", "infra", "zz_unknown"]}
+              aws_bills.ACCOUNTS: ["management", "infra", "zz_unknown"], aws_bills.WEAK_DROP_SHARE: 0.3}
     monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: chosen[key])
     assert aws_bills.refresh_enabled() is False and aws_bills.close_day() == 10
-    assert aws_bills.bill_accounts() == ("infra", "management")
+    assert aws_bills.bill_accounts() == ("infra", "management") and aws_bills.weak_drop_share() == Decimal("0.3")
+
+
+def test_the_drop_share_moves_the_usage_drop_line():
+    D = Decimal
+    assert aws_bills.weak_answer(D(200), D(200), _usage("150"), D(150), D("0.2")) == "usage_drop"   # -25 % > 20 %
+    assert aws_bills.weak_answer(D(200), D(200), _usage("150"), D(150), D("0.5")) is None
+    assert aws_bills.weak_answer(D(200), D(200), _usage("30"), D(30), D("0.9")) is None             # -85 % < 90 %
 
 
 # ── CSV ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -481,3 +608,17 @@ def test_the_daily_cost_explorer_part_also_queues_the_bills_and_isolates_their_f
     asyncio.run(ce_job.sampler_part(MagicMock(), {ce_job.KIND: object()}, ts, out))
     assert seen == [ts] and out["cost_explorer_refresh"]["job_id"] == "j"
     assert out["aws_bill_refresh_error"] == "RuntimeError"
+
+
+def test_the_backfill_route_queues_a_range_for_spend_writers(api, monkeypatch):
+    import shared.jobs.registry as registry
+    enqueue = AsyncMock(return_value=("job-11", True))
+    monkeypatch.setattr(registry, "enqueue", enqueue)
+    r = api.post("/admin/aws-bills/refresh", headers=_staff("ai_ops"),
+                 json={"backfill_from": "2026-07", "backfill_to": "2026-11"})
+    assert r.status_code == 200, r.text
+    assert enqueue.call_args.args[2]["backfill"] == {"from": "2026-07", "to": "2026-11"}
+    assert api.post("/admin/aws-bills/refresh", headers=_staff(),
+                    json={"backfill_from": "2026-11", "backfill_to": "2026-07"}).status_code == 422
+    assert api.post("/admin/aws-bills/refresh", headers=_staff(),
+                    json={"backfill_from": "2024-01", "backfill_to": "2026-11"}).status_code == 422

@@ -46,7 +46,12 @@
     per UTC day by the ops metrics sampler from the hour of `cis.spend.ce_daily_refresh_hour_utc` while
     `cis.spend.aws_bill_refresh_enabled` is on, for the accounts of `cis.spend.aws_bill_accounts` (an account with no
     Cost Explorer reader yet is listed as not configured). Spend › Monthly bills (`?tab=bills`) shows them, with a CSV
-    built on the server from the stored bill.
+    built on the server from the stored bill. The LLM-serving and management accounts are read through their Cost
+    Explorer reader roles (ARN built at run time from the task's account env vars); every bill request filters
+    LINKED_ACCOUNT on the account itself (a payer sees its linked accounts). A refresh never replaces a stored non-zero
+    month with a weaker answer (empty, zero, or usage down by more than `cis.spend.aws_bill_weak_answer_drop_share`: the
+    months before an organization move), it lists
+    it under `kept_stored`; a backfill payload stores a range of months once.
   - **How the admin names an AWS account** (AA-998): never by the internal key (acc2 / acc3 stay as keys in
     `account_route`, `llm_call_log.account` and the cost rows) but by its 12-digit account ID, read at run time
     (acc2: STS of the task's own credentials, once per process; acc3: `BEDROCK_ACCT_PRIMARY`) by

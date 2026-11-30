@@ -180,3 +180,64 @@ async def test_an_account_without_a_reader_and_a_failing_account(pool, monkeypat
     monkeypatch.setattr(aws_bills, "bill_accounts", lambda: ("management",))
     s = await aws_bills.refresh(pool, date(2026, 11, 3))
     assert s["not_configured"] == ["management"] and s["ce_requests"] == 0 and s["errors"] == {}
+
+
+@pytest.mark.asyncio
+async def test_a_weaker_answer_keeps_the_stored_bill_until_an_admin_correction(pool, monkeypatch):
+    """The organization move: afterwards Cost Explorer answers the months before it empty or zero. A refresh keeps the
+    stored bill (no update, no revision) and says so in kept_stored; only a correction replaces it."""
+    fake = FakeBills()
+    monkeypatch.setattr(ce, "fetch_month_bills", fake)
+    fake.months = {OCT: {"estimated": True, "lines": _lines("150.1234567890", "63.7484359886")}}
+    await aws_bills.refresh(pool, date(2026, 11, 3), months=[OCT])
+
+    for weak, reason in (({"estimated": False, "lines": []}, "no_groups"),
+                         ({"estimated": False, "lines": _lines("0", "0")}, "zero_total"),
+                         ({"estimated": False, "lines": _lines("50", "20")}, "usage_drop")):
+        fake.months = {OCT: weak}
+        s = await aws_bills.refresh(pool, date(2026, 12, 3), months=[OCT])
+        assert s["weak_answer_drop_share"] == "0.5"   # the setting's compiled default
+        assert s["kept_stored"] == [{"account_key": ACCOUNT, "month": "2026-10-01", "reason": reason,
+                                     "stored_unblended_total": "213.87",
+                                     "fetched_unblended_total": aws_bills._cents(
+                                         sum((r["unblended"] for r in weak["lines"] if r["dimension"] == "service"),
+                                             Decimal(0)))}]
+        rows = await _rows(pool)
+        assert [(r["revision"], r["status"], r["lines"], r["unblended_total"]) for r in rows] == [
+            (1, "estimated", 3, Decimal("213.8718927776"))]
+
+    # an admin correction replaces it (same revision: the month was never closed)
+    s = await aws_bills.refresh(pool, date(2026, 12, 3), months=[OCT], correction=True, actor="admin:zz-admin")
+    assert s["kept_stored"] == [] and s["accounts"][ACCOUNT]["months"][0]["action"] == "update"
+    assert [(r["revision"], r["unblended_total"]) for r in await _rows(pool)] == [(1, Decimal("70"))]
+
+
+@pytest.mark.asyncio
+async def test_a_backfill_stores_every_month_once_by_the_usual_rule(pool, monkeypatch):
+    fake = FakeBills()
+    monkeypatch.setattr(ce, "fetch_month_bills", fake)
+    months = aws_bills.backfill_months(date(2026, 7, 1), date(2026, 11, 1))
+    fake.months = {m: {"estimated": m == NOV, "lines": _lines(str(10 + i), "1")} for i, m in enumerate(months)}
+    s = await aws_bills.refresh(pool, date(2026, 11, 30), months=months)
+    assert fake.asked == [(date(2026, 7, 1), NOV)] and s["ce_requests"] == 2   # one request pair for the range
+    rows = await _rows(pool)
+    assert [(r["month"], r["status"]) for r in rows] == [(m, "estimated" if m == NOV else "final") for m in months]
+    # a second backfill asks only the open month (the final ones are stable)
+    await aws_bills.refresh(pool, date(2026, 11, 30), months=months)
+    assert fake.asked[-1] == (NOV, NOV)
+
+
+@pytest.mark.asyncio
+async def test_the_drop_share_setting_decides_the_usage_drop(pool, monkeypatch):
+    """cis.spend.aws_bill_weak_answer_drop_share: at 0.9 a fall of about two thirds is taken, at 0.5 it is kept."""
+    fake = FakeBills()
+    monkeypatch.setattr(ce, "fetch_month_bills", fake)
+    fake.months = {OCT: {"estimated": True, "lines": _lines("150.1234567890", "63.7484359886")}}
+    await aws_bills.refresh(pool, date(2026, 11, 3), months=[OCT])
+    fake.months = {OCT: {"estimated": True, "lines": _lines("50", "20")}}
+    s = await aws_bills.refresh(pool, date(2026, 11, 4), months=[OCT])
+    assert [k["reason"] for k in s["kept_stored"]] == ["usage_drop"]
+    monkeypatch.setattr(aws_bills, "weak_drop_share", lambda: Decimal("0.9"))
+    s = await aws_bills.refresh(pool, date(2026, 11, 4), months=[OCT])
+    assert s["kept_stored"] == [] and s["weak_answer_drop_share"] == "0.9"
+    assert [(r["revision"], r["unblended_total"]) for r in await _rows(pool)] == [(1, Decimal("70"))]

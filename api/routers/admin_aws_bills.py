@@ -8,7 +8,8 @@
   GET  /admin/aws-bills/{account_key}/{month}/csv       the CSV of the stored bill (lines + totals + status
                                                         + fetched_at), built on the server, no AWS call.  spend.read
   POST /admin/aws-bills/refresh                         queue job kind aws_bill_refresh now (about 0.04 USD;
-                                                        optional months). spend.write; with correction
+                                                        optional months, or backfill_from..backfill_to
+                                                        to store every month once). spend.write; with correction
                                                         (re-fetch final / closed months, a closed one
                                                         becomes a new revision): the admin role and a
                                                         verified company sign-in, audited, like close.
@@ -56,6 +57,17 @@ def _require_admin(request: Request, event: str) -> None:
         raise HTTPException(status_code=403, detail=CLOSE_NEEDS_ADMIN)
 
 
+def _backfill_range(body: "AwsBillRefreshBody") -> None:
+    """422 unless from..to is a range of 1-24 past or current months."""
+    try:
+        n = len(aws_bills.backfill_months(aws_bills.parse_month(body.backfill_from or ""),
+                                          aws_bills.parse_month(body.backfill_to or "")))
+    except ValueError:
+        raise HTTPException(status_code=422, detail="backfill needs from <= to, both YYYY-MM")
+    if n > 24:
+        raise HTTPException(status_code=422, detail="backfill covers at most 24 months")
+
+
 def _month(value: str):
     try:
         return aws_bills.parse_month(value)
@@ -67,6 +79,8 @@ class AwsBillRefreshBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     months: Optional[list[str]] = Field(None, min_length=1, max_length=24)
     correction: bool = False
+    backfill_from: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$")   # store every month from..to once
+    backfill_to: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$")
 
 
 @router.get("", summary="Monthly AWS bill per account: stored months, totals, status (no AWS call)")
@@ -94,6 +108,9 @@ async def refresh_bills(request: Request, body: Optional[AwsBillRefreshBody] = N
     months = [_month(m) for m in (body.months or [])] if body is not None else []
     if months:
         payload.update(months=body.months, correction=correction)
+    elif body is not None and (body.backfill_from or body.backfill_to):
+        _backfill_range(body)
+        payload["backfill"] = {"from": body.backfill_from, "to": body.backfill_to}
     job_id, created = await enqueue(request.app.state.pool, job.KIND, payload, created_by=actor)
     if correction:
         await aws_bills.audit_correction_queued(request.app.state.pool, actor, months, job_id)

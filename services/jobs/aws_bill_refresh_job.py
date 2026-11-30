@@ -3,6 +3,8 @@
 type), stored in shared.aws_bill_month / shared.aws_bill_line (api/services/aws_bills.py ``refresh``).
 
 Payload: {"trigger": "schedule" | "manual"} refreshes the current month and, until it is final, the previous month;
+{"backfill": {"from": "YYYY-MM", "to": "YYYY-MM"}} stores every month of the range once (each final or estimated by the
+usual rule; a stored non-zero month is never replaced by a weaker answer: see aws_bills.weak_answer).
 {"months": ["YYYY-MM", ...], "correction": true|false} re-fetches given months (with ``correction`` a final month is
 updated in place and a closed month gets a new revision, audited as ``aws_bill.revision`` with ``requested_by``; the
 API queues a correction for an administrator only).
@@ -31,7 +33,22 @@ SCHEDULER = "scheduler:aws-bills"
 MAX_PAYLOAD_MONTHS = 24  # technical-constant: payload sanity bound (two years per manual correction run)
 
 
+def _backfill(raw) -> list[date]:
+    if not isinstance(raw, dict):
+        raise NonRetryable("backfill must be {\"from\": \"YYYY-MM\", \"to\": \"YYYY-MM\"}")
+    try:
+        months = aws_bills.backfill_months(aws_bills.parse_month(str(raw.get("from"))),
+                                           aws_bills.parse_month(str(raw.get("to"))))
+    except ValueError as e:
+        raise NonRetryable(f"backfill: {e}")
+    if len(months) > MAX_PAYLOAD_MONTHS:
+        raise NonRetryable(f"backfill covers at most {MAX_PAYLOAD_MONTHS} months")
+    return months
+
+
 def _months(payload: dict) -> Optional[list[date]]:
+    if payload.get("backfill") is not None:
+        return _backfill(payload["backfill"])
     raw = payload.get("months")
     if raw is None:
         return None

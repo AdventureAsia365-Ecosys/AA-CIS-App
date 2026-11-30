@@ -46,8 +46,9 @@ class _HashedAccountId:
 
 FORBIDDEN = [
     # AA-1171: the Terraform root path accounts/acc1-bedrock/ (S278, AA-1095: the LLM serving account) may be linked
-    # from the alerts catalogue; the bare key still fails.
-    ("the acc1 account key", re.compile(r"(?i)(?<![a-z0-9])acc1(?![0-9]|-bedrock/)")),
+    # from the alerts catalogue; the bare key still fails. AA-1197 slice 2: the ExternalId of the LLM serving account's
+    # Cost Explorer reader role (AA-CIS-Infra, "aa1197-cost-reader-" + the key) is an IAM value, not a route key.
+    ("the acc1 account key", re.compile(r"(?i)(?<![a-z0-9])(?<!aa1197-cost-reader-)acc1(?![0-9]|-bedrock/)")),
     ("the acc1 account ID", _HashedAccountId()),
     ("the acc1 invoker role", re.compile(r"(?<![A-Za-z0-9])AA-Bedrock-Invoker")),
     ("the acc1 Cost Explorer role", re.compile(r"(?<![A-Za-z0-9])AA-CostExplorer-Reader")),
@@ -147,3 +148,11 @@ def test_patterns_catch_the_forms_that_used_to_exist():
               "BEDROCK_ACCT_PRIMARY", "acc10", "pqnghiep1354", "aa365-admin",
               "accounts/acc1-bedrock/cost_guard.tf"]:
         assert not any(p.search(s) for _, p in FORBIDDEN), s
+
+
+def test_the_cost_reader_external_id_exemption_is_narrow():
+    """AA-1197 slice 2: only the reader role's ExternalId passes; the bare key and other spellings still fail."""
+    key = dict(FORBIDDEN)["the acc1 account key"]
+    assert not key.search('"aa1197-cost-reader-acc1"')
+    for line in ('BILL_ACCOUNTS = {"acc1": ...}', "cost-reader-acc1", "route to acc1", "aa1197-reader-acc1"):
+        assert key.search(line), line

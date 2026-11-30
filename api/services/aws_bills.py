@@ -34,14 +34,15 @@ from typing import Any, Iterable, Optional
 import asyncpg
 import structlog
 
-from api.services.aws_bill_settings import ACCOUNTS, ALL, CLOSE_DAY, REFRESH_ENABLED
+from api.services.aws_bill_settings import ACCOUNTS, ALL, CLOSE_DAY, REFRESH_ENABLED, WEAK_DROP_SHARE
 from shared.aws_client import cost_explorer as ce
 
 logger = structlog.get_logger()
 
 __all__ = ["ALL", "AUDIT_ACTION", "AUDIT_CORRECTION_QUEUED", "AUDIT_REVISION", "BillStateConflict", "BillsUnavailable",
-           "SYSTEM_ACTOR", "audit_correction_queued", "bill_accounts", "bill_csv", "close_day", "close_month",
-           "get_bill", "list_bills", "months_to_refresh", "parse_month", "refresh", "refresh_enabled", "status_for"]
+           "SYSTEM_ACTOR", "WEAK_ANSWER_DROP_SHARE", "audit_correction_queued", "backfill_months", "bill_accounts",
+           "bill_csv", "close_day", "close_month", "get_bill", "list_bills", "months_to_refresh", "parse_month",
+           "refresh", "refresh_enabled", "status_for", "usage_of", "weak_answer", "weak_drop_share"]
 
 AUDIT_ACTION = "aws_bill.close"
 AUDIT_CORRECTION_QUEUED = "aws_bill.correction_queued"
@@ -57,11 +58,21 @@ CENT = Decimal("0.01")
 _MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 # Above this difference between the sums of the two groupings the run says so (both cover the same spend).
 GROUPINGS_GAP_WARN = Decimal("0.01")  # technical-constant: one cent, the rounding of a bill
+# Weak-answer guard (S299, the organization move of 02/12/2026): after an account joins another organization its
+# Cost Explorer can no longer read the months before the move (they come back empty, zero or pro forma), so a refresh
+# never replaces a stored non-zero bill with a weaker answer: no groups, a zero total, or gross usage (the Usage record
+# types, so a late credit or refund does not trip it) that fell by more than the share of the setting
+# cis.spend.aws_bill_weak_answer_drop_share (CIS 502; this constant is only its fallback). Only an admin correction
+# revises such a month.
+WEAK_ANSWER_DROP_SHARE = Decimal("0.5")  # technical-constant: compiled fallback of the setting above
+STORED_FLOOR = Decimal("0.01")  # technical-constant: one cent, below it a stored bill counts as empty
 TOTAL_FIELDS = ("unblended_total", "net_unblended_total", "tax_total", "credit_total", "refund_total",
                 "marketplace_total")
 
 # The seeded defaults, used only while the registry cannot serve a key: the same values as CIS 502.
-_FALLBACK: dict[str, Any] = {REFRESH_ENABLED: True, CLOSE_DAY: 5, ACCOUNTS: ["infra", "llm_fallback"]}
+_FALLBACK: dict[str, Any] = {REFRESH_ENABLED: True, CLOSE_DAY: 5,
+                             ACCOUNTS: ["infra", "llm_fallback", "llm_serving", "management"],
+                             WEAK_DROP_SHARE: WEAK_ANSWER_DROP_SHARE}
 
 
 class BillsUnavailable(Exception):
@@ -96,6 +107,14 @@ def close_day() -> int:
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not 1 <= v <= 28:
         return int(_FALLBACK[CLOSE_DAY])
     return int(v)
+
+
+def weak_drop_share() -> Decimal:
+    """The usage fall (share of the stored usage, 0.1-0.9) beyond which a refresh keeps the stored bill."""
+    v = _setting(WEAK_DROP_SHARE)
+    if isinstance(v, bool) or not isinstance(v, (int, float, Decimal)) or not 0.1 <= float(v) <= 0.9:
+        return WEAK_ANSWER_DROP_SHARE
+    return Decimal(str(v))
 
 
 def bill_accounts() -> tuple[str, ...]:
@@ -155,6 +174,38 @@ def plan_write(latest: Optional[dict], correction: bool) -> Optional[str]:
     return "revise" if correction else None
 
 
+def usage_of(lines: Iterable[dict]) -> Decimal:
+    """Gross usage of a bill: the service lines of the usage record types (credits, refunds, tax left out)."""
+    return sum((Decimal(r["unblended"]) for r in lines
+                if r["dimension"] == "service" and r["record_type"] in ce.USAGE_RECORD_TYPES), Decimal(0))
+
+
+def weak_answer(stored_total: Decimal, stored_usage: Decimal, lines: list[dict], new_total: Decimal,
+                drop_share: Decimal = WEAK_ANSWER_DROP_SHARE) -> Optional[str]:
+    """Why a fetched month must not replace a stored non-zero bill ('no_groups', 'zero_total', 'usage_drop'), or None
+    when it may (also when nothing worth keeping is stored). ``drop_share``: weak_drop_share() (the setting)."""
+    if abs(stored_total) < STORED_FLOOR and stored_usage < STORED_FLOOR:
+        return None
+    if not lines:
+        return "no_groups"
+    if abs(new_total) < STORED_FLOOR:
+        return "zero_total"
+    if stored_usage >= STORED_FLOOR and usage_of(lines) < stored_usage * (1 - drop_share):
+        return "usage_drop"
+    return None
+
+
+def backfill_months(first: date, last: date) -> list[date]:
+    """first..last inclusive, month by month (the backfill payload); ValueError when first is after last."""
+    first, last = first.replace(day=1), last.replace(day=1)
+    if first > last:
+        raise ValueError("backfill from is after to")
+    out = [first]
+    while out[-1] < last:
+        out.append(_next_month(out[-1]))
+    return out
+
+
 def _cents(v: Any) -> str:
     return str(Decimal(v).quantize(CENT, rounding=ROUND_HALF_UP))
 
@@ -170,11 +221,14 @@ def _plain(v: Any) -> str:
 _AUDIT_SQL = ("INSERT INTO acp_shared.audit_log (actor, action, resource_type, resource_id, details) "
               "VALUES ($1, $2, $3, $4, $5::jsonb)")
 _LATEST_SQL = """
-    SELECT DISTINCT ON (account_key, month) bill_id, account_key, month, revision, status
-      FROM shared.aws_bill_month
+    SELECT DISTINCT ON (account_key, month) bill_id, account_key, month, revision, status, unblended_total,
+           (SELECT coalesce(sum(l.unblended), 0) FROM shared.aws_bill_line l
+             WHERE l.bill_id = b.bill_id AND l.dimension = 'service' AND l.record_type = ANY($3::text[])) AS usage_total
+      FROM shared.aws_bill_month b
      WHERE account_key = $1 AND month = ANY($2::date[])
      ORDER BY account_key, month, revision DESC
 """
+_USAGE_TYPES = sorted(ce.USAGE_RECORD_TYPES)
 _INSERT_BILL_SQL = """
     INSERT INTO shared.aws_bill_month
         (account_key, month, revision, status, unblended_total, net_unblended_total, tax_total, credit_total,
@@ -213,7 +267,8 @@ def _total_args(totals: dict) -> list[Decimal]:
 
 
 async def _store_month(pool: Any, account_key: str, bill: dict, today: date, close_day_: int,
-                       correction: bool, actor: str = SYSTEM_ACTOR) -> dict:
+                       correction: bool, actor: str = SYSTEM_ACTOR,
+                       drop_share: Decimal = WEAK_ANSWER_DROP_SHARE) -> dict:
     """Write one fetched month per plan_write in one transaction. Returns {"month", "action", "status", ...}."""
     month = bill["month"]
     totals = ce.bill_totals(bill["lines"])
@@ -226,11 +281,19 @@ async def _store_month(pool: Any, account_key: str, bill: dict, today: date, clo
         out["groupings_gap"] = _plain(totals["groupings_gap"])
     async with pool.acquire() as conn:
         async with conn.transaction():
-            rows = await conn.fetch(_LATEST_SQL, account_key, [month])
+            rows = await conn.fetch(_LATEST_SQL, account_key, [month], _USAGE_TYPES)
             latest = dict(rows[0]) if rows else None
             action = plan_write(latest, correction)
             out["action"] = action or f"kept_{latest['status']}"
             if action is None:
+                return out
+            weak = None if (correction or latest is None) else weak_answer(
+                Decimal(latest["unblended_total"]), Decimal(latest["usage_total"]), bill["lines"],
+                totals["unblended_total"], drop_share)
+            if weak:   # never replace a stored bill with a weaker answer (e.g. after an organization move)
+                logger.warning("aws_bill_weaker_answer_kept_stored", account_key=account_key, month=month.isoformat(),
+                               reason=weak)
+                out.update(action="kept_stored", reason=weak, stored_unblended_total=_cents(latest["unblended_total"]))
                 return out
             if action in ("insert", "revise"):
                 revision = 1 if latest is None else latest["revision"] + 1
@@ -257,7 +320,7 @@ async def _store_month(pool: Any, account_key: str, bill: dict, today: date, clo
 
 
 async def _latest_statuses(pool: Any, account_key: str, months: list[date]) -> dict[date, str]:
-    rows = await pool.fetch(_LATEST_SQL, account_key, months)
+    rows = await pool.fetch(_LATEST_SQL, account_key, months, _USAGE_TYPES)
     return {r["month"]: r["status"] for r in rows}
 
 
@@ -277,6 +340,7 @@ async def refresh(pool: Any, today: date, *, months: Optional[Iterable[date]] = 
     errors: dict[str, str] = {}
     not_configured: list[str] = []
     cday = close_day()
+    share = weak_drop_share()
     wanted = sorted({m.replace(day=1) for m in months}) if months else None
     attempted = 0
     for account_key in bill_accounts():
@@ -310,10 +374,14 @@ async def refresh(pool: Any, today: date, *, months: Optional[Iterable[date]] = 
         written = []
         for month in todo:
             bill = bills.get(month) or {"month": month, "estimated": month == today.replace(day=1), "lines": []}
-            written.append(await _store_month(pool, account_key, bill, today, cday, correction, actor))
+            written.append(await _store_month(pool, account_key, bill, today, cday, correction, actor, share))
         accounts_out[account_key] = {"months": written}
     requests = int(stats.get("requests", 0))
-    summary = {"accounts": accounts_out, "not_configured": not_configured, "errors": errors,
+    kept = [{"account_key": k, "month": m["month"], "reason": m["reason"],
+             "stored_unblended_total": m["stored_unblended_total"], "fetched_unblended_total": m["unblended_total"]}
+            for k, a in accounts_out.items() for m in a.get("months", []) if m.get("action") == "kept_stored"]
+    summary = {"accounts": accounts_out, "not_configured": not_configured, "errors": errors, "kept_stored": kept,
+               "weak_answer_drop_share": str(share),
                "close_day": cday, "ce_requests": requests,
                "est_cost_usd": round(requests * ce.CE_REQUEST_COST_USD, 2)}
     logger.info("aws_bill_refreshed", ce_requests=requests, errors=sorted(errors), not_configured=not_configured)
@@ -358,7 +426,15 @@ def _account_meta(account_key: str) -> dict:
         logger.warning("aws_bill_account_id_unresolved", account_key=account_key, error=repr(e)[:200])
         account_id = None
     return {"account_key": account_key, "label": ACCOUNT_LABELS.get(account_key, account_key),
-            "account_id": account_id, "configured": ce.BILL_ACCOUNTS.get(account_key) is not None}
+            "account_id": account_id, "configured": _configured(account_key)}
+
+
+def _configured(account_key: str) -> bool:
+    try:
+        ce.bill_source(account_key)
+        return True
+    except ce.BillAccountNotConfigured:
+        return False
 
 
 def _bill_row(r: Any) -> dict:

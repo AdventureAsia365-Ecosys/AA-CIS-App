@@ -1047,6 +1047,30 @@
       "AwsBillRefreshBody": {
         "additionalProperties": false,
         "properties": {
+          "backfill_from": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backfill From"
+          },
+          "backfill_to": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backfill To"
+          },
           "correction": {
             "default": false,
             "title": "Correction",
