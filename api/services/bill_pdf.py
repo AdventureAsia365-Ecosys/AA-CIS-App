@@ -34,7 +34,7 @@ from api.services.pdf_writer import Document
 
 logger = structlog.get_logger()
 
-RENDERER = "aws-bill-pdf/1"
+RENDERER = "aws-bill-pdf/2"   # 2 (S299 live check): 7-bit ASCII bytes, no binary marker comment
 COMPANY = "Adventure Asia"
 STATUS_TEXT = {
     "estimated": "Estimated: AWS may still revise this month",
@@ -78,6 +78,11 @@ def _utc(v: Optional[str]) -> Optional[str]:
 
 def month_name(month: str) -> str:
     return datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+
+
+def calls_text(n: int) -> str:
+    """ "1 call", "2 calls", "1,234 calls"."""
+    return f"{n:,} call" if n == 1 else f"{n:,} calls"
 
 
 def sha256(pdf: bytes) -> str:
@@ -160,7 +165,7 @@ def render_statement(st: dict) -> bytes:
     rows = []
     for r in st["rows"]:
         name = f"{r['name']} ({r['account_id']})" if r.get("account_id") else r["name"]
-        calls = f"{r['calls']:,} calls" if r.get("calls") is not None else ""
+        calls = calls_text(r["calls"]) if r.get("calls") is not None else ""
         rows.append([name, r["basis_label"], calls, usd(r["amount_usd"])])
     strong_from = len(rows)
     for b, label in labels.items():

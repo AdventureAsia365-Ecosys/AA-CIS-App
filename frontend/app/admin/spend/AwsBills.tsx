@@ -203,22 +203,27 @@ function RowPdfButton({ r }: { r: BillRow }) {
   );
 }
 
-/** Download the server-built PDF of a stored bill (the BFF forwards Content-Type only, so the name is set here). */
+/** Download the server-built PDF of a stored bill under the server's file name; `mismatch` is set when the server said
+ *  the rendering differs from its sealed copy (X-Pdf-Seal, forwarded by the admin BFF). */
 function usePdfDownload() {
   const [error, setError] = useState<string | null>(null);
+  const [mismatch, setMismatch] = useState(false);
   const [busy, setBusy] = useState(false);
   const download = async (b: Pick<BillRow, "account_key" | "month" | "revision" | "status">) => {
     setError(null);
+    setMismatch(false);
     setBusy(true);
     try {
-      await downloadFile(billPath(b.account_key, b.month, { pdf: true, revision: b.revision }), pdfFilename(b));
+      const got = await downloadFile(billPath(b.account_key, b.month, { pdf: true, revision: b.revision }),
+        pdfFilename(b));
+      setMismatch(got.seal === "mismatch");
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
-  return { download, busy, error };
+  return { download, busy, error, mismatch };
 }
 
 /** Download the server-built CSV of a stored bill (the BFF forwards Content-Type only, so the name is set here). */
@@ -263,7 +268,7 @@ function BillDrawer({ open, onClose, onClosed }: {
       footer={b && <DrawerFooter b={b} csv={csv} pdf={pdf} onClose={() => setConfirm(true)} />}>
       {bill.isError
         ? <ErrorState message={errorText(bill.error) || t("loadError")} onRetry={() => bill.refetch()} />
-        : b ? <BillDetailView b={b} csvError={csv.error ?? pdf.error} /> : <Skeleton />}
+        : b ? <BillDetailView b={b} csvError={csv.error ?? pdf.error} pdfMismatch={pdf.mismatch} /> : <Skeleton />}
       {b && <CloseDialog b={b} open={confirm} queryKey={key} onCancel={() => setConfirm(false)}
         onDone={() => { setConfirm(false); onClosed(); }} />}
     </Drawer>
@@ -292,7 +297,7 @@ function DrawerFooter({ b, csv, pdf, onClose }: {
   );
 }
 
-function BillDetailView({ b, csvError }: { b: BillDetail; csvError: string | null }) {
+function BillDetailView({ b, csvError, pdfMismatch }: { b: BillDetail; csvError: string | null; pdfMismatch: boolean }) {
   const t = useT(BILLS);
   const { role } = useAdminIdentity();
   return (
@@ -308,6 +313,7 @@ function BillDetailView({ b, csvError }: { b: BillDetail; csvError: string | nul
       <Groups title={t("byService")} groups={b.by_service} />
       <Groups title={t("byEntity")} groups={b.by_billing_entity} />
       {csvError && <div style={{ ...noteStyle, color: K.danger }}>{t("downloadFailed", csvError)}</div>}
+      {pdfMismatch && <div style={{ ...noteStyle, color: K.danger }}>{t("sealMismatchDownload")}</div>}
       {b.status === "final" && role !== "admin" && <div style={noteStyle}>{t("closeAdminOnly")}</div>}
     </div>
   );

@@ -38,6 +38,9 @@
 // AA-1157: the same for the owner's "view as a lower role" start (lib/staffViewAs.ts isStaffViewAsStartPath). Inside
 // such a view requireAdmin refuses every write (403 view_as_read_only) and the view token rides along
 // (staffCredentialHeaders); an upstream 409 staff_view_as_ended clears the view cookies.
+//
+// AA-1197 (S299 O6): for the Spend downloads (a bill's CSV / PDF, the cost statement's) the answer also carries the
+// upstream Content-Disposition and the PDF seal headers (lib/downloadHeaders.ts: those paths and value shapes only).
 import { NextRequest, NextResponse } from "next/server";
 import { refuseCrossSiteWrite } from "@/lib/crossSiteGuard";
 import { requireAdmin, secretNotConfigured, staffCredentialHeaders } from "@/lib/auth-server";
@@ -48,6 +51,7 @@ import { base64Search, decodeDocsAsset, isDocsAssetRead } from "@/lib/docsAsset"
 import { isViewAsStartPath } from "@/lib/viewAs";
 import { isStaffViewAsStartPath } from "@/lib/staffViewAs";
 import { answerStaffUpstream } from "@/lib/staffViewCookies";
+import { withDownloadHeaders } from "@/lib/downloadHeaders";
 
 const API_URL = process.env.API_URL ?? "https://api-cis.lumiguides.it.com";
 const ADMIN_SECRET = process.env.ADMIN_SECRET ?? "";
@@ -136,7 +140,7 @@ async function handler(
     const res = await fetch(url, { method: req.method, headers: outHeaders, body });
     // S241 — stream the body through (lib/proxyResponse.ts: same status, Content-Type only); AA-1157: a 409 of a view
     // is read to see whether the API ended it.
-    return await answerStaffUpstream(res, !!auth.viewAs);
+    return withDownloadHeaders(pathStr, res, await answerStaffUpstream(res, !!auth.viewAs));
   } catch {
     return NextResponse.json({ detail: "Upstream connection error" }, { status: 502 });
   }

@@ -160,7 +160,7 @@ function RowsTable({ rows, labels }: { rows: StatementRow[]; labels: Statement["
     { id: "basis", accessorFn: (r) => r.basis_label, header: t("colBasis"), cell: (c) => <BasisCell r={c.row.original} labels={labels} /> },
     { id: "usage", accessorFn: (r) => r.calls ?? -1, header: t("colUsage"), meta: { align: "right" },
       cell: (c) => <span style={num}>{c.row.original.calls === null ? "—"
-        : t("calls", c.row.original.calls.toLocaleString("en-US"))}</span> },
+        : t("calls", c.row.original.calls)}</span> },
     { accessorKey: "amount_usd", header: t("colAmount"), meta: { align: "right" },
       cell: (c) => <span style={{ ...num, fontWeight: 600 }} title={c.row.original.amount_exact}>
         {usd(c.row.original.amount_usd)}</span> },
@@ -215,7 +215,7 @@ function LeftOut({ st }: { st: Statement }) {
       <div style={titleStyle}>{t("leftOutTitle")}</div>
       {st.left_out.map((x) => (
         <div key={x.key} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: 12 }}>
-          <span><b>{x.name}</b> ({t("calls", x.calls.toLocaleString("en-US"))}): {x.reason}</span>
+          <span><b>{x.name}</b> ({t("calls", x.calls)}): {x.reason}</span>
           <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{usd(x.amount_usd)}</span>
         </div>
       ))}
