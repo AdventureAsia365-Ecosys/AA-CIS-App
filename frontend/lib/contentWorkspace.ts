@@ -272,7 +272,7 @@ export function supplierRecord(id: string, suppliers: readonly Supplier[] | null
 /** The catalog key of a place name, close to the API's (services/places/names.name_norm): accents, case and
  * punctuation do not count ("Hội An" = "hoi-an"). Used to tell an exact catalog match from a typed name. */
 export function placeKey(name: string): string {
-  return name.replace(/[đĐ]/g, "d").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  return name.replace(/[\u0111\u0110]/g, "d").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
     .replace(/'/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
 }
 
