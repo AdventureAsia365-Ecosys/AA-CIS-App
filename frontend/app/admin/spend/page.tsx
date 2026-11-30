@@ -37,9 +37,9 @@ import {
   type AwsAccounts,
 } from "@/lib/awsAccounts";
 import {
-  RETIRED_COST_OPS_TABS, SPEND_APPS_TAB, SPEND_TAB, SPEND_VIEWS, parseSpendView, retiredTabTarget, type SpendView,
+  RETIRED_COST_OPS_TABS, SPEND_TAB, SPEND_VIEWS, parseSpendView, retiredTabTarget, type SpendView,
 } from "@/lib/aiGateway";
-import { MonthView, SPEND_BILLS_TAB, isMonthView } from "./SpendMonthViews";
+import { MONTH_VIEW_TAB_ITEMS, MonthView, isMonthView } from "./SpendMonthViews";
 import { TripPlannerCapsSection } from "../platform/apps/TpStageCaps";
 import { COST } from "./messages";
 
@@ -549,7 +549,7 @@ function FallbackModal({ tenantId, tenantLabel, rangeQs, rangeLabel, onClose }: 
 
 const TABS = [
   { key: "overview", label: "tabOverview" }, { key: SPEND_TAB, label: "tabSpend" }, { key: "aws", label: "tabAws" },
-  { key: SPEND_APPS_TAB, label: "tabApps" }, { key: SPEND_BILLS_TAB, label: "tabBills" },
+  ...MONTH_VIEW_TAB_ITEMS,   // By app, Monthly bills, Statement (AA-1197 slice 3)
 ] as const;
 const VIEW_LABEL: Record<SpendView, "tabLlm" | "tabDfs" | "tabJev"> = { llm: "tabLlm", dfs: "tabDfs", jev: "tabJev" };
 

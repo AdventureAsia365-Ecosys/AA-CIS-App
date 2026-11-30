@@ -62,6 +62,7 @@ export const COST = defineMessages(
     tabAws: "AWS bill",
     tabApps: "By app",
     tabBills: "Monthly bills",
+    tabStatement: "Statement",
     tabJev: "Jev",
     // page
     lastDays: (n: number) => `last ${n} days`,
@@ -216,6 +217,7 @@ export const COST = defineMessages(
     tabAws: "Hoá đơn AWS",
     tabApps: "Theo ứng dụng",
     tabBills: "Hoá đơn tháng",
+    tabStatement: "Bảng kê",
     tabJev: "Jev",
     lastDays: (n: number) => `${n} ngày qua`,
     loadError: "Không tải được dữ liệu chi phí",

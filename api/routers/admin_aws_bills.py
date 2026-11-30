@@ -7,6 +7,12 @@
                                                         entity); ?revision= for an older revision.        spend.read
   GET  /admin/aws-bills/{account_key}/{month}/csv       the CSV of the stored bill (lines + totals + status
                                                         + fetched_at), built on the server, no AWS call.  spend.read
+  GET  /admin/aws-bills/{account_key}/{month}/pdf       the PDF of the stored bill (slice 3, api/services/
+                                                        bill_pdf.py). A closed month is sealed (SHA-256 +
+                                                        frozen label / account ID, CIS 503) at its close;
+                                                        an administrator's download seals it when the close
+                                                        could not; every download is compared, a mismatch
+                                                        prints a warning on the PDF.                      spend.read
   POST /admin/aws-bills/refresh                         queue job kind aws_bill_refresh now (about 0.04 USD;
                                                         optional months, or backfill_from..backfill_to
                                                         to store every month once). spend.write; with correction
@@ -31,7 +37,7 @@ from api.core.cognito_session import require_cognito_session
 from api.core.staff_authz import staff_policy
 from api.core.tenant_scope import principal_of, staff_id_of
 from api.routers.admin import verify_admin_secret
-from api.services import aws_bills
+from api.services import aws_bills, bill_pdf
 
 logger = structlog.get_logger()
 
@@ -47,6 +53,12 @@ NOT_MIGRATED = "The monthly AWS bills are not set up yet (database migration pen
 def _actor(request: Request) -> str:
     staff = staff_id_of(request)
     return f"admin:{staff}" if staff else "admin"
+
+
+def _seal_actor(request: Request) -> str:
+    """The seal's generated_by: <staff role>:<staff id>."""
+    principal, staff = principal_of(request), staff_id_of(request)
+    return f"{principal.role}:{staff}" if staff else str(principal.role)
 
 
 def _require_admin(request: Request, event: str) -> None:
@@ -120,6 +132,14 @@ async def refresh_bills(request: Request, body: Optional[AwsBillRefreshBody] = N
 @router.get("/{account_key}/{month}", summary="One month's AWS bill of an account with its lines (no AWS call)")
 async def get_bill(request: Request, account_key: str = _ACCOUNT, month: str = _MONTH,
                    revision: Optional[int] = Query(None, ge=1)) -> dict:
+    bill = await _bill(request, account_key, month, revision)
+    bill["pdf_seal"] = None
+    if bill["status"] == "closed":   # rendered and compared on the server, never written here
+        _, _, bill["pdf_seal"] = await bill_pdf.document(request.app.state.pool, bill)
+    return bill
+
+
+async def _bill(request: Request, account_key: str, month: str, revision: Optional[int]) -> dict:
     try:
         return await aws_bills.get_bill(request.app.state.pool, account_key, _month(month), revision)
     except LookupError:
@@ -128,15 +148,25 @@ async def get_bill(request: Request, account_key: str = _ACCOUNT, month: str = _
         raise HTTPException(status_code=503, detail=NOT_MIGRATED)
 
 
+@router.get("/{account_key}/{month}/pdf", summary="PDF of one stored monthly AWS bill (a closed month's is sealed)")
+async def get_bill_pdf(request: Request, account_key: str = _ACCOUNT, month: str = _MONTH,
+                       revision: Optional[int] = Query(None, ge=1)) -> Response:
+    bill = await _bill(request, account_key, month, revision)
+    # The close seals a month; an administrator's download is the fallback when it could not (no other role writes).
+    seal_as = _seal_actor(request) if principal_of(request).role == "admin" else None
+    printed, pdf, seal = await bill_pdf.document(request.app.state.pool, bill, seal_as=seal_as)
+    if seal["state"] == "mismatch":
+        pdf = bill_pdf.render_bill(printed, warning=bill_pdf.mismatch_warning(seal))
+    name = f"aws-bill-{account_key}-{bill['month']}-r{bill['revision']}-{bill['status']}.pdf"
+    headers = {"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store",
+               "X-Pdf-Sha256": bill_pdf.sha256(pdf), "X-Pdf-Seal": seal["state"]}
+    return Response(content=pdf, media_type="application/pdf", headers=headers)
+
+
 @router.get("/{account_key}/{month}/csv", summary="CSV of one stored monthly AWS bill (lines, totals, status)")
 async def get_bill_csv(request: Request, account_key: str = _ACCOUNT, month: str = _MONTH,
                        revision: Optional[int] = Query(None, ge=1)) -> Response:
-    try:
-        bill = await aws_bills.get_bill(request.app.state.pool, account_key, _month(month), revision)
-    except LookupError:
-        raise HTTPException(status_code=404, detail="no stored bill for this account and month")
-    except aws_bills.BillsUnavailable:
-        raise HTTPException(status_code=503, detail=NOT_MIGRATED)
+    bill = await _bill(request, account_key, month, revision)
     name = f"aws-bill-{account_key}-{bill['month']}-r{bill['revision']}-{bill['status']}.csv"
     return Response(content=aws_bills.bill_csv(bill), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
@@ -148,7 +178,7 @@ async def close_bill(request: Request, account_key: str = _ACCOUNT, month: str =
     _require_admin(request, "aws_bill_close_refused")
     actor = _actor(request)
     try:
-        return await aws_bills.close_month(request.app.state.pool, account_key, _month(month), actor)
+        closed = await aws_bills.close_month(request.app.state.pool, account_key, _month(month), actor)
     except LookupError:
         raise HTTPException(status_code=404, detail="no stored bill for this account and month")
     except aws_bills.BillStateConflict as e:
@@ -158,3 +188,16 @@ async def close_bill(request: Request, account_key: str = _ACCOUNT, month: str =
                         else "only a final month can be closed; this one is still estimated")})
     except aws_bills.BillsUnavailable:
         raise HTTPException(status_code=503, detail=NOT_MIGRATED)
+    closed["pdf_seal"] = await _seal_at_close(request, closed)
+    return closed
+
+
+async def _seal_at_close(request: Request, bill: dict) -> Optional[dict]:
+    """Render and seal the PDF of a month just closed (best effort: the close itself is already committed; an
+    unresolved account ID is not sealed, an administrator's later download seals it)."""
+    try:
+        _, _, seal = await bill_pdf.document(request.app.state.pool, bill, seal_as=_seal_actor(request))
+        return seal
+    except Exception as e:  # noqa: BLE001 — an administrator's download seals it instead
+        logger.warning("aws_bill_pdf_seal_at_close_failed", account_key=bill.get("account_key"), error=repr(e)[:200])
+        return None

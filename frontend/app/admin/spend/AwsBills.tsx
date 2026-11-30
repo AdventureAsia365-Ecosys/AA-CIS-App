@@ -1,16 +1,17 @@
 "use client";
 // app/admin/spend/AwsBills.tsx — AA-1197 slice 1: the "Monthly bills" tab of AI & spend › Spend (`?tab=bills`).
 // The monthly AWS bill of each ecosystem account as Cost Explorer reports it, stored by the daily aws_bill_refresh job:
-// one table row per account x month (total, net, tax, credits, Marketplace, status, fetched), a drawer with the lines
-// grouped by service and by billing entity, the server-built CSV of the stored bill, and "Close month" (administrator
-// only, a final month only, confirm dialog; the backend audits it and the table guard freezes the month).
+// one table row per account x month (total, net, tax, credits, Marketplace, status, fetched, a PDF button), a drawer
+// with the lines grouped by service and by billing entity, the server-built CSV and PDF of the stored bill (slice 3:
+// a closed month's PDF is sealed by its SHA-256, shown in the drawer), and "Close month" (administrator only, a final
+// month only, confirm dialog; the backend audits it and the table guard freezes the month).
 //
 // API (same-origin BFF, lib/rbac.ts "aws-bills"): GET /api/admin/aws-bills, GET .../{account}/{month},
-// GET .../{account}/{month}/csv, POST .../refresh (spend.write), POST .../{account}/{month}/close (admin, Cognito).
+// GET .../{account}/{month}/csv, GET .../{account}/{month}/pdf, POST .../refresh (spend.write), POST .../{account}/{month}/close (admin, Cognito).
 // Reads never call AWS. Accounts are shown by their AWS account ID (runtime, from the API) and a role label.
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { CloudDownload, Download, Lock } from "lucide-react";
+import { CloudDownload, Download, FileText, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   ApiError, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, K, RADIUS, SkeletonBar,
@@ -18,7 +19,7 @@ import {
   type ColumnDef,
 } from "../../_kit";
 import {
-  accountText, billPath, billRows, canClose, csvFilename, monthText, statusTone,
+  accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, pdfFilename, sealNote, statusTone,
   type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
 } from "@/lib/awsBills";
 import { usd } from "@/lib/platform";
@@ -173,6 +174,7 @@ function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) =>
       cell: (c) => <StatusBadge status={c.row.original.status} /> },
     { id: "fetched", accessorFn: (r) => r.fetched_at ?? "", header: t("colFetched"),
       cell: (c) => <FetchedCell at={c.row.original.fetched_at} /> },
+    { id: "pdf", header: "", enableSorting: false, cell: (c) => <RowPdfButton r={c.row.original} /> },
   ], [t]);
   return (
     <DataTable<BillRow>
@@ -182,9 +184,41 @@ function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) =>
       getRowId={(r) => `${r.account_key}:${r.month}`}
       pageSize={50}
       onRowClick={onOpen}
-      tableMinWidth={860}
+      tableMinWidth={900}
     />
   );
+}
+
+/** The PDF of one row's bill, without opening the drawer (the click does not reach the row). */
+function RowPdfButton({ r }: { r: BillRow }) {
+  const t = useT(BILLS);
+  const pdf = usePdfDownload();
+  return (
+    <span onClick={(e) => e.stopPropagation()} style={{ display: "inline-flex" }}>
+      <Button variant="ghost" size="sm" onClick={() => pdf.download(r)} disabled={pdf.busy}
+        title={pdf.error ? t("downloadFailed", pdf.error) : t("downloadPdfTitle")} aria-label={t("downloadPdfTitle")}>
+        <FileText size={13} /> {t("pdf")}
+      </Button>
+    </span>
+  );
+}
+
+/** Download the server-built PDF of a stored bill (the BFF forwards Content-Type only, so the name is set here). */
+function usePdfDownload() {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const download = async (b: Pick<BillRow, "account_key" | "month" | "revision" | "status">) => {
+    setError(null);
+    setBusy(true);
+    try {
+      await downloadFile(billPath(b.account_key, b.month, { pdf: true, revision: b.revision }), pdfFilename(b));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { download, busy, error };
 }
 
 /** Download the server-built CSV of a stored bill (the BFF forwards Content-Type only, so the name is set here). */
@@ -220,23 +254,24 @@ function BillDrawer({ open, onClose, onClosed }: {
     retry: false,
   });
   const csv = useCsvDownload();
+  const pdf = usePdfDownload();
   const [confirm, setConfirm] = useState(false);
   const b = bill.data;
   return (
     <Drawer open={!!open} onClose={onClose} width={560} testId="aws-bill-drawer"
       title={b ? t("drawerTitle", b.label, monthText(b.month, lang)) : t("loadingBill")}
-      footer={b && <DrawerFooter b={b} csv={csv} onClose={() => setConfirm(true)} />}>
+      footer={b && <DrawerFooter b={b} csv={csv} pdf={pdf} onClose={() => setConfirm(true)} />}>
       {bill.isError
         ? <ErrorState message={errorText(bill.error) || t("loadError")} onRetry={() => bill.refetch()} />
-        : b ? <BillDetailView b={b} csvError={csv.error} /> : <Skeleton />}
+        : b ? <BillDetailView b={b} csvError={csv.error ?? pdf.error} /> : <Skeleton />}
       {b && <CloseDialog b={b} open={confirm} queryKey={key} onCancel={() => setConfirm(false)}
         onDone={() => { setConfirm(false); onClosed(); }} />}
     </Drawer>
   );
 }
 
-function DrawerFooter({ b, csv, onClose }: {
-  b: BillDetail; csv: ReturnType<typeof useCsvDownload>; onClose: () => void;
+function DrawerFooter({ b, csv, pdf, onClose }: {
+  b: BillDetail; csv: ReturnType<typeof useCsvDownload>; pdf: ReturnType<typeof usePdfDownload>; onClose: () => void;
 }) {
   const t = useT(BILLS);
   const { role } = useAdminIdentity();
@@ -244,6 +279,9 @@ function DrawerFooter({ b, csv, onClose }: {
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
       <Button variant="secondary" size="sm" onClick={() => csv.download(b)} disabled={csv.busy}>
         <Download size={13} /> {csv.busy ? t("downloading") : t("downloadCsv")}
+      </Button>
+      <Button variant="secondary" size="sm" onClick={() => pdf.download(b)} disabled={pdf.busy}>
+        <FileText size={13} /> {pdf.busy ? t("downloading") : t("downloadPdf")}
       </Button>
       {canClose(role, b.status) && (
         <WriteOnly>
@@ -265,11 +303,27 @@ function BillDetailView({ b, csvError }: { b: BillDetail; csvError: string | nul
         {b.revision > 1 && <span style={noteStyle}>{t("revision", b.revision)}</span>}
       </div>
       <BillTimes b={b} />
+      <SealLine b={b} />
       <Totals b={b} />
       <Groups title={t("byService")} groups={b.by_service} />
       <Groups title={t("byEntity")} groups={b.by_billing_entity} />
       {csvError && <div style={{ ...noteStyle, color: K.danger }}>{t("downloadFailed", csvError)}</div>}
       {b.status === "final" && role !== "admin" && <div style={noteStyle}>{t("closeAdminOnly")}</div>}
+    </div>
+  );
+}
+
+/** The seal of a closed month's PDF as the server compared it: sealed, pending, unresolved, or a red mismatch. */
+function SealLine({ b }: { b: BillDetail }) {
+  const t = useT(BILLS);
+  const note = sealNote(b.pdf_seal);
+  if (!note || !b.pdf_seal) return null;
+  const sha = b.pdf_seal.sha256 ?? "";
+  return (
+    <div data-testid="aws-bill-seal" style={{ ...noteStyle, display: "flex", flexWrap: "wrap", gap: 6,
+      alignItems: "center", overflowWrap: "anywhere", color: note.alarm ? K.danger : K.muted }}>
+      {note.alarm && <Badge tone="danger">{t("sealMismatchBadge")}</Badge>}
+      <span>{t(note.key, sha)}</span>
     </div>
   );
 }

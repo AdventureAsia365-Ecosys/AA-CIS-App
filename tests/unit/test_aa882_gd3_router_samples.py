@@ -91,6 +91,9 @@ SAMPLES = [
     ("admin_platform_ops", "GET", "/admin/platform/cost", None),
     ("admin_aws_bills", "GET", "/admin/aws-bills", None),                                 # AA-1197
     ("admin_aws_bills", "POST", "/admin/aws-bills/refresh", {}),
+    ("admin_aws_bills", "GET", "/admin/aws-bills/{account_key}/{month}/pdf", None),          # AA-1197 slice 3
+    ("admin_cost_statement", "GET", "/admin/cost-statement/{month}", None),
+    ("admin_cost_statement", "GET", "/admin/cost-statement/{month}/pdf", None),
     ("admin_alert_recipients", "GET", "/admin/platform/alert-recipients", None),      # AA-913
     ("admin_alert_recipients", "POST", "/admin/platform/alert-recipients/refresh", None),
     ("admin_alerts_catalogue", "GET", "/admin/platform/alerts/catalogue", None),        # AA-1171
