@@ -9,7 +9,9 @@
 // Saving: a new tour is created with Create (it needs a name). A tour that was never published saves by itself 1.5 s
 // after the last change ("Saving…", "Saved 10:42", "Could not save. Retry"); the save carries the time of the last
 // save it knows, so a save over someone else's is refused (409 facts_changed: Reload). A published tour does not
-// autosave: its facts go live on save, so the person writes a reason and presses Save changes.
+// autosave: the person writes a reason and presses Save as draft for review; the change waits as the tour's facts
+// draft (AA-1181 d, FactsDraftPanel: the diff against the live facts, Publish, Discard) and customers keep seeing the
+// published facts until it is published. While a draft is open the form edits the draft.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
@@ -21,11 +23,12 @@ import {
 import TourDraftEditor from "../../_components/TourDraftEditor";
 import { can } from "@/lib/rbac";
 import {
-  CW_API, CW_PAGE, bodyOf, emptyForm, formKey, formOf, mergePhotoInfo, noticeKeys, placeKey, savedTypeLabel,
+  CW_API, CW_PAGE, bodyOf, editorKey, emptyForm, formKey, formOf, mergePhotoInfo, noticeKeys, placeKey, savedTypeLabel,
   stateTone, tourHref, typedFromChecklist, type CheckItem, type FactsForm, type Options, type PhotoInfo,
   type PlaceMarks, type Supplier, type TourView,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
+import { FactsDraftPanel } from "./FactsDraftPanel";
 import { FactsForm as FactsSections } from "./FactsForm";
 import { ImpactPanel } from "./ImpactPanel";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
@@ -64,7 +67,8 @@ export default function TourWorkspaceEditor({ tourId }: { tourId: string | null 
     return <PageFrame><p style={{ color: K.danger }}>{(tour.error as Error)?.message || t("loadError")}</p></PageFrame>;
   }
   if (tourId && !tour.data) return <PageFrame><p style={{ color: K.muted }}>…</p></PageFrame>;
-  return <Editor key={tourId ?? "new"} tourId={tourId} view={tour.data ?? null} />;
+  // a new / published / discarded facts draft reloads the form from the API (the draft's facts, else the live ones)
+  return <Editor key={editorKey(tourId, tour.data)} tourId={tourId} view={tour.data ?? null} />;
 }
 
 type Toast = ReturnType<typeof useToast>;
@@ -149,6 +153,7 @@ function Editor({ tourId, view }: { tourId: string | null; view: TourView | null
         description={<HeaderStatus view={view} line={line} failed={saver.status === "error"}
           onRetry={() => void saver.save()} />} />
       <Notices view={view} writer={writer} status={saver.status} />
+      <DraftBlock view={view} />
       <Layout aside={<Aside view={view} />}>
         <EditorTabs tourId={tourId} title={title} form={form} set={set} readOnly={readOnly}
           tourTypeLabel={savedTypeLabel(view)} view={view} />
@@ -158,6 +163,12 @@ function Editor({ tourId, view }: { tourId: string | null; view: TourView | null
       </Layout>
     </PageFrame>
   );
+}
+
+/** The facts draft of a published tour (AA-1181 d), when one waits for review. */
+function DraftBlock({ view }: { view: TourView | null }) {
+  if (!view?.facts_draft) return null;
+  return <FactsDraftPanel tourId={view.tour_id} draft={view.facts_draft} twoPerson={view.facts_two_person} />;
 }
 
 function useCreate(form: FactsForm, setStatus: (s: Status) => void, toast: Toast) {
@@ -326,7 +337,7 @@ function SaveBar({ tourId, view, readOnly, form, dirty, status, reason, setReaso
       </Field>
       <div>
         <Button variant="primary" disabled={!dirty || reason.trim().length < 3 || status === "saving"}
-          onClick={() => onSave(reason.trim())}>{t("saveChanges")}</Button>
+          onClick={() => onSave(reason.trim())}>{t("saveDraft")}</Button>
       </div>
     </div>
   );

@@ -17,19 +17,19 @@ publish) calls :func:`export_guard` on the version it publishes and refuses an i
 
 Two people: the people who saved a hand-made tour's facts are its writers too (the facts are staff-written content,
 not supplier input), so the draft publish counts them with the wording's editors (:func:`facts_editors`, the history
-rows since the tour's last publish). While cis.content.publish_two_person is on, a facts save of a published hand-made
-tour is refused (409 ``facts_two_person``): it would go live with no second person; and an automatic exit (the S1
-auto publish, recompose) of a hand-made tour whose facts a person wrote since its last publish, or that was never
-published, is refused (:class:`FactsReviewRequiredError`, S1 files it in the Review Queue). A facts draft that a second
-person publishes is a follow-up.
+rows since the tour's last publish, without the rows of a facts draft another person published). While
+cis.content.publish_two_person is on, an automatic exit (the S1 auto publish, recompose) of a hand-made tour whose facts
+a person wrote since its last publish, or that was never published, is refused (:class:`FactsReviewRequiredError`, S1
+files it in the Review Queue).
 
 Facts saves: a tour that was never published is a draft nobody outside sees, so the form saves as the person types
-(autosave). Once it has a Master, a save is a change of a live tour: it needs a reason, keeps the required list complete
-(409 ``required_missing``) and runs the source fan-out (the drawer's PATCH /admin/tours/{id}/raw refuses a hand-made
-tour's facts: 409 ``manual_tour_use_workspace``). Every save that changes something writes one history row
-(raw_tour_revision, staff_edit) and one audit row with the before / after. Two people saving the same form: the save
-carries the ``saved_at`` it was loaded with (422 without it once the tour has one); another save in between is 409
-``facts_changed``.
+(autosave). Once it has a Master (live or switched off), a save needs a reason and becomes the tour's facts draft
+(AA-1181 d, services/content_workspace/facts_draft.py): the served columns keep the published facts until a person
+publishes the draft through POST /admin/tours/{id}/fact-draft/publish (the two-person rule, a stale check, the required
+list), or it is discarded. The drawer's PATCH /admin/tours/{id}/raw refuses a hand-made tour's facts (409
+``manual_tour_use_workspace``). A direct save writes one history row (raw_tour_revision, staff_edit) and one audit row
+with the before / after. Two people saving the same form: the save carries the ``saved_at`` it was loaded with (the
+draft's, when one is open; 422 without it once the tour has one); another save in between is 409 ``facts_changed``.
 """
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ import structlog
 
 from services.acp_shared.audit_log import write_audit_log
 from services.content_workspace import facts as F
+from services.content_workspace import facts_draft as FD
 from services.content_workspace import images as IMG
 from services.content_workspace import places as P
 from services.content_workspace import policy
@@ -51,7 +52,6 @@ logger = structlog.get_logger()
 
 MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
 RESOURCE = "raw_tour"
-FACTS_TWO_PERSON = "facts_two_person"
 
 
 class WorkspaceError(Exception):
@@ -356,13 +356,17 @@ async def _from_price(pool, key: str) -> Optional[dict]:
 
 
 async def read_tour(pool, tour_id: str) -> dict:
+    """The tour in the editor; with an open facts draft (AA-1181 d) the form and required list are the draft's."""
     from api.services import content_publish_gate as gate
 
     lim = await policy.limits()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(_TOUR_SQL, tour_id)
-        if row is None:
+        live_row = await conn.fetchrow(_TOUR_SQL, tour_id)
+        if live_row is None:
             raise WorkspaceError(404, "not_found", "Tour not found")
+        draft = await FD.open_draft(conn, tour_id)
+        row = FD.overlay(live_row, draft) if draft is not None else live_row
+        facts_draft = await FD.describe(conn, live_row, draft) if draft is not None else None
         stored = F.facts_from_row(row)
         items, supplier = await checklist_for(pool, conn, row, stored, limits=lim)
         has_draft = bool(await conn.fetchval(
@@ -370,15 +374,14 @@ async def read_tour(pool, tour_id: str) -> dict:
             "AND origin = 'human'", tour_id))
         two_person = await gate.switch_on(conn)
     state = _state(row)
-    if state == "live" and has_draft:
-        state = "live_changes"
+    state = "live_changes" if state == "live" and (has_draft or draft is not None) else state
     published = state in ("live", "live_changes", "paused")
-    facts_two_person = row["entry_origin"] == "manual" and published and two_person
+    manual = row["entry_origin"] == "manual"
     return {
         "tour_id": row["tour_id"], "entry_origin": row["entry_origin"], "state": state,
-        "editable": row["entry_origin"] == "manual" and state != "retired" and not facts_two_person,
-        "facts_two_person": facts_two_person,
-        "reason_required": row["entry_origin"] == "manual" and published,
+        "editable": manual and state != "retired",
+        "facts_two_person": manual and published and two_person,   # a second person publishes the facts draft
+        "reason_required": manual and published, "facts_draft": facts_draft,
         "facts": {**stored, "country": row["country_iso2"], "supplier_id": row["supplier_id"]},
         "country_name": row["country"], "provider": row["provider"], "supplier": supplier,
         "checklist": items, "completeness": F.completeness(items), "has_draft": has_draft,
@@ -403,8 +406,10 @@ async def list_manual(pool, *, q: str = "", limit: int = 50, offset: int = 0) ->
             f"""SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.supplier_id::text AS supplier_id,
                        rt.provider, rt.ingest_at, rt.source_status::text AS source_status, rt.deleted_at,
                        pt.master_status::text AS master_status, pt.deleted_at AS master_deleted_at,
-                       EXISTS (SELECT 1 FROM silver_aa_internal.generated_content g WHERE g.tour_id = rt.tour_id
-                                  AND g.status = 'draft' AND g.origin = 'human') AS has_draft,
+                       (EXISTS (SELECT 1 FROM silver_aa_internal.generated_content g WHERE g.tour_id = rt.tour_id
+                                   AND g.status = 'draft' AND g.origin = 'human')
+                        OR EXISTS (SELECT 1 FROM silver_aa_internal.raw_tour_fact_draft d
+                                    WHERE d.tour_id = rt.tour_id AND d.status = 'draft')) AS has_draft,
                        jsonb_array_length(COALESCE(rt.manual_facts -> 'days', '[]'::jsonb)) AS days
                   FROM silver_aa_internal.raw_tours rt
                   LEFT JOIN gold_aa_internal.published_tours pt ON pt.tour_id = rt.tour_id
@@ -435,11 +440,9 @@ def _normal_reason(reason: Optional[str]) -> Optional[str]:
     return why
 
 
-def _check_savable(row, old: dict, *, expected_saved_at: Optional[str], reason: Optional[str],
-                   two_person: bool = False) -> bool:
-    """Refuse a save the tour cannot take; True when the tour is published (the save is a live change). While the
-    two-person switch is on, a published tour's facts are not saved here: the save would go live with no second
-    person (409 ``facts_two_person``)."""
+def _check_savable(row, old: dict, *, expected_saved_at: Optional[str], reason: Optional[str]) -> bool:
+    """Refuse a save the tour cannot take; True when the tour is published (the save becomes its facts draft).
+    ``old`` is the form the page edits: the open facts draft's, else the live one."""
     if row is None:
         raise WorkspaceError(404, "not_found", "Tour not found")
     if row["entry_origin"] != "manual":
@@ -455,9 +458,6 @@ def _check_savable(row, old: dict, *, expected_saved_at: Optional[str], reason: 
         raise WorkspaceError(409, "facts_changed", "Someone else saved this tour since you opened it: reload it to see "
                              "their changes", {"saved_at": old.get("saved_at")})
     live = state != "draft"
-    if live and two_person:
-        raise WorkspaceError(409, FACTS_TWO_PERSON, "Two-person publishing is on: a change to the facts of a published "
-                             "hand-made tour would go live without a second person, so it cannot be saved here yet")
     if live and not reason:
         raise WorkspaceError(422, "reason_required", "This tour is published: say why you change its facts "
                              "(3 to 500 characters)")
@@ -501,8 +501,7 @@ async def _refuse_incomplete_live(pool, conn, tour_id: str, stored: dict, countr
 
 async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: Optional[str], reason: Optional[str],
                      actor: str) -> dict:
-    from api.routers.admin_pipeline.tour_detail import _source_fanout_raw, record_raw_revision
-    from api.services import content_publish_gate as gate
+    from api.routers.admin_pipeline.tour_detail import record_raw_revision
 
     lim, opts = await policy.limits(), await policy.form_options()
     _check_size(F.normalize(form), lim)
@@ -512,31 +511,34 @@ async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: 
         async with conn.transaction():
             row = await conn.fetchrow(_TOUR_SQL + " FOR UPDATE OF rt", tour_id)
             old = F.facts_from_row(row) if row is not None else {}
-            live = _check_savable(row, old, expected_saved_at=expected_saved_at, reason=why,
-                                  two_person=await gate.switch_on(conn))
-            stored = F.normalize(form, tour_type_label=_tour_type_label(form.tour_type, old, opts))
-            new_cols, sup, changed, hist_b, hist_a = await _plan_save(pool, row, form, stored, old, country)
+            draft = await FD.open_draft(conn, tour_id, lock=True) if row is not None else None
+            base = FD.facts_of(draft) if draft is not None else old       # the form the page edits
+            live = _check_savable(row, base, expected_saved_at=expected_saved_at, reason=why)
+            stored = F.normalize(form, tour_type_label=_tour_type_label(form.tour_type, base, opts))
+            plan = await _plan_save(pool, row, form, stored, old, country)   # against the live tour
+            if live:                     # AA-1181 d: a published tour's change waits as its facts draft
+                if plan[2]:
+                    await _check_images(conn, stored, base)
+                return await FD.save(conn, row, draft, stored=stored, plan=plan, reason=why, actor=actor,
+                                     now=_now_iso())
+            new_cols, sup, changed, hist_b, hist_a = plan
             if not changed:
                 return {"tour_id": tour_id, "saved": False, "saved_at": old.get("saved_at")}
             await _check_images(conn, stored, old)
-            if live:                     # AA-1148 review: a live tour stays complete
-                await _refuse_incomplete_live(pool, conn, tour_id, stored, country, sup, lim)
             stored["saved_at"] = _now_iso()
             cols = list(new_cols)
             sets = ", ".join(f"{c} = ${i + 2}" for i, c in enumerate(cols))
             n = len(cols)
-            changed_at = await conn.fetchval(
+            await conn.execute(
                 f"UPDATE silver_aa_internal.raw_tours SET {sets}, manual_facts = ${n + 2}::jsonb, "
-                f"supplier_id = ${n + 3}::uuid WHERE tour_id = $1::uuid RETURNING now() AS changed_at",
+                f"supplier_id = ${n + 3}::uuid WHERE tour_id = $1::uuid",
                 tour_id, *[new_cols[c] for c in cols], json.dumps(stored, ensure_ascii=False), sup)
             revision = await record_raw_revision(conn, tour_id, source="staff_edit", before=hist_b, after=hist_a,
                                                  actor=actor, reason=why)
             await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.manual_facts_saved",
                                   resource_type=RESOURCE, resource_id=tour_id, details={
-                                      "fields": changed, "before": hist_b, "after": hist_a, "live": live,
+                                      "fields": changed, "before": hist_b, "after": hist_a, "live": False,
                                       "reason": why, "revision_num": revision})
-    if live:
-        await _source_fanout_raw(pool, tour_id, changed_at, [c for c in changed if c != "manual_facts"])
     return {"tour_id": tour_id, "saved": True, "saved_at": stored["saved_at"], "fields": changed,
             "revision_num": revision}
 
@@ -643,6 +645,9 @@ _FACTS_EDITORS_SQL = """
       LEFT JOIN gold_aa_internal.published_tours pt ON pt.tour_id = r.tour_id
      WHERE r.tour_id = $1::uuid AND r.source = 'staff_edit'
        AND (pt.tour_id IS NULL OR r.created_at > pt.updated_at)
+       AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.raw_tour_fact_draft d    -- AA-1181 d: reviewed by another
+                        WHERE d.tour_id = r.tour_id AND d.revision_num = r.revision_num AND d.status = 'published'
+                          AND d.decided_by IS DISTINCT FROM r.actor)
 """
 _CREATOR_SQL = """
     SELECT a.actor FROM acp_shared.audit_log a
@@ -788,7 +793,7 @@ async def apply_suggestions(pool, *, dry_run: bool, reason: str, actor: str) -> 
             "bulk_max": lim.bulk_max, "by_supplier": preview}
 
 
-__all__ = ["FACTS_TWO_PERSON", "FactsReviewRequiredError", "HandMadeRefusal", "RequiredMissingError", "WorkspaceError",
+__all__ = ["FactsReviewRequiredError", "HandMadeRefusal", "RequiredMissingError", "WorkspaceError",
            "apply_suggestions", "checklist_args", "checklist_for",
            "create_tour", "export_guard", "facts_editors", "link_tours", "list_manual", "publish_check", "read_tour",
            "required_gaps", "save_facts", "unlinked_report", "wording_of"]

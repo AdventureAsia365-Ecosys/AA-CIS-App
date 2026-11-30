@@ -354,15 +354,18 @@ def test_a_review_approve_of_an_incomplete_hand_made_tour_is_409_and_reopens_the
     assert len(conn.executed) == 1
 
 
-def test_a_live_facts_save_is_refused_while_two_person_publishing_is_on():
+def test_a_published_tours_facts_save_needs_a_reason_and_becomes_a_draft():
+    """AA-1181 d replaced the AA-1148 refusal (409 facts_two_person): a published tour's save is a facts draft, so
+    _check_savable only says it is live (True) and asks for a reason; a never-published tour autosaves (False)."""
     row = {"entry_origin": "manual", "source_status": "active", "deleted_at": None, "master_status": "active",
            "master_deleted_at": None}
+    assert store._check_savable(row, {}, expected_saved_at=None, reason="zz a good reason") is True
     with pytest.raises(store.WorkspaceError) as e:
-        store._check_savable(row, {}, expected_saved_at=None, reason="zz a good reason", two_person=True)
-    assert e.value.status == 409 and e.value.code == store.FACTS_TWO_PERSON
-    assert store._check_savable(row, {}, expected_saved_at=None, reason="zz a good reason", two_person=False) is True
+        store._check_savable(row, {}, expected_saved_at=None, reason=None)
+    assert (e.value.status, e.value.code) == (422, "reason_required")
     draft = {**row, "master_status": None}    # never published: nobody outside sees it, the autosave goes on
-    assert store._check_savable(draft, {}, expected_saved_at=None, reason=None, two_person=True) is False
+    assert store._check_savable(draft, {}, expected_saved_at=None, reason=None) is False
+    assert not hasattr(store, "FACTS_TWO_PERSON")
 
 
 # ── review fix pass 2: the two-person rule on automatic exits, the drawer, the live required list, the reasons ──────

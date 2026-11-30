@@ -57823,7 +57823,7 @@
     },
     "/admin/tours/{tour_id}/fact-draft/publish": {
       "post": {
-        "description": "Write the open sheet draft into the tour through the gate (see the module doc).",
+        "description": "Write the open draft into the tour through the gate (see the module doc).",
         "operationId": "publish_fact_draft_admin_tours__tour_id__fact_draft_publish_post",
         "parameters": [
           {

@@ -71,6 +71,7 @@ export const D = defineMessages(
     factDiscarded: "Sheet draft discarded",
     factPriceNeedsRole: "This draft changes the price: someone with the pricing role publishes it.",
     factHandMade: "This tour was made by hand in the content workspace: a supplier sheet never changes it. Discard this sheet draft and change the tour in the content workspace.",
+    factWorkspaceIntro: (who: string, reason: string) => `Changed in the content workspace by ${who}: ${reason}. Customers see these values only after someone publishes them.`,
   },
   {
     loading: "Đang tải các phiên bản…",
@@ -137,5 +138,6 @@ export const D = defineMessages(
     factDiscarded: "Đã bỏ bản nháp bảng tính",
     factPriceNeedsRole: "Bản nháp này đổi giá: người có vai trò định giá xuất bản nó.",
     factHandMade: "Tour này được tạo tay trong Khu làm nội dung: bảng tính nhà cung cấp không bao giờ đổi nó. Bỏ bản nháp bảng tính này và sửa tour trong Khu làm nội dung.",
+    factWorkspaceIntro: (who: string, reason: string) => `${who} đã sửa trong Khu làm nội dung: ${reason}. Khách chỉ thấy các giá trị này sau khi có người xuất bản.`,
   },
 );
