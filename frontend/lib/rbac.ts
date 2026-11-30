@@ -422,6 +422,13 @@ export function landingPage(subject: StaffSubject): string {
   return "/admin/review";
 }
 
+/** The bare admin root (`/admin`, no page of its own): a verified staff session goes to its role's landing page, a
+ *  request without one (null) to sign-in. proxy.ts decides with the verified (and view-as) session, never the cookie. */
+export const ADMIN_ROOT = "/admin";
+export function adminRootTarget(subject: StaffSubject | null): string {
+  return subject ? landingPage(subject) : "/login";
+}
+
 // AA-882 (GĐ3 review) — the backend capability map (api/core/staff_authz.py ROLE_PERMS), mirrored so
 // a page can hide or disable a control the backend would refuse with 403. The backend stays the
 // authority; this is UI only. tests/unit/test_aa882_staff_authz.py keeps the two maps identical. One

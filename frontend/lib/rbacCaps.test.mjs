@@ -5,7 +5,8 @@
 //   2. a verified session with a custom role sees exactly what its capability list opens (the CIS "Content" role:
 //      content_lead minus content.settings.write, plus tenant.read), and a custom role without capabilities nothing;
 //   3. a custom role string alone holds nothing until the admin shell registers its capabilities;
-//   4. the landing page of a custom role follows its capabilities.
+//   4. the landing page of a custom role follows its capabilities;
+//   5. the bare /admin root sends a staff session to its landing page and a request without one to sign-in.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -14,6 +15,7 @@ import { test } from "node:test";
 import {
   API_READ_RULES, API_RULES, API_WRITE_RULES, PAGE_RULES, ROLE_PERMS, STAFF_ROLES, can, canReadAdminPath, canSeePage,
   canWriteAdminPath, capabilitiesOf, isStaffSubject, landingPage, passesApiRule, registerSessionCapabilities,
+  ADMIN_ROOT, adminRootTarget, pageRule,
 } from "./rbac.ts";
 
 const holders = (caps) =>
@@ -91,4 +93,17 @@ test("4. the landing page of a custom role follows its capabilities", () => {
   assert.equal(landingPage({ role: "custom_docs", capabilities: ["docs.read"] }), "/admin/docs");
   for (const role of STAFF_ROLES) assert.ok(canSeePage(role, landingPage(role)), role);
   assert.ok(canSeePage(session, landingPage(session)));
+});
+
+test("5. the bare /admin root: a staff session lands on its landing page, no session signs in", () => {
+  assert.equal(ADMIN_ROOT, "/admin");
+  assert.equal(pageRule(ADMIN_ROOT), undefined, "/admin has no page rule: proxy.ts must handle it before the lookup");
+  assert.equal(adminRootTarget(null), "/login");
+  for (const role of STAFF_ROLES) {
+    assert.equal(adminRootTarget(role), landingPage(role), role);
+    assert.ok(canSeePage(role, adminRootTarget(role)), `${role} can open ${adminRootTarget(role)}`);
+  }
+  assert.equal(adminRootTarget("admin"), "/admin/my-work");
+  assert.equal(adminRootTarget(session), "/admin/my-work");
+  assert.equal(adminRootTarget({ role: "custom_docs", capabilities: ["docs.read"] }), "/admin/docs");
 });
