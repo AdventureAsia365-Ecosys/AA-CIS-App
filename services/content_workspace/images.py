@@ -45,7 +45,8 @@ _LIBRARY_SQL = f"""
       FROM lib
      WHERE ($2::text = '' OR lib.place_key LIKE $3 OR lower(COALESCE(lib.place_label, '')) LIKE $4
             OR lower(COALESCE(lib.tour_folder, '')) LIKE $4)
-     ORDER BY (lib.place_key = ANY($5::text[])) DESC, (lib.place_key = $2) DESC, lib.place NULLS LAST,
+     ORDER BY COALESCE(lib.place_key = ANY($5::text[]), false) DESC, COALESCE(lib.place_key = $2, false) DESC,
+              lib.place NULLS LAST,
               lib.place_label NULLS LAST, lib.file_name, lib.id
      LIMIT $6
 """
