@@ -370,6 +370,6 @@ def test_summary_verdict_shows_a_quarantine_and_the_failed_checks():
     v = summary_verdict(row)
     assert v["shown_status"] == "quarantined" and v["quarantined"] is True and v["lint_ok"] is False
     assert [c["check"] for c in v["failed_checks"]] == ["unsourced_claim", "predict"]
-    assert v["created_at"].startswith("2026-10-30")
+    assert v["created_at"] == NOW and "lint" not in v
     ok = summary_verdict({**row, "status": "candidate", "lint": {"ok": True, "shape": {"ok": True}}})
     assert ok["shown_status"] == "candidate" and ok["failed_checks"] == [] and ok["quarantined"] is False
