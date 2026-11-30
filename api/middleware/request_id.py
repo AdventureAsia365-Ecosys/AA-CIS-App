@@ -14,7 +14,9 @@ uvicorn's "Exception in ASGI application" traceback — logged in that task afte
 One ``request_completed`` line per request records method, path, route template, status, duration and, for
 ``/v1/*`` tenant calls, ``tenant_id`` (``request.state.tenant_id``, set by the rate limiter) and ``client`` (AA-760:
 ``portal`` session or metered ``api`` call, ``request.state.tenant_client``) — never the query
-string, headers or body (DM-6.4). It replaces uvicorn's access log (shared/log_config.py). ``status`` is 500 when an
+string, headers or body (DM-6.4); the token of a TripPlanner preview link in the path is cut to a short prefix
+(``shared.log_config.redact_preview_token``, AA-1181 b). It replaces uvicorn's access log (shared/log_config.py).
+``status`` is 500 when an
 exception went through (Starlette's ServerErrorMiddleware answers it outside this middleware); when no response
 was started and nothing was raised through it (client gone, task cancelled) ``status`` is null and
 ``aborted`` is true.
@@ -38,6 +40,7 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from api.middleware.security_headers import SECURITY_HEADERS
+from shared.log_config import redact_preview_token
 
 HEADER = "X-Request-ID"
 _HEADER_RAW = HEADER.lower().encode("latin-1")
@@ -103,7 +106,8 @@ class RequestIdMiddleware:
             route = scope.get("route")
             fields = {
                 "method": scope.get("method"),
-                "path": scope.get("path"),
+                # AA-1181 b: a preview link's token is cut to a short prefix (the route template stays whole)
+                "path": redact_preview_token(scope.get("path") or "") or None,
                 "route": getattr(route, "path", None),
                 "status": status,
                 "duration_ms": round((time.perf_counter() - started) * 1000, 1),

@@ -23,7 +23,16 @@ What ends a link: its expiry; any change of the facts or the wording (the versio
 ``preview_stale``); the tour leaving the workspace (retired, deleted, no longer hand-made: 404); a rotation of the
 shared secret. A link cannot be revoked one by one (no store): the short lifetime is the bound.
 
-The token is never logged (log lines carry the tour id and the outcome only).
+Logs: this module's lines carry the tour id and the outcome, never the token. The request path that holds the token
+is cut to a 12-character prefix in every CIS log line (``shared.log_config.redact_preview_token``: the
+``request_completed`` line, the structlog scrubber, a filter on uvicorn's access log). Logs outside the app (API
+Gateway, ALB, CloudFront access logs) can hold the full path for its lifetime: an infrastructure concern, see the notes.
+
+Blast radius: whoever holds the shared purge secret can now also mint preview tokens, so read the draft of any
+hand-made tour that is not retired (not only trigger cache purges).
+
+A live hand-made tour with an open facts draft (AA-1181 d, services/content_workspace/facts_draft.py) previews the
+draft: the same overlay the editor reads.
 """
 from __future__ import annotations
 
@@ -53,10 +62,16 @@ CONTRACT_VERSION = 1
 TOKEN_PREFIX = "tp1"
 SUBKEY_LABEL = b"aa.tour-preview.v1"
 PREVIEW_PATH = "/preview/tours/"
-# technical-constant: request bound of a token in a URL path (a real one is ~200 characters)
-TOKEN_MAX_LEN = 512
+TOKEN_MAX_LEN = 512  # technical-constant: request bound of a token in a URL path (a real one is ~200 characters)
 TOKEN_RE = re.compile(r"^tp1\.[A-Za-z0-9_-]{16,400}\.[A-Za-z0-9_-]{43}$")
 _VERSION_RE = re.compile(r"^[0-9a-f]{16}$")
+# technical-constant: the max_value of cis.content.manual_tour.preview_ttl_minutes (CIS 508), in seconds; a token
+# claiming a longer life is refused even with a valid signature (the unit test pins it to the seed)
+MAX_LIFETIME_S = 240 * 60
+# technical-constant: clock skew allowed between the issuing task and the verifying one
+CLOCK_SKEW_S = 60
+# The served columns the document renders from raw_tours (they are part of the draft version).
+RENDERED_COLS = ("duration", "group_size", "inclusions", "exclusions", "best_time_to_go")
 
 _WORDING_SQL = """
     SELECT gc.id::text AS id, gc.version_num, gc.status::text AS status, gc.aa_name, gc.aa_subtitle, gc.aa_summary,
@@ -142,7 +157,10 @@ def verify(secret: str, token: Any, *, now: Optional[float] = None) -> Claims:
         raise bad
     if not isinstance(claims.version, str) or not _VERSION_RE.match(claims.version):
         raise bad
-    if (time.time() if now is None else now) >= claims.expires_at:
+    clock = time.time() if now is None else now
+    if claims.expires_at - claims.issued_at > MAX_LIFETIME_S or claims.issued_at > clock + CLOCK_SKEW_S:
+        raise bad
+    if clock >= claims.expires_at:
         raise PreviewError(410, "preview_expired", "This preview link has expired")
     return claims
 
@@ -174,10 +192,11 @@ def wording_or_first(wording: Optional[dict], facts: dict) -> dict:
 
 def draft_version(row: Any, facts: dict, wording: dict) -> str:
     """16 hex characters that change whenever what the preview shows changes: the facts (not their save time), the
-    country and the wording (its row and its text)."""
+    country, the served columns the document renders from raw_tours, and the wording (its row and its text)."""
     body = {
         "facts": {k: v for k, v in facts.items() if k != "saved_at"},
         "country": [row["country"], row["country_iso2"]],
+        "served": {c: row[c] for c in RENDERED_COLS},
         "wording": {k: wording.get(k) for k in ("id", "aa_name", "aa_subtitle", "aa_summary", "aa_description",
                                                  "aa_itineraries")} | {"aa_highlights": _highlights(
                                                      wording.get("aa_highlights"))},
@@ -276,12 +295,17 @@ async def _secret() -> Optional[str]:
 
 
 async def _load(pool, tour_id: str) -> tuple[Any, dict, dict, str]:
-    """(row, facts, wording shown, state) of a hand-made tour the workspace still holds; PreviewError otherwise."""
+    """(row, facts, wording shown, state) of a hand-made tour the workspace still holds; PreviewError otherwise. With an
+    open facts draft (a live tour, AA-1181 d) the row and facts are the draft's overlay, as the editor shows them."""
+    from services.content_workspace import facts_draft as FD
     from services.content_workspace import store
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(store._TOUR_SQL, tour_id)
         wording = await conn.fetchrow(_WORDING_SQL, tour_id) if row is not None else None
+        draft = await FD.open_draft(conn, tour_id) if row is not None else None
+    if draft is not None:
+        row = FD.overlay(row, draft)
     if row is None:
         raise PreviewError(404, "preview_not_found", "Tour not found")
     if row["entry_origin"] != "manual":

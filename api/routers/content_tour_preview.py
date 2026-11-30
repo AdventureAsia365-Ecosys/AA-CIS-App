@@ -9,8 +9,9 @@ Under ``/content/`` because the API Gateway already forwards that prefix (``/con
 of it): no gateway change. Every refusal is ``{"detail": {"code", "message"}}`` with ``X-Error-Code``: 404
 ``preview_not_found`` (malformed, foreign signature, tour gone / not hand-made / retired), 410 ``preview_expired`` /
 ``preview_stale``, 503 ``preview_unavailable`` (the shared secret cannot be read). The signature is checked before any
-database read, so a guessed token costs no query. Every answer is ``no-store``, ``noindex`` and sends no referrer; the
-token is never logged.
+database read, so a guessed token costs no query. Every answer is ``no-store``, ``noindex`` and sends no referrer. The
+app's log lines hold at most a 12-character prefix of the token (``shared.log_config.redact_preview_token``); the
+gateway / load-balancer access logs outside the app keep the full path for the link's lifetime.
 """
 from __future__ import annotations
 

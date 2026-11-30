@@ -22,8 +22,7 @@
 -- Applied on Dev by Infra Migration Apply when the job tables are idle (ADR 0017a). No readiness raise: the reader
 -- serves the compiled default while the row is missing, so the code of the same PR may deploy first.
 --
--- Number. 508 = provisional (CIS main max 506 on 30/11/2026; 507 may be held by another open PR of this session). If
--- the owner main max + 1 differs at merge, renumber: git grep '508_' and "'508'" (this file,
+-- Number. 508 = CIS main max (507) + 1 on 30/11/2026. If the owner main max + 1 differs at merge, renumber: git grep '508_' and "'508'" (this file,
 -- shared/settings/compiled_defaults.json's _generated line, docs/implementation-notes/AA-1181.md,
 -- services/content_workspace/policy.py).
 --

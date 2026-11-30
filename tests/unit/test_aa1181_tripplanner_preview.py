@@ -6,18 +6,25 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import io
 import json
+import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
+import structlog
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
 
 from api.core.staff_authz import POLICY, denial_reason, principal_from_role
 from api.routers import admin_content_workspace as R
+from api.middleware.request_id import RequestIdMiddleware
 from api.routers import content_tour_preview as PUB
+from shared import log_config
 from services.content_workspace import policy
 from services.content_workspace import preview as PV
 
@@ -76,11 +83,13 @@ DESCRIBE = [{"id": PHOTO_A, "available": True, "place_label": "Old town", "count
 class _Pool:
     """Answers each SQL by a marker found in it; records audit INSERTs."""
 
-    def __init__(self, *, row=None, wording=None, places=PLACES, describe=DESCRIBE):
-        self.row, self.wording, self.places, self.describe = row, wording, places, describe
+    def __init__(self, *, row=None, wording=None, places=PLACES, describe=DESCRIBE, draft=None):
+        self.row, self.wording, self.places, self.describe, self.draft = row, wording, places, describe, draft
         self.executed = []
 
     def _answer(self, sql):
+        if "FROM silver_aa_internal.raw_tour_fact_draft" in sql:
+            return self.draft
         if "FROM silver_aa_internal.raw_tours rt" in sql:
             return self.row
         if "silver_aa_internal.generated_content gc" in sql:
@@ -221,6 +230,45 @@ def test_the_version_ignores_the_save_time_and_follows_every_shown_change():
     assert v != PV.draft_version(_row(country="Laos", country_iso2="LA"), facts, WORDING)
 
 
+@pytest.mark.parametrize("col,value", [("duration", "3 days 2 nights"), ("group_size", "2-4 travellers"),
+                                       ("inclusions", "Guide\nLunch"), ("exclusions", "Tips"),
+                                       ("best_time_to_go", "All year")])
+def test_the_version_covers_every_served_column_the_page_renders(col, value):
+    assert PV.draft_version(_row(), _facts(), WORDING) != PV.draft_version(_row(**{col: value}), _facts(), WORDING)
+
+
+def test_a_change_of_a_rendered_column_after_the_issue_makes_the_link_stale():
+    pool = _Pool(row=_row(), wording=WORDING)
+    token = _token(pool)
+    pool.row = _row(group_size="2-4 travellers")
+    with pytest.raises(PV.PreviewError) as e:
+        _redeem(pool, token)
+    assert e.value.code == "preview_stale"
+
+
+def test_the_lifetime_bound_is_the_setting_max():
+    seed = json.loads((Path(__file__).resolve().parents[2] / "shared/settings/compiled_defaults.json").read_text())
+    entry = next(d for d in seed["definitions"] if d["key"] == policy.PREVIEW_TTL_KEY)
+    assert PV.MAX_LIFETIME_S == int(entry["max_value"]) * 60
+
+
+@pytest.mark.parametrize("issued,expires", [
+    (NOW, NOW + 240 * 60 + 1),          # longer than the setting allows, even with a valid signature
+    (NOW + 61, NOW + 600),              # issued in the future (beyond the clock skew)
+])
+def test_a_signed_token_with_an_impossible_lifetime_is_not_found(issued, expires):
+    token = PV.encode(SECRET, tour_id=TOUR, version="0123456789abcdef", issued_at=issued, expires_at=expires)
+    with pytest.raises(PV.PreviewError) as e:
+        PV.verify(SECRET, token, now=NOW)
+    assert e.value.code == "preview_not_found"
+
+
+def test_the_longest_allowed_lifetime_and_a_small_skew_pass():
+    for issued, expires in ((NOW, NOW + 240 * 60), (NOW + 60, NOW + 600)):
+        token = PV.encode(SECRET, tour_id=TOUR, version="0123456789abcdef", issued_at=issued, expires_at=expires)
+        assert PV.verify(SECRET, token, now=NOW).expires_at == expires
+
+
 # ── issue ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_issue_signs_a_link_for_the_setting_lifetime_and_audits_it_without_the_token(monkeypatch):
@@ -283,6 +331,27 @@ def test_redeem_answers_the_tour_page_fields_from_the_draft():
     assert doc["photos"][0]["url"].endswith(f"/content/photos/{PHOTO_A}?size=large")
     assert doc["photos"][1]["place_label"] == "Quiet Bay"
     assert doc["cover_url"] == doc["photos"][0]["url"] and doc["photo_count"] == 2
+
+
+def _fact_draft(**facts):
+    form = _facts(**facts)
+    return {"id": 7, "tour_id": TOUR, "staging_id": None, "fields": ["src_summary", "group_size"],
+            "before": json.dumps({}), "author": "writer@example.test", "reason": "r", "created_at": None,
+            "after": json.dumps({"manual_facts": form, "src_summary": form["summary"],
+                                 "group_size": "2-4 travellers"})}
+
+
+def test_a_live_tour_with_an_open_facts_draft_previews_the_draft():
+    pool = _Pool(row=_row(master_status="active", published_at=datetime(2026, 11, 1, tzinfo=timezone.utc)),
+                 wording=None, draft=_fact_draft(summary="Draft summary"))
+    doc = _redeem(pool, _token(pool))
+    assert doc["summary"] == "Draft summary" and doc["group_size"] == "2-4 travellers"
+    assert doc["preview"]["state"] == "live"
+    token = _token(pool)
+    pool.draft = _fact_draft(summary="Saved again")          # a later save of the draft makes the link stale
+    with pytest.raises(PV.PreviewError) as e:
+        _redeem(pool, token)
+    assert e.value.code == "preview_stale"
 
 
 def test_without_a_wording_draft_the_days_come_from_the_facts():
@@ -422,3 +491,54 @@ def test_the_public_route_reads_nothing_for_a_bad_token(monkeypatch):
                                               issued_at=NOW, expires_at=NOW + 60)):
         res = asyncio.run(PUB.tour_preview(_req(pool), token))
         assert res.status_code == 404 and res.headers["x-error-code"] == "preview_not_found"
+
+
+# ── logs never hold the token ──────────────────────────────────────────────────────────────────────────────────────
+
+def test_no_log_line_holds_the_token(monkeypatch):
+    """The request_completed line, any structlog line and uvicorn's access log keep at most a 12-character prefix."""
+    root = logging.getLogger()
+    saved_handlers, saved_level = list(root.handlers), root.level
+    saved_structlog = structlog.get_config()
+    access = logging.getLogger("uvicorn.access")
+    saved_access = (list(access.handlers), access.propagate, access.disabled, list(access.filters))
+    buf = io.StringIO()
+    log_config.configure_logging("cis-api", stream=buf)
+    try:
+        app = FastAPI()
+        app.include_router(PUB.public_router)
+        app.state.pool = _Pool()
+
+        async def redeem(pool, token):
+            structlog.get_logger("probe").warning("probe", path=f"/content/tour-previews/{token}", raw=token)
+            raise PV.PreviewError(410, "preview_expired", "expired")
+        app.add_middleware(RequestIdMiddleware)
+        monkeypatch.setattr(PV, "redeem", redeem)
+        with TestClient(app) as client:
+            assert client.get(f"/content/tour-previews/{VECTOR}").status_code == 410
+        # uvicorn's access log (disabled by configure_logging) is filtered too, in case it is switched back on
+        record = logging.LogRecord("uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+                                   ("1.2.3.4:5", "GET", f"/content/tour-previews/{VECTOR}", "1.1", 200), None)
+        assert all(f.filter(record) for f in access.filters)
+        assert VECTOR not in record.getMessage() and VECTOR[:12] in record.getMessage()
+        lines = [json.loads(x) for x in buf.getvalue().splitlines() if x.strip()]
+    finally:
+        for h in list(root.handlers):
+            if h.get_name() == log_config.HANDLER_NAME:
+                root.removeHandler(h)
+        for h in saved_handlers:
+            if h not in root.handlers:
+                root.addHandler(h)
+        root.setLevel(saved_level)
+        access.handlers[:] = saved_access[0]
+        access.propagate, access.disabled = saved_access[1], saved_access[2]
+        access.filters[:] = saved_access[3]
+        structlog.configure(**saved_structlog)
+        structlog.contextvars.clear_contextvars()
+    completed = [x for x in lines if x.get("event") == "request_completed"]
+    assert completed and completed[0]["path"] == f"/content/tour-previews/{VECTOR[:12]}~redacted"
+    assert completed[0]["route"] == "/content/tour-previews/{token}"
+    assert any(x.get("event") == "probe" for x in lines)
+    assert not any(VECTOR in json.dumps(x) for x in lines)
+    head, sig = VECTOR.rsplit(".", 1)
+    assert not any(sig in json.dumps(x) or head in json.dumps(x) for x in lines)
