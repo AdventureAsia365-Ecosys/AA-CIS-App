@@ -56,7 +56,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { adminVerifyCache, verifiedStaffOf } from "./lib/auth-server";
-import { canSeePage, isStaffSubject, landingPage, pageRule, type StaffSession } from "./lib/rbac";
+import {
+  ADMIN_ROOT, adminRootTarget, canSeePage, isStaffSubject, landingPage, pageRule, type StaffSession,
+} from "./lib/rbac";
 import { NONCE_HEADER, contentSecurityPolicy, newNonce, sentryOrigin } from "./lib/securityHeaders";
 import { STAFF_VIEW_AS_COOKIE, effectiveSession, ownStaffView } from "./lib/staffViewAs";
 import {
@@ -120,12 +122,11 @@ async function staffGate(request: NextRequest, pass: () => NextResponse): Promis
   // branch here. No token verification needed — the redirect only picks a
   // destination; the destination's own PAGE_RULES entry still enforces
   // auth on the follow-up request.
-  if (pathname === "/admin/dashboard" || pathname.startsWith("/admin/dashboard/")) {
-    // Destination only; the landing page's own rule enforces auth on the follow-up request.
-    const dashRole = request.cookies.get("cis_role")?.value;
-    const dashCaps = (request.cookies.get(CAPS_COOKIE)?.value ?? "").split(",").filter(Boolean);   // AA-1155
-    return NextResponse.redirect(new URL(landingPage({ role: dashRole, capabilities: dashCaps }), request.url));
-  }
+  if (isRetiredDashboard(pathname)) return retiredDashboard(request);
+
+  // S299 (OC-082): the bare /admin has no page. A signed-in staff member goes to the landing page of the verified
+  // session's role (My work for most roles, AA-1190); a visitor without a session goes to sign-in.
+  if (pathname === ADMIN_ROOT) return adminRoot(request);
 
   const route = pageRule(pathname);
   if (!route) {
@@ -144,6 +145,31 @@ async function staffGate(request: NextRequest, pass: () => NextResponse): Promis
   return response;
 }
 
+function isRetiredDashboard(pathname: string): boolean {
+  return pathname === "/admin/dashboard" || pathname.startsWith("/admin/dashboard/");
+}
+
+/** AA-722: the retired /admin/dashboard → the landing page of the role cookie. Destination only; the landing page's
+ *  own rule enforces auth on the follow-up request. */
+function retiredDashboard(request: NextRequest): NextResponse {
+  const dashRole = request.cookies.get("cis_role")?.value;
+  const dashCaps = (request.cookies.get(CAPS_COOKIE)?.value ?? "").split(",").filter(Boolean);   // AA-1155
+  return NextResponse.redirect(new URL(landingPage({ role: dashRole, capabilities: dashCaps }), request.url));
+}
+
+/** The bare /admin (S299, OC-082): the verified session's landing page, else sign-in (lib/rbac.ts adminRootTarget). */
+async function adminRoot(request: NextRequest): Promise<NextResponse> {
+  const staffToken = request.cookies.get(STAFF_TOKEN_COOKIE)?.value;
+  if (!staffToken) {
+    const response = NextResponse.redirect(new URL(adminRootTarget(null), request.url));
+    response.cookies.delete("cis_role");
+    return response;
+  }
+  const subject = await sessionSubject(request, staffToken);
+  if (subject instanceof NextResponse) return subject;   // refresh, or an invalid / expired token → sign-in
+  return NextResponse.redirect(new URL(adminRootTarget(subject), request.url));
+}
+
 /** A request that carries a staff token: refresh, verify, then the page's capability check (AA-656 / AA-816;
  *  AA-1155: lib/rbac.ts canSeePage by the verified capability list). */
 async function sessionGate(
@@ -151,6 +177,22 @@ async function sessionGate(
   staffToken: string,
   pass: () => NextResponse,
 ): Promise<NextResponse> {
+  const subject = await sessionSubject(request, staffToken);
+  if (subject instanceof NextResponse) return subject;
+  if (!canSeePage(subject, request.nextUrl.pathname)) {
+    // Real staff session, page not allowed for its capabilities → its own landing page, not /login.
+    // Every role's landing page is allowed for that role (lib/rbacCaps.test.mjs 4), so this cannot loop.
+    return NextResponse.redirect(new URL(landingPage(subject), request.url));
+  }
+  return pass();
+}
+
+/** The session a staff token proves (the view-as role inside the owner's own view session), or the redirect to send
+ *  instead: the single-flight refresh of a Cognito token about to expire, or sign-in for an invalid token. */
+async function sessionSubject(
+  request: NextRequest,
+  staffToken: string,
+): Promise<NextResponse | { role: string; capabilities: string[] }> {
   if (isCognitoToken(staffToken) && tokenExpiresSoon(staffToken)) {
     // AA-816: refresh first (no verify round trip for a token that is about to die). The route
     // validates `next` as a same-site path before redirecting back to it.
@@ -166,14 +208,8 @@ async function sessionGate(
   // AA-1157: inside the owner's own "view as a lower role" session, the pages are the view role's (never wider than
   // the verified session: lib/staffViewAs.ts effectiveSession). The API decides every call anyway.
   const view = ownStaffView(request.cookies.get(STAFF_VIEW_AS_COOKIE)?.value, verified.adminId);
-  const subject = effectiveSession({ role: String(verified.role ?? ""), capabilities: verified.capabilities ?? [],
+  return effectiveSession({ role: String(verified.role ?? ""), capabilities: verified.capabilities ?? [],
     cognito: isCognitoToken(staffToken) }, view);
-  if (!canSeePage(subject, request.nextUrl.pathname)) {
-    // Real staff session, page not allowed for its capabilities → its own landing page, not /login.
-    // Every role's landing page is allowed for that role (lib/rbacCaps.test.mjs 4), so this cannot loop.
-    return NextResponse.redirect(new URL(landingPage(subject), request.url));
-  }
-  return pass();
 }
 
 // ── AA-232 helper — verify cis_admin_token ──────────────────────────────────

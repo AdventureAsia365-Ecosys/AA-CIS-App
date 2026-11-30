@@ -103,6 +103,24 @@ for (const r of ROUTES) {
   });
 }
 
+// --- the bare admin root (S299): no page of its own; proxy.ts sends a session to its landing page ----------------------
+
+test("bare /admin takes a signed-in administrator to the landing page, not sign-in", async ({ page }) => {
+  await page.goto("/admin", { waitUntil: "commit" });
+  await expect(page).toHaveURL(/\/admin\/my-work(\?|$)/);
+});
+
+test("bare /admin takes a visitor without a session to sign-in", async ({ browser, baseURL }) => {
+  const context = await browser.newContext();          // no session cookies (beforeEach sets them on `context` only)
+  try {
+    const page = await context.newPage();
+    await page.goto(`${baseURL ?? "http://localhost:3001"}/admin`, { waitUntil: "commit" });
+    await expect(page).toHaveURL(/\/login(\?|$)/);
+  } finally {
+    await context.close();
+  }
+});
+
 // --- planted faults: each must be caught (a detector that misses its fault turns the run red) -----------------------
 
 const PLANTS: { name: string; script: string; expect: RegExp }[] = [
