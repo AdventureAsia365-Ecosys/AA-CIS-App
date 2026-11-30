@@ -56,10 +56,24 @@ TOPUP_TOTAL_SQL = """
 """
 # Jev spend since the earliest top-up date. $1 is that date (NULL → no top-ups → 0 spend). Shared with the
 # Settings card (api/routers/admin_decisions.py GET /admin/decisions/jev-credit) so both show one number.
+# AA-838 (S299, C4.3 W49 finding 3): the same rolled / raw split as api.services.platform_cost.AI_SPEND_SQL. A UTC day
+# the retention job rolled up (shared.llm_call_daily, written before its raw rows may go) is read from the rollup; every
+# other day from the raw ledger, through the partial index llm_call_log_typesafe_created_idx (CIS 504: Jev rows only,
+# INCLUDE cost_usd, an index-only range scan; the old filter read the whole created_at window of the ledger, ~300 ms).
+# Same number as the old single read while the raw rows of a rolled day are still there (the rollup is their sum), and
+# still right once retention_llm_call_log deletes them. Days are UTC (the rollup's days; the RDS session time zone).
 JEV_SPEND_SQL = """
     SELECT coalesce(sum(cost_usd), 0)::float AS spent
-    FROM shared.llm_call_log
-    WHERE provider = 'typesafe' AND $1::date IS NOT NULL AND created_at >= $1::date
+      FROM (SELECT d.cost_usd
+              FROM shared.llm_call_daily d
+             WHERE d.provider = 'typesafe' AND $1::date IS NOT NULL AND d.day >= $1::date
+            UNION ALL
+            SELECT l.cost_usd
+              FROM shared.llm_call_log l
+             WHERE l.provider = 'typesafe' AND $1::date IS NOT NULL
+               AND l.created_at >= ($1::date::timestamp AT TIME ZONE 'UTC')
+               AND NOT EXISTS (SELECT 1 FROM shared.llm_call_daily r
+                                WHERE r.day = (l.created_at AT TIME ZONE 'UTC')::date)) spend
 """
 # A real (non-test) low bell in the last 24 h, read or not, blocks a new one. Not `is_read = FALSE` like the
 # AA-720/AA-627 bells: is_read is one flag for every staff user, so after anyone opened the bell (or "mark all

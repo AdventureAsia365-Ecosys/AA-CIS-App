@@ -11,15 +11,16 @@ again (the job compares windows with the last live run).
 
 S279 thresholds L1: the windows of llm_call_log, tenant_api_usage and shared.job are settings (Platform › Settings,
 cis.retention.*; WINDOW_SETTINGS), and so is the AI reply cassette's (AA-1186,
-cis.retention.llm_cassette_days). SPECS holds their compiled defaults (the migration seed); `current()` /
-`current_specs()` apply the values in force, and the job and the status page read those.
+cis.retention.llm_cassette_days), and so is the status samples' (S299, cis.retention.ops_sample_days). SPECS holds
+their compiled defaults (the migration seed); `current()` / `current_specs()` apply the values in force, and the job and
+the status page read those. A window in WINDOW_FLOORS never goes below the settings it names (the readers' own windows).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import Optional
 
-from shared import settings
+from shared import ops_status_thresholds, settings
 from shared.llm_client.decide import CACHE_MAX_AGE_DAYS
 
 # The archive bucket is the bronze bucket: shared.aws_client.bronze.bronze_bucket() (AA-902).
@@ -43,9 +44,10 @@ class TableSpec:
     table: str                   # schema-qualified table
     archive_name: str            # S3 prefix segment: archive/<archive_name>/yyyy/mm/
     ts_col: str                  # retention column (indexed, with id, for the keyset)
-    id_type: str                 # SQL type of `id` ('uuid' | 'bigint')
+    id_type: str                 # SQL type of the id column ('uuid' | 'bigint')
     parts: tuple[Part, ...]
     rollup: Optional[str] = None
+    id_col: str = "id"           # the unique row id the keyset and the deletes use (S299: ops_sample's is sample_id)
 
     def windows(self) -> dict[str, int]:
         return {p.name: p.window_days for p in self.parts}
@@ -68,6 +70,15 @@ WINDOW_SETTINGS: dict[tuple[str, str], str] = {
     ("retention_job", "succeeded"): "cis.retention.job_succeeded_days",
     ("retention_job", "failed"): "cis.retention.job_failed_days",
     ("retention_llm_cassette", "raw"): "cis.retention.llm_cassette_days",
+    ("retention_ops_sample", "raw"): "cis.retention.ops_sample_days",
+}
+
+# (kind, part) -> settings (days) the part's window never goes below: the windows its readers read. S299: the status
+# page counts the partner CRM's error budget from its app_health samples over cis.ops.status_slo_window_days
+# (api/services/ops_status/slo.py) and lets a custom range start cis.ops.status_history_days back
+# (api/services/ops_status/ranges.py), so retention_ops_sample keeps the largest of the three.
+WINDOW_FLOORS: dict[tuple[str, str], tuple[str, ...]] = {
+    ("retention_ops_sample", "raw"): (ops_status_thresholds.SLO_WINDOW_DAYS, ops_status_thresholds.HISTORY_DAYS),
 }
 
 
@@ -124,13 +135,29 @@ SPECS: dict[str, TableSpec] = {s.kind: s for s in (
         ts_col="created_at", id_type="uuid",
         parts=(Part("raw", _seed("retention_llm_cassette", "raw"), archive=False),),
     ),
+    TableSpec(
+        # S299 (C4.3 W49 finding 7): the 5-minute status samples of the Ecosystem status page (CIS 475, job kind
+        # ops_status_sample), up to ~4,000 rows a day, kept for ever until now. No archive, no rollup (ops history, no
+        # tenant column, nothing bills from it), no pilot guard (no tenant rows). Window: the setting, floored by the
+        # status page's own windows (WINDOW_FLOORS). Keyset on (sampled_at, sample_id); index ops_sample_sampled_at_idx.
+        kind="retention_ops_sample", table="acp_shared.ops_sample", archive_name="ops_sample",
+        ts_col="sampled_at", id_type="bigint", id_col="sample_id",
+        parts=(Part("raw", _seed("retention_ops_sample", "raw"), archive=False),),
+    ),
 )}
+
+
+def window_days(kind: str, part: Part) -> int:
+    """The window in force of one part: its setting (or compiled window), never below the settings of WINDOW_FLOORS."""
+    key = WINDOW_SETTINGS.get((kind, part.name))
+    days = int(settings.get(key)) if key else part.window_days
+    floors = [int(settings.get(f)) for f in WINDOW_FLOORS.get((kind, part.name), ())]
+    return max([days, *floors])
 
 
 def current(spec: TableSpec) -> TableSpec:
     """``spec`` with the windows in force (the settings of WINDOW_SETTINGS; other parts unchanged)."""
-    parts = tuple(replace(p, window_days=int(settings.get(WINDOW_SETTINGS[(spec.kind, p.name)])))
-                  if (spec.kind, p.name) in WINDOW_SETTINGS else p for p in spec.parts)
+    parts = tuple(replace(p, window_days=window_days(spec.kind, p)) for p in spec.parts)
     return replace(spec, parts=parts)
 
 

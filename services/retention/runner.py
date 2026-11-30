@@ -75,16 +75,16 @@ class UnsupportedForeignKey(Exception):
     """A foreign key points at the table in a shape the NOT EXISTS guard cannot express."""
 
 
-async def fk_refs(conn, table: str) -> list[tuple[str, str]]:
+async def fk_refs(conn, table: str, id_col: str = "id") -> list[tuple[str, str]]:
     """Foreign keys pointing at `table` (rows they reference are never deleted). The guard is
-    `NOT EXISTS (... ref_col = t.id)`, so only single-column FKs onto `id` are supported; any other
-    shape stops the run instead of letting a DELETE cascade or fail half-way."""
+    `NOT EXISTS (... ref_col = t.<id_col>)`, so only single-column FKs onto the spec's id column are
+    supported; any other shape stops the run instead of letting a DELETE cascade or fail half-way."""
     out = []
     for r in await conn.fetch(_FK_REFS_SQL, table):
-        if r["ncols"] != 1 or r["target_col"] != "id":
+        if r["ncols"] != 1 or r["target_col"] != id_col:
             raise UnsupportedForeignKey(
                 f"{r['conname']} on {r['ref_table']} references {table} by {r['ncols']} column(s) "
-                f"onto {r['target_col']!r}; the retention guard only handles single-column FKs onto id")
+                f"onto {r['target_col']!r}; the retention guard only handles single-column FKs onto {id_col}")
         out.append((r["ref_table"], r["ref_col"]))
     return out
 
@@ -99,7 +99,8 @@ def predicate(spec: TableSpec, part: Part, refs: list[tuple[str, str]]) -> str:
     if part.where:
         clauses.append(f"({part.where})")
     for i, (ref_table, ref_col) in enumerate(refs):
-        clauses.append(f"NOT EXISTS (SELECT 1 FROM {ref_table} r{i} WHERE r{i}.{_quote_ident(ref_col)} = t.id)")
+        clauses.append(f"NOT EXISTS (SELECT 1 FROM {ref_table} r{i} "
+                       f"WHERE r{i}.{_quote_ident(ref_col)} = t.{spec.id_col})")
     return " AND ".join(clauses)
 
 
@@ -111,14 +112,15 @@ def count_sql(spec: TableSpec, part: Part, refs) -> str:
 def batch_sql(spec: TableSpec, part: Part, refs, *, after: bool) -> str:
     """$1 cutoff, $2 limit, [$3 last ts, $4 last id]. Locks the rows it returns."""
     doc = ", to_jsonb(t)::text AS doc" if part.archive else ""
-    keyset = f" AND (t.{spec.ts_col}, t.id) > ($3, $4::{spec.id_type})" if after else ""
-    return (f"SELECT t.{spec.ts_col} AS ts, t.id AS id{doc} FROM {spec.table} t "
+    idc = spec.id_col
+    keyset = f" AND (t.{spec.ts_col}, t.{idc}) > ($3, $4::{spec.id_type})" if after else ""
+    return (f"SELECT t.{spec.ts_col} AS ts, t.{idc} AS id{doc} FROM {spec.table} t "
             f"WHERE {predicate(spec, part, refs)}{keyset} "
-            f"ORDER BY t.{spec.ts_col}, t.id LIMIT $2 FOR UPDATE OF t")
+            f"ORDER BY t.{spec.ts_col}, t.{idc} LIMIT $2 FOR UPDATE OF t")
 
 
 def delete_sql(spec: TableSpec) -> str:
-    return f"DELETE FROM {spec.table} WHERE id = ANY($1::{spec.id_type}[])"
+    return f"DELETE FROM {spec.table} WHERE {spec.id_col} = ANY($1::{spec.id_type}[])"
 
 
 def delete_batch_sql(spec: TableSpec, part: Part, refs, *, after: bool) -> str:
@@ -127,10 +129,11 @@ def delete_batch_sql(spec: TableSpec, part: Part, refs, *, after: bool) -> str:
     removed (a row another session removed first is simply not returned)."""
     if part.archive:
         raise ValueError(f"{spec.kind}/{part.name} archives before delete: it needs the locking batch_sql")
-    keyset = f" AND (t.{spec.ts_col}, t.id) > ($3, $4::{spec.id_type})" if after else ""
-    return (f"DELETE FROM {spec.table} d WHERE d.id IN (SELECT t.id FROM {spec.table} t "
-            f"WHERE {predicate(spec, part, refs)}{keyset} ORDER BY t.{spec.ts_col}, t.id LIMIT $2) "
-            f"RETURNING d.{spec.ts_col} AS ts, d.id AS id")
+    idc = spec.id_col
+    keyset = f" AND (t.{spec.ts_col}, t.{idc}) > ($3, $4::{spec.id_type})" if after else ""
+    return (f"DELETE FROM {spec.table} d WHERE d.{idc} IN (SELECT t.{idc} FROM {spec.table} t "
+            f"WHERE {predicate(spec, part, refs)}{keyset} ORDER BY t.{spec.ts_col}, t.{idc} LIMIT $2) "
+            f"RETURNING d.{spec.ts_col} AS ts, d.{idc} AS id")
 
 
 def _iso(v) -> Optional[str]:

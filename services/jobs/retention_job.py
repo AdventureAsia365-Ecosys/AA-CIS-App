@@ -6,6 +6,8 @@
   retention_decision_log            180 d (= Jev cache max age), rows with a human outcome kept, archive
   retention_cost_explorer_snapshot  rows superseded by a newer fetch of the same (account, service, day)
   retention_llm_cassette             30 d raw model replies of the AI gateway (AA-1186), no archive, no rollup
+  retention_ops_sample               30 d status samples of the Ecosystem status page (S299, AA-838), never below the
+                                     page's error budget window / longest range, no archive, no rollup
 
 Payload: {"trigger": "schedule" | "manual" | "manual_override", "dry_run": bool, "max_rows": int,
           "batch_size": int, "pause_ms": int, "older_than": "YYYY-MM-DD" (manual_override only)}
@@ -200,7 +202,7 @@ async def run_spec(ctx: JobContext, spec: TableSpec, *, archiver=None) -> dict:
     async with ctx.pool.acquire() as conn:
         today = await conn.fetchval("SELECT (now() AT TIME ZONE 'UTC')::date")
         forced = override_cutoff(spec.kind, payload, today)
-        refs = await runner.fk_refs(conn, spec.table)
+        refs = await runner.fk_refs(conn, spec.table, spec.id_col)
         cuts, policy_cuts, parts = {}, {}, []
         for part in spec.parts:
             policy_cuts[part.name] = await runner.cutoff(conn, part.window_days)

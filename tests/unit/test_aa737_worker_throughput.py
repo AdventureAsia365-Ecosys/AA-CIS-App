@@ -62,6 +62,7 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
                           "retention_llm_call_log", "retention_tenant_api_usage", "retention_job",
                           "retention_decision_log", "retention_cost_explorer_snapshot",
                           "retention_llm_cassette",   # AA-1186
+                          "retention_ops_sample",     # S299 AA-838
                           # AA-816 C7 staff directory reconcile (report only, daily)
                           "staff_directory_reconcile",
                           # AA-839 data erasure (DRY RUN by default, manual only)

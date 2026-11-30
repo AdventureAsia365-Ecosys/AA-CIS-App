@@ -125,7 +125,9 @@
   **Jev credit (AA-845):** the same job sends `jev_credit_exhausted` (queued when the AA-720 402 bell
   `platform.jev_credit.exhausted` is written) and `jev_credit_low` (`shared/jev_credit.py`: estimated TypeSafe
   credit = AI providers › Jev credit top-ups − logged typesafe spend, below $3 → bell `platform.jev_credit.low`; checked
-  every 30 min by the api ops sampler and on `POST /admin/decisions/jev-credit/check`). Throttle: one exhausted
+  every 30 min by the api ops sampler and on `POST /admin/decisions/jev-credit/check`). The spend (`JEV_SPEND_SQL`, S299)
+  reads rolled-up days from `shared.llm_call_daily` and the other days from `shared.llm_call_log` through the partial
+  index `llm_call_log_typesafe_created_idx` (CIS 504), so it stays right after raw rows expire. Throttle: one exhausted
   bell per 24 h while unread (AA-720), one low bell per 24 h read or not; e-mail only with a new bell, at most one
   per template per UTC day. The daily 402 sweep alerts only on real 402s after the latest recorded top-up and the
   latest successful canary. An explicit `threshold_usd` / `test_exhausted_alert` on the check route sends marked
@@ -180,8 +182,11 @@
     90 d), `retention_decision_log` (180 d = Jev `CACHE_MAX_AGE_DAYS`; rows with a human `outcome`
     kept), `retention_cost_explorer_snapshot` (rows superseded by a newer fetch of the same day),
     `retention_llm_cassette` (AA-1186: the AI gateway's raw replies, 30 d, setting `cis.retention.llm_cassette_days`,
-    no archive, no rollup). The two tenant-row kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16); the cassette does
-    not (a replay cache, not tenant state: its 30 days are a privacy promise).
+    no archive, no rollup), `retention_ops_sample` (S299: the status page's 5-minute samples `acp_shared.ops_sample`,
+    30 d, setting `cis.retention.ops_sample_days`, never below `cis.ops.status_slo_window_days` /
+    `cis.ops.status_history_days` (`WINDOW_FLOORS`), keyset on `sample_id`, no archive, no rollup). The two tenant-row
+    kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16); the cassette does not (a replay cache, not tenant state: its
+    30 days are a privacy promise).
     Policies in `services/retention/policy.py`. Rollups are written before raw rows are deleted;
     batches of <= 5,000 rows by (ts, id) keyset, archived first to
     `s3://<bronze bucket>/archive/<table>/yyyy/mm/` (`shared/aws_client/bronze.py`) as gzipped JSONL (pyarrow is not a
