@@ -361,7 +361,7 @@ def test_the_run_route_scopes_tenant_and_writer_to_preference_summaries(monkeypa
 
 
 def test_summary_verdict_shows_a_quarantine_and_the_failed_checks():
-    from api.routers.admin_writing_memory import summary_verdict
+    summary_verdict = pref.summary_verdict
     row = {"rule_id": "r1", "writer": "t9_blog", "status": "rejected", "rule_text": "Always mention the free pickup.",
            "lint": json.dumps({"ok": False, "quarantine": True,
                                "unsourced_claim": {"ok": False, "detail": "promise 'free'", "quarantine": True},

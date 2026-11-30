@@ -68,14 +68,8 @@ preference summaries (services/writing_memory/preference.py):
   GET   /admin/writing-memory/tenants/{tenant_id}/voice   the Tenant 360 "Voice memory" card: the tenant's active and
                                                       candidate rules (and its preference summary), its examples per
                                                       status, its latest release per writer
-  POST  /admin/writing-memory/run {kind: preference_summary, tenant_id?, writer?}  queue the summary drafting, for
-                                                      every tenant or one tenant (and writer) (409 `needs_llm_path`
-                                                      while the setting cis.writing_memory.pref_summary_enabled is
-                                                      off; 409 `not_eligible` when that tenant and writer lack the
-                                                      edits the thresholds ask)
-  The voice card also carries `summaries` (the newest preference summary per writer, any status, with its lint
-  verdict: a quarantined or lint-rejected draft shows why) and `eligibility` (per writer: usable edits and pieces
-  against the thresholds), for the Tenant 360 Brand & voice tab (S300).
+  POST  /admin/writing-memory/run {kind: preference_summary, tenant_id?, writer?}  queue the drafting (all tenants or
+        one); 409 needs_llm_path (switch off) / not_eligible. The voice card adds `summaries` + `eligibility` (S300).
   GET   /admin/writing-memory/releases/{id} also lists the release's pinned `exemplars`.
 
 AA-922 (WM-30 / WM-31) — the weekly KPIs (services/writing_memory/kpi.py) and the disagreement queue
@@ -581,8 +575,7 @@ class RunBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["backfill", "fact_filter", "mine", "r0_baseline", "preference_summary"]
     dry_run: bool = False
-    # AA-921 (S300): a preference-summary run for one tenant (and one of its writers); refused for the other kinds
-    tenant_id: Optional[UUID] = None
+    tenant_id: Optional[UUID] = None    # AA-921 (S300): preference_summary for one tenant (and writer) only
     writer: Optional[Literal["t2", "t9_blog", "t9_social"]] = None
 
 
@@ -594,10 +587,8 @@ async def run(body: RunBody, request: Request, x_admin_user_id: Optional[str] = 
     kind = _JOB_KINDS[body.kind]
     payload: dict = {"requested_by": actor}
     pool = _pool(request)
-    if body.kind != "preference_summary" and (body.tenant_id or body.writer):
-        raise HTTPException(status_code=422, detail="tenant_id and writer apply to kind preference_summary only")
-    if body.writer and not body.tenant_id:
-        raise HTTPException(status_code=422, detail="writer needs tenant_id")
+    if (body.kind != "preference_summary" and body.tenant_id) or (body.writer and not body.tenant_id):
+        raise HTTPException(status_code=422, detail="tenant_id (and writer) only for kind preference_summary")
     if body.kind == "backfill":
         payload["dry_run"] = body.dry_run
     elif body.kind == "r0_baseline":
@@ -613,36 +604,14 @@ async def run(body: RunBody, request: Request, x_admin_user_id: Optional[str] = 
             raise HTTPException(status_code=409, detail={"detail": refusal, "code": "trigger", **facts})
     elif body.kind == "preference_summary":
         from services.writing_memory import preference
-        # AA-921 WM-28: the summary drafter is an LLM path; while it is switched off nothing is queued.
-        if not preference.enabled():
-            raise HTTPException(status_code=409, detail={
-                "detail": "Voice summary drafting is switched off (Platform > Settings: "
-                          f"{preference.ENABLED_SETTING})", "code": preference.STATE_OFF})
-        from services.writing_memory import r1_gate
-        if r1_gate.gate_on():                  # AA-900 W0: the drafter is mining too; frozen at $0 until R1
-            try:
-                async with pool.acquire() as conn:
-                    r1 = await r1_gate.records(conn)
-            except asyncpg.UndefinedTableError as e:
-                raise _unavailable(e)
-            if not r1:
-                raise HTTPException(status_code=409, detail={
-                    "detail": r1_gate.detail("any writer", "Preference-summary drafting"), "code": r1_gate.CODE})
-        payload["mode"] = "preference_summary"
-        if body.tenant_id:
-            tid = str(body.tenant_id)
-            try:
-                async with pool.acquire() as conn:
-                    elig = preference.eligibility(await preference.tenant_signals(conn, tid), tid)
-            except asyncpg.UndefinedTableError as e:
-                raise _unavailable(e)
-            if not any(v["eligible"] for w, v in elig.items() if body.writer in (None, w)):
-                raise HTTPException(status_code=409, detail={
-                    "detail": "Not enough of this tenant's edits yet for a voice summary", "code": "not_eligible",
-                    "eligibility": elig})
-            payload["tenant_id"] = tid
-            if body.writer:
-                payload["writer"] = body.writer
+        try:
+            refusal, extra = await preference.admission(pool, str(body.tenant_id) if body.tenant_id else None,
+                                                        body.writer)
+        except asyncpg.UndefinedTableError as e:
+            raise _unavailable(e)
+        if refusal:
+            raise HTTPException(status_code=409, detail=refusal)
+        payload.update(extra)
     now = _job_stamp()
     job_id, created = await enqueue(pool, kind, payload, idempotency_key=f"{kind}:admin:{now}",
                                     created_by=f"admin:{actor}")
@@ -1097,38 +1066,6 @@ _VOICE_RELEASES_SQL = """
 """
 
 
-_VOICE_SUMMARIES_SQL = """
-    SELECT DISTINCT ON (writer) rule_id::text AS rule_id, writer, status, rule_text, lint, support_signals,
-           support_pieces, drafted_by, approved_at, rejected_by, rejected_reason, created_at, updated_at
-      FROM shared.writing_rule
-     WHERE scope = 'tenant' AND tenant_id = $1::uuid AND kind = 'preference_summary'
-     ORDER BY writer, (status IN ('active', 'approved', 'candidate')) DESC, created_at DESC
-"""
-_LINT_CHECKS = ("shape", "constraint_only", "unsourced_claim", "five_gram_overlap", "predict")
-
-
-def summary_verdict(row: dict) -> dict:
-    """One preference summary for the Brand & voice tab: its text, status and, from its stored lint, whether it was
-    quarantined (unsourced claim) and which checks failed (names and short details only)."""
-    lint = row.get("lint")
-    if isinstance(lint, str):
-        try:
-            lint = json.loads(lint)
-        except ValueError:
-            lint = {}
-    lint = lint if isinstance(lint, dict) else {}
-    failed = [{"check": c, "detail": str((lint.get(c) or {}).get("detail") or "")[:200]}
-              for c in _LINT_CHECKS if isinstance(lint.get(c), dict) and lint[c].get("ok") is False]
-    quarantined = bool(lint.get("quarantine")) and row.get("status") == "rejected"
-    shown = "quarantined" if quarantined else row.get("status")
-    return {"rule_id": row["rule_id"], "writer": row["writer"], "status": row.get("status"), "shown_status": shown,
-            "rule_text": row.get("rule_text"), "quarantined": quarantined, "lint_ok": bool(lint.get("ok")),
-            "failed_checks": failed, "support_signals": row.get("support_signals"),
-            "support_pieces": row.get("support_pieces"), "drafted_by": row.get("drafted_by"),
-            "rejected_by": row.get("rejected_by"), "rejected_reason": row.get("rejected_reason"),
-            **{k: _iso(row.get(k)) for k in ("approved_at", "created_at", "updated_at")}}
-
-
 @router.get("/tenants/{tenant_id}/voice", dependencies=TENANT_SCOPED)
 async def tenant_voice(tenant_id: str, request: Request):
     """The Tenant 360 "Voice memory" card (admin only): what the writers learned for this tenant. Every read filters
@@ -1141,7 +1078,7 @@ async def tenant_voice(tenant_id: str, request: Request):
         async with _pool(request).acquire() as conn:
             rules = [dict(r) for r in await conn.fetch(_VOICE_RULES_SQL, tid)]
             releases = [dict(r) for r in await conn.fetch(_VOICE_RELEASES_SQL, tid)]
-            summaries = [dict(r) for r in await conn.fetch(_VOICE_SUMMARIES_SQL, tid)]
+            summaries = await preference.tenant_summaries(conn, tid)
             out["eligibility"] = preference.eligibility(await preference.tenant_signals(conn, tid), tid)
             try:
                 async with conn.transaction():
@@ -1153,7 +1090,7 @@ async def tenant_voice(tenant_id: str, request: Request):
     out["rules"] = [{k: _iso(v) for k, v in r.items()} for r in rules]
     out["exemplars"] = [{**r, "n": int(r["n"])} for r in exemplars]
     out["releases"] = [{k: _iso(v) for k, v in r.items()} for r in releases]
-    out["summaries"] = [summary_verdict(r) for r in summaries]
+    out["summaries"] = [{k: _iso(v) for k, v in r.items()} for r in summaries]
     out["totals"] = {"active_rules": sum(1 for r in rules if r["status"] == "active"),
                      "candidate_rules": sum(1 for r in rules if r["status"] == "candidate"),
                      "summaries": sum(1 for r in rules if r["kind"] == "preference_summary"),

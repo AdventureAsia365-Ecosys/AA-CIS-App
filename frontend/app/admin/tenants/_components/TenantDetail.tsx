@@ -20,8 +20,7 @@ import { Tenant360Settings } from "./Tenant360Settings";
 import { Tenant360Cost } from "./Tenant360Cost";
 import { Tenant360Quality } from "./Tenant360Quality";
 import { Tenant360Markets } from "./Tenant360Markets";
-import { Tenant360VoiceMemory } from "./Tenant360VoiceMemory";
-import { Tenant360VoiceSummary } from "./Tenant360VoiceSummary";
+import { Tenant360VoiceSections } from "./Tenant360VoiceSummary";
 import { Tenant360Members } from "./Tenant360Members";
 import { Tenant360Subscription } from "./Tenant360Subscription";
 import { Tenant360BookingBilling } from "./Tenant360BookingBilling";
@@ -621,11 +620,10 @@ export function TenantDetail({ tenant, onChanged }: {
       {tab === "pipeline" && <PipelineTabContent runs={data.pipeline_runs}    pipelineNote={data.summary.pipeline_note} />}
       {tab === "activity" && <ActivityTabContent items={activity} />}
       {tab === "api"      && <ApiTabContent      usage={data.api_usage} />}
-      {tab === "brand"    && <BrandTabContent    rules={data.brand_rules} tenantId={tenantId} />}
-      {/* AA-921 (S300, tech lead S265): the learned voice sits with the brand it serves: the voice summary per writer,
-          then the Voice memory card (moved from the Quality tab). Admin reads only (tenant.read), like before. */}
-      {tab === "brand" && seesAccount && <Tenant360VoiceSummary tenantId={tenantId} />}
-      {tab === "brand" && seesAccount && <Tenant360VoiceMemory tenantId={tenantId} />}
+      {/* AA-921 (S300, tech lead S265): Brand & voice — the learned voice sits with the brand it serves: the voice
+          summary per writer, then the Voice memory card (moved from the Quality tab), for roles that read the tenant. */}
+      {tab === "brand" && (<><BrandTabContent rules={data.brand_rules} tenantId={tenantId} />
+        {seesAccount && <Tenant360VoiceSections tenantId={tenantId} />}</>)}
       {tab === "social_content" && <SocialContentTabContent tenantId={tenantId} />}
       {/* AA-1037 (root ADR 0019 d9): Booking's agency billing status above the AA-666 meters (not for AA itself) */}
       {tab === "billing" && !isInternal && <Tenant360BookingBilling tenantId={tenantId} />}

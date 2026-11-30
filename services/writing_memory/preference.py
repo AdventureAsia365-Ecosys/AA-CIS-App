@@ -262,29 +262,93 @@ async def tenant_signals(conn, tenant_id: str) -> list[dict]:
     return [dict(r) for r in await conn.fetch(_SIGNALS_SQL, cfg.SIGNAL_WINDOW_DAYS, str(tenant_id))]
 
 
+async def admission(pool, tenant_id: Optional[str], writer: Optional[str]) -> tuple[Optional[dict], dict]:
+    """May the admin queue a drafting run now? (refusal detail for a 409, or None; the payload keys to add). Off: the
+    switch; AA-900 W0: no R1 record (the drafter is mining too); one tenant: some (asked) writer must be eligible."""
+    if not enabled():
+        return {"detail": f"Voice summary drafting is switched off (Platform > Settings: {ENABLED_SETTING})",
+                "code": STATE_OFF}, {}
+    from services.writing_memory import r1_gate
+    if r1_gate.gate_on():
+        async with pool.acquire() as conn:
+            r1 = await r1_gate.records(conn)
+        if not r1:
+            return {"detail": r1_gate.detail("any writer", "Preference-summary drafting"), "code": r1_gate.CODE}, {}
+    extra: dict = {"mode": KIND}
+    if tenant_id:
+        async with pool.acquire() as conn:
+            elig = eligibility(await tenant_signals(conn, tenant_id), tenant_id)
+        if not any(v["eligible"] for w, v in elig.items() if writer in (None, w)):
+            return {"detail": "Not enough of this tenant's edits yet for a voice summary", "code": "not_eligible",
+                    "eligibility": elig}, {}
+        extra.update({"tenant_id": tenant_id, **({"writer": writer} if writer else {})})
+    return None, extra
+
+
+_SUMMARIES_SQL = """
+    SELECT DISTINCT ON (writer) rule_id::text AS rule_id, writer, status, rule_text, lint, support_signals,
+           support_pieces, drafted_by, approved_at, rejected_by, rejected_reason, created_at, updated_at
+      FROM shared.writing_rule
+     WHERE scope = 'tenant' AND tenant_id = $1::uuid AND kind = 'preference_summary'
+     ORDER BY writer, (status IN ('active', 'approved', 'candidate')) DESC, created_at DESC
+"""
+_LINT_CHECKS = ("shape", "constraint_only", "unsourced_claim", "five_gram_overlap", "predict")
+
+
+def summary_verdict(row: dict) -> dict:
+    """One summary for the Brand & voice tab: text, status and, from its stored lint, whether it was quarantined
+    (unsourced claim) and which checks failed (names and short details only)."""
+    lint = row.get("lint")
+    if isinstance(lint, str):
+        try:
+            lint = json.loads(lint)
+        except ValueError:
+            lint = {}
+    lint = lint if isinstance(lint, dict) else {}
+    failed = [{"check": c, "detail": str((lint.get(c) or {}).get("detail") or "")[:200]}
+              for c in _LINT_CHECKS if isinstance(lint.get(c), dict) and lint[c].get("ok") is False]
+    quarantined = bool(lint.get("quarantine")) and row.get("status") == "rejected"
+    out = {k: v for k, v in row.items() if k != "lint"}
+    return {**out, "shown_status": "quarantined" if quarantined else row.get("status"), "quarantined": quarantined,
+            "lint_ok": bool(lint.get("ok")), "failed_checks": failed}
+
+
+async def tenant_summaries(conn, tenant_id: str) -> list[dict]:
+    """The newest preference summary per writer of one tenant (any status, open ones first), as summary_verdict."""
+    return [summary_verdict(dict(r)) for r in await conn.fetch(_SUMMARIES_SQL, str(tenant_id))]
+
+
+async def _preflight(pool, ctx, writer: Optional[str]) -> tuple[Optional[dict], Optional[dict]]:
+    """(the $0 refusal of a run, or None; the R1 records when the freeze is on). A script's own pool reads the
+    approved settings first. AA-900 W0 (ADR 0020, critic F4): the drafter is mining too; frozen at $0 until some writer
+    has an R1 record, and it drafts only for writers that have one."""
+    if pool is not None and ctx is None:
+        await settings.ensure_fresh(pool)
+    if not enabled():
+        return {"ran": False, "mode": KIND, "state": STATE_OFF, "calls": 0, "cost_usd": 0.0}, None
+    if writer is not None and writer not in WRITERS:
+        raise ValueError(f"writer must be one of {list(WRITERS)}")
+    from services.writing_memory import r1_gate
+    if not r1_gate.gate_on():
+        return None, None
+    async with pool.acquire() as conn:
+        r1 = await r1_gate.records(conn)
+    if not r1:
+        return {"ran": False, "mode": KIND, "state": r1_gate.CODE, "calls": 0, "cost_usd": 0.0,
+                "refused": r1_gate.detail("any writer", "Preference-summary drafting")}, None
+    return None, r1
+
+
 async def run_preference(pool, ctx, *, max_calls: Optional[int] = None, tenant_id: Optional[str] = None,
                          writer: Optional[str] = None) -> dict:
     """One preference-summary run (the writing_memory_mine job with mode preference_summary). Off: no call, the
     `needs_llm_path` state. On: one draft per tenant and writer over threshold that has no open summary, linted and
     stored (candidate, or rejected by the lint with `quarantine` when it made a claim). `tenant_id` / `writer` narrow
     the run to one tenant (and one of its writers)."""
-    if pool is not None and ctx is None:
-        await settings.ensure_fresh(pool)       # a script's own pool: read the approved values, not the defaults
-    if not enabled():
-        return {"ran": False, "mode": KIND, "state": STATE_OFF, "calls": 0, "cost_usd": 0.0}
-    if writer is not None and writer not in WRITERS:
-        raise ValueError(f"writer must be one of {list(WRITERS)}")
+    refused, r1 = await _preflight(pool, ctx, writer)
+    if refused:
+        return refused
     max_calls = max_drafts() if max_calls is None else max_calls
-    # AA-900 W0 (ADR 0020, critic F4): the drafter is mining too; frozen at $0 until some writer has an R1 record,
-    # and it drafts only for writers that have one.
-    from services.writing_memory import r1_gate
-    r1 = None
-    if r1_gate.gate_on():
-        async with pool.acquire() as conn:
-            r1 = await r1_gate.records(conn)
-        if not r1:
-            return {"ran": False, "mode": KIND, "state": r1_gate.CODE, "calls": 0, "cost_usd": 0.0,
-                    "refused": r1_gate.detail("any writer", "Preference-summary drafting")}
     from shared.cost_guard import load_run_budget
     from services.writing_memory import rules as rules_mod
     from services.writing_memory.budget import load_month_budget

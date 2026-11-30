@@ -18,108 +18,147 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast } from "../../../_kit";
 import {
   PREF_SETTINGS_HREF, RELEASES_HREF, SUMMARY_WRITERS, WM_API, draftBlock, summaryTone,
-  type SummaryWriter, type VoiceMemory, type VoiceSummary,
+  type DraftBlock, type SummaryEligibility, type SummaryWriter, type VoiceMemory, type VoiceSummary,
 } from "@/lib/writingMemory";
 import { useWmAdmin } from "../../lab/writing-memory/useWmAdmin";
+import { Tenant360VoiceMemory } from "./Tenant360VoiceMemory";
 import { useWmText } from "../../lab/writing-memory/useWmText";
+import type { Translator } from "../../../_kit/core/i18n";
 import { VS, checkKey } from "./voiceSummary.messages";
 
-function WriterRow({ tenantId, writer, data, canWrite }: {
-  tenantId: string; writer: SummaryWriter; data: VoiceMemory; canWrite: boolean;
+type T = Translator<typeof VS.en>;
+const row: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" };
+
+function RowHead({ t, writer, s, elig }: {
+  t: T; writer: SummaryWriter; s?: VoiceSummary; elig?: SummaryEligibility;
 }) {
-  const t = useT(VS);
-  const { formatDateTime } = useFormat();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const wm = useWmText();
-  const [busy, setBusy] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
-  const [reason, setReason] = useState("");
-  const elig = data.eligibility?.[writer];
-  const s: VoiceSummary | undefined = data.summaries?.find((x) => x.writer === writer);
-  const block = draftBlock(data.preference, elig, s, canWrite);
-
-  async function draft() {
-    setBusy(true);
-    const r = await wm.send<{ job_id: string }>("/run", "POST",
-      { kind: "preference_summary", tenant_id: tenantId, writer });
-    setBusy(false);
-    if (r.ok) toast.success(t("queued"));
-    else toast.error(r.message);
-  }
-  async function reject() {
-    if (!s) return;
-    setBusy(true);
-    const r = await wm.send(`/candidates/${s.rule_id}/reject`, "POST", { reason: reason.trim() });
-    setBusy(false);
-    if (r.ok) {
-      toast.success(t("rejected"));
-      setRejecting(false); setReason("");
-      qc.invalidateQueries({ queryKey: ["tenant360", tenantId, "voice"] });
-    } else toast.error(r.message);
-  }
-
+  const badge = s
+    ? <Badge tone={summaryTone(s.shown_status)} dot={false}>{t(`status_${s.shown_status}` as const)}</Badge>
+    : <Badge tone="neutral" dot={false}>{t("noSummary")}</Badge>;
   return (
-    <div data-testid={`voice-summary-${writer}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 12,
-      display: "grid", gap: 8, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600 }}>{t(`writer_${writer}` as const)}</span>
-        {s ? <Badge tone={summaryTone(s.shown_status)} dot={false}>{t(`status_${s.shown_status}` as const)}</Badge>
-          : <Badge tone="neutral" dot={false}>{t("noSummary")}</Badge>}
-        <span style={{ fontSize: 11.5, color: K.muted }}>
-          {elig ? t("edits", elig.signals, elig.pieces, elig.need_signals, elig.need_pieces) : t("editsUnknown")}
-        </span>
-      </div>
-      {s && (
-        <div style={{ fontSize: 12.5, lineHeight: 1.55, color: K.ink2, overflowWrap: "anywhere" }}>{s.rule_text}</div>
-      )}
-      {s && s.failed_checks.length > 0 && (
+    <div style={row}>
+      <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600 }}>{t(`writer_${writer}` as const)}</span>
+      {badge}
+      <span style={{ fontSize: 11.5, color: K.muted }}>
+        {elig ? t("edits", elig.signals, elig.pieces, elig.need_signals, elig.need_pieces) : t("editsUnknown")}
+      </span>
+    </div>
+  );
+}
+
+function SummaryBody({ t, s }: { t: T; s: VoiceSummary }) {
+  const { formatDateTime } = useFormat();
+  const why = s.status === "rejected" && s.rejected_reason ? ` · ${t("rejectedWhy", s.rejected_reason)}` : "";
+  const next = s.status === "candidate" ? ` · ${t("candidateNext")}` : "";
+  return (
+    <>
+      <div style={{ fontSize: 12.5, lineHeight: 1.55, color: K.ink2, overflowWrap: "anywhere" }}>{s.rule_text}</div>
+      {s.failed_checks.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11.5, color: K.danger }}>
           {s.failed_checks.map((c) => (
             <li key={c.check}>{t(checkKey(c.check))}{c.detail ? `: ${c.detail}` : ""}</li>
           ))}
         </ul>
       )}
-      {s && (
-        <div style={{ fontSize: 11, color: K.muted2 }}>
-          {t("drafted", s.created_at ? formatDateTime(s.created_at) : "—", s.support_signals ?? 0, s.support_pieces ?? 0)}
-          {s.rejected_reason && s.status === "rejected" ? ` · ${t("rejectedWhy", s.rejected_reason)}` : ""}
-          {s.status === "candidate" ? ` · ${t("candidateNext")}` : ""}
-        </div>
+      <div style={{ fontSize: 11, color: K.muted2 }}>
+        {t("drafted", s.created_at ? formatDateTime(s.created_at) : "—", s.support_signals ?? 0, s.support_pieces ?? 0)}
+        {why}{next}
+      </div>
+    </>
+  );
+}
+
+function BlockNote({ t, block }: { t: T; block: DraftBlock | null }) {
+  if (!block || block === "no_permission") return null;
+  return (
+    <span style={{ fontSize: 11.5, color: K.muted }}>
+      {block === "off" ? <>{t("blockOff")} <Link href={PREF_SETTINGS_HREF}
+        style={{ color: K.accentDeep }}>{t("openSetting")}</Link></> : t(`block_${block}` as const)}
+    </span>
+  );
+}
+
+function RejectForm({ t, busy, onReject, onCancel }: {
+  t: T; busy: boolean; onReject: (reason: string) => void; onCancel: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <div style={{ display: "grid", gap: 6, maxWidth: 480 }}>
+      <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+      </Field>
+      <div style={{ display: "flex", gap: 8 }}>
+        <Button size="sm" variant="danger" disabled={reason.trim().length < 3 || busy}
+          onClick={() => onReject(reason.trim())}>{t("confirmReject")}</Button>
+        <Button size="sm" variant="secondary" onClick={onCancel}>{t("cancel")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function useSummaryActions(tenantId: string, writer: SummaryWriter, t: T) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const wm = useWmText();
+  const [busy, setBusy] = useState(false);
+  const report = (r: { ok: boolean; message?: string }, done: string) => {
+    if (r.ok) toast.success(done);
+    else toast.error(r.message ?? "");
+  };
+  const draft = async () => {
+    setBusy(true);
+    report(await wm.send("/run", "POST", { kind: "preference_summary", tenant_id: tenantId, writer }), t("queued"));
+    setBusy(false);
+  };
+  const reject = async (ruleId: string, reason: string) => {
+    setBusy(true);
+    const r = await wm.send(`/candidates/${ruleId}/reject`, "POST", { reason });
+    setBusy(false);
+    report(r, t("rejected"));
+    if (r.ok) qc.invalidateQueries({ queryKey: ["tenant360", tenantId, "voice"] });
+    return r.ok;
+  };
+  return { busy, draft, reject };
+}
+
+function RowActions({ t, tenantId, writer, s, block }: {
+  t: T; tenantId: string; writer: SummaryWriter; s?: VoiceSummary; block: DraftBlock | null;
+}) {
+  const { busy, draft, reject } = useSummaryActions(tenantId, writer, t);
+  const [rejecting, setRejecting] = useState(false);
+  const candidate = s?.status === "candidate";
+  return (
+    <>
+      <div style={row}>
+        <Button size="sm" variant="secondary" disabled={!!block || busy} onClick={draft}
+          data-testid={`voice-summary-draft-${writer}`}>{t("draft")}</Button>
+        <BlockNote t={t} block={block} />
+        {candidate && !rejecting && (
+          <Button size="sm" variant="ghost" onClick={() => setRejecting(true)}>{t("reject")}</Button>
+        )}
+        {candidate && <Link href={RELEASES_HREF} style={{ fontSize: 12, color: K.accentDeep }}>{t("openReleases")}</Link>}
+      </div>
+      {rejecting && s && (
+        <RejectForm t={t} busy={busy} onCancel={() => setRejecting(false)}
+          onReject={async (reason) => { if (await reject(s.rule_id, reason)) setRejecting(false); }} />
       )}
-      {canWrite && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Button size="sm" variant="secondary" disabled={!!block || busy} onClick={draft}
-            data-testid={`voice-summary-draft-${writer}`}>
-            {busy ? <Spinner size={12} /> : null} {t("draft")}
-          </Button>
-          {block && block !== "no_permission" && (
-            <span style={{ fontSize: 11.5, color: K.muted }}>
-              {block === "off" ? <>{t("blockOff")} <Link href={PREF_SETTINGS_HREF}
-                style={{ color: K.accentDeep }}>{t("openSetting")}</Link></> : t(`block_${block}` as const)}
-            </span>
-          )}
-          {s?.status === "candidate" && !rejecting && (
-            <Button size="sm" variant="ghost" onClick={() => setRejecting(true)}>{t("reject")}</Button>
-          )}
-          {s?.status === "candidate" && (
-            <Link href={RELEASES_HREF} style={{ fontSize: 12, color: K.accentDeep }}>{t("openReleases")}</Link>
-          )}
-        </div>
-      )}
-      {rejecting && (
-        <div style={{ display: "grid", gap: 6, maxWidth: 480 }}>
-          <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
-            <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
-          </Field>
-          <div style={{ display: "flex", gap: 8 }}>
-            <Button size="sm" variant="danger" disabled={reason.trim().length < 3 || busy} onClick={reject}>
-              {t("confirmReject")}</Button>
-            <Button size="sm" variant="secondary" onClick={() => { setRejecting(false); setReason(""); }}>
-              {t("cancel")}</Button>
-          </div>
-        </div>
-      )}
+    </>
+  );
+}
+
+function WriterRow({ tenantId, writer, data, canWrite }: {
+  tenantId: string; writer: SummaryWriter; data: VoiceMemory; canWrite: boolean;
+}) {
+  const t = useT(VS);
+  const elig = data.eligibility?.[writer];
+  const s = data.summaries?.find((x) => x.writer === writer);
+  const block = draftBlock(data.preference, elig, s, canWrite);
+  return (
+    <div data-testid={`voice-summary-${writer}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 12,
+      display: "grid", gap: 8, minWidth: 0 }}>
+      <RowHead t={t} writer={writer} s={s} elig={elig} />
+      {s && <SummaryBody t={t} s={s} />}
+      {canWrite && <RowActions t={t} tenantId={tenantId} writer={writer} s={s} block={block} />}
     </div>
   );
 }
@@ -150,5 +189,15 @@ export function Tenant360VoiceSummary({ tenantId }: { tenantId: string }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Brand & voice tab, below the brand identity: the voice summary per writer, then the Voice memory card. */
+export function Tenant360VoiceSections({ tenantId }: { tenantId: string }) {
+  return (
+    <>
+      <Tenant360VoiceSummary tenantId={tenantId} />
+      <Tenant360VoiceMemory tenantId={tenantId} />
+    </>
   );
 }
