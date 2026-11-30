@@ -68,7 +68,8 @@
     account (inside its AWS bill, or "not stored: not in the totals"); nothing is counted twice. When an account's ledger
     Bedrock spend exceeds its stored bill by more than max(1 USD, 20 % of the bill) (a payer change: its own Cost
     Explorer no longer shows a month another payer was billed for), the uncovered part is added as a ledger row, so
-    nothing is missed either. The admin BFF forwards Content-Disposition and the PDF seal headers for these downloads
+    nothing is missed either. Both tolerances are settings since CIS 507 (`cis.spend.statement_cover_tolerance_usd`
+    0-100, `cis.spend.statement_cover_tolerance_share` 0-1; the statement's rule text prints the values in force). The admin BFF forwards Content-Disposition and the PDF seal headers for these downloads
     only (`frontend/lib/downloadHeaders.ts`); the PDFs are 7-bit ASCII (the API Gateway is not binary safe). Fixed plans count
     only in the months of their from..to window. CSV text cells are guarded against formulas. Reads only: no AWS or
     vendor call.
@@ -190,7 +191,13 @@
     `retention_llm_cassette` (AA-1186: the AI gateway's raw replies, 30 d, setting `cis.retention.llm_cassette_days`,
     no archive, no rollup), `retention_ops_sample` (S299: the status page's 5-minute samples `acp_shared.ops_sample`,
     30 d, setting `cis.retention.ops_sample_days`, never below `cis.ops.status_slo_window_days` /
-    `cis.ops.status_history_days` (`WINDOW_FLOORS`), keyset on `sample_id`, no archive, no rollup). The two tenant-row
+    `cis.ops.status_history_days` (`WINDOW_FLOORS`), keyset on `sample_id`, no archive, no rollup),
+    `retention_ops_event` (S299, CIS 507: the status page's event timeline `acp_shared.ops_event`, 30 d after an event
+    ENDED (retention column `ended_at`: an open event is never a candidate), setting `cis.retention.ops_event_days`,
+    events inside any incident's timeline kept (`IN_INCIDENT_TIMELINE`), never below `cis.ops.status_history_days`),
+    `retention_ops_external_check` (S299, CIS 507: `acp_shared.ops_external_check`, 14 d, setting
+    `cis.retention.ops_external_check_days`, never below `cis.ops.status_history_days`); no archive, no rollup for
+    either. The two tenant-row
     kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16); the cassette does not (a replay cache, not tenant state: its
     30 days are a privacy promise).
     Policies in `services/retention/policy.py`. Rollups are written before raw rows are deleted;

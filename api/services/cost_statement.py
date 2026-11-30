@@ -42,7 +42,8 @@ from typing import Any, Callable, Optional
 import structlog
 
 from api.services import aws_bills
-from api.services.cost_statement_settings import fixed_plans
+from api.services.cost_statement_settings import (COVER_TOLERANCE_SHARE, COVER_TOLERANCE_USD, cover_tolerance,
+                                                  fixed_plans)
 from shared.aws_client import cost_explorer as ce
 
 logger = structlog.get_logger()
@@ -62,20 +63,27 @@ SERVING_BY_ENV = {"BEDROCK_ACCT_PAYER": "llm_serving", "BEDROCK_ACCT_PRIMARY": "
 LEGACY_SERVING = {"": "infra", "acc2": "infra", "acc3": "llm_fallback"}
 # S299 live check (October 2026): the LLM fallback account served 248.33 USD of Bedrock calls while its stored October
 # bill is 0.20 USD (it changed payer at the end of October, so its own Cost Explorer no longer shows those charges).
-# When the ledger exceeds an account's stored bill by more than max(1 USD, 20 % of the bill), the bill does not cover
-# it and the uncovered part is added as a ledger row. Constants, not settings, to keep this fix without a migration
-# (follow-up: a cis.spend setting in the next CIS migration).
-COVER_TOLERANCE_USD = Decimal("1")       # technical-constant: below one dollar a gap is rounding or timing
-COVER_TOLERANCE_SHARE = Decimal("0.2")   # technical-constant: ledger prices vs the bill differ by a few percent
-NO_DOUBLE_COUNT_RULE = (
-    "Nothing is counted twice: each AWS row is that account's own bill (Cost Explorer filtered on the account itself, "
-    "so a payer account never repeats its member accounts); model calls served by Amazon Bedrock are inside those AWS "
-    "bills and are left out of the ledger rows; the ledger rows are the system's own records of the vendor API calls "
-    "it paid for (Anthropic, OpenAI, Jev, DataForSEO, geocoder), priced by the gateway before any vendor credit; the "
-    "fixed plans are the subscriptions in Platform > Settings and never repeat an AWS or ledger item. When an "
-    "account's ledger Bedrock spend exceeds its stored AWS bill by more than max(1 USD, 20 % of the bill), the bill "
-    "does not cover it (a payer change, or Marketplace billed by another payer) and the uncovered part (ledger minus "
-    "bill) is added as a System ledger (estimate) row. Totals add the amounts as shown, in cents.")
+# When the ledger exceeds an account's stored bill by more than max(USD, share of the bill), the bill does not cover
+# it and the uncovered part is added as a ledger row. The tolerance is two settings since CIS 507
+# (cis.spend.statement_cover_tolerance_usd / _share, cost_statement_settings.cover_tolerance); COVER_TOLERANCE_USD /
+# COVER_TOLERANCE_SHARE (1 USD, 0.2) are only their compiled fallback.
+
+
+def rule_text(usd: Decimal = COVER_TOLERANCE_USD, share: Decimal = COVER_TOLERANCE_SHARE) -> str:
+    """The statement's counting rule (page, PDF footer, CSV) with the coverage tolerance in force. Pure."""
+    return (
+        "Nothing is counted twice: each AWS row is that account's own bill (Cost Explorer filtered on the account "
+        "itself, so a payer account never repeats its member accounts); model calls served by Amazon Bedrock are "
+        "inside those AWS bills and are left out of the ledger rows; the ledger rows are the system's own records of "
+        "the vendor API calls it paid for (Anthropic, OpenAI, Jev, DataForSEO, geocoder), priced by the gateway before "
+        "any vendor credit; the fixed plans are the subscriptions in Platform > Settings and never repeat an AWS or "
+        "ledger item. When an account's ledger Bedrock spend exceeds its stored AWS bill by more than "
+        f"max({float(usd):g} USD, {float(share * 100):g} % of the bill), the bill does not cover it (a payer change, "
+        "or Marketplace billed by another payer) and the uncovered part (ledger minus bill) is added as a System "
+        "ledger (estimate) row. Totals add the amounts as shown, in cents.")
+
+
+NO_DOUBLE_COUNT_RULE = rule_text()   # the rule with the compiled defaults (1 USD, 20 %)
 NOT_INCLUDED = (
     {"key": "crm_ai", "name": "Partner CRM's own model calls",
      "reason": "Recorded in the CRM's own ledger: those served by Amazon Bedrock are inside the AWS bills, those sent "
@@ -240,16 +248,19 @@ def _aws_rows(aws: list[dict], expected: list[str], meta: Callable[[str], dict])
     return rows, missing
 
 
-def covered_by_bill(ledger: Decimal, bill: Decimal) -> bool:
+def covered_by_bill(ledger: Decimal, bill: Decimal, usd: Decimal = COVER_TOLERANCE_USD,
+                    share: Decimal = COVER_TOLERANCE_SHARE) -> bool:
     """Does an account's stored AWS bill cover the Bedrock spend the ledger says it served? Not when the ledger exceeds
-    the bill by more than max(``COVER_TOLERANCE_USD``, ``COVER_TOLERANCE_SHARE`` of the bill): the account's Cost
-    Explorer then does not show those charges (they were billed to another payer: a payer change, or Marketplace
-    billed elsewhere)."""
-    return ledger <= bill + max(COVER_TOLERANCE_USD, COVER_TOLERANCE_SHARE * max(bill, Decimal(0)))
+    the bill by more than max(``usd``, ``share`` of the bill) (the settings cis.spend.statement_cover_tolerance_usd /
+    _share, CIS 507): the account's Cost Explorer then does not show those charges (they were billed to another payer:
+    a payer change, or Marketplace billed elsewhere). Pure."""
+    return ledger <= bill + max(usd, share * max(bill, Decimal(0)))
 
 
 def _bedrock_entry(k: Optional[str], t: dict, bills: dict[str, Decimal], missing: list[dict],
-                   meta: Callable[[str], dict]) -> tuple[dict, Optional[dict]]:
+                   meta: Callable[[str], dict],
+                   tolerance: tuple[Decimal, Decimal] = (COVER_TOLERANCE_USD, COVER_TOLERANCE_SHARE)
+                   ) -> tuple[dict, Optional[dict]]:
     """One Bedrock tally's left-out entry, and the ledger row of the part its stored bill does not cover (or None)."""
     label = meta(k)["label"] if k else "an account the bills do not cover"
     entry = {"key": f"bedrock:{k or 'unknown'}", "account_key": k, "calls": t["calls"],
@@ -260,7 +271,7 @@ def _bedrock_entry(k: Optional[str], t: dict, bills: dict[str, Decimal], missing
         if all(m["account_key"] != k for m in missing):
             missing.append(_missing(k, meta(k)))
         return {**entry, "reason": "Its AWS bill is not stored: not in the totals"}, None
-    if covered_by_bill(t["cost"], bills[k]):
+    if covered_by_bill(t["cost"], bills[k], *tolerance):
         return {**entry, "covered": True, "reason": f"Already inside the AWS bill of {label}"}, None
     uncovered = max(t["cost"] - bills[k], Decimal(0))
     entry.update(covered=False, uncovered_usd=cents(uncovered),
@@ -273,8 +284,9 @@ def _bedrock_entry(k: Optional[str], t: dict, bills: dict[str, Decimal], missing
     return entry, row
 
 
-def _left_out(llm: dict, rows: list[dict], missing: list[dict],
-              meta: Callable[[str], dict]) -> tuple[list[dict], list[dict]]:
+def _left_out(llm: dict, rows: list[dict], missing: list[dict], meta: Callable[[str], dict],
+              tolerance: tuple[Decimal, Decimal] = (COVER_TOLERANCE_USD, COVER_TOLERANCE_SHARE)
+              ) -> tuple[list[dict], list[dict]]:
     """The Bedrock tallies per serving account (and the mock tally), each with why it is not added, and the ledger rows
     of the parts their stored bills do not cover (``covered_by_bill``); an account whose bill is not stored joins
     ``missing`` (in place)."""
@@ -285,7 +297,7 @@ def _left_out(llm: dict, rows: list[dict], missing: list[dict],
         t = llm["bedrock"][k]
         if not t["calls"]:
             continue
-        entry, row = _bedrock_entry(k, t, bills, missing, meta)
+        entry, row = _bedrock_entry(k, t, bills, missing, meta, tolerance)
         out.append(entry)
         if row:
             uncovered.append(row)
@@ -328,12 +340,14 @@ def build(month: date, sources: dict, generated_at: datetime, *,
           meta: Optional[Callable[[str], dict]] = None) -> dict:
     """The statement from the read sources: ``aws`` (AWS_SQL rows), ``expected`` (account keys the bills are read
     for), ``llm`` (LLM_SQL rows), ``connections`` ({key: {kind, label, auth_mode, account_id_env}}), ``dfs`` ({calls,
-    cost_usd}), ``geo`` (GEO_SQL rows), ``fixed`` ([(name, usd)] of the month), ``errors`` ([{source, message}]); a
-    missing source adds nothing. Pure but for ``meta`` (the account label and runtime ID)."""
+    cost_usd}), ``geo`` (GEO_SQL rows), ``fixed`` ([(name, usd)] of the month), ``errors`` ([{source, message}]),
+    ``cover_tolerance`` ((USD, share) of the bill coverage rule; the compiled defaults when absent); a missing source
+    adds nothing. Pure but for ``meta`` (the account label and runtime ID)."""
     meta = meta or aws_bills.account_meta
     rows, missing = _aws_rows(sources.get("aws") or [], list(sources.get("expected") or []), meta)
     llm = classify_llm(sources.get("llm") or [], sources.get("connections") or {})
-    left_out, uncovered = _left_out(llm, rows, missing, meta)
+    usd, share = sources.get("cover_tolerance") or (COVER_TOLERANCE_USD, COVER_TOLERANCE_SHARE)
+    left_out, uncovered = _left_out(llm, rows, missing, meta, (usd, share))
     rows += _vendor_rows(sources, llm) + uncovered
     rows += [_row(f"fixed:{name}", "fixed", name, FIXED_PLAN, usd, detail="Platform > Settings")
              for name, usd in sources.get("fixed") or []]
@@ -342,7 +356,8 @@ def build(month: date, sources: dict, generated_at: datetime, *,
         r.pop("amount")
     return {"month": month.strftime("%Y-%m"), "currency": "USD", "generated_at": generated_at.isoformat(),
             "rows": rows, "missing_accounts": missing, "left_out": left_out, "not_included": list(NOT_INCLUDED),
-            "totals": totals, "basis_labels": dict(BASIS_LABELS), "rule": NO_DOUBLE_COUNT_RULE,
+            "totals": totals, "basis_labels": dict(BASIS_LABELS), "rule": rule_text(usd, share),
+            "cover_tolerance": {"usd": float(usd), "share": float(share)},
             "errors": list(sources.get("errors") or [])}
 
 
@@ -358,7 +373,8 @@ async def _read(pool: Any, month: date) -> dict:
     plans, skipped = fixed_plans(first)
     out: dict[str, Any] = {"errors": [{"source": "fixed_plans", "message": f"A fixed plan entry was skipped: {p}"}
                                       for p in skipped],
-                           "expected": list(aws_bills.bill_accounts()), "fixed": plans}
+                           "expected": list(aws_bills.bill_accounts()), "fixed": plans,
+                           "cover_tolerance": cover_tolerance()}
 
     async def part(name: str, fn: Callable[[], Any]) -> None:
         try:

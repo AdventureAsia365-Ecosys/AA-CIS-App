@@ -10,10 +10,11 @@ Changing a window is a DM-7.5 decision (Nghiệp approves) and makes the next sc
 again (the job compares windows with the last live run).
 
 S279 thresholds L1: the windows of llm_call_log, tenant_api_usage and shared.job are settings (Platform › Settings,
-cis.retention.*; WINDOW_SETTINGS), and so is the AI reply cassette's (AA-1186,
-cis.retention.llm_cassette_days), and so is the status samples' (S299, cis.retention.ops_sample_days). SPECS holds
-their compiled defaults (the migration seed); `current()` / `current_specs()` apply the values in force, and the job and
-the status page read those. A window in WINDOW_FLOORS never goes below the settings it names (the readers' own windows).
+cis.retention.*; WINDOW_SETTINGS), and so is the AI reply cassette's (AA-1186, cis.retention.llm_cassette_days), and
+so are the status samples', events' and external check results' (S299, cis.retention.ops_sample_days /
+ops_event_days / ops_external_check_days). SPECS holds their compiled defaults (the migration seed); `current()` /
+`current_specs()` apply the values in force, and the job and the status page read those. A window in WINDOW_FLOORS
+never goes below the settings it names (the readers' own windows).
 """
 from __future__ import annotations
 
@@ -71,15 +72,33 @@ WINDOW_SETTINGS: dict[tuple[str, str], str] = {
     ("retention_job", "failed"): "cis.retention.job_failed_days",
     ("retention_llm_cassette", "raw"): "cis.retention.llm_cassette_days",
     ("retention_ops_sample", "raw"): "cis.retention.ops_sample_days",
+    ("retention_ops_event", "closed"): "cis.retention.ops_event_days",
+    ("retention_ops_external_check", "raw"): "cis.retention.ops_external_check_days",
 }
 
 # (kind, part) -> settings (days) the part's window never goes below: the windows its readers read. S299: the status
 # page counts the partner CRM's error budget from its app_health samples over cis.ops.status_slo_window_days
 # (api/services/ops_status/slo.py) and lets a custom range start cis.ops.status_history_days back
-# (api/services/ops_status/ranges.py), so retention_ops_sample keeps the largest of the three.
+# (api/services/ops_status/ranges.py), so retention_ops_sample keeps the largest of the three. The event timeline and
+# the external strip of a range read ops_event / ops_external_check over that same custom range (store.EVENTS_SQL,
+# external.RANGE_SQL / LATEST_SQL); nothing reads them over the error budget window. The assistant reads events of at
+# most one day back (cis.ops.assist_changes_window_min, assist_lookup_windows_min), below every window here.
 WINDOW_FLOORS: dict[tuple[str, str], tuple[str, ...]] = {
     ("retention_ops_sample", "raw"): (ops_status_thresholds.SLO_WINDOW_DAYS, ops_status_thresholds.HISTORY_DAYS),
+    ("retention_ops_event", "closed"): (ops_status_thresholds.HISTORY_DAYS,),
+    ("retention_ops_external_check", "raw"): (ops_status_thresholds.HISTORY_DAYS,),
 }
+
+# An incident's timeline (api/services/ops_status/incidents.py EVENTS_SQL) shows the ops events from
+# cis.ops.status_incident_lookback_min before it was declared until it was resolved (or now), and incidents are kept
+# for good, so those events are kept with them. The guard uses the largest lookback the setting allows (its definition
+# bound, not the value in force: a later raise of the lookback still finds its events) and every app (a few extra rows
+# kept beat a timeline with holes).
+INCIDENT_LOOKBACK_BOUND_MIN = int(settings.definition(ops_status_thresholds.INCIDENT_LOOKBACK_MIN).max_value)
+IN_INCIDENT_TIMELINE = (
+    "NOT EXISTS (SELECT 1 FROM acp_shared.ops_incident i "
+    f"WHERE t.occurred_at >= i.declared_at - make_interval(mins => {INCIDENT_LOOKBACK_BOUND_MIN}) "
+    "AND t.occurred_at <= coalesce(i.resolved_at, now()))")
 
 
 def _seed(kind: str, part: str) -> int:
@@ -143,6 +162,24 @@ SPECS: dict[str, TableSpec] = {s.kind: s for s in (
         kind="retention_ops_sample", table="acp_shared.ops_sample", archive_name="ops_sample",
         ts_col="sampled_at", id_type="bigint", id_col="sample_id",
         parts=(Part("raw", _seed("retention_ops_sample", "raw"), archive=False),),
+    ),
+    TableSpec(
+        # S299 (AA-838, CIS 507): the status page's event timeline (CIS 475: deploys, failed rollouts, alarm periods,
+        # service drops), a few hundred rows a month. The retention column is ended_at, so an event is kept for the
+        # window after it ENDED (a long alarm stays on every range it overlaps) and an open event (ended_at NULL) is
+        # never a candidate. Events inside an incident's timeline are kept (IN_INCIDENT_TIMELINE). No archive, no
+        # rollup, no pilot guard (no tenant column). Keyset on (ended_at, event_id); index ops_event_ended_at_idx.
+        kind="retention_ops_event", table="acp_shared.ops_event", archive_name="ops_event",
+        ts_col="ended_at", id_type="bigint", id_col="event_id",
+        parts=(Part("closed", _seed("retention_ops_event", "closed"), archive=False, where=IN_INCIDENT_TIMELINE),),
+    ),
+    TableSpec(
+        # S299 (AA-838, CIS 507): the external check results (CIS 485 / 492, about 800 rows a day from the worker and
+        # the GitHub workflow). No archive, no rollup, no pilot guard. Window floored by the status page's longest
+        # range (WINDOW_FLOORS). Keyset on (checked_at, check_id); index ops_external_check_checked_at_idx.
+        kind="retention_ops_external_check", table="acp_shared.ops_external_check", archive_name="ops_external_check",
+        ts_col="checked_at", id_type="bigint", id_col="check_id",
+        parts=(Part("raw", _seed("retention_ops_external_check", "raw"), archive=False),),
     ),
 )}
 
