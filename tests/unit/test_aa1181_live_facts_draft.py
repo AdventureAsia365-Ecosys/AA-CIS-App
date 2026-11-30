@@ -215,13 +215,13 @@ def test_the_routes_send_a_workspace_draft_to_the_workspace_and_a_sheet_draft_to
     d = _draft()
     with patch.object(fdr.cw_draft, "describe", AsyncMock(return_value={"kind": "workspace"})) as desc:
         conn = SimpleNamespace(fetchrow=AsyncMock(return_value=_row()))
-        assert _run(fdr._draft_out(conn, TOUR, d, {})) == {"kind": "workspace"}
+        assert _run(fdr._fd_draft_out(conn, TOUR, d, {})) == {"kind": "workspace"}
     assert desc.await_count == 1
     sheet = {**d, "after": json.dumps({"exclusions": "Drinks, tips"}), "before": json.dumps({"exclusions": "Drinks"}),
              "fields": ["exclusions"], "resolutions": "{}", "staging_id": "st-1"}
-    out = _run(fdr._draft_out(None, TOUR, sheet, {"exclusions": "Drinks"}))
+    out = _run(fdr._fd_draft_out(None, TOUR, sheet, {"exclusions": "Drinks"}))
     assert out["kind"] == "sheet" and out["fields"][0]["after"] == "Drinks, tips"
-    assert _run(fdr._draft_out(None, TOUR, None, {})) is None
+    assert _run(fdr._fd_draft_out(None, TOUR, None, {})) is None
 
 
 def test_a_workspace_refusal_keeps_its_code_on_the_http_answer():

@@ -151,8 +151,9 @@ async def _draft_row(conn, tour_id):
 
 
 async def _audit(conn, tour_id, action):
+    """The tour's audit rows of ``action``, by actor (every now() of the test transaction is one instant)."""
     return await conn.fetch("SELECT actor, details::text AS details FROM acp_shared.audit_log WHERE action = $1 "
-                            "AND resource_id = $2 ORDER BY created_at", action, tour_id)
+                            "AND resource_id = $2 ORDER BY actor", action, tour_id)
 
 
 async def _save(conn, tour_id, form, *, actor, reason="zz the supplier changed its offer"):

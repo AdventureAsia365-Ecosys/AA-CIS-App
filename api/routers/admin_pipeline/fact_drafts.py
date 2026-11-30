@@ -157,12 +157,12 @@ async def get_fact_draft(tour_id: str, request: Request, x_admin_secret: str = H
         current = await _fd_current(conn, tour_id, list(d["fields"]) if d else [])
         if current is None:
             raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
-        return {"tour_id": tour_id, "draft": await _draft_out(conn, tour_id, d, current),
+        return {"tour_id": tour_id, "draft": await _fd_draft_out(conn, tour_id, d, current),
                 "two_person_publish": await gate.switch_on(conn), "price_editable": may_edit_price(request),
                 "hand_made": await key_is_hand_made(conn, tour_id)}
 
 
-async def _draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:
+async def _fd_draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:
     """The open draft as the GET shows it: a sheet draft's fields, or a workspace draft's diff (AA-1181 d)."""
     if d is None:
         return None
