@@ -379,7 +379,11 @@
     edits: `cis.content.manual_tour.tour_types` (json `[{code, label, label_vi}]`, seeded private / join-in; a save
     accepts a listed code or the one the tour already holds, and the tour keeps the label it was saved with in
     `manual_facts.tour_type_label`, rendered as "Tour type: <label>"), `cis.content.manual_tour.quick_inclusions` and
-    `…quick_exclusions` (the one-click chips), all served by `GET /admin/content-workspace/options`. The editor's price panel shows `booking.v_from_prices` read-only.
+    `…quick_exclusions` (the one-click chips), all served by `GET /admin/content-workspace/options`. The editor's price panel shows `booking.v_from_prices` read-only. Under "Before you publish" the impact box (AA-1181 e, `GET /admin/content-workspace/tours/{id}/impact`,
+    `services/content_workspace/impact.py`) shows who a publish reaches, read only and fail soft: the agencies holding a
+    tenant tour version of the catalog key (names within the caller's tenant scope), the TripPlanner pages by the rules
+    of `catalog.v_tour` / `v_tenant_tour_v1` / `v_tenant_tripplanner_v1` evaluated on CIS tables, and Booking's trip
+    plans through `booking.v_ops_trip_plan_keys` (counts only) and `v_from_prices`.
     **Supplier prefill** (AA-1181 g): picking a supplier fills an empty country from its Booking record (the
     `country_code` of `supply.supplier.v1`; never over a country the person chose) and shows the record (code,
     categories, country, status) read-only under the picker. **Place picker** (AA-1181 c): a day card's places are

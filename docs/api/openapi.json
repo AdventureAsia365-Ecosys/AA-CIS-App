@@ -26720,6 +26720,79 @@
         ]
       }
     },
+    "/admin/content-workspace/tours/{tour_id}/impact": {
+      "get": {
+        "description": "Read only, every part fail soft (``available`` false): the box never blocks a publish. Agency names only for\nthe tenants the caller's scope reaches (api/core/tenant_scope.py); the rest are counted in ``hidden``.",
+        "operationId": "tour_impact_admin_content_workspace_tours__tour_id__impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Who a publish of the tour reaches (agencies, TripPlanner, Booking)",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
     "/admin/cost-explorer": {
       "get": {
         "operationId": "get_cost_explorer_admin_cost_explorer_get",
