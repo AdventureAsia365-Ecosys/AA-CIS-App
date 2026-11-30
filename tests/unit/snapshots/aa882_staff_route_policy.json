@@ -1595,6 +1595,10 @@
     "capability": "content.write",
     "module": "api.routers.admin_content_workspace"
   },
+  "POST /admin/content-workspace/tours/{tour_id}/tripplanner-preview": {
+    "capability": "content.write",
+    "module": "api.routers.admin_content_workspace"
+  },
   "POST /admin/cost-explorer/check": {
     "capability": "spend.write",
     "module": "api.routers.admin_llm_ops"

@@ -20,6 +20,10 @@ AA-Booking, and link the old tours whose supplier is only the sheet's text.
                                                               only within the caller's tenant scope; fail soft
   PUT  /admin/content-workspace/tours/{tour_id}/facts         save the facts (autosave before the first publish;
                                                               a reason once published)          content.write
+  POST /admin/content-workspace/tours/{tour_id}/tripplanner-preview
+                                                              sign a short-lived TripPlanner preview link of the
+                                                              hand-made tour as it is now (AA-1181 b; lifetime =
+                                                              setting, bound to the draft)      content.write
   GET  /admin/content-workspace/supplier-links                the live tours not linked to a supplier yet, with the
                                                               suggested supplier when the sheet's text names one
   POST /admin/content-workspace/supplier-links                link tours to one supplier        content.write
@@ -49,6 +53,7 @@ from services.content_workspace import images as IMG
 from services.content_workspace import impact as IM
 from services.content_workspace import places as P
 from services.content_workspace import policy
+from services.content_workspace import preview as PV
 from services.content_workspace import store
 from services.content_workspace import suppliers as S
 
@@ -209,6 +214,18 @@ async def save_facts(tour_id: str, request: Request, body: FactsSave):
                                       actor=request_actor(request))
     except store.WorkspaceError as e:
         _raise(e)
+
+
+@router.post("/tours/{tour_id}/tripplanner-preview", summary="Make a TripPlanner preview link of a hand-made tour")
+async def tripplanner_preview(tour_id: str, request: Request):
+    """A signed link to ``/preview/tours/<token>`` on TripPlanner showing the tour as it is now (facts + the open
+    wording draft), valid for the preview lifetime setting and until the facts or the wording change. Anyone holding
+    the link can open it until then; the issue is audited (never the token)."""
+    _uuid(tour_id)
+    try:
+        return await PV.issue(request.app.state.pool, tour_id, actor=request_actor(request))
+    except PV.PreviewError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail(), headers={"X-Error-Code": e.code})
 
 
 def _uuid(value: str) -> None:

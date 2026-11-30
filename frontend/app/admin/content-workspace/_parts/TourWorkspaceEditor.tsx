@@ -4,7 +4,8 @@
 // Tabs: Facts (FactsForm), Customer wording (the AA-1146 draft editor: save with a reason, run the checks, publish
 // through the one gate), Preview (facts + the saved wording draft), History (the fact changes). Beside them: the
 // required list (the publish is refused while a required item is missing), the impact box (who a publish reaches,
-// AA-1181 e) and the read-only price from Booking. The cover and the day photos come from the photo library (f).
+// AA-1181 e), "Preview on TripPlanner" (a short-lived signed link to the tour's page before it is published, b) and the
+// read-only price from Booking. The cover and the day photos come from the photo library (f).
 //
 // Saving: a new tour is created with Create (it needs a name). A tour that was never published saves by itself 1.5 s
 // after the last change ("Saving…", "Saved 10:42", "Could not save. Retry"); the save carries the time of the last
@@ -27,10 +28,12 @@ import {
   stateTone, tourHref, typedFromChecklist, type CheckItem, type FactsForm, type Options, type PhotoInfo,
   type PlaceMarks, type Supplier, type TourView,
 } from "@/lib/contentWorkspace";
+import { previewResetKey } from "@/lib/contentWorkspacePreview";
 import { CW } from "../messages";
 import { FactsDraftPanel } from "./FactsDraftPanel";
 import { FactsForm as FactsSections } from "./FactsForm";
 import { ImpactPanel } from "./ImpactPanel";
+import { TripPlannerPreview } from "./TripPlannerPreview";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
 import type { PhotoCtx } from "./ImagePicker";
 import type { PlaceCtx } from "./PlacePicker";
@@ -154,7 +157,7 @@ function Editor({ tourId, view }: { tourId: string | null; view: TourView | null
           onRetry={() => void saver.save()} />} />
       <Notices view={view} writer={writer} status={saver.status} />
       <DraftBlock view={view} />
-      <Layout aside={<Aside view={view} />}>
+      <Layout aside={<Aside view={view} writer={writer} dirty={saver.dirty} />}>
         <EditorTabs tourId={tourId} title={title} form={form} set={set} readOnly={readOnly}
           tourTypeLabel={savedTypeLabel(view)} view={view} />
         <SaveBar tourId={tourId} view={view} readOnly={readOnly} form={form} dirty={saver.dirty} status={saver.status}
@@ -213,7 +216,7 @@ function Layout({ aside, children }: { aside: React.ReactNode; children: React.R
   );
 }
 
-function Aside({ view }: { view: TourView | null }) {
+function Aside({ view, writer, dirty }: { view: TourView | null; writer: boolean; dirty: boolean }) {
   const t = useT(CW);
   if (!view) {
     return <Section title={t("required")}><p style={{ margin: 0, fontSize: 13, color: K.muted }}>{t("createHint")}</p>
@@ -223,6 +226,8 @@ function Aside({ view }: { view: TourView | null }) {
     <>
       <Checklist items={view.checklist} completeness={view.completeness} />
       <ImpactPanel tourId={view.tour_id} state={view.state} />
+      {/* keyed by the last save: a new save makes an issued link stale on TripPlanner, so the panel drops it */}
+      <TripPlannerPreview key={previewResetKey(view)} view={view} writer={writer} dirty={dirty} />
       <PricePanel price={view.from_price} />
     </>
   );

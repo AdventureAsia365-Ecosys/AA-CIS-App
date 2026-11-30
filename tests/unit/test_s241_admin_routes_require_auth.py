@@ -104,6 +104,9 @@ ALLOWED_PUBLIC: dict[tuple[str, str], str] = {
     ("GET", "/auth/tenant-memberships"): "AA-979: same partner-pool Bearer check as /auth/tenant-session",
     ("GET", "/v1/trip/{tour_id}"): "AA-482: public trip page data",
     ("GET", "/content/photos/{photo_id}"): "AA-708: public image redirect (TripPlanner, published pages)",
+    ("GET", "/content/tour-previews/{token}"):
+        "AA-1181 b: TripPlanner preview of a hand-made tour; the path token is the credential (HMAC-SHA256 with the "
+        "CIS-TripPlanner shared sub-key, expiry, draft version), checked before any DB read; 404 / 410 otherwise",
     ("GET", "/v1/angle-gate/goals"): "AA-449: static list of content goals",
     ("GET", "/learn/public/v1/certificates/{code}"):
         "AA-1105: public certificate verify view by its 128-bit code (SHA-256 lookup), rate limited per client address",

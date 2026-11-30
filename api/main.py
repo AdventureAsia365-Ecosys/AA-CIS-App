@@ -81,6 +81,7 @@ from api.routers.admin_decisions import router as admin_decisions_router  # AA-6
 from api.routers.admin_platform import router as admin_platform_router  # AA-883
 from api.routers.admin_platform_roles import router as admin_platform_roles_router  # AA-1155 T13 / T14
 from api.routers.admin_photos import router as admin_photos_router, public_router as photos_public_router  # AA-708
+from api.routers.content_tour_preview import public_router as tour_preview_public_router  # AA-1181 b
 from api.routers.admin_places import router as admin_places_router  # AA-712
 from api.routers.admin_supply_content import router as admin_supply_content_router  # AA-835
 from api.routers.admin_content_workspace import router as admin_content_workspace_router  # AA-1148
@@ -449,6 +450,7 @@ app.include_router(admin_tenant_compliance_router)  # AA-1039 R6 — /admin/tena
 app.include_router(admin_my_work_router)  # AA-1156 — GET /admin/my-work/summary (content queues of the caller's role)
 app.include_router(admin_tenant360_router)  # AA-766 — /admin/tenants/{id}/{cost,quality,markets}
 app.include_router(photos_public_router)  # AA-708 — /content/photos/{id} (public image redirect)
+app.include_router(tour_preview_public_router)  # AA-1181 b — /content/tour-previews/{token} (signed preview link)
 app.include_router(v1_progress_router)  # AA-637 — GET /v1/progress/{kind}/{job_id}
 app.include_router(catalog_http_router)  # AA-976 — /catalog/v1 (catalog.http.v1, M2M cis.catalog/read)
 app.include_router(tenant_membership_router)  # AA-978 — /tenant/membership/v1 (M2M cis.tenant/read)

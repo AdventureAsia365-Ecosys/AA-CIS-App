@@ -97,6 +97,10 @@ to [`docs/context/`](docs/context/); read the page of the area you change before
   only their own schema (+ `shared.llm_call_log` telemetry); the `tripplanner` DB role is read-only on
   `shared.destinations` (migration 201). The place pipeline (extraction, geocoding, tour graph) still
   lives in the TripPlanner, frozen until it moves to CIS (AA-712).
+- TripPlanner reads CIS content through the `catalog.*` views, with one HTTP exception: the draft of a hand-made tour,
+  by a short-lived signed preview link (`GET /content/tour-previews/{token}`, contract `catalog.tour.preview` v1,
+  AA-1181 b; `services/content_workspace/preview.py`). The token is signed with a sub-key of the existing
+  CIS↔TripPlanner purge secret; nothing is stored.
 
 ---
 
