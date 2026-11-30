@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.23.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.22.0...v0.23.0) (2026-11-30)
+
+
+### Features
+
+* AWS bill PDF per account and month and the whole-system monthly cost statement ([#1744](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1744)) ([b442bc5](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b442bc5c000eae5e4f821a6aa4e39fb326b0e44e))
+* AWS bill PDF seal table and the fixed plans setting of the cost statement ([#1743](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1743)) ([82c9292](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/82c9292314de9d214c780475759f677eeccffbdd))
+* AWS budgets and credits as spend settings instead of env vars (CIS 506) ([#1749](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1749)) ([994dbd6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/994dbd678851bf07cc32282f5ca81649e12660db))
+* content workspace impact box - agencies, TripPlanner pages and Booking plans a publish reaches ([#1742](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1742)) ([91c24c4](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/91c24c493738a9478a1c145c466bd7f8d2cc7647))
+* content workspace supplier prefill from Booking and catalog place picker ([#1737](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1737)) ([de29295](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/de29295875be075ca8c2bfda1f43101492f91820))
+* facts draft for live hand-made tours ([#1751](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1751)) ([3334a21](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/3334a2168520bef84a7cefb7546d2f7d4e7e6f12))
+* images on hand-made tours, picked from the photo library ([#1748](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1748)) ([1c0573d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1c0573df17439e31b1647f80f0e47be56419bd89))
+* monthly AWS bill tables with a closed-month guard and their settings ([#1739](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1739)) ([1e8a525](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1e8a52511791a2c3be8adc42c9c163fcc22074e5))
+* monthly AWS bills job, Cost Explorer MONTHLY reads, bill API and the Monthly bills tab ([#1740](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1740)) ([cbbdac5](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/cbbdac5ef0dfa4bf7f2e18f51b8dfaec6d8c02f0))
+* retention kinds for the status events and external check results; cost statement cover tolerance from settings ([#1750](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1750)) ([df763f6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/df763f690029ed3759386fce2cff184cce2f0636))
+* the Content studio follows the agency's AA assortment from Booking ([#1752](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1752)) ([2358b70](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/2358b70811572d8349ab67f0920370f11b4174ea))
+* TripPlanner preview link of a hand-made tour before it is published (CIS 508) ([#1753](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1753)) ([4a7cdc8](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/4a7cdc82c84ec75eb5d8571021f549f0e7a5320a))
+
+
+### Bug Fixes
+
+* bare /admin takes a signed-in staff member to their landing page ([#1736](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1736)) ([1c986b6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1c986b6a6f5c77eb5a1f4f2ca8d699de15887087))
+* cost statement counts Bedrock spend its AWS bill does not cover, and Spend downloads keep their headers ([#1746](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1746)) ([b1cacff](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b1cacff1549891039da3b93791a925c5589cb2d4))
+
 ## [0.22.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.21.0...v0.22.0) (2026-11-29)
 
 
