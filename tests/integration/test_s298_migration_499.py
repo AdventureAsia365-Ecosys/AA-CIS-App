@@ -38,6 +38,22 @@ def _block() -> list[dict]:
     return json.loads(EDIT_RE.search(_text()).group(1))
 
 
+def _edited_later() -> set:
+    """Keys whose description / guide a later file changes (a settings-guide or settings-edit block after 499, e.g. CIS
+    504 on cis.ops.status_history_days): the later file owns their text, so the full replay ends on it and a replay of
+    499 alone puts 499's text back on them (the test_aa1096_migration_424 rule)."""
+    from scripts.settings import gen_compiled_defaults as gen
+    keys: set = set()
+    for path in sorted(gen.MIGRATIONS.glob("*.sql")):
+        m = gen.FILE_RE.match(path.name)
+        if not m or int(m.group(1)) <= 499:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for block in gen.GUIDE_RE.findall(text) + gen.EDIT_RE.findall(text):
+            keys |= {r["key"] for r in json.loads(block)}
+    return keys
+
+
 @pytest_asyncio.fixture
 async def conn():
     c = await asyncpg.connect(DSN)
@@ -57,8 +73,11 @@ async def test_499_registered_and_rows_are_the_compiled_defaults(conn):
     assert len(block) == 79 and all(set(r) == {"key", "description"} for r in block)
     rows = {r["key"]: r["description"] for r in await conn.fetch(
         "SELECT key, description FROM shared.setting_definition WHERE key = ANY($1::text[])", [r["key"] for r in block])}
+    later = _edited_later()
     for r in block:
-        assert rows[r["key"]] == r["description"] == settings.definition(r["key"]).description, r["key"]
+        assert rows[r["key"]] == settings.definition(r["key"]).description, r["key"]
+        if r["key"] not in later:
+            assert rows[r["key"]] == r["description"], r["key"]
 
 
 @pytest.mark.asyncio
@@ -101,11 +120,12 @@ async def test_values_and_rules_unchanged(conn):
 
 @pytest.mark.asyncio
 async def test_rerun_changes_nothing(conn):
-    sql = ("SELECT key, description FROM shared.setting_definition UNION ALL "
+    sql = ("SELECT key, description FROM shared.setting_definition WHERE NOT key = ANY($1::text[]) UNION ALL "
            "SELECT feature_key, description FROM shared.entitlement_feature ORDER BY 1")
-    before = await conn.fetch(sql)
+    later = sorted(_edited_later())
+    before = await conn.fetch(sql, later)
     await conn.execute(_body())
-    assert [tuple(r) for r in before] == [tuple(r) for r in await conn.fetch(sql)]
+    assert [tuple(r) for r in before] == [tuple(r) for r in await conn.fetch(sql, later)]
 
 
 @pytest.mark.asyncio

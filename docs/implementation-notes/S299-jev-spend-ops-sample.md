@@ -74,5 +74,9 @@ finding 3 (`JEV_SPEND_SQL`, mean 302 ms, p95 ~590 ms, the biggest disk reader fo
   `retention_live_enabled` reads "fail" until that first live run (every kind in SPECS counts). Check the Jev Settings
   card / `POST /admin/decisions/jev-credit/check` shows the same spend as before, and in the W50 probe the statement
   mean drops from ~300 ms.
+- **A later settings-edit of an earlier seed.** 504 edits the description of `cis.ops.status_history_days`, which CIS 499
+  also edited. `test_s298_migration_499` now follows the `test_aa1096_migration_424` rule: keys a later file edits
+  must equal the compiled default (504's text), not 499's block, and its rerun check leaves them out (a replay of 499
+  alone puts 499's text back on them).
 - **Follow-ups (not here).** `acp_shared.ops_event` (proposed 30 days) and `acp_shared.ops_external_check` (proposed 14
   days) still have no deletion job.
