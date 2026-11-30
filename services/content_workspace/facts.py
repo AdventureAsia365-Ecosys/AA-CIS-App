@@ -190,16 +190,21 @@ def _item(key: str, ok: bool, message: str, *, required: bool = True, **params: 
 
 
 def checklist(facts: dict, *, limits: Limits, country_ok: bool, supplier: Optional[dict],
-              wording: Optional[dict]) -> list[dict]:
+              wording: Optional[dict], typed_places: Optional[tuple[list[int], list[str]]] = None,
+              typed_allowed: bool = True) -> list[dict]:
     """The required list of a hand-made tour, in form order. ``supplier`` is the linked supplier as the Booking view
     lists it (None: not linked; status "unknown" when the view cannot be read, which does not block, "missing" when
     the view no longer lists the id, which does), ``wording`` the fields of the open
-    draft (or the live version). Items with ``required`` False are hints that never block a publish."""
+    draft (or the live version). ``typed_places`` is (day numbers, names) of the places that are not catalog places
+    (services/content_workspace/places.py ``typed``; None: not known, nothing flagged); it is a hint while
+    ``typed_allowed`` (setting cis.content.manual_tour.typed_places), else required. Items with ``required`` False are
+    hints that never block a publish."""
     days = facts.get("days") or []
     n_days, nights = len(days), facts.get("nights")
     inc, exc = facts.get("inclusions") or [], facts.get("exclusions") or []
     overlap = sorted({x.lower() for x in inc} & {x.lower() for x in exc})
     sup_status = (supplier or {}).get("status")
+    typed_days, typed_names = typed_places or ([], [])
     w = wording or {}
     items = [
         _item("name", bool(facts.get("name")), "Give the tour a name"),
@@ -217,6 +222,8 @@ def checklist(facts: dict, *, limits: Limits, country_ok: bool, supplier: Option
               missing=[i + 1 for i, d in enumerate(days) if not d.get("title")]),
         _item("day_places", n_days > 0 and all(d.get("places") for d in days), "Every day needs at least one place",
               missing=[i + 1 for i, d in enumerate(days) if not d.get("places")]),
+        _item("day_places_catalog", not typed_names, "Pick every place from the catalog (a typed place is not on "
+              "the map)", required=not typed_allowed, missing=typed_days, places=typed_names),
         _item("day_descriptions", n_days > 0 and all(d.get("description") for d in days),
               "Every day needs a description of what happens",
               missing=[i + 1 for i, d in enumerate(days) if not d.get("description")]),

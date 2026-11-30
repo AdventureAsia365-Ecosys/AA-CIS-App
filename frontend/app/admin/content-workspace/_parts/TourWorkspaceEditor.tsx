@@ -12,7 +12,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ApiError, Badge, Button, Field, Input, K, PageFrame, PageHeader, Section, Tabs, apiGet, apiSend, useAdminIdentity,
   useFormat, useIsPhone, useT, useToast, type Translator,
@@ -20,12 +20,13 @@ import {
 import TourDraftEditor from "../../_components/TourDraftEditor";
 import { can } from "@/lib/rbac";
 import {
-  CW_API, CW_PAGE, bodyOf, emptyForm, formKey, formOf, noticeKeys, savedTypeLabel, stateTone, tourHref, type FactsForm,
-  type Options, type Supplier, type TourView,
+  CW_API, CW_PAGE, bodyOf, emptyForm, formKey, formOf, noticeKeys, placeKey, savedTypeLabel, stateTone, tourHref,
+  typedFromChecklist, type CheckItem, type FactsForm, type Options, type PlaceMarks, type Supplier, type TourView,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { FactsForm as FactsSections } from "./FactsForm";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
+import type { PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
 
 type Status = "idle" | "saving" | "saved" | "error" | "stale";
@@ -146,7 +147,7 @@ function Editor({ tourId, view }: { tourId: string | null; view: TourView | null
       <Notices view={view} writer={writer} status={saver.status} />
       <Layout aside={<Aside view={view} />}>
         <EditorTabs tourId={tourId} title={title} form={form} set={set} readOnly={readOnly}
-          tourTypeLabel={savedTypeLabel(view)} />
+          tourTypeLabel={savedTypeLabel(view)} view={view} />
         <SaveBar tourId={tourId} view={view} readOnly={readOnly} form={form} dirty={saver.dirty} status={saver.status}
           reason={reason} setReason={setReason} onCreate={() => void create()}
           onSave={(r) => void saver.save(r).then((ok) => { if (ok) setReason(""); })} />
@@ -225,21 +226,32 @@ function pickerList(data: { available: boolean; items: Supplier[] } | undefined)
   return data.available ? data.items : null;
 }
 
-function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel }: {
+/** The day cards' shared place picker state (AA-1181 c): the settings, the tour's country, and what is known about
+ *  each place name (picked / typed in this session; typed per the API's required list). */
+function usePlaceCtx(options: Options | undefined, country: string, checklist: CheckItem[] | undefined): PlaceCtx {
+  const [marks, setMarks] = useState<PlaceMarks>({});
+  const serverTyped = useMemo(() => typedFromChecklist(checklist), [checklist]);
+  const mark = useCallback((name: string, kind: "catalog" | "typed") =>
+    setMarks((m) => ({ ...m, [placeKey(name)]: kind })), []);
+  return { picker: options?.place_picker, country, marks, serverTyped, mark };
+}
+
+function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel, view }: {
   tourId: string | null; title: string; form: FactsForm; set: (p: Partial<FactsForm>) => void; readOnly: boolean;
-  tourTypeLabel?: string | null;
+  tourTypeLabel?: string | null; view: TourView | null;
 }) {
   const t = useT(CW);
   const [tab, setTab] = useState("facts");
   const [supplierQuery, setSupplierQuery] = useState("");
   const options = useOptions();
   const sup = useSuppliers(supplierQuery, form.country);
+  const placeCtx = usePlaceCtx(options.data, form.country, view?.checklist);
   const id = tourId ?? "";
   const panes: Record<string, () => React.ReactNode> = {
     facts: () => (
       <FactsSections form={form} set={set} options={options.data} suppliers={pickerList(sup.data)}
         supplierQuery={supplierQuery} setSupplierQuery={setSupplierQuery} readOnly={readOnly}
-        tourTypeLabel={tourTypeLabel} />),
+        tourTypeLabel={tourTypeLabel} linkedSupplier={view?.supplier ?? null} placeCtx={placeCtx} />),
     wording: () => <Wording tourId={id} twoPerson={options.data?.two_person_publish === true} />,
     preview: () => <Preview tourId={tourId} form={form} />,
     history: () => <History tourId={id} />,

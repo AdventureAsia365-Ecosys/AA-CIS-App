@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -1759,6 +1759,42 @@
    }
   },
   {
+   "key": "cis.content.manual_tour.place_search_limit",
+   "app": "cis",
+   "area": "content",
+   "label": "Hand-made tour: places listed per search",
+   "description": "The most catalog places one search of the place picker lists on a day card of a hand-made tour in the content workspace (/admin/content-workspace). The exact name comes first, then names that start with the search, then places of the tour's country. Read by services/content_workspace/policy.py.",
+   "value_type": "int",
+   "unit": "places",
+   "min_value": 5,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 20,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many catalog places the place picker of a day card shows for one search.",
+     "raise": "Higher: a short search such as \"ba\" still shows the place staff want, but the list under the day card gets long.",
+     "lower": "Lower: a short, tidy list; staff type a few more letters to find a place with a common name.",
+     "when": "Raise it if staff often cannot find a place without typing its whole name; lower it if the list is too long to scan on a phone.",
+     "example": "With the default of 20: typing \"river\" shows at most 20 catalog places whose name contains \"river\"."
+    },
+    "vi": {
+     "what": "Ô chọn địa điểm của một thẻ ngày hiện tối đa bao nhiêu địa điểm trong danh mục cho một lần tìm.",
+     "raise": "Cao hơn: tìm ngắn như \"ba\" vẫn thấy địa điểm cần chọn, nhưng danh sách dưới thẻ ngày dài hơn.",
+     "lower": "Thấp hơn: danh sách ngắn gọn; nhân viên gõ thêm vài chữ để tìm địa điểm có tên phổ biến.",
+     "when": "Tăng nếu nhân viên hay phải gõ đủ tên mới thấy địa điểm; giảm nếu danh sách quá dài để đọc trên điện thoại.",
+     "example": "Với mặc định 20: gõ \"river\" hiện tối đa 20 địa điểm trong danh mục có chữ \"river\" trong tên."
+    }
+   }
+  },
+  {
    "key": "cis.content.manual_tour.quick_exclusions",
    "app": "cis",
    "area": "content",
@@ -1888,6 +1924,42 @@
      "lower": "Bớt loại: không chọn được loại đó cho tour mới nữa; tour đã có loại đó vẫn giữ nguyên.",
      "when": "Thêm khi AA bắt đầu bán kiểu chương trình mới; đổi nhãn để đổi chữ trong nội dung tour từ lần lưu kế tiếp.",
      "example": "Với danh sách mặc định, nhân viên chọn \"Private tour\" hoặc \"Join-in group tour\", và nội dung nguồn của tour ghi \"Tour type: Private tour\"."
+    }
+   }
+  },
+  {
+   "key": "cis.content.manual_tour.typed_places",
+   "app": "cis",
+   "area": "content",
+   "label": "Hand-made tour: allow places outside the catalog",
+   "description": "When on, staff may type a place on a day card of a hand-made tour that is not in the catalog: it is flagged on the card and listed as a hint in the required list, and the pipeline locates it later. When off, the editor offers catalog places only and a tour whose days hold a typed place cannot be published until each one is picked from the catalog. Read by services/content_workspace/policy.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether staff may type a place that is not in the catalog on a day card of a hand-made tour.",
+     "raise": "Turn on: a tour can name a small place the catalog does not have yet; it is flagged and located by the pipeline later.",
+     "lower": "Turn off: every place is picked from the catalog, so every place of the tour is on the map, but a place missing from the catalog blocks the publish until it is added.",
+     "when": "Turn it off once the catalog covers the places AA sells; keep it on while suppliers often send places the catalog lacks.",
+     "example": "With the default (on): staff type \"Quiet Bay\", the card shows it as typed and the required list adds a hint; the tour can still be published."
+    },
+    "vi": {
+     "what": "Nhân viên có được gõ một địa điểm không có trong danh mục vào thẻ ngày của tour tạo tay hay không.",
+     "raise": "Bật: tour ghi được địa điểm nhỏ mà danh mục chưa có; địa điểm đó được đánh dấu và pipeline định vị sau.",
+     "lower": "Tắt: mọi địa điểm phải chọn từ danh mục nên địa điểm nào cũng có trên bản đồ, nhưng địa điểm thiếu trong danh mục chặn xuất bản cho tới khi được thêm.",
+     "when": "Tắt khi danh mục đã đủ các địa điểm AA bán; giữ bật khi nhà cung cấp hay gửi địa điểm danh mục chưa có.",
+     "example": "Với mặc định (bật): nhân viên gõ \"Quiet Bay\", thẻ ngày ghi là địa điểm gõ tay và danh sách bắt buộc thêm một gợi ý; tour vẫn xuất bản được."
     }
    }
   },
