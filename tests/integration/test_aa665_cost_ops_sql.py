@@ -157,7 +157,6 @@ async def test_rows_without_a_job_inside_a_recorded_incident_are_attributed_to_i
 @pytest.mark.asyncio
 async def test_forecast_reads_rolled_raw_dfs_ce_and_budgets(pool, monkeypatch):
     monkeypatch.setattr("shared.aws_client.bronze.caller_account_id", lambda: ACC2_ID)   # as conftest does
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV, raising=False)
     now = _utc(2025, 2, 20, 12)
     async with pool.acquire() as c:
         for d in range(13, 20):                                   # 13..19/02: 1 USD a day on acc3, raw rows

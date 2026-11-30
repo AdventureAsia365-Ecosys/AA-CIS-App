@@ -90,8 +90,10 @@
       acc3; a `retired` row only for a month that still holds acc1 history),
       month to date + mean of the last 7 complete days x days left. DB only: the AI rows read
       `llm_call_daily`/`llm_call_log` like Cost per app, the AWS rows the STORED Cost Explorer snapshots (never a live
-      CE call). Budgets: `spend_budget` global daily cap x days in the month; AWS from `cost_ops.AWS_MONTHLY_BUDGET_USD`
-      (env `COST_OPS_AWS_BUDGETS_USD` overrides) until the AWS Budgets are read live (AA-665 C5).
+      CE call). Budgets: `spend_budget` global daily cap x days in the month; AWS from setting
+      `cis.spend.aws_monthly_budgets_usd` (`{infra, llm_fallback: USD a month}`, AA-1197 item 4, CIS 506; it mirrors the
+      AWS Budgets in AA-CIS-Infra, read by `api/services/aws_budget_settings.py`) until the AWS Budgets are read live
+      (AA-665 C5).
     - DataForSEO › Runs: `shared.dfs_call_log.job_id` (migration 293) is the job running when the call was made
       (`call_log.current_job_id()`, as for `llm_call_log`); `GET /admin/dfs-usage/runs` groups spend by job with its
       kind, starter, payload scope, status, error and the job's LLM cost; `infer_unlinked=true` matches rows without a
@@ -360,9 +362,10 @@
     (`refresh_if_stale=False`) / `cost_ops.cost_forecast` / `cost_explorer.read_cost_range` (a month's AWS data is
     labelled missing / partial / provisional / final; a report never calls Cost Explorer), budget bells, the
     contract views; OPS-08 adds catalog sizes and one CloudWatch GetMetricData call for the RDS metrics (already
-    granted; unreadable = named, not failed). Per-App budgets mirror Terraform in `cost_ops.APP_MONTHLY_BUDGET_USD`
-    (env `COST_OPS_APP_BUDGETS_USD`); the LLM account credit is set by hand in env `COST_OPS_CREDITS_USD`
-    (`acc3=<usd>@<expiry>`). A source that cannot be read is a line in the report ("not wired" / "not readable"),
+    granted; unreadable = named, not failed). Per-App budgets mirror Terraform in setting
+    `cis.spend.aws_app_monthly_budgets_usd`; the LLM account credit is set by hand in setting `cis.spend.aws_credits_usd`
+    (`{"llm_fallback": {"usd": <remaining>, "expires_on": "YYYY-MM-DD"}}`; AA-1197 item 4, CIS 506: the three AWS
+    budget / credit values are Platform › Settings keys, no env var). A source that cannot be read is a line in the report ("not wired" / "not readable"),
     never a failed run. No migration. K-UNIT-TOUR counts tours published or republished (published_at or updated_at
     in the month, CIS 273); EX-01 falls back to the live v_tour_liveness count when the week has no K-CAT-LIVE snapshot.
   - **Quality, reliability and data reports (AA-1003 R4)**: `report_generate` also renders the weekly **CIS-01**

@@ -418,10 +418,10 @@ def _money_week_md(w: dict, first: date, last: date) -> list[str]:
                f"({runway_status(b['jev']['runway_days'], b['jev']['estimated_left_usd'] is not None)})."]
         c = b["acc3_credit"]
         if c is None:
-            md.append(f"- LLM account credit: {NOT_WIRED} (set COST_OPS_CREDITS_USD on the worker, e.g. "
-                      "acc3=<remaining>@<expiry date>).")
+            md.append(f"- LLM account credit: {NOT_WIRED} (set it on Platform › Settings, AWS credits left per "
+                      "account: llm_fallback, remaining USD and expiry date).")
         else:
-            md.append(f"- LLM account credit: {usd(c['remaining_usd'])} as set on the worker, burn "
+            md.append(f"- LLM account credit: {usd(c['remaining_usd'])} as set in Platform settings, burn "
                       f"{usd(c['per_day_usd'])} a day, runway {fmt(c['runway_days'], 'days')}, expires "
                       f"{c['expires_on'] or '—'}" + (f"; {c['flag']}." if c["flag"] else "."))
         md.append("")
@@ -472,7 +472,7 @@ def render_fi02(reg: Registry, report: Report, first: date, last: date, facts: d
                   else b["acc3_credit"]["runway_days"],
                   NOT_WIRED if "error" in b or not b.get("acc3_credit") else
                   ("amber" if b["acc3_credit"]["flag"] else "ok"),
-                  "credit set by hand (COST_OPS_CREDITS_USD)" if b.get("acc3_credit") else
+                  "credit set by hand (Platform settings: AWS credits left)" if b.get("acc3_credit") else
                   "no credit balance is stored yet"),
     ]
     md = _header(report, first, last, generated_at, headline)
@@ -950,7 +950,7 @@ def vendor_kpis(v: dict) -> list[dict]:
         _kpi_line("K-VEND-SPEND", v["total_usd"], "info", "Bedrock (LLM account), OpenAI, Jev, DataForSEO, geocoder"),
         _kpi_line("K-VEND-EXPIRY", None if not credit else credit["left_at_expiry_usd"],
                   NOT_WIRED if not credit else ("amber" if credit["flag"] else "ok"),
-                  "LLM account credit (COST_OPS_CREDITS_USD)" if credit else "no credit balance stored"),
+                  "LLM account credit (Platform settings: AWS credits left)" if credit else "no credit balance stored"),
         _kpi_line("K-VEND-HEADROOM", None, NOT_WIRED, "free-plan usage (Vercel, Sentry, GitHub, Geoapify, Linear) is "
                   "not read by the platform: fill in by hand"),
         _kpi_line("K-VEND-DPA", None, NOT_WIRED, "contract and DPA status live in the legal register (root repo)"),
@@ -961,10 +961,10 @@ def credits_md(b: dict) -> list[str]:
     if "error" in b:
         return [f"- Balances not readable: {b['error']}", ""]
     c = b["acc3_credit"]
-    line = (f"- LLM account credit: {NOT_WIRED} (set COST_OPS_CREDITS_USD on the worker)." if c is None else
-            f"- LLM account credit {usd(c['remaining_usd'])} as set on the worker, burn {usd(c['per_day_usd'])} a day, "
-            f"runway {fmt(c['runway_days'], 'days')}, expires {c['expires_on'] or '—'}, left at expiry "
-            f"{usd(c['left_at_expiry_usd'])}" + (f" ({c['flag']})." if c["flag"] else "."))
+    line = (f"- LLM account credit: {NOT_WIRED} (Platform › Settings, AWS credits left)." if c is None else
+            f"- LLM account credit {usd(c['remaining_usd'])} as set in Platform settings, burn "
+            f"{usd(c['per_day_usd'])} a day, runway {fmt(c['runway_days'], 'days')}, expires {c['expires_on'] or '—'}, "
+            f"left at expiry {usd(c['left_at_expiry_usd'])}" + (f" ({c['flag']})." if c["flag"] else "."))
     return [f"- DataForSEO balance {usd(b['dfs']['balance_usd'])}, runway {fmt(b['dfs']['runway_days'], 'days')}.",
             f"- Jev estimated left {usd(b['jev']['estimated_left_usd'])}, runway "
             f"{fmt(b['jev']['runway_days'], 'days')}.", line, ""]

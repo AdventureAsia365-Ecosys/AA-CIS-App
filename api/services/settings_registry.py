@@ -309,12 +309,15 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     """Why ``value`` breaks the shape its key needs beyond the generic value-type check (None = fine). A json key with a
     structured value names its check here: ``cis.content.ai_disclosure`` (AA-1168, CIS 463): an English line, every
     line non-empty and one line, one hashtag; the disclosure can be reworded, never blanked.
-    ``cis.spend.fixed_plan_costs_usd`` (AA-1197, CIS 503): plans with usd 0..100000 and a from / to month window."""
-    from api.services import cost_statement_settings
+    ``cis.spend.fixed_plan_costs_usd`` (AA-1197, CIS 503): plans with usd 0..100000 and a from / to month window.
+    ``cis.spend.aws_monthly_budgets_usd`` / ``aws_app_monthly_budgets_usd`` / ``aws_credits_usd`` (AA-1197 item 4,
+    CIS 506): known account keys or well-formed App tags, a credit entry ``{"usd", "expires_on"}``."""
+    from api.services import aws_budget_settings, cost_statement_settings
     from services.acp_content_writing import ai_disclosure_setting
 
     checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
-              cost_statement_settings.KEY: cost_statement_settings.value_problem}
+              cost_statement_settings.KEY: cost_statement_settings.value_problem,
+              **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None
 

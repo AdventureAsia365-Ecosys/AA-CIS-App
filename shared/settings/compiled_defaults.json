@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -14381,6 +14381,49 @@
    }
   },
   {
+   "key": "cis.spend.aws_app_monthly_budgets_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "AWS budget per app (USD a month)",
+   "description": "The monthly AWS budget of each App cost-allocation tag on the main infrastructure account, as {app tag: USD a month} (lower-case tags such as cis, tripplanner, booking, crm, identity, shared). The monthly money report compares each app's AWS spend with it (amber from 80 %, red above 100 %) and sums it for the budget vs actual table. It mirrors the per-app AWS Budgets set in AA-CIS-Infra (presentation only): changing it here never changes an AWS Budget, so change both together. An app left out shows no budget; spend without a tag is always listed as untagged. At most 20 apps, each amount 0-100000.",
+   "value_type": "json",
+   "unit": "USD/month",
+   "min_value": 0,
+   "max_value": 100000,
+   "allowed_values": null,
+   "default_value": {
+    "cis": 90,
+    "tripplanner": 10,
+    "booking": 25,
+    "crm": 35,
+    "identity": 10,
+    "shared": 120
+   },
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The monthly AWS budget of each app (its App cost tag) that the monthly money report measures the app's AWS spend against.",
+     "raise": "A higher budget for an app: its row turns amber or red later in the report.",
+     "lower": "A lower budget: the row warns sooner; set too low, the app is flagged every month.",
+     "when": "Change it with the per-app AWS Budgets in the infrastructure code, or when an app starts or stops running on the platform.",
+     "example": "With the default (cis 90, tripplanner 10, booking 25, crm 35, identity 10, shared 120 USD), a CIS month of 80 USD shows amber and 95 USD shows red."
+    },
+    "vi": {
+     "what": "Ngân sách AWS hằng tháng của từng app (theo thẻ chi phí App) mà báo cáo tiền hằng tháng dùng để so chi phí AWS của app.",
+     "raise": "Ngân sách của một app cao hơn: dòng của app chuyển vàng hoặc đỏ muộn hơn trong báo cáo.",
+     "lower": "Ngân sách thấp hơn: cảnh báo sớm hơn; đặt quá thấp thì app bị đánh dấu mọi tháng.",
+     "when": "Đổi cùng lúc với AWS Budget theo app trong mã hạ tầng, hoặc khi một app bắt đầu hay ngừng chạy trên nền tảng.",
+     "example": "Với mặc định (cis 90, tripplanner 10, booking 25, crm 35, identity 10, shared 120 USD), CIS tiêu 80 USD trong tháng hiện vàng, 95 USD hiện đỏ."
+    }
+   }
+  },
+  {
    "key": "cis.spend.aws_bill_accounts",
    "app": "cis",
    "area": "spend",
@@ -14531,6 +14574,81 @@
      "lower": "Tỉ lệ thấp hơn: giảm ít đã giữ hoá đơn đã lưu; một điều chỉnh giảm thật khi đó cần quản trị viên chạy bản sửa.",
      "when": "Giữ mặc định quanh lúc chuyển tổ chức; hạ xuống nếu câu trả lời thiếu lọt qua, tăng lên nếu điều chỉnh thật bị giữ lại.",
      "example": "Với mặc định 0.5, một tháng đã lưu 200 USD sử dụng giữ nguyên số khi lượt làm mới trả về 90 USD, và nhận 120 USD."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_credits_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "AWS credits left per account",
+   "description": "AWS credits that pay an account's bill before the card does (for example an AWS promotional credit), which no AWS API reads: {account: {\"usd\": remaining USD, \"expires_on\": \"YYYY-MM-DD\" (optional)}}, accounts infra and llm_fallback. The weekly and monthly money reports show the LLM fallback account's credit runway from it (remaining amount at the current burn, the amount left at expiry, and a flag when more than 50 USD would expire unused). Update the remaining amount by hand from the AWS Billing console's Credits page. Empty (the default): the reports say no credit balance is stored. Each amount 0-100000.",
+   "value_type": "json",
+   "unit": "USD",
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {},
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The AWS credit still left on each account and its expiry date, used for the credit runway in the money reports.",
+     "raise": "A higher remaining amount: the reports show a longer runway and more credit left at expiry.",
+     "lower": "A lower amount: the runway shortens; zero means the credit is used up and the card pays the bill.",
+     "when": "Copy the remaining amount from the AWS Billing console's Credits page about once a month, and when a new credit is granted.",
+     "example": "With the default (empty), no runway is shown; with {\"llm_fallback\": {\"usd\": 200, \"expires_on\": \"2026-12-31\"}} and a burn of 5 USD a day, the runway is 40 days."
+    },
+    "vi": {
+     "what": "Tín dụng AWS còn lại trên từng tài khoản và ngày hết hạn, dùng để tính số ngày tín dụng còn đủ trong báo cáo tiền.",
+     "raise": "Số còn lại cao hơn: báo cáo hiện số ngày còn đủ dài hơn và tín dụng còn dư lúc hết hạn nhiều hơn.",
+     "lower": "Số thấp hơn: số ngày còn đủ ngắn lại; bằng không nghĩa là tín dụng đã hết và thẻ trả hoá đơn.",
+     "when": "Chép số còn lại từ trang Credits trong AWS Billing khoảng mỗi tháng một lần, và khi được cấp tín dụng mới.",
+     "example": "Với mặc định (rỗng), báo cáo không hiện số ngày; với {\"llm_fallback\": {\"usd\": 200, \"expires_on\": \"2026-12-31\"}} và mức tiêu 5 USD một ngày, còn đủ 40 ngày."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_monthly_budgets_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "AWS budget per account (USD a month)",
+   "description": "The monthly AWS budget of each ecosystem account, as {account: USD a month}, with the accounts infra (the main infrastructure account) and llm_fallback (the LLM fallback account). AI & spend > Spend > Forecast compares each account's month-end forecast with it (warn from 80 %, over above 100 %), and the weekly and monthly money reports use it for budget vs actual. It mirrors the AWS Budgets set in AA-CIS-Infra (presentation only): changing it here never changes an AWS Budget or its alert e-mails, so change both together. An account left out shows no budget. Each amount 0-100000.",
+   "value_type": "json",
+   "unit": "USD/month",
+   "min_value": 0,
+   "max_value": 100000,
+   "allowed_values": null,
+   "default_value": {
+    "infra": 300,
+    "llm_fallback": 100
+   },
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The monthly AWS budget of each account that the Spend forecast and the money reports measure the AWS bill against.",
+     "raise": "A higher budget: the forecast row turns amber or red later; an overspend shows up later on the page and in the reports.",
+     "lower": "A lower budget: the row warns sooner; set too low, it is amber or red every month and the warning stops meaning anything.",
+     "when": "Change it in the same week as the AWS Budget of that account in the infrastructure code, so the page and the AWS alert e-mails agree.",
+     "example": "With the default {\"infra\": 300, \"llm_fallback\": 100}, a main account forecast of 250 USD shows amber (above 80 % of 300) and 310 USD shows over budget."
+    },
+    "vi": {
+     "what": "Ngân sách AWS hằng tháng của từng tài khoản, dùng để so hoá đơn AWS trong dự báo Spend và các báo cáo tiền.",
+     "raise": "Ngân sách cao hơn: dòng dự báo chuyển vàng hoặc đỏ muộn hơn; vượt chi hiện ra muộn hơn trên trang và trong báo cáo.",
+     "lower": "Ngân sách thấp hơn: cảnh báo sớm hơn; đặt quá thấp thì tháng nào cũng vàng hoặc đỏ và cảnh báo mất ý nghĩa.",
+     "when": "Đổi cùng tuần với AWS Budget của tài khoản đó trong mã hạ tầng, để trang và e-mail cảnh báo của AWS khớp nhau.",
+     "example": "Với mặc định {\"infra\": 300, \"llm_fallback\": 100}, dự báo 250 USD của tài khoản chính hiện vàng (trên 80 % của 300), 310 USD hiện vượt ngân sách."
     }
    }
   },
