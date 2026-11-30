@@ -34,19 +34,19 @@ the newer fetch wins). Cost Explorer lags ~1-2 days and is stored only when some
 row projects from its last covered day and says how fresh it is (``covered_to``, ``fetched_at``).
 
 Budgets: an AI provider's monthly budget = its ``shared.spend_budget`` ``global`` daily cap x the days in the month
-(the Budgets tab); an AWS account's = ``AWS_MONTHLY_BUDGET_USD`` (mirrors the AWS Budgets set in AA-CIS-Infra until
-AA-665 C5 reads them live; env ``COST_OPS_AWS_BUDGETS_USD`` = ``acc2=300,acc3=250`` overrides). Status: ``over`` when
+(the Budgets tab); an AWS account's = setting ``cis.spend.aws_monthly_budgets_usd`` (AA-1197 item 4, CIS 506: it
+mirrors the AWS Budgets set in AA-CIS-Infra; api/services/aws_budget_settings.py reads it). Status: ``over`` when
 the forecast exceeds the budget, ``warn`` from the row's alert percentage (default 80 %), ``ok``, ``no_budget``.
 """
 from __future__ import annotations
 
 import json
-import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 
 import structlog
 
+from api.services import aws_budget_settings
 from api.services.cost_incidents import CostIncident, incident_view, incidents_overlapping
 from api.services.platform_cost import month_window, provider_family
 from shared.aws_client import cost_explorer as ce
@@ -57,11 +57,6 @@ logger = structlog.get_logger()
 RUN_RATE_DAYS = 7
 DEFAULT_ALERT_PCT = 80
 INFER_MAX_DAYS = 31
-# AWS Budgets of each account (AA-CIS-Infra accounts/aa365/variables.tf total_monthly_budget_usd, 300 since AA-896
-# S255; accounts/acc3-bedrock cost_guard.tf acc3_budget_monthly_usd, 250). Presentation only; C5 will read the live
-# budgets. A test pins these to the Terraform defaults when the Infra checkout is next to this repo.
-AWS_MONTHLY_BUDGET_USD: dict[str, float] = {"acc2": 300.0, "acc3": 250.0}
-AWS_BUDGET_ENV = "COST_OPS_AWS_BUDGETS_USD"
 
 PROVIDER_LABELS = {
     "bedrock": "Amazon Bedrock (all accounts)",
@@ -354,52 +349,24 @@ BUDGETS_SQL = """
 
 
 def aws_budgets() -> dict[str, float]:
-    """AWS_MONTHLY_BUDGET_USD, overridden per account by env COST_OPS_AWS_BUDGETS_USD (``acc2=300,acc3=250``)."""
-    return _env_amounts(AWS_BUDGET_ENV, AWS_MONTHLY_BUDGET_USD)
-
-
-# AA-1003 R3: the per-App AWS Budgets (AA-CIS-Infra accounts/aa365/variables.tf per_app_monthly_budgets; budgets on
-# the App cost-allocation tag). Presentation only, like AWS_MONTHLY_BUDGET_USD; env COST_OPS_APP_BUDGETS_USD
-# (``cis=90,shared=120``) overrides per App.
-APP_MONTHLY_BUDGET_USD: dict[str, float] = {"cis": 90.0, "tripplanner": 10.0, "booking": 25.0, "crm": 35.0,
-                                            "identity": 10.0, "shared": 120.0}
-APP_BUDGET_ENV = "COST_OPS_APP_BUDGETS_USD"
-# AA-1003 R3: credits that pay a bill before the card does (the acc3 AWS Lift credit). No API reads them, so the
-# remaining amount is set by hand on the worker: ``acc3=249.94@2026-12-31`` (amount USD, optional @expiry date).
-CREDITS_ENV = "COST_OPS_CREDITS_USD"
-
-
-def _env_amounts(var: str, defaults: dict[str, float]) -> dict[str, float]:
-    out = dict(defaults)
-    raw = os.environ.get(var, "").strip()
-    for part in filter(None, (p.strip() for p in raw.split(","))):
-        key, _, value = part.partition("=")
-        try:
-            out[key.strip()] = float(value)
-        except ValueError:
-            logger.warning("cost_ops_budget_env_ignored", var=var, part=part[:40])
-    return out
+    """The monthly AWS budget per account key (acc2 / acc3) from setting cis.spend.aws_monthly_budgets_usd (AA-1197
+    item 4, CIS 506; it replaced a code constant and a worker env var). Presentation only: it mirrors the
+    AWS Budgets in AA-CIS-Infra (a test pins the default to the Terraform defaults when the Infra checkout is next to
+    this repo)."""
+    return aws_budget_settings.aws_budgets()
 
 
 def app_budgets() -> dict[str, float]:
-    """APP_MONTHLY_BUDGET_USD, overridden per App by env COST_OPS_APP_BUDGETS_USD."""
-    return _env_amounts(APP_BUDGET_ENV, APP_MONTHLY_BUDGET_USD)
+    """The per-App AWS budgets (AA-1003 R3; the App cost-allocation tag) from setting
+    cis.spend.aws_app_monthly_budgets_usd (CIS 506; it replaced a code constant and a worker env var)."""
+    return aws_budget_settings.app_budgets()
 
 
 def credits() -> dict[str, dict[str, Any]]:
-    """{key: {"remaining_usd", "expires_on" (date | None), "as_of": "env"}} from env COST_OPS_CREDITS_USD; {} unset.
-    A malformed entry is skipped with a warning."""
-    out: dict[str, dict[str, Any]] = {}
-    raw = os.environ.get(CREDITS_ENV, "").strip()
-    for part in filter(None, (p.strip() for p in raw.split(","))):
-        key, _, rest = part.partition("=")
-        amount, _, expiry = rest.partition("@")
-        try:
-            out[key.strip()] = {"remaining_usd": float(amount),
-                                "expires_on": date.fromisoformat(expiry.strip()) if expiry.strip() else None}
-        except ValueError:
-            logger.warning("cost_ops_credit_env_ignored", part=part[:40])
-    return out
+    """AA-1003 R3: credits that pay a bill before the card does (the LLM account's AWS credit), which no API reads:
+    ``{key: {"remaining_usd", "expires_on" (date | None)}}`` from setting cis.spend.aws_credits_usd (CIS 506; it
+    replaced a worker env var), ``{}`` with the default. A malformed entry is skipped with a warning."""
+    return aws_budget_settings.credits()
 
 
 def days_in_month(month_start: date) -> int:
@@ -564,7 +531,7 @@ async def cost_forecast(pool: Any, month: Optional[str] = None, *, now: Optional
                            1 for d in days
                            if ce_complete_until - timedelta(days=RUN_RATE_DAYS) <= d < ce_complete_until))
         _with_budget(row, aws_budget.get(acc), DEFAULT_ALERT_PCT,
-                     "AWS Budgets (mirrored in code until the live budgets are read)")
+                     "Platform settings: AWS budget per account (mirrors the AWS Budget)")
         aws.append(row)
 
     totals = {k: round(sum(p[k] for p in providers), 4) for k in ("mtd_usd", "forecast_usd")}
@@ -584,7 +551,8 @@ async def cost_forecast(pool: Any, month: Optional[str] = None, *, now: Optional
                          "shared.dfs_call_log; the CRM's own gateway is not included",
             "aws_accounts": "stored Cost Explorer snapshots (no live call): shared.cost_explorer_snapshot, and for "
                             "the main account shared.cost_explorer_app_snapshot when fetched later",
-            "budgets": "shared.spend_budget global daily cap x days in month; AWS from AWS_MONTHLY_BUDGET_USD",
+            "budgets": "shared.spend_budget global daily cap x days in month; AWS from setting "
+                       "cis.spend.aws_monthly_budgets_usd",
             "forecast": f"month to date over complete days + mean of the last {RUN_RATE_DAYS} complete days x days "
                         "left",
         },

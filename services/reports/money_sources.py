@@ -21,8 +21,8 @@ Sources (names: root docs/architecture/db-schema-reference.md). No LLM, no paid 
                   (`aws_status`), with the way to refresh it (open Platform › Cost for that month, run again).
   vendors         shared.dfs_call_log, shared.dfs_balance_snapshot (latest), geo.geocode_call, shared.decision_log
                   (Jev decisions), shared.jev_credit_topup via shared.jev_credit.estimate.
-  budgets         shared.spend_budget, the AWS / App budgets mirrored in api.services.cost_ops, budget bells
-                  (shared.notifications event spend_budget_alert), credits from env COST_OPS_CREDITS_USD.
+  budgets         shared.spend_budget, the AWS / App budget settings (cost_ops), budget bells
+                  (shared.notifications event spend_budget_alert), credits from setting cis.spend.aws_credits_usd.
   demand / units  gold_aa_internal.published_tours (published_at = first publish, updated_at = last republish,
                   CIS 273), gold_aa_internal.v_tour_liveness (tours live now); the ops.overview.v1 contract views
                   tripplanner.v_ops_traffic_daily and booking.v_ops_funnel_daily (cis_app SELECT; unreadable =

@@ -246,11 +246,15 @@ def test_budget_status():
     assert cost_ops.budget_status(240, 250, alert_pct=99) == "ok"
 
 
-def test_aws_budgets_env_override(monkeypatch):
-    monkeypatch.setenv(cost_ops.AWS_BUDGET_ENV, "acc2=300, acc3=20,bad")
-    assert cost_ops.aws_budgets() == {"acc2": 300.0, "acc3": 20.0}
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV)
-    assert cost_ops.aws_budgets() == cost_ops.AWS_MONTHLY_BUDGET_USD
+def test_aws_budgets_come_from_the_setting(monkeypatch):
+    """AA-1197 item 4 (CIS 506): the default is the old code default; an approved value replaces it."""
+    from shared import settings
+
+    assert cost_ops.aws_budgets() == {"acc2": 300.0, "acc3": 100.0}
+    real = settings.get
+    monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: {"infra": 320, "llm_fallback": 20}
+                        if key == "cis.spend.aws_monthly_budgets_usd" else real(key, tenant_id))
+    assert cost_ops.aws_budgets() == {"acc2": 320.0, "acc3": 20.0}
 
 
 @pytest.mark.asyncio
@@ -258,7 +262,6 @@ async def test_cost_forecast_providers_aws_and_budgets(monkeypatch):
     now = datetime(2026, 10, 28, 9, tzinfo=timezone.utc)
     monkeypatch.setattr("shared.aws_client.cost_explorer.account_key",
                         lambda a: {"A2": "acc2", "A3": "acc3"}.get(a))
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV, raising=False)
     ai = []
     for d in range(21, 28):
         day = date(2026, 10, d)
@@ -311,13 +314,42 @@ async def test_cost_forecast_providers_aws_and_budgets(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_cost_forecast_measures_the_aws_rows_against_the_budget_setting(monkeypatch):
+    """AA-1197 item 4 (CIS 506): the AWS rows' budget, status and share come from cis.spend.aws_monthly_budgets_usd;
+    an account the setting leaves out has no budget."""
+    from shared import settings
+
+    now = datetime(2026, 10, 28, 9, tzinfo=timezone.utc)
+    monkeypatch.setattr("shared.aws_client.cost_explorer.account_key",
+                        lambda a: {"A2": "acc2", "A3": "acc3"}.get(a))
+    real = settings.get
+    monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: {"infra": 250}
+                        if key == "cis.spend.aws_monthly_budgets_usd" else real(key, tenant_id))
+    fetched = datetime(2026, 10, 28, 1, tzinfo=timezone.utc)
+    ce_rows = [{"account_id": "A2", "day": date(2026, 10, d), "amount_usd": 8.0, "fetched_at": fetched}
+               for d in range(1, 28)]
+    ce_rows += [{"account_id": "A3", "day": date(2026, 10, d), "amount_usd": 1.0, "fetched_at": fetched}
+                for d in range(1, 28)]
+    pool = _Pool({cost_ops.AI_DAILY_SQL: [], cost_ops.DFS_DAILY_SQL: [], cost_ops.CE_DAILY_SQL: ce_rows,
+                  cost_ops.CE_APP_DAILY_SQL: [], cost_ops.BUDGETS_SQL: []})
+    out = await cost_ops.cost_forecast(pool, None, now=now)
+    aws = {a["account"]: a for a in out["aws_accounts"]}
+    a2 = aws["acc2"]
+    assert a2["forecast_usd"] == pytest.approx(31 * 8.0)            # 27 stored days + 4 days at 8 USD
+    assert a2["budget_usd"] == 250.0 and a2["status"] == "warn"      # 248 of 250: above the 80 % line
+    assert a2["forecast_pct_of_budget"] == pytest.approx(99.2)
+    assert "AWS budget per account" in a2["budget_source"]
+    assert aws["acc3"]["budget_usd"] is None and aws["acc3"]["status"] == "no_budget"
+    assert "cis.spend.aws_monthly_budgets_usd" in out["sources"]["budgets"]
+
+
+@pytest.mark.asyncio
 async def test_cost_forecast_shows_retired_account_history_without_its_id(monkeypatch):
     """AA-998: a month that still holds spend of the retired fallback account (llm_call_log rows, stored CE days)
     shows it as one 'retired' row after acc2 / acc3, never as a raw account ID."""
     now = datetime(2026, 9, 30, 9, tzinfo=timezone.utc)
     monkeypatch.setattr("shared.aws_client.cost_explorer.account_key",
                         lambda a: {"A2": "acc2", "A3": "acc3"}.get(a, "retired"))
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV, raising=False)
     ai = [{"day": date(2026, 9, 10), "provider": "bedrock-satellite", "account": "acc1", "cost_usd": 0.5},
           {"day": date(2026, 9, 10), "provider": "bedrock-satellite", "account": "acc3", "cost_usd": 2.0}]
     fetched = datetime(2026, 9, 29, 1, tzinfo=timezone.utc)
@@ -342,7 +374,6 @@ async def test_cost_forecast_aws_partial_today_counts_in_mtd_not_in_the_rate(mon
     (else a few cents for today drag the 7-day mean down and the forecast with it)."""
     now = datetime(2026, 10, 28, 9, tzinfo=timezone.utc)
     monkeypatch.setattr("shared.aws_client.cost_explorer.account_key", lambda a: {"A2": "acc2"}.get(a))
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV, raising=False)
     fetched = datetime(2026, 10, 28, 8, tzinfo=timezone.utc)
     ce_rows = [{"account_id": "A2", "day": date(2026, 10, d), "amount_usd": 8.0, "fetched_at": fetched}
                for d in range(1, 28)]
@@ -387,8 +418,13 @@ def test_aws_budgets_match_the_terraform_defaults_when_infra_is_checked_out():
             "acc3": (infra / "acc3-bedrock" / "cost_guard.tf", "acc3_budget_monthly_usd")}
     if not all(p.exists() for p, _ in pins.values()):
         pytest.skip("AA-CIS-Infra is not checked out next to this repo (CI)")
+    # AA-1197 item 4: the budgets are a setting now; its compiled default must still equal the Terraform defaults
+    from api.services import aws_budget_settings as abs_
+    from shared import settings
+    compiled = {abs_.ACCOUNT_KEYS[k]: float(v)
+                for k, v in settings.definition(abs_.AWS_BUDGETS).default_value.items()}
     for key, (path, var) in pins.items():
         block = re.search(r'variable "%s" \{(.*?)\n\}' % var, path.read_text(), re.S)
         assert block, f"{var} not found in {path}"
         default = float(re.search(r"default\s*=\s*([0-9.]+)", block.group(1)).group(1))
-        assert cost_ops.AWS_MONTHLY_BUDGET_USD[key] == default, key
+        assert compiled[key] == default, key

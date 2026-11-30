@@ -395,7 +395,6 @@ def test_no_aws_snapshot_reads_no_data_not_zero_spend(monkeypatch):
     assert u["months"][-1]["tour"] is None and u["months"][-1]["numerators"]["cis"] is None   # not AI only
     k = {x["id"]: x for x in money.unit_kpis(u)}
     assert k["K-UNIT-TOUR"]["status"] == "no_data"
-    monkeypatch.delenv(cost_ops.APP_BUDGET_ENV, raising=False)
     reg = _reg()
     out = money.render_fi01(reg, reg.report("FI-01"), date(2026, 10, 1), date(2026, 10, 31), facts, NOW)
     kpis = {x["id"]: x for x in out.output["kpis"]}
@@ -415,7 +414,6 @@ def test_fi06_reads_the_llm_ledger_through_collect_month(monkeypatch):
         asked["parts"] = set(parts)
         return {k: full[k] for k in parts}
     monkeypatch.setattr(src, "run_parts", fake_run_parts)
-    monkeypatch.delenv(cost_ops.APP_BUDGET_ENV, raising=False)
     reg = _reg()
     out = asyncio.run(money.render_month(None, reg, reg.report("FI-06"), date(2026, 10, 1), date(2026, 10, 31), NOW))
     assert "llm" in asked["parts"]
@@ -569,8 +567,6 @@ def test_capacity_from_rds_metrics_db_and_digests():
 def test_fi01_follows_the_cost_template(monkeypatch):
     from api.services import cost_ops
 
-    monkeypatch.delenv(cost_ops.APP_BUDGET_ENV, raising=False)
-    monkeypatch.delenv(cost_ops.AWS_BUDGET_ENV, raising=False)
     reg = _reg()
     out = money.render_fi01(reg, reg.report("FI-01"), date(2026, 10, 1), date(2026, 10, 31), _month_facts(), NOW)
     md = out.markdown
@@ -713,12 +709,19 @@ def test_money_sql_names_only_reference_columns():
         assert f"### `{table_name}`" in text, table_name
 
 
-def test_cost_ops_budgets_and_credits_from_env(monkeypatch):
+def test_cost_ops_budgets_and_credits_from_the_settings(monkeypatch):
+    """AA-1197 item 4 (CIS 506): the per-App budgets and the credits are settings; a bad entry is skipped."""
     from api.services import cost_ops
+    from shared import settings
 
-    monkeypatch.setenv(cost_ops.APP_BUDGET_ENV, "cis=100, bad")
-    monkeypatch.setenv(cost_ops.CREDITS_ENV, "acc3=249.94@2026-12-31,x=oops")
-    assert cost_ops.app_budgets()["cis"] == 100.0 and cost_ops.app_budgets()["shared"] == 120.0
-    assert cost_ops.credits() == {"acc3": {"remaining_usd": 249.94, "expires_on": date(2026, 12, 31)}}
-    monkeypatch.delenv(cost_ops.CREDITS_ENV)
+    assert cost_ops.app_budgets() == {"cis": 90.0, "tripplanner": 10.0, "booking": 25.0, "crm": 35.0,
+                                      "identity": 10.0, "shared": 120.0}
     assert cost_ops.credits() == {}
+    values = {"cis.spend.aws_app_monthly_budgets_usd": {"cis": 100, "shared": 120, "Bad Tag": 5},
+              "cis.spend.aws_credits_usd": {"llm_fallback": {"usd": 199.5, "expires_on": "2026-12-31"},
+                                            "x": {"usd": 1}}}
+    real = settings.get
+    monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: values[key] if key in values
+                        else real(key, tenant_id))
+    assert cost_ops.app_budgets() == {"cis": 100.0, "shared": 120.0}
+    assert cost_ops.credits() == {"acc3": {"remaining_usd": 199.5, "expires_on": date(2026, 12, 31)}}
