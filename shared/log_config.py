@@ -55,8 +55,40 @@ _SECRET_KV = re.compile(
 # words after "basic" ("basic information") are kept.
 _BASIC = re.compile(r"\b(Basic|BASIC|basic)\s+(?=[A-Za-z0-9+/]*(?:[0-9+/=]|[a-z][A-Z]))[A-Za-z0-9+/]{8,}={0,2}")
 
+# AA-1181 (b): a TripPlanner preview link carries its signed token in the path (``/content/tour-previews/<token>`` on
+# the CIS API, ``/preview/tours/<token>`` on TripPlanner) and the token alone opens an unpublished tour until it
+# expires. A log line keeps the first PREVIEW_TOKEN_KEEP characters (enough to tell two links apart, too few to use).
+PREVIEW_TOKEN_KEEP = 12
+# A route template ("/content/tour-previews/{token}") is not a token and is kept.
+_PREVIEW_PATH = re.compile(r"(/(?:content/tour-previews|preview/tours)/)([^/?#\s\"'{][^/?#\s\"']*)")
+_PREVIEW_TOKEN = re.compile(r"\btp1\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{20,}")
+
+
+def redact_preview_token(value: str) -> str:
+    """``value`` with every preview token (in a preview path, or bare) cut to its first PREVIEW_TOKEN_KEEP
+    characters."""
+    value = _PREVIEW_PATH.sub(lambda m: f"{m.group(1)}{m.group(2)[:PREVIEW_TOKEN_KEEP]}~redacted", value)
+    return _PREVIEW_TOKEN.sub(lambda m: f"{m.group(0)[:PREVIEW_TOKEN_KEEP]}~redacted", value)
+
+
+class PreviewTokenFilter(logging.Filter):
+    """A stdlib filter that redacts preview tokens in a record's message and string arguments (uvicorn's access log
+    passes the path as an argument). Attached to ``uvicorn.access``, which configure_logging also disables: a second
+    guard in case the access log is ever switched back on."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            if isinstance(record.msg, str):
+                record.msg = redact_preview_token(record.msg)
+            if isinstance(record.args, tuple):
+                record.args = tuple(redact_preview_token(a) if isinstance(a, str) else a for a in record.args)
+        except Exception:  # noqa: BLE001 — a filter must never drop or break a line
+            pass
+        return True
+
 
 def _scrub_str(value: str) -> str:
+    value = redact_preview_token(value)
     value = _DSN_USERINFO.sub(r"\1[Filtered]@", value)
     value = _AUTH_HEADER.sub(r"\1[Filtered]", value)
     value = _SECRET_KV.sub(r"\1[Filtered]", value)
@@ -181,6 +213,8 @@ def configure_logging(service: str, stream: IO[str] | None = None, level: int | 
     access.handlers.clear()
     access.propagate = False
     access.disabled = True
+    if not any(isinstance(f, PreviewTokenFilter) for f in access.filters):   # AA-1181 b: second guard
+        access.addFilter(PreviewTokenFilter())
 
     structlog.configure(
         processors=[

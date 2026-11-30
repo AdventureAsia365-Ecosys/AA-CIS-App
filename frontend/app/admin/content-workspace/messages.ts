@@ -271,6 +271,26 @@ export const CW = defineMessages(
     impBookingNote: "Booking shares plan keys only, so plans are counted, not named.",
     impPrice: "Booking has a from price for this tour.",
     impNoPrice: "Booking has no from price for this tour yet.",
+    // TripPlanner preview (AA-1181 b)
+    tpvTitle: "Preview on TripPlanner",
+    tpvIntro: "Open this tour on TripPlanner as travellers would see it, before it is published. The page is not "
+      + "listed anywhere and search engines do not index it.",
+    tpvMake: "Make a preview link",
+    tpvMaking: "Making the link…",
+    tpvOpen: "Open the preview on TripPlanner",
+    tpvCopy: "Copy link",
+    tpvCopied: "Link copied",
+    tpvCopyFailed: "Could not copy: open the preview and copy the address from the browser.",
+    tpvExpires: (at: string) => `Works until ${at}.`,
+    tpvExpired: "This link has expired: make a new one.",
+    tpvRules: "A link works for a limited time (Platform › Settings) and only until the facts or the customer "
+      + "wording change: then make a new one. Anyone with the link can open it, so send it only to reviewers.",
+    tpvUnsaved: "The preview shows the last saved facts: your latest changes are not saved yet.",
+    tpvNoWriter: "Only content writers make preview links.",
+    tpvUnavailable: "TripPlanner previews are not available right now. Try again later.",
+    tpvHandMadeOnly: "Only a hand-made tour has a TripPlanner preview.",
+    tpvRetired: "This tour is retired: it has no preview.",
+    tpvError: "Could not make the preview link. Try again.",
     // images (AA-1181 f)
     images: "Images",
     imagesDesc: "Pick the cover and the photos of each day from the AA photo library. Once the tour is published "
@@ -559,6 +579,27 @@ export const CW = defineMessages(
     impBookingNote: "Booking chỉ chia sẻ mã kế hoạch, nên chỉ đếm số kế hoạch, không hiện tên.",
     impPrice: "Booking đã có giá từ cho tour này.",
     impNoPrice: "Booking chưa có giá từ cho tour này.",
+    // Xem trước trên TripPlanner (AA-1181 b)
+    tpvTitle: "Xem trước trên TripPlanner",
+    tpvIntro: "Mở tour này trên TripPlanner như khách du lịch sẽ thấy, trước khi xuất bản. Trang này không được liệt kê "
+      + "ở đâu và công cụ tìm kiếm không lập chỉ mục.",
+    tpvMake: "Tạo đường dẫn xem trước",
+    tpvMaking: "Đang tạo đường dẫn…",
+    tpvOpen: "Mở bản xem trước trên TripPlanner",
+    tpvCopy: "Chép đường dẫn",
+    tpvCopied: "Đã chép đường dẫn",
+    tpvCopyFailed: "Không chép được: hãy mở bản xem trước rồi chép địa chỉ trên trình duyệt.",
+    tpvExpires: (at: string) => `Dùng được tới ${at}.`,
+    tpvExpired: "Đường dẫn này đã hết hạn: hãy tạo đường dẫn mới.",
+    tpvRules: "Một đường dẫn chỉ dùng được trong một thời gian (Platform › Settings) và chỉ tới khi thông tin tour "
+      + "hoặc câu chữ cho khách thay đổi: khi đó hãy tạo đường dẫn mới. Ai có đường dẫn cũng mở được, nên chỉ gửi "
+      + "cho người duyệt.",
+    tpvUnsaved: "Bản xem trước hiện thông tin đã lưu gần nhất: thay đổi mới nhất của bạn chưa được lưu.",
+    tpvNoWriter: "Chỉ người viết nội dung mới tạo được đường dẫn xem trước.",
+    tpvUnavailable: "Hiện chưa xem trước được trên TripPlanner. Hãy thử lại sau.",
+    tpvHandMadeOnly: "Chỉ tour tạo tay mới có bản xem trước trên TripPlanner.",
+    tpvRetired: "Tour này đã ngừng: không có bản xem trước.",
+    tpvError: "Không tạo được đường dẫn xem trước. Hãy thử lại.",
     images: "Hình ảnh",
     imagesDesc: "Chọn ảnh bìa và ảnh của từng ngày trong thư viện ảnh AA. Khi tour đã xuất bản, ảnh hiện trên "
       + "TripPlanner, trong danh mục của đại lý và trong Booking.",

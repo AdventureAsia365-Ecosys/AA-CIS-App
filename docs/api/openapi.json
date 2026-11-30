@@ -9553,6 +9553,286 @@
         "title": "PreviewBody",
         "type": "object"
       },
+      "PreviewDay": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "day_number": {
+            "title": "Day Number",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day_number",
+          "title",
+          "body",
+          "places"
+        ],
+        "title": "PreviewDay",
+        "type": "object"
+      },
+      "PreviewMeta": {
+        "properties": {
+          "draft_version": {
+            "title": "Draft Version",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "issued_at": {
+            "title": "Issued At",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires_at",
+          "issued_at",
+          "draft_version",
+          "state"
+        ],
+        "title": "PreviewMeta",
+        "type": "object"
+      },
+      "PreviewPhoto": {
+        "properties": {
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "photo_id": {
+            "title": "Photo Id",
+            "type": "string"
+          },
+          "place_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Label"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "url_small": {
+            "title": "Url Small",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "photo_id",
+          "path",
+          "place_label",
+          "width",
+          "height",
+          "position",
+          "url",
+          "url_small"
+        ],
+        "title": "PreviewPhoto",
+        "type": "object"
+      },
+      "PreviewPlace": {
+        "properties": {
+          "activity_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "day_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Number"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "destination_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Name"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "located_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Located By"
+          },
+          "place_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Display Name"
+          },
+          "place_name": {
+            "title": "Place Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          }
+        },
+        "required": [
+          "day_number",
+          "position",
+          "place_name",
+          "place_display_name",
+          "destination_id",
+          "destination_name",
+          "lat",
+          "lng",
+          "activity_types",
+          "located_by",
+          "precision"
+        ],
+        "title": "PreviewPlace",
+        "type": "object"
+      },
+      "PreviewRefusal": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "PreviewRefusal",
+        "type": "object"
+      },
+      "PreviewRefused": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/PreviewRefusal"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "PreviewRefused",
+        "type": "object"
+      },
       "ProgressAccepted": {
         "properties": {
           "lesson_id": {
@@ -13865,6 +14145,302 @@
           }
         },
         "title": "TourPaaScope",
+        "type": "object"
+      },
+      "TourPreview": {
+        "description": "``catalog.tour.preview`` v1: the catalog.tour v1.2 fields TripPlanner's tour page reads, from the draft.",
+        "properties": {
+          "activities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
+          "best_time_to_go": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Time To Go"
+          },
+          "contract": {
+            "title": "Contract",
+            "type": "string"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "country_iso2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country Iso2"
+          },
+          "cover_photo_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Photo Path"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "duration_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Days"
+          },
+          "duration_raw": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Raw"
+          },
+          "exclusions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusions"
+          },
+          "from_price": {
+            "title": "From Price",
+            "type": "null"
+          },
+          "group_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Size"
+          },
+          "highlights": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "inclusions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclusions"
+          },
+          "itinerary_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itinerary Text"
+          },
+          "lifecycle_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lifecycle Stage"
+          },
+          "photo_count": {
+            "title": "Photo Count",
+            "type": "integer"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/PreviewMeta"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_system": {
+            "title": "Source System",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tour_id": {
+            "title": "Tour Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "contract",
+          "version",
+          "preview",
+          "source_system",
+          "source_id",
+          "tour_id",
+          "title",
+          "subtitle",
+          "summary",
+          "description",
+          "highlights",
+          "country",
+          "country_iso2",
+          "duration_raw",
+          "duration_days",
+          "activities",
+          "inclusions",
+          "exclusions",
+          "best_time_to_go",
+          "group_size",
+          "lifecycle_stage",
+          "itinerary_text",
+          "cover_photo_path",
+          "cover_url",
+          "photo_count",
+          "published_at",
+          "updated_at",
+          "days",
+          "places",
+          "photos"
+        ],
+        "title": "TourPreview",
         "type": "object"
       },
       "TourRetirementSettings": {
@@ -27044,6 +27620,79 @@
           }
         },
         "summary": "Who a publish of the tour reaches (agencies, TripPlanner, Booking)",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
+    "/admin/content-workspace/tours/{tour_id}/tripplanner-preview": {
+      "post": {
+        "description": "A signed link to ``/preview/tours/<token>`` on TripPlanner showing the tour as it is now (facts + the open\nwording draft), valid for the preview lifetime setting and until the facts or the wording change. Anyone holding\nthe link can open it until then; the issue is audited (never the token).",
+        "operationId": "tripplanner_preview_admin_content_workspace_tours__tour_id__tripplanner_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make a TripPlanner preview link of a hand-made tour",
         "tags": [
           "admin-content-workspace"
         ]
@@ -67658,6 +68307,79 @@
         "summary": "Get Tour",
         "tags": [
           "catalog-http"
+        ]
+      }
+    },
+    "/content/tour-previews/{token}": {
+      "get": {
+        "operationId": "tour_preview_content_tour_previews__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewRefused"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewRefused"
+                }
+              }
+            },
+            "description": "Gone"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewRefused"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "The draft of a hand-made tour, by its TripPlanner preview link",
+        "tags": [
+          "tour-preview"
         ]
       }
     },

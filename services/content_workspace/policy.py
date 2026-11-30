@@ -25,6 +25,10 @@ and the image picker of a hand-made tour (AA-1181 slice f, CIS 505):
     cis.content.manual_tour.max_day_photos      the most library photos one day card may hold
     cis.content.manual_tour.photo_search_limit  the most photos one search of the photo library lists
 
+and the TripPlanner preview link of a hand-made tour (AA-1181 slice b, CIS 508):
+
+    cis.content.manual_tour.preview_ttl_minutes how long a preview link made with "Preview on TripPlanner" works
+
 :func:`limits` reads the four limits and :func:`form_options` the three lists (the reader's cache; the compiled defaults
 when the database cannot be read). A malformed entry of a list is skipped, never an error: an administrator's typo
 hides one option, it does not break the form. Same file in the migration PR (CIS 478, which seeds the keys) and the
@@ -48,9 +52,10 @@ TYPED_PLACES_KEY = "cis.content.manual_tour.typed_places"
 COVER_REQUIRED_KEY = "cis.content.manual_tour.cover_required"
 MAX_DAY_PHOTOS_KEY = "cis.content.manual_tour.max_day_photos"
 PHOTO_SEARCH_LIMIT_KEY = "cis.content.manual_tour.photo_search_limit"
+PREVIEW_TTL_KEY = "cis.content.manual_tour.preview_ttl_minutes"
 KEYS: tuple[str, ...] = (MAX_DAYS_KEY, MIN_INCLUSIONS_KEY, MIN_EXCLUSIONS_KEY, BULK_MAX_KEY, TOUR_TYPES_KEY,
                          QUICK_INCLUSIONS_KEY, QUICK_EXCLUSIONS_KEY, PLACE_SEARCH_LIMIT_KEY, TYPED_PLACES_KEY,
-                         COVER_REQUIRED_KEY, MAX_DAY_PHOTOS_KEY, PHOTO_SEARCH_LIMIT_KEY)
+                         COVER_REQUIRED_KEY, MAX_DAY_PHOTOS_KEY, PHOTO_SEARCH_LIMIT_KEY, PREVIEW_TTL_KEY)
 # The shape of an option entry: a code is a stored identifier, a label fits one form line.
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _LABEL_MAX = 200  # technical-constant: request size bound of one label, like facts.TEXT_SHORT
@@ -169,7 +174,16 @@ async def images() -> ImagePolicy:
                        search_limit=int(await settings.aget(PHOTO_SEARCH_LIMIT_KEY)))
 
 
+async def preview_ttl_minutes() -> int:
+    """How long a TripPlanner preview link works, in minutes (platform scope; the compiled default until CIS 508 is
+    applied)."""
+    from shared import settings
+
+    return int(await settings.aget(PREVIEW_TTL_KEY))
+
+
 __all__ = ["BULK_MAX_KEY", "COVER_REQUIRED_KEY", "FormOptions", "ImagePolicy", "KEYS", "MAX_DAY_PHOTOS_KEY",
            "PHOTO_SEARCH_LIMIT_KEY", "Limits", "MAX_DAYS_KEY", "MIN_EXCLUSIONS_KEY", "MIN_INCLUSIONS_KEY",
            "PLACE_SEARCH_LIMIT_KEY", "PlacePicker", "QUICK_EXCLUSIONS_KEY", "QUICK_INCLUSIONS_KEY", "TOUR_TYPES_KEY",
-           "TYPED_PLACES_KEY", "clean_items", "clean_tour_types", "form_options", "images", "limits", "place_picker"]
+           "TYPED_PLACES_KEY", "clean_items", "clean_tour_types", "form_options", "images", "limits", "place_picker",
+           "preview_ttl_minutes"]

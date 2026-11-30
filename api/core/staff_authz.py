@@ -792,7 +792,6 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/docs/manifest"): DOCS_READ, ("GET", "/admin/docs/page"): DOCS_READ,
     ("GET", "/admin/docs/asset"): DOCS_READ, ("GET", "/admin/docs/search"): DOCS_READ,   # AA-697 images; AA-1133
     ("POST", "/admin/docs/feedback"): DOCS_READ, ("GET", "/admin/docs/feedback"): OPS_READ,   # AA-1133 page feedback
-
     # ── admin_supply_content (AA-835) — the review of the customer content of Booking hotels / services. An edit or
     # a (paid) regenerate is content work; publish, reject and unpublish are review actions. Reads: every staff role.
     ("POST", "/admin/supply-content/{entity_id}/versions"): CONTENT_WRITE,
@@ -804,6 +803,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/content-workspace/tours"): CONTENT_WRITE,
     ("POST", "/admin/content-workspace/supplier-links"): CONTENT_WRITE,
     ("PUT", "/admin/content-workspace/tours/{tour_id}/facts"): CONTENT_WRITE,
+    ("POST", "/admin/content-workspace/tours/{tour_id}/tripplanner-preview"): CONTENT_WRITE,
     ("POST", "/admin/content-workspace/supplier-links/apply-suggestions"): CONTENT_PUBLISH,
 }
 
