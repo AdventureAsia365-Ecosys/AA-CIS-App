@@ -12,6 +12,9 @@ AA-Booking, and link the old tours whose supplier is only the sheet's text.
   POST /admin/content-workspace/tours                         create a hand-made tour + its first wording draft
                                                                                                content.write
   GET  /admin/content-workspace/tours/{tour_id}               facts, supplier, required list, state, from price
+  GET  /admin/content-workspace/tours/{tour_id}/impact        the impact box (AA-1181 e): the agencies, TripPlanner
+                                                              pages and Booking trip plans a publish reaches; names
+                                                              only within the caller's tenant scope; fail soft
   PUT  /admin/content-workspace/tours/{tour_id}/facts         save the facts (autosave before the first publish;
                                                               a reason once published)          content.write
   GET  /admin/content-workspace/supplier-links                the live tours not linked to a supplier yet, with the
@@ -34,10 +37,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.staff_authz import staff_policy
+from api.core.tenant_scope import tenant_scope_filter
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_pipeline._publish import request_actor
 from api.services import content_publish_gate as publish_gate
 from services.content_workspace import facts as F
+from services.content_workspace import impact as IM
 from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import store
@@ -155,6 +160,23 @@ async def get_tour(tour_id: str, request: Request):
         return await store.read_tour(request.app.state.pool, tour_id)
     except store.WorkspaceError as e:
         _raise(e)
+
+
+@router.get("/tours/{tour_id}/impact", summary="Who a publish of the tour reaches (agencies, TripPlanner, Booking)")
+async def tour_impact(tour_id: str, request: Request):
+    """Read only, every part fail soft (``available`` false): the box never blocks a publish. Agency names only for
+    the tenants the caller's scope reaches (api/core/tenant_scope.py); the rest are counted in ``hidden``."""
+    _uuid(tour_id)
+    pool = request.app.state.pool
+    try:
+        async with pool.acquire() as conn:
+            visible = await tenant_scope_filter(request, conn)
+    except Exception:  # noqa: BLE001 — scope unreadable: counts only, no names
+        visible = frozenset()
+    try:
+        return await IM.impact(pool, tour_id, visible=visible)
+    except IM.TourNotFound:
+        raise HTTPException(status_code=404, detail="Tour not found")
 
 
 @router.put("/tours/{tour_id}/facts", summary="Save the facts of a hand-made tour")
