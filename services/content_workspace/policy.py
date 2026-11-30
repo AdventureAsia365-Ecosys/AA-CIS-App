@@ -19,6 +19,12 @@ and the place picker of the day cards (AA-1181 slice c, CIS 501):
     cis.content.manual_tour.typed_places        whether a place that is not in the catalog may be typed (a hint in
                                                 the required list) or every place must be picked (a required item)
 
+and the image picker of a hand-made tour (AA-1181 slice f, CIS 505):
+
+    cis.content.manual_tour.cover_required      whether a cover image is a required item of the list (else a hint)
+    cis.content.manual_tour.max_day_photos      the most library photos one day card may hold
+    cis.content.manual_tour.photo_search_limit  the most photos one search of the photo library lists
+
 :func:`limits` reads the four limits and :func:`form_options` the three lists (the reader's cache; the compiled defaults
 when the database cannot be read). A malformed entry of a list is skipped, never an error: an administrator's typo
 hides one option, it does not break the form. Same file in the migration PR (CIS 478, which seeds the keys) and the
@@ -39,8 +45,12 @@ QUICK_INCLUSIONS_KEY = "cis.content.manual_tour.quick_inclusions"
 QUICK_EXCLUSIONS_KEY = "cis.content.manual_tour.quick_exclusions"
 PLACE_SEARCH_LIMIT_KEY = "cis.content.manual_tour.place_search_limit"
 TYPED_PLACES_KEY = "cis.content.manual_tour.typed_places"
+COVER_REQUIRED_KEY = "cis.content.manual_tour.cover_required"
+MAX_DAY_PHOTOS_KEY = "cis.content.manual_tour.max_day_photos"
+PHOTO_SEARCH_LIMIT_KEY = "cis.content.manual_tour.photo_search_limit"
 KEYS: tuple[str, ...] = (MAX_DAYS_KEY, MIN_INCLUSIONS_KEY, MIN_EXCLUSIONS_KEY, BULK_MAX_KEY, TOUR_TYPES_KEY,
-                         QUICK_INCLUSIONS_KEY, QUICK_EXCLUSIONS_KEY, PLACE_SEARCH_LIMIT_KEY, TYPED_PLACES_KEY)
+                         QUICK_INCLUSIONS_KEY, QUICK_EXCLUSIONS_KEY, PLACE_SEARCH_LIMIT_KEY, TYPED_PLACES_KEY,
+                         COVER_REQUIRED_KEY, MAX_DAY_PHOTOS_KEY, PHOTO_SEARCH_LIMIT_KEY)
 # The shape of an option entry: a code is a stored identifier, a label fits one form line.
 _CODE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 _LABEL_MAX = 200  # technical-constant: request size bound of one label, like facts.TEXT_SHORT
@@ -139,6 +149,27 @@ async def place_picker() -> PlacePicker:
                        typed_allowed=bool(await settings.aget(TYPED_PLACES_KEY)))
 
 
-__all__ = ["BULK_MAX_KEY", "FormOptions", "KEYS", "Limits", "MAX_DAYS_KEY", "MIN_EXCLUSIONS_KEY", "MIN_INCLUSIONS_KEY",
+@dataclass(frozen=True)
+class ImagePolicy:
+    cover_required: bool    # a cover image is a required item of the list (else a hint)
+    max_day_photos: int     # the most library photos one day card may hold
+    search_limit: int       # the most photos one library search lists
+
+    def as_dict(self) -> dict:
+        return {"cover_required": self.cover_required, "max_day_photos": self.max_day_photos,
+                "search_limit": self.search_limit}
+
+
+async def images() -> ImagePolicy:
+    """The image picker values in force (platform scope; the compiled defaults until CIS 505 is applied)."""
+    from shared import settings
+
+    return ImagePolicy(cover_required=bool(await settings.aget(COVER_REQUIRED_KEY)),
+                       max_day_photos=int(await settings.aget(MAX_DAY_PHOTOS_KEY)),
+                       search_limit=int(await settings.aget(PHOTO_SEARCH_LIMIT_KEY)))
+
+
+__all__ = ["BULK_MAX_KEY", "COVER_REQUIRED_KEY", "FormOptions", "ImagePolicy", "KEYS", "MAX_DAY_PHOTOS_KEY",
+           "PHOTO_SEARCH_LIMIT_KEY", "Limits", "MAX_DAYS_KEY", "MIN_EXCLUSIONS_KEY", "MIN_INCLUSIONS_KEY",
            "PLACE_SEARCH_LIMIT_KEY", "PlacePicker", "QUICK_EXCLUSIONS_KEY", "QUICK_INCLUSIONS_KEY", "TOUR_TYPES_KEY",
-           "TYPED_PLACES_KEY", "clean_items", "clean_tour_types", "form_options", "limits", "place_picker"]
+           "TYPED_PLACES_KEY", "clean_items", "clean_tour_types", "form_options", "images", "limits", "place_picker"]

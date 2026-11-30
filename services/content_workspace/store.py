@@ -42,6 +42,7 @@ import structlog
 
 from services.acp_shared.audit_log import write_audit_log
 from services.content_workspace import facts as F
+from services.content_workspace import images as IMG
 from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import suppliers as S
@@ -245,11 +246,24 @@ async def place_args(pool, facts: dict) -> dict:
     return {"typed_places": P.typed(facts, catalog), "typed_allowed": picker.typed_allowed}
 
 
+async def checklist_args(pool, facts: dict) -> dict:
+    """Every database-backed argument of the required list: the places (AA-1181 c) and the cover image (f)."""
+    return {**await place_args(pool, facts), **await IMG.checklist_args(pool, facts)}
+
+
+async def _check_images(db, stored: dict, old: dict) -> None:
+    """The image rules of a save (AA-1181 f, images.check_picks) as the workspace's 422 refusals."""
+    try:
+        await IMG.check_picks(db, stored, old)
+    except IMG.ImageError as e:
+        raise WorkspaceError(e.status, e.code, e.message, e.extra)
+
+
 async def checklist_for(pool, conn, row, facts: dict, *, limits: policy.Limits) -> tuple[list[dict], Optional[dict]]:
     supplier, _ok = await _supplier_of(pool, row["supplier_id"])
     wording = await wording_of(conn, row["tour_id"])
     items = F.checklist(facts, limits=limits, country_ok=bool(row["country"]), supplier=supplier, wording=wording,
-                        **await place_args(pool, facts))
+                        **await checklist_args(pool, facts))
     return items, supplier
 
 
@@ -265,6 +279,7 @@ async def create_tour(pool, form: F.FactsIn, *, actor: str) -> dict:
     _check_size(stored, lim)
     if not stored["name"]:
         raise WorkspaceError(422, "name_required", "Give the tour a name")
+    await _check_images(pool, stored, {})
     country, _iso2 = _country(form.country)
     sup = await _checked_supplier(pool, form.supplier_id)
     stored["saved_at"] = _now_iso()
@@ -369,6 +384,7 @@ async def read_tour(pool, tour_id: str) -> dict:
         "checklist": items, "completeness": F.completeness(items), "has_draft": has_draft,
         "published_at": _iso(row["published_at"]), "locked": row["human_lock_at"] is not None,
         "from_price": await _from_price(pool, row["catalog_key"]), "limits": lim.as_dict(),
+        "images": await IMG.describe(pool, stored),
     }
 
 
@@ -477,7 +493,7 @@ async def _refuse_incomplete_live(pool, conn, tour_id: str, stored: dict, countr
     drafts (nobody outside sees it; the publish checks the list)."""
     supplier, _ok = await _supplier_of(pool, supplier_id)
     items = F.checklist(stored, limits=lim, country_ok=bool(country), supplier=supplier,
-                        wording=await wording_of(conn, tour_id), **await place_args(pool, stored))
+                        wording=await wording_of(conn, tour_id), **await checklist_args(pool, stored))
     gaps = F.missing(items)
     if gaps:
         raise WorkspaceError(409, "required_missing", _missing_message(gaps), {"items": _missing_items(gaps)})
@@ -502,6 +518,7 @@ async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: 
             new_cols, sup, changed, hist_b, hist_a = await _plan_save(pool, row, form, stored, old, country)
             if not changed:
                 return {"tour_id": tour_id, "saved": False, "saved_at": old.get("saved_at")}
+            await _check_images(conn, stored, old)
             if live:                     # AA-1148 review: a live tour stays complete
                 await _refuse_incomplete_live(pool, conn, tour_id, stored, country, sup, lim)
             stored["saved_at"] = _now_iso()
@@ -559,7 +576,7 @@ async def required_gaps(conn, tour_id: str, *, wording: Optional[dict] = None, p
     w = wording if wording is not None else await wording_of(conn, row["tour_id"])
     stored = F.facts_from_row(row)
     items = F.checklist(stored, limits=lim, country_ok=bool(row["country"]), supplier=supplier, wording=w,
-                        **await place_args(pool or _OneConn(conn), stored))
+                        **await checklist_args(pool or _OneConn(conn), stored))
     return F.missing(items)
 
 
@@ -772,6 +789,6 @@ async def apply_suggestions(pool, *, dry_run: bool, reason: str, actor: str) -> 
 
 
 __all__ = ["FACTS_TWO_PERSON", "FactsReviewRequiredError", "HandMadeRefusal", "RequiredMissingError", "WorkspaceError",
-           "apply_suggestions", "checklist_for",
+           "apply_suggestions", "checklist_args", "checklist_for",
            "create_tour", "export_guard", "facts_editors", "link_tours", "list_manual", "publish_check", "read_tour",
            "required_gaps", "save_facts", "unlinked_report", "wording_of"]

@@ -8,6 +8,9 @@ AA-Booking, and link the old tours whose supplier is only the sheet's text.
   GET  /admin/content-workspace/suppliers                     the supplier picker (Booking view supply.supplier.v1)
   GET  /admin/content-workspace/places                        the catalog place picker of the day cards (AA-1181 c:
                                                               shared.destinations, at most the search limit setting)
+  GET  /admin/content-workspace/photos                        the photo library of the image picker (AA-1181 f:
+                                                              served shared.place_photo rows, one per file, the day's
+                                                              places first; at most the photo search limit setting)
   GET  /admin/content-workspace/tours                         the hand-made tours (state, supplier, days)
   POST /admin/content-workspace/tours                         create a hand-made tour + its first wording draft
                                                                                                content.write
@@ -42,6 +45,7 @@ from api.routers.admin import verify_admin_secret
 from api.routers.admin_pipeline._publish import request_actor
 from api.services import content_publish_gate as publish_gate
 from services.content_workspace import facts as F
+from services.content_workspace import images as IMG
 from services.content_workspace import impact as IM
 from services.content_workspace import places as P
 from services.content_workspace import policy
@@ -85,7 +89,7 @@ async def options(request: Request):
     return {"countries": sorted(({"iso2": c.iso2, "name": c.name} for c in countries.all_countries()),
                                 key=lambda c: c["name"]),
             "limits": (await policy.limits()).as_dict(), **(await policy.form_options()).as_dict(),
-            "place_picker": (await policy.place_picker()).as_dict(),
+            "place_picker": (await policy.place_picker()).as_dict(), "images": (await policy.images()).as_dict(),
             "suppliers_available": sup is not None, "two_person_publish": two_person}
 
 
@@ -108,6 +112,22 @@ async def search_places(request: Request, q: str = Query("", max_length=100),
     the search limit setting (a smaller ``limit`` is honoured). ``available`` False when the catalog cannot be read."""
     cap = (await policy.place_picker()).search_limit
     rows = await P.search(request.app.state.pool, q, country=country, limit=min(limit or cap, cap))
+    if rows is None:
+        return {"available": False, "items": [], "limit": cap}
+    return {"available": True, "items": rows, "limit": cap}
+
+
+@router.get("/photos", summary="Photo library for the image picker of a hand-made tour")
+async def search_photos(request: Request, q: str = Query("", max_length=100),
+                        country: Optional[str] = Query(None, pattern="^[A-Za-z]{2}$"),
+                        place: list[str] = Query([], max_length=12), limit: Optional[int] = Query(None, ge=1, le=200)):
+    """Served library photos (one per file) of the ``country`` (none: every country) matching ``q``, the photos of the
+    day card's ``place`` names first. At most the photo search limit setting (a smaller ``limit`` is honoured).
+    ``available`` False when the library cannot be read."""
+    cap = (await policy.images()).search_limit
+    if any(len(p) > F.TEXT_SHORT for p in place):
+        raise HTTPException(status_code=422, detail="A place name is too long")
+    rows = await IMG.search(request.app.state.pool, q, country=country, places=place, limit=min(limit or cap, cap))
     if rows is None:
         return {"available": False, "items": [], "limit": cap}
     return {"available": True, "items": rows, "limit": cap}

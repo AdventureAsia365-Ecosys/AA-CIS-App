@@ -392,8 +392,20 @@
     `cis.content.manual_tour.place_search_limit`, 20). `manual_facts.days[].places` still stores names (a picked place
     under its catalog name), so no reader changed. A name matching no catalog place is a typed place: allowed while
     `cis.content.manual_tour.typed_places` is on (default), flagged on the card and listed by the required list item
-    `day_places_catalog` (a hint; required when the setting is off). Both settings are CIS 501. Code:
-    `api/routers/admin_content_workspace.py`, `services/content_workspace/` (facts, suppliers, places, store, policy).
+    `day_places_catalog` (a hint; required when the setting is off). Both settings are CIS 501. **Images** (AA-1181 f,
+    CIS 505): the cover and each day's photos are picked from the photo library (`GET /admin/content-workspace/photos`:
+    served `shared.place_photo` rows, one per file (the canonical copy of a sha256), the tour's country unless the
+    person shows every country, the day's places first, with their credit; at most
+    `cis.content.manual_tour.photo_search_limit`, 24), never uploaded. They are facts (`manual_facts.cover_photo`,
+    `days[].photos`, stored only when set) saved with the form (422 `photo_unknown` for a new id the library does not
+    serve, `too_many_photos` for a photo added to a day over `cis.content.manual_tour.max_day_photos`, 6). `shared.v_tour_photos` lists them
+    first for the tour (cover = position 1, then the days in order, once per file, `match_source` manual, the file's
+    canonical path; ids read by `shared.manual_tour_photo_ids`),
+    so `catalog.v_tour` (cover, photo count), `catalog.v_tour_photo`, the agency pool cover and Booking show them once
+    the tour is published; a photo rejected on the Photos page leaves the tour too. A missing cover is the hint
+    `cover_image` (required while `cis.content.manual_tour.cover_required` is on). Code:
+    `api/routers/admin_content_workspace.py`, `services/content_workspace/` (facts, suppliers, places, images, store,
+    policy).
   - **Atomize retires what the new text no longer has** (AA-645 step 0): the per-day path soft-deletes live atoms on a
     day the itinerary no longer has (and day-less legacy rows), also on an all-skipped run (C6); the legacy path (no
     `Day N —` headers, random ids) soft-deletes the tour's earlier atoms after a good read (L1). An atomize that changed

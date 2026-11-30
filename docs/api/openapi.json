@@ -4224,6 +4224,14 @@
             "title": "Overnight",
             "type": "string"
           },
+          "photos": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Photos",
+            "type": "array"
+          },
           "places": {
             "items": {
               "type": "string"
@@ -5745,6 +5753,18 @@
             ],
             "title": "Country"
           },
+          "cover_photo": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Photo"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/DayIn"
@@ -5876,6 +5896,18 @@
               }
             ],
             "title": "Country"
+          },
+          "cover_photo": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Photo"
           },
           "days": {
             "items": {
@@ -26002,6 +26034,130 @@
           }
         },
         "summary": "Countries, limits, option lists and switches of the content workspace",
+        "tags": [
+          "admin-content-workspace"
+        ]
+      }
+    },
+    "/admin/content-workspace/photos": {
+      "get": {
+        "description": "Served library photos (one per file) of the ``country`` (none: every country) matching ``q``, the photos of the\nday card's ``place`` names first. At most the photo search limit setting (a smaller ``limit`` is honoured).\n``available`` False when the library cannot be read.",
+        "operationId": "search_photos_admin_content_workspace_photos_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 12,
+              "title": "Place",
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Photo library for the image picker of a hand-made tour",
         "tags": [
           "admin-content-workspace"
         ]

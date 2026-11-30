@@ -18,20 +18,23 @@ type T = Translator<typeof CW.en>;
 
 type ReqKey = "req_name" | "req_country" | "req_supplier" | "req_nights" | "req_nights_match" | "req_day_titles"
   | "req_day_places" | "req_day_places_catalog" | "req_day_descriptions" | "req_overnight" | "req_no_overlap"
-  | "req_wording" | "req_wording_days";
+  | "req_wording" | "req_wording_days" | "req_cover_image";
+
+type Params = Record<string, unknown>;
+/** The items whose label carries a number or depends on a parameter. */
+const PARAM_LABELS: Record<string, (p: Params, t: T) => string> = {
+  days: (p, t) => t("req_days", Number(p.max_days ?? 0)),
+  inclusions: (p, t) => t("req_inclusions", Number(p.minimum ?? 0)),
+  exclusions: (p, t) => t("req_exclusions", Number(p.minimum ?? 0)),
+  cover_image: (p, t) => (p.unavailable ? t("req_cover_unavailable") : t("req_cover_image")),   // AA-1181 f
+};
 
 /** The label of a checklist item in the UI language (the backend's English message for an unknown key). */
 export function itemLabel(item: CheckItem, t: T): string {
-  const p = item.params ?? {};
-  switch (item.key) {
-    case "days": return t("req_days", Number(p.max_days ?? 0));
-    case "inclusions": return t("req_inclusions", Number(p.minimum ?? 0));
-    case "exclusions": return t("req_exclusions", Number(p.minimum ?? 0));
-    default: {
-      const key = `req_${item.key}`;
-      return key in CW.en ? t(key as ReqKey) : item.message;
-    }
-  }
+  const special = PARAM_LABELS[item.key];
+  if (special) return special(item.params ?? {}, t);
+  const key = `req_${item.key}`;
+  return key in CW.en ? t(key as ReqKey) : item.message;
 }
 
 export function Checklist({ items, completeness }: { items: CheckItem[]; completeness: number }) {

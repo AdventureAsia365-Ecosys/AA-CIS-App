@@ -4,7 +4,7 @@
 // Tabs: Facts (FactsForm), Customer wording (the AA-1146 draft editor: save with a reason, run the checks, publish
 // through the one gate), Preview (facts + the saved wording draft), History (the fact changes). Beside them: the
 // required list (the publish is refused while a required item is missing), the impact box (who a publish reaches,
-// AA-1181 e) and the read-only price from Booking.
+// AA-1181 e) and the read-only price from Booking. The cover and the day photos come from the photo library (f).
 //
 // Saving: a new tour is created with Create (it needs a name). A tour that was never published saves by itself 1.5 s
 // after the last change ("Saving…", "Saved 10:42", "Could not save. Retry"); the save carries the time of the last
@@ -21,13 +21,15 @@ import {
 import TourDraftEditor from "../../_components/TourDraftEditor";
 import { can } from "@/lib/rbac";
 import {
-  CW_API, CW_PAGE, bodyOf, emptyForm, formKey, formOf, noticeKeys, placeKey, savedTypeLabel, stateTone, tourHref,
-  typedFromChecklist, type CheckItem, type FactsForm, type Options, type PlaceMarks, type Supplier, type TourView,
+  CW_API, CW_PAGE, bodyOf, emptyForm, formKey, formOf, mergePhotoInfo, noticeKeys, placeKey, savedTypeLabel,
+  stateTone, tourHref, typedFromChecklist, type CheckItem, type FactsForm, type Options, type PhotoInfo,
+  type PlaceMarks, type Supplier, type TourView,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { FactsForm as FactsSections } from "./FactsForm";
 import { ImpactPanel } from "./ImpactPanel";
 import { Checklist, History, PricePanel, Preview } from "./Panels";
+import type { PhotoCtx } from "./ImagePicker";
 import type { PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
 
@@ -239,6 +241,17 @@ function usePlaceCtx(options: Options | undefined, country: string, checklist: C
   return { picker: options?.place_picker, country, marks, serverTyped, mark };
 }
 
+/** The image picker's shared state (AA-1181 f): the settings, the tour's country, and what is known about each photo
+ *  id (the tour's picks from the API, then every library result seen in this session). */
+function usePhotoCtx(options: Options | undefined, country: string,
+  images: Record<string, PhotoInfo> | null | undefined): PhotoCtx {
+  const [seen, setSeen] = useState<Record<string, PhotoInfo>>({});
+  const info = useMemo(() => mergePhotoInfo(mergePhotoInfo({}, images), seen), [images, seen]);
+  const remember = useCallback((items: PhotoInfo[]) => setSeen((s) => mergePhotoInfo(s, items)), []);
+  const countryName = options?.countries.find((c) => c.iso2 === country)?.name ?? "";
+  return { options: options?.images, country, countryName, info, remember };
+}
+
 function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel, view }: {
   tourId: string | null; title: string; form: FactsForm; set: (p: Partial<FactsForm>) => void; readOnly: boolean;
   tourTypeLabel?: string | null; view: TourView | null;
@@ -249,12 +262,14 @@ function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel, view }:
   const options = useOptions();
   const sup = useSuppliers(supplierQuery, form.country);
   const placeCtx = usePlaceCtx(options.data, form.country, view?.checklist);
+  const photoCtx = usePhotoCtx(options.data, form.country, view?.images);
   const id = tourId ?? "";
   const panes: Record<string, () => React.ReactNode> = {
     facts: () => (
       <FactsSections form={form} set={set} options={options.data} suppliers={pickerList(sup.data)}
         supplierQuery={supplierQuery} setSupplierQuery={setSupplierQuery} readOnly={readOnly}
-        tourTypeLabel={tourTypeLabel} linkedSupplier={view?.supplier ?? null} placeCtx={placeCtx} />),
+        tourTypeLabel={tourTypeLabel} linkedSupplier={view?.supplier ?? null} placeCtx={placeCtx}
+        photoCtx={photoCtx} />),
     wording: () => <Wording tourId={id} twoPerson={options.data?.two_person_publish === true} />,
     preview: () => <Preview tourId={tourId} form={form} />,
     history: () => <History tourId={id} />,

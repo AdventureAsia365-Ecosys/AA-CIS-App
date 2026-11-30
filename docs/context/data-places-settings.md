@@ -64,7 +64,9 @@
   from a place of the tour (`nearby_exact`: the town Paro, not the monastery above it). The pool cover chain
   (`services/photos/covers.py`, both pools, also run by the job's `covers_coverage` report): tour photo → a photo of
   the primary place (most days) → of the photo place nearest to it (≤ 25 km) → of a photo place of its country.
-  AA-995 (migration 301): `size=medium` is the 960 w file (`s3_key_medium`, phone heroes of the TripPlanner); a row
+  AA-1181 f (migration 505): a hand-made tour's cover and day photos are library photos staff pick in the content
+  workspace (`raw_tours.manual_facts`); `shared.v_tour_photos` lists them first for that tour (same columns), so no
+  photo row is copied or moved. AA-995 (migration 301): `size=medium` is the 960 w file (`s3_key_medium`, phone heroes of the TripPlanner); a row
   without it answers the 1600 w file (never the original). The sync writes it for every file it downloads; files stored
   before 301 get it from the `photo_medium_backfill` job (`POST /admin/photos/medium-backfill`, background, $0: S3 +
   Pillow on the worker, rendered from the stored original, no Drive download; bounded by `limit`, resumes with what is
