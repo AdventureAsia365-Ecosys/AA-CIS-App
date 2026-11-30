@@ -4,7 +4,7 @@
 // React), shared by the pages under app/admin/content-workspace/ and lib/contentWorkspace.test.mjs.
 //
 // API (CIS BFF /api/admin → api/routers/admin_content_workspace.py): options, suppliers, places (the catalog place
-// picker, AA-1181), tours (list, create, read, save facts), supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the
+// picker, AA-1181), photos (the photo library of the image picker, AA-1181 f), tours (list, create, read, save facts), supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the
 // tour draft routes of AA-1146 (app/admin/_components/TourDraftEditor.tsx).
 
 export const CW_API = "/api/admin/content-workspace";
@@ -22,6 +22,7 @@ export interface DayForm {
   meals: Meal[];
   overnight: string;
   description: string;
+  photos: string[];           // photo library ids (shared.place_photo), in gallery order (AA-1181 f)
 }
 
 export interface FactsForm {
@@ -38,6 +39,7 @@ export interface FactsForm {
   tour_type: TourType;        // "" when not chosen
   guide_languages: string[];
   best_time_to_go: string;
+  cover_photo: string;        // a photo library id, "" when no cover (AA-1181 f)
 }
 
 export interface Limits { max_days: number; min_inclusions: number; min_exclusions: number; bulk_max: number }
@@ -56,6 +58,14 @@ export interface Options {
   two_person_publish: boolean;
   // The place picker (Platform > Settings, CIS 501): places per search, whether a place outside the catalog may be typed.
   place_picker?: PlacePickerOptions;
+  // The image picker (Platform > Settings, CIS 505): cover required, photos per day, photos per library search.
+  images?: ImageOptions;
+}
+export interface ImageOptions { cover_required: boolean; max_day_photos: number; search_limit: number }
+/** A photo of the library (shared.place_photo, served at /content/photos/<id>): what the picker and the editor show. */
+export interface PhotoInfo {
+  id: string; path: string; url_small: string; url_large: string; available: boolean; place_label: string | null;
+  place: string | null; country: string | null; credit: string | null; width: number | null; height: number | null;
 }
 export interface PlacePickerOptions { search_limit: number; typed_allowed: boolean }
 /** A catalog place (shared.destinations) offered by the place picker. */
@@ -69,7 +79,7 @@ export interface StoredFacts {
   exclusions?: string[]; group_min?: number | null; group_max?: number | null; tour_type?: TourType | null;
   tour_type_label?: string | null;
   guide_languages?: string[]; best_time_to_go?: string; country?: string | null; supplier_id?: string | null;
-  saved_at?: string;
+  saved_at?: string; cover_photo?: string | null;
 }
 export interface TourView {
   tour_id: string;
@@ -89,6 +99,7 @@ export interface TourView {
   locked: boolean;
   from_price: { amount: string; currency: string; basis: string; pax: number; season: string | null } | null;
   limits: Limits;
+  images?: Record<string, PhotoInfo> | null;   // the picked photos (null: the library cannot be read)
 }
 export interface TourRow {
   tour_id: string; name: string; country: string | null; supplier_id: string | null; supplier_name: string | null;
@@ -100,12 +111,15 @@ export interface UnlinkedRow {
   suggestion: { id: string; company_name: string; code: string | null } | null;
 }
 
-export const emptyDay = (): DayForm => ({ title: "", places: [], meals: [], overnight: "", description: "" });
+export const emptyDay = (): DayForm => ({
+  title: "", places: [], meals: [], overnight: "", description: "", photos: [],
+});
 
 export function emptyForm(): FactsForm {
   return {
     name: "", country: "", supplier_id: "", summary: "", nights: "", days: [emptyDay()], inclusions: [],
     exclusions: [], group_min: "", group_max: "", tour_type: "", guide_languages: [], best_time_to_go: "",
+    cover_photo: "",
   };
 }
 
@@ -116,7 +130,7 @@ const list = <T,>(v: readonly T[] | null | undefined): T[] => [...(v ?? [])];
 function dayOf(d: Partial<DayForm>): DayForm {
   return {
     title: str(d.title), places: list(d.places), meals: list(d.meals), overnight: str(d.overnight),
-    description: str(d.description),
+    description: str(d.description), photos: list(d.photos),
   };
 }
 
@@ -127,6 +141,7 @@ export function formOf(f: StoredFacts): FactsForm {
     nights: num(f.nights), days: list(f.days).map(dayOf), inclusions: list(f.inclusions),
     exclusions: list(f.exclusions), group_min: num(f.group_min), group_max: num(f.group_max),
     tour_type: f.tour_type ?? "", guide_languages: list(f.guide_languages), best_time_to_go: str(f.best_time_to_go),
+    cover_photo: str(f.cover_photo),
   };
 }
 
@@ -142,7 +157,7 @@ export function bodyOf(form: FactsForm): Record<string, unknown> {
     name: form.name, country: form.country || null, supplier_id: form.supplier_id || null, summary: form.summary,
     nights: intOrNull(form.nights), days: form.days, inclusions: form.inclusions, exclusions: form.exclusions,
     group_min: intOrNull(form.group_min), group_max: intOrNull(form.group_max), tour_type: form.tour_type || null,
-    guide_languages: form.guide_languages, best_time_to_go: form.best_time_to_go,
+    guide_languages: form.guide_languages, best_time_to_go: form.best_time_to_go, cover_photo: form.cover_photo || null,
   };
 }
 
@@ -206,7 +221,7 @@ export function moveDay(days: DayForm[], from: number, to: number): DayForm[] {
 export function duplicateDay(days: DayForm[], i: number): DayForm[] {
   const d = days[i];
   if (!d) return days;
-  const copy: DayForm = { ...d, places: [...d.places], meals: [...d.meals] };
+  const copy: DayForm = { ...d, places: [...d.places], meals: [...d.meals], photos: [...d.photos] };
   return [...days.slice(0, i + 1), copy, ...days.slice(i + 1)];
 }
 
@@ -302,4 +317,40 @@ export function typedFromChecklist(items: readonly CheckItem[] | undefined): Set
 export function isTypedPlace(name: string, marks: PlaceMarks, serverTyped: ReadonlySet<string>): boolean {
   const k = placeKey(name);
   return marks[k] === "typed" || (marks[k] !== "catalog" && serverTyped.has(k));
+}
+
+// ── AA-1181 (f): images from the photo library ───────────────────────────────────────────────────────────────────────
+
+/** The photo library search URL: the tour's country (none: every country), a typed search and the day's places (their
+ * photos first). */
+export function photosUrl(q: string, country: string, places: readonly string[]): string {
+  const s = new URLSearchParams();
+  if (q.trim()) s.set("q", q.trim());
+  if (country) s.set("country", country);
+  for (const p of places.slice(0, 12)) s.append("place", p);
+  return `${CW_API}/photos?${s.toString()}`;
+}
+
+/** Add a photo to a day's list once, at the end, while the day holds fewer than `max` (the setting); else unchanged. */
+export function addPhoto(photos: readonly string[], id: string, max: number): string[] {
+  if (photos.includes(id) || (max > 0 && photos.length >= max)) return [...photos];
+  return [...photos, id];
+}
+
+/** What the editor knows about photo ids: the tour's picks (API) and the library results seen in this session. */
+export function mergePhotoInfo(known: Readonly<Record<string, PhotoInfo>>,
+  more: readonly PhotoInfo[] | Readonly<Record<string, PhotoInfo>> | null | undefined): Record<string, PhotoInfo> {
+  const list = Array.isArray(more) ? more : Object.values(more ?? {});
+  if (!list.length) return known as Record<string, PhotoInfo>;
+  const out = { ...known };
+  for (const p of list) out[p.id] = p;
+  return out;
+}
+
+/** The short caption of a photo: its place (or label) and its credit ("Hoi An · Photo: Zz Studio"). */
+export function photoCaption(p: PhotoInfo | undefined, creditWord: string): string {
+  if (!p) return "";
+  const where = p.place || p.place_label || "";
+  const credit = p.credit ? `${creditWord}: ${p.credit}` : "";
+  return [where, credit].filter(Boolean).join(" · ");
 }

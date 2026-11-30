@@ -18,7 +18,7 @@ type T = Translator<typeof CW.en>;
 
 type ReqKey = "req_name" | "req_country" | "req_supplier" | "req_nights" | "req_nights_match" | "req_day_titles"
   | "req_day_places" | "req_day_places_catalog" | "req_day_descriptions" | "req_overnight" | "req_no_overlap"
-  | "req_wording" | "req_wording_days";
+  | "req_wording" | "req_wording_days" | "req_cover_image";
 
 /** The label of a checklist item in the UI language (the backend's English message for an unknown key). */
 export function itemLabel(item: CheckItem, t: T): string {
@@ -27,6 +27,7 @@ export function itemLabel(item: CheckItem, t: T): string {
     case "days": return t("req_days", Number(p.max_days ?? 0));
     case "inclusions": return t("req_inclusions", Number(p.minimum ?? 0));
     case "exclusions": return t("req_exclusions", Number(p.minimum ?? 0));
+    case "cover_image": return p.unavailable ? t("req_cover_unavailable") : t("req_cover_image");
     default: {
       const key = `req_${item.key}`;
       return key in CW.en ? t(key as ReqKey) : item.message;

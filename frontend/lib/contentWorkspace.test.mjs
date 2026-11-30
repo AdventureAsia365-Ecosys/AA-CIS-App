@@ -38,7 +38,7 @@ test("1. a stored tour round-trips through the form and the body", () => {
   assert.equal(body.group_max, null);
   assert.equal(body.country, "VN");
   assert.equal(body.tour_type, "private");
-  assert.deepEqual(body.days, STORED.days);
+  assert.deepEqual(body.days, STORED.days.map((d) => ({ ...d, photos: [] })));   // AA-1181 f: no photos = []
   const blank = bodyOf(emptyForm());
   assert.equal(blank.country, null);
   assert.equal(blank.supplier_id, null);

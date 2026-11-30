@@ -4,7 +4,8 @@
 // day: title, places, meals, overnight, description; move, duplicate, remove) and the included / not included lists.
 // Controlled: the parent owns the form and saves it (TourWorkspaceEditor.tsx). Kit controls only (ADR 0016).
 // AA-1181: picking a supplier fills the empty country from its Booking record and shows the record (g); the places of
-// a day card are picked from the catalog (PlacePicker.tsx, c).
+// a day card are picked from the catalog (PlacePicker.tsx, c); the cover and each day's photos come from the photo
+// library (ImagePicker.tsx, f).
 
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import {
   usualNights, type DayForm, type FactsForm, type Options, type Supplier,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
+import { CoverImage, DayPhotos, type PhotoCtx } from "./ImagePicker";
 import { PlacePicker, type PlaceCtx } from "./PlacePicker";
 import { stack } from "./stack";
 
@@ -24,19 +26,22 @@ type SetForm = (patch: Partial<FactsForm>) => void;
 
 // The one-click items and the tour types are admin data (Platform > Settings, CIS 478), read from the options.
 export function FactsForm({ form, set, options, suppliers, supplierQuery, setSupplierQuery, readOnly,
-  tourTypeLabel, linkedSupplier, placeCtx }: {
+  tourTypeLabel, linkedSupplier, placeCtx, photoCtx }: {
   form: FactsForm; set: SetForm; options: Options | undefined; suppliers: Supplier[] | null; supplierQuery: string;
   setSupplierQuery: (q: string) => void; readOnly: boolean; tourTypeLabel?: string | null;
-  linkedSupplier: Supplier | null; placeCtx: PlaceCtx;
+  linkedSupplier: Supplier | null; placeCtx: PlaceCtx; photoCtx: PhotoCtx;
 }) {
   const t = useT(CW);
+  const allPlaces = form.days.flatMap((d) => d.places);
   return (
     <div style={stack(16)}>
       <Basics form={form} set={set} options={options} suppliers={suppliers} supplierQuery={supplierQuery}
         setSupplierQuery={setSupplierQuery} readOnly={readOnly} t={t} tourTypeLabel={tourTypeLabel}
         linkedSupplier={linkedSupplier} />
+      <CoverImage value={form.cover_photo} onChange={(cover_photo) => set({ cover_photo })} readOnly={readOnly}
+        ctx={photoCtx} places={allPlaces} />
       <Days form={form} set={set} maxDays={options?.limits.max_days ?? 0} readOnly={readOnly} t={t}
-        placeCtx={placeCtx} />
+        placeCtx={placeCtx} photoCtx={photoCtx} />
       <ItemList title={t("included")} items={form.inclusions} quick={options?.quick_inclusions ?? []} readOnly={readOnly} t={t}
         testId="cw-included" onChange={(inclusions) => set({ inclusions })} />
       <ItemList title={t("excluded")} items={form.exclusions} quick={options?.quick_exclusions ?? []} readOnly={readOnly} t={t}
@@ -189,8 +194,8 @@ function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery
   );
 }
 
-function Days({ form, set, maxDays, readOnly, t, placeCtx }: {
-  form: FactsForm; set: SetForm; maxDays: number; readOnly: boolean; t: T; placeCtx: PlaceCtx;
+function Days({ form, set, maxDays, readOnly, t, placeCtx, photoCtx }: {
+  form: FactsForm; set: SetForm; maxDays: number; readOnly: boolean; t: T; placeCtx: PlaceCtx; photoCtx: PhotoCtx;
 }) {
   const setDay = (i: number, patch: Partial<DayForm>) =>
     set({ days: form.days.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
@@ -200,7 +205,7 @@ function Days({ form, set, maxDays, readOnly, t, placeCtx }: {
       <div style={stack(12)}>
         {form.days.map((d, i) => (
           <DayCard key={i} n={i + 1} day={d} last={i === form.days.length - 1} readOnly={readOnly} t={t}
-            placeCtx={placeCtx}
+            placeCtx={placeCtx} photoCtx={photoCtx}
             onChange={(patch) => setDay(i, patch)}
             onMove={(to) => set({ days: moveDay(form.days, i, to) })}
             onDuplicate={full ? undefined : () => set({ days: duplicateDay(form.days, i) })}
@@ -218,8 +223,8 @@ function Days({ form, set, maxDays, readOnly, t, placeCtx }: {
   );
 }
 
-function DayCard({ n, day, last, readOnly, t, placeCtx, onChange, onMove, onDuplicate, onRemove }: {
-  n: number; day: DayForm; last: boolean; readOnly: boolean; t: T; placeCtx: PlaceCtx;
+function DayCard({ n, day, last, readOnly, t, placeCtx, photoCtx, onChange, onMove, onDuplicate, onRemove }: {
+  n: number; day: DayForm; last: boolean; readOnly: boolean; t: T; placeCtx: PlaceCtx; photoCtx: PhotoCtx;
   onChange: (p: Partial<DayForm>) => void; onMove: (to: number) => void; onDuplicate?: () => void;
   onRemove: () => void;
 }) {
@@ -266,6 +271,8 @@ function DayCard({ n, day, last, readOnly, t, placeCtx, onChange, onMove, onDupl
         <Textarea value={day.description} rows={3} maxLength={4000} disabled={readOnly} style={{ width: "100%" }}
           onChange={(e) => onChange({ description: e.target.value })} />
       </Field>
+      <DayPhotos photos={day.photos} places={day.places} readOnly={readOnly} ctx={photoCtx}
+        onChange={(photos) => onChange({ photos })} />
     </div>
   );
 }

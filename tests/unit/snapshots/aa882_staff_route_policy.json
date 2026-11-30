@@ -331,6 +331,10 @@
     "capability": null,
     "module": "api.routers.admin_content_workspace"
   },
+  "GET /admin/content-workspace/photos": {
+    "capability": null,
+    "module": "api.routers.admin_content_workspace"
+  },
   "GET /admin/content-workspace/places": {
     "capability": null,
     "module": "api.routers.admin_content_workspace"

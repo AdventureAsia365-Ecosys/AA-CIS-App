@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -1651,6 +1651,78 @@
    }
   },
   {
+   "key": "cis.content.manual_tour.cover_required",
+   "app": "cis",
+   "area": "content",
+   "label": "Hand-made tour: cover image required",
+   "description": "When on, a hand-made tour of the content workspace (/admin/content-workspace) cannot be published without a cover image picked from the photo library: \"Choose a cover image\" is a required item of \"Before you publish\". When off, a missing cover is a hint only and the tour shows the placeholder image wherever it appears. Read by services/content_workspace/policy.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": false,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a hand-made tour needs a cover image before it can be published.",
+     "raise": "Turn on: every published hand-made tour has its own picture on TripPlanner, agency catalogues and Booking, but a tour waits when the photo library has no fitting picture yet.",
+     "lower": "Turn off: a tour can be published without a picture (a hint reminds staff); it shows the placeholder until a cover is picked.",
+     "when": "Turn it on once the photo library covers the countries AA sells hand-made tours in; keep it off while staff still wait for photos from suppliers.",
+     "example": "With the default (off): a tour without a cover is published and \"Before you publish\" shows the hint \"Choose a cover image\"."
+    },
+    "vi": {
+     "what": "Tour tạo tay có cần ảnh bìa mới được xuất bản hay không.",
+     "raise": "Bật: mọi tour tạo tay đã xuất bản đều có ảnh riêng trên TripPlanner, danh mục của đại lý và Booking, nhưng tour phải chờ khi thư viện ảnh chưa có ảnh phù hợp.",
+     "lower": "Tắt: tour xuất bản được khi chưa có ảnh (một gợi ý nhắc nhân viên); tour hiện ảnh mặc định cho tới khi chọn ảnh bìa.",
+     "when": "Bật khi thư viện ảnh đã đủ cho các nước AA bán tour tạo tay; giữ tắt khi nhân viên còn chờ ảnh từ nhà cung cấp.",
+     "example": "Với mặc định (tắt): tour chưa có ảnh bìa vẫn xuất bản được và mục \"Trước khi xuất bản\" hiện gợi ý \"Chọn ảnh bìa\"."
+    }
+   }
+  },
+  {
+   "key": "cis.content.manual_tour.max_day_photos",
+   "app": "cis",
+   "area": "content",
+   "label": "Hand-made tour: photos per day",
+   "description": "The most photos from the photo library one day card of a hand-made tour may hold in the content workspace (/admin/content-workspace). The day photos follow the cover in the tour's gallery on TripPlanner, agency catalogues and Booking. A save with more photos on a day is refused. Read by services/content_workspace/policy.py.",
+   "value_type": "int",
+   "unit": "photos",
+   "min_value": 1,
+   "max_value": 20,
+   "allowed_values": null,
+   "default_value": 6,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many photos staff may add to one day of a hand-made tour.",
+     "raise": "Higher: richer galleries for long or varied days, but a longer gallery to scroll and more pictures to check for each tour.",
+     "lower": "Lower: short, chosen galleries; staff pick the best few pictures of each day.",
+     "when": "Raise it if staff often run out of room on a day with several sights; lower it if galleries get repetitive.",
+     "example": "With the default of 6: a day card offers \"Add photos\" until it holds 6 photos."
+    },
+    "vi": {
+     "what": "Nhân viên được thêm tối đa bao nhiêu ảnh cho một ngày của tour tạo tay.",
+     "raise": "Cao hơn: bộ ảnh phong phú cho ngày dài hoặc nhiều điểm, nhưng bộ ảnh dài hơn và mỗi tour có nhiều ảnh cần kiểm hơn.",
+     "lower": "Thấp hơn: bộ ảnh ngắn, chọn lọc; nhân viên chọn vài ảnh đẹp nhất của mỗi ngày.",
+     "when": "Tăng nếu nhân viên hay hết chỗ cho ngày có nhiều điểm tham quan; giảm nếu bộ ảnh bị lặp.",
+     "example": "Với mặc định 6: thẻ ngày cho \"Thêm ảnh\" tới khi có 6 ảnh."
+    }
+   }
+  },
+  {
    "key": "cis.content.manual_tour.max_days",
    "app": "cis",
    "area": "content",
@@ -1755,6 +1827,42 @@
      "lower": "Thấp hơn: tour được xuất bản với ít chi tiết hơn; 0 cho phép xuất bản khi không có mục nào.",
      "when": "Tăng nếu đại lý hay hỏi tour gồm những gì; giảm cho chương trình rất đơn giản như một chuyến đưa đón.",
      "example": "Với mặc định 3: tour chỉ ghi xe và hướng dẫn viên vẫn là nháp cho tới khi thêm mục thứ ba (ví dụ vé tham quan)."
+    }
+   }
+  },
+  {
+   "key": "cis.content.manual_tour.photo_search_limit",
+   "app": "cis",
+   "area": "content",
+   "label": "Hand-made tour: photos listed per library search",
+   "description": "The most photos one search of the photo library lists in the image picker of a hand-made tour (content workspace, /admin/content-workspace). Photos of the day's places come first, then of the tour's country. Read by services/content_workspace/policy.py.",
+   "value_type": "int",
+   "unit": "photos",
+   "min_value": 6,
+   "max_value": 60,
+   "allowed_values": null,
+   "default_value": 24,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many photos the image picker shows for one search of the photo library.",
+     "raise": "Higher: more pictures to choose from at once, but a slower page on a phone (every thumbnail loads).",
+     "lower": "Lower: a fast, short grid; staff type a place name to narrow the search.",
+     "when": "Raise it if staff often do not find a fitting picture without several searches; lower it if the picker is slow on a phone.",
+     "example": "With the default of 24: opening the picker of a day in Hoi An shows at most 24 photos, those of Hoi An first."
+    },
+    "vi": {
+     "what": "Ô chọn ảnh hiện tối đa bao nhiêu ảnh cho một lần tìm trong thư viện ảnh.",
+     "raise": "Cao hơn: nhiều ảnh để chọn cùng lúc, nhưng trang chậm hơn trên điện thoại (mỗi ảnh thu nhỏ đều phải tải).",
+     "lower": "Thấp hơn: lưới ảnh ngắn, nhanh; nhân viên gõ tên địa điểm để thu hẹp.",
+     "when": "Tăng nếu nhân viên hay phải tìm nhiều lần mới thấy ảnh phù hợp; giảm nếu ô chọn ảnh chậm trên điện thoại.",
+     "example": "Với mặc định 24: mở ô chọn ảnh của một ngày ở Hội An hiện tối đa 24 ảnh, ảnh Hội An trước."
     }
    }
   },
