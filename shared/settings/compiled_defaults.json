@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -13143,6 +13143,78 @@
    }
   },
   {
+   "key": "cis.retention.ops_event_days",
+   "app": "cis",
+   "area": "retention",
+   "label": "Status events: days kept after they end",
+   "description": "Days an event of the Ecosystem status page's timeline in acp_shared.ops_event (a deploy, a failed rollout, an alarm period, a service below its desired count) is kept after it ended before the retention job retention_ops_event deletes it. No archive and no rollup. An event that has not ended is never deleted, nor one inside the timeline of an incident (incidents are kept for good). The window in force is never below the longest custom range of the status page (cis.ops.status_history_days). Changing it makes the next scheduled run a DRY RUN again.",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 14,
+   "max_value": 365,
+   "allowed_values": null,
+   "default_value": 30,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Days each ended event of the status page's timeline (deploys, failed rollouts, alarm periods, service drops) is stored before it is deleted for good.",
+     "raise": "Older deploys and alarms stay available to look back at; the table keeps a few hundred more rows.",
+     "lower": "Less event history is stored. It never goes below the longest custom range of the status page, and events of an incident's timeline are always kept.",
+     "when": "Keep the default of 30 days. Raise it before a dated review that needs older deploys or alarms.",
+     "example": "With the default of 30 days, an alarm that ended on 1 March is deleted by the first live run after 31 March; an alarm still firing is kept."
+    },
+    "vi": {
+     "what": "Số ngày mỗi sự kiện đã kết thúc trên dòng thời gian của trang trạng thái (deploy, rollout lỗi, khoảng cảnh báo, dịch vụ thiếu task) được lưu trước khi bị xoá hẳn.",
+     "raise": "Giữ được deploy và cảnh báo cũ hơn để xem lại; bảng giữ thêm vài trăm dòng.",
+     "lower": "Lưu ít lịch sử sự kiện hơn. Không bao giờ thấp hơn khoảng tuỳ chọn dài nhất của trang trạng thái, và sự kiện trong dòng thời gian của một sự cố luôn được giữ.",
+     "when": "Giữ mặc định 30 ngày. Chỉ nâng trước một đợt xem lại có hạn cần deploy hoặc cảnh báo cũ hơn.",
+     "example": "Với mặc định 30 ngày, cảnh báo kết thúc ngày 1/3 bị xoá ở lần chạy thật đầu tiên sau ngày 31/3; cảnh báo còn đang bật thì được giữ."
+    }
+   }
+  },
+  {
+   "key": "cis.retention.ops_external_check_days",
+   "app": "cis",
+   "area": "retention",
+   "label": "External check results: days kept",
+   "description": "Days a result of the external checks in acp_shared.ops_external_check (DNS, TLS, certificate end date and health path of each public host, from the CIS worker and the GitHub workflow) is kept before the retention job retention_ops_external_check deletes it. No archive and no rollup. The window in force is never below the longest custom range of the status page (cis.ops.status_history_days), so the external strip of any range the page offers stays complete. Changing it makes the next scheduled run a DRY RUN again.",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 7,
+   "max_value": 90,
+   "allowed_values": null,
+   "default_value": 14,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Days each external check result of the status page (DNS, TLS, certificate and health path of the public hosts) is stored before it is deleted for good.",
+     "raise": "Older external check history stays available; the table keeps about 800 more rows for each extra day.",
+     "lower": "Less history is stored. It never goes below the longest custom range of the status page: that range is kept anyway.",
+     "when": "Keep the default of 14 days, the status page's longest range. Raise it together with a longer range, or for a dated review of an outage.",
+     "example": "With the default of 14 days, a result checked on 1 March is deleted by the first live run after 15 March."
+    },
+    "vi": {
+     "what": "Số ngày mỗi kết quả kiểm tra từ bên ngoài của trang trạng thái (DNS, TLS, chứng chỉ và đường dẫn health của các host công khai) được lưu trước khi bị xoá hẳn.",
+     "raise": "Giữ được lịch sử kiểm tra bên ngoài cũ hơn; bảng giữ thêm khoảng 800 dòng cho mỗi ngày thêm.",
+     "lower": "Lưu ít lịch sử hơn. Không bao giờ thấp hơn khoảng tuỳ chọn dài nhất của trang trạng thái: khoảng đó vẫn được giữ.",
+     "when": "Giữ mặc định 14 ngày, bằng khoảng dài nhất của trang trạng thái. Chỉ nâng cùng lúc với khoảng dài hơn, hoặc cho một đợt xem lại sự cố có hạn.",
+     "example": "Với mặc định 14 ngày, kết quả kiểm tra ngày 1/3 bị xoá ở lần chạy thật đầu tiên sau ngày 15/3."
+    }
+   }
+  },
+  {
    "key": "cis.retention.ops_sample_days",
    "app": "cis",
    "area": "retention",
@@ -15416,6 +15488,78 @@
      "lower": "Mỗi lần chạy rẻ hơn và phủ ít từ khoá hơn; nghiên cứu lớn cần chạy nhiều lần.",
      "when": "Đổi khi lần nghiên cứu dừng vì chạm trần trước khi phủ đủ segment cần (nâng lên), hoặc để giữ chi phí dữ liệu từ khoá thấp (hạ xuống).",
      "example": "Với mặc định 50 USD mỗi lần chạy."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.statement_cover_tolerance_share",
+   "app": "cis",
+   "area": "spend",
+   "label": "Cost statement: bill coverage tolerance (share of the bill)",
+   "description": "On the monthly cost statement (AI & spend > Spend > Statement), the share of an account's stored AWS bill by which the ledger's Bedrock spend for that account may exceed the bill and still count as inside it; the tolerance is the larger of this share of the bill and cis.spend.statement_cover_tolerance_usd. Gateway prices and the AWS bill differ by a few percent, so the share keeps those months from adding uncovered rows. 0-1 (0.2 = 20 %).",
+   "value_type": "numeric",
+   "unit": "share",
+   "min_value": 0,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.2,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How far, as a share of the AWS bill, an account's ledger Bedrock spend may exceed its bill before the statement counts the excess as not covered.",
+     "raise": "Larger price differences are accepted as inside the bill: fewer uncovered rows, but part of a real payer change can be missed.",
+     "lower": "Smaller differences already add an uncovered ledger row; at 0 only the USD tolerance applies.",
+     "when": "Keep the default of 0.2 (20 %). Lower it if a payer change hides spend that stays within the share.",
+     "example": "With the default 0.2 and 1 USD, a bill of 100 USD covers ledger spend up to 120 USD; at 130 USD the uncovered 30 USD is counted."
+    },
+    "vi": {
+     "what": "Chi phí Bedrock trong sổ ghi của một tài khoản được vượt hoá đơn AWS bao nhiêu (tính theo tỉ lệ của hoá đơn) trước khi bảng kê coi phần vượt là không nằm trong hoá đơn.",
+     "raise": "Chênh giá lớn hơn vẫn được coi là nằm trong hoá đơn: ít dòng không nằm trong hoá đơn hơn, nhưng có thể bỏ sót một phần khi đổi bên trả tiền thật.",
+     "lower": "Chênh nhỏ hơn đã thêm một dòng sổ ghi không nằm trong hoá đơn; bằng 0 thì chỉ còn mức USD.",
+     "when": "Giữ mặc định 0,2 (20 %). Hạ xuống nếu một lần đổi bên trả tiền làm ẩn chi phí vẫn nằm trong tỉ lệ này.",
+     "example": "Với mặc định 0,2 và 1 USD, hoá đơn 100 USD bao được chi phí sổ ghi tới 120 USD; ở 130 USD thì phần 30 USD không nằm trong hoá đơn được cộng."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.statement_cover_tolerance_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "Cost statement: bill coverage tolerance (USD)",
+   "description": "On the monthly cost statement (AI & spend > Spend > Statement), the Amazon Bedrock spend the system ledger says an account served counts as inside that account's stored AWS bill unless it exceeds the bill by more than the larger of this amount and the share cis.spend.statement_cover_tolerance_share of the bill. Beyond it the bill does not cover those calls (a payer change, or Marketplace billed by another payer) and the uncovered part is added as a System ledger (estimate) row. 0-100 USD.",
+   "value_type": "usd",
+   "unit": "USD",
+   "min_value": 0,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 1,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The smallest gap, in USD, between an account's ledger Bedrock spend and its AWS bill that makes the statement count the gap as not covered by the bill.",
+     "raise": "Small gaps are treated as rounding or timing: fewer extra ledger rows, but a real uncovered amount below it is missed.",
+     "lower": "Even small gaps add an uncovered ledger row; at 0 a few cents of price difference already add one.",
+     "when": "Keep the default of 1 USD. Raise it only if months with a few dollars of price or timing difference keep showing uncovered rows.",
+     "example": "With the default 1 USD and 0.2, a bill of 3 USD covers ledger spend up to 4 USD; at 4.50 USD the uncovered 1.50 USD is counted."
+    },
+    "vi": {
+     "what": "Khoảng chênh nhỏ nhất (USD) giữa chi phí Bedrock trong sổ ghi của hệ thống và hoá đơn AWS của tài khoản khiến bảng kê coi phần chênh là không nằm trong hoá đơn.",
+     "raise": "Chênh nhỏ được coi là làm tròn hoặc lệch thời điểm: ít dòng sổ ghi thêm hơn, nhưng một khoản thật sự không có trong hoá đơn mà nhỏ hơn mức này sẽ bị bỏ sót.",
+     "lower": "Chênh rất nhỏ cũng thêm một dòng không nằm trong hoá đơn; bằng 0 thì vài cent chênh giá đã thêm một dòng.",
+     "when": "Giữ mặc định 1 USD. Chỉ nâng nếu các tháng chỉ lệch vài đô vì giá hoặc thời điểm cứ hiện dòng không nằm trong hoá đơn.",
+     "example": "Với mặc định 1 USD và 0,2, hoá đơn 3 USD bao được chi phí sổ ghi tới 4 USD; ở 4,50 USD thì phần 1,50 USD không nằm trong hoá đơn được cộng."
     }
    }
   },

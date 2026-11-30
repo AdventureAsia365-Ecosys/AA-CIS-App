@@ -8,6 +8,9 @@
   retention_llm_cassette             30 d raw model replies of the AI gateway (AA-1186), no archive, no rollup
   retention_ops_sample               30 d status samples of the Ecosystem status page (S299, AA-838), never below the
                                      page's error budget window / longest range, no archive, no rollup
+  retention_ops_event                30 d after an event of the status page's timeline ENDED (S299, AA-838; open
+                                     events and an incident's timeline kept), never below the longest range
+  retention_ops_external_check       14 d external check results (S299, AA-838), never below the longest range
 
 Payload: {"trigger": "schedule" | "manual" | "manual_override", "dry_run": bool, "max_rows": int,
           "batch_size": int, "pause_ms": int, "older_than": "YYYY-MM-DD" (manual_override only)}

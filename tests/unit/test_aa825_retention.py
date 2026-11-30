@@ -37,6 +37,8 @@ def test_windows_and_archive_flags_match_the_approved_table():
     assert SPECS["retention_llm_cassette"].rollup is None
     assert _windows("retention_ops_sample") == {"raw": (30, False)}     # S299: 30 days, no archive
     assert SPECS["retention_ops_sample"].rollup is None
+    assert _windows("retention_ops_event") == {"closed": (30, False)}  # S299: 30 days after the event ended
+    assert _windows("retention_ops_external_check") == {"raw": (14, False)}   # S299: 14 days, no archive
     assert SPECS["retention_llm_call_log"].rollup == "llm_call_daily"
     assert SPECS["retention_tenant_api_usage"].rollup == "tenant_api_usage_monthly"
 
@@ -351,7 +353,8 @@ def test_schedule_all_never_sends_an_override():
 
 
 @pytest.mark.parametrize("kind", ["retention_job", "retention_decision_log", "retention_cost_explorer_snapshot",
-                                  "retention_llm_cassette", "retention_ops_sample"])
+                                  "retention_llm_cassette", "retention_ops_sample", "retention_ops_event",
+                                  "retention_ops_external_check"])
 def test_override_is_refused_for_kinds_without_a_rollup(kind):
     with pytest.raises(NonRetryable):
         retention_job.override_cutoff(kind, OVR, TODAY, "dev")

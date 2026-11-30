@@ -78,5 +78,63 @@ finding 3 (`JEV_SPEND_SQL`, mean 302 ms, p95 ~590 ms, the biggest disk reader fo
   also edited. `test_s298_migration_499` now follows the `test_aa1096_migration_424` rule: keys a later file edits
   must equal the compiled default (504's text), not 499's block, and its rerun check leaves them out (a replay of 499
   alone puts 499's text back on them).
-- **Follow-ups (not here).** `acp_shared.ops_event` (proposed 30 days) and `acp_shared.ops_external_check` (proposed 14
-  days) still have no deletion job.
+- **Follow-ups.** `acp_shared.ops_event` and `acp_shared.ops_external_check`: done in lane L16 (CIS 507, below).
+
+# S299 lane L16 (AA-838): retention of the status events and the external check results (CIS 507)
+
+## Decisions
+
+- **Two more `TableSpec`s on the AA-825 runner**, the ops_sample pattern: `retention_ops_event` and
+  `retention_ops_external_check`, DRY RUN first, the 2x growth hold, no archive, no rollup, no pilot guard (no tenant
+  column), not in `OVERRIDE_KINDS` (no rollup to prove). Schedule (`schedule_all`), status page, compliance
+  (`compliance_db.KINDS`) and the reliability report all iterate `SPECS`, so registering the spec registers the kind
+  there; `capacity.KIND_LINES` got the two lines by hand.
+- **Windows as settings (CIS 507):** `cis.retention.ops_event_days` (int days 14-365, default 30) and
+  `cis.retention.ops_external_check_days` (int days 7-90, default 14), maker-checker like ops_sample. Defaults = the
+  DM-7.1 proposals.
+- **Floors = the readers' windows.** Every reader checked:
+  - ops_event: the status page timeline (`store.EVENTS_SQL`, the range overlap, up to `cis.ops.status_history_days`),
+    the deploy changes (`changes.DEPLOYS_SQL`, same range), the assistant (`evidence.EVENTS_SQL`, `lookup.EVENTS_SQL`:
+    at most 1 day, `cis.ops.assist_changes_window_min` / `assist_lookup_windows_min` max 1440 min; `outcome`: by
+    event_id within the checkpoints of a run), My work (`OPEN_PROBLEMS_SQL`: open events only), and the incident
+    timeline (`incidents.EVENTS_SQL`: from `cis.ops.status_incident_lookback_min` before declared until resolved, with
+    no age limit: incidents are kept for good). Floor `WINDOW_FLOORS` = `status_history_days` only (no reader uses
+    the SLO window for events).
+  - ops_external_check: `external.RANGE_SQL` (the range) and `LATEST_SQL` (since `history_days`). Floor =
+    `status_history_days`. The SLO error budget reads only `ops_sample` (`slo.HEALTH_SQL`).
+- **An event's retention column is `ended_at`, not `occurred_at`.** The page shows an event on every range it
+  overlaps (`coalesce(ended_at, now()) >= start`), so a 40-day alarm that ended yesterday must stay; with `ended_at`
+  the window counts from the end, and `ended_at < cutoff` never matches NULL, so an open event (an alarm still firing,
+  a running deploy) is never a candidate without an extra predicate. CIS 507 adds the keyset index
+  `ops_event_ended_at_idx` (ended_at, event_id) WHERE ended_at IS NOT NULL (a few hundred rows; the runner's contract
+  is an indexed (ts, id) keyset).
+- **Events of an incident's timeline are kept with the incident** (`policy.IN_INCIDENT_TIMELINE`, the part's `where`):
+  NOT EXISTS an incident with `declared_at - lookback <= occurred_at <= coalesce(resolved_at, now())`. The lookback
+  is the setting's definition bound (1440 min), not the value in force: the `where` is static SQL with no bind
+  parameter, and a later raise of the lookback still finds its events. Every app (the timeline reads the incident's
+  app + `shared`, or all apps): a few extra rows kept beat a timeline with holes. cis_app has SELECT on ops_incident
+  (CIS 485).
+- **Explicit DELETE grants** on both tables (CIS 475 / 485 gave none; Dev has them through the `acp_shared` default
+  privileges, so a no-op there; the replay needs them). `test_aa1140_migration_475` now expects DELETE on ops_event.
+
+## Changed
+
+- `services/retention/policy.py`: two specs, `WINDOW_SETTINGS`, `WINDOW_FLOORS`, `INCIDENT_LOOKBACK_BOUND_MIN`,
+  `IN_INCIDENT_TIMELINE`. `services/jobs/retention_job.py` header, `shared/llm_client/capacity.py` KIND_LINES.
+- CIS 507 (shared with the AA-1197 tolerance settings): the two seeds, the index, the grants, the table comments.
+- Docs: `docs/context/cost-and-jobs.md`, `docs/context/tenancy.md`.
+
+## Tradeoffs
+
+- ended_at instead of occurred_at costs one small index; occurred_at would have deleted the start of long alarms
+  still on the page.
+- The incident guard keeps events of every app around an incident, not only its app: simpler SQL, a few rows.
+
+## Should know
+
+- **Live steps.** Infra copy of 507 → apply (job tables idle) → schema dump PR. Then on Dev: `POST
+  /admin/job-runner/retention/run` DRY RUN for `retention_ops_event` (expect few or none while the table is younger
+  than 30 days; ~183 rows in the last schema dump) and `retention_ops_external_check` (~2.3k rows in the last dump,
+  CIS 485 applied 25/11; candidates start 14 days after the first row), one manual live run each with the DRY RUN count; scheduled runs go live after it. Platform >
+  Compliance `retention_live_enabled` reads "fail" until every kind in SPECS has had a live run (these two included).
+- Root DM-7.1 rows (data standards Part B section 7) are in the orchestrator's root PR.
