@@ -4,7 +4,8 @@ type), stored in shared.aws_bill_month / shared.aws_bill_line (api/services/aws_
 
 Payload: {"trigger": "schedule" | "manual"} refreshes the current month and, until it is final, the previous month;
 {"months": ["YYYY-MM", ...], "correction": true|false} re-fetches given months (with ``correction`` a final month is
-updated in place and a closed month gets a new revision).
+updated in place and a closed month gets a new revision, audited as ``aws_bill.revision`` with ``requested_by``; the
+API queues a correction for an administrator only).
 
 Queued by the api's ops metrics sampler once per UTC day from the hour of ``cis.spend.ce_daily_refresh_hour_utc`` while
 ``cis.spend.aws_bill_refresh_enabled`` is on (idempotency key ``aws_bill_refresh:<day>``). Paid: about 0.01 USD per Cost
@@ -48,7 +49,8 @@ async def run(ctx: JobContext) -> dict:
     months = _months(payload)
     try:
         summary = await aws_bills.refresh(ctx.pool, datetime.now(timezone.utc).date(), months=months,
-                                          correction=bool(payload.get("correction", False)))
+                                          correction=bool(payload.get("correction", False)),
+                                          actor=str(payload.get("requested_by") or aws_bills.SYSTEM_ACTOR))
     except aws_bills.BillsUnavailable as e:
         raise NonRetryable(str(e))
     except CostExplorerUnavailable:

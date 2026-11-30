@@ -8,7 +8,10 @@
   GET  /admin/aws-bills/{account_key}/{month}/csv       the CSV of the stored bill (lines + totals + status
                                                         + fetched_at), built on the server, no AWS call.  spend.read
   POST /admin/aws-bills/refresh                         queue job kind aws_bill_refresh now (about 0.04 USD;
-                                                        optional months + correction).                  spend.write
+                                                        optional months). spend.write; with correction
+                                                        (re-fetch final / closed months, a closed one
+                                                        becomes a new revision): the admin role and a
+                                                        verified company sign-in, audited, like close.
   POST /admin/aws-bills/{account_key}/{month}/close     close (freeze) a final month: the built-in admin role
                                                         only, a verified company sign-in, audited.       spend.write
 
@@ -36,8 +39,21 @@ router = APIRouter(prefix="/admin/aws-bills", tags=["admin-aws-bills"],
 
 _ACCOUNT = Path(..., pattern=r"^[a-z][a-z0-9_]{0,31}$")
 _MONTH = Path(..., pattern=r"^\d{4}-\d{2}$")
-CLOSE_NEEDS_ADMIN = "Only an administrator can close a month's AWS bill"
+CLOSE_NEEDS_ADMIN = "Only an administrator can close or correct a month's AWS bill"
 NOT_MIGRATED = "The monthly AWS bills are not set up yet (database migration pending)"
+
+
+def _actor(request: Request) -> str:
+    staff = staff_id_of(request)
+    return f"admin:{staff}" if staff else "admin"
+
+
+def _require_admin(request: Request, event: str) -> None:
+    """Close and correction: the built-in admin role only (spend.write alone, e.g. ai_ops, is not enough)."""
+    principal = principal_of(request)
+    if principal.role != "admin":
+        logger.warning(event, role=principal.role)
+        raise HTTPException(status_code=403, detail=CLOSE_NEEDS_ADMIN)
 
 
 def _month(value: str):
@@ -66,14 +82,21 @@ async def refresh_bills(request: Request, body: Optional[AwsBillRefreshBody] = N
     from services.jobs import aws_bill_refresh_job as job
     from shared.jobs.registry import enqueue
 
-    payload: dict = {"trigger": "manual"}
-    if body is not None and body.months:
-        for m in body.months:
-            _month(m)
-        payload.update(months=body.months, correction=body.correction)
-    staff = staff_id_of(request)
-    job_id, created = await enqueue(request.app.state.pool, job.KIND, payload,
-                                    created_by=f"admin:{staff}" if staff else "admin")
+    actor = _actor(request)
+    payload: dict = {"trigger": "manual", "requested_by": actor}
+    correction = bool(body is not None and body.correction)
+    if correction:
+        # A correction can replace what a closed (frozen) month shows: the same gate as closing a month.
+        _require_admin(request, "aws_bill_correction_refused")
+        require_cognito_session(request)
+        if not body.months:
+            raise HTTPException(status_code=422, detail="a correction names its months")
+    months = [_month(m) for m in (body.months or [])] if body is not None else []
+    if months:
+        payload.update(months=body.months, correction=correction)
+    job_id, created = await enqueue(request.app.state.pool, job.KIND, payload, created_by=actor)
+    if correction:
+        await aws_bills.audit_correction_queued(request.app.state.pool, actor, months, job_id)
     return {"job_id": job_id, "created": created, "kind": job.KIND}
 
 
@@ -105,12 +128,8 @@ async def get_bill_csv(request: Request, account_key: str = _ACCOUNT, month: str
 @router.post("/{account_key}/{month}/close", summary="Close (freeze) a final month's AWS bill (administrator, audited)",
              dependencies=[Depends(require_cognito_session)])
 async def close_bill(request: Request, account_key: str = _ACCOUNT, month: str = _MONTH) -> dict:
-    principal = principal_of(request)
-    if principal.role != "admin":
-        logger.warning("aws_bill_close_refused", role=principal.role, account_key=account_key)
-        raise HTTPException(status_code=403, detail=CLOSE_NEEDS_ADMIN)
-    staff = staff_id_of(request)
-    actor = f"admin:{staff}" if staff else "admin"
+    _require_admin(request, "aws_bill_close_refused")
+    actor = _actor(request)
     try:
         return await aws_bills.close_month(request.app.state.pool, account_key, _month(month), actor)
     except LookupError:

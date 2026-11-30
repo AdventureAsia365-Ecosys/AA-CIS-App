@@ -39,11 +39,14 @@ from shared.aws_client import cost_explorer as ce
 
 logger = structlog.get_logger()
 
-__all__ = ["ALL", "AUDIT_ACTION", "BillStateConflict", "BillsUnavailable", "bill_accounts", "bill_csv", "close_day",
-           "close_month", "get_bill", "list_bills", "months_to_refresh", "parse_month", "refresh", "refresh_enabled",
-           "status_for"]
+__all__ = ["ALL", "AUDIT_ACTION", "AUDIT_CORRECTION_QUEUED", "AUDIT_REVISION", "BillStateConflict", "BillsUnavailable",
+           "SYSTEM_ACTOR", "audit_correction_queued", "bill_accounts", "bill_csv", "close_day", "close_month",
+           "get_bill", "list_bills", "months_to_refresh", "parse_month", "refresh", "refresh_enabled", "status_for"]
 
 AUDIT_ACTION = "aws_bill.close"
+AUDIT_CORRECTION_QUEUED = "aws_bill.correction_queued"
+AUDIT_REVISION = "aws_bill.revision"
+SYSTEM_ACTOR = "job:aws_bill_refresh"
 ACCOUNT_LABELS = {
     "infra": "Main infrastructure",
     "llm_fallback": "LLM fallback",
@@ -164,6 +167,8 @@ def _plain(v: Any) -> str:
 
 # ── storage ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+_AUDIT_SQL = ("INSERT INTO acp_shared.audit_log (actor, action, resource_type, resource_id, details) "
+              "VALUES ($1, $2, $3, $4, $5::jsonb)")
 _LATEST_SQL = """
     SELECT DISTINCT ON (account_key, month) bill_id, account_key, month, revision, status
       FROM shared.aws_bill_month
@@ -208,7 +213,7 @@ def _total_args(totals: dict) -> list[Decimal]:
 
 
 async def _store_month(pool: Any, account_key: str, bill: dict, today: date, close_day_: int,
-                       correction: bool) -> dict:
+                       correction: bool, actor: str = SYSTEM_ACTOR) -> dict:
     """Write one fetched month per plan_write in one transaction. Returns {"month", "action", "status", ...}."""
     month = bill["month"]
     totals = ce.bill_totals(bill["lines"])
@@ -232,6 +237,12 @@ async def _store_month(pool: Any, account_key: str, bill: dict, today: date, clo
                 bill_id = await conn.fetchval(_INSERT_BILL_SQL, account_key, month, revision, status,
                                               *_total_args(totals), bill["estimated"])
                 out["revision"] = revision
+                if action == "revise":   # a closed month gets a new current figure: audited with the bill
+                    await conn.execute(_AUDIT_SQL, actor[:64], AUDIT_REVISION, "aws_bill_month",
+                                       f"{account_key}/{month:%Y-%m}/r{revision}", json.dumps({
+                                           "account_key": account_key, "month": month.strftime("%Y-%m"),
+                                           "revision": revision, "replaces_revision": latest["revision"],
+                                           "status": status, "unblended_total": _plain(totals["unblended_total"])}))
             else:
                 bill_id = latest["bill_id"]
                 done = await conn.execute(_UPDATE_BILL_SQL, bill_id, latest["status"], status, *_total_args(totals),
@@ -256,7 +267,7 @@ def _error_class(e: BaseException) -> str:
 
 
 async def refresh(pool: Any, today: date, *, months: Optional[Iterable[date]] = None,
-                  correction: bool = False) -> dict:
+                  correction: bool = False, actor: str = SYSTEM_ACTOR) -> dict:
     """Fetch and store the open months of every account of ``cis.spend.aws_bill_accounts``. ``months`` (with
     ``correction``) re-fetches given months instead of the daily pair. Raises BillsUnavailable when CIS 502 is not
     applied, ce.CostExplorerUnavailable when every configured account failed. The summary has the request count and
@@ -299,7 +310,7 @@ async def refresh(pool: Any, today: date, *, months: Optional[Iterable[date]] = 
         written = []
         for month in todo:
             bill = bills.get(month) or {"month": month, "estimated": month == today.replace(day=1), "lines": []}
-            written.append(await _store_month(pool, account_key, bill, today, cday, correction))
+            written.append(await _store_month(pool, account_key, bill, today, cday, correction, actor))
         accounts_out[account_key] = {"months": written}
     requests = int(stats.get("requests", 0))
     summary = {"accounts": accounts_out, "not_configured": not_configured, "errors": errors,
@@ -470,8 +481,6 @@ _CLOSE_SQL = """
     UPDATE shared.aws_bill_month SET status = 'closed', closed_at = now(), closed_by = $2
      WHERE bill_id = $1 AND status = 'final'
 """
-_AUDIT_SQL = ("INSERT INTO acp_shared.audit_log (actor, action, resource_type, resource_id, details) "
-              "VALUES ($1, $2, $3, $4, $5::jsonb)")
 
 
 async def close_month(pool: Any, account_key: str, month: date, actor: str) -> dict:
@@ -496,6 +505,13 @@ async def close_month(pool: Any, account_key: str, month: date, actor: str) -> d
         raise BillsUnavailable("the AWS bill tables are not migrated yet (CIS 502)") from e
     logger.info("aws_bill_closed", account_key=account_key, month=month.isoformat(), revision=row["revision"])
     return await get_bill(pool, account_key, month)
+
+
+async def audit_correction_queued(pool: Any, actor: str, months: list[date], job_id: str) -> None:
+    """The audit row of a queued correction (POST /admin/aws-bills/refresh with correction: admin only)."""
+    names = [m.strftime("%Y-%m") for m in months]
+    await pool.execute(_AUDIT_SQL, actor[:64], AUDIT_CORRECTION_QUEUED, "aws_bill_month", ",".join(names)[:500],
+                       json.dumps({"months": names, "job_id": str(job_id), "accounts": list(bill_accounts())}))
 
 
 def now_utc_date() -> date:

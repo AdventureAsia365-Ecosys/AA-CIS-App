@@ -269,16 +269,16 @@ def test_a_bad_payload_fails_without_a_retry(payload):
 def test_the_job_passes_months_and_correction_and_reports_the_cost(monkeypatch):
     seen = {}
 
-    async def fake_refresh(pool, today, *, months=None, correction=False):
-        seen.update(months=months, correction=correction)
+    async def fake_refresh(pool, today, *, months=None, correction=False, actor=None):
+        seen.update(months=months, correction=correction, actor=actor)
         return {"accounts": {}, "errors": {}, "not_configured": [], "close_day": 5, "ce_requests": 4,
                 "est_cost_usd": 0.04}
 
     monkeypatch.setattr(aws_bills, "refresh", fake_refresh)
-    ctx = MagicMock(payload={"months": ["2026-10"], "correction": True}, pool=object())
+    ctx = MagicMock(payload={"months": ["2026-10"], "correction": True, "requested_by": "admin:zz"}, pool=object())
     import asyncio
     out = asyncio.run(job.run(ctx))
-    assert seen == {"months": [date(2026, 10, 1)], "correction": True}
+    assert seen == {"months": [date(2026, 10, 1)], "correction": True, "actor": "admin:zz"}
     ctx.add_cost.assert_called_once_with(0.04)
     assert out["kind"] == job.KIND and out["ce_requests"] == 4
 
@@ -338,8 +338,11 @@ def api(monkeypatch):
     return client
 
 
+_STAFF_ID = "00000000-0000-4000-8000-000000001197"
+
+
 def _staff(role="admin"):
-    return {"X-Admin-Secret": _SECRET, "x-admin-role": role, "x-admin-user-id": "00000000-0000-4000-8000-000000001197"}
+    return {"X-Admin-Secret": _SECRET, "x-admin-role": role, "x-admin-user-id": _STAFF_ID}
 
 
 def test_policy_entries():
@@ -410,13 +413,56 @@ def test_refresh_queues_the_job_for_spend_writers_only(api, monkeypatch):
     import shared.jobs.registry as registry
     enqueue = AsyncMock(return_value=("job-9", True))
     monkeypatch.setattr(registry, "enqueue", enqueue)
-    r = api.post("/admin/aws-bills/refresh", headers=_staff("ai_ops"), json={"months": ["2026-10"],
-                                                                              "correction": True})
+    r = api.post("/admin/aws-bills/refresh", headers=_staff("ai_ops"), json={"months": ["2026-10"]})
     assert r.status_code == 200 and r.json() == {"job_id": "job-9", "created": True, "kind": job.KIND}
-    assert enqueue.call_args.args[2] == {"trigger": "manual", "months": ["2026-10"], "correction": True}
+    assert enqueue.call_args.args[2] == {"trigger": "manual", "requested_by": f"admin:{_STAFF_ID}",
+                                         "months": ["2026-10"], "correction": False}
     assert api.post("/admin/aws-bills/refresh", headers=_staff("finance")).status_code == 403
     assert api.post("/admin/aws-bills/refresh", headers=_staff(), json={"months": ["2026-1"]}).status_code == 422
 
+
+@pytest.mark.parametrize("role", ["ai_ops", "finance", "viewer"])
+def test_a_correction_is_refused_to_every_role_but_admin(api, monkeypatch, role):
+    """A correction can replace what a closed month shows (a new revision): the close gate, not spend.write."""
+    import shared.jobs.registry as registry
+    from tests.unit.aa1155_cognito_session import ASSUMED_IDENTITY
+    from api.routers import admin_aws_bills
+    enqueue = AsyncMock(return_value=("job-9", True))
+    audit = AsyncMock()
+    monkeypatch.setattr(registry, "enqueue", enqueue)
+    monkeypatch.setattr(admin_aws_bills.aws_bills, "audit_correction_queued", audit)
+    monkeypatch.setattr(admin_aws_bills, "require_cognito_session", lambda request: ASSUMED_IDENTITY)
+    r = api.post("/admin/aws-bills/refresh", headers=_staff(role), json={"months": ["2026-10"], "correction": True})
+    assert r.status_code == 403
+    enqueue.assert_not_called()
+    audit.assert_not_called()
+
+
+def test_a_correction_needs_a_company_sign_in_even_for_admin(api, monkeypatch):
+    import shared.jobs.registry as registry
+    enqueue = AsyncMock(return_value=("job-9", True))
+    monkeypatch.setattr(registry, "enqueue", enqueue)
+    r = api.post("/admin/aws-bills/refresh", headers=_staff(), json={"months": ["2026-10"], "correction": True})
+    assert r.status_code == 403
+    enqueue.assert_not_called()
+
+
+def test_an_admin_correction_is_queued_and_audited(api, monkeypatch):
+    import shared.jobs.registry as registry
+    from tests.unit.aa1155_cognito_session import ASSUMED_IDENTITY
+    from api.routers import admin_aws_bills
+    enqueue = AsyncMock(return_value=("job-10", True))
+    audit = AsyncMock()
+    monkeypatch.setattr(registry, "enqueue", enqueue)
+    monkeypatch.setattr(admin_aws_bills.aws_bills, "audit_correction_queued", audit)
+    monkeypatch.setattr(admin_aws_bills, "require_cognito_session", lambda request: ASSUMED_IDENTITY)
+    r = api.post("/admin/aws-bills/refresh", headers=_staff(), json={"months": ["2026-10"], "correction": True})
+    assert r.status_code == 200, r.text
+    assert enqueue.call_args.args[2] == {"trigger": "manual", "requested_by": f"admin:{_STAFF_ID}",
+                                         "months": ["2026-10"], "correction": True}
+    audit.assert_awaited_once()
+    assert audit.call_args.args[1:] == (f"admin:{_STAFF_ID}", [date(2026, 10, 1)], "job-10")
+    assert api.post("/admin/aws-bills/refresh", headers=_staff(), json={"correction": True}).status_code == 422
 
 def test_the_daily_cost_explorer_part_also_queues_the_bills_and_isolates_their_failure(monkeypatch):
     """The ops metrics sampler reaches the bill job through cost_explorer_refresh_job.sampler_part (one budget)."""

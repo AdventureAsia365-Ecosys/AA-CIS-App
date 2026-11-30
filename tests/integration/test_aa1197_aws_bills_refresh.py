@@ -133,8 +133,12 @@ async def test_the_whole_lifecycle(pool, monkeypatch):
     s = await aws_bills.refresh(pool, date(2026, 11, 20), months=[OCT])
     assert s["accounts"][ACCOUNT] == {"months": [], "note": "nothing open"}
     fake.months[OCT] = {"estimated": False, "lines": _lines("150.1234567890", "63.7484359886", credit="-1")}
-    s = await aws_bills.refresh(pool, date(2026, 11, 20), months=[OCT], correction=True)
+    s = await aws_bills.refresh(pool, date(2026, 11, 20), months=[OCT], correction=True, actor="admin:zz-admin")
     assert s["accounts"][ACCOUNT]["months"][0]["action"] == "revise"
+    rev = await pool.fetchrow("SELECT actor, action, details FROM acp_shared.audit_log WHERE resource_type = "
+                              "'aws_bill_month' AND resource_id = $1", f"{ACCOUNT}/2026-10/r2")
+    assert rev["actor"] == "admin:zz-admin" and rev["action"] == aws_bills.AUDIT_REVISION
+    assert '"replaces_revision": 1' in rev["details"]
     rows = [r for r in await _rows(pool) if r["month"] == OCT]
     assert [(r["revision"], r["status"]) for r in rows] == [(1, "closed"), (2, "final")]
 
@@ -151,6 +155,16 @@ async def test_the_whole_lifecycle(pool, monkeypatch):
     assert ",total,,unblended_total,,213.87,213.87," in text and text.count(",closed,") == len(text.splitlines()) - 1
     with pytest.raises(LookupError):
         await aws_bills.get_bill(pool, ACCOUNT, date(2026, 9, 1))
+    await aws_bills.audit_correction_queued(pool, "admin:zz-admin", [OCT], "job-zz")
+    queued = await pool.fetchrow("SELECT action, details FROM acp_shared.audit_log WHERE resource_type = "
+                                 "'aws_bill_month' AND action = $1 AND details->>'job_id' = 'job-zz'",
+                                 aws_bills.AUDIT_CORRECTION_QUEUED)
+    assert queued is not None and '"2026-10"' in queued["details"]
+    async with pool.acquire() as c:   # the audit log is append-only: remove the invented row in replica mode
+        async with c.transaction():
+            await c.execute("SET LOCAL session_replication_role = replica")
+            await c.execute("DELETE FROM acp_shared.audit_log WHERE action = $1 AND details->>'job_id' = 'job-zz'",
+                            aws_bills.AUDIT_CORRECTION_QUEUED)
 
 
 @pytest.mark.asyncio
