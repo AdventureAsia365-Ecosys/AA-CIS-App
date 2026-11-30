@@ -273,6 +273,53 @@ def test_the_statement_adds_each_basis_once_and_never_counts_bedrock_twice():
                                                                                               "aws:llm_serving"]
 
 
+def test_october_a_bill_that_does_not_cover_its_ledger_bedrock_adds_the_uncovered_part():
+    """The S299 live shape: the LLM fallback account served 248.33 USD of Bedrock (67,621 calls) in October, but its
+    stored October bill is 0.20 USD (it changed payer); the uncovered 248.13 USD is counted as a ledger row."""
+    src = _sources(aws=[_aws("infra", "213.8718927776", "closed"), _aws("llm_fallback", "0.20", "final")],
+                   llm=[{"provider": "bedrock", "account": "acc3", "calls": 67621, "cost_usd": Decimal("248.33")},
+                        {"provider": "bedrock", "account": "acc2", "calls": 10, "cost_usd": Decimal("5")}],
+                   dfs={}, geo=[], fixed=[])
+    st = cost_statement.build(date(2026, 10, 1), src, NOW, meta=_meta)
+    left = {x["key"]: x for x in st["left_out"]}
+    fb = left["bedrock:llm_fallback"]
+    assert fb["covered"] is False and fb["uncovered_usd"] == 248.13 and fb["amount_usd"] == 248.33
+    assert "does not cover it (payer change or Marketplace billed elsewhere)" in fb["reason"]
+    assert left["bedrock:infra"]["covered"] is True
+    by_key = {r["key"]: r for r in st["rows"]}
+    row = by_key["bedrock_uncovered:llm_fallback"]
+    assert row["basis"] == "ledger" and row["amount_usd"] == 248.13 and row["calls"] == 67621
+    assert "bedrock_uncovered:infra" not in by_key
+    assert st["totals"]["by_basis"] == {"aws_bill": 214.07, "ledger": 248.13, "fixed_plan": 0.0}
+    assert st["totals"]["grand_total"] == 462.2
+    assert "payer change" in st["rule"] and "max(1 USD, 20 % of the bill)" in st["rule"]
+    text = _text(bill_pdf.render_statement(st))
+    assert "(Amazon Bedrock model calls not on the LLM)" in text and "(67,621 calls)" in text   # a wrapped cell
+    csv_rows = list(csv.reader(io.StringIO(cost_statement.statement_csv(st))))
+    assert any(r[3].startswith("Amazon Bedrock model calls not on the") and r[7] == "248.13" for r in csv_rows)
+
+
+@pytest.mark.parametrize("ledger,bill,covered", [
+    ("1.19", "0.20", True), ("1.21", "0.20", False),      # the 1 USD floor
+    ("119.9", "100", True), ("120.1", "100", False),      # 20 % of the bill
+    ("0", "0", True), ("5", "-3", False),
+])
+def test_covered_by_bill(ledger, bill, covered):
+    assert cost_statement.covered_by_bill(Decimal(ledger), Decimal(bill)) is covered
+
+
+def test_calls_are_singular_or_plural():
+    assert bill_pdf.calls_text(1) == "1 call" and bill_pdf.calls_text(2) == "2 calls"
+    assert bill_pdf.calls_text(1234) == "1,234 calls"
+
+
+def test_the_pdfs_are_seven_bit_ascii_for_the_api_gateway():
+    assert bill_pdf.RENDERER == "aws-bill-pdf/2"
+    st = cost_statement.build(date(2026, 10, 1), _sources(), NOW, meta=_meta)
+    for pdf in (bill_pdf.render_bill(_bill(label="Hoá đơn — Zz")), bill_pdf.render_statement(st)):
+        assert max(pdf) < 0x80 and pdf.startswith(b"%PDF-1.4\n1 0 obj")
+
+
 def test_bedrock_of_an_account_outside_the_read_list_is_listed_as_missing():
     st = cost_statement.build(date(2026, 10, 1), _sources(expected=["infra"], aws=[]), NOW, meta=_meta)
     assert {m["account_key"] for m in st["missing_accounts"]} == {"infra", "llm_fallback", "llm_serving"}

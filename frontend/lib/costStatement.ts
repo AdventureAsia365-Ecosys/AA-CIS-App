@@ -30,7 +30,10 @@ export interface Statement {
   rows: StatementRow[];
   missing_accounts: { account_key: string; label: string; account_id: string | null;
     reason: "no_bill" | "not_configured" }[];
-  left_out: { key: string; name: string; calls: number; amount_usd: number; reason: string }[];
+  // covered false: the account's stored AWS bill does not cover the ledger's Bedrock spend (a payer change); the
+  // uncovered part is then a ledger row of its own (key bedrock_uncovered:<account>).
+  left_out: { key: string; name: string; calls: number; amount_usd: number; reason: string; covered: boolean | null;
+    uncovered_usd?: number }[];
   not_included: { key: string; name: string; reason: string }[];
   totals: { by_basis: Record<Basis, number>; grand_total: number; grand_total_exact: string };
   basis_labels: Record<Basis, string>;

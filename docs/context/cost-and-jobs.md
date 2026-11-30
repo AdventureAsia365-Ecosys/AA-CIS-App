@@ -65,7 +65,11 @@
     (estimate)": Anthropic / OpenAI / Azure OpenAI API connections from `llm_call_daily` + `llm_call_log`, Jev, DataForSEO,
     the geocoder) and the fixed plans of `cis.spend.fixed_plan_costs_usd` (basis "Fixed plan"); totals per basis and a
     grand total (sums of the amounts as shown). Ledger rows served by Amazon Bedrock are listed as left out per serving
-    account (inside its AWS bill, or "not stored: not in the totals"); nothing is counted twice. Fixed plans count
+    account (inside its AWS bill, or "not stored: not in the totals"); nothing is counted twice. When an account's ledger
+    Bedrock spend exceeds its stored bill by more than max(1 USD, 20 % of the bill) (a payer change: its own Cost
+    Explorer no longer shows a month another payer was billed for), the uncovered part is added as a ledger row, so
+    nothing is missed either. The admin BFF forwards Content-Disposition and the PDF seal headers for these downloads
+    only (`frontend/lib/downloadHeaders.ts`); the PDFs are 7-bit ASCII (the API Gateway is not binary safe). Fixed plans count
     only in the months of their from..to window. CSV text cells are guarded against formulas. Reads only: no AWS or
     vendor call.
   - **How the admin names an AWS account** (AA-998): never by the internal key (acc2 / acc3 stay as keys in

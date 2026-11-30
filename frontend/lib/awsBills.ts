@@ -3,6 +3,8 @@
 // Pure, so lib/aa1197AwsBills.test.mjs can check it; app/admin/spend/AwsBills.tsx renders it with the kit.
 // The account is shown by its AWS account ID (sent by the API at run time) and a role label, never an internal key.
 
+import { attachmentName } from "./downloadHeaders.ts";
+
 export type BillStatus = "estimated" | "final" | "closed";
 
 export interface BillMonth {
@@ -133,18 +135,22 @@ export function sealNote(seal: PdfSeal | null | undefined): { key: "sealOk" | "s
   return null;
 }
 
-/** Fetch a same-origin file and hand it to the browser as `filename` (the BFF forwards Content-Type only). */
-export async function downloadFile(path: string, filename: string): Promise<void> {
+/** Fetch a same-origin file and hand it to the browser under the server's file name (Content-Disposition, forwarded by
+ *  the admin BFF for these downloads: lib/downloadHeaders.ts), else `filename`. Returns the PDF seal state when the
+ *  server sent one (X-Pdf-Seal), so the caller can warn about a rendering that differs from its sealed copy. */
+export async function downloadFile(path: string, filename: string): Promise<{ seal: SealState | null }> {
   const res = await fetch(path);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const seal = (res.headers.get("x-pdf-seal") as SealState | null) ?? null;
   const url = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  a.download = attachmentName(res.headers.get("content-disposition")) ?? filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  return { seal };
 }
 
 /** A month "YYYY-MM" as "October 2026" (UTC; English or Vietnamese month names from Intl). */

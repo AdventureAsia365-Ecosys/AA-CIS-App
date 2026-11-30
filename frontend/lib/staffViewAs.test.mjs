@@ -166,7 +166,9 @@ test("requireAdmin refuses writes inside a view and swaps the role for reads; th
 test("every staff proxy that forwards the view clears the view cookies on a 409 staff_view_as_ended", () => {
   for (const file of ["app/api/admin/[...path]/route.ts", "app/api/tenant/[...path]/route.ts",
     "app/api/pipeline/[...path]/route.ts"]) {
-    assert.match(read(file), /return await answerStaffUpstream\(res, !!auth\.viewAs\);/, file);
+    // the admin proxy also adds the Spend download headers around the same answer (lib/downloadHeaders.ts, AA-1197)
+    assert.match(read(file),
+      /return (withDownloadHeaders\(pathStr, res, )?await answerStaffUpstream\(res, !!auth\.viewAs\)\)?;/, file);
   }
   const cookies = read("lib/staffViewCookies.ts");
   assert.match(cookies, /return isViewEnded\(409, parsed\) \? clearStaffViewCookies\(out\) : out;/);

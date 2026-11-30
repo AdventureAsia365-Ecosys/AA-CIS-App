@@ -15,6 +15,10 @@ dependency). Two changes for CIS:
   is a required argument (the caller passes a stored time), the streams are not compressed (a zlib update may change
   compressed bytes), and the object order is fixed. The same document gives the same bytes and the same SHA-256 every
   time, which the seal of a closed month's bill relies on (api/services/bill_pdf.py, CIS 503).
+* **7-bit ASCII bytes only** (S299 live check): no binary marker comment after the header and no byte above 0x7E,
+  because the REST API Gateway in front of the API is not binary safe (it carries a body as text; the docs reader
+  images go through base64 for that reason, frontend/lib/docsAsset.ts). An ASCII PDF passes through unchanged, so
+  the bytes a browser saves are the bytes the server sealed.
 
 Usage::
 
@@ -270,7 +274,7 @@ class Document:
         if self.author:
             info_parts.append(f"/Author {_literal(clean(self.author))}")
         info = add(f"<< {' '.join(info_parts)} >>")
-        out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+        out = bytearray(b"%PDF-1.4\n")   # no binary marker comment: the file stays 7-bit ASCII (module docstring)
         offsets = []
         for i, body in enumerate(objects, start=1):
             offsets.append(len(out))
