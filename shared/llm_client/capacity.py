@@ -98,6 +98,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "ai_usage_rollup": None,     # AA-1045: the hourly usage rollup of the paid-call ledgers (database only)
     "data_erasure": None, "inquiry_handoff_check": None, "kpi_snapshot_daily": None, "llm_cost_reconcile": None,
     "cost_explorer_refresh": None,   # AA-1127: AWS Cost Explorer reads, no LLM call
+    "aws_bill_refresh": None,        # AA-1197: the monthly AWS bill reads (Cost Explorer), no LLM call
     "llm_route_watch": None,     # AA-1042: route alerts and digest from the ledger (database reads only)
     "ops_alert_email": None,
     "ops_status_sample": None,   # AA-1140: the 5-minute Ecosystem status sampler (ECS / CloudWatch / database reads)

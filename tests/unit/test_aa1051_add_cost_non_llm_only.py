@@ -22,6 +22,7 @@ REGISTRY = "shared/jobs/registry.py"          # defines add_cost
 
 # (repo path, the argument as ast.unparse prints it) -> what the spend is
 ALLOWED_NON_LLM = {
+    ("services/jobs/aws_bill_refresh_job.py", "summary['est_cost_usd']"): "Cost Explorer API requests (bills)",
     ("services/jobs/cost_explorer_refresh_job.py", "summary['est_cost_usd']"): "Cost Explorer API requests",
     ("services/jobs/place_geocode_job.py", "cost"): "Geoapify geocoding credits (geo.geocode_call)",
     ("services/jobs/place_relocate_job.py", "cost"): "Geoapify geocoding credits (geo.geocode_call)",

@@ -84,9 +84,15 @@ async def enqueue_daily(pool, now: Optional[datetime] = None) -> tuple[Optional[
 
 async def sampler_part(pool, kinds: dict, ts: datetime, out: dict) -> None:
     """The ops metrics sampler's part (api/core/ops_metrics_sampler.py sample_once, one short budget): today's run via
-    :func:`enqueue_daily`, only while the kind is registered. Field ``cost_explorer_refresh`` when a job was created."""
-    if KIND not in kinds:
-        return
-    job_id, created, day = await enqueue_daily(pool, now=ts)
-    if created:
-        out["cost_explorer_refresh"] = {"job_id": job_id, "day": day.isoformat()}
+    :func:`enqueue_daily`, only while the kind is registered. Field ``cost_explorer_refresh`` when a job was created.
+    AA-1197: then the daily monthly AWS bill read (services/jobs/aws_bill_refresh_job.py ``sampler_part``, the same
+    hour), in the same budget; its failure is field ``aws_bill_refresh_error`` and never stops this part."""
+    if KIND in kinds:
+        job_id, created, day = await enqueue_daily(pool, now=ts)
+        if created:
+            out["cost_explorer_refresh"] = {"job_id": job_id, "day": day.isoformat()}
+    from services.jobs import aws_bill_refresh_job   # late: only the sampler needs the bill job
+    try:
+        await aws_bill_refresh_job.sampler_part(pool, kinds, ts, out)
+    except Exception as e:  # noqa: BLE001 — one part never stops the tick
+        out["aws_bill_refresh_error"] = type(e).__name__

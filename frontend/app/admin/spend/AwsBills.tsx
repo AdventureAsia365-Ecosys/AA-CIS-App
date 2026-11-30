@@ -1,0 +1,366 @@
+"use client";
+// app/admin/spend/AwsBills.tsx — AA-1197 slice 1: the "Monthly bills" tab of AI & spend › Spend (`?tab=bills`).
+// The monthly AWS bill of each ecosystem account as Cost Explorer reports it, stored by the daily aws_bill_refresh job:
+// one table row per account x month (total, net, tax, credits, Marketplace, status, fetched), a drawer with the lines
+// grouped by service and by billing entity, the server-built CSV of the stored bill, and "Close month" (administrator
+// only, a final month only, confirm dialog; the backend audits it and the table guard freezes the month).
+//
+// API (same-origin BFF, lib/rbac.ts "aws-bills"): GET /api/admin/aws-bills, GET .../{account}/{month},
+// GET .../{account}/{month}/csv, POST .../refresh (spend.write), POST .../{account}/{month}/close (admin, Cognito).
+// Reads never call AWS. Accounts are shown by their AWS account ID (runtime, from the API) and a role label.
+
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { CloudDownload, Download, Lock } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  ApiError, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, K, RADIUS, SkeletonBar,
+  SkeletonStyle, WriteOnly, apiGet, apiSend, downloadCsv, sans, useAdminIdentity, useFormat, useLang, useT,
+  type ColumnDef,
+} from "../../_kit";
+import {
+  accountText, billPath, billRows, canClose, csvFilename, monthText, statusTone,
+  type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
+} from "@/lib/awsBills";
+import { usd } from "@/lib/platform";
+import { BILLS } from "./awsBills.messages";
+
+const LIST_KEY = ["aws-bills"] as const;
+const STATUS_WORD: Record<BillStatus, "statusEstimated" | "statusFinal" | "statusClosed"> = {
+  estimated: "statusEstimated", final: "statusFinal", closed: "statusClosed",
+};
+type MoneyKey = "unblended_total" | "net_unblended_total" | "tax_total" | "credit_total" | "marketplace_total";
+
+const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const panelStyle: React.CSSProperties = {
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
+  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0,
+};
+const num: React.CSSProperties = {
+  display: "block", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
+};
+const tabular: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+
+function StatusBadge({ status }: { status: BillStatus }) {
+  const t = useT(BILLS);
+  return <Badge tone={statusTone(status)}>{t(STATUS_WORD[status])}</Badge>;
+}
+
+function Skeleton() {
+  return (
+    <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
+      <SkeletonBar w="40%" h={16} />
+      <SkeletonBar />
+      <SkeletonBar w="85%" />
+    </div>
+  );
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : "";
+}
+
+export default function AwsBills() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState<{ account: string; month: string } | null>(null);
+  const bills = useQuery({
+    queryKey: LIST_KEY,
+    queryFn: () => apiGet<BillsResp>("/api/admin/aws-bills"),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return (
+    <div data-testid="spend-aws-bills" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+      <SkeletonStyle />
+      <BillsHeader data={bills.data} />
+      <BillsBody bills={bills} onOpen={(r) => setOpen({ account: r.account_key, month: r.month })} />
+      <BillDrawer open={open} onClose={() => setOpen(null)}
+        onClosed={() => qc.invalidateQueries({ queryKey: LIST_KEY })} />
+    </div>
+  );
+}
+
+function BillsHeader({ data }: { data: BillsResp | undefined }) {
+  const t = useT(BILLS);
+  const refresh = useMutation({
+    mutationFn: () => apiSend<{ job_id: string; created: boolean }>("/api/admin/aws-bills/refresh", { method: "POST" }),
+  });
+  const waiting = (data?.accounts ?? []).filter(notReadYet);
+  return (
+    <>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", justifyContent: "space-between",
+        minWidth: 0 }}>
+        <div style={{ ...noteStyle, fontSize: 13, flex: "1 1 320px", minWidth: 0 }}>
+          {t("intro")}
+          {data && <div style={{ marginTop: 4 }}>{t("settingsLine", data.settings.close_day,
+            data.settings.refresh_enabled)}</div>}
+        </div>
+        <WriteOnly>
+          <Button variant="secondary" size="sm" onClick={() => refresh.mutate()} disabled={refresh.isPending}
+            title={t("refreshTitle")}>
+            <CloudDownload size={13} /> {refresh.isPending ? t("refreshing") : t("refresh")}
+          </Button>
+        </WriteOnly>
+      </div>
+      {refresh.isSuccess && <div style={{ ...noteStyle, color: K.success }}>{t("refreshQueued")}</div>}
+      {refresh.isError && <div style={{ ...noteStyle, color: K.danger }}>{t("refreshFailed", errorText(refresh.error))}</div>}
+      {waiting.length > 0 && <div style={noteStyle}>{t("notConfigured", waiting.map((a) => a.label).join(", "))}</div>}
+    </>
+  );
+}
+
+function notReadYet(a: BillAccount): boolean {
+  return a.refreshed && !a.configured;
+}
+
+function BillsBody({ bills, onOpen }: { bills: UseQueryResult<BillsResp>; onOpen: (r: BillRow) => void }) {
+  const t = useT(BILLS);
+  const rows = useMemo(() => billRows(bills.data), [bills.data]);
+  if (bills.isError) {
+    if (bills.error instanceof ApiError && bills.error.status === 503) return <div style={panelStyle}>{t("notMigrated")}</div>;
+    return <ErrorState message={errorText(bills.error) || t("loadError")} onRetry={() => bills.refetch()} />;
+  }
+  if (!bills.data) return <Skeleton />;
+  if (rows.length === 0) return <EmptyState title={t("empty")} description={t("emptyHint")} />;
+  return <BillsTable rows={rows} onOpen={onOpen} />;
+}
+
+function money(key: MoneyKey, header: string, strong = false): ColumnDef<BillRow, unknown> {
+  return {
+    accessorKey: key,
+    header,
+    meta: { align: "right" },
+    cell: (c) => <span style={{ ...num, fontWeight: strong ? 600 : 400 }}>{usd(c.row.original[key])}</span>,
+  };
+}
+
+function AccountCell({ r }: { r: BillRow }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <span style={{ fontWeight: 600 }}>{r.label}</span>
+      {r.account_id && <span style={{ ...noteStyle, ...tabular }}>{r.account_id}</span>}
+    </span>
+  );
+}
+
+function MonthCell({ r }: { r: BillRow }) {
+  const t = useT(BILLS);
+  const lang = useLang();
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <span>{monthText(r.month, lang)}</span>
+      {(r.revisions ?? 1) > 1 && <span style={noteStyle}>{t("revision", r.revision)}</span>}
+    </span>
+  );
+}
+
+function FetchedCell({ at }: { at: string | null }) {
+  const { formatDateTime } = useFormat();
+  return <span style={{ ...noteStyle, whiteSpace: "nowrap" }}>{at ? formatDateTime(at) : "—"}</span>;
+}
+
+function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) => void }) {
+  const t = useT(BILLS);
+  const columns = useMemo<ColumnDef<BillRow, unknown>[]>(() => [
+    { id: "account", accessorFn: (r) => accountText(r.label, r.account_id), header: t("colAccount"),
+      cell: (c) => <AccountCell r={c.row.original} /> },
+    { id: "month", accessorFn: (r) => r.month, header: t("colMonth"), cell: (c) => <MonthCell r={c.row.original} /> },
+    money("unblended_total", t("colTotal"), true),
+    money("net_unblended_total", t("colNet")),
+    money("tax_total", t("colTax")),
+    money("credit_total", t("colCredits")),
+    money("marketplace_total", t("colMarketplace")),
+    { id: "status", accessorFn: (r) => r.status, header: t("colStatus"),
+      cell: (c) => <StatusBadge status={c.row.original.status} /> },
+    { id: "fetched", accessorFn: (r) => r.fetched_at ?? "", header: t("colFetched"),
+      cell: (c) => <FetchedCell at={c.row.original.fetched_at} /> },
+  ], [t]);
+  return (
+    <DataTable<BillRow>
+      tableId="aws-bills"
+      data={rows}
+      columns={columns}
+      getRowId={(r) => `${r.account_key}:${r.month}`}
+      pageSize={50}
+      onRowClick={onOpen}
+      tableMinWidth={860}
+    />
+  );
+}
+
+/** Download the server-built CSV of a stored bill (the BFF forwards Content-Type only, so the name is set here). */
+function useCsvDownload() {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const download = async (b: BillDetail) => {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await fetch(billPath(b.account_key, b.month, { csv: true, revision: b.revision }));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      downloadCsv(csvFilename(b), await res.text());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { download, busy, error };
+}
+
+function BillDrawer({ open, onClose, onClosed }: {
+  open: { account: string; month: string } | null; onClose: () => void; onClosed: () => void;
+}) {
+  const t = useT(BILLS);
+  const lang = useLang();
+  const key = ["aws-bill", open?.account, open?.month] as const;
+  const bill = useQuery({
+    queryKey: key,
+    queryFn: () => apiGet<BillDetail>(billPath(open!.account, open!.month)),
+    enabled: !!open,
+    retry: false,
+  });
+  const csv = useCsvDownload();
+  const [confirm, setConfirm] = useState(false);
+  const b = bill.data;
+  return (
+    <Drawer open={!!open} onClose={onClose} width={560} testId="aws-bill-drawer"
+      title={b ? t("drawerTitle", b.label, monthText(b.month, lang)) : t("loadingBill")}
+      footer={b && <DrawerFooter b={b} csv={csv} onClose={() => setConfirm(true)} />}>
+      {bill.isError
+        ? <ErrorState message={errorText(bill.error) || t("loadError")} onRetry={() => bill.refetch()} />
+        : b ? <BillDetailView b={b} csvError={csv.error} /> : <Skeleton />}
+      {b && <CloseDialog b={b} open={confirm} queryKey={key} onCancel={() => setConfirm(false)}
+        onDone={() => { setConfirm(false); onClosed(); }} />}
+    </Drawer>
+  );
+}
+
+function DrawerFooter({ b, csv, onClose }: {
+  b: BillDetail; csv: ReturnType<typeof useCsvDownload>; onClose: () => void;
+}) {
+  const t = useT(BILLS);
+  const { role } = useAdminIdentity();
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+      <Button variant="secondary" size="sm" onClick={() => csv.download(b)} disabled={csv.busy}>
+        <Download size={13} /> {csv.busy ? t("downloading") : t("downloadCsv")}
+      </Button>
+      {canClose(role, b.status) && (
+        <WriteOnly>
+          <Button variant="danger" size="sm" onClick={onClose}><Lock size={13} /> {t("closeMonth")}</Button>
+        </WriteOnly>
+      )}
+    </div>
+  );
+}
+
+function BillDetailView({ b, csvError }: { b: BillDetail; csvError: string | null }) {
+  const t = useT(BILLS);
+  const { role } = useAdminIdentity();
+  return (
+    <div data-testid="aws-bill-detail" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <StatusBadge status={b.status} />
+        {b.account_id && <span style={{ ...noteStyle, ...tabular }}>{b.account_id}</span>}
+        {b.revision > 1 && <span style={noteStyle}>{t("revision", b.revision)}</span>}
+      </div>
+      <BillTimes b={b} />
+      <Totals b={b} />
+      <Groups title={t("byService")} groups={b.by_service} />
+      <Groups title={t("byEntity")} groups={b.by_billing_entity} />
+      {csvError && <div style={{ ...noteStyle, color: K.danger }}>{t("downloadFailed", csvError)}</div>}
+      {b.status === "final" && role !== "admin" && <div style={noteStyle}>{t("closeAdminOnly")}</div>}
+    </div>
+  );
+}
+
+function BillTimes({ b }: { b: BillDetail }) {
+  const t = useT(BILLS);
+  const { formatDateTime } = useFormat();
+  const parts = [
+    b.fetched_at ? t("fetchedAt", formatDateTime(b.fetched_at)) : null,
+    b.final_at && b.status !== "estimated" ? t("finalAt", formatDateTime(b.final_at)) : null,
+    b.closed_at ? t("closedAt", formatDateTime(b.closed_at)) : null,
+  ].filter(Boolean);
+  return <div style={noteStyle}>{parts.join(" · ")}</div>;
+}
+
+function CloseDialog({ b, open, queryKey, onCancel, onDone }: {
+  b: BillDetail; open: boolean; queryKey: readonly unknown[]; onCancel: () => void; onDone: () => void;
+}) {
+  const t = useT(BILLS);
+  const lang = useLang();
+  const qc = useQueryClient();
+  const close = useMutation({
+    mutationFn: () => apiSend<BillDetail>(billPath(b.account_key, b.month, { close: true }), { method: "POST" }),
+    onSuccess: (closed) => {
+      qc.setQueryData(queryKey, closed);
+      onDone();
+    },
+  });
+  const monthName = monthText(b.month, lang);
+  return (
+    <ConfirmModal
+      open={open}
+      onClose={() => { close.reset(); onCancel(); }}
+      onConfirm={() => close.mutate()}
+      title={t("closeTitle", monthName)}
+      body={t("closeBody", accountText(b.label, b.account_id), monthName, usd(b.unblended_total))}
+      confirmLabel={t("closeConfirm")}
+      destructive
+      busy={close.isPending}
+      error={close.isError ? t("closeFailed", errorText(close.error)) : null}
+      testId="aws-bill-close-confirm"
+    />
+  );
+}
+
+function Totals({ b }: { b: BillDetail }) {
+  const t = useT(BILLS);
+  const items: [string, number, boolean][] = [
+    [t("totalUnblended"), b.unblended_total, true],
+    [t("totalNet"), b.net_unblended_total, false],
+    [t("colTax"), b.tax_total, false],
+    [t("colCredits"), b.credit_total, false],
+    [t("totalRefunds"), b.refund_total, false],
+    [t("colMarketplace"), b.marketplace_total, false],
+  ];
+  return (
+    <section aria-label={t("totals")} style={{ ...panelStyle, display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: "8px 16px" }}>
+      {items.map(([label, value, strong]) => (
+        <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <span style={noteStyle}>{label}</span>
+          <span style={{ ...tabular, fontWeight: strong ? 700 : 500 }}>{usd(value)}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Groups({ title, groups }: { title: string; groups: BillGroup[] }) {
+  const t = useT(BILLS);
+  return (
+    <section style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <div style={{ fontWeight: 600, fontSize: 13.5, fontFamily: sans }}>{title}</div>
+      {groups.length === 0 ? <div style={noteStyle}>{t("noLines")}</div> : groups.map((g) => <Group key={g.key} g={g} />)}
+    </section>
+  );
+}
+
+function Group({ g }: { g: BillGroup }) {
+  return (
+    <div style={{ ...panelStyle, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
+        <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }}>{g.key}</span>
+        <span style={{ ...tabular, fontWeight: 600 }} title={g.unblended_exact}>{usd(g.unblended)}</span>
+      </div>
+      {g.record_types.map((r) => (
+        <div key={r.record_type} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: 12 }}>
+          <span>{r.record_type}</span>
+          <span style={tabular} title={r.unblended_exact}>{usd(r.unblended)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
