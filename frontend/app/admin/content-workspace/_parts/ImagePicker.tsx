@@ -80,11 +80,7 @@ function Picked({ id, ctx, readOnly, onRemove, t }: {
   );
 }
 
-/** The photo library: a search, "only this country" (on when the tour has one), and a grid of photos to click. */
-function Library({ ctx, places, picked, onPick, onClose, t }: {
-  ctx: PhotoCtx; places: readonly string[]; picked: readonly string[]; onPick: (p: PhotoInfo) => void;
-  onClose: () => void; t: T;
-}) {
+function useLibrary(ctx: PhotoCtx, places: readonly string[]) {
   const [q, setQ] = useState("");
   const [onlyCountry, setOnlyCountry] = useState(!!ctx.country);
   const dq = useDebounced(q.trim(), SEARCH_PAUSE_MS);
@@ -95,45 +91,76 @@ function Library({ ctx, places, picked, onPick, onClose, t }: {
   });
   const { remember } = ctx;
   useEffect(() => { if (lib.data?.items.length) remember(lib.data.items); }, [lib.data, remember]);
-  const items = lib.data?.items ?? [];
   const down = lib.isError || lib.data?.available === false;
+  return { q, setQ, onlyCountry, setOnlyCountry, items: lib.data?.items ?? [], down, loading: lib.isFetching };
+}
+
+/** The grid of library photos; a photo already picked is dimmed and cannot be picked again. */
+function LibraryGrid({ items, picked, onPick, t }: {
+  items: PhotoInfo[]; picked: readonly string[]; onPick: (p: PhotoInfo) => void; t: T;
+}) {
+  return (
+    <>
+      <span style={{ fontSize: 12, color: K.muted }}>{t("libResults")}</span>
+      <div aria-live="polite" style={{ display: "grid", gap: 8,
+        gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB_H * 1.5}px, 1fr))` }}>
+        {items.map((p) => {
+          const caption = photoCaption(p, t("credit"));
+          const already = picked.includes(p.id);
+          return (
+            <Pressable key={p.id} disabled={already} onClick={() => onPick(p)} aria-pressed={already}
+              aria-label={caption || p.id} style={{ display: "grid", gap: 4, opacity: already ? 0.5 : 1 }}>
+              <Thumb photo={p} alt={caption || p.id} />
+              <span style={{ fontSize: 11, color: K.ink3, overflowWrap: "anywhere" }}>
+                {already ? `${caption} (${t("libPicked")})` : caption}
+              </span>
+            </Pressable>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+/** The photo library: a search, "only this country" (on when the tour has one), and a grid of photos to click. */
+function Library({ ctx, places, picked, onPick, onClose, t }: {
+  ctx: PhotoCtx; places: readonly string[]; picked: readonly string[]; onPick: (p: PhotoInfo) => void;
+  onClose: () => void; t: T;
+}) {
+  const lib = useLibrary(ctx, places);
   const note: React.CSSProperties = { fontSize: 12, color: K.muted, margin: 0 };
   return (
     <div data-testid="cw-photo-library" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10,
       background: K.panel, ...stack(8) }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <Input value={q} placeholder={t("libSearch")} aria-label={t("libSearch")} style={{ flex: 1, minWidth: 160 }}
-          onChange={(e) => setQ(e.target.value)} />
+        <Input value={lib.q} placeholder={t("libSearch")} aria-label={t("libSearch")} style={{ flex: 1, minWidth: 160 }}
+          onChange={(e) => lib.setQ(e.target.value)} />
         {ctx.country && (
-          <Checkbox label={t("libOnlyCountry", ctx.countryName || ctx.country)} checked={onlyCountry}
-            onChange={(e) => setOnlyCountry(e.target.checked)} />
+          <Checkbox label={t("libOnlyCountry", ctx.countryName || ctx.country)} checked={lib.onlyCountry}
+            onChange={(e) => lib.setOnlyCountry(e.target.checked)} />
         )}
         <Button size="sm" variant="ghost" onClick={onClose}>{t("libClose")}</Button>
       </div>
       <p style={note}>{t("libNote")}</p>
-      {down && <p style={note}>{t("libDown")}</p>}
-      {!down && !lib.isFetching && items.length === 0 && <p style={note}>{t("libNone")}</p>}
-      {!down && items.length > 0 && (
-        <>
-          <span style={{ fontSize: 12, color: K.muted }}>{t("libResults")}</span>
-          <div aria-live="polite" style={{ display: "grid", gap: 8,
-            gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB_H * 1.5}px, 1fr))` }}>
-            {items.map((p) => {
-              const caption = photoCaption(p, t("credit"));
-              const already = picked.includes(p.id);
-              return (
-                <Pressable key={p.id} disabled={already} onClick={() => onPick(p)} aria-pressed={already}
-                  aria-label={caption || p.id} style={{ display: "grid", gap: 4, opacity: already ? 0.5 : 1 }}>
-                  <Thumb photo={p} alt={caption || p.id} />
-                  <span style={{ fontSize: 11, color: K.ink3, overflowWrap: "anywhere" }}>
-                    {already ? `${caption} (${t("libPicked")})` : caption}
-                  </span>
-                </Pressable>
-              );
-            })}
-          </div>
-        </>
-      )}
+      {lib.down && <p style={note}>{t("libDown")}</p>}
+      {!lib.down && !lib.loading && lib.items.length === 0 && <p style={note}>{t("libNone")}</p>}
+      {!lib.down && lib.items.length > 0 && <LibraryGrid items={lib.items} picked={picked} onPick={onPick} t={t} />}
+    </div>
+  );
+}
+
+/** The "open the library" button, or the library itself once opened; nothing when read-only. */
+function LibraryToggle({ readOnly, open, setOpen, label, dashed, disabled, children }: {
+  readOnly: boolean; open: boolean; setOpen: (v: boolean) => void; label: React.ReactNode; dashed?: boolean;
+  disabled?: boolean; children: React.ReactNode;
+}) {
+  if (readOnly) return null;
+  if (open) return <>{children}</>;
+  return (
+    <div>
+      <Button size="sm" variant={dashed ? "dashed" : "secondary"} disabled={disabled} onClick={() => setOpen(true)}>
+        {label}
+      </Button>
     </div>
   );
 }
@@ -155,17 +182,11 @@ export function CoverImage({ value, onChange, readOnly, ctx, places }: {
               <ImageIcon size={14} aria-hidden /> {t("coverNone")}
             </span>
           )}
-          {!readOnly && !open && (
-            <div>
-              <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-                {value ? t("coverChange") : t("coverChoose")}
-              </Button>
-            </div>
-          )}
-          {!readOnly && open && (
+          <LibraryToggle readOnly={readOnly} open={open} setOpen={setOpen}
+            label={value ? t("coverChange") : t("coverChoose")}>
             <Library ctx={ctx} places={places} picked={value ? [value] : []} t={t} onClose={() => setOpen(false)}
               onPick={(p) => { onChange(p.id); setOpen(false); }} />
-          )}
+          </LibraryToggle>
         </div>
       </Field>
     </Section>
@@ -181,33 +202,24 @@ export function DayPhotos({ photos, places, onChange, readOnly, ctx }: {
   const [open, setOpen] = useState(false);
   const max = ctx.options?.max_day_photos ?? 0;
   const full = max > 0 && photos.length >= max;
+  const pick = (p: PhotoInfo) => {
+    const next = addPhoto(photos, p.id, max);
+    onChange(next);
+    if (max > 0 && next.length >= max) setOpen(false);
+  };
   return (
-    <Field label={t("dayPhotos", photos.length, max)} as="div" hint={full && !readOnly ? t("dayPhotosFull", max)
-      : undefined}>
+    <Field label={t("dayPhotos", photos.length, max)} as="div" hint={full ? t("dayPhotosFull", max) : undefined}>
       <div style={stack(8)}>
-        {photos.length > 0 && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {photos.map((id) => (
-              <Picked key={id} id={id} ctx={ctx} readOnly={readOnly} t={t}
-                onRemove={() => onChange(photos.filter((x) => x !== id))} />
-            ))}
-          </div>
-        )}
-        {!readOnly && !open && (
-          <div>
-            <Button size="sm" variant="dashed" disabled={full} onClick={() => setOpen(true)}>
-              <Plus size={13} /> {t("dayPhotosAdd")}
-            </Button>
-          </div>
-        )}
-        {!readOnly && open && (
-          <Library ctx={ctx} places={places} picked={photos} t={t} onClose={() => setOpen(false)}
-            onPick={(p) => {
-              const next = addPhoto(photos, p.id, max);
-              onChange(next);
-              if (max > 0 && next.length >= max) setOpen(false);
-            }} />
-        )}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {photos.map((id) => (
+            <Picked key={id} id={id} ctx={ctx} readOnly={readOnly} t={t}
+              onRemove={() => onChange(photos.filter((x) => x !== id))} />
+          ))}
+        </div>
+        <LibraryToggle readOnly={readOnly} open={open} setOpen={setOpen} dashed disabled={full}
+          label={<><Plus size={13} /> {t("dayPhotosAdd")}</>}>
+          <Library ctx={ctx} places={places} picked={photos} t={t} onClose={() => setOpen(false)} onPick={pick} />
+        </LibraryToggle>
       </div>
     </Field>
   );
