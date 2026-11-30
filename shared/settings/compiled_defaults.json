@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -14233,6 +14233,160 @@
      "lower": "Tắt: một quản trị viên tự đổi được; nhanh hơn, chỉ có e-mail làm bước kiểm tra.",
      "when": "Bật khi ra mắt bản production đầu tiên hoặc có tenant trả phí đầu tiên.",
      "example": "Với mặc định tắt (off, giai đoạn phát triển)."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_bill_accounts",
+   "app": "cis",
+   "area": "spend",
+   "label": "Monthly AWS bills: accounts read",
+   "description": "The ecosystem accounts whose monthly AWS bill the aws_bill_refresh job reads from Cost Explorer: infra (the main infrastructure account), llm_fallback (the LLM fallback account), llm_serving (the account that serves the LLM models) and management (the organization management account). An account whose Cost Explorer reader is not set up yet is listed as not configured by the job and costs nothing. Each configured account read costs about 0.02 USD a run. Default: all four.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "infra",
+    "llm_fallback",
+    "llm_serving",
+    "management"
+   ],
+   "default_value": [
+    "infra",
+    "llm_fallback",
+    "llm_serving",
+    "management"
+   ],
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which AWS accounts get their monthly bill read and stored.",
+     "raise": "Adding an account: its bill appears on the Monthly bills tab; about 0.02 USD more a run.",
+     "lower": "Removing an account: its stored bills stay, but they are no longer refreshed.",
+     "when": "Add an account once its Cost Explorer reader is set up; remove one that no longer runs anything.",
+     "example": "With the default (all four), the tab shows every account; one whose Cost Explorer reader is not set up yet shows as not configured."
+    },
+    "vi": {
+     "what": "Những tài khoản AWS nào được đọc và lưu hoá đơn hằng tháng.",
+     "raise": "Thêm một tài khoản: hoá đơn của nó hiện trên tab Monthly bills; tốn thêm khoảng 0.02 USD mỗi lượt.",
+     "lower": "Bỏ một tài khoản: hoá đơn đã lưu vẫn còn nhưng không được cập nhật nữa.",
+     "when": "Thêm tài khoản khi quyền đọc Cost Explorer của nó đã sẵn sàng; bỏ tài khoản không còn chạy gì.",
+     "example": "Với mặc định (cả bốn), tab hiện mọi tài khoản; tài khoản chưa có quyền đọc Cost Explorer hiện là chưa cấu hình."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_bill_close_day",
+   "app": "cis",
+   "area": "spend",
+   "label": "Monthly AWS bills: close day",
+   "description": "The day of the following month from which a month's AWS bill becomes final: on or after this day (UTC), the aws_bill_refresh job marks the previous month final once AWS Cost Explorer no longer marks it Estimated, and stops reading it. A final month can then be closed (frozen) by an administrator on AI & spend > Spend > Monthly bills. Before this day the month stays estimated even when Cost Explorer has dropped the flag.",
+   "value_type": "int",
+   "unit": "day of month",
+   "min_value": 1,
+   "max_value": 28,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "From which day of the next month a month's AWS bill counts as final.",
+     "raise": "A later day: the bill is read for more days and catches late credits, refunds and taxes; it becomes final and closable later.",
+     "lower": "An earlier day: the bill becomes final sooner; a late adjustment from AWS may then need a correction (a new revision).",
+     "when": "Move it when AWS usually issues its invoice on another day, or when finance needs the figure earlier.",
+     "example": "With the default 5, October's bill becomes final from 5 November, once Cost Explorer no longer marks October as estimated."
+    },
+    "vi": {
+     "what": "Từ ngày nào của tháng sau thì hoá đơn AWS của một tháng được coi là đã chốt.",
+     "raise": "Ngày muộn hơn: hoá đơn được đọc thêm nhiều ngày, bắt được tín dụng, hoàn tiền và thuế đến muộn; chốt và đóng được muộn hơn.",
+     "lower": "Ngày sớm hơn: hoá đơn chốt sớm hơn; một điều chỉnh muộn của AWS khi đó có thể cần bản sửa (revision mới).",
+     "when": "Đổi khi AWS thường xuất hoá đơn vào ngày khác, hoặc khi kế toán cần số sớm hơn.",
+     "example": "Với mặc định 5, hoá đơn tháng 10 chốt từ ngày 5 tháng 11, khi Cost Explorer không còn đánh dấu tháng 10 là ước tính."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_bill_refresh_enabled",
+   "app": "cis",
+   "area": "spend",
+   "label": "Monthly AWS bills: daily refresh on",
+   "description": "On: once per UTC day, from the hour of cis.spend.ce_daily_refresh_hour_utc, the api's ops metrics sampler queues one aws_bill_refresh job (services/jobs/aws_bill_refresh_job.py). It reads the monthly bill of each account in cis.spend.aws_bill_accounts from AWS Cost Explorer (MONTHLY, by service and record type, and by billing entity and record type) for the current month and, until it is final, the previous month, and stores it in shared.aws_bill_month / shared.aws_bill_line (AI & spend > Spend > Monthly bills). About 0.01 USD per Cost Explorer request, 2 requests per account a run. Off: nothing is queued; the stored bills keep their last figures.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the platform reads each account's monthly AWS bill from Cost Explorer once a day by itself.",
+     "raise": "On: the Monthly bills tab shows this month and last month at most about a day old; each run costs about 0.04 USD (about 1.2 USD a month).",
+     "lower": "Off: no daily charge; the stored bills keep their last figures and last month never becomes final by itself.",
+     "when": "Leave it on while the AWS bills are watched; turn it off only when no account runs anything.",
+     "example": "With the default on and the hour at 1, the bills are read a little after 01:00 UTC (08:00 in Vietnam) every day."
+    },
+    "vi": {
+     "what": "Nền tảng có tự đọc hoá đơn AWS hằng tháng của từng tài khoản từ Cost Explorer mỗi ngày một lần hay không.",
+     "raise": "Bật: tab Monthly bills hiện tháng này và tháng trước, cũ nhất khoảng một ngày; mỗi lượt tốn khoảng 0.04 USD (khoảng 1.2 USD mỗi tháng).",
+     "lower": "Tắt: không tốn tiền mỗi ngày; hoá đơn đã lưu giữ số cuối cùng và tháng trước không tự chuyển sang chốt.",
+     "when": "Để bật khi còn theo dõi hoá đơn AWS; chỉ tắt khi không tài khoản nào chạy gì.",
+     "example": "Với mặc định bật và giờ chạy là 1, hoá đơn được đọc ngay sau 01:00 UTC (08:00 giờ Việt Nam) mỗi ngày."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.aws_bill_weak_answer_drop_share",
+   "app": "cis",
+   "area": "spend",
+   "label": "Monthly AWS bills: keep the stored bill when usage drops by more than",
+   "description": "The aws_bill_refresh job never replaces a stored non-zero monthly bill with a weaker answer from AWS Cost Explorer: an answer with no groups, a zero total, or gross usage (the Usage record types, so a late credit or refund does not count) lower than the stored usage by more than this share. It keeps the stored bill, writes no revision and lists the month under kept_stored in the job result; only an administrator's correction replaces it. Why: after an account joins another AWS organization, its Cost Explorer can no longer read the months before the move (they come back empty, zero or pro forma).",
+   "value_type": "numeric",
+   "unit": "share of stored usage",
+   "min_value": 0.1,
+   "max_value": 0.9,
+   "allowed_values": null,
+   "default_value": 0.5,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How far a month's usage may fall in a new Cost Explorer answer before the stored bill is kept instead.",
+     "raise": "A higher share: only a deeper fall keeps the stored bill; a real large correction from AWS goes through by itself, but a partly empty answer may too.",
+     "lower": "A lower share: smaller falls already keep the stored bill; a genuine downward correction then needs an administrator's correction run.",
+     "when": "Keep the default around an organization move; lower it if partial answers slip through, raise it if real corrections are held back.",
+     "example": "With the default 0.5, a stored month with 200 USD of usage keeps its figure when a refresh answers 90 USD of usage, and takes 120 USD."
+    },
+    "vi": {
+     "what": "Mức sử dụng của một tháng được giảm bao nhiêu trong câu trả lời mới của Cost Explorer trước khi hoá đơn đã lưu được giữ lại.",
+     "raise": "Tỉ lệ cao hơn: chỉ khi giảm sâu hơn mới giữ hoá đơn đã lưu; một điều chỉnh lớn thật của AWS tự đi qua, nhưng câu trả lời thiếu một phần cũng có thể đi qua.",
+     "lower": "Tỉ lệ thấp hơn: giảm ít đã giữ hoá đơn đã lưu; một điều chỉnh giảm thật khi đó cần quản trị viên chạy bản sửa.",
+     "when": "Giữ mặc định quanh lúc chuyển tổ chức; hạ xuống nếu câu trả lời thiếu lọt qua, tăng lên nếu điều chỉnh thật bị giữ lại.",
+     "example": "Với mặc định 0.5, một tháng đã lưu 200 USD sử dụng giữ nguyên số khi lượt làm mới trả về 90 USD, và nhận 120 USD."
     }
    }
   },
