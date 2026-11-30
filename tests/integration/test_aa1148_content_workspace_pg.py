@@ -1,8 +1,9 @@
 """AA-1148 (S290) — the content workspace on real Postgres: a content user creates a 3-day tour from a blank form tied
 to an AA supplier, autosaves its facts (with the stale-save refusal), sees its required list, and publishes it through
 the AA-1146 draft gate, which refuses an incomplete hand-made tour (409 required_missing); process_export refuses it on
-every other exit too (S1 auto publish, Review Queue approve). The two-person rule counts the people who saved the facts,
-and a published hand-made tour's facts are not saved here while the switch is on. Also: the unlinked tours report with
+every other exit too (S1 auto publish, Review Queue approve). The two-person rule counts the people who saved the facts;
+a published hand-made tour's facts save is a facts draft (AA-1181 d, tests/integration/test_aa1181_live_facts_draft_pg.py).
+Also: the unlinked tours report with
 the suggested supplier, the bulk link and the apply of the suggestions (DRY RUN first), each with its history row.
 
 Needs CIS 478: the module is skipped on a database without it, so the code PR's own CI (before the migration PR is
@@ -236,8 +237,10 @@ async def test_a_published_tour_needs_a_reason_and_a_sheet_tour_is_not_edited_he
     out = await store.save_facts(pool, tour_id, _form(exclusions=["Drinks", "Tips"]),
                                  expected_saved_at=await _at(pool, tour_id),
                                  reason="zz the supplier no longer covers tips", actor=ACTOR)
-    assert out["saved"] and "exclusions" in out["fields"]
-    ap.tour_detail._source_fanout_raw.assert_awaited()
+    assert out["saved"] and out["draft"] and "exclusions" in out["fields"]       # AA-1181 d: a facts draft
+    assert await conn.fetchval("SELECT exclusions AS x FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid",
+                               tour_id) == "Drinks"
+    ap.tour_detail._source_fanout_raw.assert_not_awaited()
     sheet = uuid.uuid4()
     await conn.execute("INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, provider) "
                        "VALUES ($1, $2, $3, 'Ombre Lake Walk', 'Zephyr Delta Journeys Co., Ltd')", sheet, MASTER,
@@ -331,14 +334,13 @@ async def test_the_person_who_saved_the_facts_cannot_publish_alone(conn):
             res = await ap.publish_tour_draft(tour_id, _request(conn, role="content_lead", user=LEAD_C),
                                               x_admin_secret="s")
         assert res["published"]
-        # published, switch on: a facts save would go live with no second person
+        # published, switch on: a facts save is a draft a second person publishes (AA-1181 d)
         view = await store.read_tour(pool, tour_id)
-        assert view["facts_two_person"] and not view["editable"]
-        with pytest.raises(store.WorkspaceError) as e:
-            await store.save_facts(pool, tour_id, _form(exclusions=["Drinks", "Tips"]),
-                                   expected_saved_at=await _at(pool, tour_id), reason="zz the supplier changed",
-                                   actor=f"admin:{LEAD_C}")
-        assert e.value.code == "facts_two_person"
+        assert view["facts_two_person"] and view["editable"] and view["facts_draft"] is None
+        out = await store.save_facts(pool, tour_id, _form(exclusions=["Drinks", "Tips"]),
+                                     expected_saved_at=await _at(pool, tour_id), reason="zz the supplier changed",
+                                     actor=f"admin:{LEAD_C}")
+        assert out["draft"] and (await store.read_tour(pool, tour_id))["facts_draft"]["author"] == f"admin:{LEAD_C}"
     assert await store.facts_editors(conn, str(uuid.uuid4())) == []
 
 
@@ -442,18 +444,23 @@ async def test_the_drawer_does_not_edit_a_hand_made_tours_facts(conn):
 
 @pytest.mark.asyncio
 async def test_a_live_facts_save_cannot_make_the_tour_incomplete(conn):
+    """AA-1181 d: the incomplete change waits as a facts draft (served facts untouched) and its publish is refused
+    with the missing items."""
     pool = _OneConnPool(conn)
     tour_id = (await store.create_tour(pool, _form(), actor=ACTOR))["tour_id"]
     await conn.execute("UPDATE silver_aa_internal.generated_content SET revalidate_passed = true "
                        "WHERE tour_id = $1::uuid", tour_id)
     await _publish(conn, tour_id)
     with patch("api.services.content_publish_gate.switch_on", AsyncMock(return_value=False)):
-        with pytest.raises(store.WorkspaceError) as e:
-            await store.save_facts(pool, tour_id, _form(exclusions=[], supplier_id=None),
-                                   expected_saved_at=await _at(pool, tour_id), reason="zz the supplier left",
-                                   actor=ACTOR)
-        assert (e.value.status, e.value.code) == (409, "required_missing")
-        assert {i["key"] for i in e.value.extra["items"]} == {"supplier", "exclusions"}
+        out = await store.save_facts(pool, tour_id, _form(exclusions=[], supplier_id=None),
+                                     expected_saved_at=await _at(pool, tour_id), reason="zz the supplier left",
+                                     actor=ACTOR)
+        assert out["draft"]
+        with pytest.raises(HTTPException) as e:
+            await ap.publish_fact_draft(tour_id, _request(conn), x_admin_secret="s",
+                                        expected_version=(await store.read_tour(pool, tour_id))["facts_draft"]["version"])
+        assert (e.value.status_code, e.value.detail["code"]) == (409, "required_missing")
+        assert {i["key"] for i in e.value.detail["items"]} == {"supplier", "exclusions"}
         assert await conn.fetchval("SELECT exclusions AS x FROM silver_aa_internal.raw_tours WHERE tour_id = "
                                    "$1::uuid", tour_id) == "Drinks"
         ap.tour_detail._source_fanout_raw.assert_not_awaited()

@@ -17,6 +17,13 @@
                                               the workspace
   DELETE /tours/{tour_id}/fact-draft          discard it (kept as history) (content.write)
 
+AA-1181 slice (d): the same routes carry the facts draft of a published hand-made tour (a content workspace save,
+services/content_workspace/facts_draft.py; ``kind`` workspace in the GET). Its publish runs that module's gate (the
+two-person rule over everyone who saved the draft, the version the reviewer saw (``expected_version``, 409
+``fact_draft_changed``), a live source, a stale check, the required list) instead of the sheet checks; the hand-made
+refusal below applies to sheet drafts only. Lock order of every facts write: the raw_tours row, then the draft (the
+workspace save does the same); a deadlock anyway is a 409 ``fact_draft_busy`` to retry.
+
 The draft is written by POST /admin/upload-staging/{id}/decide with decision ``merge`` (uploads.py,
 :func:`create_fact_draft`): the tour is not touched until a person publishes. One open draft per tour (CIS 457 partial
 unique index); before CIS 457 every route answers 503 ``versions_not_ready``. The merge and merge-preview refuse a
@@ -36,6 +43,7 @@ from api.routers.admin_pipeline._publish import enforce_publish_gate, may_edit_p
 from api.routers.admin_pipeline._shared import logger, router
 from api.services import content_publish_gate as gate
 from services.acp_shared.audit_log import write_audit_log
+from services.content_workspace import facts_draft as cw_draft
 from services.ingestion import excel_merge as em
 from services.tour_lifecycle import key_is_hand_made
 from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, source_state
@@ -149,9 +157,33 @@ async def get_fact_draft(tour_id: str, request: Request, x_admin_secret: str = H
         current = await _fd_current(conn, tour_id, list(d["fields"]) if d else [])
         if current is None:
             raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
-        return {"tour_id": tour_id, "draft": _fd_out(d, current) if d else None,
+        return {"tour_id": tour_id, "draft": await _fd_draft_out(conn, tour_id, d, current),
                 "two_person_publish": await gate.switch_on(conn), "price_editable": may_edit_price(request),
                 "hand_made": await key_is_hand_made(conn, tour_id)}
+
+
+async def _fd_draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:
+    """The open draft as the GET shows it: a sheet draft's fields, or a workspace draft's diff (AA-1181 d)."""
+    if d is None:
+        return None
+    if not cw_draft.is_workspace(d):
+        return {**_fd_out(d, current), "kind": "sheet"}
+    from services.content_workspace import store as cw_store
+    return await cw_draft.describe(conn, await conn.fetchrow(cw_store._TOUR_SQL, tour_id), d)
+
+
+async def _publish_workspace(pool, conn, request: Request, tour_id: str, d, expected_version=None) -> dict:
+    """AA-1181 d: publish a content workspace facts draft (services/content_workspace/facts_draft.py), its refusals
+    as the workspace's HTTP answers."""
+    from services.content_workspace import store as cw_store
+
+    async def _gate(c, editors):
+        await enforce_publish_gate(c, request, editors=editors)
+    try:
+        return await cw_draft.publish(pool, conn, tour_id, d, actor=request_actor(request), gate=_gate,
+                                      expected_version=expected_version)
+    except cw_store.WorkspaceError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail(), headers={"X-Error-Code": e.code})
 
 
 async def _fd_publish_checks(conn, request: Request, tour_id: str, d) -> dict:
@@ -174,40 +206,65 @@ async def _fd_publish_checks(conn, request: Request, tour_id: str, d) -> dict:
     return current or {}
 
 
-@router.post("/tours/{tour_id}/fact-draft/publish")
-async def publish_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
-    """Write the open sheet draft into the tour through the gate (see the module doc)."""
-    from api.routers.admin_pipeline.tour_detail import _source_fanout_raw, record_raw_revision
-    verify_admin_secret(x_admin_secret)
-    actor = request_actor(request)
-    pool = request.app.state.pool
+_LOCK_TOUR_SQL = "SELECT 1 AS locked FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid FOR UPDATE"
+_BUSY = {"code": "fact_draft_busy", "message": "Someone else is changing this tour right now: try again"}
+
+
+async def _publish_locked(pool, request: Request, tour_id: str, expected_version) -> tuple:
+    """(the publish result, the draft) in one transaction: the tour row is locked before the draft (one lock order)."""
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await conn.fetchval(_LOCK_TOUR_SQL, tour_id)
             d = await open_fact_draft(conn, tour_id, lock=True)
             if d is None:
-                raise HTTPException(status_code=404, detail="This tour has no sheet draft")
-            current = await _fd_publish_checks(conn, request, tour_id, d)
-            after, before = _fd_json(d["after"]), _fd_json(d["before"])
-            fields = [f for f in em.MERGE_FIELDS if f in after]
-            cols = ", ".join(f"{f} = ${i + 1}::jsonb" if f in em.JSONB_FIELDS else f"{f} = ${i + 1}"
-                             for i, f in enumerate(fields))
-            changed_at = await conn.fetchval(
-                f"UPDATE silver_aa_internal.raw_tours SET {cols} WHERE tour_id = ${len(fields) + 1}::uuid "
-                "RETURNING now() AS changed_at", *[em.db_value(f, after[f]) for f in fields], tour_id)
-            # the history row names the person who chose the values (the merge's author); the audit row the publisher
-            revision = await record_raw_revision(conn, tour_id, source="excel_merge", before=before, after=after,
-                                                 actor=d["author"], reason=d["reason"],
-                                                 resolutions=_fd_json(d["resolutions"]))
-            await conn.execute(_FD_DECIDE_SQL, d["id"], "published", actor[:64], revision)
-            await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.sheet_draft_published",
-                                  resource_type=FACT_DRAFT_RESOURCE, resource_id=tour_id, details={
-                                      "fact_draft_id": d["id"], "fields": fields, "author": d["author"],
-                                      "reason": d["reason"], "before": {f: current.get(f) for f in fields},
-                                      "after": after, "revision_num": revision})
-    await _source_fanout_raw(pool, tour_id, changed_at, fields)
-    logger.info("fact_draft_published", tour_id=tour_id, fact_draft_id=d["id"], fields=fields)
+                raise HTTPException(status_code=404, detail="This tour has no draft of its facts")
+            if cw_draft.is_workspace(d):
+                return await _publish_workspace(pool, conn, request, tour_id, d, expected_version), d
+            return await _publish_sheet(pool, conn, request, tour_id, d), d
+
+
+@router.post("/tours/{tour_id}/fact-draft/publish")
+async def publish_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None),
+                             expected_version: Optional[str] = None):
+    """Write the open draft into the tour through the gate (see the module doc). ``expected_version``: the version of
+    a content workspace draft the reviewer saw (required for such a draft; a sheet draft does not change)."""
+    from api.routers.admin_pipeline.tour_detail import _source_fanout_raw
+    verify_admin_secret(x_admin_secret)
+    pool = request.app.state.pool
+    try:
+        out, d = await _publish_locked(pool, request, tour_id, expected_version)
+    except asyncpg.exceptions.DeadlockDetectedError:
+        raise HTTPException(status_code=409, detail=_BUSY, headers={"X-Error-Code": _BUSY["code"]})
+    changed_at, fanout = out.pop("changed_at"), out.pop("fanout")
+    await _source_fanout_raw(pool, tour_id, changed_at, fanout)
+    logger.info("fact_draft_published", tour_id=tour_id, fact_draft_id=d["id"], fields=out["updated"])
+    return out
+
+
+async def _publish_sheet(pool, conn, request: Request, tour_id: str, d) -> dict:
+    """Publish a sheet draft (an Excel re-import merge) in the caller's transaction."""
+    from api.routers.admin_pipeline.tour_detail import record_raw_revision
+    actor = request_actor(request)
+    current = await _fd_publish_checks(conn, request, tour_id, d)
+    after, before = _fd_json(d["after"]), _fd_json(d["before"])
+    fields = [f for f in em.MERGE_FIELDS if f in after]
+    cols = ", ".join(f"{f} = ${i + 1}::jsonb" if f in em.JSONB_FIELDS else f"{f} = ${i + 1}"
+                     for i, f in enumerate(fields))
+    changed_at = await conn.fetchval(
+        f"UPDATE silver_aa_internal.raw_tours SET {cols} WHERE tour_id = ${len(fields) + 1}::uuid "
+        "RETURNING now() AS changed_at", *[em.db_value(f, after[f]) for f in fields], tour_id)
+    # the history row names the person who chose the values (the merge's author); the audit row the publisher
+    revision = await record_raw_revision(conn, tour_id, source="excel_merge", before=before, after=after,
+                                         actor=d["author"], reason=d["reason"],
+                                         resolutions=_fd_json(d["resolutions"]))
+    await conn.execute(_FD_DECIDE_SQL, d["id"], "published", actor[:64], revision)
+    await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.sheet_draft_published",
+                          resource_type=FACT_DRAFT_RESOURCE, resource_id=tour_id, details={
+                              "fact_draft_id": d["id"], "fields": fields, "author": d["author"],
+                              "reason": d["reason"], "before": {f: current.get(f) for f in fields},
+                              "after": after, "revision_num": revision})
     return {"published": True, "tour_id": tour_id, "fact_draft_id": d["id"], "updated": fields,
-            "revision_num": revision}
+            "revision_num": revision, "changed_at": changed_at, "fanout": fields}
 
 
 @router.delete("/tours/{tour_id}/fact-draft")
@@ -219,6 +276,9 @@ async def discard_fact_draft(tour_id: str, request: Request, x_admin_secret: str
             d = await open_fact_draft(conn, tour_id, lock=True)
             if d is None:
                 raise HTTPException(status_code=404, detail="This tour has no sheet draft")
+            if cw_draft.is_workspace(d):          # AA-1181 d: a content workspace facts draft
+                await cw_draft.discard(conn, tour_id, d, actor=actor)
+                return {"tour_id": tour_id, "discarded": d["id"]}
             await conn.execute(_FD_DECIDE_SQL, d["id"], "discarded", actor[:64], None)
             await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.sheet_draft_discarded",
                                   resource_type=FACT_DRAFT_RESOURCE, resource_id=tour_id,

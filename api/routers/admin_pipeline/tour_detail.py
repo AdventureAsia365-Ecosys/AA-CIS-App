@@ -363,18 +363,33 @@ async def update_tour_country(
     request: Request,
     x_admin_secret: str = Header(None),
 ):
+    """Set a source tour's country. AA-1181 d: a hand-made tour's country is a fact of the content workspace (409
+    ``manual_tour_use_workspace``, as PATCH /raw); a change writes one history row (raw_tour_revision, staff_edit) and
+    one audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw."""
+    from api.routers.admin_pipeline._publish import request_actor
+    from services.acp_shared.audit_log import write_audit_log
     verify_admin_secret(x_admin_secret)
     country = _tour_country(body.country)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
-        updated = await conn.fetchrow(
-            "UPDATE silver_aa_internal.raw_tours SET country = $1 WHERE tour_id = $2::uuid"
-            " RETURNING tour_id, now() AS changed_at",
-            country, tour_id,
-        )
-    if not updated:
-        raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
-    await _source_fanout_raw(pool, tour_id, updated["changed_at"], ["country"])
+        async with conn.transaction():
+            old = await conn.fetchrow(
+                "SELECT country, to_jsonb(rt) ->> 'entry_origin' AS entry_origin_probe "
+                "FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid FOR UPDATE", tour_id)
+            if old is None:
+                raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
+            _refuse_hand_made(old, ["country"])
+            changed_at = await conn.fetchval("UPDATE silver_aa_internal.raw_tours SET country = $1 WHERE tour_id = "
+                                             "$2::uuid RETURNING now() AS changed_at", country, tour_id)
+            if old["country"] != country:
+                actor, before, after = request_actor(request), {"country": old["country"]}, {"country": country}
+                revision = await record_raw_revision(conn, tour_id, source="staff_edit", before=before, after=after,
+                                                     actor=actor, reason=None)
+                await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.fields_edited",
+                                      resource_type="raw_tour", resource_id=str(tour_id), details={
+                                          "fields": ["country"], "before": before, "after": after, "reason": None,
+                                          "revision_num": revision})
+    await _source_fanout_raw(pool, tour_id, changed_at, ["country"])
     return {"tour_id": tour_id, "country": country}
 
 

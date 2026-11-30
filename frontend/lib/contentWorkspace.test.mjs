@@ -9,7 +9,8 @@
 //   6. the tour type choices come from the options (admin data) and keep a type the tour holds that was removed;
 //   7. the notes above the editor (sheet tour, reader role, live facts, two-person read-only facts);
 //   8. AA-1181 (g): picking a supplier fills an empty country from its Booking record, never a chosen one;
-//   9. AA-1181 (c): the place picker's catalog key, search URL, exact match and typed-place marks.
+//   9. AA-1181 (c): the place picker's catalog key, search URL, exact match and typed-place marks;
+//  10. AA-1181 (d): the facts draft of a published tour: its routes, diff values and who may publish / discard it.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -18,6 +19,7 @@ import {
   addItems, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, missingItems, moveDay, splitItems,
   noticeKeys, savedTypeLabel, stateTone, tourHref, tourTypeChoices, unlinkedUrl,
   exactPlace, isTypedPlace, placeKey, placesUrl, supplierPrefill, supplierRecord, typedFromChecklist,
+  DRAFT_TEXT_FIELDS, draftActions, draftValue, editorKey, factDraftApi, factDraftPublishUrl,
 } from "./contentWorkspace.ts";
 import { can, canSeePage } from "./rbac.ts";
 
@@ -159,4 +161,34 @@ test("9. the place picker: catalog key, search URL, exact match, typed marks", (
   assert.equal(isTypedPlace("Nowhere Bay", { "nowhere bay": "catalog" }, server), false);   // picked since
   assert.equal(isTypedPlace("Quiet Cove", { "quiet cove": "typed" }, new Set()), true);    // typed now
   assert.equal(isTypedPlace("Quillmoor", {}, server), false);
+});
+
+test("10. AA-1181 (d): the facts draft of a published tour", () => {
+  assert.equal(factDraftApi("t 1"), "/api/admin/tours/t%201/fact-draft");
+  assert.equal(factDraftPublishUrl("t-1", "2026-11-30T01:00:00+00:00"),
+    "/api/admin/tours/t-1/fact-draft/publish?expected_version=2026-11-30T01%3A00%3A00%2B00%3A00");
+  assert.equal(factDraftPublishUrl("t-1", null), "/api/admin/tours/t-1/fact-draft/publish");   // a sheet draft
+  assert.equal(editorKey(null, undefined), "new:live");
+  assert.equal(editorKey("t-1", { facts_draft: null }), "t-1:live");
+  assert.equal(editorKey("t-1", { facts_draft: { id: 7 } }), "t-1:7");        // a new draft remounts the form
+  assert.equal(draftValue(null), "—");
+  assert.equal(draftValue(""), "—");
+  assert.equal(draftValue("Drinks\nTips"), "Drinks\nTips");
+  assert.equal(draftValue("x".repeat(300)).length, 241);              // 240 characters and the ellipsis
+  assert.equal(draftValue(["p-1", "p-2"]), 2);                          // a day's photos: their count
+  const draft = { id: 7, kind: "workspace", author: "admin:a", editors: ["admin:a"], reason: "zz", created_at: null,
+    stale: [], fields: [] };
+  assert.deepEqual(draftActions(draft, { publish: true, write: true }), { publish: true, discard: true, blocked: false });
+  assert.deepEqual(draftActions(draft, { publish: false, write: true }), { publish: false, discard: true, blocked: false });
+  assert.deepEqual(draftActions({ ...draft, stale: ["exclusions"] }, { publish: true, write: true }),
+    { publish: false, discard: true, blocked: true });                 // a stale draft is only discarded
+  assert.deepEqual(draftActions(null, { publish: true, write: true }), { publish: false, discard: false, blocked: false });
+  // the served columns of the diff, as services/content_workspace/facts_draft.DIFF_COLS lists them (each has an
+  // fd_<field> label: tsc checks the key in FactsDraftPanel, defineMessages the Vietnamese one)
+  assert.deepEqual([...DRAFT_TEXT_FIELDS], ["src_name", "country", "provider", "supplier_id", "duration", "group_size",
+    "src_summary", "src_itineraries", "inclusions", "exclusions", "src_description", "best_time_to_go"]);
+  // the publish / discard rights follow the API policy (content.publish | review.act, content.write)
+  assert.equal(can("content", "content.publish"), false);
+  assert.equal(can("content_lead", "content.publish"), true);
+  assert.equal(can("content", "content.write"), true);
 });

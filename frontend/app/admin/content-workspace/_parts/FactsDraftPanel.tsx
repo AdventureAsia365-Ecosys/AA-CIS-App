@@ -1,0 +1,106 @@
+"use client";
+// app/admin/content-workspace/_parts/FactsDraftPanel.tsx — AA-1181 d: the facts draft of a published hand-made tour.
+//
+// A save of a published tour's facts waits as a draft; the served tour keeps its published facts until a person
+// publishes it. The panel says so, shows who wrote it and why, the diff against the live facts (served columns, then
+// the cover and each day's photos), and Publish (POST /api/admin/tours/{id}/fact-draft/publish: the two-person rule,
+// the stale check and the required list are the API's; it carries the draft version shown, so a save since is 409
+// fact_draft_changed) and Discard (DELETE). A stale draft cannot be published.
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import {
+  ApiError, Badge, Button, DataTable, K, Section, apiSend, useAdminIdentity, useT, useToast, type ColumnDef,
+  type Translator,
+} from "../../../_kit";
+import { can } from "@/lib/rbac";
+import {
+  DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
+} from "@/lib/contentWorkspace";
+import { CW } from "../messages";
+import { stack } from "./stack";
+
+type T = Translator<typeof CW.en>;
+const NOTE: React.CSSProperties = { margin: 0, fontSize: 13, color: K.ink3 };
+
+/** The label of a diff line in the UI language. */
+function fieldLabel(f: DraftField, t: T): string {
+  if (f.field === "cover_photo") return t("fd_cover_photo");
+  if (f.field === "day_photos") return t("fd_day_photos", f.day ?? 0);
+  if ((DRAFT_TEXT_FIELDS as readonly string[]).includes(f.field)) return t(`fd_${f.field as DraftTextField}` as const);
+  return f.field;
+}
+
+function valueText(v: unknown, t: T): string {
+  const shown = draftValue(v);
+  return typeof shown === "number" ? t("fdPhotos", shown) : shown;
+}
+
+/** The toast of a refused publish: the incomplete required list and a draft saved since in the page's words, else
+ *  the API's message. */
+function refusal(e: unknown, t: T): string {
+  if (e instanceof ApiError && e.code === "required_missing") return t("fdIncomplete");
+  if (e instanceof ApiError && e.code === "fact_draft_changed") return t("fdChanged");
+  return (e as Error).message;
+}
+
+function useDraftAction(tourId: string, version: string | null, t: T) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const run = async (publish: boolean) => {
+    if (!publish && !window.confirm(t("fdDiscardConfirm"))) return;
+    setBusy(true);
+    try {
+      await apiSend(publish ? factDraftPublishUrl(tourId, version) : factDraftApi(tourId),
+        { method: publish ? "POST" : "DELETE" });
+      toast.success(publish ? t("fdPublished") : t("fdDiscarded"), 4000);
+      void qc.invalidateQueries({ queryKey: ["content-workspace-tour", tourId] });
+      void qc.invalidateQueries({ queryKey: ["content-workspace-history", tourId] });
+      void qc.invalidateQueries({ queryKey: ["content-workspace-tours"] });
+    } catch (e) {
+      toast.error(refusal(e, t), 6000);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, run };
+}
+
+export function FactsDraftPanel({ tourId, draft, twoPerson }: {
+  tourId: string; draft: FactsDraft; twoPerson: boolean;
+}) {
+  const t = useT(CW);
+  const { role } = useAdminIdentity();
+  const { busy, run } = useDraftAction(tourId, draft.version, t);
+  const acts = draftActions(draft, {
+    publish: can(role, "content.publish") || can(role, "review.act"), write: can(role, "content.write"),
+  });
+  const columns: ColumnDef<DraftField, unknown>[] = [
+    { id: "field", header: t("fdField"), accessorFn: (f) => fieldLabel(f, t),
+      cell: ({ row: { original: f } }) => <Badge tone={f.stale ? "danger" : "warning"}>{fieldLabel(f, t)}</Badge> },
+    { id: "live", header: t("fdLive"), accessorFn: (f) => valueText(f.current, t) },
+    { id: "draft", header: t("fdDraft"), accessorFn: (f) => valueText(f.after, t) },
+  ];
+  return (
+    <Section title={t("fdTitle")} testId="cw-facts-draft">
+      <div style={stack(8)}>
+        <p style={{ ...NOTE, color: K.ink }}>{t("fdIntro", draft.author, draft.reason)}</p>
+        <p style={NOTE}>{t("fdLiveStays")}</p>
+        {draft.editors.length > 1 && <p style={NOTE}>{t("fdEditors", draft.editors.join(", "))}</p>}
+        {acts.blocked && <p role="alert" style={{ ...NOTE, color: K.danger }}>{t("fdStale")}</p>}
+        {twoPerson && <p style={NOTE}>{t("fdTwoPerson")}</p>}
+        <DataTable<DraftField> tableId="cw-facts-draft-diff" data={draft.fields} columns={columns}
+          getRowId={(f) => `${f.field}-${f.day ?? 0}`} searchable={false} paginate={false} compact />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {acts.publish && (
+            <Button variant="primary" disabled={busy} onClick={() => void run(true)}>{t("fdPublish")}</Button>
+          )}
+          {acts.discard && (
+            <Button variant="secondary" disabled={busy} onClick={() => void run(false)}>{t("fdDiscard")}</Button>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}

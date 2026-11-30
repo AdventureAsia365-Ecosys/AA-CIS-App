@@ -4,11 +4,19 @@
 // React), shared by the pages under app/admin/content-workspace/ and lib/contentWorkspace.test.mjs.
 //
 // API (CIS BFF /api/admin → api/routers/admin_content_workspace.py): options, suppliers, places (the catalog place
-// picker, AA-1181), photos (the photo library of the image picker, AA-1181 f), tours (list, create, read, save facts), supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the
-// tour draft routes of AA-1146 (app/admin/_components/TourDraftEditor.tsx).
+// picker, AA-1181), photos (the photo library of the image picker, AA-1181 f), tours (list, create, read, save facts),
+// supplier-links (report, link, apply suggestions). The wording of a hand-made tour is edited with the tour draft
+// routes of AA-1146 (app/admin/_components/TourDraftEditor.tsx). A published tour's facts save is a facts draft
+// (AA-1181 d), published or discarded through the fact-draft routes of the tour (factDraftApi).
 
 export const CW_API = "/api/admin/content-workspace";
 export const CW_PAGE = "/admin/content-workspace";
+/** The fact-draft routes of a tour (api/routers/admin_pipeline/fact_drafts.py): GET, POST …/publish, DELETE. */
+export const factDraftApi = (tourId: string): string => `/api/admin/tours/${encodeURIComponent(tourId)}/fact-draft`;
+/** The publish of a facts draft: a content workspace draft carries the version the reviewer saw (409
+ *  fact_draft_changed when someone saved it since); a sheet draft has none. */
+export const factDraftPublishUrl = (tourId: string, version?: string | null): string =>
+  `${factDraftApi(tourId)}/publish${version ? `?expected_version=${encodeURIComponent(version)}` : ""}`;
 
 export type Meal = "breakfast" | "lunch" | "dinner";
 export const MEALS: readonly Meal[] = ["breakfast", "lunch", "dinner"];
@@ -81,13 +89,24 @@ export interface StoredFacts {
   guide_languages?: string[]; best_time_to_go?: string; country?: string | null; supplier_id?: string | null;
   saved_at?: string; cover_photo?: string | null;
 }
+/** One line of a facts draft's diff: a served column (text), the cover or a day's photos (ids). */
+export interface DraftField {
+  field: string; day?: number; before: unknown; after: unknown; current: unknown; stale: boolean;
+}
+/** The open facts draft of a published hand-made tour (AA-1181 d): it waits for review; the served tour keeps the
+ *  live facts until a person publishes it. */
+export interface FactsDraft {
+  id: number; kind: "workspace"; version: string | null; author: string; editors: string[]; reason: string;
+  created_at: string | null; stale: string[]; fields: DraftField[];
+}
 export interface TourView {
   tour_id: string;
   entry_origin: "sheet" | "manual";
   state: TourState;
   editable: boolean;
-  facts_two_person: boolean;  // published + two-person publishing on: facts are read-only here
-  reason_required: boolean;
+  facts_two_person: boolean;  // published + two-person publishing on: a second person publishes the facts draft
+  reason_required: boolean;   // published: a save needs a reason and becomes the facts draft
+  facts_draft?: FactsDraft | null;
   facts: StoredFacts;
   country_name: string | null;
   provider: string | null;
@@ -185,6 +204,31 @@ export function noticeKeys(view: TourView | null, writer: boolean): NoticeKey[] 
   else if (view?.reason_required && view.editable) out.push("liveNote");
   return out;
 }
+
+/** The diff fields of a facts draft whose value is text (a served column); the others are photo ids. */
+export const DRAFT_TEXT_FIELDS = ["src_name", "country", "provider", "supplier_id", "duration", "group_size",
+  "src_summary", "src_itineraries", "inclusions", "exclusions", "src_description", "best_time_to_go"] as const;
+export type DraftTextField = typeof DRAFT_TEXT_FIELDS[number];
+
+/** A diff value as one short line: text trimmed to `max` characters, a photo list as its count, nothing as "—". */
+export function draftValue(v: unknown, max = 240): string | number {
+  if (Array.isArray(v)) return v.length;
+  if (v == null || v === "") return "—";
+  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
+/** Which actions a person has on a facts draft: publish (content.publish or review.act, not stale) and discard
+ *  (content.write). The two-person rule is the API's (403 same_person / two_person_required). */
+export function draftActions(draft: FactsDraft | null | undefined, perms: { publish: boolean; write: boolean }) {
+  if (!draft) return { publish: false, discard: false, blocked: false };
+  const blocked = draft.stale.length > 0;
+  return { publish: perms.publish && !blocked, discard: perms.write, blocked };
+}
+
+/** The editor's React key: a new, published or discarded facts draft remounts the form with what the API holds. */
+export const editorKey = (tourId: string | null, view: TourView | null | undefined): string =>
+  `${tourId ?? "new"}:${view?.facts_draft?.id ?? "live"}`;
 
 /** A stable text of the form, to tell whether it changed since the last save. */
 export const formKey = (form: FactsForm): string => JSON.stringify(bodyOf(form));

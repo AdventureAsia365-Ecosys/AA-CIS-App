@@ -6,18 +6,23 @@
 // the merge), Publish (POST /api/admin/tours/{id}/fact-draft/publish: the two-person rule, the price rule) and Discard.
 // Nothing renders when the tour has no sheet draft or the API is not ready (503 before the database update).
 // AA-1181: a sheet never changes a tour made by hand in the content workspace (``hand_made``): the note says so and
-// Publish is off (the API refuses it too, 409 fact_draft_hand_made); Discard stays.
+// Publish is off (the API refuses it too, 409 fact_draft_hand_made); Discard stays. AA-1181 d: the facts draft of a
+// published hand-made tour (``kind`` workspace, saved in the content workspace) is shown and published here too.
 
 import { useCallback, useEffect, useState } from "react";
 import {
   K, Badge, Button, DataTable, useAdminIdentity, useT, useToast, type ColumnDef, type Translator,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
+import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
 import { can } from "@/lib/rbac";
 import { D } from "./tourDraft.messages";
 
 interface FactField { field: string; before: unknown; after: unknown; current: unknown; stale: boolean }
-interface FactDraft { id: number; author: string; reason: string; stale: string[]; fields: FactField[] }
+interface FactDraft {
+  id: number; author: string; reason: string; stale: string[]; fields: FactField[]; kind?: "sheet" | "workspace";
+  version?: string | null;   // a content workspace draft: the version a publish carries (AA-1181 d)
+}
 interface FactState { draft: FactDraft | null; two_person_publish: boolean; price_editable: boolean; hand_made?: boolean }
 
 function show(v: unknown): string {
@@ -30,10 +35,11 @@ const NOTE = { fontSize: 12, color: K.muted, margin: "0 0 8px" } as const;
 
 function FactNotes({ state, draft, t }: { state: FactState; draft: FactDraft; t: Translator<typeof D.en> }) {
   const changesPrice = draft.fields.some(f => f.field === "price_raw");
+  const workspace = draft.kind === "workspace";
   return (
     <>
-      <p style={NOTE}>{t("factIntro", draft.author, draft.reason)}</p>
-      {state.hand_made && <p style={{ ...NOTE, color: K.danger }}>{t("factHandMade")}</p>}
+      <p style={NOTE}>{t(workspace ? "factWorkspaceIntro" : "factIntro", draft.author, draft.reason)}</p>
+      {state.hand_made && !workspace && <p style={{ ...NOTE, color: K.danger }}>{t("factHandMade")}</p>}
       {draft.stale.length > 0 && <p style={{ ...NOTE, color: K.danger }}>{t("factStale")}</p>}
       {state.two_person_publish && <p style={NOTE}>{t("twoPerson")}</p>}
       {changesPrice && !state.price_editable && <p style={NOTE}>{t("factPriceNeedsRole")}</p>}
@@ -67,7 +73,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   async function act(method: "POST" | "DELETE", ok: string) {
     setBusy(true);
     try {
-      const url = `/api/admin/tours/${tourId}/fact-draft${method === "POST" ? "/publish" : ""}`;
+      const url = method === "POST" ? factDraftPublishUrl(tourId, draft?.version) : factDraftApi(tourId);
       const r = await fetch(url, { method });
       const body = await r.json().catch(() => ({}));
       if (r.ok) { toast.success(ok, 5000); reload(); }
@@ -82,7 +88,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
     { id: "after", header: t("factNew"), accessorFn: f => show(f.after) },
   ];
   const discard = () => { if (confirm(t("factDiscardConfirm"))) act("DELETE", t("factDiscarded")); };
-  const publishOff = busy || draft.stale.length > 0 || state.hand_made === true;
+  const publishOff = busy || draft.stale.length > 0 || (state.hand_made === true && draft.kind !== "workspace");
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
       <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,

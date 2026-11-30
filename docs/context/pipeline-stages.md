@@ -351,20 +351,33 @@
     `required_missing` and puts the review back to pending (`admin_pipeline._publish.approve_export`), promote answers
     409. **Two people**: the people who saved a hand-made tour's facts since its
     last publish (its `raw_tour_revision` `staff_edit` rows, and its creator while it was never published) count as
-    writers in the publish gate of the draft publish, the Review Queue approve and the promote; while
-    `cis.content.publish_two_person` is on, a published hand-made tour's facts are read-only in the workspace (409
-    `facts_two_person`: the save would go live with no second person; a facts draft is a follow-up), and an
-    **automatic exit** (S1 auto publish, recompose, lambda) refuses a hand-made tour whose facts a person wrote since
+    writers in the publish gate of the draft publish, the Review Queue approve and the promote (a row written by the
+    publish of a facts draft that another person published is reviewed and does not count); while
+    `cis.content.publish_two_person` is on, an **automatic exit** (S1 auto publish, recompose, lambda) refuses a hand-made tour whose facts a person wrote since
     its last publish, or that was never published (`FactsReviewRequiredError`, version -> `hitl`; S1 files it in the
-    Review Queue, where the approve counts the facts writers). **The drawer** (`PATCH /admin/tours/{id}/raw`) refuses a
+    Review Queue, where the approve counts the facts writers). **The drawer** (`PATCH /admin/tours/{id}/raw`, and `PATCH …/country`) refuses a
     hand-made tour's facts (409 `manual_tour_use_workspace`; only `price_raw` stays there) and its Original tab shows
     them read-only with a link to the workspace (`raw.entry_origin` in the detail); a supplier sheet never merges into,
     replaces or joins it (Excel re-import T1 above). **Facts saves** (`PUT …/tours/{id}/facts`, content.write; hand-made tours only, 409 `not_hand_made`): before the
-    first publish the page autosaves; once published a save needs a reason (422 `reason_required`; a reason has 3..500
-    characters, 422 `reason_length`), keeps the required list complete (409 `required_missing`) and runs the source
-    fan-out; every save that changes something writes one `raw_tour_revision` row (`staff_edit`) and one audit row; a
-    save carries the `expected_saved_at` it loaded (422 `expected_saved_at_required` without it once the tour has one,
-    409 `facts_changed` when older). **The AA
+    first publish the page autosaves (one `raw_tour_revision` row, `staff_edit`, and one audit row per save that
+    changes something). **Once published (live or switched off) a save is a facts draft** (AA-1181 d,
+    `services/content_workspace/facts_draft.py`): it needs a reason (422 `reason_required`; 3..500 characters, 422
+    `reason_length`) and is held as the tour's open draft in `raw_tour_fact_draft` (the table of the Excel drafts; a
+    workspace draft holds the whole stored form under `after.manual_facts`, `staging_id` NULL) — the served columns
+    keep the published facts, no history row, no fan-out; later saves update the draft (audit
+    `raw_tour.facts_draft_saved` per save; a save back to the live values discards it). The editor shows "Draft
+    pending review" with the diff against the live facts (served columns, then the cover and each day's photos) and
+    edits the draft's form. It is published or discarded through the same `/admin/tours/{id}/fact-draft` routes:
+    the publish carries the draft version the reviewer saw (`expected_version`, 409 `fact_draft_changed` when it was
+    saved since; the tour row is locked before the draft) and runs the two-person rule over **every person who saved
+    the draft**, a live source, a stale check
+    against the live values it was made from (409 `fact_draft_stale`) and the required list on the draft's facts (409
+    `required_missing`), then writes the served columns the draft changes (any other value, e.g. a supplier link made
+    meanwhile, stays), one `staff_edit` history row (the draft's author and reason),
+    the draft's status, the audit row `raw_tour.facts_draft_published` (the publisher) and the source fan-out; GET
+    answers `kind: workspace`; the hand-made refusal of sheet drafts does not apply to it. A save carries the
+    `expected_saved_at` it loaded (the draft's while one is open; 422 `expected_saved_at_required` without it once the
+    tour has one, 409 `facts_changed` when older). **The AA
     supplier** is Booking's (`booking.v_supply_suppliers`, contract `supply.supplier.v1`, bk-073: id, code, company
     name, categories incl. `dmc`, country, status; SELECT to cis_app), stored as the soft key `raw_tours.supplier_id`;
     `provider` keeps the sheet text (a hand-made tour's provider is the supplier's name). Every read of the view fails
