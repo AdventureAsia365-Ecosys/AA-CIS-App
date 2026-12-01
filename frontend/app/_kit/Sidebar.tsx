@@ -183,9 +183,10 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
   );
 }
 
+// AA-1199: the same title as the kit NavGroup header (12 px, light tracking, side-text2; side-text3 was 3.21:1 at 9.5 px).
 const groupTitleStyle: React.CSSProperties = {
-  fontSize: 9.5, textTransform: "uppercase", letterSpacing: "0.16em",
-  color: "var(--aa-side-text3)", padding: "0 10px 8px", fontWeight: 600,
+  fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em",
+  color: K.sideText2, padding: "0 10px 8px", fontWeight: 600,
 };
 
 // A one-item group named like its item (Overview, Tenants, Jobs) needs no title over it.

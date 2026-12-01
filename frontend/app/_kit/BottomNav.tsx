@@ -80,7 +80,7 @@ function bnBtn(active: boolean): React.CSSProperties {
 
 const bnBadge: React.CSSProperties = {
   position: "absolute", top: -5, right: -8,
-  background: K.danger, color: "var(--aa-on-solid)",
+  background: K.danger, color: K.onDanger,
   borderRadius: 999, fontSize: 8.5, fontWeight: 700,
   minWidth: 14, height: 14, display: "grid", placeItems: "center", padding: "0 3px",
 };

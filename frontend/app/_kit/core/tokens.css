@@ -126,7 +126,7 @@
   --aa-side-bg:       #1F2933;   /* A.ink */
   --aa-side-panel:    #2A333E;   /* notif dropdown */
   --aa-side-text:     #C9CFD8;
-  --aa-side-text2:    #8A929D;
+  --aa-side-text2:    #9AA2AD;   /* AA-1199 Dev axe: was #8A929D (4.07:1 on side-panel, the CRM agency line) -> 5.72:1 side-bg, 4.96:1 side-panel */
   --aa-side-text3:    #6E7681;
   --aa-side-title:    #F4F1EC;
   /* neutral card bg stripes used by panels */
@@ -140,6 +140,9 @@
   /* on-solid — white text/icon that must stay white in BOTH themes, sitting on a solid coloured
      surface (green/red/blue/dark buttons, toasts, spinner icons on coloured buttons). */
   --aa-on-solid:      #FFFFFF;
+  /* on-danger (AA-1199 Dev axe) — text on a solid --aa-red fill (count badges): white on light red (6.37:1); dark ink on
+     the lighter dark-theme red, where white was 2.80:1. */
+  --aa-on-danger:     #FFFFFF;
   /* Focus ring (AA-1199, S300 audit Q5): two tones, so one of them always shows. The ring is an ink outline (3:1 and
      more on card, page and tint surfaces); the halo is the brand gold just inside it (the part that shows on the
      dark sidebar, where the ink ring does not). lib/tokensContrast.test.mjs checks both. The global rule that uses
@@ -252,7 +255,7 @@
   --aa-side-bg:       #141A22;
   --aa-side-panel:    #222C38;
   --aa-side-text:     #C9CFD8;
-  --aa-side-text2:    #8A929D;
+  --aa-side-text2:    #9AA2AD;   /* 6.78:1 side-bg, 5.48:1 side-panel */
   --aa-side-text3:    #6E7681;
   --aa-side-title:    #F4F1EC;
   --aa-panel-bg0:     #1C242F;
@@ -261,6 +264,7 @@
   --aa-panel-bg3:     #241B3A;
   --aa-on-accent:     #1A1206;   /* dark text on the brighter gold button reads better */
   --aa-on-solid:      #FFFFFF;
+  --aa-on-danger:     #1A0605;   /* 7.00:1 on the dark --aa-red #F2746F (white was 2.80:1) */
   --aa-focus-ring:    #EAEEF4;
   --aa-focus-halo:    #E8A838;
   --aa-scrim:         rgba(5, 8, 12, 0.72);
