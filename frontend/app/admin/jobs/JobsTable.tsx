@@ -185,7 +185,7 @@ export default function JobsTable(props: JobsTableProps) {
       accessorKey: "created_by",
       header: t("colBy"),
       cell: (c) => <span style={{ color: K.muted }} title={c.row.original.created_by ?? undefined}>
-        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") })}</span>,
+        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })}</span>,
     },
     {
       id: "actions",
@@ -275,7 +275,7 @@ export default function JobsTable(props: JobsTableProps) {
           <Input value={createdBy} onChange={e => onCreatedByChange(e.target.value)} aria-label={t("createdBy")}
                  list="jobs-created-by" placeholder={t("createdByPlaceholder")} style={{ ...inputStyle, maxWidth: 180 }} />
           <datalist id="jobs-created-by">
-            {createdByOptions.map(o => <option key={o} value={o} label={principalLabel(o, { scheduler: t("scheduler") })} />)}
+            {createdByOptions.map(o => <option key={o} value={o} label={principalLabel(o, { scheduler: t("scheduler"), several: t("schedulerSeveral") })} />)}
           </datalist>
           <label style={{ fontSize: 11, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
             {t("since")}

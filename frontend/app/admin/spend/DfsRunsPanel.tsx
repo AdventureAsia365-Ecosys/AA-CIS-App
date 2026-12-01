@@ -15,6 +15,7 @@ import {
 } from "../../_kit";
 import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
+import { principalLabel } from "@/lib/jobPrincipal";
 import IncidentCard, { type IncidentView } from "./IncidentCard";
 
 interface JobView {
@@ -122,7 +123,8 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
       id: "job", header: t("colJob"),
       cell: (c) => <JobCell jobId={c.row.original.job_id} job={c.row.original.job} fallback={t("noJob")} />,
     },
-    { id: "by", header: t("colStartedBy"), cell: (c) => c.row.original.job?.created_by ?? "—" },
+    { id: "by", header: t("colStartedBy"),
+      cell: (c) => principalLabel(c.row.original.job?.created_by, { kind: c.row.original.job?.kind, scheduler: t("scheduler") }) },
     {
       id: "scope", header: t("colScope"),
       cell: (c) => <span style={{ fontSize: 12, color: K.ink3 }}>{scopeText(c.row.original.job)}</span>,

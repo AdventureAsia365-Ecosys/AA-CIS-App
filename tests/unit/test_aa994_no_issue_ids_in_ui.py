@@ -130,12 +130,13 @@ def test_python_scan_skips_what_is_never_shown(tmp_path):
 # ("scheduler:ops-status-sample"), never an issue ("scheduler:aa-1140"). Old rows keep their value; the admin maps
 # them through frontend/lib/jobPrincipal.ts. The only allowed old value in code is a LEGACY_* constant that reads them.
 PRINCIPAL_WITH_ID = re.compile(
-    r"""["'](?:scheduler|system|admin):[^"']*?(?<![A-Za-z0-9])(?:aa|crm|kan|pr|con)-?[0-9]""", re.IGNORECASE)
+    r"""["'](?:scheduler|system|admin):[^"']*?(?<![A-Za-z0-9])(?:aa|crm|kan|pr|con)-?[0-9{]""", re.IGNORECASE)
 
 
 def test_job_principals_never_name_an_issue():
     found = []
-    for root in ("api", "services", "shared"):
+    assert all((REPO / root).is_dir() for root in ("api", "services", "shared", "worker"))   # never a silent no-op
+    for root in ("api", "services", "shared", "worker"):
         for path in sorted((REPO / root).rglob("*.py")):
             if "migrations" in path.relative_to(REPO).parts:
                 continue
@@ -147,7 +148,9 @@ def test_job_principals_never_name_an_issue():
 
 
 def test_the_principal_pattern():
-    for bad in ('"scheduler:aa-1140"', "'scheduler:AA-917'", '"scheduler:aa1073-departures"', '"system:crm-14"'):
+    for bad in ('"scheduler:aa-1140"', "'scheduler:AA-917'", '"scheduler:aa1073-departures"', '"system:crm-14"',
+                'f"scheduler:aa-{ISSUE}"', 'f"scheduler:aa{n}"'):
         assert PRINCIPAL_WITH_ID.search(bad), bad
-    for ok in ('"scheduler:ops-status-sample"', '"scheduler:aws-bills"', '"admin:1a2b3c4d"', '"scheduler:photo-sync"'):
+    for ok in ('"scheduler:ops-status-sample"', '"scheduler:aws-bills"', '"admin:1a2b3c4d"', '"scheduler:photo-sync"',
+               'f"scheduler:{MAIL_KIND}"', 'f"admin:{actor}"'):
         assert not PRINCIPAL_WITH_ID.search(ok), ok

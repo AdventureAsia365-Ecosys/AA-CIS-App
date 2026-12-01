@@ -45,6 +45,7 @@ import ErasurePlan from "./ErasurePlan";
 import SubjectForm from "./SubjectForm";
 import { Facts, Notice, Section, useErasureWords } from "./erasureUi";
 import { ER } from "./messages";
+import { principalLabel } from "@/lib/jobPrincipal";
 import { TO } from "./offboarding.messages";
 import TenantOffboarding from "./TenantOffboarding";
 
@@ -269,7 +270,8 @@ export default function DataErasure() {
     {
       accessorKey: "created_by",
       header: t("colBy"),
-      cell: (c) => <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>{c.row.original.created_by ?? "—"}</span>,
+      cell: (c) => <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }} title={c.row.original.created_by ?? undefined}>
+        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") })}</span>,
     },
     {
       id: "open",

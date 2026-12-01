@@ -17,6 +17,12 @@ test("old issue-numbered principals map to their job kind", () => {
   assert.equal(principalLabel("scheduler:aa-1024-d2"), "Scheduler · llm model lifecycle");
 });
 
+test("an old value shared by several kinds reads 'several jobs' without the row's kind", () => {
+  assert.equal(principalLabel("scheduler:aa-1093"), "Scheduler · several jobs");
+  assert.equal(principalLabel("scheduler:aa-1003", { scheduler: "Lịch tự động", several: "nhiều việc" }),
+    "Lịch tự động · nhiều việc");
+});
+
 test("the row's own kind wins for an old value shared by several kinds", () => {
   assert.equal(principalLabel("scheduler:aa-1093", { kind: "tenant_erasure_saga" }), "Scheduler · tenant erasure saga");
   assert.equal(principalLabel("scheduler:aa-1003", { kind: "report_email" }), "Scheduler · report email");
