@@ -125,14 +125,18 @@ async def search_places(request: Request, q: str = Query("", max_length=100),
 @router.get("/photos", summary="Photo library for the image picker of a hand-made tour")
 async def search_photos(request: Request, q: str = Query("", max_length=100),
                         country: Optional[str] = Query(None, pattern="^[A-Za-z]{2}$"),
-                        place: list[str] = Query([], max_length=12), limit: Optional[int] = Query(None, ge=1, le=200)):
+                        place: list[str] = Query([], max_length=12), limit: Optional[int] = Query(None, ge=1, le=200),
+                        near_country: Optional[str] = Query(None, pattern="^[A-Za-z]{2}$")):
     """Served library photos (one per file) of the ``country`` (none: every country) matching ``q``, the photos of the
-    day card's ``place`` names first. At most the photo search limit setting (a smaller ``limit`` is honoured).
-    ``available`` False when the library cannot be read."""
+    day card's ``place`` names first, then the nearest to those places (``distance_km``; the places are looked up in
+    ``near_country``, the tour's country, which the editor sends even when "only this country" is off). At most the
+    photo search limit setting (a smaller ``limit`` is honoured). ``available`` False when the library cannot be
+    read."""
     cap = (await policy.images()).search_limit
     if any(len(p) > F.TEXT_SHORT for p in place):
         raise HTTPException(status_code=422, detail="A place name is too long")
-    rows = await IMG.search(request.app.state.pool, q, country=country, places=place, limit=min(limit or cap, cap))
+    rows = await IMG.search(request.app.state.pool, q, country=country, places=place, limit=min(limit or cap, cap),
+                            near_country=near_country)
     if rows is None:
         return {"available": False, "items": [], "limit": cap}
     return {"available": True, "items": rows, "limit": cap}

@@ -13,7 +13,7 @@ import {
   Button, Checkbox, Field, IconButton, Input, K, Pressable, Section, apiGet, useT, type Translator,
 } from "../../../_kit";
 import {
-  addPhoto, photoCaption, photosUrl, type ImageOptions, type PhotoInfo,
+  addPhoto, photoCaption, photoDistanceKm, photosUrl, type ImageOptions, type PhotoInfo,
 } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { stack } from "./stack";
@@ -87,7 +87,7 @@ function useLibrary(ctx: PhotoCtx, places: readonly string[]) {
   const country = onlyCountry ? ctx.country : "";
   const lib = useQuery({
     queryKey: ["content-workspace-photos", dq, country, places.join("|")], retry: false, staleTime: 60_000,
-    queryFn: () => apiGet<LibraryResult>(photosUrl(dq, country, places)),
+    queryFn: () => apiGet<LibraryResult>(photosUrl(dq, country, places, ctx.country)),
   });
   const { remember } = ctx;
   useEffect(() => { if (lib.data?.items.length) remember(lib.data.items); }, [lib.data, remember]);
@@ -105,7 +105,8 @@ function LibraryGrid({ items, picked, onPick, t }: {
       <div aria-live="polite" style={{ display: "grid", gap: 8,
         gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB_H * 1.5}px, 1fr))` }}>
         {items.map((p) => {
-          const caption = photoCaption(p, t("credit"));
+          const km = photoDistanceKm(p);
+          const caption = [photoCaption(p, t("credit")), km === null ? "" : t("libKm", km)].filter(Boolean).join(" · ");
           const already = picked.includes(p.id);
           return (
             <Pressable key={p.id} disabled={already} onClick={() => onPick(p)} aria-pressed={already}

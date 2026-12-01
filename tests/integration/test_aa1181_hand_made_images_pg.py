@@ -198,6 +198,35 @@ async def test_the_library_lists_one_row_per_file_by_country_with_the_day_places
 
 
 @pytest.mark.asyncio
+async def test_the_library_lists_the_photos_nearest_to_the_tour_places_next(conn):
+    """S300 (O8): no photo of the day's place itself; with "only this country" off the photos come nearest first
+    (the place looked up in the tour's country), photos without a place last, each with its distance in km."""
+    c = conn
+
+    async def dest(name, country, lat, lng):
+        return str(await c.fetchval(
+            "INSERT INTO shared.destinations (name, country, lat, lng, name_norm) VALUES ($1, $2, $3, $4, $5) "
+            "RETURNING id", name, country, lat, lng, name_norm(name)))
+
+    await dest("Zzdoi Cove", "Thailand", 18.8, 98.9)                    # the tour's place, no photo of it
+    await dest("Zzdoi Cove", "Bhutan", 27.4, 89.6)                      # same name elsewhere: not the tour's place
+    near = await _photo(c, sha="c1" * 32, country="Laos", label="zzo8 near",
+                        destination_id=await dest("Zzo8 Near", "Laos", 19.9, 102.1))
+    far = await _photo(c, sha="c2" * 32, country="Taiwan", label="zzo8 far",
+                       destination_id=await dest("Zzo8 Far", "Taiwan", 23.5, 120.8))
+    none = await _photo(c, sha="c3" * 32, country="Taiwan", label="zzo8 none")
+    pool = _OneConnPool(c)
+
+    out = await IMG.search(pool, "zzo8", country=None, places=["Zzdoi Cove"], limit=10, near_country="TH")
+    assert [r["id"] for r in out] == [near, far, none]
+    assert 300 < out[0]["distance_km"] < 400 and out[1]["distance_km"] > 2000 and out[2]["distance_km"] is None
+    only_th = await IMG.search(pool, "zzo8", country="TH", places=["Zzdoi Cove"], limit=10, near_country="TH")
+    assert only_th == []                                                 # the country filter still applies
+    plain = await IMG.search(pool, "zzo8", country=None, limit=10)
+    assert {r["id"] for r in plain} == {near, far, none} and all(r["distance_km"] is None for r in plain)
+
+
+@pytest.mark.asyncio
 async def test_describe_and_check_picks_read_the_served_rows(conn):
     c = conn
     ok = await _photo(c, sha="8" * 64)

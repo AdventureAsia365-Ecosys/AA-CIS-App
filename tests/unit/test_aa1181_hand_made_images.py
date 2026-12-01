@@ -130,11 +130,12 @@ def test_a_search_passes_the_country_name_the_query_the_day_places_and_the_limit
     pool = _Pool(rows=[_lib_row(P1)])
     out = asyncio.run(IMG.search(pool, " Quíllmoor ", country="vn", places=["Hội An", "", "Quillmoor"], limit=7))
     sql, args = pool.calls[0]
-    assert args == ("Vietnam", "quillmoor", "%quillmoor%", "%quíllmoor%", ["hoi an", "quillmoor"], 7)
+    assert args == ("Vietnam", "quillmoor", "%quillmoor%", "%quíllmoor%", ["hoi an", "quillmoor"], 7, "Vietnam")
     assert "shared.place_photo" in sql and "status = 'matched'" in sql and "s3_key_large IS NOT NULL" in sql
     assert "DISTINCT ON (COALESCE(p.sha256" in sql                 # one row per file: the canonical copy
     inner, outer = sql.split("SELECT lib.id", 1)
-    assert "bool_or(" in inner and "p.country" not in inner.split("WHERE", 1)[1]   # canonical across countries
+    lib_cte = inner.split("), lib AS (", 1)[1]
+    assert "bool_or(" in lib_cte and "p.country" not in lib_cte.split("WHERE", 1)[1]   # canonical across countries
     assert "lib.in_country" in outer                                # then the country filter
     assert out[0]["id"] == P1 and out[0]["credit"] == "Zz Studio" and out[0]["available"] is True
     assert out[0]["path"] == f"/content/photos/{P1}"
@@ -144,11 +145,29 @@ def test_a_search_passes_the_country_name_the_query_the_day_places_and_the_limit
 def test_a_search_without_country_reads_every_country_and_an_unknown_one_reads_nothing():
     pool = _Pool()
     asyncio.run(IMG.search(pool, "", country=None, limit=5))
-    assert pool.calls[0][1][:2] == (None, "")
+    assert pool.calls[0][1][:2] == (None, "") and pool.calls[0][1][-1] is None
     unknown = _Pool()
     assert asyncio.run(IMG.search(unknown, "zz", country="QQ", limit=5)) == [] and unknown.calls == []
     assert asyncio.run(IMG.search(_Pool(boom=RuntimeError("no grant")), "zz", country=None, limit=5)) is None
     assert asyncio.run(IMG.search(None, "zz", country=None, limit=5)) is None
+
+
+def test_the_nearest_photos_follow_the_day_places_in_the_tour_country():
+    """S300 (O8): with "only this country" off, the places are still looked up in the tour's country (near_country)
+    and the photos nearest to them come after the photos of the places themselves; the item carries distance_km."""
+    pool = _Pool(rows=[{**_lib_row(P1), "distance_km": 42}])
+    out = asyncio.run(IMG.search(pool, "", country=None, places=["Quillmoor"], limit=5, near_country="th"))
+    sql, args = pool.calls[0]
+    assert args[0] is None and args[-1] == "Thailand"
+    flat = " ".join(sql.split())
+    assert "WITH near AS MATERIALIZED" in flat and "d.duplicate_of IS NULL" in flat
+    assert "lower(d.country) = lower($7)" in flat and "asin(least(1," in flat
+    order = flat.split("ORDER BY", 2)[-1]
+    assert order.index("= ANY($5::text[])") < order.index("distance_km NULLS LAST") < order.index("lib.place NULLS")
+    assert out[0]["distance_km"] == 42
+    asyncio.run(IMG.search(pool, "", country="vn", places=[], limit=5, near_country="QQ"))
+    assert pool.calls[1][1][-1] == "Vietnam"                       # an unknown near country falls back to the filter
+    assert "distance_km" not in IMG._item(_lib_row(P1))            # describe() rows carry no distance
 
 
 def test_describe_marks_rejected_and_missing_photos_unavailable():
@@ -266,7 +285,7 @@ def _req():
 def test_the_route_caps_the_search_at_the_setting(asked, cap, expected):
     seen = {}
 
-    async def search(pool, q, *, country, places, limit):
+    async def search(pool, q, *, country, places, limit, near_country=None):
         seen.update(q=q, country=country, places=places, limit=limit)
         return [{"id": P1}]
     with patch.object(IMG, "search", search), _rules(search_limit=cap):
