@@ -72,6 +72,8 @@ export const K = {
   sideTitle: "var(--aa-side-title)",
   onAccent: "var(--aa-on-accent)",
   onSolid: "var(--aa-on-solid)",
+  // AA-1199: text on a solid danger fill (count badges): white in light, dark ink in dark (white is 2.8:1 there).
+  onDanger: "var(--aa-on-danger)",
   heroBg: "var(--aa-hero-bg)",
   scrim: "var(--aa-scrim)",
   successBorder: "var(--aa-green-border)",

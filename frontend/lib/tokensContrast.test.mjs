@@ -47,6 +47,8 @@ const PAIRS = [
   // AA-1199 (S300 audit Q4): the sidebar group titles use side-text2 (side-text3 was 3.21:1 at 9.5 px); the folded
   // group that holds the current page shows its title in the accent.
   ["accent", "side-bg"],
+  // AA-1199 Dev axe: side-text2 on the sidebar's panel band (CRM agency line), and count badges on a solid red.
+  ["side-text2", "side-panel"], ["on-danger", "red"],
 ];
 
 // Non-text pairs (WCAG 1.4.11 / 2.4.13, 3:1): the kit focus ring (Buttons.tsx FOCUS, accent-deep) on every surface a

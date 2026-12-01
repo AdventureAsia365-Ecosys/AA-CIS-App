@@ -234,7 +234,7 @@ function Notifications() {
         {unread > 0 && (
           <span style={{
             position: "absolute", top: 4, right: 4,
-            background: K.danger, color: "var(--aa-on-solid)",
+            background: K.danger, color: K.onDanger,
             borderRadius: 999, fontSize: 9, fontWeight: 700,
             minWidth: 14, height: 14, display: "grid", placeItems: "center", padding: "0 3px",
           }}>{unread > 99 ? "99+" : unread}</span>

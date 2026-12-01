@@ -91,7 +91,7 @@ function LifecycleBar({ lc }: { lc: Lifecycle }) {
         <span style={{ fontSize: 10, color: K.muted2, width: 42, flexShrink: 0 }}>{t("source")}</span>
         <div style={{ display: "flex", gap: 8 }}>
           <StatPill n={lc.source_active}     label={t("active")}     color={K.success} />
-          <StatPill n={lc.source_superseded} label={t("superseded")} color={K.accent} />
+          <StatPill n={lc.source_superseded} label={t("superseded")} color={K.accentDeep} />
           <StatPill n={lc.source_trashed}    label={t("trashed")}    color={K.danger} />
         </div>
         {sourceTotal > 0 && (
