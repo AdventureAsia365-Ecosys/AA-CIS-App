@@ -28,6 +28,12 @@
 //                                             switches a kit rule off inline: no bare eslint-disable[-line|-next-line]
 //                                             (it disables every rule) and no directive or config comment naming an
 //                                             aa-kit/ rule; the suppressions file is the only baseline (ADR 0016 d7)
+//   node <core>/check-kit-copy.mjs --copy-text <dir> [--ignore <path>]...
+//                                             user copy under <dir> (AA-1200, S300 UI/UX audit Q10): no message string
+//                                             (files *messages.ts, i18n*.ts) glues two sentences ("date.Next"), none
+//                                             holds a UUID, and no .tsx line ends a sentence in a `{t("….")}` that
+//                                             the next line continues with an inline `{…}` (JSX drops that line break,
+//                                             so the sentences glue); add `{" "}` or make the next element a block
 //   options: --dir <path> (default: this script's folder), --profile full|tokens (default: kit.lock.json's, else full),
 //            --lock <path> (default: the nearest kit.lock.json in up to 4 parent folders)
 // Exit codes: 0 fine, 1 problems found (listed on stderr), 2 usage error.
@@ -474,6 +480,113 @@ export function kitDisableProblems(root, { ignore = [] } = {}) {
   return out;
 }
 
+// ---- user copy (AA-1200, S300 UI/UX audit Q10) --------------------------------------------------------------------
+
+/** Files that hold user-facing message strings: `*.messages.ts`, `messages.ts`, `i18n*.ts` (and .tsx/.mjs/.js). */
+export const MESSAGE_FILE = /(?:^|[./])messages\.(?:ts|tsx|mts|mjs|js)$|^i18n[\w-]*\.(?:ts|tsx|mts|mjs|js)$/;
+/** Two sentences glued: a lowercase letter, a full stop, an uppercase letter ("later date.B2B rule"). */
+const SENTENCE_JOIN = /\p{Ll}\.\p{Lu}/u;
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** A JSX expression that ends a sentence (`{t("….")}`, `{a ? b : t("…!")}`) and a line break before the next `{`. */
+const JSX_SENTENCE_END = /[.!?]["'`]\s*\)\s*\}[ \t]*\r?\n[ \t]*\{/g;
+const BLOCK_TAGS = new Set(["div", "p", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "section", "table", "br"]);
+const FIX_COPY_TEXT = "write one sentence per message or end it with a space; never put an id in user copy (show a " +
+  "name, or a plain fallback such as \"an AA tour\"); in JSX add {\" \"} after the sentence or make the next element " +
+  "a block (className block / flex / grid)";
+
+/** The string and template literals of a source text (comments ignored), as [line, body] pairs. */
+export function stringLiterals(src) {
+  const code = stripComments(src);
+  const out = [];
+  let i = 0;
+  while (i < code.length) {
+    const c = code[i];
+    if (c === '"' || c === "'" || c === "`") {
+      let j = i + 1;
+      while (j < code.length && code[j] !== c) j += code[j] === "\\" ? 2 : 1;
+      out.push([code.slice(0, i).split("\n").length, code.slice(i + 1, Math.min(j, code.length))]);
+      i = j + 1;
+    } else {
+      i++;
+    }
+  }
+  return out;
+}
+
+/** Whether the JSX after a sentence-ending expression continues inline: a `{" "}` or a block element does not. */
+function continuesInline(after) {
+  if (/^\{\s*["'`]\s/.test(after)) return false;
+  const tag = after.match(/<([A-Za-z][\w.]*)([^>]*)>/);
+  const beforeTag = tag ? after.slice(0, tag.index) : after;
+  if (/[\w$]\(\s*["'`]/.test(beforeTag)) return true; // text (a t("…") call) comes before any element
+  if (!tag) return true;
+  if (BLOCK_TAGS.has(tag[1])) return false;
+  return !/className=\{?\s*["'`][^"'`]*\b(?:block|flex|grid|table)\b/.test(tag[2]);
+}
+
+/** Copy problems of one file as [line, why] pairs: glued sentences and UUIDs in message strings (message files), and
+ *  JSX sentence glue (.tsx files). */
+export function copyTextIssues(name, src) {
+  const out = [];
+  if (MESSAGE_FILE.test(name)) {
+    for (const [line, body] of stringLiterals(src)) {
+      // A dotted key ("duty.region.VN") has no space; a sentence join is inside text.
+      if (/\s/.test(body) && SENTENCE_JOIN.test(body)) {
+        out.push([line, `two sentences glued without a space: "${body.slice(0, 80)}"`]);
+      }
+      if (UUID.test(body)) out.push([line, `a UUID in a message: "${body.slice(0, 80)}"`]);
+    }
+  }
+  if (name.endsWith(".tsx")) {
+    const code = stripComments(src);
+    for (const m of code.matchAll(JSX_SENTENCE_END)) {
+      const end = m.index + m[0].length - 1; // the next "{"
+      if (continuesInline(code.slice(end, end + 400))) {
+        out.push([code.slice(0, m.index).split("\n").length,
+          "a sentence ends a JSX expression and the next line continues inline: the line break is dropped"]);
+      }
+    }
+  }
+  return out;
+}
+
+/** Every copy problem under root (minus `ignore`, relative to root; test files skipped), as "path:line: why". */
+export function copyTextProblems(root, { ignore = [] } = {}) {
+  const top = resolve(root);
+  const skip = new Set(ignore.map((p) => resolve(top, p)));
+  const out = [];
+  const walk = (d) => {
+    for (const ent of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, ent.name);
+      if (skip.has(resolve(p))) continue;
+      if (ent.isDirectory()) {
+        if (!CSS_SKIP_DIRS.has(ent.name)) walk(p);
+      } else if (CODE_EXT.test(ent.name) && !/\.(?:test|spec)\./.test(ent.name)) {
+        const rel = relative(top, p).split(sep).join("/");
+        for (const [line, why] of copyTextIssues(ent.name, readFileSync(p, "utf8"))) out.push(`${rel}:${line}: ${why}`);
+      }
+    }
+  };
+  walk(top);
+  return out;
+}
+
+function copyTextMain(root, ignore) {
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    console.error(`check-kit-copy: --copy-text ${root} is not a folder`);
+    return 2;
+  }
+  const problems = copyTextProblems(root, { ignore });
+  if (problems.length) {
+    console.error(`check-kit-copy: user copy problems under ${root}: ${problems.length}`);
+    for (const p of problems) console.error(`  - ${p}`);
+    console.error(`  fix: ${FIX_COPY_TEXT}`);
+    return 1;
+  }
+  console.log(`check-kit-copy: user copy under ${root} (sentence joins, UUIDs, JSX glue): OK`);
+  return 0;
+}
+
 function suppressionMain(basePath, headPath, baseFilesPath, newRules) {
   for (const [what, p] of [["base file", basePath], ["--base-files list", baseFilesPath]]) {
     if (p && !existsSync(p)) {
@@ -527,7 +640,7 @@ function noKitDisableMain(root, ignore) {
 
 function parseArgs(argv) {
   const opts = {
-    supp: null, baseFiles: null, newRules: null, noDisable: null, ignore: [], self: false, css: null,
+    supp: null, baseFiles: null, newRules: null, noDisable: null, copyText: null, ignore: [], self: false, css: null,
     dir: dirname(fileURLToPath(import.meta.url)), profile: null, lock: undefined,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -542,6 +655,7 @@ function parseArgs(argv) {
     else if (a === "--base-files") opts.baseFiles = resolve(val());
     else if (a === "--new-rules") opts.newRules = new Set(val().split(",").map((r) => r.trim()).filter(Boolean));
     else if (a === "--no-kit-disable") opts.noDisable = resolve(val());
+    else if (a === "--copy-text") opts.copyText = resolve(val());
     else if (a === "--ignore") opts.ignore.push(val());
     else if (a === "--dir") opts.dir = resolve(val());
     else if (a === "--profile") opts.profile = val();
@@ -559,6 +673,7 @@ export function main(argv) {
   }
   if (opts.supp) return suppressionMain(...opts.supp, opts.baseFiles, opts.newRules);
   if (opts.noDisable) return noKitDisableMain(opts.noDisable, opts.ignore);
+  if (opts.copyText) return copyTextMain(opts.copyText, opts.ignore);
   if (opts.css) {
     if (!existsSync(opts.css) || !statSync(opts.css).isDirectory()) {
       console.error(`check-kit-copy: --css ${opts.css} is not a folder`);
