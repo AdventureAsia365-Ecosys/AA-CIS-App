@@ -17809,8 +17809,8 @@
    "key": "tripplanner.search.min_similarity",
    "app": "tripplanner",
    "area": "search",
-   "label": "TripPlanner: minimum match score for planner search",
-   "description": "The planner search on /plan ranks places by how close their text is to the visitor's words (semantic search, cosine similarity from 0 to 1). A place whose best score is below this value is not shown; when no place reaches it the planner says that nothing matched, keeps the words in the box and offers other searches, instead of showing the nearest but unrelated places. 0 shows every nearest place (no floor). Read by AA-TripPlanner-Web backend/browse/search.py through catalog.v_app_settings_v1.",
+   "label": "TripPlanner: minimum match score for planner search (English)",
+   "description": "The planner search on /plan ranks places by how close their text is to the visitor's words (semantic search, cosine similarity from 0 to 1). A place whose best score is below this value is not shown; when no place reaches it the planner says that nothing matched, keeps the words in the box and offers other searches, instead of showing the nearest but unrelated places. 0 shows every nearest place (no floor). Applies to the English planner and any language without its own key (Vietnamese: tripplanner.search.min_similarity_vi). Read by AA-TripPlanner-Web backend/browse/search.py through catalog.v_app_settings_v1.",
    "value_type": "numeric",
    "unit": "score",
    "min_value": 0,
@@ -17838,6 +17838,42 @@
      "lower": "Thấp hơn: nhiều tìm kiếm có kết quả hơn, nhưng chuỗi ngẫu nhiên hoặc từ không liên quan lại hiện các địa điểm không liên quan (0 là tắt ngưỡng).",
      "when": "Tăng nếu khách thấy địa điểm không liên quan khi gõ chuỗi vô nghĩa hoặc từ quá cụ thể; giảm nếu tìm kiếm thật ra \"không có kết quả\" (các dòng log search_no_match liệt kê chúng).",
      "example": "Với mặc định 0.35: \"zzqxw\" chỉ đạt tối đa 0.28 ở mọi nơi nên planner hiện trạng thái không có kết quả; \"street food\" vượt ngưỡng ở nhiều nơi nên các nơi đó hiện ra, nơi khớp nhất trước."
+    }
+   }
+  },
+  {
+   "key": "tripplanner.search.min_similarity_vi",
+   "app": "tripplanner",
+   "area": "search",
+   "label": "TripPlanner: minimum match score for planner search (Vietnamese)",
+   "description": "The same floor as tripplanner.search.min_similarity for the planner in Vietnamese (an agency planner with the vi locale). Vietnamese words score lower against the catalogue than English ones, so this floor is lower and fails open on purpose: some Vietnamese-looking random words still show places, and a real Vietnamese search never ends in \"nothing matched\". 0 shows every nearest place. Read by AA-TripPlanner-Web backend/browse/search.py through catalog.v_app_settings_v1.",
+   "value_type": "numeric",
+   "unit": "score",
+   "min_value": 0,
+   "max_value": 0.9,
+   "allowed_values": null,
+   "default_value": 0.3,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How close a place must be to the visitor's search words before the Vietnamese planner shows it. Vietnamese words score lower than English ones (real searches 0.32-0.42 at the top on Dev), so this floor is lower than the English one.",
+     "raise": "Higher: fewer unrelated places for random Vietnamese-looking words, but real Vietnamese searches start to end in \"nothing matched\" (one measured at 0.324).",
+     "lower": "Lower: every real Vietnamese search keeps its places, and more random words show places too (0 turns the floor off).",
+     "when": "Raise it only if new measurements show real Vietnamese searches scoring clearly higher; lower it if real Vietnamese searches end in \"nothing matched\" (search_no_match log lines).",
+     "example": "With the default 0.30: \"biển đẹp\" (best 0.324) shows its places; \"thoăng quơn bịt\" (best 0.26) shows the empty state; \"xươm phịch ngoẳ\" (best 0.33) still shows places, by design."
+    },
+    "vi": {
+     "what": "Mức gần nhau tối thiểu giữa một địa điểm và từ khoá khách gõ để planner tiếng Việt hiện địa điểm đó. Từ tiếng Việt có điểm thấp hơn tiếng Anh (tìm kiếm thật đạt 0.32-0.42 ở kết quả đầu trên Dev), nên ngưỡng này thấp hơn ngưỡng tiếng Anh.",
+     "raise": "Cao hơn: chuỗi ngẫu nhiên trông như tiếng Việt ít ra địa điểm không liên quan hơn, nhưng tìm kiếm tiếng Việt thật bắt đầu ra \"không có kết quả\" (một tìm kiếm đo được 0.324).",
+     "lower": "Thấp hơn: mọi tìm kiếm tiếng Việt thật đều giữ kết quả, và nhiều chuỗi ngẫu nhiên cũng ra địa điểm hơn (0 là tắt ngưỡng).",
+     "when": "Chỉ tăng khi đo lại thấy tìm kiếm tiếng Việt thật có điểm cao hơn rõ; giảm nếu tìm kiếm tiếng Việt thật ra \"không có kết quả\" (các dòng log search_no_match).",
+     "example": "Với mặc định 0.30: \"biển đẹp\" (cao nhất 0.324) hiện các địa điểm; \"thoăng quơn bịt\" (cao nhất 0.26) hiện trạng thái không có kết quả; \"xươm phịch ngoẳ\" (cao nhất 0.33) vẫn ra địa điểm, đúng thiết kế."
     }
    }
   },
