@@ -36,13 +36,16 @@ One learned constraint for a writer, of one type: `lexicon` (ban or replace a wo
 or `preference_summary` (a tenant's ≤ 5-sentence voice summary; AA-921 WM-28, `services/writing_memory/preference.py`:
 drafted on the judge route from that tenant's pass signals only, linted like a rule plus `unsourced_claim` — a promise
 word, a specific or an add-verb quarantines it, stored `rejected` with `quarantine: true` — and released like any tenant
-rule; the drafting is the `writing_memory_mine` job with `mode: preference_summary`, off unless the worker sets
-`WRITING_MEMORY_PREF_SUMMARY`, else `needs_llm_path` and no call). A rule may only cut, ban,
+rule; the drafting is the `writing_memory_mine` job with `mode: preference_summary`, optionally narrowed to one
+tenant and writer, off unless the setting `cis.writing_memory.pref_summary_enabled` is on (CIS 510, Platform ›
+Settings; thresholds `cis.writing_memory.pref_min_signals` / `pref_min_pieces` / `pref_max_drafts_per_run`), else
+`needs_llm_path` and no call; shown and drafted per writer on Tenant 360 › Brand & voice). A rule may only cut, ban,
 rephrase or format; it never adds content, and fact gates (F1, F17, F9_cta_fact, Jev) outrank it.
 Stored in `shared.writing_rule` (CIS 280): `scope` platform / tenant with the same CHECK and RLS shape as the signal
 store (FORCE, `tenant_isolation` for `aa_app_user` but no tenant-pool privilege: tenants never see rules); status
 `candidate` → `approved` → `active`, or `rejected` / `expired` (`expires_at` 60 days); approved / active need a human
-approver (DB CHECK); one rule ≤ 25 words (a preference summary ≤ 5 sentences, tenant only); the approved + active
+approver (DB CHECK); a non-lexicon rule is approved by the approval click of the release that holds it
+(`releases.approve`, S300: refused when a rule was rejected or edited since the draft); one rule ≤ 25 words (a preference summary ≤ 5 sentences, tenant only); the approved + active
 rules of a writer hold ≤ 400 tokens (platform) or ≤ 250 tokens per tenant (trigger `writing_rule_token_cap`); a
 platform rule drawn from tenant evidence needs ≥ 3 tenants (`support_tenants`, D9). Provenance: `signal_ids`, support
 counts, `lint`; the key that survives a gate rename is `reason_code` + `gate_class` (the qtax-v1 class). Tenant rules

@@ -34,6 +34,8 @@
 //   inline base where they change a colour the base sets.
 
 import {
+  createContext,
+  useContext,
   useRef,
   type AriaAttributes,
   type ButtonHTMLAttributes,
@@ -73,12 +75,13 @@ export type BaseButtonProps = NativePass & {
 
 export const BUTTON_CLASS = "aa-kit-btn";
 
-// The focus ring is accent-deep, not accent: a focus indicator needs 3:1 on the surfaces it sits on (WCAG 1.4.11 /
-// 2.4.13) and light --aa-accent is about 2.5:1 on card. lib/tokensContrast.test.mjs checks the ring pairs.
-const FOCUS_RING = `outline:2px solid ${K.accentDeep}`;
-const FOCUS = `${FOCUS_RING};outline-offset:2px`;
+// The focus ring is the kit's two-tone ring (AA-1199, tokens.css --aa-focus-ring / --aa-focus-halo): an ink outline
+// with a gold halo inside it, so one of the two always reaches 3:1 (WCAG 1.4.11 / 2.4.13), on a card as on the dark
+// sidebar. lib/tokensContrast.test.mjs checks the ring pairs.
+const FOCUS_RING = "outline:2px solid var(--aa-focus-ring)";
+const FOCUS = `${FOCUS_RING};outline-offset:2px;box-shadow:0 0 0 2px var(--aa-focus-halo)`;
 // Inset variant for buttons that fill their row (ListButton): an outside ring would be clipped by the popup.
-const FOCUS_INSET = `${FOCUS_RING};outline-offset:-2px`;
+const FOCUS_INSET = `${FOCUS_RING};outline-offset:-2px;box-shadow:inset 0 0 0 4px var(--aa-focus-halo)`;
 
 // One stylesheet for every button state. Inline styles win over a class, so a state that changes a colour the inline
 // base sets uses !important.
@@ -108,7 +111,7 @@ const BUTTONS_CSS =
   `.aa-kit-tab[aria-selected="false"]:not(:disabled):hover{color:${K.ink} !important}` +
   // The ring goes round the label, not the whole tab: the tablist scrolls (overflow clips) and the tab has no top
   // padding, so a ring round the tab would lose its top and bottom. The tablist keeps 4px of room for it.
-  `.aa-kit-tab:focus-visible{outline:none}` +
+  `.aa-kit-tab:focus-visible{outline:none;box-shadow:none}` +
   `.aa-kit-tab:focus-visible>.aa-kit-tab__label{${FOCUS};border-radius:4px}` +
   // ListButton
   // Keyboard focus keeps a visible inset ring; the tint alone is about 1.1:1 on card and would not show.
@@ -179,9 +182,12 @@ const RESET: CSSProperties = {
 };
 
 // ── Button (AA-752) ───────────────────────────────────────────────────────────────────────────────────────────
-// The canonical brand button. Variants follow adventure.asia: primary = gold pill (uppercase on md/lg), secondary =
-// gold outline, danger = red soft, ghost = line outline, dashed = an "add another …" slot (dashed gold outline, never
-// uppercase). `size="sm"` stays non-uppercase for dense table rows (AA-605). The admin legacy `Btn` re-points here.
+// The canonical brand button. Variants follow adventure.asia: primary = gold pill, secondary = gold outline, danger =
+// red soft, ghost = line outline, dashed = an "add another …" slot (dashed gold outline). The admin legacy `Btn`
+// re-points here. AA-1199 (S300 audit Q11): labels are sentence case by default in every app; `caps` turns on the
+// adventure.asia upper case with tracking (primary / secondary, md / lg) for public pages.
+// One size per header: inside a ButtonSizeScope (the kit PageHeader actions use one) every Button takes the scope's
+// size, whatever its own `size` says, so a page header never mixes sizes.
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "dashed";
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -189,10 +195,26 @@ export type ButtonProps = BaseButtonProps & {
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /** Upper case with tracking (public pages; primary / secondary at md / lg); default sentence case. */
+  caps?: boolean;
 };
 
+const ButtonSizeContext = createContext<ButtonSize | null>(null);
+
+/** Every kit Button inside takes this size (the PageHeader actions: one size per header). */
+export function ButtonSizeScope({ size, children }: { size: ButtonSize; children: ReactNode }) {
+  return <ButtonSizeContext.Provider value={size}>{children}</ButtonSizeContext.Provider>;
+}
+
+/** The brand upper case of a Button: only with `caps`, on primary / secondary, never at sm (dense table rows where the
+ *  wider label overflowed, AA-605). */
+function capsText(caps: boolean, variant: ButtonVariant, size: ButtonSize): CSSProperties {
+  return caps && (variant === "primary" || variant === "secondary") && size !== "sm" ? BTN_PRIMARY_TEXT : {};
+}
+
 export function Button(props: ButtonProps) {
-  const { children, variant = "secondary", size = "md", style = {}, className, ...rest } = props;
+  const { children, variant = "secondary", size: ownSize = "md", caps = false, style = {}, className, ...rest } = props;
+  const size = useContext(ButtonSizeContext) ?? ownSize;
   const pad = { sm: "5px 12px", md: "8px 16px", lg: "10px 22px" }[size];
   const fz = { sm: 11, md: 13, lg: 14 }[size];
   // secondary is the adventure.asia gold outline (EXPLORE); primary is the gold pill (ENQUIRE).
@@ -222,10 +244,8 @@ export function Button(props: ButtonProps) {
           cursor: rest.disabled ? "not-allowed" : "pointer",
           opacity: rest.disabled ? 0.5 : 1,
           transition: "opacity .15s",
-          // Brand uppercase only on md/lg primary + secondary; "sm" sits in dense table rows where the wider
-          // uppercase label overflowed (AA-605).
           ...base[variant],
-          ...((variant === "primary" || variant === "secondary") && size !== "sm" ? BTN_PRIMARY_TEXT : {}),
+          ...capsText(caps, variant, size),
           ...style,
         }}
       >

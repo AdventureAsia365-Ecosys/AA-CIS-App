@@ -140,6 +140,12 @@
   /* on-solid — white text/icon that must stay white in BOTH themes, sitting on a solid coloured
      surface (green/red/blue/dark buttons, toasts, spinner icons on coloured buttons). */
   --aa-on-solid:      #FFFFFF;
+  /* Focus ring (AA-1199, S300 audit Q5): two tones, so one of them always shows. The ring is an ink outline (3:1 and
+     more on card, page and tint surfaces); the halo is the brand gold just inside it (the part that shows on the
+     dark sidebar, where the ink ring does not). lib/tokensContrast.test.mjs checks both. The global rule that uses
+     them is core/focus.css (each app imports it in its lowest layer). */
+  --aa-focus-ring:    #1F2933;
+  --aa-focus-halo:    #DB9628;
 
   /* Photo surfaces (AA-812 D6 / AA-995, promoted from TripPlanner by AA-994 S1b). --aa-scrim: flat scrim under
      small white text on a photo (pills, captions); .68 keeps white text ≥ 4.5:1 even over a white pixel (6.41:1).
@@ -255,6 +261,8 @@
   --aa-panel-bg3:     #241B3A;
   --aa-on-accent:     #1A1206;   /* dark text on the brighter gold button reads better */
   --aa-on-solid:      #FFFFFF;
+  --aa-focus-ring:    #EAEEF4;
+  --aa-focus-halo:    #E8A838;
   --aa-scrim:         rgba(5, 8, 12, 0.72);
   --aa-hero-bg:       #19212C;
   /* Same geometry, darker. */

@@ -650,7 +650,7 @@ export default function DecisionsPage() {
                   // AA-804 UI part 3: the job that asked, opened as its AI trace (every paid call of the job).
                   dcol<Verdict>("job", t("colJob"), (v) => (v.job_id ? (
                     <a href={traceHref(v.job_id)} title={t("openTraceTitle")} data-testid="decision-open-trace"
-                      style={{ color: K.accent }}>{v.job_id.slice(0, 8)}</a>
+                      style={{ color: K.accentDeep }}>{v.job_id.slice(0, 8)}</a>
                   ) : <span style={{ color: K.muted }}>—</span>), { title: t("colJobTitle"), style: () => ({ fontFamily: mono, whiteSpace: "nowrap" }) }),
                 ]}
               />

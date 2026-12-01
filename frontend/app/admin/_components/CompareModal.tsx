@@ -315,7 +315,7 @@ export function CompareModal({ tourIds, onClose }: {
                             {(gen?.seo_keywords_used || []).map((kw, i) => (
                               <span key={i} style={{
                                 fontSize: 11, padding: "2px 8px", borderRadius: 12,
-                                background: K.accentTint, color: K.accent, border: `1px solid ${K.line}`,
+                                background: K.accentTint, color: K.accentDeep, border: `1px solid ${K.line}`,
                               }}>{kw}</span>
                             ))}
                           </div>

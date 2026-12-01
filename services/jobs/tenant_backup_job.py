@@ -26,7 +26,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "tenant_backup"
-SCHEDULER = "scheduler:aa-1093"
+SCHEDULER = "scheduler:tenant-backup"
 SWITCH_ENV = "TENANT_BACKUP_PILOT"
 SCHEDULE_HOUR_UTC = 20          # 03:00 in Vietnam, after the nightly report and cost jobs
 

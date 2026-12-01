@@ -108,7 +108,10 @@ test("Button: same look as before, type=button by default, ARIA / data / testId 
   assert.match(out, /class="aa-kit-btn aa-kit-btn--primary mt-3"/);
   assert.match(out, /background:var\(--aa-accent\)/);
   assert.match(out, /color:var\(--aa-on-accent\)/);
-  assert.match(out, /text-transform:uppercase/, "md primary keeps the brand uppercase");
+  // AA-1199 (S300 audit Q11): sentence case by default; `caps` turns the brand uppercase on (public pages).
+  assert.doesNotMatch(out, /text-transform:uppercase/, "md primary is sentence case by default");
+  assert.match(html(h(B.Button, { variant: "primary", caps: true }, "Enquire")), /text-transform:uppercase/,
+    "caps: the brand uppercase");
   const sm = html(h(B.Button, { size: "sm", variant: "secondary" }, "Edit"));
   assert.doesNotMatch(sm, /text-transform:uppercase/, "sm stays non-uppercase (AA-605)");
   const submit = html(h(B.Button, { type: "submit", disabled: true }, "Send"));
@@ -353,15 +356,16 @@ test("Tabs underline: a tablist with aria-selected, a disabled tab with its reas
   assert.match([...none.matchAll(/<button [^>]*>/g)][1][0], /tabindex="0"/);
 });
 
-test("focus styles: one accent-deep ring (3:1 on every surface), inset in list rows, round the label in tabs", () => {
+test("focus styles: the two-tone kit ring (ink outline + gold halo, AA-1199), inset in list rows, round the label in tabs", () => {
   const css = B.ButtonStyles().props.children;
   assert.equal(typeof css, "string");
-  assert.match(css, /\.aa-kit-btn:focus-visible\{outline:2px solid var\(--aa-accent-deep\);outline-offset:2px\}/);
+  assert.match(css, /\.aa-kit-btn:focus-visible\{outline:2px solid var\(--aa-focus-ring\);outline-offset:2px;box-shadow:0 0 0 2px var\(--aa-focus-halo\)\}/);
   assert.doesNotMatch(css, /outline:2px solid var\(--aa-accent\)/, "light --aa-accent is 2.5:1 on card");
-  assert.match(css, /\.aa-kit-listbtn:focus-visible\{outline:2px solid var\(--aa-accent-deep\);outline-offset:-2px\}/);
+  assert.match(css, /\.aa-kit-listbtn:focus-visible\{outline:2px solid var\(--aa-focus-ring\);outline-offset:-2px;box-shadow:inset 0 0 0 4px var\(--aa-focus-halo\)\}/);
   assert.doesNotMatch(css, /aa-kit-listbtn[^{]*\{[^}]*outline:none/, "list rows keep a visible focus ring");
-  assert.match(css, /\.aa-kit-tab:focus-visible\{outline:none\}/);
-  assert.match(css, /\.aa-kit-tab:focus-visible>\.aa-kit-tab__label\{outline:2px solid var\(--aa-accent-deep\);outline-offset:2px;/);
+  // AA-1199 review: the tab clears the halo too (a ring round the tab would be clipped by the scrolling tablist).
+  assert.match(css, /\.aa-kit-tab:focus-visible\{outline:none;box-shadow:none\}/);
+  assert.match(css, /\.aa-kit-tab:focus-visible>\.aa-kit-tab__label\{outline:2px solid var\(--aa-focus-ring\);outline-offset:2px;/);
   // The later rule wins at equal specificity: the list row and tab rules must come after the generic ring.
   const generic = css.indexOf(".aa-kit-btn:focus-visible{");
   assert.ok(generic < css.indexOf(".aa-kit-listbtn:focus-visible{") && generic < css.indexOf(".aa-kit-tab:focus-visible{"));

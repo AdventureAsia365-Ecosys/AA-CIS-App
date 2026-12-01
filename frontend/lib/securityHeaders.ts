@@ -31,8 +31,8 @@ export const STATIC_SECURITY_HEADERS: { key: string; value: string }[] = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
-const GOOGLE_FONTS_CSS = "https://fonts.googleapis.com";
-const GOOGLE_FONTS_FILES = "https://fonts.gstatic.com";
+// AA-1199 (S300 audit Q15): the brand fonts are self-hosted by next/font (app/_kit/core/fonts.ts), so the Google
+// Fonts hosts are gone from style-src and font-src.
 
 /** The S3 hosts a presigned upload URL can point at (virtual-hosted bucket, global or the app's region). */
 export const S3_UPLOAD_ORIGINS = ["https://*.s3.amazonaws.com", "https://*.s3.us-west-1.amazonaws.com"];
@@ -74,8 +74,8 @@ export function contentSecurityPolicy(opts: CspOptions = {}): string {
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     ["script-src", script],
-    ["style-src", ["'self'", "'unsafe-inline'", GOOGLE_FONTS_CSS]],
-    ["font-src", ["'self'", "data:", GOOGLE_FONTS_FILES]],
+    ["style-src", ["'self'", "'unsafe-inline'"]],
+    ["font-src", ["'self'", "data:"]],
     ["img-src", ["'self'", "data:", "blob:", "https:"]],
     ["connect-src", connect],
     ["worker-src", ["'self'", "blob:"]],

@@ -25,7 +25,7 @@ import { useResolvedTheme } from "./useTheme";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { MERMAID_SECURE_KEYS, svgIsSelfContained } from "@/lib/mermaidSafety";
-import { fontIsReady, waitForFont } from "@/lib/fontReady";
+import { documentCssVar, fontIsReady, resolveFontFamily, waitForFont } from "@/lib/fontReady";
 import { LABEL_FONT_PX, estimateWidth, wrappingWidthFor } from "@/lib/mermaidWrap";
 
 export const MAX_SOURCE = 20_000;
@@ -48,7 +48,10 @@ function subscribeFonts(onChange: () => void): () => void {
     fonts.removeEventListener("loadingerror", onChange);
   };
 }
-const brandFontReady = () => fontIsReady(fontSet(), sans);
+// The brand family as the browser names it (AA-1199: next/font faces behind --font-poppins), for the canvas, the
+// font set and mermaid, none of which reads var().
+const labelFamily = () => resolveFontFamily(sans, documentCssVar);
+const brandFontReady = () => fontIsReady(fontSet(), labelFamily());
 const serverFontReady = () => false;
 
 let measureCtx: CanvasRenderingContext2D | null | undefined;
@@ -63,10 +66,10 @@ function measureLabelWord(word: string): number {
     }
   }
   if (!measureCtx) return estimateWidth(word);
-  measureCtx.font = `400 ${LABEL_FONT_PX}px ${sans}`;
+  measureCtx.font = `400 ${LABEL_FONT_PX}px ${labelFamily()}`;
   // Bold (class / ER titles) is wider than normal text; measure the wider of the two.
   const normal = measureCtx.measureText(word).width;
-  measureCtx.font = `700 ${LABEL_FONT_PX}px ${sans}`;
+  measureCtx.font = `700 ${LABEL_FONT_PX}px ${labelFamily()}`;
   return Math.max(normal, measureCtx.measureText(word).width);
 }
 
@@ -74,13 +77,13 @@ async function draw(source: string, theme: "light" | "dark"): Promise<string> {
   const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([
     import("mermaid"),
     import("dompurify"),
-    waitForFont(fontSet(), sans),
+    waitForFont(fontSet(), labelFamily()),
   ]);
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
     theme: theme === "dark" ? "dark" : "default",
-    fontFamily: sans,
+    fontFamily: labelFamily(),
     maxTextSize: MAX_SOURCE,
     htmlLabels: false,
     flowchart: { htmlLabels: false, wrappingWidth: wrappingWidthFor(source, measureLabelWord) },

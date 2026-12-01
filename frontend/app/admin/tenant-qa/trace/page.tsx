@@ -440,7 +440,7 @@ function ContentTraceTable({ rows, onOpen, paging }: {
           {r.publish_status === "published" ? (
             r.publish_external_url ? (
               <a href={r.publish_external_url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()}
-                style={{ ...sub, color: K.accent }}>{t("publishedLink")}</a>
+                style={{ ...sub, color: K.accentDeep }}>{t("publishedLink")}</a>
             ) : <span style={sub}>{t("published")}</span>
           ) : r.publish_status === "pending_publish" ? (
             <span style={sub}>{t("notPublishedYet")}</span>
@@ -518,7 +518,7 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
         </LineageLine>
         {p.job_id && (
           <LineageLine label={t("job")}>
-            <a href={`/admin/jobs?job=${p.job_id}`} style={{ color: K.accent, fontFamily: mono }}>
+            <a href={`/admin/jobs?job=${p.job_id}`} style={{ color: K.accentDeep, fontFamily: mono }}>
               {t("jobLink", p.job_id.slice(0, 8))}
             </a>
           </LineageLine>
@@ -621,7 +621,7 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
           {p.publish_status}
         </Badge>
         {p.publish_external_url && (
-          <a href={p.publish_external_url} target="_blank" rel="noreferrer" style={{ color: K.accent }}>{t("viewPost")}</a>
+          <a href={p.publish_external_url} target="_blank" rel="noreferrer" style={{ color: K.accentDeep }}>{t("viewPost")}</a>
         )}
         {p.publish_published_at && (
           <span style={{ fontSize: 11.5, color: K.muted2 }}>{t("publishedAt", formatDateTime(p.publish_published_at))}</span>

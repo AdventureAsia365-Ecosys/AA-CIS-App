@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 511_aa1200_tp_search_min_similarity.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -17226,6 +17226,150 @@
      "lower": "Ít lần học vừa trong tháng hơn; vòng học tiến chậm hơn. 0 là dừng hẳn.",
      "when": "Đổi khi các lần học bị từ chối vì chạm trần mà bạn vẫn muốn chạy (nâng lên), hoặc khi hoá đơn AI hằng tháng phải giảm (hạ xuống).",
      "example": "Với mặc định 25 USD mỗi tháng."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.pref_max_drafts_per_run",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: voice summaries drafted per run",
+   "description": "The most voice summaries one drafting run writes (one paid judge-route call each); the run's and the month's dollar caps still apply first. Read by services/writing_memory/preference.py.",
+   "value_type": "int",
+   "unit": "calls",
+   "min_value": 1,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The number of summaries (paid calls) one drafting run may make.",
+     "raise": "One run covers more tenants and writers; more spend per run, still within the dollar caps.",
+     "lower": "Smaller runs: spend grows slowly and a bad prompt costs less before someone notices.",
+     "when": "Lower it for a trial run; raise it once summaries pass their checks reliably.",
+     "example": "With the default of 10: a platform-wide run with 14 eligible tenant writers drafts 10 and stops; the other 4 wait for the next run."
+    },
+    "vi": {
+     "what": "Số tóm tắt (số lần gọi có phí) tối đa một lượt soạn được làm.",
+     "raise": "Một lượt phủ được nhiều tenant và writer hơn; tốn hơn mỗi lượt, vẫn trong trần đô la.",
+     "lower": "Lượt nhỏ hơn: chi phí tăng chậm và một prompt lỗi tốn ít hơn trước khi có người phát hiện.",
+     "when": "Giảm cho lượt chạy thử; tăng khi tóm tắt qua kiểm tra ổn định.",
+     "example": "Với mặc định 10: một lượt toàn nền tảng có 14 tenant-writer đủ điều kiện sẽ soạn 10 rồi dừng; 4 cái còn lại chờ lượt sau."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.pref_min_pieces",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: pieces needed for a voice summary",
+   "description": "On how many different pieces those edits must fall before a voice summary may be drafted, so one heavily edited piece does not stand for the tenant's voice. Read by services/writing_memory/preference.py.",
+   "value_type": "int",
+   "unit": "pieces",
+   "min_value": 2,
+   "max_value": 20,
+   "allowed_values": null,
+   "default_value": 2,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The number of different pieces (posts or tour versions) the edits must come from.",
+     "raise": "A summary needs edits spread over more pieces: it reflects the tenant's habit, not one piece.",
+     "lower": "Not under 2: a summary drawn from one piece describes that piece, not the tenant.",
+     "when": "Raise it if summaries copy the quirks of one piece.",
+     "example": "With the default of 2: 6 edits all on one post are not enough; 4 edits over 2 posts are."
+    },
+    "vi": {
+     "what": "Số bài khác nhau (bài đăng hoặc phiên bản tour) mà các lần sửa phải đến từ đó.",
+     "raise": "Tóm tắt cần các lần sửa rải trên nhiều bài hơn: phản ánh thói quen của tenant chứ không phải một bài.",
+     "lower": "Không dưới 2: tóm tắt rút từ một bài chỉ tả bài đó, không tả tenant.",
+     "when": "Tăng nếu tóm tắt chép các nét riêng của một bài.",
+     "example": "Với mặc định 2: 6 lần sửa cùng trên một bài là chưa đủ; 4 lần sửa trên 2 bài là đủ."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.pref_min_signals",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: edits needed for a voice summary",
+   "description": "How many of a tenant's own edits (that passed the fact filter) one writer needs before a voice summary may be drafted for it. Two of them are always held back to test the summary (PREDICT), so 3 is the floor. Read by services/writing_memory/preference.py.",
+   "value_type": "int",
+   "unit": "edits",
+   "min_value": 3,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 4,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The number of a tenant's passed edits for one writer before its voice summary can be drafted.",
+     "raise": "Summaries wait for more evidence: fewer, steadier summaries, and fewer paid drafts.",
+     "lower": "Summaries come sooner from less evidence; more of them may fail the checks or describe a one-off edit.",
+     "when": "Raise it if summaries keep failing the held-out check; lower it (not under 3) if tenants with few edits should get one.",
+     "example": "With the default of 4: a tenant with 4 passed blog edits on 2 posts can get a blog voice summary; with 3 edits it waits."
+    },
+    "vi": {
+     "what": "Số lần sửa đã qua bộ lọc của một tenant cho một writer, trước khi có thể soạn tóm tắt giọng văn cho writer đó.",
+     "raise": "Tóm tắt chờ nhiều bằng chứng hơn: ít tóm tắt hơn, ổn định hơn và ít lần soạn có phí hơn.",
+     "lower": "Tóm tắt có sớm hơn từ ít bằng chứng hơn; nhiều bản có thể trượt kiểm tra hoặc chỉ tả một lần sửa lẻ.",
+     "when": "Tăng nếu tóm tắt hay trượt bài kiểm tra trên các lần sửa giữ lại; giảm (không dưới 3) nếu muốn tenant ít lần sửa cũng có tóm tắt.",
+     "example": "Với mặc định 4: tenant có 4 lần sửa blog đã qua lọc trên 2 bài thì được soạn tóm tắt blog; có 3 lần thì phải chờ."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.pref_summary_enabled",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: draft tenant voice summaries",
+   "description": "Whether the voice summary drafter may run. On: an administrator can draft a tenant's voice summary (Tenant 360 > Brand & voice, or the Writing memory page); each draft is one paid judge-route call, counted against the writing-memory monthly cap. Off: nothing is drafted and the pages say the drafter is switched off. A draft never reaches a writer by itself: it goes through the same checks and the same one-click release approval as any tenant rule. Read by services/writing_memory/preference.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": false,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Switches the drafting of tenant voice summaries on or off. A voice summary is up to five short sentences about how one tenant edits its drafts (tone, sentence length, words it cuts), written by the judge model from that tenant's own edits.",
+     "raise": "On: administrators can draft summaries; each draft is one paid call (about a cent) within the writing-memory monthly cap.",
+     "lower": "Off: no summary is drafted and no money is spent on them; summaries already drafted or released stay as they are.",
+     "when": "Switch it on when the model route answers and you want tenants' voice learned faster than from examples alone; switch it off to stop the spend.",
+     "example": "With the default (off): the Draft summary button on a tenant's Brand & voice tab is disabled and says why. Switched on: it queues one call per writer that has enough edits."
+    },
+    "vi": {
+     "what": "Bật hoặc tắt việc soạn tóm tắt giọng văn của tenant. Tóm tắt giọng văn là tối đa năm câu ngắn về cách một tenant sửa bản nháp (giọng, độ dài câu, những từ họ hay cắt), do model chấm viết ra từ chính các lần sửa của tenant đó.",
+     "raise": "Bật: admin soạn được tóm tắt; mỗi lần soạn là một lần gọi có phí (khoảng một cent) nằm trong trần tháng của writing memory.",
+     "lower": "Tắt: không soạn tóm tắt nào và không tốn tiền cho việc này; các tóm tắt đã soạn hoặc đã phát hành giữ nguyên.",
+     "when": "Bật khi đường model trả lời và muốn học giọng văn của tenant nhanh hơn chỉ dùng ví dụ; tắt để dừng chi phí.",
+     "example": "Với mặc định (tắt): nút Soạn tóm tắt ở tab Thương hiệu & giọng văn của tenant bị khoá và ghi rõ lý do. Khi bật: nút xếp một lần gọi cho mỗi writer đủ số lần sửa."
     }
    }
   },

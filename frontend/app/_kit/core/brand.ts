@@ -37,10 +37,14 @@ export const BRAND = {
   line2:  "#F0EBE0",
 } as const;
 
-// Fonts are loaded once in app/layout.tsx (Google Fonts <link>).
-export const FONT_DISPLAY = "'Fahkwang', 'Poppins', Georgia, serif"; // titles, big numbers
-export const FONT_SANS    = "'Poppins', system-ui, -apple-system, sans-serif"; // UI + body
-export const FONT_MONO    = "'JetBrains Mono', 'IBM Plex Mono', monospace"; // IDs, codes
+// Fonts: AA-1199 (S300 audit Q15) self-hosts them with next/font (core/fonts.ts, whose class on <html> sets
+// --font-fahkwang / --font-poppins / --font-jetbrains-mono). next/font gives each face a generated family name, so a
+// plain 'Poppins' no longer matches it: these read the variable, with the family name as the fallback (an app or page
+// without the variables, e.g. a Google Fonts <link>, still gets the face). A canvas or an SVG presentation attribute
+// cannot read var(): resolve it first (CIS lib/fontReady.ts resolveFontFamily).
+export const FONT_DISPLAY = "var(--font-fahkwang, 'Fahkwang'), var(--font-poppins, 'Poppins'), Georgia, serif"; // titles, big numbers
+export const FONT_SANS    = "var(--font-poppins, 'Poppins'), system-ui, -apple-system, sans-serif"; // UI + body
+export const FONT_MONO    = "var(--font-jetbrains-mono, 'JetBrains Mono'), 'IBM Plex Mono', monospace"; // IDs, codes
 
 // Buttons are pills on adventure.asia; the primary one is uppercase with light tracking.
 export const BTN_RADIUS = 999;

@@ -13,8 +13,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  HEADER, MANIFEST, aaDefinitions, buildManifest, closureProblems, copyProblems, cssDefinitionProblems, headerProblems,
-  importProblem, importSpecifiers, kitDisableDirectives, kitDisableProblems, main, manifestText, readFileList,
+  HEADER, MANIFEST, aaDefinitions, buildManifest, closureProblems, copyProblems, copyTextIssues, copyTextProblems,
+  cssDefinitionProblems, headerProblems, importProblem, importSpecifiers, kitDisableDirectives, kitDisableProblems, main, manifestText, readFileList,
   readSuppressions, selfProblems, sha256, suppressionProblems, suppressionTotals,
 } from "../app/_kit/core/check-kit-copy.mjs";
 import { createThemeStore, themeRestoreScript } from "../app/_kit/core/theme.ts";
@@ -517,4 +517,38 @@ test("S4a components are core files, outside the tokens profile", () => {
     assert.ok(f in manifest.files, f);
     assert.ok(!manifest.profiles.tokens.includes(f), `${f} is not a token file`);
   }
+});
+
+test("AA-1200 copy check: glued sentences and UUIDs in message files; dotted keys are fine", () => {
+  const msgs = [
+    'export const M = {',
+    '  a: "Enter a new row with a later date.B2B rule in force.",',
+    '  b: "duty.region.VN",',
+    '  c: "From the AA tour cbfc127e-28bb-413a-9eca-1e39015aa275",',
+    '  d: "Saved. Next step: approve.",',
+    '  e: `e.g. ${x}`,',
+    '};',
+  ].join("\n");
+  const issues = copyTextIssues("page.messages.ts", msgs);
+  assert.deepEqual(issues.map(([line]) => line), [2, 4]);
+  assert.match(issues[0][1], /glued/);
+  assert.match(issues[1][1], /UUID/);
+  // The same text in a file that is not a message file is not read as copy.
+  assert.deepEqual(copyTextIssues("store.ts", msgs), []);
+  assert.deepEqual(copyTextIssues("i18nTags.ts", msgs).length, 2);
+});
+
+test("AA-1200 copy check: a JSX sentence followed by an inline expression on the next line is glue", () => {
+  const glued = '<p>\n  {t("Rows are never edited.")}\n  {rule && (<>{t("B2B rule in force.")}</>)}\n</p>';
+  assert.equal(copyTextIssues("View.tsx", glued).length, 1);
+  const spaced = '<p>\n  {t("Rows are never edited.")}{" "}\n  {rule && (<>{t("B2B rule in force.")}</>)}\n</p>';
+  assert.deepEqual(copyTextIssues("View.tsx", spaced), []);
+  const block = '<p>\n  {t("No meeting point yet.")}\n  {note && <span className="block text-xs">{note}</span>}\n</p>';
+  assert.deepEqual(copyTextIssues("View.tsx", block), []);
+  const link = '<>\n  {t("Terms apply.")}\n  {can && (<Link href="/x" className="font-semibold">{t("Settings")}</Link>)}\n</>';
+  assert.equal(copyTextIssues("View.tsx", link).length, 1);
+});
+
+test("AA-1200 copy check: the CIS frontend has no copy problem", () => {
+  assert.deepEqual(copyTextProblems(FRONTEND, { ignore: ["node_modules"] }), []);
 });

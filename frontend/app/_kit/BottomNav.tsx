@@ -74,7 +74,7 @@ function bnBtn(active: boolean): React.CSSProperties {
   return {
     flex: 1, minHeight: 44, display: "flex", flexDirection: "column", alignItems: "center",
     justifyContent: "center", gap: 2, border: "none", background: "transparent",
-    cursor: "pointer", color: active ? K.accent : K.muted, padding: "6px 2px",
+    cursor: "pointer", color: active ? K.accentDeep : K.muted, padding: "6px 2px",
   };
 }
 

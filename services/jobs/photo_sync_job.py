@@ -73,7 +73,9 @@ async def run(ctx: JobContext) -> dict:
 
 # ── AA-844: the daily schedule ──────────────────────────────────────────────────────────────────
 
-SCHEDULE_CREATED_BY = "scheduler:aa-844"
+SCHEDULE_CREATED_BY = "scheduler:photo-sync"
+# AA-1200: the principal before it was named by job kind; rows of the last 8 days may still carry it.
+LEGACY_SCHEDULE_CREATED_BY = "scheduler:aa-844"
 SCHEDULE_KEY_PREFIX = "photo_sync:schedule:"
 
 _ACTIVE_SQL = f"""
@@ -119,7 +121,7 @@ LAST_SCHEDULED_SQL = f"""
            payload -> 'folders' -> 0 ->> 'country' AS country, id::text AS id, status, created_at,
            finished_at, (result -> 'totals' ->> 'errors')::int AS errors
       FROM shared.job
-     WHERE kind = '{KIND}' AND created_by = $1 AND created_at > now() - interval '8 days'
+     WHERE kind = '{KIND}' AND created_by = ANY($1::text[]) AND created_at > now() - interval '8 days'
      ORDER BY payload -> 'folders' -> 0 ->> 'country', created_at DESC
 """
 
@@ -151,5 +153,5 @@ def scheduled_status(rows, countries: list[str]) -> Optional[dict]:
 async def last_scheduled(conn) -> Optional[dict]:
     from services.photos.sync import CON_FOLDERS
 
-    rows = await conn.fetch(LAST_SCHEDULED_SQL, SCHEDULE_CREATED_BY)
+    rows = await conn.fetch(LAST_SCHEDULED_SQL, [SCHEDULE_CREATED_BY, LEGACY_SCHEDULE_CREATED_BY])
     return scheduled_status(rows, [f["country"] for f in CON_FOLDERS])

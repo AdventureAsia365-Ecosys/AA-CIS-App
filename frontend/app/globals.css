@@ -4,6 +4,8 @@
    AA-TripPlanner-Web. Edit values there, never here: `check-kit-copy.mjs --css .` (Frontend Build) fails on an
    `--aa-*` definition in any other CSS file. This file keeps only CIS-local rules. */
 @import "./_kit/core/tokens.css";
+/* AA-1199 (S300 audit Q5): the kit's two-tone keyboard focus, in Tailwind's base layer so any focus utility wins. */
+@import "./_kit/core/focus.css" layer(base);
 
 /* ──────────────────────────────────────────────────────────────────────────
    AA-601 part B — admin dark theme (CIS-local part).
@@ -60,7 +62,7 @@
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Poppins', system-ui, -apple-system, sans-serif; /* AA-605 brand body font */
+  font-family: var(--aa-font-sans); /* AA-605 brand body font; AA-1199 self-hosted (kit fonts.ts) */
 }
 
 /* AA-601 part B (feedback 2) — tell the UA which colour scheme is active so native widgets

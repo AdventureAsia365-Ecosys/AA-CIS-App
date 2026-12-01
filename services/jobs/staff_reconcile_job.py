@@ -71,7 +71,8 @@ async def run(ctx: JobContext) -> dict:
     return report
 
 
-async def enqueue_scheduled(pool, *, day: str, created_by: str = "scheduler:aa-816") -> tuple[str, bool]:
+async def enqueue_scheduled(pool, *, day: str,
+                            created_by: str = "scheduler:staff-directory-reconcile") -> tuple[str, bool]:
     """The daily run, idempotent per UTC day: a Scheduler retry or a second call the same day adds nothing."""
     from shared.jobs.registry import enqueue
 

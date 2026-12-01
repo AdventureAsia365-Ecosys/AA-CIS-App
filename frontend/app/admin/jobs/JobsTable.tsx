@@ -16,6 +16,7 @@ import {
   STATUSES, canCancel, fmtSeconds, releases, runSeconds, stepProgress, usd,
   type Job, type JobAction, type Kind,
 } from "./jobsShared";
+import { principalLabel } from "@/lib/jobPrincipal";
 
 // The columns that map to a server sort key (AA-755: queue.JOB_SORTS). Clicking any other header is
 // a no-op (enableSorting:false). TanStack sends the column id; we translate it to sort/sort_dir.
@@ -183,7 +184,8 @@ export default function JobsTable(props: JobsTableProps) {
     {
       accessorKey: "created_by",
       header: t("colBy"),
-      cell: (c) => <span style={{ color: K.muted }}>{c.row.original.created_by ?? "—"}</span>,
+      cell: (c) => <span style={{ color: K.muted }} title={c.row.original.created_by ?? undefined}>
+        {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })}</span>,
     },
     {
       id: "actions",
@@ -273,7 +275,7 @@ export default function JobsTable(props: JobsTableProps) {
           <Input value={createdBy} onChange={e => onCreatedByChange(e.target.value)} aria-label={t("createdBy")}
                  list="jobs-created-by" placeholder={t("createdByPlaceholder")} style={{ ...inputStyle, maxWidth: 180 }} />
           <datalist id="jobs-created-by">
-            {createdByOptions.map(o => <option key={o} value={o} />)}
+            {createdByOptions.map(o => <option key={o} value={o} label={principalLabel(o, { scheduler: t("scheduler"), several: t("schedulerSeveral") })} />)}
           </datalist>
           <label style={{ fontSize: 11, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
             {t("since")}

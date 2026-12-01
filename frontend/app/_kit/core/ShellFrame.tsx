@@ -18,13 +18,22 @@
 // `main="shell"` wraps the children in <main data-kit-shell="main"> (pages then render no <main> of their own);
 // `main="page"` renders the children as they are (each page renders the kit PageFrame, which is the <main>).
 //
+// AA-1199 (S300 audit Q6): the frame starts with a "Skip to content" link (hidden until it has keyboard focus) that
+// moves focus to the page's <main> (the shell's own, or the PageFrame a page renders), and, given `appName`, it names
+// the browser tab "<page> · <section> · <app>" from the page itself: the kit PageHeader's h1 (data-kit-page-title /
+// data-kit-page-section), else the first <h1> of the main, else the current nav item (aria-current="page"). It reads
+// again whenever the page's DOM changes (one animation frame later), so a client route change renames the tab
+// without a router in core.
+//
 // Layout hooks are data attributes (no class names, the kit lint rule), and the CSS that needs a media query is the
 // kit's own style element (ShellStyles, hoisted once like ButtonStyles): `data-kit-shell` on each part, the
 // breakpoint on the frame (`data-kit-shell-bp`, 768 or 900), `data-drawer="open"` while the drawer is open. Apps keep
 // their own look (sidebar width, topbar padding) in their stylesheet, keyed on their own hooks.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
-import { K } from "./tokens";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { K, sans } from "./tokens";
+import { KIT_MESSAGES } from "./kit.messages";
+import { useT } from "./useI18n";
 
 /** Below this width (px) the sidebar is an off-canvas drawer. CIS / Booking: 768; the agency app: 900. */
 export type ShellBreakpoint = 768 | 900;
@@ -76,6 +85,34 @@ export interface ShellFrameProps {
   frameProps?: Record<`data-${string}`, string | undefined>;
   /** Extra data-* hooks on the shell's <main> (main="shell"). */
   mainProps?: Record<`data-${string}`, string | undefined>;
+  /** The app's name in the browser tab ("CIS admin"); set, the shell names the tab after the page (AA-1199). */
+  appName?: string;
+}
+
+/** The browser tab title: "<page> · <section> · <app>", empty parts left out, a section equal to the page dropped. */
+export function tabTitle(page: string | null | undefined, section: string | null | undefined, app: string): string {
+  const p = (page ?? "").replace(/\s+/g, " ").trim();
+  const sec = (section ?? "").replace(/\s+/g, " ").trim();
+  return [p, sec && sec !== p ? sec : "", app].filter(Boolean).join(" · ");
+}
+
+/** The text of the page's first h1 (the main's, else any), "" without one. */
+function firstHeading(root: ParentNode): string {
+  const h1 = root.querySelector<HTMLElement>("main h1") ?? root.querySelector<HTMLElement>("h1");
+  return (h1?.textContent ?? "").trim();
+}
+
+/** The name of the current sidebar item (aria-current="page"), "" without one. */
+function currentNavItem(root: ParentNode): string {
+  const current = root.querySelector<HTMLElement>('[data-kit-shell="sidebar"] [aria-current="page"]');
+  return (current?.getAttribute("aria-label") || current?.textContent || "").trim();
+}
+
+/** The page name and section the shell reads from the DOM (see the header comment). */
+export function readPageTitle(root: ParentNode): { page: string; section: string } {
+  const own = root.querySelector<HTMLElement>("[data-kit-page-title]");
+  if (own) return { page: own.dataset.kitPageTitle ?? "", section: own.dataset.kitPageSection ?? "" };
+  return { page: firstHeading(root) || currentNavItem(root), section: "" };
 }
 
 const ShellContext = createContext<ShellControls | null>(null);
@@ -117,6 +154,13 @@ function drawerCss(bp: ShellBreakpoint): string {
 }
 
 export const SHELL_CSS = `[data-kit-shell="sidebar"] { display: flex; flex: none; }
+[data-kit-shell="skip"] {
+  position: fixed; top: 8px; left: 8px; z-index: 10002; padding: 8px 14px; border-radius: 999px;
+  background: var(--aa-card); color: var(--aa-ink); font-size: 14px; font-weight: 600; text-decoration: none;
+  box-shadow: var(--aa-shadow-md); transform: translateY(-200%);
+}
+[data-kit-shell="skip"]:focus, [data-kit-shell="skip"]:focus-visible { transform: none; }
+main[tabindex="-1"]:focus { outline: none; }
 [data-kit-shell="frame"][data-kit-shell-scroll="document"] > [data-kit-shell="sidebar"] {
   position: sticky; top: 0; height: 100vh; align-self: flex-start;
 }
@@ -150,7 +194,10 @@ export function ShellFrame({
   testId,
   frameProps,
   mainProps,
+  appName,
 }: ShellFrameProps) {
+  const t = useT(KIT_MESSAGES);
+  const frameRef = useRef<HTMLDivElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const hasPalette = palette !== undefined && palette !== null;
@@ -185,6 +232,41 @@ export function ShellFrame({
     return () => window.removeEventListener("keydown", onKey);
   }, [drawerOpen]);
 
+  // The browser tab names the page (appName set): read the page's title now and after every DOM change of the frame.
+  useEffect(() => {
+    const root = frameRef.current;
+    if (!appName || !root || typeof MutationObserver === "undefined") return;
+    let frame = 0;
+    const apply = () => {
+      frame = 0;
+      const { page, section } = readPageTitle(root);
+      const next = tabTitle(page, section, appName);
+      if (document.title !== next) document.title = next;
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(apply);
+    };
+    apply();
+    const observer = new MutationObserver(schedule);
+    observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true,
+      attributeFilter: ["data-kit-page-title", "data-kit-page-section", "aria-current"] });
+    return () => {
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [appName]);
+
+  // Skip link: focus the page's <main> (the shell's or the page's PageFrame), which takes focus without joining the
+  // tab order.
+  const skipToMain = useCallback((e: ReactMouseEvent<HTMLAnchorElement>) => {
+    const target = frameRef.current?.querySelector<HTMLElement>("main");
+    if (!target) return;
+    e.preventDefault();
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.focus();
+    target.scrollIntoView?.({ block: "start" });
+  }, []);
+
   const controls = useMemo<ShellControls>(
     () => ({ drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, sidebarId }),
     [drawerOpen, openDrawer, closeDrawer, paletteOpen, openPalette, closePalette, togglePalette, sidebarId],
@@ -209,8 +291,12 @@ export function ShellFrame({
         data-kit-shell-scroll={scroll}
         data-drawer={drawerOpen ? "open" : "closed"}
         data-testid={testId}
+        ref={frameRef}
         style={{ display: "flex", ...(embedded ? { height: "100%" } : { minHeight: "100vh" }), background: K.bg, color: K.body, ...style }}
       >
+        <a href={`#${mainId}`} data-kit-shell="skip" onClick={skipToMain} style={{ fontFamily: sans }}>
+          {t("skipToContent")}
+        </a>
         <div data-kit-shell="sidebar" id={sidebarId}>
           {renderSlot(sidebar, controls)}
         </div>

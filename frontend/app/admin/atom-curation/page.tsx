@@ -354,7 +354,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 {atomizeRunning && <span style={{ fontSize: 12, color: K.muted }}>{atomizeRunning}</span>}
                 {atomizeJobIds.length > 0 && (
                   <a href={atomizeJobIds.length === 1 ? `/admin/jobs?job=${atomizeJobIds[0]}` : "/admin/jobs?kind=a3_atomize"}
-                     style={{ fontSize: 12, color: K.accent }}>
+                     style={{ fontSize: 12, color: K.accentDeep }}>
                     {atomizeJobIds.length === 1 ? t("viewJob") : t("viewJobs", atomizeJobIds.length)}
                   </a>
                 )}
@@ -831,7 +831,7 @@ function ScoreSection({ tourId, market, onNavigateToSegment }: {
               key: "place", label: t("colSegment"), render: r => r.canonical_place ? (
                 // AA-554 F.17 — link into Segment, filtered to this segment_id.
                 <LinkButton tone="inherit" size="inherit" weight="regular" onClick={() => onNavigateToSegment(r.segment_id)}
-                  style={{ color: K.accent }} title={t("viewSegment")}>
+                  style={{ color: K.accentDeep }} title={t("viewSegment")}>
                   {r.canonical_place} — {r.canonical_action} ↗
                 </LinkButton>
               ) : "—",
@@ -963,7 +963,7 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
             {
               key: "days", label: t("colDays"), render: r => (
                 <LinkButton tone="inherit" size="inherit" weight="regular" onClick={() => setExpandedRouteId(id => id === r.route_id ? null : r.route_id)}
-                  style={{ color: K.accent }} title={t("dayBreakdownTitle")} aria-expanded={expandedRouteId === r.route_id}>
+                  style={{ color: K.accentDeep }} title={t("dayBreakdownTitle")} aria-expanded={expandedRouteId === r.route_id}>
                   {r.first_day}–{r.last_day} {expandedRouteId === r.route_id ? "▲" : "▼"}
                 </LinkButton>
               ),
@@ -977,7 +977,7 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
                 // narrows by — reused, not a new filter mechanism).
                 return n > 0 ? (
                   <LinkButton tone="inherit" size="inherit" weight="regular" onClick={() => onNavigateToSegment(r.route_id)}
-                    style={{ color: K.accent }} title={t("memberSegmentsTitle")}>
+                    style={{ color: K.accentDeep }} title={t("memberSegmentsTitle")}>
                     {t("segmentsN", n)}
                   </LinkButton>
                 ) : 0;
@@ -1043,7 +1043,7 @@ function RouteDayBreakdown({ routeId }: { routeId: string }) {
               <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                 <div style={{
                   flexShrink: 0, width: 62, fontSize: 11, fontFamily: mono, fontWeight: 600,
-                  color: K.accent, background: K.accentTint, borderRadius: 6, padding: "4px 8px", textAlign: "center",
+                  color: K.accentDeep, background: K.accentTint, borderRadius: 6, padding: "4px 8px", textAlign: "center",
                 }}>
                   {t("dayN", d.day != null ? String(d.day) : "—")}
                 </div>
@@ -1159,7 +1159,7 @@ function AtomCurationDashboard() {
             description={
               <>
                 {t("descLead")}{" "}
-                <a href="/admin/tenant-qa/trace" style={{ color: K.accent }}>{t("contentTrace")}</a>.
+                <a href="/admin/tenant-qa/trace" style={{ color: K.accentDeep }}>{t("contentTrace")}</a>.
               </>
             }
           />

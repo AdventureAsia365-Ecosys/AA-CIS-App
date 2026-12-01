@@ -249,7 +249,7 @@ function Notifications() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: `1px solid ${K.line}` }}>
             <span style={{ fontSize: 12, fontWeight: 600, color: K.ink }}>{t("notifications")}</span>
             {unread > 0 && canMarkRead && (
-              <button onClick={markAllRead} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, color: K.accent, fontWeight: 600 }}>
+              <button onClick={markAllRead} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, color: K.accentDeep, fontWeight: 600 }}>
                 {t("markAllRead")}
               </button>
             )}

@@ -237,7 +237,7 @@ def test_the_daily_run_is_queued_once_a_day_from_the_setting_hour(monkeypatch):
     late = datetime(2026, 11, 19, 1, 5, tzinfo=timezone.utc)
     assert asyncio.run(job.enqueue_daily(pool, now=late)) == ("j-1", True, TODAY)
     assert enqueue.await_args.kwargs["idempotency_key"] == "cost_explorer_refresh:2026-11-19"
-    assert enqueue.await_args.kwargs["created_by"] == "scheduler:aa-1127"
+    assert enqueue.await_args.kwargs["created_by"] == "scheduler:cost-explorer-refresh"
     assert enqueue.await_args.args[2] == {"trigger": "schedule", "start": "2026-11-01", "end_exclusive": "2026-11-20"}
     pool.fetchval = AsyncMock(return_value=True)
     assert asyncio.run(job.enqueue_daily(pool, now=late))[1] is False

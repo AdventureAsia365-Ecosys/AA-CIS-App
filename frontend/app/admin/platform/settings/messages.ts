@@ -432,6 +432,7 @@ const AREA_NAMES: Record<string, { en: string; vi: string }> = {
   payments: { en: "Payments", vi: "Thanh toán đại lý" },
   delivery: { en: "Delivery metrics", vi: "Chỉ số phát hành" },
   compliance: { en: "Compliance readiness", vi: "Mức sẵn sàng tuân thủ" },   // AA-1170
+  search: { en: "Search", vi: "Tìm kiếm" },   // AA-1200: tripplanner.search.min_similarity (CIS 511)
 };
 
 export function areaName(area: string, lang: string): string {

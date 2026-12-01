@@ -15,7 +15,7 @@ import pytest
 
 COMPILED = Path(__file__).resolve().parents[2] / "shared" / "settings" / "compiled_defaults.json"
 # An issue id of the team's tracker (AA-123), also glued to a word ("pre-AA-792"). Not "AA-CIS", "AA-Partner".
-ISSUE_ID = re.compile(r"(?<![A-Za-z0-9])AA-\d+")
+ISSUE_ID = re.compile(r"(?<![A-Za-z0-9])AA-\d+", re.IGNORECASE)
 
 
 def _definitions() -> list[dict]:

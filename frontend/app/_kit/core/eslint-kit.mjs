@@ -32,7 +32,14 @@
 //                            S6c, Booking S6d); the close-out (S6f) moves it into the presets. Adding it to a preset
 //                            now would turn every consumer's lint red on the next kit sync.
 //   9 no-legacy-kit          no import of a legacy primitive module the kit replaces (CIS adminUi, portal ui.tsx)
-//   - no-class-name          (inline preset only) no `className` on JSX in pages
+//  10 no-accent-text         no brand gold as a text colour (AA-1199, S300 audit Q3: light --aa-accent is 2.3-2.5:1
+//                            on card and page): `color: K.accent` / `A.gold` / "var(--aa-accent)", or the Tailwind
+//                            `text-accent`. Text takes accentDeep (5.83:1); accent stays for backgrounds, borders and
+//                            icons (an icon's colour is fine: freeze it in the suppressions or give it `fill`/`stroke`).
+//                            STAGED on its own (ACCENT_TEXT_RULES): an app turns it on once its suppressions hold the
+//                            existing uses (CIS first, AA-1199).
+//   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
+//                            the next/font classes, AA-1199)
 
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
@@ -355,13 +362,56 @@ export const RULES = {
     }),
   },
 
+  "no-accent-text": {
+    meta: {
+      type: "problem",
+      docs: { description: "No brand gold (accent) as a text colour; use accentDeep" },
+      messages: {
+        kit: "Brand gold as text is under 3:1 (WCAG AA needs 4.5:1): use K.accentDeep (Tailwind text-accent-deep); keep the accent for backgrounds, borders and icons. (AA-1199)",
+      },
+      schema: [],
+    },
+    create: (context) => {
+      const ACCENT_KEYS = new Set(["accent", "gold"]);
+      const ACCENT_VAR = /^\s*var\(--aa-(?:accent|gold)\)\s*$/;
+      const TW_ACCENT_TEXT = /(?:^|[\s:])!?text-(?:accent|\[var\(--aa-(?:accent|gold)\)\])(?![\w-])/;
+      const isAccentValue = (v) => {
+        if (!v) return false;
+        if (v.type === "MemberExpression" && !v.computed && v.property.type === "Identifier") {
+          return ACCENT_KEYS.has(v.property.name);
+        }
+        if (v.type === "Literal" && typeof v.value === "string") return ACCENT_VAR.test(v.value);
+        if (v.type === "ConditionalExpression") return isAccentValue(v.consequent) || isAccentValue(v.alternate);
+        if (v.type === "LogicalExpression") return isAccentValue(v.right);
+        return false;
+      };
+      const keyName = (p) => (p.key.type === "Identifier" ? p.key.name : p.key.type === "Literal" ? String(p.key.value) : "");
+      return {
+        Property(node) {
+          if (node.computed || keyName(node) !== "color") return;
+          if (isAccentValue(node.value)) context.report({ node, messageId: "kit" });
+        },
+        JSXAttribute(node) {
+          const n = jsxName(node.name);
+          if (n !== "className" && n !== "class") return;
+          const text = attrString(node.value);
+          if (text != null && TW_ACCENT_TEXT.test(text)) context.report({ node, messageId: "kit" });
+        },
+      };
+    },
+  },
+
   "no-class-name": rule(
     "No className on JSX in pages (inline preset: inline style + K tokens)",
     `No className on JSX in page code: use inline style with K.<token> and the kit components from ${KIT}. ${REF}`,
     (context) => ({
       JSXAttribute(node) {
         const n = jsxName(node.name);
-        if (n === "className" || n === "class") context.report({ node, messageId: "kit" });
+        if (n !== "className" && n !== "class") return;
+        // AA-1199: the root layout's <html> / <body> carry the next/font variable classes (core/fonts.ts KIT_FONT_CLASS).
+        const tag = node.parent && node.parent.type === "JSXOpeningElement" ? jsxName(node.parent.name) : "";
+        if (tag === "html" || tag === "body") return;
+        context.report({ node, messageId: "kit" });
       },
     }),
   ),
@@ -379,6 +429,10 @@ export const PRESETS = { inline: [...SHARED, "no-class-name"], tailwind: SHARED 
 /** Rules in the plugin but in no preset yet (see rule 8 above): an app opts in with `kitConfig({ …, rules: STAGED_RULES })`
  *  in the same PR that freezes its existing uses in eslint-suppressions.json. */
 export const STAGED_RULES = { "aa-kit/no-raw-form-control": "error" };
+
+/** Rule 10 (AA-1199), staged on its own: STAGED_RULES is already on in every consumer, so adding it there would turn
+ *  their lint red on the next kit sync. An app adds `...ACCENT_TEXT_RULES` in the PR that freezes its existing uses. */
+export const ACCENT_TEXT_RULES = { "aa-kit/no-accent-text": "error" };
 
 /** The rule map of a preset, every rule at `severity` (default "error"). */
 export function kitRules(preset, severity = "error") {

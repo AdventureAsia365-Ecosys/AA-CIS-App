@@ -30,7 +30,7 @@ from shared.jobs.registry import JobContext, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "compliance_db_checks"
-SCHEDULER = "scheduler:aa-1173"
+SCHEDULER = "scheduler:compliance-db-checks"
 SWITCH_ENV = "COMPLIANCE_DB_CHECKS"
 SCHEDULE_HOUR_UTC = 3   # technical-constant: after the nightly retention runs, before the working day in Asia
 _EXISTS_SQL = "SELECT EXISTS (SELECT 1 FROM shared.job WHERE idempotency_key = $1)"

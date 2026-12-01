@@ -456,7 +456,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                 fontVariantNumeric: "tabular-nums",
                 fontSize: 22,
                 fontWeight: 600,
-                color: K.accent,
+                color: K.accentDeep,
                 letterSpacing: "-0.02em",
               }}
             >
@@ -486,7 +486,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             color: K.ink,
           }}
         >
-          <Filter size={13} style={{ color: K.accent }} />
+          <Filter size={13} style={{ color: K.accentDeep }} />
           <span>
             {t("showingFor")}<strong>{tourFilterName || t("oneSelectedTour")}</strong>{t("only")}
           </span>

@@ -18,11 +18,13 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { K, RADIUS, sans } from "./tokens";
-import { ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
+import { K, RADIUS, sans, serif } from "./tokens";
+import { ButtonSizeScope, ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
-import { useT } from "./useI18n";
+import { enumLabel } from "./format";
 import { PageHeaderStyles } from "./PageHeaderStyles";
+import { HeaderCrumbs, titleHooks, type Crumb } from "./PageHeaderParts";
+import { useT } from "./useI18n";
 
 // ── Breadcrumb (AA-831) ───────────────────────────────────────────────────────
 // One-line "<root> / <title>" crumb for a shell top bar. The root and separator never shrink; the
@@ -70,7 +72,7 @@ export function Breadcrumb({
 // "use client" module. A new export of ./Buttons must be added here too (lib/kitButtons.test.mjs checks it).
 export {
   Button, LinkButton, IconButton, ChipButton, Switch, SegmentedControl, ButtonGroup, ListButton, Pressable,
-  ButtonStyles, BUTTON_CLASS, rovingTarget,
+  ButtonStyles, BUTTON_CLASS, rovingTarget, ButtonSizeScope,
 } from "./Buttons";
 export type {
   BaseButtonProps, ButtonProps, ButtonVariant, ButtonSize, LinkButtonProps, LinkButtonTone, IconButtonProps,
@@ -100,15 +102,21 @@ export const TONE: Record<Tone, { bg: string; fg: string }> = {
 };
 
 // ── Badge ───────────────────────────────────────────────────────────────────
+// AA-1199 (S300 audit Q11): sentence case by default ("Ready", "Needs review"), as the text is written; `caps` turns on
+// the brand upper case with tracking, for public pages only. A plain lower-case machine token as the child
+// ("held_volume", "ingested") is shown through enumLabel ("Held volume", "Ingested"), as the upper case used to hide it.
 export function Badge({
   children,
   tone = "neutral",
   dot = true,
+  caps = false,
   style,
 }: {
   children: React.ReactNode;
   tone?: Tone;
   dot?: boolean;
+  /** Upper case with tracking (public pages); default sentence case. */
+  caps?: boolean;
   style?: React.CSSProperties;
 }) {
   const t = TONE[tone];
@@ -122,8 +130,7 @@ export function Badge({
         fontWeight: 600,
         padding: "3px 9px",
         borderRadius: RADIUS.pill,
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
+        ...(caps ? { letterSpacing: "0.04em", textTransform: "uppercase" as const } : {}),
         background: t.bg,
         color: t.fg,
         fontFamily: sans,
@@ -142,7 +149,7 @@ export function Badge({
           }}
         />
       )}
-      {children}
+      {typeof children === "string" ? enumLabel(children) : children}
     </span>
   );
 }
@@ -409,16 +416,27 @@ export function ErrorState({
 }
 
 // ── PageHeader ────────────────────────────────────────────────────────────────
+// AA-1199 (S300 audit Q6): the title is the page's one <h1> and names the browser tab (data-kit-page-title /
+// data-kit-page-section, PageHeaderParts.tsx; the ShellFrame of an app that passes `appName` reads them). The actions
+// share one button size (ButtonSizeScope, "md").
+export { plainTitle } from "./PageHeaderParts";
+
 export function PageHeader({
   title,
   breadcrumbs,
   description,
   actions,
+  documentTitle,
+  section,
 }: {
   title: React.ReactNode;
-  breadcrumbs?: { label: string; href?: string }[];
+  breadcrumbs?: Crumb[];
   description?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The page name in the browser tab when `title` is not plain text (or should read shorter). */
+  documentTitle?: string;
+  /** The section in the browser tab ("Money", "Pipeline"); default the first breadcrumb. */
+  section?: string;
 }) {
   // Description AND actions = the "stack" kind (its actions get their own row on a phone, S241). Layout: CSS classes
   // (PageHeaderStyles.tsx, AA-1131), so the server HTML is right on a phone and an inline style never wins over it.
@@ -441,38 +459,12 @@ export function PageHeader({
         }}
       >
         <div className="aa-page-header-text" style={{ minWidth: 0 }}>
-          {breadcrumbs && breadcrumbs.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                gap: 6,
-                fontSize: 12,
-                color: K.muted2,
-                marginBottom: 6,
-                // S252 — a long last crumb (a tour title) wraps instead of widening the page.
-                flexWrap: "wrap",
-                minWidth: 0,
-                overflowWrap: "anywhere",
-              }}
-            >
-              {breadcrumbs.map((b, i) => (
-                <span key={i} style={{ display: "inline-flex", gap: 6, minWidth: 0 }}>
-                  {b.href ? (
-                    <a href={b.href} style={{ color: K.muted, textDecoration: "none" }}>
-                      {b.label}
-                    </a>
-                  ) : (
-                    <span>{b.label}</span>
-                  )}
-                  {i < breadcrumbs.length - 1 && <span>/</span>}
-                </span>
-              ))}
-            </div>
-          )}
+          {breadcrumbs && breadcrumbs.length > 0 && <HeaderCrumbs items={breadcrumbs} />}
           <h1
+            {...titleHooks(title, documentTitle, section, breadcrumbs)}
             style={{
               margin: 0,
-              fontFamily: "'Fahkwang', 'Poppins', Georgia, serif",
+              fontFamily: serif,
               fontSize: 24,
               fontWeight: 600,
               color: K.ink,
@@ -487,7 +479,7 @@ export function PageHeader({
         </div>
         {actions && (
           <div className="aa-page-header-actions" style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center", flexWrap: "wrap" }}>
-            {actions}
+            <ButtonSizeScope size="md">{actions}</ButtonSizeScope>
           </div>
         )}
       </div>
