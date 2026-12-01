@@ -101,6 +101,11 @@ function Countdown({ updatedAt, live }: { updatedAt: number; live: boolean }) {
   );
 }
 
+// AA-1198 proof only, reverted in the next commit: a render error in the data view of an admin-only page.
+function DeliberateRenderError(): null {
+  throw new Error("AA-1198 deliberate render error (admin route check proof)");
+}
+
 function Body({ data, view, setView }: { data: StatusResp; view: View; setView: SetView }) {
   const s = data.sections;
   const grid2 = { display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))" };
@@ -109,6 +114,7 @@ function Body({ data, view, setView }: { data: StatusResp; view: View; setView: 
   return (
     <Freshness.Provider value={fresh}>
     <div style={{ display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }} data-testid="status-body">
+      <DeliberateRenderError />
       <AnomalyBanner section={s.anomaly} view={view} />
       <VerdictCard verdict={data.verdict} view={view} setView={setView} rules={data.acks?.rules}
         canAck={!!data.viewer?.can_ack} trail={data.acks?.recent ?? []} />
