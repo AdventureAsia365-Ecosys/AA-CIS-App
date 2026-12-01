@@ -31,7 +31,8 @@
 //   node <core>/check-kit-copy.mjs --copy-text <dir> [--ignore <path>]...
 //                                             user copy under <dir> (AA-1200, S300 UI/UX audit Q10): no message string
 //                                             (files *messages.ts, i18n*.ts) glues two sentences ("date.Next"), none
-//                                             holds a UUID, and no .tsx line ends a sentence in a `{t("….")}` that
+//                                             holds a UUID or an id fragment used as a label ("hold 1e629798",
+//                                             AA-1226), and no .tsx line ends a sentence in a `{t("….")}` that
 //                                             the next line continues with an inline `{…}` (JSX drops that line break,
 //                                             so the sentences glue); add `{" "}` or make the next element a block
 //   options: --dir <path> (default: this script's folder), --profile full|tokens (default: kit.lock.json's, else full),
@@ -487,6 +488,9 @@ export const MESSAGE_FILE = /(?:^|[./])messages\.(?:ts|tsx|mts|mjs|js)$|^i18n[\w
 /** Two sentences glued: a lowercase letter, a full stop, an uppercase letter ("later date.B2B rule"). */
 const SENTENCE_JOIN = /\p{Ll}\.\p{Lu}/u;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** AA-1226: an id fragment used as a label ("hold 1e629798", "Record 07d2d49d"): a standalone run of 8+ hex characters
+ *  with both a digit and a letter (a word or a number never has both). */
+const ID_FRAGMENT = /(?<![\w#-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}(?![\w-])/i;
 /** A JSX expression that ends a sentence (`{t("….")}`, `{a ? b : t("…!")}`) and a line break before the next `{`. */
 const JSX_SENTENCE_END = /[.!?]["'`]\s*\)\s*\}[ \t]*\r?\n[ \t]*\{/g;
 const BLOCK_TAGS = new Set(["div", "p", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "section", "table", "br"]);
@@ -535,6 +539,7 @@ export function copyTextIssues(name, src) {
         out.push([line, `two sentences glued without a space: "${body.slice(0, 80)}"`]);
       }
       if (UUID.test(body)) out.push([line, `a UUID in a message: "${body.slice(0, 80)}"`]);
+      else if (ID_FRAGMENT.test(body)) out.push([line, `an id fragment as a label in a message: "${body.slice(0, 80)}"`]);
     }
   }
   if (name.endsWith(".tsx")) {
@@ -583,7 +588,7 @@ function copyTextMain(root, ignore) {
     console.error(`  fix: ${FIX_COPY_TEXT}`);
     return 1;
   }
-  console.log(`check-kit-copy: user copy under ${root} (sentence joins, UUIDs, JSX glue): OK`);
+  console.log(`check-kit-copy: user copy under ${root} (sentence joins, UUIDs and id fragments, JSX glue): OK`);
   return 0;
 }
 

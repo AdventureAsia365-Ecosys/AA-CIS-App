@@ -47,6 +47,11 @@ export { Money } from "./core/Money";
 export { TraceTimeline, formatDuration, sinceStart, type TimelineEvent } from "./core/TraceTimeline";
 export { LatencyStrip, latencyStats, type LatencyPoint, type LatencyStats } from "./core/LatencyStrip";
 export { DateText, relativeTime } from "./core/DateText";
+// AA-1226: the before / after table of an audit entry (field and enum labels, names of ids, local times).
+export {
+  ChangeDiff, useDiffFormat, changeRows, diffValueText, fieldWords, isUuid, localizeText, looksLikeId,
+  type ChangeDiffProps, type ChangeRow, type DiffCell, type DiffFormat, type DiffLabels,
+} from "./core/ChangeDiff";
 export {
   formatMoney, minorUnits, formatDay, isIsoDay, parseDayInput, relativeParts, type RelativeParts,
 } from "./core/format";
