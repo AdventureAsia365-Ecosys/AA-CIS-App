@@ -19,9 +19,10 @@ def _seed_412() -> dict[str, dict]:
 
 
 def test_the_index_names_exactly_the_412_seed():
-    # AA-1169 (CIS 512, S300 review): the blog trip-fact check switches and threshold joined the quality keys
-    assert set(sk.ALL_KEYS) == set(_seed_412()) | set(sk.T9_TRIP_FACT_CHECKS)
-    assert len(sk.ALL_KEYS) == len(set(sk.ALL_KEYS)) == 151 + len(sk.T9_TRIP_FACT_CHECKS) == 154
+    # AA-1169 (CIS 512, S300 review): the blog trip-fact check switches and threshold joined the quality keys;
+    # (CIS 513, r4) the pipeline-word kill switch too
+    assert set(sk.ALL_KEYS) == set(_seed_412()) | set(sk.T9_TRIP_FACT_CHECKS) | {sk.T9_PIPELINE_WORDS_CHECK}
+    assert len(sk.ALL_KEYS) == len(set(sk.ALL_KEYS)) == 151 + len(sk.T9_TRIP_FACT_CHECKS) + 1 == 155
 
 
 def test_every_quality_key_needs_evidence_and_a_second_person():

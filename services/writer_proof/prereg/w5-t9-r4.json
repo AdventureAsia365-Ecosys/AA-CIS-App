@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "w5-t9-r4",
+  "workflow": "t9",
+  "status": "registered",
+  "registered_by": "tech_lead",
+  "registered_on": "2026-12-01",
+  "golden_set": {
+    "name": "aa729",
+    "version": "1.7.0"
+  },
+  "eval_split": "gate",
+  "sample_ids": [
+    "t9b-006",
+    "t9b-008",
+    "t9b-013",
+    "t9b-014",
+    "t9b-019",
+    "t9b-020",
+    "t9b-024",
+    "t9b-025",
+    "t9b-028",
+    "t9b-029",
+    "t9b-033",
+    "t9b-034"
+  ],
+  "noise_sample_ids": [],
+  "release_id": null,
+  "judge": {
+    "model_key": "gpt-6-luna-openai",
+    "connection": "openai-direct",
+    "instrument": "aa1048-two-step-v7",
+    "advisory": true
+  },
+  "metrics": [
+    {
+      "name": "fail_claims_per_item",
+      "kind": "computed",
+      "direction": "lower",
+      "primary": true
+    },
+    {
+      "name": "item_fail_rate",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "first_pass_yield",
+      "kind": "computed",
+      "direction": "higher",
+      "target": {
+        "op": ">=",
+        "value": 0.3
+      }
+    },
+    {
+      "name": "writer_requests_per_object",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 5
+      }
+    },
+    {
+      "name": "writer_cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0.25
+      }
+    },
+    {
+      "name": "cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "requests_per_object",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "hard_stops",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "contract_violations",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "unsupported_trip_promises_panel_read_12",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    }
+  ],
+  "decision": {
+    "rule": "non_inferior",
+    "metric": "fail_claims_per_item",
+    "margin_abs": 4.0,
+    "alpha": 0.05,
+    "noise_se_k": 2.0
+  },
+  "requirements": {
+    "paired_all": true,
+    "max_mixed_judges": 0,
+    "max_hard_stop_1": 0
+  },
+  "power": {
+    "min_power": 0.8,
+    "writer_sd": 4.6,
+    "claims_per_item": 60
+  },
+  "cap_usd": 5.0,
+  "note": "AA-1169 third re-measure of the W5 T9 writer proof (S300, 01/12/2026), the tech lead's go after the agent panel on w5-t9-r3 (contract text 2 of 12: the writer naming its own input, 'the source' and 'the seed'; softer attributions in 3 more; 1 clear unsupported trip promise: an angle-brief section-length instruction written as the trip's longest stop; a keyword's place wording moving a safari borderline): a deterministic pipeline-word check, then measure again. Same 12 t9_blog GATE items, judge and instrument, metrics, decision and power as w5-t9-r3 (first_pass_yield 0.25, fail_claims_per_item 1.5 against control 4.75, non_inferior; 1.34 USD on the ledger). B = the current t9_blog writer with cis.t9.blog_claim_rule ON, now t9_write v12 (CIS 513: two CLAIM CHECK lines, never name the inputs or the writing process, and the angle brief's layout and the SEO keyword are never trip facts), with the F13_leak pipeline-word check on (cis.t9.pipeline_words_check, seed default); release_id null. The R2 runner's QA-trace pre-check now also reads the pipeline words for t9_blog (hard stop 3, pipeline:<label>), so a blog naming its inputs counts in hard_stops (target 0) as well as in the panel's contract_violations. The DRY plan names A's control run: it must be written WITHOUT the claim block (as for r2 and r3). Targets: first_pass_yield >= 0.3 (the AA-1169 bar), errors per blog non_inferior (margin 4.0), hard_stops 0, and the external metrics: contract_violations 0 and unsupported_trip_promises_panel_read_12 0 (an agent panel read of the 12 B blogs as in S300, plus the $0 replay scripts/aa1169/pipeline_words_replay.py and the F17 replay on the stored drafts). Cost: about 1.5 USD expected (r3: 1.34), cap 5 USD, the run command uses 4.8."
+}

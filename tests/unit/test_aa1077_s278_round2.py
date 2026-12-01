@@ -88,8 +88,8 @@ def test_the_manifest_v7_hashes_the_plan_symbols():
             "_BLOG_LENGTH_INSTRUCTIONS", "build_user_prompt"} <= set(v7["symbols"])
     entry = newest(load_manifest(), "t9_write")
     # S279 L2 (v8): length values at call time; AA-1167 (v9): the data fence; AA-1169 (v10): the blog claim check,
-    # (v11) its S300 lines
-    assert entry["version"] == "v11"
+    # (v11) its S300 lines, (v12) the S300 r4 lines on pipeline words and brief / keyword facts
+    assert entry["version"] == "v12"
     assert {"_BLOG_FAQ_PLAN", "_BLOG_RICHEST_SHARE", "_blog_length_plan", "_blog_length_instructions",
             "build_user_prompt"} <= set(entry["symbols"])
     assert prompt_hash_of(entry["source_path"], entry["symbols"]) == entry["prompt_sha256"]

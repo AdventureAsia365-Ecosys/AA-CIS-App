@@ -47,7 +47,7 @@ from typing import Iterable, Optional, TypedDict
 
 import structlog
 
-from services.acp_content_writing import authenticity
+from services.acp_content_writing import authenticity, pipeline_words  # AA-1169 r4: F13_leak pipeline words
 from services.acp_content_writing import length_contract  # AA-1077: the blog length band
 from services.acp_content_writing import f9_policy  # AA-900 W0 (interim F9 policy)
 from services.acp_content_writing.hygiene import (EM_DASH_PATTERN, HygieneContext, brief_phrases, content_words,
@@ -2165,14 +2165,14 @@ def gate_scope(content_text: str, hygiene_ctx: Optional[HygieneContext], seo_tit
 F13_LEAK_GATE = qr.F13_LEAK
 
 
-def gate_leak(content_text: str, hygiene_ctx: Optional[HygieneContext]) -> GateResultLite:
-    """F13_leak (blocking, sentence-repairable) — what hygiene.autofix could not remove safely: the
-    writer's instructions ('A Sentence on…', 'This guide covers…', the SCOPE's day span), the
-    brand's audience ranges ('25–40'), the source notes' own words, or a piece that opens on a
-    pronoun with no referent (a repair artifact, S234 #19). Each quotes its sentence."""
+def gate_leak(content_text: str, hygiene_ctx: Optional[HygieneContext], seo_title: Optional[str] = None,
+              meta_description: Optional[str] = None) -> GateResultLite:
+    """F13_leak (blocking, sentence-repairable): writer instructions, audience ranges, source-notes words, an opening
+    pronoun with no referent (S234 #19), AA-1169 r4 pipeline words (CIS 513 switch; title / meta only: a warning)."""
     if hygiene_ctx is None:
         return _result(F13_LEAK_GATE, [])
-    return _result(F13_LEAK_GATE, find_issues(content_text, hygiene_ctx)["leak"], repairable=True)
+    return pipeline_words.leak_result(find_issues(content_text, hygiene_ctx)["leak"], content_text, seo_title,
+                                      meta_description)
 
 
 def gate_hygiene(content_text: str, hygiene_ctx: Optional[HygieneContext]) -> GateResultLite:
@@ -2915,7 +2915,7 @@ def run_quality_gates(
         # both pass when the caller gives no hygiene context.
         gate_scope(content_text, hygiene_ctx, seo_title, meta_description),
         gate_hygiene(content_text, hygiene_ctx),
-        gate_leak(content_text, hygiene_ctx),  # S234 round 2 — blocking leaks, sentence-repairable
+        gate_leak(content_text, hygiene_ctx, seo_title, meta_description),  # S234 r2, AA-1169 r4: leaks
         gate_repeat(content_text, hygiene_ctx),  # S234 round 3 — near-duplicates, sentence-repairable
         # S234 round 3 — trip facts (F17) and rarity (F18), every channel, sentence-repairable
         *gate_trip_facts(content_text, trip_ctx, seo_title, meta_description),

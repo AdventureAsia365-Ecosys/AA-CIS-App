@@ -60,6 +60,10 @@ T9_BACKGROUND_VISIT_MODE = "cis.t9.background_visit_mode"
 T9_TRIP_FRAMING_MODE = "cis.t9.trip_framing_mode"
 T9_BACKGROUND_DESCRIPTOR_MIN = "cis.t9.background_descriptor_min"
 T9_TRIP_FACT_CHECKS = (T9_BACKGROUND_VISIT_MODE, T9_TRIP_FRAMING_MODE, T9_BACKGROUND_DESCRIPTOR_MIN)  # CIS 512
+# AA-1169 r4 (CIS 513, S300): the kill switch of the pipeline-word findings of F13_leak (a blog naming its own input:
+# "the source describes", "the brief", "is described as"; services/acp_content_writing/pipeline_words.py), bool, default
+# on. It switches off part of a blocking gate, so it is a quality key (ALL_KEYS) like the CIS 512 modes.
+T9_PIPELINE_WORDS_CHECK = "cis.t9.pipeline_words_check"
 
 # gate modes (worker env vars before L2; the env var stays the definition's emergency override)
 MODES: dict[str, str] = {
@@ -217,7 +221,7 @@ ALL_KEYS: tuple[str, ...] = tuple(sorted(
     + list(SEED_ALIGN_CLASS_MODES.values()) + list(ADJUDICATE_CLASS_MODES.values()) + list(RULES_CONFIG.values())
     + list(F9_CLASS_ACTIONS.values()) + list(DETECTOR_MODES.values()) + [T7_DEBATE_CONTESTED_CUT,
                                                                    T7_DEBATE_MAX_CUT_FRACTION]
-    + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS)))
+    + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS) + [T9_PIPELINE_WORDS_CHECK]))
 # The keys a writer prompt renders at call time (the prompt fingerprint covers them: prompt_settings_fp)
 PROMPT_KEYS: tuple[str, ...] = tuple(sorted(list(SEO.values()) + [key for pair in WRITER_AIMS.values() for key in pair]
                                             + list(T9_BLOG_CHARS) + [QUALITY["t9.blog_length_target_margin"],
