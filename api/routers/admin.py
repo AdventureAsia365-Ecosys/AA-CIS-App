@@ -2114,7 +2114,7 @@ async def list_notifications(
         item["dispatched_at"] = item["dispatched_at"].isoformat()
         item["created_at"] = item["created_at"].isoformat()
         item["title"] = _event_labels.get(item["event_type"], item["event_type"])
-        if item["event_type"].startswith(OPS_CHECK_EVENT_PREFIX):   # S263 in-app ops checks (shared/ops_checks.py)
+        if item["event_type"].startswith((OPS_CHECK_EVENT_PREFIX, "platform.ops_status.")):  # S263 checks, AA-1198 push
             item["title"] = payload.get("title") or "Ops check"
         item["message"] = payload.get("tour_name") or payload.get("message") or ""
         items.append(item)

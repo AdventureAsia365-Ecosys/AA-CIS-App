@@ -109,6 +109,8 @@ class _GitHub:
 async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     at = _now()
     job_id = "00000000-0000-0000-0000-000000001140"
+    sampler._actions_cache_tried.clear()   # AA-1198: this tick must read the cache usage (deterministic)
+    await pool.execute("DELETE FROM acp_shared.ops_sample WHERE kind = 'actions_cache'")
     out = await sampler.tick(pool, at, job_id, env=ENV, ecs_client=_ecs("IN_PROGRESS", at), cw_client=_cw(True, at),
                              external_loader=lambda: None,   # AA-1142: no external run published yet
                              github_client=_GitHub())   # AA-1198: no call to GitHub from a test
@@ -121,9 +123,9 @@ async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     assert got[("ecs_service", f"aa-crm-{ENV}-web")] == "unknown"
     assert got[("app_health", "crm")] == "down" and got[("app_health", "cis")] == "ok"
     assert ("queue", "shared.job") in got and ("database", "rds") in got and ("alarms", "all") in got
-    if out.get("actions_cache") != "not_due":   # AA-1198 (CIS 509): one sample per repo, a refused read is unknown
-        assert got[("actions_cache", "AA-CIS-App")] == "ok" and got[("actions_cache", "AA-Website")] == "unknown"
-        assert out["actions_cache_samples"] == len(sampler.GITHUB_REPOS)
+    # AA-1198 (CIS 509): one sample per repo, a refused read is unknown
+    assert got[("actions_cache", "AA-CIS-App")] == "ok" and got[("actions_cache", "AA-Website")] == "unknown"
+    assert out["actions_cache_samples"] == len(sampler.GITHUB_REPOS)
     db = await pool.fetchval("SELECT value::text FROM acp_shared.ops_sample WHERE job_id = $1::uuid AND kind = "
                              "'database'", job_id)
     assert json.loads(db)["allocated_gib"] == 20 and json.loads(db)["max_allocated_gib"] == 100

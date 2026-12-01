@@ -16,9 +16,11 @@
 --
 -- What:
 --   1. acp_shared.ops_event: ops_event_kind_chk also allows 'status_push' and 'drill'.
+--      New ops_event_drill_synthetic_chk: a 'drill' row must have a title starting with SYNTHETIC (the verdict also
+--      lists drills on Dev only).
 --   2. acp_shared.ops_sample: ops_sample_kind_chk also allows 'actions_cache'.
---      Each CHECK is dropped and added again NOT VALID, then VALIDATEd (the rows already there all pass: the list only
---      grows); VALIDATE takes SHARE UPDATE EXCLUSIVE, so the 5-minute sampler's INSERTs go on meanwhile.
+--      Each kind CHECK is dropped and added again NOT VALID, then VALIDATEd (the rows already there all pass: the list
+--      only grows).
 --   3. Five rows in shared.setting_definition (seed block below, read by scripts/settings/gen_compiled_defaults.py into
 --      shared/settings/compiled_defaults.json in this PR), app cis, area "ops", scope platform, impact low,
 --      maker-checker, no evidence, no env override, enforced (shared/ops_status_thresholds.py names every key):
@@ -44,13 +46,14 @@
 -- If the owner main max + 1 differs at merge, renumber: git grep '509' in this file, compiled_defaults.json's _generated line,
 -- tests/integration/test_aa1198_migration_509.py and docs/implementation-notes/AA-1198.md.
 --
--- Locks. ALTER TABLE ... DROP / ADD CONSTRAINT NOT VALID takes ACCESS EXCLUSIVE on each table for the catalog
--- change only (no scan; lock_timeout 5s bounds the wait behind the sampler); VALIDATE scans with SHARE UPDATE
--- EXCLUSIVE (ops_sample ~25k rows, ops_event a few thousand). One INSERT ... ON CONFLICT of five rows (the definition
+-- Locks. DROP / ADD CONSTRAINT takes ACCESS EXCLUSIVE on each table and, inside this one transaction, holds it until
+-- COMMIT, so the VALIDATE scan (ops_sample ~25k rows, ops_event a few thousand; the new drill CHECK scans ops_event
+-- once) runs under it too: well under a second for tables this small. The 5-minute sampler's INSERTs wait that long;
+-- lock_timeout 5s bounds the wait for the lock itself. One INSERT ... ON CONFLICT of five rows (the definition
 -- guard trigger allows the file's role, cis_owner). Re-runnable: DROP CONSTRAINT IF EXISTS, ON CONFLICT DO NOTHING.
 --
 -- Rollback (a new forward migration, after the code PR is reverted): DELETE the status_push / drill / actions_cache
--- rows, put the two CHECKs back, DELETE the five keys' value rows, then the keys.
+-- rows, drop ops_event_drill_synthetic_chk, put the two kind CHECKs back, DELETE the five keys' value rows, then the keys.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -59,6 +62,9 @@ ALTER TABLE acp_shared.ops_event DROP CONSTRAINT IF EXISTS ops_event_kind_chk;
 ALTER TABLE acp_shared.ops_event ADD CONSTRAINT ops_event_kind_chk
     CHECK (kind IN ('deploy', 'rollout_failed', 'alarm', 'service_down', 'status_push', 'drill')) NOT VALID;
 ALTER TABLE acp_shared.ops_event VALIDATE CONSTRAINT ops_event_kind_chk;
+ALTER TABLE acp_shared.ops_event DROP CONSTRAINT IF EXISTS ops_event_drill_synthetic_chk;
+ALTER TABLE acp_shared.ops_event ADD CONSTRAINT ops_event_drill_synthetic_chk
+    CHECK (kind <> 'drill' OR title LIKE 'SYNTHETIC%');
 
 ALTER TABLE acp_shared.ops_sample DROP CONSTRAINT IF EXISTS ops_sample_kind_chk;
 ALTER TABLE acp_shared.ops_sample ADD CONSTRAINT ops_sample_kind_chk

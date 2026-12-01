@@ -66,8 +66,13 @@ async def pool():
 @pytest.mark.asyncio
 async def test_509_registered_and_the_new_kinds_are_accepted(conn):
     assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '509'") == 1
-    for kind in ("status_push", "drill", "deploy"):
+    for kind in ("status_push", "deploy"):
         assert await conn.fetchval(EV, kind, f"zz1198-{kind}", f"zz1198:{kind}") is not None
+    assert await conn.fetchval(EV.replace("'zz1198 invented'", "'SYNTHETIC zz1198 drill'"), "drill", "zz1198-drill",
+                               "zz1198:drill") is not None
+    with pytest.raises(asyncpg.exceptions.CheckViolationError):   # a drill must say SYNTHETIC
+        async with conn.transaction():
+            await conn.fetchval(EV, "drill", "zz1198-drill2", "zz1198:drill2")
     await conn.execute(SAMPLE, "actions_cache")
     for sql, args in ((EV, ("nonsense", "zz1198-x", "zz1198:x")), (SAMPLE, ("nonsense",))):
         with pytest.raises(asyncpg.exceptions.CheckViolationError):
@@ -112,6 +117,10 @@ def _item(status: str = "open", sev: str = "sev2") -> dict:
             "source": "test", "detail": ""}
 
 
+def _view(items: list[dict], *, unseen: frozenset = frozenset(), missed: bool = False) -> dict:
+    return {"items": items, "status": "attention", "acks_ok": True, "unseen": set(unseen), "cache_missed": missed}
+
+
 async def _bells(pool) -> int:
     return await pool.fetchval("SELECT count(*) FROM shared.notifications WHERE event_type = $1 AND entity_id = $2",
                                push.EVENT_TYPE, ITEM)
@@ -123,14 +132,14 @@ async def test_a_sev2_item_notifies_exactly_once_and_never_while_set_aside(pool,
     sns = _Sns()
     t0 = datetime.now(timezone.utc)
     # set aside first: watched, nothing sent
-    r = await push.run(pool, items=[_item("snoozed")], now=t0, sns_client=sns)
+    r = await push.run(pool, view=_view([_item("snoozed")]), now=t0, sns_client=sns)
     assert (r["created"], r["notified"], await _bells(pool), len(sns.sent)) == (1, 0, 0, 0)
     # the snooze ends with the item still there: one bell, one e-mail
-    r = await push.run(pool, items=[_item()], now=t0 + timedelta(minutes=5), sns_client=sns)
+    r = await push.run(pool, view=_view([_item()]), now=t0 + timedelta(minutes=5), sns_client=sns)
     assert (r["notified"], await _bells(pool), len(sns.sent)) == (1, 1, 1)
     # the next ticks of the same episode, acked again or open: nothing more
     for k, state in enumerate(("open", "acked", "open")):
-        r = await push.run(pool, items=[_item(state)], now=t0 + timedelta(minutes=10 + 5 * k), sns_client=sns)
+        r = await push.run(pool, view=_view([_item(state)]), now=t0 + timedelta(minutes=10 + 5 * k), sns_client=sns)
         assert r["notified"] == 0
     assert (await _bells(pool), len(sns.sent)) == (1, 1)
     assert sns.sent[0]["Subject"].startswith("[AA-CIS") and "SEV2" in sns.sent[0]["Subject"]
@@ -139,10 +148,28 @@ async def test_a_sev2_item_notifies_exactly_once_and_never_while_set_aside(pool,
     d = json.loads(ep["details"])
     assert d["email"] == "sent" and d["notified_severity"] == "sev2" and ep["title"].startswith("Notified: SEV2")
     # gone for less than the clear minutes: still the same episode; then it ends
-    r = await push.run(pool, items=[], now=t0 + timedelta(minutes=30), sns_client=sns)
+    r = await push.run(pool, view=_view([]), now=t0 + timedelta(minutes=30), sns_client=sns)
     assert r["closed"] == 0
-    r = await push.run(pool, items=[], now=t0 + timedelta(minutes=50), sns_client=sns)
+    r = await push.run(pool, view=_view([]), now=t0 + timedelta(minutes=50), sns_client=sns)
     assert r["closed"] == 1
     # it comes back: a new episode, one more notification
-    r = await push.run(pool, items=[_item()], now=t0 + timedelta(minutes=55), sns_client=sns)
+    r = await push.run(pool, view=_view([_item()]), now=t0 + timedelta(minutes=55), sns_client=sns)
     assert (r["created"], r["notified"], await _bells(pool), len(sns.sent)) == (1, 1, 2, 2)
+
+
+@pytest.mark.asyncio
+async def test_an_episode_is_kept_while_its_cloudwatch_source_is_not_cached(pool, monkeypatch):
+    """Review fix: a SEV2 errors item seen on a warm read, then cold ticks (the cache-only read missed): the episode
+    stays open, and the next warm read does not notify again."""
+    monkeypatch.setenv("ALERTS_TOPIC_ARN", "arn:aws:sns:us-west-1:<account>:zz1198-invented")
+    sns = _Sns()
+    item = {**_item(), "id": "zz1198-errors"}
+    t0 = datetime.now(timezone.utc)
+    blind_view = _view([], unseen=frozenset({"signals"}), missed=True)
+    monkeypatch.setattr(push, "SECTION_OF", (("zz1198-errors", "signals"),) + push.SECTION_OF)
+    monkeypatch.setattr(push, "CW_PREFIXES", ("zz1198-errors",) + push.CW_PREFIXES)
+    assert (await push.run(pool, view=_view([item]), now=t0, sns_client=sns))["notified"] == 1
+    for k in range(1, 7):   # 30 minutes of cold ticks, well past the clear minutes
+        assert (await push.run(pool, view=blind_view, now=t0 + timedelta(minutes=5 * k), sns_client=sns))["closed"] == 0
+    r = await push.run(pool, view=_view([item]), now=t0 + timedelta(minutes=35), sns_client=sns)
+    assert (r["created"], r["notified"], len(sns.sent)) == (0, 0, 1)

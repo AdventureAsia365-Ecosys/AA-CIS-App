@@ -251,3 +251,75 @@ def test_no_workflow_runs_the_owner_live_checks():
 
     root = pathlib.Path(__file__).resolve().parents[2] / ".github" / "workflows"
     assert not [p.name for p in root.glob("*.yml") if "E2EOWNER" in p.read_text(encoding="utf-8")]
+
+
+# ── review fixes (S300): blind sources, fail-closed acks, no shared-key writes, pending e-mail, drill guard ─────────
+
+def test_an_episode_whose_source_was_not_seen_stays_open_with_its_clock():
+    ep = _ep(subject="errors-cis", notified="sev2", last_seen=NOW - timedelta(hours=2))
+    # cache-only tick: the CloudWatch read missed, the item is simply not visible
+    cold = push.plan([], [ep], NOW, RULES, lambda iid: push.blind(iid, {"signals"}, True))
+    assert cold["close"] == [] and cold["touch"] == []
+    # the next warm read sees it again: same episode, no second notification
+    warm = push.plan([_item(iid="errors-cis")], [ep], NOW + timedelta(minutes=5), RULES,
+                     lambda iid: push.blind(iid, set(), False))
+    assert warm["create"] == [] and warm["notify"] == [] and len(warm["touch"]) == 1
+    # a warm read without it: the item really resolved, the episode ends
+    gone = push.plan([], [ep], NOW + timedelta(minutes=10), RULES, lambda iid: push.blind(iid, set(), False))
+    assert [e["event_id"] for e in gone["close"]] == [7]
+
+
+def test_blind_maps_item_prefixes_to_their_sources():
+    assert push.blind("errors-cis", set(), True) and push.blind("slo-fast-cis", set(), True)
+    assert push.blind("forecast-rds_free", set(), True) and not push.blind("forecast-ai:x", set(), True)
+    assert not push.blind("health-cis", set(), True) and push.blind("health-cis", {"apps"}, False)
+    assert push.blind("svc-aa-cis-dev-api", {"runtimes"}, False) and not push.blind("svc-x", {"jobs"}, False)
+    assert push.blind("alarm-e5", {"events"}, False) and push.blind("zz-unknown", {"cost"}, False)
+    assert not push.blind("zz-unknown", set(), False)
+
+
+def test_view_of_names_unseen_sections_misses_and_the_acks_read():
+    status = {"verdict": {"attention": [_item()], "status": "attention"},
+              "sections": {"signals": {"status": "unavailable"}, "apps": {"status": "ok"}},
+              "acks": {"read_ok": False}}
+    v = push.view_of(status, ["k1"])
+    assert v["unseen"] == {"signals"} and v["cache_missed"] is True and v["acks_ok"] is False
+    assert len(v["items"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_push_fails_closed_when_the_acks_read_failed():
+    pool = AsyncMock()
+    pool.acquire = lambda: (_ for _ in ()).throw(AssertionError("no DB write when acks are unknown"))
+    out = await push.run(pool, view={"items": [_item()], "acks_ok": False, "unseen": set(), "cache_missed": False})
+    assert out["status"] == "acks_unavailable" and out["notified"] == 0
+
+
+def test_a_pending_email_is_retried_once_it_is_old():
+    d = {"notified_at": (NOW - timedelta(minutes=5)).isoformat(), "email": "pending", "email_attempts": 0}
+    assert push.email_due(d, NOW) and not push.email_due(d, NOW - timedelta(minutes=4))
+    assert not push.email_due({**d, "email_attempts": push.EMAIL_ATTEMPTS}, NOW)
+
+
+@pytest.mark.asyncio
+async def test_cache_only_records_its_misses_and_skips_the_app_cards(monkeypatch):
+    from api.services import ops_status, platform_apps
+
+    async def never(*a, **k):
+        raise AssertionError("collect_apps must not run (it writes the shared App health key)")
+
+    monkeypatch.setattr(platform_apps, "collect_apps", never)
+    with cache.cache_only() as misses:
+        assert cache.cache_only_active()
+        await cache.cached_section(_Redis(), "sig", 60, AsyncMock(), needs_cache=True)
+        assert await ops_status._cards(None, _Redis()) == {}
+    assert len(misses) == 1 and not cache.cache_only_active()
+
+
+def test_a_drill_needs_dev_and_a_synthetic_title(monkeypatch):
+    future = datetime.now(timezone.utc) + timedelta(minutes=30)
+    row = sections._ops_event_row(_ev("drill", ended=future))
+    assert len(verdict.alarm_items([row])) == 1
+    assert verdict.alarm_items([{**row, "text": "Real-looking drill"}]) == []
+    monkeypatch.setenv("ENVIRONMENT", "prod")
+    assert verdict.alarm_items([row]) == []

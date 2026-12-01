@@ -36,16 +36,26 @@ CACHE_ONLY_REASON = "cache_only"
 _CACHE_ONLY: ContextVar[bool] = ContextVar("ops_overview_cache_only", default=False)
 
 
+_MISSES: ContextVar[Optional[list]] = ContextVar("ops_overview_cache_only_misses", default=None)
+
+
 @contextmanager
-def cache_only() -> Iterator[None]:
+def cache_only() -> Iterator[list]:
     """AA-1198: within this block a ``needs_cache`` section is read from Redis only (a miss is ``unavailable:
     cache_only``, no compute, no AWS call). Task-local (a ContextVar), so a page request running meanwhile is not
-    affected."""
-    token = _CACHE_ONLY.set(True)
+    affected. Yields the list of the section keys that missed (the reader knows what it could not see)."""
+    misses: list = []
+    token, mtoken = _CACHE_ONLY.set(True), _MISSES.set(misses)
     try:
-        yield
+        yield misses
     finally:
         _CACHE_ONLY.reset(token)
+        _MISSES.reset(mtoken)
+
+
+def cache_only_active() -> bool:
+    """AA-1198: True inside :func:`cache_only` (a background reader that must not compute or write shared keys)."""
+    return _CACHE_ONLY.get()
 
 
 def _cache_only_miss() -> dict:
@@ -88,6 +98,9 @@ async def _cache_only_read(redis: Any, key: str) -> dict:
             return {**_decode(hit), "_cached": True}
         except (ValueError, TypeError):
             logger.warning("ops_overview_cache_corrupt", key=key)
+    misses = _MISSES.get()
+    if misses is not None:
+        misses.append(key)
     return _cache_only_miss()
 
 

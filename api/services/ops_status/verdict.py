@@ -133,6 +133,18 @@ def runtime_items(rows: list[dict]) -> list[dict]:
     return out
 
 
+DRILL_ENVIRONMENTS = ("dev",)
+DRILL_PREFIX = "SYNTHETIC"
+
+
+def drill_allowed(e: dict) -> bool:
+    """AA-1198: a drill row is an item only on Dev and only with a SYNTHETIC title (CIS 509 also CHECKs the title):
+    a stray row elsewhere never pages anyone."""
+    from api.services.ops_overview.cloudwatch import environment
+
+    return environment() in DRILL_ENVIRONMENTS and str(e.get("text") or "").startswith(DRILL_PREFIX)
+
+
 def alarm_items(events: list[dict]) -> list[dict]:
     """Open alarm and failed rollout events; their detail (the alarm description, the ECS reason) is outside text,
     already without tracker IDs. Pure."""
@@ -146,7 +158,7 @@ def alarm_items(events: list[dict]) -> list[dict]:
                              e.get("app") or "shared", e["text"], detail, since=e["t"], source="CloudWatch alarm",
                              msg=e.get("msg"), detail_source=True,
                              links=[("Alerts catalogue", PAGES["alerts"]), ("Incident response", RUNBOOK_INCIDENT)]))
-        elif e.get("kind") == "drill":
+        elif e.get("kind") == "drill" and drill_allowed(e):
             # AA-1198: a synthetic Dev drill (an ops_event row written by the live-check script, title SYNTHETIC ...)
             # proves the SEV1/2 push end to end; open until its planned end
             out.append(_item(f"drill-{e['id']}", e["severity"] if e["severity"] in _SEV_RANK else "sev3",

@@ -14,8 +14,10 @@ own topic in real time, so an item that depends on CloudWatch alone is not lost 
 **Episode.** One ``acp_shared.ops_event`` row of kind ``status_push`` per item and episode (CIS 509 widens the kind
 CHECK; no new table): created the first tick the item is at or above the floor, ``details`` keeps ``last_seen``,
 ``notified_at``, ``notified_severity`` and the e-mail outcome; ended (``ended_at``) once the item has been gone (or
-below the floor) for ``cis.ops.status_push_clear_minutes``, so a tick that could not see a source does not start a new
-episode. The row is also the timeline's "Notified" marker.
+below the floor) for ``cis.ops.status_push_clear_minutes``. An episode whose item comes from a source this tick could
+not see (:func:`blind`: a CloudWatch section the cache-only build left out, or a section that did not answer) is
+neither closed nor its clock advanced, so a persisting SEV2 is not notified again each time a viewer warms the cache.
+The row is also the timeline's "Notified" marker.
 
 **Rules** (:func:`plan`, pure):
 - an item at or above the floor (``cis.ops.status_push_floor``: sev2 = SEV1 and SEV2, sev1 = SEV1 only) that is
@@ -24,9 +26,12 @@ episode. The row is also the timeline's "Notified" marker.
 - an item that escalates (SEV2 notified, now SEV1) notifies once more: a SEV1 is news even after a SEV2;
 - ``cis.ops.status_push_enabled`` off: nothing is sent, open episodes still end on their clock.
 
-The bell and the episode update share one transaction (``concurrency=1`` on the job kind as well), so a repeat tick
-never sends twice. The e-mail is published after the commit; a failed publish is retried on the next ticks of the same
-episode, at most ``EMAIL_ATTEMPTS`` times. ``ALERTS_TOPIC_ARN`` unset: bell only.
+Fail closed: when the ack / snooze / mute read failed (``acks.read_ok`` false), the pass sends nothing that tick.
+
+The open episodes are read after taking an advisory lock, and the bell and the episode update share that transaction
+(``concurrency=1`` on the job kind as well), so two passes never both notify one item. The e-mail is published after
+the commit; a failed publish, or one left "pending" (the pass was cut off after the commit), is retried on the next
+ticks of the same episode, at most ``EMAIL_ATTEMPTS`` times. ``ALERTS_TOPIC_ARN`` unset: bell only.
 """
 from __future__ import annotations
 
@@ -46,6 +51,15 @@ KIND = "status_push"
 EVENT_TYPE = "platform.ops_status.push"   # NOT platform.ops_check.*: the page reads those bells as SEV3 items
 RANGE_KEY = "24h"   # the page's default range (ranges.DEFAULT_PRESET): its cache is the one viewers warm
 EMAIL_ATTEMPTS = 3  # technical-constant: e-mail retries of one episode on later ticks
+EMAIL_PENDING_S = 120  # technical-constant: a "pending" e-mail older than this was cut off before its publish
+# Where an item comes from (its id prefix): the section of build_status that must have answered for its absence to
+# mean "resolved". CloudWatch-backed items also need the cache-only read to have hit (CW_PREFIXES).
+SECTION_OF = (("health-", "apps"), ("errors-", "signals"), ("p95-", "signals"), ("4xx-", "signals"),
+              ("svc-", "runtimes"), ("queue-", "jobs"), ("res-", "resources"), ("ai-", "ai"),
+              ("forecast-", "forecast"), ("anomaly-", "anomaly"), ("slo-", "slo"), ("external-", "external"),
+              ("guard-", "delivery"), ("main-", "delivery"), ("alarm-", "events"), ("rollout-", "events"),
+              ("drill-", "events"), ("check-", "events"))
+CW_PREFIXES = ("errors-", "p95-", "4xx-", "res-", "slo-", "forecast-rds_free")
 SEV_RANK = {"sev1": 0, "sev2": 1, "sev3": 2}
 PAGE = "/admin/overview"
 _LOCK_KEY = 1_198_000_001   # technical-constant: advisory lock of one push run
@@ -96,7 +110,19 @@ def at_floor(severity: Optional[str], floor: str) -> bool:
     return SEV_RANK.get(severity or "", 9) <= SEV_RANK.get(floor, 0)
 
 
-def plan(items: list[dict], episodes: list[dict], now: datetime, rules: dict) -> dict:
+def blind(item_id: str, unseen: set[str], cache_missed: bool) -> bool:
+    """True when this tick could not see the source of ``item_id``: its section did not answer (``unseen``), or it is
+    CloudWatch-backed and the cache-only read missed. An unknown prefix is blind when any section was unseen. Pure."""
+    if cache_missed and item_id.startswith(CW_PREFIXES):
+        return True
+    for prefix, section in SECTION_OF:
+        if item_id.startswith(prefix):
+            return section in unseen
+    return bool(unseen)
+
+
+def plan(items: list[dict], episodes: list[dict], now: datetime, rules: dict,
+         is_blind: Optional[Callable[[str], bool]] = None) -> dict:
     """What this tick does. ``items``: the verdict's attention list; ``episodes``: the open ``status_push`` rows
     ({event_id, subject, severity, occurred_at, details}). Returns {create: [item], notify: [(item, episode or None)],
     touch: [(episode, item)], close: [episode]}. Pure.
@@ -126,18 +152,24 @@ def plan(items: list[dict], episodes: list[dict], now: datetime, rules: dict) ->
             out["notify"].append((item, ep))
     clear = timedelta(minutes=int(rules.get("clear_minutes") or 0))
     for ep in episodes:
-        if ep["subject"] in present:
-            continue
+        if ep["subject"] in present or (is_blind and is_blind(ep["subject"])):
+            continue   # present, or not visible this tick: keep it open, its clock unchanged
         seen = _aware(_details(ep.get("details")).get("last_seen")) or _aware(ep.get("occurred_at")) or now
         if now - seen >= clear:
             out["close"].append(ep)
     return out
 
 
-def email_due(d: dict) -> bool:
-    """An episode that notified but whose e-mail failed and has attempts left. Pure."""
-    return bool(d.get("notified_at")) and d.get("email") == "failed" and int(d.get("email_attempts") or 0) < \
-        EMAIL_ATTEMPTS
+def email_due(d: dict, now: Optional[datetime] = None) -> bool:
+    """An episode that notified but whose e-mail failed, or stayed "pending" longer than ``EMAIL_PENDING_S`` (the pass
+    was cut off between its commit and the publish), with attempts left. Pure."""
+    if not d.get("notified_at") or int(d.get("email_attempts") or 0) >= EMAIL_ATTEMPTS:
+        return False
+    if d.get("email") == "failed":
+        return True
+    at = _aware(d.get("notified_at"))
+    return d.get("email") == "pending" and now is not None and at is not None and \
+        (_aware(now) - at).total_seconds() > EMAIL_PENDING_S
 
 
 def admin_link(item: dict) -> str:
@@ -182,14 +214,24 @@ def _episode_details(item: dict, now: datetime, prev: Optional[dict] = None) -> 
     return d
 
 
-async def _items(pool: Any, redis: Any, now: datetime) -> tuple[list[dict], dict]:
+def view_of(status: dict, misses: list) -> dict:
+    """What the push needs from a cache-only build: the items, whether acks were read, which sections did not answer
+    and whether a cache-only read missed. Pure."""
+    v = status.get("verdict") or {}
+    secs = status.get("sections") or {}
+    unseen = {k for k, sec in secs.items() if not (isinstance(sec, dict) and sec.get("status") == "ok")}
+    return {"items": list(v.get("attention") or []), "status": v.get("status"),
+            "acks_ok": bool((status.get("acks") or {}).get("read_ok")), "unseen": unseen,
+            "cache_missed": bool(misses)}
+
+
+async def _items(pool: Any, redis: Any, now: datetime) -> dict:
     from api.services import ops_status
     from api.services.ops_overview import cache
 
-    with cache.cache_only():
+    with cache.cache_only() as misses:
         status = await ops_status.build_status(pool, redis, range_key=RANGE_KEY, now=now)
-    v = status.get("verdict") or {}
-    return list(v.get("attention") or []), {"status": v.get("status"), "unknown": v.get("unknown") or []}
+    return view_of(status, misses)
 
 
 async def _notify_in_tx(conn: Any, item: dict, now: datetime, details: dict, escalated_from: Optional[str]) -> dict:
@@ -245,7 +287,7 @@ async def _touch(conn: Any, ep: dict, item: dict, now: datetime, notify: bool) -
         was = d.get("notified_severity")
         d = await _notify_in_tx(conn, item, now, d, was)
         mail, title = (item, was, ep["event_id"]), _title(item)
-    elif email_due(d):
+    elif email_due(d, now):
         mail = (item, d.get("escalated_from"), ep["event_id"])
     sev = item.get("severity") if item.get("severity") in SEV_RANK else ep["severity"]
     await conn.execute(UPDATE_SQL, ep["event_id"], json.dumps(d, default=str), sev,
@@ -253,13 +295,18 @@ async def _touch(conn: Any, ep: dict, item: dict, now: datetime, notify: bool) -
     return mail
 
 
-async def _apply(pool: Any, p: dict, now: datetime, job_id: Optional[str], out: dict) -> list[tuple]:
-    """Write the plan in one advisory-locked transaction; the (item, escalated_from, event_id) to e-mail after it."""
+async def _apply(pool: Any, view: dict, rules: dict, now: datetime, job_id: Optional[str],
+                 out: dict) -> list[tuple]:
+    """Under the advisory lock: read the open episodes, plan, write, in one transaction; the (item, escalated_from,
+    event_id) to e-mail after it."""
     sent: list[tuple] = []
-    notify_ids = {ep["event_id"] for _, ep in p["notify"]}
+    unseen, missed = set(view.get("unseen") or ()), bool(view.get("cache_missed"))
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock($1)", _LOCK_KEY)
+            episodes = [dict(r) for r in await conn.fetch(OPEN_SQL)]
+            p = plan(view["items"], episodes, now, rules, lambda iid: blind(iid, unseen, missed))
+            notify_ids = {ep["event_id"] for _, ep in p["notify"]}
             for item in p["create"]:
                 eid = await _create(conn, item, now, job_id)
                 out["created"] += 1
@@ -295,25 +342,27 @@ async def _mail(pool: Any, sent: list[tuple], sns_client: Any, factory: Callable
 
 
 async def run(pool: Any, redis: Any = None, *, now: Optional[datetime] = None, job_id: Optional[str] = None,
-              items: Optional[list[dict]] = None, sns_client: Any = None,
+              view: Optional[dict] = None, sns_client: Any = None,
               client_factory: Optional[Callable[[], Any]] = None) -> dict:
-    """One push pass after a sampler tick. Never raises past a database error (the job logs it). ``items`` and
-    ``sns_client`` are for tests (the verdict items and the SNS client)."""
+    """One push pass after a sampler tick. Never raises past a database error (the job logs it). ``view`` (the
+    :func:`view_of` shape) and ``sns_client`` are for tests."""
     import asyncpg
 
     from shared.ops_checks import sns_client as default_factory
 
     now = _aware(now) or datetime.now(timezone.utc)
     rules = th.push()
-    verdict: dict = {}
-    if items is None:
-        items, verdict = await _items(pool, redis, now)
-    episodes = [dict(r) for r in await pool.fetch(OPEN_SQL)]
-    p = plan(items, episodes, now, rules)
+    if view is None:
+        view = await _items(pool, redis, now)
     out = {"status": "on" if rules["enabled"] else "off", "floor": rules["floor"], "created": 0, "notified": 0,
-           "closed": 0, "verdict": verdict.get("status")}
+           "closed": 0, "verdict": view.get("status"), "blind": sorted(view.get("unseen") or ())[:12],
+           "cache_missed": bool(view.get("cache_missed"))}
+    if not view.get("acks_ok"):
+        # fail closed: with the ack / snooze / mute state unknown every item looks open; send nothing this tick
+        logger.warning("ops_status_push_acks_unavailable")
+        return {**out, "status": "acks_unavailable"}
     try:
-        sent = await _apply(pool, p, now, job_id, out)
+        sent = await _apply(pool, view, rules, now, job_id, out)
     except asyncpg.exceptions.CheckViolationError:
         # before CIS 509 the ops_event kind CHECK refuses 'status_push': nothing was written (one transaction)
         return {**out, "status": "not_migrated", "created": 0, "notified": 0, "closed": 0}
