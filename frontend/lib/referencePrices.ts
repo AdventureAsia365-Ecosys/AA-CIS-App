@@ -159,6 +159,19 @@ export function draftChanged(item: RefItem, d: Draft): boolean {
     || (d.note.trim() || null) !== (s.note || null);
 }
 
+/** The row's inputs differ from what it opened with (the saved price, else the suggestion). An unsaved suggestion
+ * counts as `draftChanged` (Save stores it) but not as edited, so its Accept stays offered until someone types. */
+export function draftEdited(item: RefItem, d: Draft): boolean {
+  const o = draftOf(item);
+  return amountOf(d.amount) !== amountOf(o.amount) || d.currency.trim().toUpperCase() !== o.currency.toUpperCase()
+    || d.basis !== o.basis || d.note.trim() !== o.note.trim();
+}
+
+/** The row offers Accept (its primary action) while it can be accepted and nobody has edited it. */
+export function offersAccept(item: RefItem, d: Draft): boolean {
+  return canAccept(item) && !draftEdited(item, d);
+}
+
 export function saveBody(item: RefItem, d: Draft) {
   return {
     amount: String(amountOf(d.amount)), currency: d.currency.trim().toUpperCase(), basis: d.basis,
