@@ -167,6 +167,11 @@ export function draftEdited(item: RefItem, d: Draft): boolean {
     || d.basis !== o.basis || d.note.trim() !== o.note.trim();
 }
 
+/** The row offers Accept (its primary action) while it can be accepted and nobody has edited it. */
+export function offersAccept(item: RefItem, d: Draft): boolean {
+  return canAccept(item) && !draftEdited(item, d);
+}
+
 export function saveBody(item: RefItem, d: Draft) {
   return {
     amount: String(amountOf(d.amount)), currency: d.currency.trim().toUpperCase(), basis: d.basis,

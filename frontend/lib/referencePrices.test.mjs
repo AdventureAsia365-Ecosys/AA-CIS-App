@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  EMPTY_FILTERS, amountOf, canAccept, draftChanged, draftEdited, draftOf, draftProblem, errorMessage, exportUrl, fromBase64,
+  EMPTY_FILTERS, amountOf, canAccept, draftChanged, draftEdited, draftOf, offersAccept, draftProblem, errorMessage, exportUrl, fromBase64,
   linesToShow, listUrl, saveBody, toBase64, trimZeros,
 } from "./referencePrices.ts";
 
@@ -77,6 +77,9 @@ test("draftEdited: an untouched suggestion or saved price keeps Accept, any edit
   assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), amount: "995" }), true);
   assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), basis: "per_person" }), true);
   assert.equal(draftEdited(ITEM, { ...draftOf(ITEM), note: "Low season" }), true);
+  assert.equal(offersAccept(SUGGESTED, draftOf(SUGGESTED)), true);
+  assert.equal(offersAccept(SUGGESTED, { ...draftOf(SUGGESTED), amount: "995" }), false);
+  assert.equal(offersAccept(ITEM, draftOf(ITEM)), false);
 });
 
 test("canAccept on suggestions, unconfirmed parses and prices to review only", () => {

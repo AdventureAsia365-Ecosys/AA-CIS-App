@@ -46,8 +46,8 @@ import {
   SHOWN_ACTIONS,
   canAccept,
   draftChanged,
-  draftEdited,
   draftOf,
+  offersAccept,
   draftProblem,
   exportUrl,
   fromBase64,
@@ -327,7 +327,7 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
   const set = <F extends keyof Draft>(k: F, v: Draft[F]) => { setDraft((d) => ({ ...d, [k]: v })); setError(null); };
   const changed = draftChanged(item, draft);
   // Accept confirms the row as it opened; offered (and primary) until someone edits it.
-  const acceptable = canAccept(item) && !draftEdited(item, draft);
+  const acceptable = offersAccept(item, draft);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   if (!canWrite) {
