@@ -209,7 +209,6 @@ async def test_the_library_lists_the_photos_nearest_to_the_tour_places_next(conn
             "RETURNING id", name, country, lat, lng, name_norm(name)))
 
     await dest("Zzdoi Cove", "Thailand", 18.8, 98.9)                    # the tour's place, no photo of it
-    await dest("Zzdoi Cove", "Bhutan", 27.4, 89.6)                      # same name elsewhere: not the tour's place
     near = await _photo(c, sha="c1" * 32, country="Laos", label="zzo8 near",
                         destination_id=await dest("Zzo8 Near", "Laos", 19.9, 102.1))
     far = await _photo(c, sha="c2" * 32, country="Taiwan", label="zzo8 far",
@@ -222,6 +221,8 @@ async def test_the_library_lists_the_photos_nearest_to_the_tour_places_next(conn
     assert 300 < out[0]["distance_km"] < 400 and out[1]["distance_km"] > 2000 and out[2]["distance_km"] is None
     only_th = await IMG.search(pool, "zzo8", country="TH", places=["Zzdoi Cove"], limit=10, near_country="TH")
     assert only_th == []                                                 # the country filter still applies
+    elsewhere = await IMG.search(pool, "zzo8", country=None, places=["Zzdoi Cove"], limit=10, near_country="BT")
+    assert all(r["distance_km"] is None for r in elsewhere)              # the place is looked up in the tour country
     plain = await IMG.search(pool, "zzo8", country=None, limit=10)
     assert {r["id"] for r in plain} == {near, far, none} and all(r["distance_km"] is None for r in plain)
 

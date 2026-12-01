@@ -162,6 +162,7 @@ def test_the_nearest_photos_follow_the_day_places_in_the_tour_country():
     flat = " ".join(sql.split())
     assert "WITH near AS MATERIALIZED" in flat and "d.duplicate_of IS NULL" in flat
     assert "lower(d.country) = lower($7)" in flat and "asin(least(1," in flat
+    assert "FROM near n WHERE lib.lat IS NOT NULL" in flat               # least() would turn a NULL into 1
     order = flat.split("ORDER BY", 2)[-1]
     assert order.index("= ANY($5::text[])") < order.index("distance_km NULLS LAST") < order.index("lib.place NULLS")
     assert out[0]["distance_km"] == 42

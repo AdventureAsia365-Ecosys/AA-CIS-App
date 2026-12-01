@@ -32,7 +32,8 @@ logger = structlog.get_logger()
 # A served library photo: matched, with its 1600 w rendition (the rule of shared.v_tour_photos).
 _SERVED = "p.status = 'matched' AND p.s3_key_large IS NOT NULL"
 # Great-circle distance in km from a place of the tour (``n``) to the photo's place (``lib``), haversine; the sine
-# term is capped at 1 so rounding never leaves asin's domain. NULL when the photo has no place.
+# term is capped at 1 so rounding never leaves asin's domain. A photo without a place is filtered out before it
+# (``least`` ignores a NULL: it would answer half the globe), so its distance is NULL.
 _KM = ("2 * 6371 * asin(least(1, sqrt(power(sin(radians(n.lat - lib.lat) / 2), 2) "
        "+ cos(radians(lib.lat)) * cos(radians(n.lat)) * power(sin(radians(n.lng - lib.lng) / 2), 2))))")
 # S300 (O8 of the S299 UI audit): after the photos of the day's places and an exact place match, the library lists
@@ -62,7 +63,7 @@ _LIBRARY_SQL = f"""
          ORDER BY COALESCE(p.sha256, p.id::text), p.created_at, p.id
     )
     SELECT lib.id::text AS id, lib.place_label, lib.country, lib.credit, lib.width, lib.height, lib.place,
-           (SELECT round(min({_KM}))::int FROM near n) AS distance_km
+           (SELECT round(min({_KM}))::int FROM near n WHERE lib.lat IS NOT NULL) AS distance_km
       FROM lib
      WHERE lib.in_country
        AND ($2::text = '' OR lib.place_key LIKE $3 OR lower(COALESCE(lib.place_label, '')) LIKE $4
