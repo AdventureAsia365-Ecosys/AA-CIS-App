@@ -46,6 +46,7 @@ import {
   SHOWN_ACTIONS,
   canAccept,
   draftChanged,
+  draftEdited,
   draftOf,
   draftProblem,
   exportUrl,
@@ -325,6 +326,8 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
   const [confirmClear, setConfirmClear] = useState(false);
   const set = <F extends keyof Draft>(k: F, v: Draft[F]) => { setDraft((d) => ({ ...d, [k]: v })); setError(null); };
   const changed = draftChanged(item, draft);
+  // Accept confirms the row as it opened; offered (and primary) until someone edits it.
+  const acceptable = canAccept(item) && !draftEdited(item, draft);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   if (!canWrite) {
@@ -379,12 +382,12 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
           onChange={(e) => set("basis", e.target.value as Basis)} style={{ ...ctl, width: 130 }}>
           {BASES.map((b) => <option key={b} value={b}>{basisLabel(t, b)}</option>)}
         </Select>
-        <Button size="sm" variant="primary" onClick={() => void save()} disabled={busy || !changed}
+        <Button size="sm" variant={acceptable ? "secondary" : "primary"} onClick={() => void save()} disabled={busy || !changed}
           testId={`refprice-save-${item.source_key}`}>
           {busy ? t("saving") : t("save")}
         </Button>
-        {canAccept(item) && !changed && (
-          <Button size="sm" variant="secondary" onClick={() => onAccept(item.source_key)} disabled={busy}
+        {acceptable && (
+          <Button size="sm" variant="primary" onClick={() => onAccept(item.source_key)} disabled={busy}
             testId={`refprice-accept-${item.source_key}`}>
             <Check size={12} /> {t("accept")}
           </Button>

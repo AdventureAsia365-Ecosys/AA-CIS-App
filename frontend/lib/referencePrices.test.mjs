@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  EMPTY_FILTERS, amountOf, canAccept, draftChanged, draftOf, draftProblem, errorMessage, exportUrl, fromBase64,
+  EMPTY_FILTERS, amountOf, canAccept, draftChanged, draftEdited, draftOf, draftProblem, errorMessage, exportUrl, fromBase64,
   linesToShow, listUrl, saveBody, toBase64, trimZeros,
 } from "./referencePrices.ts";
 
@@ -68,6 +68,15 @@ test("draftChanged and saveBody", () => {
   assert.deepEqual(saveBody(ITEM, { amount: "1,500", currency: "usd", basis: "from", note: " " }), {
     amount: "1500", currency: "USD", basis: "from", note: null, expected_updated_at: SAVED.updated_at });
   assert.equal("expected_updated_at" in saveBody(SUGGESTED, draftOf(SUGGESTED)), false);
+});
+
+test("draftEdited: an untouched suggestion or saved price keeps Accept, any edit removes it", () => {
+  assert.equal(draftEdited(SUGGESTED, draftOf(SUGGESTED)), false);
+  assert.equal(draftEdited(ITEM, draftOf(ITEM)), false);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), amount: "990.00", currency: "eur" }), false);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), amount: "995" }), true);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), basis: "per_person" }), true);
+  assert.equal(draftEdited(ITEM, { ...draftOf(ITEM), note: "Low season" }), true);
 });
 
 test("canAccept on suggestions, unconfirmed parses and prices to review only", () => {
