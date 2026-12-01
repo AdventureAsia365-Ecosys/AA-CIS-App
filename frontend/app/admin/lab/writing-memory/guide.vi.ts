@@ -199,6 +199,10 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "agent duyệt khi nó mang tham chiếu tới quyết định của chủ chương trình. Hai công cụ dòng lệnh làm việc "
             + "này: công cụ release 0 (đã duyệt bản phát hành nền tảng 0) và bài diễn tập quay lui (đã duyệt bản 0 và 1 "
             + "của tenant thử nghiệm).",
+          "Duyệt một bản phát hành cũng duyệt các quy tắc ứng viên nó chứa (ứng viên → đã duyệt), nên quy tắc đã được "
+            + "đánh giá chính là quy tắc được duyệt. Quy tắc bị từ chối hoặc bị sửa sau khi soạn bản nháp sẽ chặn việc "
+            + "duyệt: hãy soạn bản phát hành mới. Từ chối hoặc quay lui bản phát hành đó đưa các quy tắc của nó về "
+            + "ứng viên (trừ khi một bản phát hành khác đã duyệt hoặc đang chạy còn giữ chúng).",
           "Mỗi tháng một bản phát hành thường kỳ cho mỗi trình viết và chủ sở hữu (lịch phát hành tháng). Quy tắc từ "
             + "vựng, khẩn cấp và quay lui không phải chờ lịch này.",
           "Bản đang chạy bị gắn cờ 'cần kiểm lại' khi golden set, một tuyến model hoặc các gate đã đổi kể từ bằng chứng "
@@ -394,8 +398,8 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "thật hôm nay (T9, qua L0)." },
           { term: "writer_instruction", text: "Một chỉ dẫn ngắn cho trình viết. Cần một bản phát hành." },
           { term: "repair_hint", text: "Một gợi ý cho bước sửa. Cần một bản phát hành." },
-          { term: "preference_summary", text: "Khẩu vị của một tenant trong tối đa 5 câu. Đã lên kế hoạch; bộ khai thác "
-            + "chưa soạn loại này." },
+          { term: "preference_summary", text: "Giọng văn của một tenant trong tối đa 5 câu, soạn từ chính các lần sửa "
+            + "của tenant (Tenant 360 › Thương hiệu & giọng văn). Cần một bản phát hành." },
         ] },
         { kind: "subheading", text: "Nhãn lint (xanh = đạt, đỏ = trượt; rê chuột để xem chi tiết)" },
         { kind: "terms", uiLabels: true, items: [
@@ -518,7 +522,6 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
         ] },
         { kind: "subheading", text: "Chưa được xây ở đâu cả" },
         { kind: "list", items: [
-          "Duyệt một ứng viên (ứng viên → đã duyệt). Vì vậy các quy tắc ngoài quy tắc từ vựng T9 chưa đi tiếp được.",
           "Trình viết đọc quy tắc từ một bản phát hành. Hôm nay chỉ bản phát hành rỗng mới hoạt động được.",
           "Tên tenant, số liệu của lần chạy thử hoặc baseline (chỉ ở Nền tảng › Jobs), và hơn 200 tín hiệu trong danh "
             + "sách.",

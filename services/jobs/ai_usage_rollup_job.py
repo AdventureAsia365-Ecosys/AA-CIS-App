@@ -30,7 +30,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = ur.KIND
-SCHEDULER = "scheduler:aa-1045"
+SCHEDULER = "scheduler:ai-usage-rollup"
 SWITCH_ENV = "AI_USAGE_ROLLUP"
 LATE_HOURS = 6
 SCHEDULE_EVERY_MIN = 15

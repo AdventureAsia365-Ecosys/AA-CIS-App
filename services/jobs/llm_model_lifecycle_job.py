@@ -35,7 +35,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "llm_model_lifecycle_sync"
-SCHEDULER = "scheduler:aa-1024-d2"
+SCHEDULER = "scheduler:llm-model-lifecycle"
 SWITCH_ENV = "LLM_MODEL_LIFECYCLE_SYNC"
 SCHEDULE_HOUR_UTC = 4
 ACTOR = f"job:{KIND}"

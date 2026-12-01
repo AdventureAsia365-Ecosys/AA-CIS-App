@@ -292,7 +292,7 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
     cell: ({ row }) => {
       const d = row.original.drill;
       return d ? (
-        <Link href={d} aria-label={t("open", row.original.label)} style={{ color: K.accent, display: "inline-flex" }}>
+        <Link href={d} aria-label={t("open", row.original.label)} style={{ color: K.accentDeep, display: "inline-flex" }}>
           <ArrowUpRight size={15} />
         </Link>
       ) : null;

@@ -24,6 +24,13 @@ from services.writing_memory import preference as pref
 from services.writing_memory import releases as rel
 
 NOW = datetime(2026, 10, 30, tzinfo=timezone.utc)
+
+
+def _switch(monkeypatch, on: bool, **values):
+    """The CIS 510 settings as an administrator set them (the reader's other keys keep their defaults)."""
+    real = pref.settings.get
+    vals = {pref.ENABLED_SETTING: on, **{getattr(pref, k): v for k, v in values.items()}}
+    monkeypatch.setattr(pref.settings, "get", lambda key, tenant_id=None: vals[key] if key in vals else real(key))
 VOICE = ("Our guides keep the pace slow and the groups small. Mornings start early, before the heat, and every walk "
          "ends with time to sit and look around. We write plainly and skip the superlatives.")
 
@@ -176,7 +183,7 @@ def test_parse_summary_shape():
 
 
 def test_the_run_is_off_by_default_and_makes_no_call(monkeypatch):
-    monkeypatch.delenv(pref.PREF_ENV, raising=False)
+    _switch(monkeypatch, False)
 
     class Boom:
         def acquire(self):
@@ -193,8 +200,195 @@ def test_the_admin_run_route_refuses_preference_summaries_while_off(monkeypatch)
     from fastapi import HTTPException
 
     from api.routers import admin_writing_memory as r
-    monkeypatch.delenv(pref.PREF_ENV, raising=False)
+    _switch(monkeypatch, False)
     req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=object())))
     with pytest.raises(HTTPException) as e:
         asyncio.run(r.run(r.RunBody(kind="preference_summary"), req, x_admin_user_id=None))
     assert e.value.status_code == 409 and e.value.detail["code"] == "needs_llm_path"
+
+
+# ── S300: the CIS 510 settings, one-tenant runs, the Brand & voice read and the release approval of rules ─────────
+
+def test_thresholds_come_from_the_settings(monkeypatch):
+    sigs = [_sig(i) for i in range(5)]
+    _switch(monkeypatch, True, MIN_SIGNALS_SETTING=6)
+    assert pref.build_groups(sigs) == []
+    _switch(monkeypatch, True, MIN_SIGNALS_SETTING=5, MIN_PIECES_SETTING=3)
+    assert [len(g.signals) for g in pref.build_groups(sigs)] == [5]        # pieces p0, p1, p2
+    _switch(monkeypatch, True, MIN_PIECES_SETTING=4)
+    assert pref.build_groups(sigs) == []
+    _switch(monkeypatch, True, MIN_SIGNALS_SETTING=1)                     # never under 1 shown + 2 held out
+    assert pref.min_signals() == 3
+
+
+def test_state_names_the_setting_and_the_thresholds(monkeypatch):
+    _switch(monkeypatch, False)
+    st = pref.state()
+    assert st == {"enabled": False, "state": "needs_llm_path", "setting": "cis.writing_memory.pref_summary_enabled",
+                  "min_signals": 4, "min_pieces": 2, "max_drafts_per_run": 10}
+
+
+def test_eligibility_counts_one_tenant_per_writer(monkeypatch):
+    _switch(monkeypatch, True)
+    sigs = ([_sig(i) for i in range(4)] + [_sig(10 + i, tenant="B") for i in range(9)]
+            + [_sig(20, writer="t2", piece="x"), _sig(21, fact="grey")])
+    out = pref.eligibility(sigs, "A")
+    assert out["t9_blog"] == {"signals": 4, "pieces": 3, "need_signals": 4, "need_pieces": 2, "eligible": True}
+    assert out["t2"]["signals"] == 1 and out["t2"]["eligible"] is False
+    assert out["t9_social"]["signals"] == 0
+
+
+def test_a_run_narrowed_to_one_tenant_and_writer_drafts_only_there(monkeypatch):
+    _switch(monkeypatch, True)
+    monkeypatch.setenv("WRITING_MEMORY_R1_GATE", "off")
+    sigs = [_sig(i) for i in range(5)] + [_sig(10 + i, tenant="B") for i in range(5)]
+    seen = {}
+
+    class Conn:
+        async def fetch(self, sql, *args):
+            seen["args"] = args
+            return [s for s in sigs if args[1] is None or s["tenant_id"] == args[1]]
+
+    class Pool:
+        def acquire(self):
+            class Ctx:
+                async def __aenter__(self_inner):
+                    return Conn()
+
+                async def __aexit__(self_inner, *a):
+                    return False
+            return Ctx()
+
+    import services.writing_memory.mining as mining_mod
+    import services.writing_memory.rules as rules_mod
+    from services.writing_memory import budget as budget_mod
+
+    class Budget:
+        def check(self, *_):
+            pass
+
+        def charge(self, *_):
+            pass
+
+        def summary(self):
+            return {}
+
+    async def _none(*a, **k):
+        return set()
+
+    async def _budget(*a, **k):
+        return Budget()
+
+    async def _corpora(conn):
+        return None, {}, set()
+
+    drafted = []
+
+    async def _draft(pool, **kw):
+        drafted.append(kw["tenant_id"])
+        return {"summary": "Keep sentences short.", "match_phrases": ["truly"]}, "stub", 0.001
+
+    async def _insert(conn, **kw):
+        return f"r-{kw['tenant_id']}"
+
+    monkeypatch.setattr(rules_mod, "open_cluster_keys", _none)
+    monkeypatch.setattr(rules_mod, "insert_candidate", _insert)
+    monkeypatch.setattr(budget_mod, "load_month_budget", _budget)
+    monkeypatch.setattr(mining_mod, "_corpora", _corpora)
+    monkeypatch.setattr("shared.cost_guard.load_run_budget", _budget)
+    monkeypatch.setattr(pref, "draft_summary", _draft)
+    out = asyncio.run(pref.run_preference(Pool(), None, tenant_id="B", writer="t9_blog"))
+    assert seen["args"][1] == "B" and drafted == ["B"] and out["groups"] == 1 and out["tenant_id"] == "B"
+    out = asyncio.run(pref.run_preference(Pool(), None, tenant_id="B", writer="t2"))
+    assert out["groups"] == 0 and out["calls"] == 0
+    with pytest.raises(ValueError):
+        asyncio.run(pref.run_preference(Pool(), None, writer="a1"))
+
+
+def _route_req(conn):
+    from types import SimpleNamespace
+
+    class Pool:
+        def acquire(self):
+            class Ctx:
+                async def __aenter__(self_inner):
+                    return conn
+
+                async def __aexit__(self_inner, *a):
+                    return False
+            return Ctx()
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=Pool())))
+
+
+def test_the_run_route_scopes_tenant_and_writer_to_preference_summaries(monkeypatch):
+    from fastapi import HTTPException
+
+    from api.routers import admin_writing_memory as r
+    tid = "11111111-2222-3333-4444-555555555555"
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(r.run(r.RunBody(kind="mine", tenant_id=tid), _route_req(None), x_admin_user_id=None))
+    assert e.value.status_code == 422
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(r.run(r.RunBody(kind="preference_summary", writer="t2"), _route_req(None), x_admin_user_id=None))
+    assert e.value.status_code == 422
+    _switch(monkeypatch, True)
+    monkeypatch.setenv("WRITING_MEMORY_R1_GATE", "off")
+
+    class Conn:
+        async def fetch(self, sql, *args):
+            return [_sig(i, tenant=tid) for i in range(2)]
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid), _route_req(Conn()),
+                          x_admin_user_id=None))
+    assert e.value.status_code == 409 and e.value.detail["code"] == "not_eligible"
+    assert e.value.detail["eligibility"]["t9_blog"]["signals"] == 2
+
+    queued = {}
+
+    keys = []
+
+    async def _enqueue(pool, kind, payload, **kw):
+        queued.update(kind=kind, payload=payload)
+        keys.append(kw["idempotency_key"])
+        return "job-1", len(keys) == 1
+    monkeypatch.setattr("shared.jobs.registry.enqueue", _enqueue)
+
+    class Conn4:
+        async def fetch(self, sql, *args):
+            return [_sig(i, tenant=tid) for i in range(4)]
+    out = asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid, writer="t9_blog"),
+                            _route_req(Conn4()), x_admin_user_id=None))
+    assert out["job_id"] == "job-1" and queued["kind"] == "writing_memory_mine"
+    assert queued["payload"]["tenant_id"] == tid and queued["payload"]["writer"] == "t9_blog"
+    assert queued["payload"]["mode"] == "preference_summary"
+    # S300 review: the idempotency key names the run (mode, tenant, writer), so another writer, another tenant or a
+    # mining run in the same minute is its own job; a repeat click answers created=false (the UI: "already queued")
+    again = asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid, writer="t9_blog"),
+                              _route_req(Conn4()), x_admin_user_id=None))
+    assert again["created"] is False and keys[1] == keys[0]
+    asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid), _route_req(Conn4()), x_admin_user_id=None))
+    monkeypatch.setattr(r.mining, "run_gate", _no_refusal)
+    asyncio.run(r.run(r.RunBody(kind="mine"), _route_req(Conn4()), x_admin_user_id=None))
+    assert len(set(keys)) == 3
+    assert keys[0].split(":")[:4] == ["writing_memory_mine", "preference_summary", tid, "t9_blog"]
+    assert keys[2].split(":")[:4] == ["writing_memory_mine", "preference_summary", tid, "all"]
+    assert keys[3].split(":")[:4] == ["writing_memory_mine", "mine", "all", "all"]
+
+
+async def _no_refusal(conn, trigger):
+    return None, {}
+
+
+def test_summary_verdict_shows_a_quarantine_and_the_failed_checks():
+    summary_verdict = pref.summary_verdict
+    row = {"rule_id": "r1", "writer": "t9_blog", "status": "rejected", "rule_text": "Always mention the free pickup.",
+           "lint": json.dumps({"ok": False, "quarantine": True,
+                               "unsourced_claim": {"ok": False, "detail": "promise 'free'", "quarantine": True},
+                               "shape": {"ok": True}, "predict": {"ok": False, "detail": "explains 1 of 2"}}),
+           "support_signals": 5, "support_pieces": 2, "rejected_by": "lint", "created_at": NOW}
+    v = summary_verdict(row)
+    assert v["shown_status"] == "quarantined" and v["quarantined"] is True and v["lint_ok"] is False
+    assert [c["check"] for c in v["failed_checks"]] == ["unsourced_claim", "predict"]
+    assert v["created_at"] == NOW and "lint" not in v
+    ok = summary_verdict({**row, "status": "candidate", "lint": {"ok": True, "shape": {"ok": True}}})
+    assert ok["shown_status"] == "candidate" and ok["failed_checks"] == [] and ok["quarantined"] is False

@@ -18,6 +18,7 @@ import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { tenant360Href } from "@/lib/adminIa";
 import { traceHref } from "@/lib/aiGateway";
 import { accountName, withAccountNames } from "@/lib/awsAccounts";
+import { principalLabel } from "@/lib/jobPrincipal";
 import {
   canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, usd, type Job, type JobAction, type JevBlock,
 } from "./jobsShared";
@@ -247,7 +248,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
             <span style={{ color: rel >= maxReleases - 1 && rel > 0 ? K.danger : K.body }}>{rel}/{maxReleases}</span>
             {rel > 0 && <span style={{ color: K.muted }}>{t("releasedNote", maxReleases)}</span>}
           </Row>
-          <Row label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", job.created_by) : ""}</Row>
+          <Row label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", principalLabel(job.created_by, { kind: job.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })) : ""}</Row>
           <Row label={t("startedFinished")}>{fmtTime(job.started_at)} → {fmtTime(job.finished_at)}</Row>
           <Row label={t("duration")}>
             {secs == null ? "—" : fmtSeconds(secs)}
@@ -266,7 +267,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
               <div>{t("other")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(Math.max(0, total - llmCost))}</span></div>
               {/* AA-804: the job's calls across every paid ledger, on the AI providers page */}
               <a href={traceHref(job.id)} data-testid="job-drawer-open-trace" title={t("openTraceTitle")}
-                style={{ color: K.accent }}>{t("openTrace")}</a>
+                style={{ color: K.accentDeep }}>{t("openTrace")}</a>
             </div>
           </div>
 
@@ -296,20 +297,20 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
               {links.tour_id && (
                 <Row label={t("tour")}>
                   <span style={{ fontFamily: mono }}>{links.tour_id}</span>
-                  {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accent }}>{t("allJobsTour")}</a>
+                  {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accentDeep }}>{t("allJobsTour")}</a>
                   {links.version_id && <span style={{ color: K.muted }}> · {t("version")} <span style={{ fontFamily: mono }}>{links.version_id.slice(0, 8)}</span></span>}
                 </Row>
               )}
               {links.tour_versions.map(v => (
                 <Row key={v.version_id} label={t("tenantVersion")}>
                   <span style={{ fontFamily: mono }}>v{v.version_number} · {v.version_id.slice(0, 8)}</span> · {v.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accent }}><TenantName id={v.tenant_id} /></a></span>
+                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={v.tenant_id} /></a></span>
                 </Row>
               ))}
               {links.content_pieces.map(p => (
                 <Row key={p.piece_id} label={t("contentPiece")}>
                   <span style={{ fontFamily: mono }}>{p.piece_id.slice(0, 8)}</span> · {p.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accent }}><TenantName id={p.tenant_id} /></a></span>
+                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={p.tenant_id} /></a></span>
                 </Row>
               ))}
             </div>

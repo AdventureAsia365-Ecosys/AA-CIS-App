@@ -277,6 +277,63 @@ _HELD_BY_RELEASE = (" AND NOT EXISTS (SELECT 1 FROM shared.writing_memory_releas
                     "WHERE writing_rule.rule_id = ANY (r.rule_ids) AND r.status IN ('draft', 'evaluated', 'approved'))")
 
 
+async def approve_for_release(conn, rel: dict, *, approved_by: str) -> tuple[Optional[tuple[str, str]], list[str]]:
+    """AA-921 (S300): the release approval click approves the release's `candidate` rules (a non-lexicon rule has no
+    approval of its own: ADR 0010, it reaches a writer only through a release), with the release's approver, in the
+    caller's transaction. First the rules are locked and the release re-checked as the writers render it
+    (insertion.release_items_problem: the rules and pinned examples it was evaluated with), so the text approved is
+    the text evaluated. Returns ((code, detail) of a refusal, or None; the ids moved): rules_not_ready (a rule
+    rejected, expired or gone since the draft), items_changed / rule_missing / rule_isolation / exemplar_isolation,
+    token_cap (the writer's cap trigger)."""
+    ids = sorted({str(r) for r in (rel.get("rule_ids") or [])})
+    if not ids:
+        return None, []
+    rows = await conn.fetch("SELECT rule_id::text AS rule_id, status FROM shared.writing_rule "
+                            "WHERE rule_id = ANY($1::uuid[]) FOR UPDATE", ids)
+    gone = len(ids) - sum(1 for r in rows if r["status"] in ("candidate", "approved", "active"))
+    if gone:
+        return ("rules_not_ready", f"{gone} of the release's rules were rejected, expired or removed since the "
+                                   "draft"), []
+    from services.writing_memory.insertion import release_items_problem
+    code = await release_items_problem(conn, rel)
+    if code:
+        return (code, f"the release's rules or examples no longer match what was evaluated ({code}): draft a new "
+                      "release"), []
+    todo = sorted(r["rule_id"] for r in rows if r["status"] == "candidate")
+    if not todo:
+        return None, []
+    try:
+        await conn.execute("UPDATE shared.writing_rule SET status = 'approved', approved_by = $2, approved_at = now(), "
+                           "updated_at = now() WHERE rule_id = ANY($1::uuid[]) AND status = 'candidate'",
+                           todo, approved_by[:128])
+    except Exception as e:  # noqa: BLE001
+        if type(e).__name__ not in ("CheckViolationError", "RaiseError"):
+            raise
+        return ("token_cap", f"approving the release's rules would pass the writer's token cap: {str(e)[:200]}"), []
+    return None, todo
+
+
+_UNAPPROVE_SQL = """
+    UPDATE shared.writing_rule r SET status = 'candidate', approved_by = NULL, approved_at = NULL, updated_at = now()
+     WHERE r.rule_id = ANY($1::uuid[]) AND r.status = 'approved'
+       AND NOT EXISTS (SELECT 1 FROM shared.writing_memory_release o
+                        WHERE o.release_id <> $2::uuid AND o.status IN ('approved', 'active')
+                          AND r.rule_id = ANY (o.rule_ids))
+ RETURNING r.rule_id::text
+"""
+
+
+async def unapprove_for_release(conn, rel: dict) -> list[str]:
+    """AA-921 (S300): undo approve_for_release when its release is rejected or rolled back: the release's `approved`
+    rules go back to `candidate` (approver cleared), except a rule another approved or active release still holds.
+    Without it they stayed `approved` up to 60 days, blocking a redraft (open cluster) and counting toward the
+    token cap. A lexicon rule that went `active` through L0 is untouched. Returns the ids moved."""
+    ids = sorted({str(r) for r in (rel.get("rule_ids") or [])})
+    if not ids:
+        return []
+    return sorted(r["rule_id"] for r in await conn.fetch(_UNAPPROVE_SQL, ids, str(rel["release_id"])))
+
+
 async def expire_stale(conn) -> int:
     """Candidates and approved rules past expires_at -> expired. Never an active rule (a release change), never a
     rule a release in draft / evaluated / approved holds (AA-919; before CIS 287 there is no release table)."""
@@ -302,4 +359,5 @@ def serialise(rule: dict) -> dict[str, Any]:
 
 __all__ = ["KINDS", "MAX_SIGNAL_IDS", "OPEN_STATUSES", "REDACTED_TEXT", "STATUSES", "activate_l0", "edit_candidate",
            "expire_stale", "fit_to_store", "get_rule", "insert_candidate", "lint_rejected_signal_sets", "list_rules",
-           "open_cluster_keys", "owner_filter", "reject", "rollback", "rules_for", "serialise", "store_r0"]
+           "open_cluster_keys", "owner_filter", "reject", "rollback", "rules_for", "serialise", "store_r0",
+           "approve_for_release", "unapprove_for_release"]

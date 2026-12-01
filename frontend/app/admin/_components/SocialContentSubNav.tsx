@@ -54,7 +54,7 @@ export default function SocialContentSubNav({ active, onSelectSection }: {
   const itemStyle = (on: boolean): React.CSSProperties => ({
     display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 7,
     background: on ? K.accentTint : "transparent",
-    color: on ? K.accent : K.body, cursor: "pointer", fontFamily: sans,
+    color: on ? K.accentDeep : K.body, cursor: "pointer", fontFamily: sans,
     fontSize: 12.5, fontWeight: on ? 700 : 500, textAlign: "left",
     textDecoration: "none", whiteSpace: narrow ? "nowrap" : undefined, flexShrink: 0, width: narrow ? "auto" : undefined,
   });

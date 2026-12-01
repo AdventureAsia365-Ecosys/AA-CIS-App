@@ -457,3 +457,16 @@ def _no_open_waves(monkeypatch):
     async def _none(pool=None):
         return []
     monkeypatch.setattr(edit_gate, "read_open_waves", _none)
+
+
+@pytest.fixture(autouse=True)
+def _settings_reader_pool_restored():
+    """S300: a test that runs the API or worker start-up (``api.main.lifespan``) installs its fake pool into the
+    process-wide settings reader (``shared.settings.start_refresher``) and nothing uninstalls it. A later test then
+    runs with ``settings.installed()`` True: under ``ENVIRONMENT=dev`` the pilot fence reads "no snapshot" as unknown
+    (fail closed) and refuses every E2E identity. Every unit test starts and ends with the reader's pool as before."""
+    from shared import settings
+
+    before = settings.READER._pool
+    yield
+    settings.READER._pool = before

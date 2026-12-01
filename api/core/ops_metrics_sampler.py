@@ -301,7 +301,7 @@ async def _writing_memory_part(pool, kinds: dict, ts: datetime, out: dict) -> No
         return
     job_id, created = await enqueue(pool, FACT_FILTER, {"trigger": "daily"},
                                     idempotency_key=f"{FACT_FILTER}:day:{ts.date().isoformat()}",
-                                    created_by="scheduler:aa-917")
+                                    created_by="scheduler:writing-signal-fact-filter")
     if created:
         out["writing_memory_fact_filter"] = job_id
 
@@ -323,9 +323,9 @@ async def _writing_memory_post_activation_part(pool, kinds: dict, ts: datetime, 
         return
     if not await pool.fetchval(_CONTENT_RELEASE_SQL):
         return
-    bucket = int(ts.timestamp()) // int(POST_ACTIVATION_EVERY_S)
-    job_id, created = await enqueue(pool, POST_ACTIVATION, {"apply": True},
-                                    idempotency_key=f"{POST_ACTIVATION}:{bucket}", created_by="scheduler:aa-920")
+    key = f"{POST_ACTIVATION}:{int(ts.timestamp()) // int(POST_ACTIVATION_EVERY_S)}"
+    job_id, created = await enqueue(pool, POST_ACTIVATION, {"apply": True}, idempotency_key=key,
+                                    created_by="scheduler:writing-memory-post-activation")
     if created:
         out["writing_memory_post_activation"] = job_id
 
@@ -339,10 +339,10 @@ async def _writing_memory_kpi_part(pool, kinds: dict, ts: datetime, out: dict) -
 
     if KPI_WEEKLY not in kinds:
         return
-    week = last_full_week(ts)
-    job_id, created = await enqueue(pool, KPI_WEEKLY, {"week_start": week.isoformat(), "apply": True,
-                                                       "trigger": "schedule"},
-                                    idempotency_key=f"{KPI_WEEKLY}:{week.isoformat()}", created_by="scheduler:aa-922")
+    week = last_full_week(ts).isoformat()
+    job_id, created = await enqueue(pool, KPI_WEEKLY, {"week_start": week, "apply": True, "trigger": "schedule"},
+                                    idempotency_key=f"{KPI_WEEKLY}:{week}",
+                                    created_by="scheduler:writing-memory-kpi-weekly")
     if created:
         out["writing_memory_kpi_weekly"] = job_id
 

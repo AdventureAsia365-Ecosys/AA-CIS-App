@@ -30,7 +30,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "quality_funnel_watch"
-SCHEDULER = "scheduler:aa-900"
+SCHEDULER = "scheduler:quality-funnel-watch"
 WATCHED_REPORTS = frozenset({"CIS-08"})
 
 RUN_SQL = "SELECT report_id, status, period_end, output FROM shared.report_run WHERE id = $1::uuid"

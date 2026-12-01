@@ -102,7 +102,7 @@ export function TripPlannerCapsSection() {
   const s = card?.spend_today ?? null;
   return (
     <Section title={t("title")} description={t("description")} testId="cost-tp-caps"
-      actions={<a href="/admin/platform/apps" style={{ fontSize: 12, color: K.accent }}>{t("open")}</a>}
+      actions={<a href="/admin/platform/apps" style={{ fontSize: 12, color: K.accentDeep }}>{t("open")}</a>}
       bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (

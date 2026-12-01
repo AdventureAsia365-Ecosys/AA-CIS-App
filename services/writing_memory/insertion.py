@@ -107,26 +107,47 @@ def part_of(row: Optional[dict]) -> Optional[dict]:
     return part
 
 
+def items_problem(row: dict, writer: str, rows: list[dict], exemplars: Optional[list[dict]]) -> Optional[str]:
+    """Why the loaded rules of a release row may not render: rule_missing, rule_isolation (another writer or owner),
+    items_changed (the hash over the rules and pinned examples differs; no hash, no render), or None."""
+    from services.writing_memory.exemplars import release_sha256
+    ids = {str(i) for i in (row.get("rule_ids") or [])}
+    if {r["rule_id"] for r in rows} != ids:
+        return "rule_missing"
+    if any(r["writer"] != writer or r["scope"] != row.get("scope")
+           or (r.get("tenant_id") or None) != (row.get("tenant_id") or None) for r in rows):
+        return "rule_isolation"
+    if not row.get("items_sha256") or release_sha256(rows, exemplars) != row["items_sha256"]:
+        return "items_changed"
+    return None
+
+
+async def release_items_problem(db, row: dict) -> Optional[str]:
+    """AA-921 (S300): the same checks as attach_items, but the real code instead of a silent "renders nothing"
+    (exemplar_isolation, rule_missing, rule_isolation, items_changed, or None). Raises on a DB error (fail closed)."""
+    from services.writing_memory import exemplars as ex_mod
+    writer = row["writer"]
+    links = []
+    if row.get("release_id") and writer in ex_mod.EXEMPLAR_WRITERS:
+        links = await ex_mod.release_exemplars(db, row["release_id"])
+        if ex_mod.exemplar_problem(row, links, writer):
+            return "exemplar_isolation"
+    exemplars = [{"exemplar_id": e["exemplar_id"], "channel": e["channel"], "position": int(e["position"]),
+                  "masked_text": e["masked_text"]} for e in links]
+    rows = [dict(r) for r in await db.fetch(_ITEMS_SQL, [str(i) for i in (row.get("rule_ids") or [])])]
+    return items_problem(row, writer, rows, exemplars)
+
+
 async def load_items(db, row: dict, writer: str, exemplars: Optional[list[dict]] = None) -> Optional[list[dict]]:
     """The rule items of one release row, checked: every rule exists, belongs to `writer` and to the row's owner (scope
     + tenant), and the items hash equals the row's `items_sha256` (AA-921: over the rules and the release's pinned
     `exemplars`, exemplars.release_sha256). None when any check fails (logged; the part then renders nothing). [] for
     a release without rules. `db` is a pool or a connection."""
-    from services.writing_memory.exemplars import release_sha256
-
     ids = [str(i) for i in (row.get("rule_ids") or [])]
     if not ids:
         return []
     rows = [dict(r) for r in await db.fetch(_ITEMS_SQL, ids)]
-    found = {r["rule_id"]: r for r in rows}
-    problem = None
-    if set(found) != set(ids):
-        problem = "rule_missing"
-    elif any(r["writer"] != writer or r["scope"] != row.get("scope")
-             or (r.get("tenant_id") or None) != (row.get("tenant_id") or None) for r in rows):
-        problem = "rule_isolation"
-    elif not row.get("items_sha256") or release_sha256(rows, exemplars) != row["items_sha256"]:   # no hash, no render
-        problem = "items_changed"
+    problem = items_problem(row, writer, rows, exemplars)
     if problem:
         logger.warning("wm_release_items_refused", writer=writer, release_id=row.get("release_id"), problem=problem)
         return None

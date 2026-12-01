@@ -938,6 +938,7 @@ jobs:
         run: |
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
+          node app/_kit/core/check-kit-copy.mjs --copy-text .
           node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs
           node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
@@ -986,6 +987,7 @@ jobs:
         run: |
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
+          node app/_kit/core/check-kit-copy.mjs --copy-text .
           node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs
 
       - name: Install dependencies

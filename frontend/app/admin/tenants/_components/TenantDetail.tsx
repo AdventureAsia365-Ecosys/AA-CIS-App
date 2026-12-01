@@ -20,7 +20,7 @@ import { Tenant360Settings } from "./Tenant360Settings";
 import { Tenant360Cost } from "./Tenant360Cost";
 import { Tenant360Quality } from "./Tenant360Quality";
 import { Tenant360Markets } from "./Tenant360Markets";
-import { Tenant360VoiceMemory } from "./Tenant360VoiceMemory";
+import { Tenant360VoiceSections } from "./Tenant360VoiceSummary";
 import { Tenant360Members } from "./Tenant360Members";
 import { Tenant360Subscription } from "./Tenant360Subscription";
 import { Tenant360BookingBilling } from "./Tenant360BookingBilling";
@@ -161,7 +161,7 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
               </span>
             ) },
           { id: "cost", header: t("colCost"), accessorKey: "llm_cost_usd", meta: { align: "right" },
-            cell: ({ row: { original: r } }) => <span style={{ color: K.accent }}>{r.llm_cost_usd == null ? "—" : `$${r.llm_cost_usd.toFixed(4)}`}</span> },
+            cell: ({ row: { original: r } }) => <span style={{ color: K.accentDeep }}>{r.llm_cost_usd == null ? "—" : `$${r.llm_cost_usd.toFixed(4)}`}</span> },
           { id: "status", header: t("colStatus"), accessorKey: "status", meta: { align: "right" },
             cell: ({ row: { original: r } }) => <StatusChip status={r.status} /> },
         ]}
@@ -311,7 +311,7 @@ function BrandTabContent({ rules, tenantId }: { rules: TenantDetails["brand_rule
               <div>
                 <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("toneOfVoice")}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.accentTint, color: K.accent, borderRadius: 20 }}>{t}</span>)}
+                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.accentTint, color: K.accentDeep, borderRadius: 20 }}>{t}</span>)}
                 </div>
               </div>
             )}
@@ -458,7 +458,7 @@ function SocialContentTabContent({ tenantId }: { tenantId: string }) {
       </div>
       <div style={{ fontSize: 11.5, color: K.muted2, fontStyle: "italic" }}>
         {t("socialNoteA")}{" "}
-        <a href={`/admin/tenant-qa/trace?tenant=${encodeURIComponent(tenantId)}`} style={{ color: K.accent }}
+        <a href={`/admin/tenant-qa/trace?tenant=${encodeURIComponent(tenantId)}`} style={{ color: K.accentDeep }}
           data-testid="tenant-social-trace-link">{t("contentTrace")}</a> {t("socialNoteB")}
       </div>
     </div>
@@ -620,7 +620,10 @@ export function TenantDetail({ tenant, onChanged }: {
       {tab === "pipeline" && <PipelineTabContent runs={data.pipeline_runs}    pipelineNote={data.summary.pipeline_note} />}
       {tab === "activity" && <ActivityTabContent items={activity} />}
       {tab === "api"      && <ApiTabContent      usage={data.api_usage} />}
-      {tab === "brand"    && <BrandTabContent    rules={data.brand_rules} tenantId={tenantId} />}
+      {/* AA-921 (S300, tech lead S265): Brand & voice — the learned voice sits with the brand it serves: the voice
+          summary per writer, then the Voice memory card (moved from the Quality tab), for roles that read the tenant. */}
+      {tab === "brand" && (<><BrandTabContent rules={data.brand_rules} tenantId={tenantId} />
+        {seesAccount && <Tenant360VoiceSections tenantId={tenantId} />}</>)}
       {tab === "social_content" && <SocialContentTabContent tenantId={tenantId} />}
       {/* AA-1037 (root ADR 0019 d9): Booking's agency billing status above the AA-666 meters (not for AA itself) */}
       {tab === "billing" && !isInternal && <Tenant360BookingBilling tenantId={tenantId} />}
@@ -628,7 +631,6 @@ export function TenantDetail({ tenant, onChanged }: {
       {tab === "subscription" && <Tenant360Subscription tenantId={tenantId} />}
       {tab === "cost"     && <Tenant360Cost      tenantId={tenantId} />}
       {tab === "quality"  && <Tenant360Quality   tenantId={tenantId} byChannel={<ChannelGateTelemetry tenantId={tenantId} />} />}
-      {tab === "quality"  && <Tenant360VoiceMemory tenantId={tenantId} />}
       {tab === "markets"  && <Tenant360Markets   tenantId={tenantId} />}
       {tab === "members"  && <Tenant360Members   tenantId={tenantId} />}
       {tab === "audit"    && <AuditTabContent    tenantId={tenantId} />}

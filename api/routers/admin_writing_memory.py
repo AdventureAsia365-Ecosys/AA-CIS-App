@@ -68,8 +68,8 @@ preference summaries (services/writing_memory/preference.py):
   GET   /admin/writing-memory/tenants/{tenant_id}/voice   the Tenant 360 "Voice memory" card: the tenant's active and
                                                       candidate rules (and its preference summary), its examples per
                                                       status, its latest release per writer
-  POST  /admin/writing-memory/run {kind: preference_summary}  queue the summary drafting (409 `needs_llm_path` while
-                                                      WRITING_MEMORY_PREF_SUMMARY is off on this service)
+  POST  /admin/writing-memory/run {kind: preference_summary, tenant_id?, writer?}  queue the drafting (all tenants or
+        one); 409 needs_llm_path (switch off) / not_eligible. The voice card adds `summaries` + `eligibility` (S300).
   GET   /admin/writing-memory/releases/{id} also lists the release's pinned `exemplars`.
 
 AA-922 (WM-30 / WM-31) — the weekly KPIs (services/writing_memory/kpi.py) and the disagreement queue
@@ -575,6 +575,8 @@ class RunBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["backfill", "fact_filter", "mine", "r0_baseline", "preference_summary"]
     dry_run: bool = False
+    tenant_id: Optional[UUID] = None    # AA-921 (S300): preference_summary for one tenant (and writer) only
+    writer: Optional[Literal["t2", "t9_blog", "t9_social"]] = None
 
 
 @router.post("/run")
@@ -585,6 +587,8 @@ async def run(body: RunBody, request: Request, x_admin_user_id: Optional[str] = 
     kind = _JOB_KINDS[body.kind]
     payload: dict = {"requested_by": actor}
     pool = _pool(request)
+    if (body.kind != "preference_summary" and body.tenant_id) or (body.writer and not body.tenant_id):
+        raise HTTPException(status_code=422, detail="tenant_id (and writer) only for kind preference_summary")
     if body.kind == "backfill":
         payload["dry_run"] = body.dry_run
     elif body.kind == "r0_baseline":
@@ -600,25 +604,17 @@ async def run(body: RunBody, request: Request, x_admin_user_id: Optional[str] = 
             raise HTTPException(status_code=409, detail={"detail": refusal, "code": "trigger", **facts})
     elif body.kind == "preference_summary":
         from services.writing_memory import preference
-        # AA-921 WM-28: the summary drafter is an LLM path; while it is switched off nothing is queued.
-        if not preference.enabled():
-            raise HTTPException(status_code=409, detail={
-                "detail": "Preference summaries need the LLM path, which is switched off "
-                          f"({preference.PREF_ENV} is not set on the worker)", "code": preference.STATE_OFF})
-        from services.writing_memory import r1_gate
-        if r1_gate.gate_on():                  # AA-900 W0: the drafter is mining too; frozen at $0 until R1
-            try:
-                async with pool.acquire() as conn:
-                    r1 = await r1_gate.records(conn)
-            except asyncpg.UndefinedTableError as e:
-                raise _unavailable(e)
-            if not r1:
-                raise HTTPException(status_code=409, detail={
-                    "detail": r1_gate.detail("any writer", "Preference-summary drafting"), "code": r1_gate.CODE})
-        payload["mode"] = "preference_summary"
-    now = _job_stamp()
-    job_id, created = await enqueue(pool, kind, payload, idempotency_key=f"{kind}:admin:{now}",
-                                    created_by=f"admin:{actor}")
+        try:
+            refusal, extra = await preference.admission(pool, str(body.tenant_id) if body.tenant_id else None,
+                                                        body.writer)
+        except asyncpg.UndefinedTableError as e:
+            raise _unavailable(e)
+        if refusal:
+            raise HTTPException(status_code=409, detail=refusal)
+        payload.update(extra)
+    # one run a minute per what it does (S300: mine / summaries share a kind; tenants and writers never merge)
+    key = ":".join([kind, body.kind, str(body.tenant_id or "all"), body.writer or "all", "admin", _job_stamp()])
+    job_id, created = await enqueue(pool, kind, payload, idempotency_key=key, created_by=f"admin:{actor}")
     return {"job_id": job_id, "kind": kind, "created": created}
 
 
@@ -1076,11 +1072,14 @@ async def tenant_voice(tenant_id: str, request: Request):
     tenant_id explicitly (cis_app's policies are USING (true))."""
     from services.writing_memory import preference
     tid = _uuid(tenant_id, "tenant")
-    out: dict = {"tenant_id": tid, "rules": [], "exemplars": [], "releases": [], "preference": preference.state()}
+    out: dict = {"tenant_id": tid, "rules": [], "exemplars": [], "releases": [], "preference": preference.state(),
+                 "summaries": [], "eligibility": {}}
     try:
         async with _pool(request).acquire() as conn:
             rules = [dict(r) for r in await conn.fetch(_VOICE_RULES_SQL, tid)]
             releases = [dict(r) for r in await conn.fetch(_VOICE_RELEASES_SQL, tid)]
+            summaries = await preference.tenant_summaries(conn, tid)
+            out["eligibility"] = preference.eligibility(await preference.tenant_signals(conn, tid), tid)
             try:
                 async with conn.transaction():
                     exemplars = [dict(r) for r in await conn.fetch(_VOICE_EXEMPLARS_SQL, tid)]
@@ -1091,6 +1090,7 @@ async def tenant_voice(tenant_id: str, request: Request):
     out["rules"] = [{k: _iso(v) for k, v in r.items()} for r in rules]
     out["exemplars"] = [{**r, "n": int(r["n"])} for r in exemplars]
     out["releases"] = [{k: _iso(v) for k, v in r.items()} for r in releases]
+    out["summaries"] = [{k: _iso(v) for k, v in r.items()} for r in summaries]
     out["totals"] = {"active_rules": sum(1 for r in rules if r["status"] == "active"),
                      "candidate_rules": sum(1 for r in rules if r["status"] == "candidate"),
                      "summaries": sum(1 for r in rules if r["kind"] == "preference_summary"),

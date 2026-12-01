@@ -44,6 +44,9 @@ const PAIRS = [
   ["green-darkest", "green-bg"],
   // Dark panels (toast, the sidebar that is dark in both themes).
   ["on-dark", "toast-bg"], ["side-text", "side-bg"], ["side-title", "side-bg"], ["side-text2", "side-bg"],
+  // AA-1199 (S300 audit Q4): the sidebar group titles use side-text2 (side-text3 was 3.21:1 at 9.5 px); the folded
+  // group that holds the current page shows its title in the accent.
+  ["accent", "side-bg"],
 ];
 
 // Non-text pairs (WCAG 1.4.11 / 2.4.13, 3:1): the kit focus ring (Buttons.tsx FOCUS, accent-deep) on every surface a
@@ -51,6 +54,10 @@ const PAIRS = [
 // (card colour). AA-994 review: the ring was --aa-accent (2.5:1 on light card) and the off track --aa-line (1.25:1).
 // [foreground token, background token].
 const NON_TEXT_PAIRS = [
+  // AA-1199 (S300 audit Q5): the two-tone focus ring. The ink outline shows on every light surface, the gold halo on the
+  // dark sidebar (where the outline does not).
+  ["focus-ring", "card"], ["focus-ring", "bg"], ["focus-ring", "accent-tint"], ["focus-ring", "line2"],
+  ["focus-ring", "red-soft"], ["focus-ring", "neutral-bg"], ["focus-halo", "side-bg"], ["focus-halo", "side-panel"],
   ["accent-deep", "card"], ["accent-deep", "bg"], ["accent-deep", "accent-tint"], ["accent-deep", "line2"],
   ["accent-deep", "red-soft"],
   ["green", "card"], ["green", "bg"], ["muted2", "card"], ["muted2", "bg"],
@@ -122,4 +129,14 @@ test("the font tokens use the next/font variable with the brand family as fallba
   for (const [name, family] of [["sans", "Poppins"], ["display", "Fahkwang"], ["mono", "JetBrains Mono"]]) {
     assert.match(css, new RegExp(`--aa-font-${name}:\\s*var\\(--font-[\\w-]+, "${family}"\\)`), name);
   }
+});
+
+test("the kit focus rule (core/focus.css): zero specificity, the two-tone ring on controls, outline only on fields", () => {
+  const focus = readFileSync(new URL("../app/_kit/core/focus.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(focus, /:where\(a\[href\], button, summary, \[tabindex\]:not\(\[tabindex="-1"\]\)\):focus-visible \{[^}]*outline: 2px solid var\(--aa-focus-ring\);[^}]*box-shadow: 0 0 0 2px var\(--aa-focus-halo\);/);
+  assert.match(focus, /:where\(input, select, textarea, \[contenteditable="true"\]\):not\(\.aa-kit-control, \.aa-kit-filter-control\):focus-visible \{[^}]*outline: 2px solid var\(--aa-focus-ring\);[^}]*\}/);
+  assert.ok(!/input[^{]*\{[^}]*box-shadow/.test(focus.split(":where(input")[1] ?? ""), "no halo glow on form fields");
+  assert.ok(!css.includes(":focus-visible"), "tokens.css stays tokens only (the rule is focus.css, imported in a low layer)");
+  const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(globals, /@import "\.\/_kit\/core\/focus\.css" layer\(base\);/, "CIS imports it in Tailwind's base layer");
 });

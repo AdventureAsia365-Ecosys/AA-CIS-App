@@ -32,7 +32,7 @@ from shared.llm_client import anomaly_breaker, route_watch
 logger = structlog.get_logger()
 
 KIND = "llm_route_watch"
-SCHEDULER = "scheduler:aa-1042"
+SCHEDULER = "scheduler:llm-route-watch"
 SWITCH_ENV = "LLM_ROUTE_WATCH"
 BUCKET_MINUTES = 15
 DIGEST_HOUR_UTC = 1

@@ -1,7 +1,8 @@
 "use client";
 // app/admin/tenants/_components/Tenant360VoiceMemory.tsx — AA-921 WM-29: the Tenant 360 "Voice memory" card (app ADR
-// 0010): the tenant's active / candidate writing rules and voice summary, its masked voice examples per writer and
-// channel, and its latest release per writer. GET /admin/writing-memory/tenants/{id}/voice (admin only, tenant.read;
+// 0010): the tenant's active / candidate writing rules, its masked voice examples per writer and channel, and its
+// latest release per writer. S300: on the Brand & voice tab, under the voice summary section (Tenant360VoiceSummary),
+// which shows the summaries themselves. GET /admin/writing-memory/tenants/{id}/voice (admin only, tenant.read;
 // every read filters the tenant id). The tenant never sees this card's data (memory: tenant sees content only).
 
 import Link from "next/link";
@@ -68,14 +69,6 @@ export function Tenant360VoiceMemory({ tenantId }: { tenantId: string }) {
             <KpiTile size="sm" label={t("exemplars")} value={q.data.totals.exemplars} />
             <KpiTile size="sm" label={t("activeReleases")} value={q.data.totals.active_releases} />
           </div>
-          {q.data.rules.filter((r) => r.kind === "preference_summary").map((r) => (
-            <div key={r.rule_id} style={{ fontSize: 12.5, lineHeight: 1.5, border: `1px solid ${K.line}`,
-              borderRadius: 8, padding: 10, overflowWrap: "anywhere" }}>
-              <div style={{ fontSize: 11.5, color: K.muted, marginBottom: 4 }}>
-                {t("summaryHeading")} · <span style={{ fontFamily: mono }}>{r.writer}</span> · {r.status}</div>
-              {r.rule_text}
-            </div>
-          ))}
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>{t("examplesByChannel")}</div>
             {groups.length ? groups.map(([k, g]) => (

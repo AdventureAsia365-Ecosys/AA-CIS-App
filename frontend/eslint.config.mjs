@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-import { STAGED_RULES, kitConfig } from "./app/_kit/core/eslint-kit.mjs";
+import { ACCENT_TEXT_RULES, STAGED_RULES, kitConfig } from "./app/_kit/core/eslint-kit.mjs";
 
 // AA-994 S1c (root ADR 0016 decision 7) — UI kit conformance rules, shipped with the kit core
 // (app/_kit/core/eslint-kit.mjs, byte-identical in every app that vendors the core). The `inline` preset
@@ -11,7 +11,8 @@ import { STAGED_RULES, kitConfig } from "./app/_kit/core/eslint-kit.mjs";
 // Rules: no raw <main> / <table> / dialog, no hard-coded colour, no hand-styled <button>, no var(--aa-*)
 // string, no --aa-* definition from JS, no import of the legacy adminUi / portal ui.tsx layers, no className,
 // and (AA-994 S6a, the staged rule CIS turns on first) no raw <input> / <select> / <textarea>: the kit Field + Input,
-// Select, Textarea, Checkbox, Radio, DateField.
+// Select, Textarea, Checkbox, Radio, DateField. AA-1199 (S300 audit Q3): the staged rule 10 `no-accent-text` too (no
+// brand gold as a text colour: K.accentDeep), CIS first; the existing uses that are icons or decoration are frozen.
 //
 // Existing violations (of these and of the Next rules) are frozen in eslint-suppressions.json (ESLint bulk
 // suppressions). The file may only shrink: CI ("Frontend Lint") runs `eslint --prune-suppressions`, fails when
@@ -36,7 +37,7 @@ const eslintConfig = defineConfig([
     preset: "inline",
     files: ["app/**/*.{ts,tsx,js,jsx,mjs}"],
     ignores: ["app/_kit/**"],
-    rules: STAGED_RULES,
+    rules: { ...STAGED_RULES, ...ACCENT_TEXT_RULES },
   }),
 ]);
 
