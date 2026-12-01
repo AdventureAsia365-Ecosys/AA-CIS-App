@@ -25,6 +25,11 @@ One tick, each part on its own (a failing part is named in the result, the other
   (:func:`api.services.ops_assist.outcome.check_due`: predicted against measured at the minutes of
   ``cis.ops.assist_check_after_min``, DB reads only, no model).
 
+- ``actions_cache`` (AA-1198): the GitHub Actions cache usage of each repo of the org (``GET /repos/{org}/{repo}/
+  actions/cache/usage``, public repos, no token: 7 calls per read against the 60-an-hour unauthenticated limit of
+  the NAT address, $0), at most once per ``cis.ops.status_actions_cache_every_minutes``; one ``actions_cache`` sample
+  per repo (bytes, cache count). The capacity forecast reads them (:mod:`.forecast`).
+
 Sample states: ok, warn, degraded, down, unknown (did not answer). For the uptime strip ok and warn count as up,
 degraded and down as down, unknown as not measured. Never raises; $0 (free control-plane reads and DB queries).
 """
@@ -459,6 +464,89 @@ async def database_part(pool, at: datetime, job_id: Optional[str], out: dict, en
     out["database_samples"] = await _write_samples(pool, [(at, "database", "rds", "shared", state, value)], job_id)
 
 
+GITHUB_ORG = "AdventureAsia365-Ecosys"
+# (repo, app of the status page): the seven repos of the workspace map (root CLAUDE.md), each with its own 10 GB cache
+GITHUB_REPOS: tuple[tuple[str, str], ...] = (
+    ("AA-Ecosys", "shared"), ("AA-CIS-App", "cis"), ("AA-Booking", "booking"), ("AA-TripPlanner-Web", "tripplanner"),
+    ("AA-Partner", "crm"), ("AA-CIS-Infra", "shared"), ("AA-Website", "shared"),
+)
+GITHUB_API = "https://api.github.com"
+GITHUB_TIMEOUT_S = 5.0  # technical-constant: one GitHub read
+GB = 1_000_000_000  # GitHub states the cache limit in decimal GB (10 GB = 10,000,000,000 bytes)
+_actions_cache_tried: dict[str, datetime] = {}
+LAST_ACTIONS_CACHE_SQL = "SELECT max(sampled_at) FROM acp_shared.ops_sample WHERE kind = 'actions_cache'"
+
+
+def actions_cache_due(last: Optional[datetime], at: datetime, every_minutes: int) -> bool:
+    """A read is due when none was made or the newest is ``every_minutes`` old (a minute of slack for the 5-minute
+    grid). Pure."""
+    if last is None:
+        return True
+    return (at - last.astimezone(timezone.utc)).total_seconds() >= every_minutes * 60 - 60
+
+
+def actions_cache_sample(repo: str, app: str, status: int, body: Any, limit_gb: float,
+                         remaining: Optional[str] = None) -> tuple[str, str, str, dict]:
+    """(subject, app, state, value) of one repo's read. Pure. state ok when read, unknown otherwise (the reason says
+    why: rate limited, not found)."""
+    if status == 200 and isinstance(body, dict) and isinstance(body.get("active_caches_size_in_bytes"), int):
+        size = int(body["active_caches_size_in_bytes"])
+        return repo, app, "ok", {"bytes": size, "gb": round(size / GB, 3), "count": body.get("active_caches_count"),
+                                 "limit_gb": limit_gb, "pct": round(100.0 * size / (limit_gb * GB), 1)
+                                 if limit_gb else None, "rate_remaining": remaining}
+    reason = "rate_limited" if status in (403, 429) else f"http_{status}"
+    return repo, app, "unknown", {"reason": reason, "rate_remaining": remaining}
+
+
+async def actions_cache_part(pool, at: datetime, job_id: Optional[str], out: dict, client: Any = None) -> None:
+    """AA-1198: the Actions cache usage per repo, when due. Raises before CIS 510 (the kind CHECK): the tick names
+    it."""
+    import os
+
+    import httpx
+
+    from shared import ops_status_thresholds as th
+
+    rules = th.actions_cache()
+    last = await pool.fetchval(LAST_ACTIONS_CACHE_SQL)
+    tried = _actions_cache_tried.get("at")   # this process's last read, written or not (a refused INSERT never
+    if tried is not None and (last is None or tried > last):   # turns into a read every 5 minutes)
+        last = tried
+    if not actions_cache_due(last, at, int(rules["every_minutes"])):
+        out["actions_cache"] = "not_due"
+        return
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "aa-cis-ops-status",
+               "X-GitHub-Api-Version": "2022-11-28"}
+    token = (os.environ.get("GITHUB_READ_TOKEN") or "").strip()   # optional; the repos are public
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    own = client is None
+    http = client or httpx.AsyncClient(timeout=GITHUB_TIMEOUT_S)
+    _actions_cache_tried["at"] = at
+
+    async def one(repo: str) -> tuple[int, Any, Optional[str]]:
+        r = await http.get(f"{GITHUB_API}/repos/{GITHUB_ORG}/{repo}/actions/cache/usage", headers=headers)
+        try:
+            body = r.json()
+        except ValueError:
+            body = None
+        return r.status_code, body, r.headers.get("x-ratelimit-remaining")
+
+    try:
+        res = await asyncio.gather(*(one(repo) for repo, _ in GITHUB_REPOS), return_exceptions=True)
+    finally:
+        if own:
+            await http.aclose()
+    rows = []
+    for (repo, app), r in zip(GITHUB_REPOS, res):
+        if isinstance(r, BaseException):
+            subject, app_, state, value = repo, app, "unknown", {"reason": type(r).__name__}
+        else:
+            subject, app_, state, value = actions_cache_sample(repo, app, r[0], r[1], float(rules["limit_gb"]), r[2])
+        rows.append((at, "actions_cache", subject, app_, state, value))
+    out["actions_cache_samples"] = await _write_samples(pool, rows, job_id)
+
+
 async def _external_part(pool, out: dict, loader: Any = None) -> None:
     from api.services.ops_status import external
 
@@ -476,7 +564,7 @@ async def _assist_part(pool, out: dict) -> None:
 
 async def tick(pool, at: datetime, job_id: Optional[str] = None, *, env: Optional[str] = None,
                ecs_client: Any = None, cw_client: Any = None, http_client: Any = None, rds_client: Any = None,
-               part_timeout_s: float = 30.0, external_loader: Any = None) -> dict:
+               part_timeout_s: float = 30.0, external_loader: Any = None, github_client: Any = None) -> dict:
     """One sampler tick at ``at`` (the 5-minute bucket). Never raises: ``<part>_error`` names a failed part."""
     from api.services.ops_overview import cloudwatch
 
@@ -490,6 +578,7 @@ async def tick(pool, at: datetime, job_id: Optional[str] = None, *, env: Optiona
         "database": lambda: database_part(pool, at, job_id, out, env, rds_client),
         "external": lambda: _external_part(pool, out, external_loader),
         "assist": lambda: _assist_part(pool, out),
+        "actions_cache": lambda: actions_cache_part(pool, at, job_id, out, github_client),
     }
     for name, part in parts.items():
         try:

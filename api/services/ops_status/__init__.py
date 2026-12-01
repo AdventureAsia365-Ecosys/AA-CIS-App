@@ -23,8 +23,8 @@ time and degrade on their own (S285 advisory phase 1-2, mockup v2 approved 19/11
 AA-1141 (P1, S291) adds, all free:
 - ``changes``  "What changed": deploys, setting changes, migrations, waves and route control versions of the range
                (:mod:`.changes`), also drawn as typed annotations on every chart (``signals.annotations``);
-- ``forecast`` capacity forecast: days until RDS storage, each AI connection's monthly cap (the Actions cache has no
-               source: not measured) reach their limit (:mod:`.forecast`);
+- ``forecast`` capacity forecast: days until RDS storage, each AI connection's monthly cap and (AA-1198) each repo's
+               GitHub Actions cache reach their limit (:mod:`.forecast`);
 - ``anomaly``  AI cost anomaly by app x provider x route: an hour above N x its median hour (:mod:`.anomaly`);
 - ``acks``     ack / snooze / mute in force on the attention items, the recent trail and the rules (:mod:`.acks`);
                ``viewer.can_ack`` says whether this caller may act (ops.write, never the business owner);

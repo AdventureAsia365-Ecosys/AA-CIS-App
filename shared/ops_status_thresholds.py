@@ -67,6 +67,13 @@ CERT_WARN_DAYS = "cis.ops.status_cert_warn_days"
 CERT_CRIT_DAYS = "cis.ops.status_cert_crit_days"
 INCIDENT_LOOKBACK_MIN = "cis.ops.status_incident_lookback_min"
 TENANT_TOP_N = "cis.ops.status_tenant_top_n"
+# CIS 510 (AA-1198, the leftovers of the page): the SEV1/2 push (switch, severity floor, how long an item must be gone
+# before its episode ends) and the GitHub Actions cache source (per-repo limit, how often it is read).
+PUSH_ENABLED = "cis.ops.status_push_enabled"
+PUSH_FLOOR = "cis.ops.status_push_floor"
+PUSH_CLEAR_MINUTES = "cis.ops.status_push_clear_minutes"
+ACTIONS_CACHE_LIMIT_GB = "cis.ops.status_actions_cache_limit_gb"
+ACTIONS_CACHE_EVERY_MINUTES = "cis.ops.status_actions_cache_every_minutes"
 
 ALL = (ERROR_RATE_WARN_PCT, ERROR_RATE_CRIT_PCT, CLIENT_ERROR_WARN_PCT, P95_WARN_MS, P95_CRIT_MS, LAMBDA_P95_LIMIT_MS,
        MIN_REQUESTS, QUEUE_WAIT_WARN_MIN, QUEUE_WAIT_CRIT_MIN, RDS_CPU_WARN_PCT, RDS_CPU_CRIT_PCT,
@@ -76,7 +83,9 @@ ALL = (ERROR_RATE_WARN_PCT, ERROR_RATE_CRIT_PCT, CLIENT_ERROR_WARN_PCT, P95_WARN
        SNOOZE_CHOICES_HOURS, COST_ANOMALY_FACTOR, COST_ANOMALY_BASELINE_DAYS, COST_ANOMALY_FLOOR_USD_H,
        FORECAST_WINDOW_DAYS, FORECAST_WARN_DAYS, FORECAST_CRIT_DAYS, SLO_TARGET_PCT, SLO_WINDOW_DAYS,
        SLO_BUDGET_WARN_PCT, BURN_FAST_WINDOW_MIN, BURN_FAST_FACTOR, BURN_SLOW_WINDOW_HOURS, BURN_SLOW_FACTOR,
-       CERT_WARN_DAYS, CERT_CRIT_DAYS, INCIDENT_LOOKBACK_MIN, TENANT_TOP_N)
+       CERT_WARN_DAYS, CERT_CRIT_DAYS, INCIDENT_LOOKBACK_MIN, TENANT_TOP_N, PUSH_ENABLED, PUSH_FLOOR,
+       PUSH_CLEAR_MINUTES, ACTIONS_CACHE_LIMIT_GB, ACTIONS_CACHE_EVERY_MINUTES)
+PUSH_FLOORS = ("sev1", "sev2")
 
 
 def _num(key: str) -> float:
@@ -257,6 +266,22 @@ def tenant_top_n() -> int:
     return int(settings.get(TENANT_TOP_N))
 
 
+def push() -> dict:
+    """AA-1198: the SEV1/2 push rules: {enabled, floor ("sev1" | "sev2"), clear_minutes}. A floor outside the allowed
+    values (the setting's own list bounds it) reads as "sev1", the narrower one."""
+    floor = str(settings.get(PUSH_FLOOR) or "sev1").strip().lower()
+    return {"enabled": bool(settings.get(PUSH_ENABLED)), "floor": floor if floor in PUSH_FLOORS else "sev1",
+            "clear_minutes": int(settings.get(PUSH_CLEAR_MINUTES)), "enabled_key": PUSH_ENABLED,
+            "floor_key": PUSH_FLOOR, "clear_minutes_key": PUSH_CLEAR_MINUTES}
+
+
+def actions_cache() -> dict:
+    """AA-1198: the GitHub Actions cache source: {limit_gb, every_minutes} (the per-repo cache limit the forecast
+    measures against, and how often the sampler reads the usage)."""
+    return {"limit_gb": _num(ACTIONS_CACHE_LIMIT_GB), "every_minutes": int(settings.get(ACTIONS_CACHE_EVERY_MINUTES)),
+            "limit_key": ACTIONS_CACHE_LIMIT_GB, "every_minutes_key": ACTIONS_CACHE_EVERY_MINUTES}
+
+
 def snapshot() -> dict:
     """Every limit the page draws, in one dict (the endpoint's ``thresholds`` block; the page links each key to
     Platform › Settings)."""
@@ -286,4 +311,6 @@ def snapshot() -> dict:
         "cert_days": cert_days(),
         "incident_lookback_min": {"value": incident_lookback_min(), "key": INCIDENT_LOOKBACK_MIN},
         "tenant_top_n": {"value": tenant_top_n(), "key": TENANT_TOP_N},
+        "push": push(),
+        "actions_cache": actions_cache(),
     }

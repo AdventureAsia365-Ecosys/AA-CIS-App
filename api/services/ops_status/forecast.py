@@ -11,8 +11,11 @@ at today's pace (S285 review idea 4, New Relic / Railway style)?
   CIS gateway enforces), the month-to-date spend as a straight line: the day it reaches the cap, or "not this month".
   The budget read scans this month's ledger once and is cached ``REFRESH_S`` in Redis (single flight, last good
   value), so the page's 60 s refresh, an ack POST and the digest reuse it.
-- **GitHub Actions cache.** No source in the database: the cache size is only read by the CI hygiene check on GitHub,
-  so the row says "not measured yet" with that reason, never a number.
+- **GitHub Actions cache** (AA-1198). One row per repo from the sampler's ``actions_cache`` samples (the GitHub API
+  cache usage, read every ``cis.ops.status_actions_cache_every_minutes``): the size now against
+  ``cis.ops.status_actions_cache_limit_gb`` (GitHub's 10 GB per repo; above it GitHub evicts the oldest caches, so CI
+  restores less), the trend over the forecast window and the days until the limit, with the sample's own ``as_of`` (a
+  row older than ``cis.ops.status_stale_factor`` x the read interval is ``stale``). No sample yet: "not measured yet".
 
 Level: ``crit`` at or under ``cis.ops.status_forecast_crit_days`` days left, ``warn`` at or under
 ``cis.ops.status_forecast_warn_days`` (CIS 483), ``ok`` otherwise or when the limit is not reached this month / the
@@ -39,8 +42,7 @@ STORAGE_PERIOD_S = 6 * 3600  # technical-constant: the CloudWatch point of the t
 REFRESH_S = 900  # technical-constant: the section's refresh time and the cache life of the AI budget read
 KEY_PREFIX = "admin:overview:status"
 NOT_MEASURED = "not_measured"
-ACTIONS_CACHE_REASON = ("No source in the database: the GitHub Actions cache size is read only by the CI hygiene "
-                        "check on GitHub.")
+ACTIONS_CACHE_REASON = "No GitHub Actions cache sample yet (the 5-minute sampler reads it on its interval)."
 
 
 def level_of(days: Optional[float], lim: dict) -> str:
@@ -141,6 +143,42 @@ def actions_cache_row() -> dict:
             "reason": ACTIONS_CACHE_REASON, "level": "none"}
 
 
+def actions_cache_rows(samples: list[dict], now: datetime, lim: dict, rules: dict, stale_factor: float) -> list[dict]:
+    """One row per repo from its ``actions_cache`` samples of the window (``sampled_at``, ``subject``, ``state``,
+    ``value``), newest last or in any order. The newest readable sample is the size now; a trend through the readable
+    ones gives the pace and the days until ``rules["limit_gb"]`` (0 when at or over it). Pure."""
+    by_repo: dict[str, list[dict]] = {}
+    for s in samples:
+        by_repo.setdefault(str(s["subject"]), []).append(s)
+    if not by_repo:
+        return [actions_cache_row()]
+    limit = float(rules["limit_gb"])
+    every_s = int(rules["every_minutes"]) * 60
+    out = []
+    for repo in sorted(by_repo):
+        rows = sorted(by_repo[repo], key=lambda r: r["sampled_at"])
+        ok = [r for r in rows if r.get("state") == "ok" and isinstance((r.get("value") or {}).get("bytes"), int)]
+        base = {"id": f"actions_cache:{repo}", "label": f"GitHub Actions cache · {repo}", "repo": repo,
+                "app": rows[-1].get("app") or "shared", "limit_gb": limit}
+        if not ok:
+            reason = (rows[-1].get("value") or {}).get("reason") or "no answer"
+            out.append({**base, "status": "unavailable", "reason": f"GitHub did not answer ({reason}).",
+                        "level": "none", "as_of": rows[-1]["sampled_at"].isoformat()})
+            continue
+        newest = ok[-1]
+        gb = round(newest["value"]["bytes"] / 1_000_000_000, 3)
+        tr = trend([(r["sampled_at"], r["value"]["bytes"] / 1_000_000_000) for r in ok])
+        per_day = float(tr["slope_per_day"]) if tr else 0.0
+        days = 0.0 if gb >= limit else _days(limit - gb, per_day)
+        age = (now - newest["sampled_at"]).total_seconds()
+        out.append({**base, "status": "ok", "unit": "GB", "latest": gb, "per_day": round(per_day, 3) if tr else None,
+                    "days_left": days, "count": newest["value"].get("count"),
+                    "used_pct": round(100.0 * gb / limit, 1) if limit else None,
+                    "as_of": newest["sampled_at"].isoformat(), "stale": age > stale_factor * every_s,
+                    "level": level_of(days, lim)})
+    return out
+
+
 # ── reads ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _storage_points(window_days: int, now: datetime, env: Optional[str] = None, client: Any = None) -> dict:
@@ -190,14 +228,29 @@ async def _budgets(pool: Any, redis: Any) -> dict:
     return out
 
 
+ACTIONS_CACHE_SQL = """
+    SELECT sampled_at, subject, app, state, value FROM acp_shared.ops_sample
+     WHERE kind = 'actions_cache' AND sampled_at >= $1
+     ORDER BY sampled_at
+"""
+
+
+async def _actions_cache_samples(pool: Any, since: datetime) -> list[dict]:
+    """The ``actions_cache`` samples of the window (7 repos x at most one an hour by default: ~1,200 rows a week)."""
+    from api.services.ops_status.store import _json
+
+    return [{**dict(r), "value": _json(r["value"])} for r in await pool.fetch(ACTIONS_CACHE_SQL, since)]
+
+
 async def collect(pool: Any, redis: Any, now: Optional[datetime] = None) -> dict:
     """{status, as_of, refresh_s, data: {rows, window_days, warn, crit}}: storage, AI caps and the Actions cache."""
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     lim = th.forecast()
     window = int(lim["window_days"])
-    storage, budgets, latest = await asyncio.gather(
+    storage, budgets, latest, cache_samples = await asyncio.gather(
         _storage(redis, now, window), _budgets(pool, redis),
-        store.latest(pool, ["database"], now - timedelta(days=th.history_days())), return_exceptions=True)
+        store.latest(pool, ["database"], now - timedelta(days=th.history_days())),
+        _actions_cache_samples(pool, now - timedelta(days=window)), return_exceptions=True)
     rows: list[dict] = []
     if isinstance(storage, dict) and storage.get("status") == "ok":
         pts = []
@@ -221,7 +274,11 @@ async def collect(pool: Any, redis: Any, now: Optional[datetime] = None) -> dict
         logger.warning("ops_status_forecast_budgets_failed", error=repr(why)[:200])
         rows.append({"id": "ai", "label": "AI connection caps", "status": "unavailable",
                      "reason": str(why or "error"), "level": "none"})
-    rows.append(actions_cache_row())
+    if isinstance(cache_samples, list):
+        rows += actions_cache_rows(cache_samples, now, lim, th.actions_cache(), th.stale_factor())
+    else:
+        logger.warning("ops_status_forecast_actions_cache_failed", error=repr(cache_samples)[:200])
+        rows.append({**actions_cache_row(), "status": "unavailable", "reason": type(cache_samples).__name__})
     return {"status": "ok", "as_of": now.isoformat(), "refresh_s": REFRESH_S,
             "data": {"rows": rows, "window_days": window, "warn": lim["warn"], "crit": lim["crit"],
                      "warn_key": lim["warn_key"], "crit_key": lim["crit_key"], "window_key": lim["window_key"]}}

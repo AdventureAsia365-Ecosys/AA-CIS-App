@@ -15,6 +15,8 @@ export const MSG_KEYS = [
   "service_down", "job_failures", "forecast", "anomaly",
   // AA-1142 (S293): the error budget burn and the external checks (title and detail)
   "slo_burn", "slo_burn_detail", "external_fails", "external_cert", "external_stale", "external_stale_detail",
+  // AA-1198: the SEV1/2 push marker on the timeline, a synthetic Dev drill item
+  "status_push", "drill",
 ] as const;
 export type MsgKey = (typeof MSG_KEYS)[number];
 
@@ -94,6 +96,9 @@ const PHRASES: Readonly<Record<Exclude<MsgKey, "resource" | "forecast">, (m: Msg
   external_cert: (m) => [str(m.host), withUnit(m.days, "")],
   external_stale: (m, w) => [m.since ? (w.time ? w.time(String(m.since)) : String(m.since)) : "—"],
   external_stale_detail: () => [],
+  // AA-1198: "Notified: SEV2 <item id>" (the bell + e-mail of the push), or "Watching" when it was set aside
+  status_push: (m) => [str(m.sev).toUpperCase(), str(m.item), m.notified ? "1" : ""],
+  drill: nameOnly,
 };
 
 /** A burn window's length: "5 min" under an hour, "6 h" from an hour up; "—" without it. */
@@ -106,6 +111,11 @@ export function windowText(minutes: unknown): string {
 /** AA-1141: a capacity forecast item: the database storage, or one AI connection's monthly cap. */
 function forecastPhrase(m: Msg): Phrase {
   const days = withUnit(m.days, "");
+  if (typeof m.tile === "string" && m.tile.startsWith("actions_cache:")) {
+    // AA-1198: a repo's GitHub Actions cache at (days 0) or near its per-repo limit
+    return num(m.days) ? { key: "m_forecast_cache", args: [str(m.repo), days, withUnit(m.limit, "GB")] }
+      : { key: "m_forecast_cache_full", args: [str(m.repo), withUnit(m.value, "GB"), withUnit(m.limit, "GB")] };
+  }
   return m.tile === "rds_free" ? { key: "m_forecast_rds", args: [days] }
     : { key: "m_forecast_ai", args: [str(m.label), days] };
 }
@@ -137,7 +147,8 @@ export function phrase(m: Msg | null | undefined, w: Words): Phrase | null {
 /** Every message key a phrase can name (the catalogue must have each in EN and VI; lib/opsStatusText.test.mjs). */
 export function phraseKeys(): string[] {
   return [...Object.keys(PHRASES).map((k) => `m_${k}`), "m_res_free_pct", "m_res_below", "m_res_above",
-    "m_forecast_rds", "m_forecast_ai", ...CHANGE_KEYS.map((k) => `m_${k}`)];
+    "m_forecast_rds", "m_forecast_ai", "m_forecast_cache", "m_forecast_cache_full",
+    ...CHANGE_KEYS.map((k) => `m_${k}`)];
 }
 
 /** The service reason codes of api/services/ops_status/sections.py service_reason_code. */

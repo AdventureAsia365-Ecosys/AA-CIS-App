@@ -12,11 +12,16 @@ others. Rules (cost safety first):
   migration shows up within a minute, without a call per page view meanwhile.
 - AA-992 (data coverage): ``key_prefix`` puts another page's sections under its own keys, and ``single_flight=True``
   gives a DB-only section the lock + last-good behaviour of ``needs_cache`` while still computing without Redis.
+- AA-1198 (the SEV1/2 push): inside :func:`cache_only` a ``needs_cache`` section that misses (or has no Redis) answers
+  ``unavailable: cache_only`` and never computes, so a background reader (the 5-minute push of the status page) uses
+  what a viewer's page already paid for and never adds an AWS call of its own. DB-only sections compute as usual.
 """
 from __future__ import annotations
 
 import json
-from typing import Any, Awaitable, Callable, Optional
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Awaitable, Callable, Iterator, Optional
 
 import structlog
 
@@ -27,6 +32,25 @@ KEY_VERSION = "v1"
 LOCK_TTL_S = 60  # technical-constant: lock lease, frees a crashed holder
 LAST_GOOD_TTL_S = 24 * 3600
 ERROR_TTL_S = 60  # technical-constant: back-off after a failed cache read
+CACHE_ONLY_REASON = "cache_only"
+_CACHE_ONLY: ContextVar[bool] = ContextVar("ops_overview_cache_only", default=False)
+
+
+@contextmanager
+def cache_only() -> Iterator[None]:
+    """AA-1198: within this block a ``needs_cache`` section is read from Redis only (a miss is ``unavailable:
+    cache_only``, no compute, no AWS call). Task-local (a ContextVar), so a page request running meanwhile is not
+    affected."""
+    token = _CACHE_ONLY.set(True)
+    try:
+        yield
+    finally:
+        _CACHE_ONLY.reset(token)
+
+
+def _cache_only_miss() -> dict:
+    return {**unavailable(CACHE_ONLY_REASON, "Not read by the background check: no page view cached it recently."),
+            "_cached": False}
 
 
 def section_key(name: str, key_prefix: str = KEY_PREFIX) -> str:
@@ -65,7 +89,10 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             logger.warning("ops_overview_section_failed", section=name, error=repr(e)[:300])
             return unavailable("error", "This section could not be loaded. Try again in a minute.")
 
+    only = needs_cache and _CACHE_ONLY.get()
     if redis is None:
+        if only:
+            return _cache_only_miss()
         if needs_cache:
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
@@ -75,6 +102,8 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
         hit = await redis.get(key)
     except Exception as e:
         logger.warning("ops_overview_cache_read_failed", key=key, error=repr(e)[:200])
+        if only:
+            return _cache_only_miss()
         if needs_cache:
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
@@ -84,6 +113,8 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             return {**_decode(hit), "_cached": True}
         except (ValueError, TypeError):
             logger.warning("ops_overview_cache_corrupt", key=key)
+    if only:   # never compute, never the 24 h last-good value (an old spike is not a problem now)
+        return _cache_only_miss()
 
     lock_key = f"{key}:lock"
     if flight:

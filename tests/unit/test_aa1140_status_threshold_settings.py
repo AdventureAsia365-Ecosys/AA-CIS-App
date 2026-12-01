@@ -22,9 +22,13 @@ DEFAULTS = {
     t.COST_ANOMALY_FACTOR: 3, t.COST_ANOMALY_BASELINE_DAYS: 7, t.COST_ANOMALY_FLOOR_USD_H: 0.1,
     t.FORECAST_WINDOW_DAYS: 7, t.FORECAST_WARN_DAYS: 30, t.FORECAST_CRIT_DAYS: 7,
     # AA-1142 (CIS 486): the availability objective and burn rates, certificates, incidents, agencies
-    t.SLO_TARGET_PCT: 99.5, t.SLO_WINDOW_DAYS: 30, t.SLO_BUDGET_WARN_PCT: 25, t.BURN_FAST_WINDOW_MIN: 60, t.BURN_FAST_FACTOR: 14.4,
+    t.SLO_TARGET_PCT: 99.5, t.SLO_WINDOW_DAYS: 30, t.SLO_BUDGET_WARN_PCT: 25, t.BURN_FAST_WINDOW_MIN: 60,
+    t.BURN_FAST_FACTOR: 14.4,
     t.BURN_SLOW_WINDOW_HOURS: 6, t.BURN_SLOW_FACTOR: 6, t.CERT_WARN_DAYS: 21, t.CERT_CRIT_DAYS: 7,
     t.INCIDENT_LOOKBACK_MIN: 60, t.TENANT_TOP_N: 10,
+    # AA-1198 (CIS 510): the SEV1/2 push and the GitHub Actions cache source
+    t.PUSH_ENABLED: True, t.PUSH_FLOOR: "sev2", t.PUSH_CLEAR_MINUTES: 15, t.ACTIONS_CACHE_LIMIT_GB: 10,
+    t.ACTIONS_CACHE_EVERY_MINUTES: 60,
 }
 
 
@@ -37,6 +41,10 @@ def test_every_key_is_compiled_with_its_default_and_a_guide():
         assert d.default_value == default and d.label, key
         if d.value_type == "list":   # AA-1141: the snooze lengths, each bounded by the allowed values
             assert d.allowed_values and set(default) <= set(d.allowed_values), key
+        elif d.value_type == "enum":   # AA-1198: the push floor
+            assert d.allowed_values and default in d.allowed_values, key
+        elif d.value_type == "bool":   # AA-1198: the push switch
+            assert isinstance(default, bool), key
         else:
             assert d.min_value is not None and d.max_value is not None and d.min_value <= default <= d.max_value, key
         guide = settings.guide(key)

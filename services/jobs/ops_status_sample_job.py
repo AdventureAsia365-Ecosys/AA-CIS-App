@@ -12,6 +12,9 @@ its bucket (a worker that was down) writes nothing and says so: its numbers woul
 the uptime strip then shows that bucket as "no sample", which is the truth. max_attempts 1 (the next bucket is the
 retry), monitoring lane (background with monitor=True: its own worker slots, never behind a long background job,
 AA-1178), deploy-gate exempt (it may sit queued across a deploy; a re-run of a bucket writes nothing twice).
+
+AA-1198: after the tick the run makes the SEV1/2 push pass (:func:`push_part`, ``api/services/ops_status/push.py``):
+the bell + alerts topic e-mail of an item that first reaches the severity floor, once per item and episode.
 """
 from __future__ import annotations
 
@@ -30,6 +33,7 @@ SCHEDULER = "scheduler:aa-1140"
 SWITCH_ENV = "OPS_STATUS_SAMPLER"
 BUCKET_MINUTES = 5
 LATE_AFTER_S = 600  # technical-constant: two buckets late = the sample would carry the wrong time
+PUSH_TIMEOUT_S = 45  # technical-constant: bound of the SEV1/2 push pass after a tick (AA-1198)
 
 
 def schedule_enabled() -> bool:
@@ -84,6 +88,22 @@ def _bucket(payload: dict, now: datetime) -> datetime:
     return bucket_start(t)
 
 
+async def push_part(ctx: JobContext) -> dict:
+    """AA-1198: the SEV1/2 push after the tick (``api/services/ops_status/push.py``), so it judges this tick's samples.
+    Never fails the run: ``push_error`` names what went wrong."""
+    import asyncio
+
+    from api.services.ops_status import push
+
+    try:
+        res = await asyncio.wait_for(push.run(ctx.pool, (ctx.resources or {}).get("redis"), job_id=str(ctx.job_id)),
+                                     timeout=PUSH_TIMEOUT_S)
+        return {"push": res}
+    except Exception as e:  # noqa: BLE001 — the samples are written; the next bucket tries again
+        logger.warning("ops_status_push_failed", error=repr(e)[:200])
+        return {"push_error": f"{type(e).__name__}: {str(e)[:160]}"}
+
+
 @job_kind(KIND, concurrency=1, max_attempts=1, expected_seconds=60, background=True, deploy_gate_exempt=True,
           monitor=True)
 async def run(ctx: JobContext) -> dict:
@@ -98,6 +118,7 @@ async def run(ctx: JobContext) -> dict:
         ctx.set_result(result)
         return result
     out = await sampler.tick(ctx.pool, at, str(ctx.job_id))
+    out.update(await push_part(ctx))
     result = {"kind": KIND, "status": "sampled", "trigger": payload.get("trigger", "manual"), **out}
     logger.info("ops_status_sampled", job_id=ctx.job_id, **{k: v for k, v in out.items() if k.endswith("_error")})
     ctx.set_result(result)
