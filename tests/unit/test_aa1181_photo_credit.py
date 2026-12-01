@@ -300,3 +300,99 @@ def test_the_backfill_reads_the_header_and_writes_only_when_applied(monkeypatch,
     assert "total read=3 found=1" in out and "unreadable=1" in out and "Zz Quillmoor" not in out   # counts only
     assert set(s3.ranges) == {f"bytes=0-{C.HEADER_BYTES - 1}"}
     assert conn.updates == ([("00000000-0000-0000-0000-000000000001", "Zz Quillmoor", "s1")] if apply else [])
+
+
+# ── EXIF text written as UTF-8, read back by Pillow as Latin-1 ("© Jane Doe" arrived as "Â© Jane Doe") ─────────────
+
+@pytest.mark.parametrize("tag", [0x8298, 0x013B])
+def test_a_utf8_exif_credit_read_as_latin1_is_repaired(tag):
+    data = _jpeg({tag: "© Jane Doe".encode("utf-8")})
+    assert C.extract_credit(data) == "Jane Doe"
+
+
+def test_an_accented_utf8_exif_name_is_repaired():
+    data = _jpeg({0x013B: "Zoë Ångström".encode("utf-8"), 0x8298: "© 2021 Zoë Ångström".encode("utf-8")})
+    assert C.extract_credit(data) == "Zoë Ångström"
+
+
+def test_a_correct_ascii_credit_is_unchanged():
+    assert C.extract_credit(_jpeg({0x8298: b"(c) Jane Doe"})) == "Jane Doe"
+    assert C.fix_mojibake("Jane Doe / Stockzz") == "Jane Doe / Stockzz"
+
+
+def test_a_genuine_latin1_credit_is_unchanged():
+    # Latin-1 bytes in the file ("Müller" as 4D FC ...): not valid UTF-8, kept as Pillow read them
+    assert C.extract_credit(_jpeg({0x013B: "Zz Müller".encode("latin-1")})) == "Zz Müller"
+    for text in ("Zz Müller", "Ångström Zz", "Zoë", "Ã la carte", "© Jane Doe", "Zz 東京"):
+        assert C.fix_mojibake(text) == text
+
+
+def test_fix_mojibake_repairs_only_a_full_utf8_round_trip():
+    assert C.fix_mojibake("Â© Jane Doe") == "© Jane Doe"
+    assert C.fix_mojibake("ZoÃ« Ã\x85ngstrÃ¶m") == "Zoë Ångström"
+    assert C.fix_mojibake("Â© Zz Müller") == "Â© Zz Müller"   # half garbled, half genuine: left as it is
+    assert C.fix_mojibake("") == ""
+
+
+# ── the repair of the credits stored garbled (scripts/aa1181/photo_credit_repair_mojibake.py) ─────────────────────
+
+class _RepairConn:
+    def __init__(self):
+        self.executed = []
+
+    async def fetch(self, sql):
+        return [{"country": "Bhutan", "clearable": 2, "kept": 1}]
+
+    async def execute(self, sql, *a):
+        self.executed.append(" ".join(sql.split()))
+        return "UPDATE 2"
+
+    def transaction(self):
+        class _Tx:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+        return _Tx()
+
+    async def close(self):
+        pass
+
+
+def _repair_module():
+    import importlib.util
+    import pathlib
+
+    path = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "aa1181" / "photo_credit_repair_mojibake.py"
+    spec = importlib.util.spec_from_file_location("aa1181_credit_repair", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.mark.parametrize("argv,env,apply", [([], "0", False), (["--apply"], "0", True), ([], "1", True)])
+def test_the_repair_counts_and_clears_only_when_applied(monkeypatch, capsys, argv, env, apply):
+    import sys
+    import types
+
+    mod = _repair_module()
+    conn = _RepairConn()
+    monkeypatch.setitem(sys.modules, "asyncpg", types.SimpleNamespace(connect=AsyncMock(return_value=conn)))
+    monkeypatch.setenv("DATABASE_URL", "postgresql://zz/zz")
+    monkeypatch.setenv("REPAIR_APPLY", env)
+    asyncio.run(mod.main(argv))
+    out = capsys.readouterr().out
+    assert "country=Bhutan garbled_clearable=2 garbled_kept_no_original=1" in out
+    assert f"cleared={2 if apply else 0}" in out
+    if apply:
+        (sql,) = conn.executed
+        assert "SET credit = NULL" in sql and "s3_key_original IS NOT NULL" in sql and "status <> 'rejected'" in sql
+        assert "'Â'" in sql and "'Ã'" in sql
+    else:
+        assert conn.executed == []
+
+
+def test_the_repair_refuses_an_unknown_argument():
+    with pytest.raises(SystemExit):
+        _repair_module()._apply(["--aply"])

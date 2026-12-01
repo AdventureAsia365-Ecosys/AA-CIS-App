@@ -19,6 +19,8 @@ in the header segments) and returns one short credit, or None when the file name
      an agency credit line "Shutterstock" and the creator "f11photo");
   3. no base: the creator alone. A leading label ("Credit:", "Photo by") is dropped.
 
+EXIF text tags are read by Pillow as Latin-1; a UTF-8 value ("© Jane Doe") arrives as "Â© Jane Doe" and is repaired
+(:func:`fix_mojibake`) before it is cleaned.
 Values that name nobody are dropped (blank, only punctuation or digits, "Copyright", "unknown", a camera maker...).
 Contact details are removed from every field first: e-mail addresses, URLs and web domains, phone numbers (the
 credit is stored and shown; a photographer's contact is not attribution). The XMP packet is read only when it ends
@@ -69,7 +71,10 @@ _SPACE = re.compile(r"\s+")
 _LABEL = re.compile(r"(?i)^(?:photo\s+credit|credit|photo(?:graph)?(?:\s+by)?|photographer|image(?:\s+by)?|by)"
                     r"\s*(?::|\bby\b)?\s+")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
-_EDGE = " \t-–—_,;:./|·•*\"'"
+# UTF-8 text decoded as Latin-1 (Pillow reads EXIF ASCII tags such as Artist and Copyright as Latin-1): a lead byte
+# (U+00C2..U+00F4, "Â", "Ã", "Å", "â") followed by a continuation byte (U+0080..U+00BF), "©" read as "Â©".
+_UTF8_AS_LATIN1 = re.compile(r"[\u00c2-\u00f4][\u0080-\u00bf]")
+_EDGE = " \t-–—_,;:./|·•*\"'©"  # "©" too: an EXIF Artist "© Jane Doe" names Jane Doe
 
 # XMP (an XML packet inside the file, in JPEG, PNG, WebP and TIFF alike): element and attribute forms.
 _XMP_LI = r"<{tag}\b[^>]*>\s*(?:<rdf:(?:Seq|Bag|Alt)\b[^>]*>\s*)?<rdf:li\b[^>]*>(.*?)</rdf:li>"
@@ -82,8 +87,23 @@ _EXIF_ARTIST, _EXIF_COPYRIGHT, _EXIF_XP_AUTHOR = 0x013B, 0x8298, 0x9C9D
 _IPTC_BYLINE, _IPTC_CREDIT, _IPTC_COPYRIGHT = (2, 80), (2, 110), (2, 116)
 
 
+def fix_mojibake(value: str) -> str:
+    """``value`` with UTF-8 read back as Latin-1 repaired ("Â© Jane Doe" -> "© Jane Doe"), else unchanged.
+
+    Repaired only when every character is below U+0100, a UTF-8 lead-byte artefact is present and the Latin-1 bytes
+    decode as strict UTF-8: ASCII text and genuine Latin-1 text ("Müller", whose bytes are not valid UTF-8) stay as
+    they are."""
+    if not value or not _UTF8_AS_LATIN1.search(value) or any(ord(ch) > 0xFF for ch in value):
+        return value
+    try:
+        return value.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return value
+
+
 def _text(value) -> str:
-    """One metadata value as plain text: bytes decoded (UTF-8, else Latin-1), lists joined, controls removed."""
+    """One metadata value as plain text: bytes decoded (UTF-8, else Latin-1), UTF-8 read as Latin-1 repaired
+    (:func:`fix_mojibake`), lists joined, controls removed."""
     if value is None:
         return ""
     if isinstance(value, (list, tuple)):
@@ -93,6 +113,7 @@ def _text(value) -> str:
             value = value.decode("utf-8")
         except UnicodeDecodeError:
             value = value.decode("latin-1")
+    value = fix_mojibake(str(value))
     # EXIF Copyright holds "photographer\0editor"; keep both parts as words.
     return _SPACE.sub(" ", _CONTROL.sub(" ", str(value))).strip()
 
@@ -211,4 +232,5 @@ def extract_credit(data: bytes) -> Optional[str]:
         return None
 
 
-__all__ = ["HEADER_BYTES", "MAX_LEN", "XMP_MAX", "clean_rights", "compose", "extract_credit", "scrub_contacts"]
+__all__ = ["HEADER_BYTES", "MAX_LEN", "XMP_MAX", "clean_rights", "compose", "extract_credit", "fix_mojibake",
+           "scrub_contacts"]
