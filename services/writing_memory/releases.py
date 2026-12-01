@@ -21,8 +21,8 @@ release); the previous one goes from `retired` back to `active` on its own evide
 current status: a rollback must not be blocked). Release 0 has no previous: 409 `no_previous` (the memory switch is
 the answer there).
 
-Every state change writes one `acp_shared.audit_log` row (ids, statuses, numbers; never text) in the same
-transaction, last (the audit chain trigger holds a transaction lock, QRY-4).
+Every state change writes one `acp_shared.audit_log` row (ids, statuses, numbers; never text) in the same transaction,
+last (the audit chain trigger holds a transaction lock, QRY-4).
 """
 from __future__ import annotations
 
@@ -33,6 +33,8 @@ from typing import Any, Optional
 from uuid import UUID
 
 import structlog
+
+from services.writing_memory import rules as rules_mod
 
 logger = structlog.get_logger()
 
@@ -714,8 +716,7 @@ async def attach_evidence(conn, release_id: str, *, r0_run_id: Optional[str] = N
 
 async def approve(conn, release_id: str, *, approved_by: str, approval_ref: Optional[str] = None,
                   allow_agent: bool = False) -> dict:
-    """evaluated -> approved: one human's click (ADR 0010 decision 1; AA-921 S300: it approves the candidate rules too,
-    rules.approve_for_release). `allow_agent` (release-0 CLI, empty class, decision in approval_ref): the ADR note."""
+    """evaluated -> approved: one human's click (ADR 0010 d1; AA-921: approves its rules too); allow_agent: is_human."""
     rel = await get_release(conn, release_id, for_update=True)
     if rel is None:
         raise ReleaseError(404, "not_found", "Unknown release")
@@ -724,8 +725,7 @@ async def approve(conn, release_id: str, *, approved_by: str, approval_ref: Opti
         raise ReleaseError(403, "no_actor", "an approval needs a signed-in admin (never a job)")
     if rel["status"] != "evaluated":
         raise ReleaseError(409, "not_evaluated", f"a {rel['status']} release cannot be approved (evaluate it first)")
-    from services.writing_memory.rules import approve_for_release
-    problem, promoted = await approve_for_release(conn, rel, approved_by=str(approved_by))
+    problem, promoted = await rules_mod.approve_for_release(conn, rel, approved_by=str(approved_by))
     if problem:
         raise ReleaseError(409, *problem)
     row = await conn.fetchrow(
@@ -747,9 +747,9 @@ async def reject(conn, release_id: str, *, actor: str, reason: str) -> dict:
     row = await conn.fetchrow(
         f"""UPDATE shared.writing_memory_release SET status = 'rejected', rejected_by = $2, rejected_reason = $3
              WHERE release_id = $1::uuid RETURNING {_COLUMNS}""", str(release_id), actor[:128], reason[:500])
-    out = dict(row)
-    await _audit(conn, out, actor, "rejected")
-    return out
+    moved = await rules_mod.unapprove_for_release(conn, rel)     # AA-921: its rules go back to candidate
+    await _audit(conn, dict(row), actor, "rejected", {"rules_unapproved": moved})
+    return dict(row)
 
 
 async def _active_of(conn, rel: dict, *, for_update: bool = True) -> Optional[dict]:
@@ -826,9 +826,9 @@ async def rollback(conn, release_id: str, *, actor: str, reason: str) -> dict:
         if type(e).__name__ in ("CheckViolationError", "RaiseError", "RestrictViolationError", "UniqueViolationError"):
             raise _db_refused(e)
         raise
-    out = dict(row)
+    out, moved = dict(row), await rules_mod.unapprove_for_release(conn, rel)     # AA-921: back to candidate
     await _audit(conn, rel, actor, "rolled_back", {"to_release_id": out["release_id"],
-                                                     "to_release_no": out["release_no"]})
+                                                     "to_release_no": out["release_no"], "rules_unapproved": moved})
     logger.info("wm_release_rolled_back", writer=rel["writer"], scope=rel["scope"], from_no=rel["release_no"],
                 to_no=out["release_no"])
     await reverify_scan_in_tx(conn, actor=actor)

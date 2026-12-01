@@ -8,7 +8,9 @@ the same transaction. Before S300 nothing could, and a tenant release with a sum
   * a tenant release holding a candidate summary: approve -> the summary is `approved` by the approver, the audit row
     lists it, and the release activates (the CIS 287 trigger's "rules approved or active" check holds);
   * a summary rejected after the draft refuses the approval (409 rules_not_ready) and nothing moves;
-  * a summary edited after the draft (its text no longer the evaluated text) refuses it (409 items_changed).
+  * a summary edited after the draft (its text no longer the evaluated text) refuses it (409 items_changed);
+  * S300 review: rejecting an approved release, or rolling back an active one, moves the rules it approved back to
+    `candidate` (approver cleared), except a rule another approved / active release still holds.
 Each test runs in one transaction that is rolled back (helpers shared with test_aa921_exemplars).
 """
 import json
@@ -107,3 +109,48 @@ async def test_a_summary_edited_after_the_draft_refuses_the_approval(conn):
         await rel.approve(conn, draft["release_id"], approved_by=ADMIN, approval_ref="pytest")
     assert (e.value.status, e.value.code) == (409, "items_changed")
     assert (await conn.fetchval("SELECT status FROM shared.writing_rule WHERE rule_id = $1::uuid", rid)) == "candidate"
+
+
+async def _rule_state(c, rid):
+    return tuple(await c.fetchrow("SELECT status, approved_by FROM shared.writing_rule WHERE rule_id = $1::uuid", rid))
+
+
+@pytest.mark.asyncio
+async def test_rejecting_an_approved_release_puts_its_summary_back_to_candidate(conn):
+    t = await _tenant(conn)
+    await _activate_release0(conn, "t9_blog", tenant=t)
+    rid = await _summary(conn, t)
+    draft = await _evaluated_draft(conn, t, rid)
+    await rel.approve(conn, draft["release_id"], approved_by=ADMIN, approval_ref="pytest")
+    assert await _rule_state(conn, rid) == ("approved", ADMIN)
+    await rel.reject(conn, draft["release_id"], actor=f"admin:{ADMIN}", reason="not now")
+    assert await _rule_state(conn, rid) == ("candidate", None)
+    audit = await conn.fetchval(
+        "SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 "
+        "AND action = 'writing_memory.release_rejected' ORDER BY created_at DESC LIMIT 1", draft["release_id"])
+    assert (audit if isinstance(audit, dict) else json.loads(audit))["rules_unapproved"] == [rid]
+
+
+@pytest.mark.asyncio
+async def test_a_rule_another_approved_release_holds_stays_approved(conn):
+    t = await _tenant(conn)
+    await _activate_release0(conn, "t9_blog", tenant=t)
+    rid = await _summary(conn, t)
+    first = await _evaluated_draft(conn, t, rid)
+    second = await _evaluated_draft(conn, t, rid)
+    await rel.approve(conn, first["release_id"], approved_by=ADMIN, approval_ref="pytest")
+    await rel.approve(conn, second["release_id"], approved_by=ADMIN, approval_ref="pytest")
+    await rel.reject(conn, first["release_id"], actor=f"admin:{ADMIN}", reason="keep the second")
+    assert await _rule_state(conn, rid) == ("approved", ADMIN)
+
+
+@pytest.mark.asyncio
+async def test_rolling_back_the_release_puts_its_summary_back_to_candidate(conn):
+    t = await _tenant(conn)
+    await _activate_release0(conn, "t9_blog", tenant=t)
+    rid = await _summary(conn, t)
+    draft = await _evaluated_draft(conn, t, rid)
+    await rel.approve(conn, draft["release_id"], approved_by=ADMIN, approval_ref="pytest")
+    await rel.activate(conn, draft["release_id"], actor=f"admin:{ADMIN}")
+    back = await rel.rollback(conn, draft["release_id"], actor=f"admin:{ADMIN}", reason="drill")
+    assert back["release_no"] == 0 and await _rule_state(conn, rid) == ("candidate", None)

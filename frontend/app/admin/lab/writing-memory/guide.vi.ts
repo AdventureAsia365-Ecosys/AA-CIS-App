@@ -201,7 +201,8 @@ export const WRITING_MEMORY_GUIDE_VI: GuideContent = {
             + "của tenant thử nghiệm).",
           "Duyệt một bản phát hành cũng duyệt các quy tắc ứng viên nó chứa (ứng viên → đã duyệt), nên quy tắc đã được "
             + "đánh giá chính là quy tắc được duyệt. Quy tắc bị từ chối hoặc bị sửa sau khi soạn bản nháp sẽ chặn việc "
-            + "duyệt: hãy soạn bản phát hành mới.",
+            + "duyệt: hãy soạn bản phát hành mới. Từ chối hoặc quay lui bản phát hành đó đưa các quy tắc của nó về "
+            + "ứng viên (trừ khi một bản phát hành khác đã duyệt hoặc đang chạy còn giữ chúng).",
           "Mỗi tháng một bản phát hành thường kỳ cho mỗi trình viết và chủ sở hữu (lịch phát hành tháng). Quy tắc từ "
             + "vựng, khẩn cấp và quay lui không phải chờ lịch này.",
           "Bản đang chạy bị gắn cờ 'cần kiểm lại' khi golden set, một tuyến model hoặc các gate đã đổi kể từ bằng chứng "

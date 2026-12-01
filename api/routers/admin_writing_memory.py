@@ -612,9 +612,9 @@ async def run(body: RunBody, request: Request, x_admin_user_id: Optional[str] = 
         if refusal:
             raise HTTPException(status_code=409, detail=refusal)
         payload.update(extra)
-    now = _job_stamp()
-    job_id, created = await enqueue(pool, kind, payload, idempotency_key=f"{kind}:admin:{now}",
-                                    created_by=f"admin:{actor}")
+    # one run a minute per what it does (S300: mine / summaries share a kind; tenants and writers never merge)
+    key = ":".join([kind, body.kind, str(body.tenant_id or "all"), body.writer or "all", "admin", _job_stamp()])
+    job_id, created = await enqueue(pool, kind, payload, idempotency_key=key, created_by=f"admin:{actor}")
     return {"job_id": job_id, "kind": kind, "created": created}
 
 

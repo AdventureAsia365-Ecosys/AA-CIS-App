@@ -391,7 +391,7 @@ export interface VoiceMemory {
 
 export const SUMMARY_WRITERS = ["t2", "t9_blog", "t9_social"] as const;
 export type SummaryWriter = (typeof SUMMARY_WRITERS)[number];
-/** The setting that switches the drafter (CIS 509); Platform › Settings opens on it. */
+/** The setting that switches the drafter (CIS 510); Platform › Settings opens on it. */
 export const PREF_SUMMARY_SETTING = "cis.writing_memory.pref_summary_enabled";
 export const PREF_SETTINGS_HREF = `/admin/platform/settings?app=cis&area=quality&key=${PREF_SUMMARY_SETTING}`;
 export const RELEASES_HREF = "/admin/lab/writing-memory?tab=releases";
@@ -423,6 +423,12 @@ export function summaryTone(status: SummaryShownStatus): "success" | "info" | "w
   if (status === "candidate") return "warning";
   if (status === "quarantined" || status === "rejected") return "danger";
   return "neutral";
+}
+
+/** POST /admin/writing-memory/run's answer; `created` false = the same run was already queued this minute. */
+export interface RunQueued { job_id: string; kind: string; created: boolean }
+export function runOutcome(r: RunQueued): "queued" | "already_queued" {
+  return r.created === false ? "already_queued" : "queued";
 }
 
 /** Why "Draft summary" is not offered for one writer, or null when it is (the API refuses the same cases). */

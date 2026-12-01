@@ -10,7 +10,7 @@
                               trigger ends the job as succeeded with `ran: false` and the reason (nothing to retry).
                               AA-921 WM-28: {"mode": "preference_summary"} drafts the tenant preference summaries
                               instead (same caps; off unless the setting cis.writing_memory.pref_summary_enabled,
-                              CIS 509: `state: needs_llm_path`); optional `tenant_id` / `writer` narrow the run.
+                              CIS 510: `state: needs_llm_path`); optional `tenant_id` / `writer` narrow the run.
 
   writing_memory_r0           AA-918 WM-15: the R0 replay ($0, no model call) of up to 20 rules, each result kept on
                               its rule (`lint.r0`); or, with {"baseline": true}, the sanity check alone (the gates
@@ -85,7 +85,7 @@ async def run_mine_job(ctx: JobContext) -> dict:
     from services.writing_memory.mining import TRIGGERS, run_gate, run_mine
     if ctx.payload.get("mode") == "preference_summary":
         # AA-921 WM-28: the tenant preference summaries (same stage, route and caps; its own run, outside the
-        # miner's monthly run count). Off unless the CIS 509 switch is on: no call, state needs_llm_path. S300: the
+        # miner's monthly run count). Off unless the CIS 510 switch is on: no call, state needs_llm_path. S300: the
         # Tenant 360 Brand & voice tab narrows a run to its tenant (and one writer).
         from services.writing_memory.preference import run_preference
         result = await run_preference(ctx.pool, ctx, tenant_id=ctx.payload.get("tenant_id"),

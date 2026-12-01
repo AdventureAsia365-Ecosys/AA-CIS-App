@@ -212,7 +212,8 @@ export const WRITING_MEMORY_GUIDE: GuideContent = {
             + "1).",
           "Approving a release also approves the candidate rules it holds (candidate → approved), so the rules that "
             + "were evaluated are the rules approved. A rule rejected or edited since the draft refuses the approval: "
-            + "draft a new release.",
+            + "draft a new release. Rejecting or rolling back that release puts its rules back to candidate (unless "
+            + "another approved or live release holds them).",
           "One regular release per writer and owner per month (the monthly train). Lexicon rules, emergencies and "
             + "rollbacks do not wait for it.",
           "A live release is flagged 'reverify' when the golden set, a model route or the gates changed since its "

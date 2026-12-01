@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  PREF_SETTINGS_HREF, PREF_SUMMARY_SETTING, SUMMARY_WRITERS, draftBlock, summaryOpen, summaryTone,
+  PREF_SETTINGS_HREF, PREF_SUMMARY_SETTING, SUMMARY_WRITERS, draftBlock, runOutcome, summaryOpen, summaryTone,
 } from "./writingMemory.ts";
 
 const ON = { enabled: true, state: "ready", setting: PREF_SUMMARY_SETTING, min_signals: 4, min_pieces: 2,
@@ -44,4 +44,9 @@ test("tones: quarantined and rejected read as danger, active as success", () => 
   assert.equal(summaryTone("rejected"), "danger");
   assert.equal(summaryTone("active"), "success");
   assert.equal(summaryTone("candidate"), "warning");
+});
+
+test("a repeat click in the same minute reads 'already queued' (the API answers created=false)", () => {
+  assert.equal(runOutcome({ job_id: "j", kind: "writing_memory_mine", created: true }), "queued");
+  assert.equal(runOutcome({ job_id: "j", kind: "writing_memory_mine", created: false }), "already_queued");
 });

@@ -27,7 +27,7 @@ NOW = datetime(2026, 10, 30, tzinfo=timezone.utc)
 
 
 def _switch(monkeypatch, on: bool, **values):
-    """The CIS 509 settings as an administrator set them (the reader's other keys keep their defaults)."""
+    """The CIS 510 settings as an administrator set them (the reader's other keys keep their defaults)."""
     real = pref.settings.get
     vals = {pref.ENABLED_SETTING: on, **{getattr(pref, k): v for k, v in values.items()}}
     monkeypatch.setattr(pref.settings, "get", lambda key, tenant_id=None: vals[key] if key in vals else real(key))
@@ -207,7 +207,7 @@ def test_the_admin_run_route_refuses_preference_summaries_while_off(monkeypatch)
     assert e.value.status_code == 409 and e.value.detail["code"] == "needs_llm_path"
 
 
-# ── S300: the CIS 509 settings, one-tenant runs, the Brand & voice read and the release approval of rules ─────────
+# ── S300: the CIS 510 settings, one-tenant runs, the Brand & voice read and the release approval of rules ─────────
 
 def test_thresholds_come_from_the_settings(monkeypatch):
     sigs = [_sig(i) for i in range(5)]
@@ -345,9 +345,12 @@ def test_the_run_route_scopes_tenant_and_writer_to_preference_summaries(monkeypa
 
     queued = {}
 
+    keys = []
+
     async def _enqueue(pool, kind, payload, **kw):
         queued.update(kind=kind, payload=payload)
-        return "job-1", True
+        keys.append(kw["idempotency_key"])
+        return "job-1", len(keys) == 1
     monkeypatch.setattr("shared.jobs.registry.enqueue", _enqueue)
 
     class Conn4:
@@ -358,6 +361,22 @@ def test_the_run_route_scopes_tenant_and_writer_to_preference_summaries(monkeypa
     assert out["job_id"] == "job-1" and queued["kind"] == "writing_memory_mine"
     assert queued["payload"]["tenant_id"] == tid and queued["payload"]["writer"] == "t9_blog"
     assert queued["payload"]["mode"] == "preference_summary"
+    # S300 review: the idempotency key names the run (mode, tenant, writer), so another writer, another tenant or a
+    # mining run in the same minute is its own job; a repeat click answers created=false (the UI: "already queued")
+    again = asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid, writer="t9_blog"),
+                              _route_req(Conn4()), x_admin_user_id=None))
+    assert again["created"] is False and keys[1] == keys[0]
+    asyncio.run(r.run(r.RunBody(kind="preference_summary", tenant_id=tid), _route_req(Conn4()), x_admin_user_id=None))
+    monkeypatch.setattr(r.mining, "run_gate", _no_refusal)
+    asyncio.run(r.run(r.RunBody(kind="mine"), _route_req(Conn4()), x_admin_user_id=None))
+    assert len(set(keys)) == 3
+    assert keys[0].split(":")[:4] == ["writing_memory_mine", "preference_summary", tid, "t9_blog"]
+    assert keys[2].split(":")[:4] == ["writing_memory_mine", "preference_summary", tid, "all"]
+    assert keys[3].split(":")[:4] == ["writing_memory_mine", "mine", "all", "all"]
+
+
+async def _no_refusal(conn, trigger):
+    return None, {}
 
 
 def test_summary_verdict_shows_a_quarantine_and_the_failed_checks():

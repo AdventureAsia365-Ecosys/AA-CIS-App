@@ -13,9 +13,9 @@ one click), where insertion.rule_line renders it as "- Voice: ...".
                     a specific (a digit, or a mask token [N] / [PRICE] / [TIME] / [URL] / [NAME]) or an add-verb
                     (lint.constraint_only). A voice summary describes tone and form; it never states a fact.
 
-The drafter is OFF by default: the setting `cis.writing_memory.pref_summary_enabled` (CIS 509, Platform > Settings;
+The drafter is OFF by default: the setting `cis.writing_memory.pref_summary_enabled` (CIS 510, Platform > Settings;
 it replaced the worker env WRITING_MEMORY_PREF_SUMMARY) is false, so `run_preference` makes no call and returns
-`state: needs_llm_path`, and the admin route answers 409 `needs_llm_path`. Its thresholds are settings too (CIS 509):
+`state: needs_llm_path`, and the admin route answers 409 `needs_llm_path`. Its thresholds are settings too (CIS 510):
 `cis.writing_memory.pref_min_signals` (>= 4 edits) on `cis.writing_memory.pref_min_pieces` (>= 2 pieces) of one tenant
 and writer, and at most `cis.writing_memory.pref_max_drafts_per_run` (10) calls a run. A run may be narrowed to one
 tenant (and one writer): the Tenant 360 Brand & voice tab drafts for its tenant only (S300).
@@ -78,7 +78,7 @@ SUMMARY_SCHEMA = {
 
 
 def enabled() -> bool:
-    """The administrator's switch (CIS 509; default off: no call)."""
+    """The administrator's switch (CIS 510; default off: no call)."""
     return bool(settings.get(ENABLED_SETTING))
 
 

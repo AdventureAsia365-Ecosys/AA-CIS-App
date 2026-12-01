@@ -37,7 +37,7 @@ or `preference_summary` (a tenant's ≤ 5-sentence voice summary; AA-921 WM-28, 
 drafted on the judge route from that tenant's pass signals only, linted like a rule plus `unsourced_claim` — a promise
 word, a specific or an add-verb quarantines it, stored `rejected` with `quarantine: true` — and released like any tenant
 rule; the drafting is the `writing_memory_mine` job with `mode: preference_summary`, optionally narrowed to one
-tenant and writer, off unless the setting `cis.writing_memory.pref_summary_enabled` is on (CIS 509, Platform ›
+tenant and writer, off unless the setting `cis.writing_memory.pref_summary_enabled` is on (CIS 510, Platform ›
 Settings; thresholds `cis.writing_memory.pref_min_signals` / `pref_min_pieces` / `pref_max_drafts_per_run`), else
 `needs_llm_path` and no call; shown and drafted per writer on Tenant 360 › Brand & voice). A rule may only cut, ban,
 rephrase or format; it never adds content, and fact gates (F1, F17, F9_cta_fact, Jev) outrank it.

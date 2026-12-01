@@ -3,7 +3,7 @@
 // on Tenant 360 › Brand & voice (tech lead S265: summaries live here, not on the Writing memory page). Reads the same
 // GET /admin/writing-memory/tenants/{id}/voice as the Voice memory card (`summaries`, `eligibility`, `preference`).
 //
-//   per writer   its usable edits and pieces against the thresholds (settings, CIS 509), the newest summary with its
+//   per writer   its usable edits and pieces against the thresholds (settings, CIS 510), the newest summary with its
 //                status (a quarantined draft shows the check that stopped it), and for an admin who may write:
 //                Draft summary   POST /admin/writing-memory/run {kind: preference_summary, tenant_id, writer} (one paid
 //                                judge-route call, in the learning-loop caps); disabled with the reason when the switch
@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast } from "../../../_kit";
 import {
   PREF_SETTINGS_HREF, RELEASES_HREF, SUMMARY_WRITERS, WM_API, draftBlock, summaryTone,
-  type DraftBlock, type SummaryEligibility, type SummaryWriter, type VoiceMemory, type VoiceSummary,
+  runOutcome, type DraftBlock, type RunQueued, type SummaryEligibility, type SummaryWriter, type VoiceMemory, type VoiceSummary,
 } from "@/lib/writingMemory";
 import { useWmAdmin } from "../../lab/writing-memory/useWmAdmin";
 import { Tenant360VoiceMemory } from "./Tenant360VoiceMemory";
@@ -107,8 +107,9 @@ function useSummaryActions(tenantId: string, writer: SummaryWriter, t: T) {
   };
   const draft = async () => {
     setBusy(true);
-    report(await wm.send("/run", "POST", { kind: "preference_summary", tenant_id: tenantId, writer }), t("queued"));
+    const r = await wm.send<RunQueued>("/run", "POST", { kind: "preference_summary", tenant_id: tenantId, writer });
     setBusy(false);
+    report(r, r.ok && runOutcome(r.data) === "already_queued" ? t("alreadyQueued") : t("queued"));
   };
   const reject = async (ruleId: string, reason: string) => {
     setBusy(true);
