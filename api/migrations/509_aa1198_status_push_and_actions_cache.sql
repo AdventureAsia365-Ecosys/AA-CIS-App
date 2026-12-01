@@ -1,4 +1,4 @@
--- Migration 510: AA-1198 (S300, the Ecosystem status page leftovers) — the SEV1/2 push and the GitHub Actions cache
+-- Migration 509: AA-1198 (S300, the Ecosystem status page leftovers) — the SEV1/2 push and the GitHub Actions cache
 -- source: two more kinds on the CIS 475 status tables and five settings.
 --
 -- Why. AA-1141 / AA-1142 closed with four leftovers (root Linear AA-1198). Two need the database:
@@ -28,7 +28,7 @@
 --        cis.ops.status_actions_cache_limit_gb      numeric GB 1-1000, default 10 (GitHub's limit per repo)
 --        cis.ops.status_actions_cache_every_minutes int minutes 15-1440, default 60
 --      Each seed row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   4. Register 510.
+--   4. Register 509.
 --
 -- Behaviour on apply. None for running code: the code on main writes neither new kind and reads none of the keys.
 -- The code PR (the same PR, lesson S299 CIS 505: a migration that seeds settings ships with its reader) degrades
@@ -40,9 +40,9 @@
 -- Class: CONTRACT (root ADR 0017 decision 3; no migrate directive line): CHECK changes on existing tables and config
 -- rows. Applied on Dev by Infra Migration Apply when the job tables are idle (ADR 0017a).
 --
--- Number. CIS main max is 508 on 01/12/2026 and S300 lane l921 holds 509 on its branch, so 510. If the owner main
--- max + 1 differs at merge, renumber: git grep '510' in this file, compiled_defaults.json's _generated line,
--- tests/integration/test_aa1198_migration_510.py and docs/implementation-notes/AA-1198.md.
+-- Number. CIS main max is 508 on 01/12/2026; the S300 ordering ships AA-1198 first (509) and moves lane l921 to 510.
+-- If the owner main max + 1 differs at merge, renumber: git grep '509' in this file, compiled_defaults.json's _generated line,
+-- tests/integration/test_aa1198_migration_509.py and docs/implementation-notes/AA-1198.md.
 --
 -- Locks. ALTER TABLE ... DROP / ADD CONSTRAINT NOT VALID takes ACCESS EXCLUSIVE on each table for the catalog
 -- change only (no scan; lock_timeout 5s bounds the wait behind the sampler); VALIDATE scans with SHARE UPDATE
@@ -89,7 +89,7 @@ ON CONFLICT (key) DO NOTHING;
 -- settings-seed:end
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('510', now(), 'AA-1198: status page SEV1/2 push and GitHub Actions cache source (ops kinds, cis.ops.status_push_*, _actions_cache_*)')
+VALUES ('509', now(), 'AA-1198: status page SEV1/2 push and GitHub Actions cache source (ops kinds, cis.ops.status_push_*, _actions_cache_*)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

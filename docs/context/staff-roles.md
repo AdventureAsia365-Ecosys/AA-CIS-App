@@ -734,7 +734,7 @@ sources were already on Spend. Their numbers keep a `SourceHint` / KpiTile `info
 `frontend/app/admin/overview/_components/sources.ts` (guard `tests/unit/test_aa858_overview_sources.py`). The AA-858
 business cards (`overview/_components/`) stay in the repo, rendered nowhere; `GET /admin/overview/ops` stays for them.
 
-**SEV1/2 push, Actions cache, admin route data (AA-1198, S300, CIS 510).** After each tick the `ops_status_sample`
+**SEV1/2 push, Actions cache, admin route data (AA-1198, S300, CIS 509).** After each tick the `ops_status_sample`
 run makes a push pass (`api/services/ops_status/push.py`): it builds the page's own verdict (range 24 h) inside
 `ops_overview.cache.cache_only()` (CloudWatch sections only from the page's Redis cache, never a new AWS read) and,
 for an item that first reaches `cis.ops.status_push_floor` (default sev2) while open, rings the admin bell

@@ -11,7 +11,7 @@ items it always sees: health checks, ECS services and failed rollouts, alarm eve
 database rows, AI spend caps, SLO / external check items when cached, delivery. A CloudWatch alarm already e-mails its
 own topic in real time, so an item that depends on CloudWatch alone is not lost when the cache is cold.
 
-**Episode.** One ``acp_shared.ops_event`` row of kind ``status_push`` per item and episode (CIS 510 widens the kind
+**Episode.** One ``acp_shared.ops_event`` row of kind ``status_push`` per item and episode (CIS 509 widens the kind
 CHECK; no new table): created the first tick the item is at or above the floor, ``details`` keeps ``last_seen``,
 ``notified_at``, ``notified_severity`` and the e-mail outcome; ended (``ended_at``) once the item has been gone (or
 below the floor) for ``cis.ops.status_push_clear_minutes``, so a tick that could not see a source does not start a new
@@ -315,7 +315,7 @@ async def run(pool: Any, redis: Any = None, *, now: Optional[datetime] = None, j
     try:
         sent = await _apply(pool, p, now, job_id, out)
     except asyncpg.exceptions.CheckViolationError:
-        # before CIS 510 the ops_event kind CHECK refuses 'status_push': nothing was written (one transaction)
+        # before CIS 509 the ops_event kind CHECK refuses 'status_push': nothing was written (one transaction)
         return {**out, "status": "not_migrated", "created": 0, "notified": 0, "closed": 0}
     emails = await _mail(pool, sent, sns_client, client_factory or default_factory)
     if emails:

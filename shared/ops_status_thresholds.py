@@ -67,7 +67,7 @@ CERT_WARN_DAYS = "cis.ops.status_cert_warn_days"
 CERT_CRIT_DAYS = "cis.ops.status_cert_crit_days"
 INCIDENT_LOOKBACK_MIN = "cis.ops.status_incident_lookback_min"
 TENANT_TOP_N = "cis.ops.status_tenant_top_n"
-# CIS 510 (AA-1198, the leftovers of the page): the SEV1/2 push (switch, severity floor, how long an item must be gone
+# CIS 509 (AA-1198, the leftovers of the page): the SEV1/2 push (switch, severity floor, how long an item must be gone
 # before its episode ends) and the GitHub Actions cache source (per-repo limit, how often it is read).
 PUSH_ENABLED = "cis.ops.status_push_enabled"
 PUSH_FLOOR = "cis.ops.status_push_floor"

@@ -499,7 +499,7 @@ def actions_cache_sample(repo: str, app: str, status: int, body: Any, limit_gb: 
 
 
 async def actions_cache_part(pool, at: datetime, job_id: Optional[str], out: dict, client: Any = None) -> None:
-    """AA-1198: the Actions cache usage per repo, when due. Raises before CIS 510 (the kind CHECK): the tick names
+    """AA-1198: the Actions cache usage per repo, when due. Raises before CIS 509 (the kind CHECK): the tick names
     it."""
     import os
 

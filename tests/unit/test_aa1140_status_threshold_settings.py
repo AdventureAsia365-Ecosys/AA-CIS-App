@@ -26,7 +26,7 @@ DEFAULTS = {
     t.BURN_FAST_FACTOR: 14.4,
     t.BURN_SLOW_WINDOW_HOURS: 6, t.BURN_SLOW_FACTOR: 6, t.CERT_WARN_DAYS: 21, t.CERT_CRIT_DAYS: 7,
     t.INCIDENT_LOOKBACK_MIN: 60, t.TENANT_TOP_N: 10,
-    # AA-1198 (CIS 510): the SEV1/2 push and the GitHub Actions cache source
+    # AA-1198 (CIS 509): the SEV1/2 push and the GitHub Actions cache source
     t.PUSH_ENABLED: True, t.PUSH_FLOOR: "sev2", t.PUSH_CLEAR_MINUTES: 15, t.ACTIONS_CACHE_LIMIT_GB: 10,
     t.ACTIONS_CACHE_EVERY_MINUTES: 60,
 }

@@ -121,7 +121,7 @@ async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     assert got[("ecs_service", f"aa-crm-{ENV}-web")] == "unknown"
     assert got[("app_health", "crm")] == "down" and got[("app_health", "cis")] == "ok"
     assert ("queue", "shared.job") in got and ("database", "rds") in got and ("alarms", "all") in got
-    if out.get("actions_cache") != "not_due":   # AA-1198 (CIS 510): one sample per repo, a refused read is unknown
+    if out.get("actions_cache") != "not_due":   # AA-1198 (CIS 509): one sample per repo, a refused read is unknown
         assert got[("actions_cache", "AA-CIS-App")] == "ok" and got[("actions_cache", "AA-Website")] == "unknown"
         assert out["actions_cache_samples"] == len(sampler.GITHUB_REPOS)
     db = await pool.fetchval("SELECT value::text FROM acp_shared.ops_sample WHERE job_id = $1::uuid AND kind = "

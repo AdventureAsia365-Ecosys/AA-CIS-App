@@ -1,4 +1,4 @@
-"""AA-1198 — CIS 510 on a real Postgres (conftest replays every migration): the new ops_event kinds (status_push, drill)
+"""AA-1198 — CIS 509 on a real Postgres (conftest replays every migration): the new ops_event kinds (status_push, drill)
 and ops_sample kind (actions_cache) are accepted and an unknown kind is still refused; the five settings equal the
 compiled defaults with a complete guide; a re-run changes nothing. Then the SEV1/2 push end to end on the database: a
 SEV2 item notifies exactly once (one admin bell, one SNS publish on a fake client), nothing while it is set aside, and
@@ -20,8 +20,8 @@ from shared import ops_status_thresholds as th  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-M510 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                    "510_aa1198_status_push_and_actions_cache.sql")
+M509 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
+                    "509_aa1198_status_push_and_actions_cache.sql")
 ROW = ("SELECT default_value::text AS d, value_type, unit, min_value::float8 AS lo, max_value::float8 AS hi, "
        "allowed_values::text AS av, area, scope_kind, impact, approval, enforced, label, description, "
        "shared.setting_guide_complete(guide) AS guided FROM shared.setting_definition WHERE key = $1")
@@ -64,8 +64,8 @@ async def pool():
 
 
 @pytest.mark.asyncio
-async def test_510_registered_and_the_new_kinds_are_accepted(conn):
-    assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '510'") == 1
+async def test_509_registered_and_the_new_kinds_are_accepted(conn):
+    assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '509'") == 1
     for kind in ("status_push", "drill", "deploy"):
         assert await conn.fetchval(EV, kind, f"zz1198-{kind}", f"zz1198:{kind}") is not None
     await conn.execute(SAMPLE, "actions_cache")
@@ -76,7 +76,7 @@ async def test_510_registered_and_the_new_kinds_are_accepted(conn):
 
 
 @pytest.mark.asyncio
-async def test_510_keys_are_the_compiled_defaults(conn):
+async def test_509_keys_are_the_compiled_defaults(conn):
     for key, (default, vtype, unit, bounds) in EXPECTED.items():
         row = await conn.fetchrow(ROW, key)
         assert row is not None, key
@@ -90,8 +90,8 @@ async def test_510_keys_are_the_compiled_defaults(conn):
 
 
 @pytest.mark.asyncio
-async def test_rerun_510_changes_nothing(conn):
-    body = open(M510, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
+async def test_rerun_509_changes_nothing(conn):
+    body = open(M509, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
     q = "SELECT key, label, description, guide::text AS g FROM shared.setting_definition ORDER BY key"
     before = await conn.fetch(q)
     await conn.execute(body)
