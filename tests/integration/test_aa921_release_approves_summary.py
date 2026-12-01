@@ -75,9 +75,10 @@ async def test_the_release_click_approves_its_summary_and_the_release_activates(
     row = await conn.fetchrow("SELECT status, approved_by, approved_at FROM shared.writing_rule "
                               "WHERE rule_id = $1::uuid", rid)
     assert row["status"] == "approved" and row["approved_by"] == ADMIN and row["approved_at"] is not None
-    audit = await conn.fetchval(
-        "SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 "
-        "AND action = 'writing_memory.release_approved' ORDER BY created_at DESC LIMIT 1", draft["release_id"])
+    rows = await conn.fetch("SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 "
+                            "AND action = 'writing_memory.release_approved'", draft["release_id"])
+    assert len(rows) == 1      # one row per release and action: picked by key, no order needed
+    audit = rows[0]["details"]
     details = audit if isinstance(audit, dict) else json.loads(audit)
     assert details["rules_approved"] == [rid]
     active = await rel.activate(conn, draft["release_id"], actor=f"admin:{ADMIN}")
@@ -125,9 +126,10 @@ async def test_rejecting_an_approved_release_puts_its_summary_back_to_candidate(
     assert await _rule_state(conn, rid) == ("approved", ADMIN)
     await rel.reject(conn, draft["release_id"], actor=f"admin:{ADMIN}", reason="not now")
     assert await _rule_state(conn, rid) == ("candidate", None)
-    audit = await conn.fetchval(
-        "SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 "
-        "AND action = 'writing_memory.release_rejected' ORDER BY created_at DESC LIMIT 1", draft["release_id"])
+    rows = await conn.fetch("SELECT details FROM acp_shared.audit_log WHERE resource_id = $1 "
+                            "AND action = 'writing_memory.release_rejected'", draft["release_id"])
+    assert len(rows) == 1      # one row per release and action: picked by key, no order needed
+    audit = rows[0]["details"]
     assert (audit if isinstance(audit, dict) else json.loads(audit))["rules_unapproved"] == [rid]
 
 

@@ -132,7 +132,7 @@ function RowActions({ t, tenantId, writer, s, block }: {
     <>
       <div style={row}>
         <Button size="sm" variant="secondary" disabled={!!block || busy} onClick={draft}
-          data-testid={`voice-summary-draft-${writer}`}>{t("draft")}</Button>
+          testId={`voice-summary-draft-${writer}`}>{t("draft")}</Button>
         <BlockNote t={t} block={block} />
         {candidate && !rejecting && (
           <Button size="sm" variant="ghost" onClick={() => setRejecting(true)}>{t("reject")}</Button>
