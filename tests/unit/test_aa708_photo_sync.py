@@ -151,9 +151,10 @@ async def test_sync_matches_tour_and_destination_and_uploads_three_sizes():
     assert a[4] == "The Druk Path - 8 days" and a[2] == "Wangchuk Tour&Trek › The Druk Path - 8 days"
     assert a[7] == "11111111-1111-1111-1111-111111111111" and a[9] == "matched"
     assert a[8] == "22222222-2222-2222-2222-222222222222"
-    assert a[-3] is False                                   # match_destinations off: an existing destination kept
-    assert a[-2] == "photos/bhutan/i1-orig.jpg"             # original kept (migration 202)
-    assert a[-1] == "photos/bhutan/i1-960.webp"             # 960 w kept (migration 301, AA-995)
+    assert a[19] is False                                   # match_destinations off: an existing destination kept
+    assert a[20] == "photos/bhutan/i1-orig.jpg"             # original kept (migration 202)
+    assert a[21] == "photos/bhutan/i1-960.webp"             # 960 w kept (migration 301, AA-995)
+    assert a[22] is None                                    # credit (AA-1181 f): this plain JPEG names nobody
 
 
 @pytest.mark.asyncio
