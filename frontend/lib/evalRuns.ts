@@ -56,7 +56,10 @@ export interface TypedClaim {
   pos: number | null;
 }
 
-export interface GateReplay { passed?: boolean; first_failure?: string | null; blocking?: string[]; error?: string }
+export interface GateReplay {
+  passed?: boolean; first_failure?: string | null; blocking?: string[]; error?: string;
+  shadow_f17?: string[]; // AA-1169: trip-fact findings recorded in shadow mode (never blocking)
+}
 
 export interface ItemResult {
   result_id: string; arm: string; mode: string; phase: string; verdict: string; score: number | null;
@@ -263,7 +266,8 @@ export function gateLine(g: GateReplay | null): string | null {
   if (g.error) return `- Gate replay: could not be replayed (${g.error})`;
   const first = g.first_failure ? ` · first failure ${g.first_failure}` : "";
   const blocking = g.blocking?.length ? ` · blocking ${g.blocking.join(", ")}` : "";
-  return `- Gate replay: ${g.passed ? "passed" : "failed"}${first}${blocking}`;
+  const shadow = (g.shadow_f17 ?? []).map((f) => `\n  - shadow (not blocking): ${f}`).join("");
+  return `- Gate replay: ${g.passed ? "passed" : "failed"}${first}${blocking}${shadow}`;
 }
 
 function claimLines(claims: TypedClaim[]): string[] {

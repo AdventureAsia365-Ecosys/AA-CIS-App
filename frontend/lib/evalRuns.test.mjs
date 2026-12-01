@@ -112,6 +112,10 @@ test("one sample as Markdown: source, verdicts, gates, claims, output and a revi
   assert.match(broken, /Not rebuilt from the stored input/);
   assert.match(broken, /could not be replayed \(WriterFailed\)/);
   assert.match(broken, /None\.\n/);
+  // AA-1169 (S300): shadow-mode trip-fact findings are listed under the gate line, marked not blocking
+  const shadowed = itemMarkdown({ ...ITEM, results: [{ ...ITEM.results[0],
+    gate_replay: { passed: true, first_failure: null, blocking: [], shadow_f17: ["frames this trip as private: 'x'"] } }] });
+  assert.match(shadowed, /- Gate replay: passed\n  - shadow \(not blocking\): frames this trip as private: 'x'/);
   assert.match(broken, /No stored output\./);
 });
 

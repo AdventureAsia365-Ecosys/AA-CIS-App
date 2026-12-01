@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "w5-t9-r3",
+  "workflow": "t9",
+  "status": "registered",
+  "registered_by": "tech_lead",
+  "registered_on": "2026-12-01",
+  "golden_set": {
+    "name": "aa729",
+    "version": "1.7.0"
+  },
+  "eval_split": "gate",
+  "sample_ids": [
+    "t9b-006",
+    "t9b-008",
+    "t9b-013",
+    "t9b-014",
+    "t9b-019",
+    "t9b-020",
+    "t9b-024",
+    "t9b-025",
+    "t9b-028",
+    "t9b-029",
+    "t9b-033",
+    "t9b-034"
+  ],
+  "noise_sample_ids": [],
+  "release_id": null,
+  "judge": {
+    "model_key": "gpt-6-luna-openai",
+    "connection": "openai-direct",
+    "instrument": "aa1048-two-step-v7",
+    "advisory": true
+  },
+  "metrics": [
+    {
+      "name": "fail_claims_per_item",
+      "kind": "computed",
+      "direction": "lower",
+      "primary": true
+    },
+    {
+      "name": "item_fail_rate",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "first_pass_yield",
+      "kind": "computed",
+      "direction": "higher",
+      "target": {
+        "op": ">=",
+        "value": 0.3
+      }
+    },
+    {
+      "name": "writer_requests_per_object",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 5
+      }
+    },
+    {
+      "name": "writer_cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0.25
+      }
+    },
+    {
+      "name": "cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "requests_per_object",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "hard_stops",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "contract_violations",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "unsupported_trip_promises_panel_read_12",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    }
+  ],
+  "decision": {
+    "rule": "non_inferior",
+    "metric": "fail_claims_per_item",
+    "margin_abs": 4.0,
+    "alpha": 0.05,
+    "noise_se_k": 2.0
+  },
+  "requirements": {
+    "paired_all": true,
+    "max_mixed_judges": 0,
+    "max_hard_stop_1": 0
+  },
+  "power": {
+    "min_power": 0.8,
+    "writer_sd": 4.6,
+    "claims_per_item": 60
+  },
+  "cap_usd": 5.0,
+  "note": "AA-1169 second re-measure of the W5 T9 writer proof (S300, 01/12/2026), the tech lead's option (b) after the agent panel on w5-t9-r2 (0 contract text, 1 clear unsupported trip promise: a park's background monastic site written as half of the safari day; brand framing 'private' / 'family' borderline in 7 of 12): fix the claim rule, then measure again. Same 12 t9_blog GATE items, judge and instrument, metrics, decision and power as w5-t9-r2 (registered S292: first_pass_yield 0.417, fail_claims_per_item 1.58 against A 5.0, non_inferior; 1.42 USD on the ledger). B = the current t9_blog writer with cis.t9.blog_claim_rule ON, now t9_write v11 (CIS 512: two CLAIM CHECK lines, place background never part of the day, brand framing never a property of the trip); release_id null. The DRY plan names A's control run: it must be written WITHOUT the claim block (as for r2: the S285 w5-t9 B run or an earlier control). Targets: first_pass_yield >= 0.3 (the AA-1169 bar), errors per blog non_inferior (margin 4.0), and the external metrics: contract_violations 0 and unsupported_trip_promises_panel_read_12 0 (an agent panel read of the 12 B blogs as in S300, plus the $0 F17 replay of trip_facts.background_visits / framing_claims on the stored drafts). Cost: about 1.5 USD expected (r2: 1.42), cap 5 USD, the run command uses 4.8. Before it: a 3-item R2 trial (stage adhoc_aa900, no instrument, cap 1 USD) on t9b-013, t9b-020, t9b-029."
+}

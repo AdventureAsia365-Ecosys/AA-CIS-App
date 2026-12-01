@@ -12,8 +12,8 @@
       "refs": "AA-1169"
     },
     "prompt_registry": {
-      "sha": "f3fdffa7d2c1e396",
-      "evidence": "parity:tests/unit/test_aa1169_blog_claim_rule.py",
+      "sha": "e0321ea1187a1b6c",
+      "evidence": "break-glass:AA-1169 S300 tech lead option (b): t9_write v11 claim-check lines against background-as-visit and brand framing, behind cis.t9.blog_claim_rule; measured by the w5-t9-r3 re-measure",
       "refs": "AA-1169"
     },
     "route_defaults": {

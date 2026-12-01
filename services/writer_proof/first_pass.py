@@ -251,14 +251,16 @@ def gate_replay(context: dict, output: dict) -> dict:
         brief_texts=briefs, taken_titles=[], f9_results=[])
     blocking = sorted({g["gate"] for g in expand_ledger(out.get("gate_ledger") or [])
                        if not g.get("passed") and g.get("blocking", True)})
+    # AA-1169 (S300): the shadow-mode F17 sub-findings of the draft (trip_claims: recorded, never blocking)
     return {"passed": bool(out.get("passed")), "first_failure": (out.get("first_failure") or {}).get("gate"),
-            "blocking": blocking}
+            "blocking": blocking, "shadow_f17": list(trip_ctx.claims.get("shadow") or [])}
 
 
 def gate_summary(pairs: Iterable[tuple[dict, dict]]) -> dict:
     """The gate replay over (context, output) pairs: passed, first failing gate counts, any failing gate counts,
-    and the drafts that could not be replayed. Counts only."""
-    first, anyg = Counter(), Counter()
+    the shadow F17 findings by kind (AA-1169, with the drafts that have one) and the drafts that could not be
+    replayed. Counts only."""
+    first, anyg, shadow = Counter(), Counter(), Counter()
     n = passed = errors = 0
     for ctx, output in pairs:
         n += 1
@@ -270,8 +272,15 @@ def gate_summary(pairs: Iterable[tuple[dict, dict]]) -> dict:
         passed += int(r["passed"])
         first[r["first_failure"] or "none"] += 1
         anyg.update(r["blocking"])
+        if r.get("shadow_f17"):
+            shadow.update([_shadow_kind(f) for f in r["shadow_f17"]] + ["drafts"])
     return {"drafts": n, "passed": passed, "errors": errors, "first_failure": dict(first.most_common()),
-            "any_blocking": dict(anyg.most_common())}
+            "any_blocking": dict(anyg.most_common()), "shadow_f17": dict(shadow.most_common())}
+
+
+def _shadow_kind(finding: str) -> str:
+    """AA-1169: the kind of a shadow F17 finding (counts only, no text in the report)."""
+    return "trip_framing" if "frames this trip" in finding else "background_visit"
 
 
 # ── the stored rows (READ ONLY) ────────────────────────────────────────────────────────────────────────────────────

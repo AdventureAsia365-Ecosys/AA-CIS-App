@@ -61,9 +61,8 @@ class Moment:
     # S234 round 4 — the seed builder's "Thin moment: only N source fact(s)…" note
     # (atom_seed.thin_note, < THIN_FACTS facts): the moment may not carry a heading or the coda
     thin: bool = False
-    # AA-773 — the seed's "Status:" line for a trip line, by its index in `trip_lines` (OFFERED /
-    # INCLUDED). The Status line itself is never a trip line: its 'optional' / 'not included' are
-    # instructions, not itinerary text.
+    # AA-773 — the seed's "Status:" line for a trip line, by its index in `trip_lines` (OFFERED / INCLUDED). The Status
+    # line itself is never a trip line: its 'optional' / 'not included' are instructions, not itinerary text.
     statuses: dict = field(default_factory=dict)
     # AA-985 round 2 — the block's "Location:" and "Naming:" lines (other names for the place)
     location: str = ""
@@ -182,8 +181,7 @@ _HEDGE_RE = re.compile(
     r"|available|whether|depending|for those who|those who (?:want|wish)|free to|up to you|on request)\b", re.I)
 # only a semicolon opens a new clause; ' — ' is an apposition ('optional activities — boat rides, …')
 _CLAUSE_RE = re.compile(r"\s*;\s*")
-# words that never identify an activity on their own ('families visit the ruins' is not 'visits to
-# local nomadic families')
+# words that never name an activity on their own ('families visit the ruins' is not 'visits to local nomadic families')
 _GENERIC_ACTIVITY_WORDS = ("visit", "visits", "families", "family", "people", "day", "days", "time", "trip", "journey",
                            "tour", "local")
 # a list splits at commas / semicolons (", and" too); a bare "and" stays inside an item
@@ -2277,6 +2275,7 @@ class TripFactContext:
     # brand name lets a paraphrased CTA ('Talk to an Atlas & Hearth travel designer…') be skipped.
     channel: Optional[str] = None
     brand_name: Optional[str] = None
+    claims: dict = field(default_factory=dict)  # AA-1169 trip_claims: PIN_KEYS pinned in, "shadow" findings out
     moments: list = field(init=False)
 
     def __post_init__(self):
@@ -2326,6 +2325,8 @@ def find_trip_fact_issues(text: str, ctx: Optional[TripFactContext], *, seo_titl
     if ctx.channel == "blog":  # AA-775
         trip += pace_claims(text, ctx.source, ctx.cta, ctx.brand_name)
     trip += service_claims(text, ctx)  # AA-800 evidence rule
+    from services.acp_content_writing import trip_claims  # AA-1169 (S300); imports this module
+    trip += trip_claims.findings(text, ctx, seo_title, meta_description)
     rarity = rarity_claims(text, ctx.source, ctx.cta, extra)
     return {"trip_fact": list(dict.fromkeys(trip)), "rarity": list(dict.fromkeys(rarity))}
 
@@ -2334,8 +2335,7 @@ __all__ = [
     "EndedRole", "Moment", "OptionalActivity", "PACE_RE", "RARITY_CLAIM_RE", "TripFactContext", "audience_has_children",
     "add_family_caveats", "caveat_sentence", "date_authority_claims", "date_span_lines", "ended_roles",
     "find_trip_fact_issues", "missing_family_caveat", "fix_trip_facts", "fix_thin_moments", "thin_moment_issues",
-    "minimised_hazards", "background_bases", "names_thin", "MINIMISE_RE", "THIN_EXTRA_MAX",
-    "moments_named", "names_moment", "optional_activities", "optional_as_fixed",
-    "pace_claims", "parse_moments", "rarity_claims", "role_claim", "timing_claims", "with_date_spans",
-    "service_claims",
+    "minimised_hazards", "background_bases", "names_thin", "MINIMISE_RE", "THIN_EXTRA_MAX", "moments_named",
+    "names_moment", "optional_activities", "optional_as_fixed", "pace_claims", "parse_moments", "rarity_claims",
+    "role_claim", "timing_claims", "with_date_spans", "service_claims",
 ]
