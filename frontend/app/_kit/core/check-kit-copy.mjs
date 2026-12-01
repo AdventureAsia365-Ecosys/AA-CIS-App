@@ -638,6 +638,19 @@ function noKitDisableMain(root, ignore) {
   return 0;
 }
 
+/** The options that take one folder or file path (resolved against the working directory). */
+const PATH_FLAGS = Object.freeze({
+  "--css": "css", "--base-files": "baseFiles", "--no-kit-disable": "noDisable", "--copy-text": "copyText",
+  "--dir": "dir", "--lock": "lock",
+});
+
+/** The folder scans that run on their own (no kit folder needed): their exit code, else null. */
+function folderScan(opts) {
+  if (opts.noDisable) return noKitDisableMain(opts.noDisable, opts.ignore);
+  if (opts.copyText) return copyTextMain(opts.copyText, opts.ignore);
+  return null;
+}
+
 function parseArgs(argv) {
   const opts = {
     supp: null, baseFiles: null, newRules: null, noDisable: null, copyText: null, ignore: [], self: false, css: null,
@@ -650,16 +663,11 @@ function parseArgs(argv) {
       return argv[++i];
     };
     if (a === "--self") opts.self = true;
-    else if (a === "--css") opts.css = resolve(val());
+    else if (Object.hasOwn(PATH_FLAGS, a)) opts[PATH_FLAGS[a]] = resolve(val());
     else if (a === "--suppressions") opts.supp = [resolve(val()), resolve(val())];
-    else if (a === "--base-files") opts.baseFiles = resolve(val());
     else if (a === "--new-rules") opts.newRules = new Set(val().split(",").map((r) => r.trim()).filter(Boolean));
-    else if (a === "--no-kit-disable") opts.noDisable = resolve(val());
-    else if (a === "--copy-text") opts.copyText = resolve(val());
     else if (a === "--ignore") opts.ignore.push(val());
-    else if (a === "--dir") opts.dir = resolve(val());
     else if (a === "--profile") opts.profile = val();
-    else if (a === "--lock") opts.lock = resolve(val());
     else throw new Error(`unknown argument ${a}`);
   }
   return opts;
@@ -672,8 +680,8 @@ export function main(argv) {
     return 2;
   }
   if (opts.supp) return suppressionMain(...opts.supp, opts.baseFiles, opts.newRules);
-  if (opts.noDisable) return noKitDisableMain(opts.noDisable, opts.ignore);
-  if (opts.copyText) return copyTextMain(opts.copyText, opts.ignore);
+  const scanned = folderScan(opts);
+  if (scanned !== null) return scanned;
   if (opts.css) {
     if (!existsSync(opts.css) || !statSync(opts.css).isDirectory()) {
       console.error(`check-kit-copy: --css ${opts.css} is not a folder`);
