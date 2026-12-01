@@ -75,11 +75,44 @@ async def _set(redis: Any, key: str, value: dict, ttl_s: int) -> None:
         logger.warning("ops_overview_cache_write_failed", key=key, error=repr(e)[:200])
 
 
+async def _cache_only_read(redis: Any, key: str) -> dict:
+    """AA-1198: the cached value of a ``needs_cache`` section, or ``unavailable: cache_only`` (no Redis, a miss, a read
+    error). Never the 24 h last-good value: an old spike is not a problem now."""
+    try:
+        hit = await redis.get(key) if redis is not None else None
+    except Exception as e:  # noqa: BLE001 — a background reader treats it as a miss
+        logger.warning("ops_overview_cache_read_failed", key=key, error=repr(e)[:200])
+        hit = None
+    if hit:
+        try:
+            return {**_decode(hit), "_cached": True}
+        except (ValueError, TypeError):
+            logger.warning("ops_overview_cache_corrupt", key=key)
+    return _cache_only_miss()
+
+
+async def _last_good_or_refreshing(redis: Any, key: str) -> dict:
+    """A request that lost the compute race: the last good value (``<key>:last``) or ``unavailable: refreshing``."""
+    try:
+        last = await redis.get(f"{key}:last")
+    except Exception:
+        last = None
+    if last:
+        try:
+            return {**_decode(last), "_cached": True, "_stale": True}
+        except (ValueError, TypeError):
+            pass
+    return {**unavailable("refreshing", "Fresh numbers are being fetched. Reload in a few seconds."),
+            "_cached": False}
+
+
 async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[], Awaitable[dict]], *,
                          needs_cache: bool, key_prefix: str = KEY_PREFIX, single_flight: Optional[bool] = None,
                          lock_ttl_s: int = LOCK_TTL_S) -> dict:
     """Get-or-compute one section. Never raises: a failing ``compute`` becomes ``unavailable: error``."""
     key = section_key(name, key_prefix)
+    if needs_cache and _CACHE_ONLY.get():   # AA-1198: the background push reads, never computes
+        return await _cache_only_read(redis, key)
     flight = needs_cache if single_flight is None else single_flight
 
     async def run() -> dict:
@@ -89,10 +122,7 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             logger.warning("ops_overview_section_failed", section=name, error=repr(e)[:300])
             return unavailable("error", "This section could not be loaded. Try again in a minute.")
 
-    only = needs_cache and _CACHE_ONLY.get()
     if redis is None:
-        if only:
-            return _cache_only_miss()
         if needs_cache:
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
@@ -102,8 +132,6 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
         hit = await redis.get(key)
     except Exception as e:
         logger.warning("ops_overview_cache_read_failed", key=key, error=repr(e)[:200])
-        if only:
-            return _cache_only_miss()
         if needs_cache:
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
@@ -113,8 +141,6 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             return {**_decode(hit), "_cached": True}
         except (ValueError, TypeError):
             logger.warning("ops_overview_cache_corrupt", key=key)
-    if only:   # never compute, never the 24 h last-good value (an old spike is not a problem now)
-        return _cache_only_miss()
 
     lock_key = f"{key}:lock"
     if flight:
@@ -127,17 +153,7 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
         if not got:
-            try:
-                last = await redis.get(f"{key}:last")
-            except Exception:
-                last = None
-            if last:
-                try:
-                    return {**_decode(last), "_cached": True, "_stale": True}
-                except (ValueError, TypeError):
-                    pass
-            return {**unavailable("refreshing", "Fresh numbers are being fetched. Reload in a few seconds."),
-                    "_cached": False}
+            return await _last_good_or_refreshing(redis, key)
 
     try:
         data = await run()

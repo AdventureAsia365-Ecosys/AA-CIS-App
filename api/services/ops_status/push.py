@@ -224,6 +224,76 @@ async def _publish(item: dict, escalated_from: Optional[str], client: Any,
     return "sent"
 
 
+async def _create(conn: Any, item: dict, now: datetime, job_id: Optional[str]) -> Optional[int]:
+    """A new episode (notified in the same step when ``item["_notify"]``). Returns its event id."""
+    d = _episode_details(item, now)
+    if item.get("_notify"):
+        d = await _notify_in_tx(conn, item, now, d, None)
+    sev = str(item.get("severity") or "").upper()
+    title = _title(item) if item.get("_notify") else f"Watching: {sev} {item.get('title') or item['id']}"[:300]
+    key = f"status_push:{item['id']}:{now.isoformat()}"[:300]
+    return await conn.fetchval(INSERT_SQL, now, item.get("severity"), item.get("app") or "shared",
+                               str(item["id"])[:255], title, json.dumps(d, default=str), key, job_id)
+
+
+async def _touch(conn: Any, ep: dict, item: dict, now: datetime, notify: bool) -> Optional[tuple]:
+    """Refresh an open episode; notify it when ``notify``. Returns (item, escalated_from, event_id) to e-mail, or
+    None."""
+    d = _episode_details(item, now, _details(ep.get("details")))
+    title, mail = None, None
+    if notify:
+        was = d.get("notified_severity")
+        d = await _notify_in_tx(conn, item, now, d, was)
+        mail, title = (item, was, ep["event_id"]), _title(item)
+    elif email_due(d):
+        mail = (item, d.get("escalated_from"), ep["event_id"])
+    sev = item.get("severity") if item.get("severity") in SEV_RANK else ep["severity"]
+    await conn.execute(UPDATE_SQL, ep["event_id"], json.dumps(d, default=str), sev,
+                       title or ep.get("title") or _title(item))
+    return mail
+
+
+async def _apply(pool: Any, p: dict, now: datetime, job_id: Optional[str], out: dict) -> list[tuple]:
+    """Write the plan in one advisory-locked transaction; the (item, escalated_from, event_id) to e-mail after it."""
+    sent: list[tuple] = []
+    notify_ids = {ep["event_id"] for _, ep in p["notify"]}
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock($1)", _LOCK_KEY)
+            for item in p["create"]:
+                eid = await _create(conn, item, now, job_id)
+                out["created"] += 1
+                if item.get("_notify") and eid:
+                    sent.append((item, None, eid))
+                    out["notified"] += 1
+            for ep, item in p["touch"]:
+                mail = await _touch(conn, ep, item, now, ep["event_id"] in notify_ids)
+                if mail:
+                    sent.append(mail)
+                    out["notified"] += int(ep["event_id"] in notify_ids)
+            for ep in p["close"]:
+                await conn.execute(CLOSE_SQL, ep["event_id"], now)
+                out["closed"] += 1
+    return sent
+
+
+async def _mail(pool: Any, sent: list[tuple], sns_client: Any, factory: Callable[[], Any]) -> list[str]:
+    """Publish each e-mail and record its outcome on the episode (attempts counted)."""
+    results = []
+    for item, was, eid in sent:
+        res = await _publish(item, was, sns_client, factory)
+        results.append(res)
+        try:
+            row = await pool.fetchrow("SELECT details FROM acp_shared.ops_event WHERE event_id = $1", eid)
+            d = _details(row["details"]) if row else {}
+            d.update({"email": res, "email_attempts": int(d.get("email_attempts") or 0) + 1})
+            await pool.execute("UPDATE acp_shared.ops_event SET details = $2::jsonb, updated_at = now() "
+                               "WHERE event_id = $1", eid, json.dumps(d, default=str))
+        except Exception as e:  # noqa: BLE001 — the bell is in; the e-mail state is a convenience
+            logger.warning("ops_status_push_email_state_failed", event_id=eid, error=type(e).__name__)
+    return results
+
+
 async def run(pool: Any, redis: Any = None, *, now: Optional[datetime] = None, job_id: Optional[str] = None,
               items: Optional[list[dict]] = None, sns_client: Any = None,
               client_factory: Optional[Callable[[], Any]] = None) -> dict:
@@ -235,69 +305,19 @@ async def run(pool: Any, redis: Any = None, *, now: Optional[datetime] = None, j
 
     now = _aware(now) or datetime.now(timezone.utc)
     rules = th.push()
-    factory = client_factory or default_factory
     verdict: dict = {}
     if items is None:
         items, verdict = await _items(pool, redis, now)
-    try:
-        episodes = [dict(r) for r in await pool.fetch(OPEN_SQL)]
-    except asyncpg.exceptions.CheckViolationError:   # pragma: no cover — defensive
-        return {"status": "not_migrated"}
+    episodes = [dict(r) for r in await pool.fetch(OPEN_SQL)]
     p = plan(items, episodes, now, rules)
-    sent: list[tuple[dict, Optional[str], int]] = []   # (item, escalated_from, event_id) to e-mail after commit
     out = {"status": "on" if rules["enabled"] else "off", "floor": rules["floor"], "created": 0, "notified": 0,
            "closed": 0, "verdict": verdict.get("status")}
     try:
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                await conn.execute("SELECT pg_advisory_xact_lock($1)", _LOCK_KEY)
-                for item in p["create"]:
-                    d = _episode_details(item, now)
-                    if item.get("_notify"):
-                        d = await _notify_in_tx(conn, item, now, d, None)
-                    key = f"status_push:{item['id']}:{now.isoformat()}"[:300]
-                    eid = await conn.fetchval(INSERT_SQL, now, item.get("severity"), item.get("app") or "shared",
-                                              str(item["id"])[:255], _title(item) if item.get("_notify") else
-                                              f"Watching: {str(item.get('severity') or '').upper()} "
-                                              f"{item.get('title') or item['id']}"[:300],
-                                              json.dumps(d, default=str), key, job_id)
-                    out["created"] += 1
-                    if item.get("_notify") and eid:
-                        sent.append((item, None, eid))
-                        out["notified"] += 1
-                notify_ids = {ep["event_id"]: item for item, ep in p["notify"]}
-                for ep, item in p["touch"]:
-                    d = _episode_details(item, now, _details(ep.get("details")))
-                    title = None
-                    if ep["event_id"] in notify_ids:
-                        was = d.get("notified_severity")
-                        d = await _notify_in_tx(conn, item, now, d, was)
-                        sent.append((item, was, ep["event_id"]))
-                        out["notified"] += 1
-                        title = _title(item)
-                    elif email_due(d):
-                        sent.append((item, d.get("escalated_from"), ep["event_id"]))
-                    await conn.execute(UPDATE_SQL, ep["event_id"], json.dumps(d, default=str),
-                                       item.get("severity") if item.get("severity") in SEV_RANK else ep["severity"],
-                                       title or ep.get("title") or _title(item))
-                for ep in p["close"]:
-                    await conn.execute(CLOSE_SQL, ep["event_id"], now)
-                    out["closed"] += 1
+        sent = await _apply(pool, p, now, job_id, out)
     except asyncpg.exceptions.CheckViolationError:
         # before CIS 510 the ops_event kind CHECK refuses 'status_push': nothing was written (one transaction)
         return {**out, "status": "not_migrated", "created": 0, "notified": 0, "closed": 0}
-    emails = []
-    for item, was, eid in sent:
-        res = await _publish(item, was, sns_client, factory)
-        emails.append(res)
-        try:
-            row = await pool.fetchrow("SELECT details FROM acp_shared.ops_event WHERE event_id = $1", eid)
-            d = _details(row["details"]) if row else {}
-            d.update({"email": res, "email_attempts": int(d.get("email_attempts") or 0) + 1})
-            await pool.execute("UPDATE acp_shared.ops_event SET details = $2::jsonb, updated_at = now() "
-                               "WHERE event_id = $1", eid, json.dumps(d, default=str))
-        except Exception as e:  # noqa: BLE001 — the bell is in; the e-mail state is a convenience
-            logger.warning("ops_status_push_email_state_failed", event_id=eid, error=type(e).__name__)
+    emails = await _mail(pool, sent, sns_client, client_factory or default_factory)
     if emails:
         out["emails"] = emails
     if out["notified"]:

@@ -119,7 +119,7 @@ async def _bells(pool) -> int:
 
 @pytest.mark.asyncio
 async def test_a_sev2_item_notifies_exactly_once_and_never_while_set_aside(pool, monkeypatch):
-    monkeypatch.setenv("ALERTS_TOPIC_ARN", "arn:aws:sns:us-west-1:000000000000:zz1198-invented")
+    monkeypatch.setenv("ALERTS_TOPIC_ARN", "arn:aws:sns:us-west-1:<account>:zz1198-invented")
     sns = _Sns()
     t0 = datetime.now(timezone.utc)
     # set aside first: watched, nothing sent
