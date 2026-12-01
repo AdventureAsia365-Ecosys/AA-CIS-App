@@ -51,6 +51,15 @@ T9_BLOG_EXTEND_SHRINK_SECTIONS = "cis.t9.blog_extend_shrink_sections"
 # (services/acp_content_writing/claim_rule.py), bool, platform scope, default off. A writer-prompt switch, not one of
 # the CIS 412 quality keys (ALL_KEYS); the prompt fingerprint counts it (quality_settings.prompt_fp).
 T9_BLOG_CLAIM_RULE = "cis.t9.blog_claim_rule"
+# AA-1169 (CIS 512, S300): the two F17 trip-fact findings of the S300 panel (a background-only place made part of the
+# trip; brand framing written as a property of the trip) and the descriptor threshold of the first
+# (services/acp_content_writing/trip_claim_settings.py), enforce | shadow (default) | off. Platform scope. They set
+# whether parts of a blocking gate block, so they are quality keys (ALL_KEYS: evidence-gated, in settings_fp and the
+# change-control 'gates' lock; S300 review).
+T9_BACKGROUND_VISIT_MODE = "cis.t9.background_visit_mode"
+T9_TRIP_FRAMING_MODE = "cis.t9.trip_framing_mode"
+T9_BACKGROUND_DESCRIPTOR_MIN = "cis.t9.background_descriptor_min"
+T9_TRIP_FACT_CHECKS = (T9_BACKGROUND_VISIT_MODE, T9_TRIP_FRAMING_MODE, T9_BACKGROUND_DESCRIPTOR_MIN)  # CIS 512
 
 # gate modes (worker env vars before L2; the env var stays the definition's emergency override)
 MODES: dict[str, str] = {
@@ -208,7 +217,7 @@ ALL_KEYS: tuple[str, ...] = tuple(sorted(
     + list(SEED_ALIGN_CLASS_MODES.values()) + list(ADJUDICATE_CLASS_MODES.values()) + list(RULES_CONFIG.values())
     + list(F9_CLASS_ACTIONS.values()) + list(DETECTOR_MODES.values()) + [T7_DEBATE_CONTESTED_CUT,
                                                                    T7_DEBATE_MAX_CUT_FRACTION]
-    + list(CHANNEL_BARS.values())))
+    + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS)))
 # The keys a writer prompt renders at call time (the prompt fingerprint covers them: prompt_settings_fp)
 PROMPT_KEYS: tuple[str, ...] = tuple(sorted(list(SEO.values()) + [key for pair in WRITER_AIMS.values() for key in pair]
                                             + list(T9_BLOG_CHARS) + [QUALITY["t9.blog_length_target_margin"],

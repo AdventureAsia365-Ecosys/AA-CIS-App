@@ -146,7 +146,8 @@ def test_rows_sql_reads_the_hard_stop_and_failure_codes():
 
 def test_gate_summary_counts_and_survives_a_bad_input(monkeypatch):
     calls = iter([{"passed": False, "first_failure": "F4_extreme_length", "blocking": ["F4_extreme_length"]},
-                  {"passed": True, "first_failure": None, "blocking": []}])
+                  {"passed": True, "first_failure": None, "blocking": [],
+                   "shadow_f17": ["frames this trip as private ('private journeys'): 'x'", "makes X part of the trip"]}])
 
     def fake(ctx, output):
         if not ctx:
@@ -156,7 +157,9 @@ def test_gate_summary_counts_and_survives_a_bad_input(monkeypatch):
     monkeypatch.setattr(fp, "gate_replay", fake)
     s = fp.gate_summary([({"a": 1}, {}), ({"a": 1}, {}), ({}, {})])
     assert s == {"drafts": 3, "passed": 1, "errors": 1, "first_failure": {"F4_extreme_length": 1, "none": 1},
-                 "any_blocking": {"F4_extreme_length": 1}}
+                 "any_blocking": {"F4_extreme_length": 1},
+                 # AA-1169 (S300): shadow-mode trip-fact findings by kind, and the drafts with one (counts only)
+                 "shadow_f17": {"trip_framing": 1, "background_visit": 1, "drafts": 1}}
 
 
 def test_run_without_gates_and_with_projection():

@@ -7,13 +7,13 @@
       "refs": "AA-1052"
     },
     "gates": {
-      "sha": "030819ef169800b9",
-      "evidence": "parity:tests/unit/test_s279_quality_settings_parity.py",
-      "refs": "AA-1096"
+      "sha": "6759e16ab4691171",
+      "evidence": "break-glass:AA-1169 S300 reviews: the CIS 512 blog trip-fact modes (shadow by default) and threshold join the evidence-gated quality keys (ALL_KEYS); parity of every older gate setting unchanged",
+      "refs": "AA-1169"
     },
     "prompt_registry": {
-      "sha": "f3fdffa7d2c1e396",
-      "evidence": "parity:tests/unit/test_aa1169_blog_claim_rule.py",
+      "sha": "e0321ea1187a1b6c",
+      "evidence": "break-glass:AA-1169 S300 tech lead option (b): t9_write v11 claim-check lines against background-as-visit and brand framing, behind cis.t9.blog_claim_rule; measured by the w5-t9-r3 re-measure",
       "refs": "AA-1169"
     },
     "route_defaults": {

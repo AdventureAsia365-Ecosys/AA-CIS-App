@@ -389,7 +389,21 @@ function GateLine({ gate, t }: { gate: ItemResult["gate_replay"]; t: T }) {
         {gate.first_failure && <span>{t("gateFirst", gate.first_failure)}</span>}
         {blocking.length > 0 && <span>{t("gateBlocking")}: {code(blocking.join(", "))}</span>}
       </span>
+      <ShadowFindings findings={gate.shadow_f17 ?? []} t={t} />
     </div>
+  );
+}
+
+// AA-1169 (S300): trip-fact findings the gate recorded in shadow mode (never blocking), folded under the gate line.
+function ShadowFindings({ findings, t }: { findings: string[]; t: T }) {
+  if (findings.length === 0) return null;
+  return (
+    <details style={{ marginTop: 4 }}>
+      <summary>{t("gateShadow", findings.length)}</summary>
+      <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+        {findings.map((f, i) => <li key={i}>{f}</li>)}
+      </ul>
+    </details>
   );
 }
 

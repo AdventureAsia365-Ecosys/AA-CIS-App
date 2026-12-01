@@ -221,6 +221,10 @@ def _blog_length_instructions() -> str:
 # F17 direction, suitability D14, scene D15; the brand pack is never a source, D2). The repair prompt already forbids an
 # added time of day, ordinal or pace word (generate._REPAIR_SYSTEM); the first draft had no such line. Background about
 # a place stays as SOURCE FIDELITY allows it. In the t9_write prompt manifest (v10).
+# S300 (tech lead option (b) after the agent panel on w5-t9-r2): two lines more (t9_write v11). Place background is
+# never part of the day (t9b-029: a park's monastic site written as half of the safari day) and the brand's framing
+# is never a property of the trip (private / family / small-group, 7 of 12 samples borderline). The F17 gate checks
+# both after the write (trip_claims.background_visits / framing_claims, settings CIS 512).
 _BLOG_CLAIM_RULE = """
 
 CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the CONTENT SEED and FACTS alone):
@@ -233,6 +237,15 @@ CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the 
 - The reader's day: never say how a day feels, its pace, ease or effort, what it asks of the reader, who it suits,
   what the reader will see, hear or feel there, or how the brand plans or shapes it, unless the seed or the AUDIENCE
   line states it.
+- Place background stays background: a "Place background" fact (a site inside a park, a temple in a town, a
+  town's history) says what the place is or holds, never what this trip does. Never write that the trip, the
+  day, the group or the reader visits, sees, looks at, explores, takes in or stops at it, and never count it
+  among what a day gives ("a look at two kinds of heritage", "the other is the old monastery"). Write it as a
+  fact about the place: "The park also contains the ruins of X."
+- The brand describes the brand, not this trip: never call this trip, route, day or stretch private,
+  small-group, exclusive, a family trip, family-friendly or suited to children (not in the title, meta or
+  body), and never say it suits the brand's approach, unless a seed or FACTS line states it. The brand's
+  travellers may be in a moment the seed gives ("you and the children <do what the seed says>").
 - Restate a seed fact with the seed's own nouns, numbers and verbs; add no size, age, distance or duration to it.
 - When a sentence would break one of these lines, write the plain seed fact instead or leave the sentence out; reach
   the length with more seed facts and place background, never with commentary."""
