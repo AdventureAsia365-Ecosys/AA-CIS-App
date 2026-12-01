@@ -8,7 +8,8 @@ name: Admin routes
 #
 # How, without any credential: `next build` + `next start` in the runner with NEXT_PUBLIC_API_URL / API_URL pointed at
 # tests/e2e/admin-routes/stub-api.mjs (127.0.0.1), which answers POST /auth/verify-admin with the administrator for
-# any token, GET /admin/session as writable, and 503 to every other read. The browser carries an unsigned stand-in
+# any token, GET /admin/session as writable, GET /admin/overview/status with a data fixture (AA-1198: the Ecosystem
+# status page renders its data views too; tests/e2e/admin-routes/fixtures/), and 503 to every other read. The browser carries an unsigned stand-in
 # session cookie that only the stub accepts. This build is thrown away; the production image, its sign-in, proxy.ts
 # gate and BFF are unchanged, and nothing of the stub is in the runtime bundle.
 # The pages: tests/e2e/admin-routes/routes.ts walks frontend/app/admin/**/page.tsx and keeps the routes lib/rbac.ts

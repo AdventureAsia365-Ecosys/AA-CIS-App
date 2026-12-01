@@ -12,11 +12,16 @@ others. Rules (cost safety first):
   migration shows up within a minute, without a call per page view meanwhile.
 - AA-992 (data coverage): ``key_prefix`` puts another page's sections under its own keys, and ``single_flight=True``
   gives a DB-only section the lock + last-good behaviour of ``needs_cache`` while still computing without Redis.
+- AA-1198 (the SEV1/2 push): inside :func:`cache_only` a ``needs_cache`` section that misses (or has no Redis) answers
+  ``unavailable: cache_only`` and never computes, so a background reader (the 5-minute push of the status page) uses
+  what a viewer's page already paid for and never adds an AWS call of its own. DB-only sections compute as usual.
 """
 from __future__ import annotations
 
 import json
-from typing import Any, Awaitable, Callable, Optional
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Awaitable, Callable, Iterator, Optional
 
 import structlog
 
@@ -27,6 +32,35 @@ KEY_VERSION = "v1"
 LOCK_TTL_S = 60  # technical-constant: lock lease, frees a crashed holder
 LAST_GOOD_TTL_S = 24 * 3600
 ERROR_TTL_S = 60  # technical-constant: back-off after a failed cache read
+CACHE_ONLY_REASON = "cache_only"
+_CACHE_ONLY: ContextVar[bool] = ContextVar("ops_overview_cache_only", default=False)
+
+
+_MISSES: ContextVar[Optional[list]] = ContextVar("ops_overview_cache_only_misses", default=None)
+
+
+@contextmanager
+def cache_only() -> Iterator[list]:
+    """AA-1198: within this block a ``needs_cache`` section is read from Redis only (a miss is ``unavailable:
+    cache_only``, no compute, no AWS call). Task-local (a ContextVar), so a page request running meanwhile is not
+    affected. Yields the list of the section keys that missed (the reader knows what it could not see)."""
+    misses: list = []
+    token, mtoken = _CACHE_ONLY.set(True), _MISSES.set(misses)
+    try:
+        yield misses
+    finally:
+        _CACHE_ONLY.reset(token)
+        _MISSES.reset(mtoken)
+
+
+def cache_only_active() -> bool:
+    """AA-1198: True inside :func:`cache_only` (a background reader that must not compute or write shared keys)."""
+    return _CACHE_ONLY.get()
+
+
+def _cache_only_miss() -> dict:
+    return {**unavailable(CACHE_ONLY_REASON, "Not read by the background check: no page view cached it recently."),
+            "_cached": False}
 
 
 def section_key(name: str, key_prefix: str = KEY_PREFIX) -> str:
@@ -51,11 +85,57 @@ async def _set(redis: Any, key: str, value: dict, ttl_s: int) -> None:
         logger.warning("ops_overview_cache_write_failed", key=key, error=repr(e)[:200])
 
 
+def _decode_or_none(hit: Any, key: str) -> Optional[dict]:
+    if not hit:
+        return None
+    try:
+        value = _decode(hit)
+    except (ValueError, TypeError):
+        logger.warning("ops_overview_cache_corrupt", key=key)
+        return None
+    return value if isinstance(value, dict) else None
+
+
+async def _cache_only_read(redis: Any, key: str) -> dict:
+    """AA-1198: the cached value of a ``needs_cache`` section, or ``unavailable: cache_only`` (no Redis, a miss, a read
+    error, or a cached failure: a failed read is cached 60 s and must count as "not seen", not as a value). Never the
+    24 h last-good value: an old spike is not a problem now."""
+    try:
+        hit = await redis.get(key) if redis is not None else None
+    except Exception as e:  # noqa: BLE001 — a background reader treats it as a miss
+        logger.warning("ops_overview_cache_read_failed", key=key, error=repr(e)[:200])
+        hit = None
+    value = _decode_or_none(hit, key)
+    if value is not None and value.get("status") == "ok":
+        return {**value, "_cached": True}
+    misses = _MISSES.get()
+    if misses is not None:
+        misses.append(key)
+    return _cache_only_miss()
+
+
+async def _last_good_or_refreshing(redis: Any, key: str) -> dict:
+    """A request that lost the compute race: the last good value (``<key>:last``) or ``unavailable: refreshing``."""
+    try:
+        last = await redis.get(f"{key}:last")
+    except Exception:
+        last = None
+    if last:
+        try:
+            return {**_decode(last), "_cached": True, "_stale": True}
+        except (ValueError, TypeError):
+            pass
+    return {**unavailable("refreshing", "Fresh numbers are being fetched. Reload in a few seconds."),
+            "_cached": False}
+
+
 async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[], Awaitable[dict]], *,
                          needs_cache: bool, key_prefix: str = KEY_PREFIX, single_flight: Optional[bool] = None,
                          lock_ttl_s: int = LOCK_TTL_S) -> dict:
     """Get-or-compute one section. Never raises: a failing ``compute`` becomes ``unavailable: error``."""
     key = section_key(name, key_prefix)
+    if needs_cache and _CACHE_ONLY.get():   # AA-1198: the background push reads, never computes
+        return await _cache_only_read(redis, key)
     flight = needs_cache if single_flight is None else single_flight
 
     async def run() -> dict:
@@ -96,17 +176,7 @@ async def cached_section(redis: Any, name: str, ttl_s: int, compute: Callable[[]
             return {**unavailable("cache_offline", "Live numbers are paused while the server cache is offline."),
                     "_cached": False}
         if not got:
-            try:
-                last = await redis.get(f"{key}:last")
-            except Exception:
-                last = None
-            if last:
-                try:
-                    return {**_decode(last), "_cached": True, "_stale": True}
-                except (ValueError, TypeError):
-                    pass
-            return {**unavailable("refreshing", "Fresh numbers are being fetched. Reload in a few seconds."),
-                    "_cached": False}
+            return await _last_good_or_refreshing(redis, key)
 
     try:
         data = await run()

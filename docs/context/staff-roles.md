@@ -734,6 +734,21 @@ sources were already on Spend. Their numbers keep a `SourceHint` / KpiTile `info
 `frontend/app/admin/overview/_components/sources.ts` (guard `tests/unit/test_aa858_overview_sources.py`). The AA-858
 business cards (`overview/_components/`) stay in the repo, rendered nowhere; `GET /admin/overview/ops` stays for them.
 
+**SEV1/2 push, Actions cache, admin route data (AA-1198, S300, CIS 509).** After each tick the `ops_status_sample`
+run makes a push pass (`api/services/ops_status/push.py`): it builds the page's own verdict (range 24 h) inside
+`ops_overview.cache.cache_only()` (CloudWatch sections only from the page's Redis cache, never a new AWS read) and,
+for an item that first reaches `cis.ops.status_push_floor` (default sev2) while open, rings the admin bell
+(`shared.notifications` event type `platform.ops_status.push`, not an ops check bell) and e-mails the alerts topic
+once per item and episode (an `ops_event` row of kind `status_push`, ended after `cis.ops.status_push_clear_minutes`
+without the item; a SEV2 that escalates to SEV1 sends once more); acked / snoozed / muted items never send;
+`cis.ops.status_push_enabled` switches it off. Kind `drill` is a SYNTHETIC Dev item written by the live-check
+script (open until its planned end). The sampler also reads the GitHub Actions cache usage of the seven org repos
+(public REST API, no token, every `cis.ops.status_actions_cache_every_minutes`, kind `actions_cache`); the capacity
+forecast shows one row per repo against `cis.ops.status_actions_cache_limit_gb` with its own "as of" chip (grey
+"stale" after the stale factor), a full cache is a SEV3 item. The admin route check (`.github/workflows/admin-routes.yml`)
+now gets a data fixture for `GET /admin/overview/status` (`tests/e2e/admin-routes/fixtures/overview-status.json`), so a
+crash in the page's data views fails CI, not only one in its "unavailable" state.
+
 | Area | admin | reviewer | content | viewer | tenant |
 |---|---|---|---|---|---|
 | Content work pages: Upload, Rewrite (S1) | ✓ | ✓ | ✓ | — | — |

@@ -273,6 +273,21 @@ export const STATUS = defineMessages(
     fcAiCap: (cap: string, fc: string) => `cap ${cap}, month forecast ${fc}`,
     m_forecast_rds: (d: string) => `Database storage fills in about ${d} days at the current pace`,
     m_forecast_ai: (label: string, d: string) => `AI connection ${label} reaches its monthly cap in about ${d} days`,
+    // AA-1198: the GitHub Actions cache per repo (GitHub's per-repo limit; above it the oldest caches are evicted)
+    fcCache: (repo: string) => `GitHub Actions cache · ${repo}`,
+    fcCacheLimit: (limit: string) => `limit ${limit} per repo`,
+    fcCacheAsOf: (when: string) => `as of ${when}`,
+    fcCacheStale: "stale",
+    fcCacheFull: "full: the oldest caches are evicted",
+    notGrowing: "not growing",
+    m_forecast_cache: (repo: string, d: string, limit: string) =>
+      `GitHub Actions cache of ${repo} reaches ${limit} in about ${d} days`,
+    m_forecast_cache_full: (repo: string, now: string, limit: string) =>
+      `GitHub Actions cache of ${repo} is at ${now} of ${limit}: the oldest caches are evicted`,
+    // AA-1198: the SEV1/2 push marker (timeline) and a synthetic Dev drill item
+    m_status_push: (sev: string, item: string, notified: string) =>
+      notified ? `Notified (bell + e-mail): ${sev} ${item}` : `Watching, set aside: ${sev} ${item}`,
+    m_drill: (name: string) => `Drill: ${name}`,
     // cost anomaly
     anomalyTitle: "AI spend anomaly",
     anomalyLine: (app: string, route: string, usd: string, hour: string, times: string, median: string) =>
@@ -578,6 +593,19 @@ export const STATUS = defineMessages(
     fcAiCap: (cap: string, fc: string) => `trần ${cap}, dự báo tháng ${fc}`,
     m_forecast_rds: (d: string) => `Dung lượng database sẽ đầy sau khoảng ${d} ngày theo nhịp hiện tại`,
     m_forecast_ai: (label: string, d: string) => `Kết nối AI ${label} chạm trần tháng sau khoảng ${d} ngày`,
+    fcCache: (repo: string) => `Cache GitHub Actions · ${repo}`,
+    fcCacheLimit: (limit: string) => `giới hạn ${limit} mỗi repo`,
+    fcCacheAsOf: (when: string) => `lúc ${when}`,
+    fcCacheStale: "cũ",
+    fcCacheFull: "đầy: cache cũ nhất bị xoá bớt",
+    notGrowing: "không tăng",
+    m_forecast_cache: (repo: string, d: string, limit: string) =>
+      `Cache GitHub Actions của ${repo} chạm ${limit} sau khoảng ${d} ngày`,
+    m_forecast_cache_full: (repo: string, now: string, limit: string) =>
+      `Cache GitHub Actions của ${repo} đang ở ${now} / ${limit}: cache cũ nhất bị xoá bớt`,
+    m_status_push: (sev: string, item: string, notified: string) =>
+      notified ? `Đã báo (chuông + e-mail): ${sev} ${item}` : `Đang theo dõi, đã gác: ${sev} ${item}`,
+    m_drill: (name: string) => `Diễn tập: ${name}`,
     anomalyTitle: "Chi phí AI bất thường",
     anomalyLine: (app: string, route: string, usd: string, hour: string, times: string, median: string) =>
       `${app} · ${route}: ${usd} trong giờ từ ${hour}${times ? ` (${times} giờ trung vị ${median})`

@@ -131,6 +131,17 @@ test("the stub answers the administrator, a writable session, and 503 to everyth
   assert.equal(STUB.answer("GET", "/auth/verify-admin")[0], 503, "verify-admin is a POST");
 });
 
+test("AA-1198: the status page gets its data fixture (synthetic drill, set-aside item, Actions cache rows)", () => {
+  const [status, body] = STUB.answer("GET", "/admin/overview/status?range=24h");
+  assert.equal(status, 200);
+  assert.equal(body.verdict.attention.length, 3);
+  assert.ok(body.verdict.attention.every((i) => /SYNTHETIC|cache|health/.test(i.title)));
+  const rows = body.sections.forecast.data.rows.map((r) => r.id);
+  assert.ok(rows.includes("actions_cache:AA-CIS-App") && rows.includes("actions_cache:AA-Website"));
+  assert.deepEqual(body.sections.events.data.map((e) => e.kind), ["drill", "status_push"]);
+  assert.equal(STUB.answer("POST", "/admin/overview/status")[0], 503, "only the read is stubbed");
+});
+
 test("the summary names pages, failures, tolerated entries and the stub's answers", () => {
   const md = summarize([
     { path: "/admin/a", adminOnly: true, problems: ["uncaught error: x|y"], known: [], stale: [] },
