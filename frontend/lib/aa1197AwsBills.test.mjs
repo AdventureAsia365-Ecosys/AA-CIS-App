@@ -95,7 +95,7 @@ test("the Spend page has the Monthly bills tab, rendered by AwsBills with its ow
   assert.match(read("./awsBills.ts"), /export const SPEND_BILLS_TAB = "bills";/);
   assert.match(read("../app/admin/spend/SpendMonthViews.tsx"), /return <AwsBills \/>/);
   const comp = read("../app/admin/spend/AwsBills.tsx");
-  for (const piece of ["ConfirmModal", "Drawer", "DataTable", "WriteOnly", "canClose(role, b.status)",
+  for (const piece of ["ConfirmModal", "Drawer", "DataTable", "WriteOnly", "canClose(role, b.status, b.invoice_pending)",
     "billPath(b.account_key, b.month, { csv: true"]) assert.ok(comp.includes(piece), piece);
   assert.ok(!/acc[123]\b/.test(comp), "no internal account key in the tab");
 });

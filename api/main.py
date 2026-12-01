@@ -96,6 +96,7 @@ from api.routers.admin_session import router as admin_session_router  # AA-1127 
 from api.routers.admin_tenant_assignments import router as admin_tenant_assignments_router  # AA-1035 R2 slice 2
 from api.routers.admin_platform_ops import router as admin_platform_ops_router  # AA-884
 from api.routers.admin_aws_bills import router as admin_aws_bills_router  # AA-1197
+from api.routers.admin_aws_bill_invoices import router as admin_aws_bill_invoices_router  # AA-1277
 from api.routers.admin_cost_statement import router as admin_cost_statement_router  # AA-1197 slice 3
 from api.routers.admin_crm_console import router as admin_crm_console_router  # AA-941
 from api.routers.admin_alert_recipients import router as admin_alert_recipients_router  # AA-913
@@ -423,6 +424,7 @@ app.include_router(admin_platform_router)  # AA-883 — /admin/platform/staff (r
 app.include_router(admin_platform_roles_router)  # AA-1155 — the CIS role editor and the people-role presets
 app.include_router(admin_platform_ops_router)  # AA-884 — /admin/platform/{apps,audit,cost}
 app.include_router(admin_aws_bills_router)  # AA-1197 — /admin/aws-bills (Spend › Monthly bills)
+app.include_router(admin_aws_bill_invoices_router)  # AA-1277 — /admin/aws-bills/{account}/{month}/invoices
 app.include_router(admin_cost_statement_router)  # AA-1197 slice 3 — /admin/cost-statement (Spend › Statement)
 app.include_router(admin_crm_console_router)  # AA-941 — /admin/platform/crm/* (CRM L1 console relay, no include prefix)
 app.include_router(admin_alert_recipients_router)  # AA-913 — /admin/platform/alert-recipients (no include prefix)

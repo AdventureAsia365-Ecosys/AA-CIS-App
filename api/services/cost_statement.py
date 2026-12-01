@@ -10,6 +10,8 @@ system pays outside AWS, from its own ledgers, plus the fixed monthly plans of a
 Rows and their basis:
   * ``aws_bill``  — each account's bill of the month, latest revision (shared.aws_bill_month, CIS 502): its unblended
     total, which is the bill's own total (credits, refunds and tax included). Status estimated / final / closed.
+    AA-1277 (CIS 514): when the bill is backed by a reseller invoice, the invoice amount is the row's amount (basis
+    "AWS bill - <status> (invoice)"); the detail names the invoice, the Cost Explorer estimate and the difference.
   * ``ledger``    — "System ledger (estimate)": the system's own records of the calls it paid a vendor for, priced by
     the gateway: Anthropic / OpenAI / Azure OpenAI API spend per connection (shared.llm_call_daily for the rolled-up
     days + shared.llm_call_log for the rest, the split of api/services/platform_cost.AI_SPEND_SQL), Jev (the ledger's
@@ -117,12 +119,15 @@ LLM_SQL = """
      GROUP BY provider, account, model
 """
 CONNECTIONS_SQL = "SELECT connection_key, kind, label, auth_mode, account_id_env FROM shared.llm_provider_connection"
+# AA-1277 (CIS 514): an invoice-backed bill's official figure is its reseller invoice's amount.
 AWS_SQL = """
-    SELECT DISTINCT ON (account_key) account_key, revision, status, unblended_total, net_unblended_total, tax_total,
-           credit_total, refund_total, marketplace_total, fetched_at, closed_at
-      FROM shared.aws_bill_month
-     WHERE month = $1
-     ORDER BY account_key, revision DESC
+    SELECT DISTINCT ON (b.account_key) b.account_key, b.revision, b.status, b.unblended_total, b.net_unblended_total,
+           b.tax_total, b.credit_total, b.refund_total, b.marketplace_total, b.fetched_at, b.closed_at, b.invoice_id,
+           i.invoice_number, i.invoice_date, i.amount_usd AS invoice_amount_usd, i.estimate_usd AS invoice_estimate_usd
+      FROM shared.aws_bill_month b
+      LEFT JOIN shared.aws_bill_invoice i ON i.invoice_id = b.invoice_id
+     WHERE b.month = $1
+     ORDER BY b.account_key, b.revision DESC
 """
 DFS_SQL = """
     SELECT count(*)::bigint AS calls, coalesce(sum(cost_usd), 0) AS cost_usd
@@ -241,11 +246,27 @@ def _aws_rows(aws: list[dict], expected: list[str], meta: Callable[[str], dict])
         detail = (f"net {cents(_d(b['net_unblended_total'])):,.2f}, tax {cents(_d(b['tax_total'])):,.2f}, "
                   f"credits {cents(_d(b['credit_total'])):,.2f}, refunds {cents(_d(b['refund_total'])):,.2f}, "
                   f"Marketplace {cents(_d(b['marketplace_total'])):,.2f}")
-        rows.append(_row(f"aws:{k}", "aws", f"AWS - {m['label']}", AWS_BILL, _d(b["unblended_total"]),
+        amount, label, invoice = _d(b["unblended_total"]), f"AWS bill - {status}", None
+        if b.get("invoice_id") is not None:
+            amount, label, invoice = _d(b["invoice_amount_usd"]), f"AWS bill - {status} (invoice)", b["invoice_number"]
+            detail = f"{invoice_detail(b)}; Cost Explorer {detail}"
+        rows.append(_row(f"aws:{k}", "aws", f"AWS - {m['label']}", AWS_BILL, amount,
                          account_key=k, account_id=m["account_id"], status=status, revision=b["revision"],
-                         basis_label=f"AWS bill - {status}", detail=detail,
+                         basis_label=label, detail=detail, invoice_number=invoice,
                          fetched_at=b["fetched_at"].isoformat() if b.get("fetched_at") else None))
     return rows, missing
+
+
+def invoice_detail(b: dict) -> str:
+    """AA-1277: the detail text of an invoice-backed AWS row: the invoice, the estimate the approver saw, the
+    difference. Pure."""
+    when = b["invoice_date"].isoformat() if hasattr(b.get("invoice_date"), "isoformat") else b.get("invoice_date")
+    text = f"reseller invoice {b['invoice_number']} of {when}"
+    est = b.get("invoice_estimate_usd")
+    if est is None:
+        return f"{text}, no Cost Explorer estimate stored"
+    delta = _d(b["invoice_amount_usd"]) - _d(est)
+    return f"{text}, Cost Explorer estimate {cents(_d(est)):,.2f}, difference {cents(delta):+,.2f}"
 
 
 def covered_by_bill(ledger: Decimal, bill: Decimal, usd: Decimal = COVER_TOLERANCE_USD,

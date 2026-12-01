@@ -41,6 +41,10 @@ STATUS_TEXT = {
     "final": "Final: AWS no longer revises this month",
     "closed": "Closed: frozen by an administrator, it never changes",
 }
+# AA-1277: an invoice-backed final month. A bill without an invoice renders byte for byte as before, and an invoice
+# never joins a bill that is already closed (approval on a closed month writes a new revision, a new bill_id), so no
+# stored seal of RENDERER 2 can stop matching: the renderer version stays.
+INVOICE_FINAL_TEXT = "Final: the reseller's invoice is the official figure"
 WARNING_COLOR = (0.7, 0.1, 0.1)
 CENT = Decimal("0.01")
 ACCOUNT_ID = re.compile(r"^\d{12}$")
@@ -125,14 +129,17 @@ def render_bill(bill: dict, *, warning: Optional[str] = None) -> bytes:
         ("Account", bill["label"]),
         ("AWS account ID", bill.get("account_id") or "not resolved"),
         ("Month", f"{month_name(month)} ({month})"),
-        ("Status", f"{STATUS_TEXT.get(status, status)} (revision {bill['revision']})"),
+        ("Status", f"{_status_text(bill)} (revision {bill['revision']})"),
         ("Data fetched", fetched),
         ("Final since", _utc(bill.get("final_at")) if status != "estimated" else None),
         ("Closed on", _utc(bill.get("closed_at"))),
         ("Currency", "USD"),
     ])
     doc.rule()
-    doc.text("Totals", size=12, bold=True, gap=2)
+    invoice = bill.get("invoice")
+    if invoice:
+        _invoice_block(doc, invoice)
+    doc.text("Totals (Cost Explorer estimate)" if invoice else "Totals", size=12, bold=True, gap=2)
     totals = [("Total (unblended)", "unblended_total"), ("Net (after discounts)", "net_unblended_total"),
               ("Tax", "tax_total"), ("Credits", "credit_total"), ("Refunds", "refund_total"),
               ("AWS Marketplace", "marketplace_total")]
@@ -146,8 +153,28 @@ def render_bill(bill: dict, *, warning: Optional[str] = None) -> bytes:
               "estimated months may change.")
     doc.small("Amounts in USD, rounded to cents. The Totals table rounds the stored totals; a table's total row adds "
               "the amounts shown above it. The total includes tax, credits and refunds as AWS reports them.")
+    if invoice:
+        doc.small("The official figure of this month is the reseller's invoice above, approved by an administrator; "
+                  "the totals and lines are the Cost Explorer estimate kept for comparison.")
     created = _when(bill.get("closed_at")) or _when(bill.get("fetched_at")) or _EPOCH
     return doc.render(created=created)
+
+
+def _status_text(bill: dict) -> str:
+    if bill.get("invoice") and bill["status"] == "final":
+        return INVOICE_FINAL_TEXT
+    return STATUS_TEXT.get(bill["status"], bill["status"])
+
+
+def _invoice_block(doc: Document, inv: dict) -> None:
+    """AA-1277: the reseller invoice that is the month's official figure, with the estimate and the difference."""
+    doc.text("Official figure: reseller invoice", size=12, bold=True, gap=2)
+    est, delta = inv.get("estimate_usd"), inv.get("delta_usd")
+    rows = [["Invoice number", str(inv["invoice_number"])], ["Invoice date", str(inv["invoice_date"])],
+            ["Invoice amount (USD)", usd(inv["amount_usd"])],
+            ["Cost Explorer estimate (USD)", usd(est) if est is not None else "none stored"],
+            ["Difference: invoice minus estimate (USD)", usd(delta) if delta is not None else "-"]]
+    doc.table(["Item", "Value"], rows, widths=[0.6, 0.4], right=(1,), strong=(2,))
 
 
 def render_statement(st: dict) -> bytes:
@@ -195,7 +222,8 @@ def _statement_notes(doc: Document, st: dict) -> None:
     doc.rule()
     doc.small(st["rule"])
     doc.small("AWS rows: Cost Explorer data as stored; a final or closed month matches the AWS bill, an estimated "
-              "month may change. Ledger rows are estimates from the system's own records of each call.")
+              "month may change; a row marked (invoice) is the amount of the reseller's invoice, approved as that "
+              "month's official figure. Ledger rows are estimates from the system's own records of each call.")
 
 
 # ── the seal of a closed month ────────────────────────────────────────────────────────────────────────────────────

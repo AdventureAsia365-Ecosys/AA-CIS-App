@@ -3,6 +3,7 @@
 // Pure, so lib/aa1197AwsBills.test.mjs can check it; app/admin/spend/AwsBills.tsx renders it with the kit.
 // The account is shown by its AWS account ID (sent by the API at run time) and a role label, never an internal key.
 
+import type { LinkedInvoice } from "./awsBillInvoices.ts";
 import { attachmentName } from "./downloadHeaders.ts";
 
 export type BillStatus = "estimated" | "final" | "closed";
@@ -26,6 +27,16 @@ export interface BillMonth {
   refund_total: number;
   marketplace_total: number;
   unblended_total_exact?: string;
+  /** AA-1277: "invoice" when an approved reseller invoice is the month's official figure (`invoice`). */
+  source?: "ce" | "invoice";
+  official_total?: number;
+  invoice?: LinkedInvoice | null;
+  invoice_pending?: boolean;
+}
+
+/** The month's official figure: the reseller invoice amount when one is linked, else the Cost Explorer total. */
+export function officialTotal(m: Pick<BillMonth, "official_total" | "unblended_total">): number {
+  return m.official_total ?? m.unblended_total;
 }
 
 export interface BillAccount {
@@ -89,9 +100,9 @@ export function accountText(label: string, accountId: string | null): string {
   return accountId ? `${accountId} · ${label}` : label;
 }
 
-/** Only an administrator may close, and only a final month. */
-export function canClose(role: string, status: BillStatus): boolean {
-  return role === "admin" && status === "final";
+/** Only an administrator may close, only a final month, and not while a recorded invoice waits for approval. */
+export function canClose(role: string, status: BillStatus, invoicePending = false): boolean {
+  return role === "admin" && status === "final" && !invoicePending;
 }
 
 /** The BFF path of a bill (same-origin; the BFF adds the admin secret). `csv` / `pdf` = its server-built file. */

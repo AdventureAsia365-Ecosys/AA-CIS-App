@@ -275,9 +275,9 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/llm-usage/calls"): SPEND_READ, ("GET", "/admin/llm-usage/tree"): SPEND_READ,
     ("GET", "/admin/spend/daily"): SPEND_READ, ("GET", "/admin/aws-bills"): SPEND_READ,   # AA-1197 Monthly bills
     ("GET", "/admin/aws-bills/{account_key}/{month}"): SPEND_READ, ("POST", "/admin/aws-bills/refresh"): SPEND_WRITE,
-    **{("GET", "/admin/aws-bills/{account_key}/{month}/" + f): SPEND_READ for f in ("csv", "pdf")},  # pdf: slice 3
+    **{("GET", "/admin/aws-bills/{account_key}/{month}/" + f): SPEND_READ for f in ("csv", "pdf", "invoices", "invoices/{invoice_id}/pdf")},  # noqa: E501 — pdf: AA-1197 slice 3; invoices: AA-1277
     **{("GET", "/admin/cost-statement/{month}" + p): SPEND_READ for p in ("", "/csv", "/pdf")},  # AA-1197 slice 3
-    ("POST", "/admin/aws-bills/{account_key}/{month}/close"): SPEND_WRITE,   # + admin role, Cognito (its router)
+    **{("POST", "/admin/aws-bills/{account_key}/{month}/" + p): SPEND_WRITE for p in ("close", "invoices", "invoices/{invoice_id}/approve", "invoices/{invoice_id}/reject")},  # noqa: E501 — + admin role, Cognito (routers); invoices: AA-1277
     # admin_llm_ops — primary vs shadow model cost (Settings › LLM Models, admin-only tab)
     ("GET", "/admin/llm-shadow/report"): SPEND_READ,
     # admin_llm_ops — market requests tenants made that no market covers (Tenants page, admin-only)
