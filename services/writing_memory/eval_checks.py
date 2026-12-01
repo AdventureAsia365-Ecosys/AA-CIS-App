@@ -84,14 +84,18 @@ def _known_codes() -> tuple[frozenset[str], frozenset[str]]:
 
 
 def qa_artefacts(text: str, *, rule_texts: Iterable[tuple[str, str]] = (),
-                 exemplars: Iterable[tuple[str, str]] = ()) -> list[str]:
+                 exemplars: Iterable[tuple[str, str]] = (), writer: Optional[str] = None) -> list[str]:
     """Codes of the QA traces found in `text` (sorted, unique): `key:<name>`, `class:<id>`, `citation_tag`,
     `gate:<name>`, `code:<A1 code>`, `rule:<rule id>` (a rule's text of >= 4 words, verbatim after folding), and
     AA-921 `exemplar:<exemplar id>` (the output copied a run of a pinned voice example: exemplar_copies).
-    `rule_texts` = (rule_id, text) of the release's rules; `exemplars` = (exemplar_id, masked text) of its examples."""
+    `rule_texts` = (rule_id, text) of the release's rules; `exemplars` = (exemplar_id, masked text) of its examples.
+    AA-1169 r4 (S300): for a `writer` in pipeline_words.QA_WRITERS (t9_blog) also `pipeline:<label>`, the writer
+    naming its own input or the writing process ("the source describes", "the brief asks"; the F13_leak words of the
+    T9 gate, read here without the gate's kill switch so the instrument stays fixed)."""
     if not text:
         return []
     out: set[str] = set(exemplar_copies(text, exemplars))
+    out.update(_pipeline_codes(text, writer))
     out.update(f"key:{m}" for m in _KEY_RE.findall(text))
     out.update(f"class:{m}" for m in _CLASS_RE.findall(text))
     if _CITATION_RE.search(text):
@@ -109,6 +113,11 @@ def qa_artefacts(text: str, *, rule_texts: Iterable[tuple[str, str]] = (),
         if len(rf.split()) >= 4 and f" {rf} " in folded:
             out.add(f"rule:{rid}")
     return sorted(out)
+
+
+def _pipeline_codes(text: str, writer: Optional[str]) -> list[str]:
+    from services.acp_content_writing import pipeline_words
+    return pipeline_words.qa_codes(text) if writer in pipeline_words.QA_WRITERS else []
 
 
 # AA-921 WM-27: a pinned example is "voice only, reuse no fact". An output that holds a 6-word run of an example with

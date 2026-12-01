@@ -225,6 +225,10 @@ def _blog_length_instructions() -> str:
 # never part of the day (t9b-029: a park's monastic site written as half of the safari day) and the brand's framing
 # is never a property of the trip (private / family / small-group, 7 of 12 samples borderline). The F17 gate checks
 # both after the write (trip_claims.background_visits / framing_claims, settings CIS 512).
+# S300 r4 (tech lead go after the panel on w5-t9-r3): two lines more (t9_write v12). The writer never names its inputs
+# or the writing process (r3: "the source", "the seed", "the itinerary describes", "is described as"; the F13_leak gate
+# checks it after the write, pipeline_words.py, CIS 513), and the angle brief's layout and the SEO keyword never become
+# trip facts (r3: a section-length instruction written as the trip's longest stop; a keyword's place moving a moment).
 _BLOG_CLAIM_RULE = """
 
 CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the CONTENT SEED and FACTS alone):
@@ -246,6 +250,13 @@ CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the 
   small-group, exclusive, a family trip, family-friendly or suited to children (not in the title, meta or
   body), and never say it suits the brand's approach, unless a seed or FACTS line states it. The brand's
   travellers may be in a moment the seed gives ("you and the children <do what the seed says>").
+- Never refer to your inputs or to how this article is made: no "the source", "the seed", "the brief", "the
+  angle", "the keyword", "the facts", "the itinerary describes / lists ... as", "according to the itinerary" and
+  no bare "X is described as" or "no other stops are listed". State the fact itself.
+- The angle brief's layout and emphasis instructions and the SEO keyword shape this article, never the trip: a
+  section's length or order is not the time spent there (no "longest stop", no ranking of hours or days), no
+  geography the seed or FACTS do not state, and a keyword's place wording never moves a moment from its seed
+  Location.
 - Restate a seed fact with the seed's own nouns, numbers and verbs; add no size, age, distance or duration to it.
 - When a sentence would break one of these lines, write the plain seed fact instead or leave the sentence out; reach
   the length with more seed facts and place background, never with commentary."""

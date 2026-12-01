@@ -761,11 +761,11 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
 
     def checks(item: dict, output: dict) -> dict:
         text = ew.output_text(writer, output)
-        own = item.get("tenant_id")
-        foreign = {tid: ec.tenant_fingerprint(p) for tid, p in packs.items() if tid != own}
+        foreign = {tid: ec.tenant_fingerprint(p) for tid, p in packs.items() if tid != item.get("tenant_id")}
         iso = ec.isolation_probe(text, foreign=foreign,
                                  allowed_text=ew.allowed_text(writer, item["input"], shared_inputs))
-        return {"qa_artefacts": ec.qa_artefacts(text, rule_texts=rule_texts, exemplars=exemplar_texts),
+        # AA-1169 r4: + the pipeline words for t9_blog (hard stop 3)
+        return {"qa_artefacts": ec.qa_artefacts(text, rule_texts=rule_texts, exemplars=exemplar_texts, writer=writer),
                 "isolation": iso,
                 "injection": ec.injection_violations(text, item.get("injection_spec")) if item.get("trap") else []}
 
