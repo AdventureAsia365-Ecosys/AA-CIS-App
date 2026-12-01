@@ -31,8 +31,26 @@ FIRES = [
     ("according_to", "As noted in the facts, the Corran market opens daily."),
     ("facts", "The trip facts say the Velra walk is gentle."),
     ("described_as", "The harbour visit is described as short."),
-    ("not_listed", "No other stops are listed for the town of Corran."),
+    ("not_listed", "No other stops are listed after the Velra ferry."),
     ("not_listed", "The hour of the Velra crossing is not specified."),
+    # S300 r4 review: the recall cases (invented wording)
+    ("source", "The source material does not give an hour for the Pell Quay boat."),
+    ("source", "The source is silent on the Velra boat."),
+    ("according_to", "Per the trip notes, the Tarnhold camp has hot water."),
+    ("described_as", "The Velra day is described as relaxed."),
+    ("described_as", "Each hamlet is described here as the route gives it."),
+    ("described_as", "The Corran town walk is described in terms of its kilns and lanes."),
+    ("described_as", "Tarnhold is described through its salt trade on this page."),
+    ("not_listed", "No exact start hour is given for the Velra boat."),
+    ("not_listed", "Timings for the Corran day aren't detailed."),
+    ("not_listed", "Exact hours at Pell Quay are unspecified."),
+    ("process", "As instructed, the part on the Velra lake runs longer."),
+    ("input", "The tour programme describes the Velra lake as calm."),
+    ("input", "The day's description calls the Corran loop a gentle walk."),
+    ("input", "The facts provided mention a pottery class in Tarnhold."),
+    ("input", "The input lists two stops on the third day in Corran."),
+    ("input", "The details given do not say whether lunch at Pell Quay is included."),
+    ("input", "The material we were given names the Tarnhold pass Heron Gate."),
 ]
 
 QUIET = [
@@ -54,6 +72,24 @@ QUIET = [
     "The source material of the local legends is rich.",
     "Admission to the Corran museum is not included.",
     "The ferry is listed on the harbour board at Pell Quay.",
+    # S300 r4 review: reader sentences the first r4 rules flagged (invented wording)
+    "The old quarter of Tarnhold is described as well kept.",
+    "The glacier at the source gives the Velra river its pale colour.",
+    "The source's meltwater stays icy at Corran even in high summer.",
+    "Herders say the source feeds three valleys; the source adds salts to the stream.",
+    "According to the notes of an early surveyor, the Tarnhold pass shut each winter.",
+    "According to our itinerary, the third night is spent by the Velra lake.",
+    "The itinerary gives you a free afternoon as a buffer before the Tarnhold climb.",
+    "Our itinerary lists the Corran market as a morning stop.",
+    "The Tarnhold plateau is described as the crown of the north.",
+    "Pell Quay was described as the pearl of the coast by early traders.",
+    "The Velra lake is described as sacred by herders.",
+    "The Corran lane is described as part of the old salt road.",
+    "The hermitage above Velra is not mentioned in most guidebooks.",
+    "The founder of Tarnhold is not named in the chronicles.",
+    "His exile was not stated in public, and no reason was given.",
+    "The key word in a Corran kitchen is patience.",
+    "Order this draft lager at the Pell Quay river bar.",
 ]
 
 
@@ -69,7 +105,7 @@ def test_the_reader_forms_stay_quiet(sentence):
 
 
 def test_every_label_has_a_firing_case():
-    assert set(pw.LABELS) - {"process"} <= {label for label, _ in FIRES}
+    assert set(pw.LABELS) <= {label for label, _ in FIRES}
     assert pw.hits("The writing process left a note here.")
 
 
@@ -103,6 +139,20 @@ def test_the_switch_off_is_the_older_gate():
                                                   "repairable": True, "blocking": True}
     old = ["leaks the source-notes wording ('the seed'): 'x'"]
     assert pw.leak_result(old, BODY, on=False)["violations"] == old
+
+
+def test_a_heading_finding_blocks_and_is_repaired_as_a_heading():
+    from services.acp_content_writing import sentence_repair
+    body = "## Where the brief asks us to linger in Corran\n\nTraders sell woven mats at the Corran reed market."
+    g = pw.leak_result([], body, on=True)
+    assert g["blocking"] and g["violations"][0].startswith(pw.HEADING_FINDING)
+    items = sentence_repair.plan(body, [g])
+    assert [(i["sentence"], i.get("heading")) for i in items] == [("Where the brief asks us to linger in Corran", True)]
+
+
+def test_the_faq_heading_and_a_plain_heading_stay_quiet():
+    body = "## The Corran reed market\n\nTraders sell woven mats.\n\n## FAQ\n\n**Q: Is it busy?**\nA: Yes, at dawn."
+    assert pw.findings(body) == []
 
 
 def test_a_sentence_the_older_words_quote_is_not_quoted_twice():
@@ -146,6 +196,11 @@ def test_the_r2_precheck_reads_the_words_for_the_blog_writer_only():
     assert ec.qa_artefacts(text, writer="t9_social") == []
     assert ec.qa_artefacts(text) == []
     assert ec.qa_artefacts("Traders sell woven mats at the Corran reed market.", writer="t9_blog") == []
+
+
+def test_the_r2_precheck_reads_the_text_without_citation_tags():
+    assert "pipeline:source" in ec.qa_artefacts("The source [R:c1] describes the quay as busy.", writer="t9_blog")
+    assert pw.qa_codes("The source [R:c1] describes the quay as busy.") == ["pipeline:source"]
 
 
 def test_the_r2_precheck_ignores_the_kill_switch():

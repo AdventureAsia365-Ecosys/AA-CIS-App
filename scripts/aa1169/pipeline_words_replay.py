@@ -37,7 +37,8 @@ def _files(path: Path) -> list[Path]:
 
 
 def outputs(doc, name: str) -> Iterator[tuple[str, str, dict[str, str]]]:
-    """(sample, arm, {field: text}) of every output in one loaded JSON document."""
+    """(sample, arm, {field: text}) of every output in one loaded JSON document. A result with no stored text (a
+    control arm scored from another run: `output_fields: []`) yields empty fields, so the summary can count it."""
     if isinstance(doc, list):
         for i, d in enumerate(doc):
             yield from outputs(d, f"{name}[{i}]")
@@ -48,8 +49,7 @@ def outputs(doc, name: str) -> Iterator[tuple[str, str, dict[str, str]]]:
         sample = (doc.get("item") or {}).get("sample_id") or name
         for r in doc["results"]:
             fields = {f.get("field"): f.get("text") or "" for f in r.get("output_fields") or [] if isinstance(f, dict)}
-            if fields:
-                yield sample, r.get("arm") or "?", fields
+            yield sample, r.get("arm") or "?", fields
         return
     fields = {k: v for k, v in doc.items() if k in READER_FIELDS and isinstance(v, str)}
     if fields:
@@ -84,11 +84,14 @@ def main(argv=None) -> int:
     if not path.exists():
         print(f"no such path: {path}", file=sys.stderr)
         return 2
-    n = flagged = 0
+    n = flagged = skipped = 0
     by_rule: Counter = Counter()
     for f in _files(path):
         for sample, arm, fields in outputs(json.loads(f.read_text(encoding="utf-8")), f.stem):
             if a.arm and arm != a.arm:
+                continue
+            if not fields:
+                skipped += 1
                 continue
             n += 1
             rows = findings(fields)
@@ -97,8 +100,10 @@ def main(argv=None) -> int:
             for r in rows:
                 line = f"{sample}\t{arm}\t{r['field']}\t{r['rule']}\t'{r['phrase']}'"
                 print(line + (f"\t{r['sentence'][:240]}" if a.quote else ""))
-    summary = {"outputs": n, "with_a_hit": flagged, "outputs_by_rule": dict(by_rule.most_common())}
-    print(json.dumps(summary) if a.json else f"outputs {n}, with a hit {flagged}, by rule {dict(by_rule)}")
+    summary = {"outputs": n, "with_a_hit": flagged, "outputs_by_rule": dict(by_rule.most_common()),
+               "skipped_no_output_fields": skipped}
+    print(json.dumps(summary) if a.json else f"outputs {n}, with a hit {flagged}, by rule {dict(by_rule)}\n"
+                                             f"skipped (no output_fields): {skipped}")
     return 0
 
 

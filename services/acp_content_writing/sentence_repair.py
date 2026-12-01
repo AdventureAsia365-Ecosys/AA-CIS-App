@@ -33,7 +33,7 @@ from services.acp_content_writing.quality_gates import (F9_STYLE_PROBLEM, OWNED_
 from services.acp_content_writing.f9_policy import F9_CLAIM_RE
 from services.ai_safety.fact_guard import stored_facts
 from services.acp_shared.citation_tags import TAG as _TAG, strip_citation_tags, trailing_tags
-from services.acp_content_writing import route_table as rt
+from services.acp_content_writing import pipeline_words, route_table as rt
 from services.quality import repair_contract
 from services.quality import registry as qr
 
@@ -369,8 +369,8 @@ def plan(content_text: str, gate_ledger: list[dict]) -> Optional[list[dict]]:
             on_heading = heading_text_at(content_text, span)
             if on_heading is not None:
                 span, heading = on_heading, True
-        elif rt.parse_of(gate) == rt.PARSE_F9:
-            # AA-984 — an F9 claim on a section heading becomes a heading repair item
+        elif rt.parse_of(gate) == rt.PARSE_F9 or problem.startswith(pipeline_words.HEADING_FINDING):
+            # AA-984 — an F9 claim (AA-1169 r4: a pipeline word) on a section heading becomes a heading repair item
             span = locate_heading(content_text, quote)
             heading = span is not None
         if span is None:

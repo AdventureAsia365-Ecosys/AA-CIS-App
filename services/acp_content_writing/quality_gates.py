@@ -2165,10 +2165,10 @@ def gate_scope(content_text: str, hygiene_ctx: Optional[HygieneContext], seo_tit
 F13_LEAK_GATE = qr.F13_LEAK
 
 
-def gate_leak(content_text: str, hygiene_ctx: Optional[HygieneContext], seo_title=None, meta_description=None):
-    """F13_leak (blocking, sentence-repairable): what autofix could not remove — the writer's instructions, the brand's
-    audience ranges, the source notes' words, an opening pronoun with no referent (S234 #19), and (AA-1169 r4, CIS 513
-    kill switch) the writer naming its inputs or process (pipeline_words; title / meta only: a warning)."""
+def gate_leak(content_text: str, hygiene_ctx: Optional[HygieneContext], seo_title: Optional[str] = None,
+              meta_description: Optional[str] = None) -> GateResultLite:
+    """F13_leak (blocking, sentence-repairable): writer instructions, audience ranges, source-notes words, an opening
+    pronoun with no referent (S234 #19), AA-1169 r4 pipeline words (CIS 513 switch; title / meta only: a warning)."""
     if hygiene_ctx is None:
         return _result(F13_LEAK_GATE, [])
     return pipeline_words.leak_result(find_issues(content_text, hygiene_ctx)["leak"], content_text, seo_title,
