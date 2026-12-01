@@ -32,7 +32,7 @@ export const PANELS = defineMessages(
     noSpendMonth: "No spend this month",
     noAwsAccounts: "No AWS accounts",
     forecastFootnote:
-      "AI providers: gateway estimates (llm_call_log, llm_call_daily) and dfs_call_log; budget = the provider's daily cap (AI gateway › Budgets) × days in the month. AWS accounts: the stored Cost Explorer days (AWS bill tab), which lag 1–2 days; budget = the account's AWS Budget.",
+      "AI providers: gateway estimates (llm_call_log, llm_call_daily) and dfs_call_log; budget = the provider's daily cap (AI gateway › Budgets) × days in the month. AWS accounts: the stored Cost Explorer days (AWS bill tab), which lag 1–2 days; budget = Platform › Settings, AWS budget per account (USD a month), which mirrors the account's AWS Budget.",
     // DFS runs
     attrWindow: "One job running",
     attrAmbiguous: "Several jobs running",
@@ -134,7 +134,7 @@ export const PANELS = defineMessages(
     noSpendMonth: "Tháng này chưa có chi phí",
     noAwsAccounts: "Không có tài khoản AWS",
     forecastFootnote:
-      "Nhà cung cấp AI: ước tính của gateway (llm_call_log, llm_call_daily) và dfs_call_log; ngân sách = mức trần mỗi ngày của nhà cung cấp (Cổng AI › Ngân sách) × số ngày trong tháng. Tài khoản AWS: các ngày Cost Explorer đã lưu (tab Hoá đơn AWS), trễ 1–2 ngày; ngân sách = AWS Budget của tài khoản.",
+      "Nhà cung cấp AI: ước tính của gateway (llm_call_log, llm_call_daily) và dfs_call_log; ngân sách = mức trần mỗi ngày của nhà cung cấp (Cổng AI › Ngân sách) × số ngày trong tháng. Tài khoản AWS: các ngày Cost Explorer đã lưu (tab Hoá đơn AWS), trễ 1–2 ngày; ngân sách = mục AWS budget per account (USD a month) ở Platform › Settings, chép theo AWS Budget của tài khoản.",
     attrWindow: "Một job đang chạy",
     attrAmbiguous: "Nhiều job đang chạy",
     attrIncident: "Sự cố đã ghi nhận",
