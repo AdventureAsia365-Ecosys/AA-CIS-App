@@ -37,6 +37,7 @@ TP_SEED = {
     "tripplanner.spend.near_cap_pct": 80,              # today's SPEND_NEAR_CAP_RATIO 0.8
     "tripplanner.spend.connection_share_enforce": False,   # AA-1143 (CIS 456): log only first
     "tripplanner.prices.agency_stale_hours": 6,        # AA-1152 (CIS 476): hide an agency's price list older than this
+    "tripplanner.search.min_similarity": 0.35,         # AA-1200 (CIS 511): planner search floor (0 = none)
 }
 
 
