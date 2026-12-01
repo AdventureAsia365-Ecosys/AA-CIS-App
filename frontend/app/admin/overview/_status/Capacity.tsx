@@ -1,7 +1,7 @@
 "use client";
 // app/admin/overview/_status/Capacity.tsx — AA-1141: the capacity forecast (P1 feature 4: days until RDS free storage
-// and each AI connection's monthly cap reach their limit at today's pace; the GitHub Actions cache has no source and
-// says "not measured yet") and the AI cost anomaly banner (P1 feature 5: an hour of one app on one provider route above
+// and each AI connection's monthly cap reach their limit at today's pace; AA-1198: the GitHub Actions cache of each
+// repo against its per-repo limit, with an "as of" chip that turns grey "stale" when the sample is old) and the AI cost anomaly banner (P1 feature 5: an hour of one app on one provider route above
 // N x its median hour). Every limit comes from the API (cis.ops.status_forecast_* / status_cost_anomaly_*); a level is
 // said in words and a glyph, never by colour alone. Kit only.
 
@@ -20,13 +20,19 @@ function levelWord(level: string, t: ST): string {
   return level === "ok" ? t("lvOk") : t("lvNone");
 }
 
+const isCache = (r: ForecastRow): boolean => r.id.startsWith("actions_cache:");
+
 function label(r: ForecastRow, t: ST): string {
+  if (isCache(r) && r.repo) return t("fcCache", r.repo);
   return r.id === "rds_free" ? t("fcRds") : r.label;
 }
 
 function daysCell(r: ForecastRow, t: ST) {
   if (r.status !== "ok") return <NotMeasured reason={r.reason} />;
-  const none = r.id === "rds_free" ? t("notShrinking") : t("notThisMonth");
+  const none = r.id === "rds_free" ? t("notShrinking") : isCache(r) ? t("notGrowing") : t("notThisMonth");
+  if (isCache(r) && r.days_left === 0) {
+    return <span style={{ fontWeight: 600 }}><LevelGlyph level={r.level} />{t("fcCacheFull")}</span>;
+  }
   return (
     <span style={{ fontWeight: 600 }}>
       <LevelGlyph level={r.level} />{r.days_left == null ? none : t("daysLeft", fmtDays(r.days_left))}
@@ -34,7 +40,23 @@ function daysCell(r: ForecastRow, t: ST) {
   );
 }
 
+/** AA-1198: the cache row's limit and its own freshness chip (the sampler reads GitHub on an interval). */
+function CacheLimit({ r, t }: { r: ForecastRow; t: ST }) {
+  const { formatDateTime } = useFormat();
+  return (
+    <span style={{ ...rowWrap, gap: 6 }}>
+      <span style={small}>{t("fcCacheLimit", `${fmtNum(r.limit_gb ?? 0)} GB`)}</span>
+      {r.as_of && (
+        <span data-testid="status-forecast-cache-asof" style={{ ...small, fontSize: 11, padding: "0 6px",
+          borderRadius: 8, border: `1px solid ${K.line}`, color: r.stale ? K.muted : K.ink }}>
+          {r.stale ? `${t("fcCacheStale")} · ` : ""}{t("fcCacheAsOf", formatDateTime(r.as_of))}
+        </span>)}
+    </span>
+  );
+}
+
 function limitCell(r: ForecastRow, t: ST, lang: "en" | "vi") {
+  if (isCache(r)) return <CacheLimit r={r} t={t} />;
   if (r.status !== "ok") return "—";
   if (r.id === "rds_free") {
     const parts = [r.warn_gib != null ? t("fcRdsWarn", `${fmtNum(r.warn_gib)} GiB`) : null,

@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -5675,6 +5675,78 @@
    }
   },
   {
+   "key": "cis.ops.status_actions_cache_every_minutes",
+   "app": "cis",
+   "area": "ops",
+   "label": "Status page: how often the GitHub Actions cache is read (minutes)",
+   "description": "The 5-minute status sampler (api/services/ops_status/sampler.py) reads the GitHub Actions cache usage of the seven repos of the org (GitHub REST API, public repos, no token, $0) at most once per this many minutes and stores one acp_shared.ops_sample row per repo. Each read is 7 calls against GitHub's 60 unauthenticated calls an hour per address. The forecast row is stale after cis.ops.status_stale_factor x this. Default 60.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 15,
+   "max_value": 1440,
+   "allowed_values": null,
+   "default_value": 60,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How often the status page asks GitHub how much Actions cache each repo uses.",
+     "raise": "Fewer calls to GitHub; the cache figure on the page is older.",
+     "lower": "A fresher figure; more calls against GitHub's hourly limit for calls without a token.",
+     "when": "Keep 60: cache usage changes over days. Do not go under 15 (GitHub's limit is shared with every other call from the same address).",
+     "example": "With 60, the forecast row says \"as of 10:00\" until the 11:00 read; it turns grey \"stale\" after 3 hours with the default stale factor 3."
+    },
+    "vi": {
+     "what": "Trang trạng thái hỏi GitHub dung lượng cache Actions của từng repo bao lâu một lần.",
+     "raise": "Ít lần gọi GitHub hơn; con số trên trang cũ hơn.",
+     "lower": "Con số mới hơn; nhiều lần gọi hơn trong giới hạn mỗi giờ của GitHub cho lời gọi không token.",
+     "when": "Giữ 60: dung lượng cache đổi theo ngày. Không đặt dưới 15 (giới hạn của GitHub dùng chung với mọi lời gọi khác từ cùng địa chỉ).",
+     "example": "Với 60, dòng dự báo ghi \"lúc 10:00\" tới lượt đọc 11:00; chuyển xám \"cũ\" sau 3 giờ với hệ số cũ mặc định 3."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.status_actions_cache_limit_gb",
+   "app": "cis",
+   "area": "ops",
+   "label": "Status page: GitHub Actions cache limit per repo (GB)",
+   "description": "The capacity forecast of the Ecosystem status page (/admin/overview, api/services/ops_status/forecast.py) measures each repo's GitHub Actions cache usage against this size. GitHub keeps up to 10 GB of caches per repository on the plan in use and evicts the least recently used caches above it, so CI restores less and downloads more. A repo at or over it is critical (a SEV3 item); the days-left limits are cis.ops.status_forecast_warn_days / _crit_days. Default 10.",
+   "value_type": "numeric",
+   "unit": "GB",
+   "min_value": 1,
+   "max_value": 1000,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The GitHub Actions cache size each repo may use before GitHub starts deleting the oldest caches.",
+     "raise": "Only if the GitHub plan gives more cache space; otherwise the page would say all is well while GitHub already deletes caches.",
+     "lower": "The page warns earlier, before the cache is full.",
+     "when": "Keep 10, GitHub's limit on the current plan; change it only when the plan's limit changes.",
+     "example": "With 10, a repo at 9.2 GB growing 0.2 GB a day shows 4 days left and turns red at 7 days or fewer."
+    },
+    "vi": {
+     "what": "Dung lượng cache GitHub Actions mỗi repo được dùng trước khi GitHub bắt đầu xoá cache cũ nhất.",
+     "raise": "Chỉ khi gói GitHub cho nhiều chỗ cache hơn; nếu không, trang báo ổn trong khi GitHub đã xoá cache.",
+     "lower": "Trang cảnh báo sớm hơn, trước khi cache đầy.",
+     "when": "Giữ 10, giới hạn của GitHub với gói hiện tại; chỉ đổi khi giới hạn của gói đổi.",
+     "example": "Với 10, repo đang 9,2 GB tăng 0,2 GB mỗi ngày hiện còn 4 ngày và chuyển đỏ khi còn 7 ngày trở xuống."
+    }
+   }
+  },
+  {
    "key": "cis.ops.status_burn_fast_factor",
    "app": "cis",
    "area": "ops",
@@ -6499,6 +6571,117 @@
      "lower": "Các request chậm bình thường (xuất dữ liệu lớn, khởi động lạnh) có thể làm app chuyển vàng.",
      "when": "Tăng khi đang sửa một tính năng chậm đã biết; giảm khi người dùng phàn nàn chậm trước khi trang thấy.",
      "example": "Với mặc định 1500 ms, API có p95 là 1,8 giây sẽ chuyển vàng."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.status_push_clear_minutes",
+   "app": "cis",
+   "area": "ops",
+   "label": "Status page: minutes an item must be gone before a new push",
+   "description": "An episode of a pushed status page item (one acp_shared.ops_event row of kind status_push) ends once the item has been off the page, or below the push floor, for this many minutes (api/services/ops_status/push.py); if it comes back later it is a new episode and is pushed again. A short gap (a source that did not answer for one 5-minute tick) does not start a new episode. Default 15.",
+   "value_type": "int",
+   "unit": "minutes",
+   "min_value": 5,
+   "max_value": 240,
+   "allowed_values": null,
+   "default_value": 15,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How long a pushed problem must stay gone before it counts as over, so that it coming back sends a new alert.",
+     "raise": "Fewer repeat alerts for a problem that flaps; a real second outage soon after may not alert.",
+     "lower": "A problem that comes back is reported sooner; a flapping one may alert several times.",
+     "when": "Keep 15 (three sampler ticks). Raise it if one flapping check sends several e-mails an hour.",
+     "example": "With 15, a health check that fails at 10:00, recovers at 10:10 and fails again at 10:20 sends two alerts; failing again at 10:20 after recovering at 10:15 sends one."
+    },
+    "vi": {
+     "what": "Một sự cố đã được báo phải biến mất bao lâu mới tính là kết thúc, để khi quay lại thì gửi cảnh báo mới.",
+     "raise": "Ít cảnh báo lặp cho sự cố chập chờn; sự cố thật lần hai ngay sau có thể không được báo.",
+     "lower": "Sự cố quay lại được báo sớm hơn; sự cố chập chờn có thể báo nhiều lần.",
+     "when": "Giữ 15 (ba lượt lấy mẫu). Tăng nếu một kiểm tra chập chờn gửi nhiều e-mail mỗi giờ.",
+     "example": "Với 15, kiểm tra lỗi lúc 10:00, hồi lúc 10:10, lỗi lại lúc 10:20 gửi hai cảnh báo; nếu hồi lúc 10:15 rồi lỗi lại 10:20 thì chỉ một."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.status_push_enabled",
+   "app": "cis",
+   "area": "ops",
+   "label": "Status page: push SEV1/SEV2 items to the bell and e-mail",
+   "description": "When on, the 5-minute status sampler (job ops_status_sample, api/services/ops_status/push.py) tells people when an item of the Ecosystem status page (/admin/overview) first reaches the severity floor cis.ops.status_push_floor: one admin bell and one e-mail on the alerts topic (the recipients of Platform > Alert recipients), at most once per item and episode, never while the item is acknowledged, snoozed or muted. Off: nothing is sent; the page is unchanged. Default on.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a serious item on the status page also rings the admin bell and sends one e-mail, instead of waiting for someone to look.",
+     "raise": "Turning it on: people hear about a SEV1 or SEV2 within about 5 minutes.",
+     "lower": "Turning it off: the page still shows every item, but nobody is told.",
+     "when": "Keep it on. Turn it off only for a planned maintenance window that would page on purpose, and turn it back on after.",
+     "example": "With it on, a health check that starts failing at 10:02 rings the bell and e-mails the alert recipients by about 10:05, once."
+    },
+    "vi": {
+     "what": "Một mục nghiêm trọng trên trang trạng thái có rung chuông admin và gửi một e-mail hay không, thay vì chờ người mở trang.",
+     "raise": "Bật: mọi người biết về SEV1 hoặc SEV2 trong khoảng 5 phút.",
+     "lower": "Tắt: trang vẫn hiện mọi mục nhưng không ai được báo.",
+     "when": "Giữ bật. Chỉ tắt trong giờ bảo trì đã lên lịch có thể gây báo động cố ý, rồi bật lại.",
+     "example": "Khi bật, kiểm tra sức khỏe bắt đầu lỗi lúc 10:02 sẽ rung chuông và gửi e-mail cho người nhận cảnh báo khoảng 10:05, một lần."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.status_push_floor",
+   "app": "cis",
+   "area": "ops",
+   "label": "Status page: lowest severity that is pushed",
+   "description": "The lowest severity of a status page item (/admin/overview) that the push sends (api/services/ops_status/push.py): sev2 sends SEV1 and SEV2 items, sev1 sends SEV1 items only. SEV3 items are never pushed (the daily OPS-12 digest lists them). An item that was pushed as SEV2 and becomes SEV1 is pushed once more. Default sev2.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "sev1",
+    "sev2"
+   ],
+   "default_value": "sev2",
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Which status page items are serious enough to ring the bell and send an e-mail.",
+     "raise": "Choosing sev2 (the wider one): SEV1 and SEV2 items are pushed; more alerts, nothing serious is missed.",
+     "lower": "Choosing sev1: only outages are pushed; fewer alerts, a crossed critical limit waits for someone to look.",
+     "when": "Keep sev2 while the team is small; use sev1 if SEV2 alerts become noise people ignore.",
+     "example": "With sev2, a failed rollout (SEV2) and a failing health check (SEV1) are both pushed; a warn limit (SEV3) is not."
+    },
+    "vi": {
+     "what": "Những mục nào trên trang trạng thái đủ nghiêm trọng để rung chuông và gửi e-mail.",
+     "raise": "Chọn sev2 (rộng hơn): đẩy cả SEV1 và SEV2; nhiều cảnh báo hơn, không bỏ sót việc nghiêm trọng.",
+     "lower": "Chọn sev1: chỉ đẩy sự cố ngừng dịch vụ; ít cảnh báo hơn, vượt ngưỡng nghiêm trọng phải chờ người xem trang.",
+     "when": "Giữ sev2 khi đội còn nhỏ; dùng sev1 nếu cảnh báo SEV2 thành nhiễu không ai đọc.",
+     "example": "Với sev2, rollout lỗi (SEV2) và kiểm tra sức khỏe lỗi (SEV1) đều được đẩy; ngưỡng cảnh báo (SEV3) thì không."
     }
    }
   },

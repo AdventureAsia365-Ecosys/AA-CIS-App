@@ -1,0 +1,331 @@
+{
+ "generated_at": "2026-12-01T03:00:00+00:00",
+ "environment": "dev",
+ "range": {
+  "key": "24h",
+  "start": "2026-11-30T03:00:00+00:00",
+  "end": "2026-12-01T03:00:00+00:00",
+  "step_s": 900,
+  "span_s": 86400
+ },
+ "previous": null,
+ "buckets": [],
+ "verdict": {
+  "status": "attention",
+  "open": 2,
+  "set_aside": 1,
+  "unknown": [
+   "signals"
+  ],
+  "resolved": [],
+  "chips": {
+   "alarms_firing": 0,
+   "open_alerts": 2,
+   "deploy_gate": null,
+   "deploy_gate_blocked_by": []
+  },
+  "attention": [
+   {
+    "id": "drill-e1",
+    "severity": "sev2",
+    "app": "shared",
+    "title": "SYNTHETIC push drill (admin route check fixture)",
+    "detail": "",
+    "since": "2026-12-01T02:40:00+00:00",
+    "count": 1,
+    "status": "open",
+    "source": "Drill (synthetic)",
+    "msg": {
+     "key": "drill",
+     "name": "SYNTHETIC push drill (admin route check fixture)"
+    },
+    "detail_msg": null,
+    "detail_source": false,
+    "links": [
+     {
+      "label": "Incident response",
+      "href": "/admin/docs?path=docs/ops/incident-response.md"
+     }
+    ]
+   },
+   {
+    "id": "forecast-actions_cache:AA-CIS-App",
+    "severity": "sev3",
+    "app": "shared",
+    "title": "GitHub Actions cache of AA-CIS-App is at 10.6 GB of 10 GB",
+    "detail": "",
+    "since": "2026-12-01T02:40:00+00:00",
+    "count": 1,
+    "status": "open",
+    "source": "capacity forecast",
+    "msg": {
+     "key": "forecast",
+     "tile": "actions_cache:AA-CIS-App",
+     "label": "GitHub Actions cache · AA-CIS-App",
+     "days": 0.0,
+     "repo": "AA-CIS-App",
+     "value": 10.6,
+     "limit": 10
+    },
+    "detail_msg": null,
+    "detail_source": false,
+    "links": [
+     {
+      "label": "Incident response",
+      "href": "/admin/docs?path=docs/ops/incident-response.md"
+     }
+    ]
+   },
+   {
+    "id": "health-crm",
+    "severity": "sev2",
+    "app": "shared",
+    "title": "Partner CRM health check is not ready",
+    "detail": "",
+    "since": "2026-12-01T02:40:00+00:00",
+    "count": 1,
+    "status": "snoozed",
+    "source": "health",
+    "msg": {
+     "key": "health_degraded",
+     "app": "crm"
+    },
+    "detail_msg": null,
+    "detail_source": false,
+    "links": [
+     {
+      "label": "Incident response",
+      "href": "/admin/docs?path=docs/ops/incident-response.md"
+     }
+    ],
+    "ack": {
+     "action": "snooze",
+     "state": "snoozed",
+     "by": "admin:route-check",
+     "by_name": "Route Check Admin",
+     "at": "2026-12-01T02:50:00+00:00",
+     "until": "2026-12-01T03:50:00+00:00",
+     "reason": "SYNTHETIC fixture: set aside for the route check"
+    }
+   }
+  ]
+ },
+ "thresholds": {
+  "stale_factor": {
+   "value": 3,
+   "key": "cis.ops.status_stale_factor"
+  },
+  "history_days": {
+   "value": 14,
+   "key": "cis.ops.status_history_days"
+  }
+ },
+ "sections": {
+  "signals": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "apps": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "runtimes": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "resources": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "jobs": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "ai": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "cost": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "events": {
+   "status": "ok",
+   "as_of": "2026-12-01T03:00:00+00:00",
+   "refresh_s": 300,
+   "data": [
+    {
+     "id": "e1",
+     "t": "2026-12-01T02:40:00+00:00",
+     "t2": "2026-12-01T03:20:00+00:00",
+     "lane": "alarm",
+     "kind": "drill",
+     "severity": "sev2",
+     "app": "shared",
+     "text": "SYNTHETIC push drill (admin route check fixture)",
+     "msg": {
+      "key": "drill",
+      "name": "SYNTHETIC push drill (admin route check fixture)"
+     },
+     "detail": null,
+     "detail_source": false,
+     "open": true
+    },
+    {
+     "id": "e2",
+     "t": "2026-12-01T02:45:00+00:00",
+     "t2": null,
+     "lane": "check",
+     "kind": "status_push",
+     "severity": "sev2",
+     "app": "shared",
+     "text": "Notified: SEV2 SYNTHETIC push drill",
+     "msg": {
+      "key": "status_push",
+      "sev": "sev2",
+      "item": "drill-e1",
+      "notified": true
+     },
+     "detail": null,
+     "detail_source": false,
+     "open": false
+    }
+   ]
+  },
+  "delivery": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "changes": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "anomaly": {
+   "status": "ok",
+   "as_of": "2026-12-01T03:00:00+00:00",
+   "refresh_s": 900,
+   "data": {
+    "rows": [],
+    "ready": true
+   }
+  },
+  "slo": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "external": {
+   "status": "unavailable",
+   "reason": "admin_route_check_fixture",
+   "message": "Not in the admin route check fixture."
+  },
+  "forecast": {
+   "status": "ok",
+   "as_of": "2026-12-01T03:00:00+00:00",
+   "refresh_s": 900,
+   "data": {
+    "window_days": 7,
+    "warn": 30,
+    "crit": 7,
+    "warn_key": "cis.ops.status_forecast_warn_days",
+    "crit_key": "cis.ops.status_forecast_crit_days",
+    "window_key": "cis.ops.status_forecast_window_days",
+    "rows": [
+     {
+      "id": "rds_free",
+      "label": "Database free storage",
+      "status": "unavailable",
+      "reason": "cache_only",
+      "level": "none"
+     },
+     {
+      "id": "ai:anthropic",
+      "label": "Anthropic API",
+      "connection_key": "anthropic",
+      "status": "ok",
+      "unit": "USD",
+      "latest": 12.5,
+      "cap_usd": 150,
+      "per_day": 12.5,
+      "forecast_usd": 375,
+      "days_left": 11.0,
+      "month_days_left": 29.9,
+      "level": "warn"
+     },
+     {
+      "id": "actions_cache:AA-Booking",
+      "label": "GitHub Actions cache · AA-Booking",
+      "repo": "AA-Booking",
+      "app": "booking",
+      "limit_gb": 10,
+      "status": "ok",
+      "unit": "GB",
+      "latest": 4.2,
+      "per_day": 0.1,
+      "days_left": 58.0,
+      "count": 20,
+      "used_pct": 42.0,
+      "as_of": "2026-12-01T02:05:00+00:00",
+      "stale": false,
+      "level": "ok"
+     },
+     {
+      "id": "actions_cache:AA-CIS-App",
+      "label": "GitHub Actions cache · AA-CIS-App",
+      "repo": "AA-CIS-App",
+      "app": "cis",
+      "limit_gb": 10,
+      "status": "ok",
+      "unit": "GB",
+      "latest": 10.6,
+      "per_day": null,
+      "days_left": 0.0,
+      "count": 88,
+      "used_pct": 106.0,
+      "as_of": "2026-11-30T20:05:00+00:00",
+      "stale": true,
+      "level": "crit"
+     },
+     {
+      "id": "actions_cache:AA-Website",
+      "label": "GitHub Actions cache · AA-Website",
+      "repo": "AA-Website",
+      "app": "shared",
+      "limit_gb": 10,
+      "status": "unavailable",
+      "reason": "GitHub did not answer (rate_limited).",
+      "level": "none",
+      "as_of": "2026-12-01T02:05:00+00:00"
+     }
+    ]
+   }
+  }
+ },
+ "sources": [],
+ "pipelines": [],
+ "acks": {
+  "rules": {
+   "reason_min_chars": 20,
+   "ack_hours": 24,
+   "mute_max_days": 7,
+   "snooze_hours": [
+    1,
+    4
+   ],
+   "snooze_tomorrow_hour": 8
+  },
+  "recent": []
+ },
+ "viewer": {
+  "can_ack": true
+ }
+}
