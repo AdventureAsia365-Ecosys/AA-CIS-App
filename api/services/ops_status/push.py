@@ -17,6 +17,9 @@ CHECK; no new table): created the first tick the item is at or above the floor, 
 below the floor) for ``cis.ops.status_push_clear_minutes``. An episode whose item comes from a source this tick could
 not see (:func:`blind`: a CloudWatch section the cache-only build left out, or a section that did not answer) is
 neither closed nor its clock advanced, so a persisting SEV2 is not notified again each time a viewer warms the cache.
+When the item's source is seen again and the item is absent, the clear clock restarts at that first visible tick (no
+early close after a blind spell). Rows the tick could not see inside an answering section (a service or health check
+with no fresh sample, a queue that did not answer) and the verdict's own ``unknown`` sources count as blind too.
 The row is also the timeline's "Notified" marker.
 
 **Rules** (:func:`plan`, pure):
@@ -30,8 +33,10 @@ Fail closed: when the ack / snooze / mute read failed (``acks.read_ok`` false), 
 
 The open episodes are read after taking an advisory lock, and the bell and the episode update share that transaction
 (``concurrency=1`` on the job kind as well), so two passes never both notify one item. The e-mail is published after
-the commit; a failed publish, or one left "pending" (the pass was cut off after the commit), is retried on the next
-ticks of the same episode, at most ``EMAIL_ATTEMPTS`` times. ``ALERTS_TOPIC_ARN`` unset: bell only.
+the commit. Delivery is at least once: each attempt is counted ("sending") before the publish; a failed publish is
+retried on the next ticks, at most ``EMAIL_ATTEMPTS`` attempts; one left "pending" (never attempted) is retried; one
+left "sending" (published, or not, before the pass was cut off or its state write failed) is retried at most once, so
+an e-mail is sent at most twice. ``ALERTS_TOPIC_ARN`` unset: bell only.
 """
 from __future__ import annotations
 
@@ -110,10 +115,11 @@ def at_floor(severity: Optional[str], floor: str) -> bool:
     return SEV_RANK.get(severity or "", 9) <= SEV_RANK.get(floor, 0)
 
 
-def blind(item_id: str, unseen: set[str], cache_missed: bool) -> bool:
-    """True when this tick could not see the source of ``item_id``: its section did not answer (``unseen``), or it is
-    CloudWatch-backed and the cache-only read missed. An unknown prefix is blind when any section was unseen. Pure."""
-    if cache_missed and item_id.startswith(CW_PREFIXES):
+def blind(item_id: str, unseen: set[str], cache_missed: bool, ids: frozenset | set = frozenset()) -> bool:
+    """True when this tick could not see the source of ``item_id``: its section did not answer (``unseen``), its own row
+    was not measured (``ids``), or it is CloudWatch-backed and the cache-only read missed. An unknown prefix is blind
+    when any section was unseen. Pure."""
+    if item_id in ids or (cache_missed and item_id.startswith(CW_PREFIXES)):
         return True
     for prefix, section in SECTION_OF:
         if item_id.startswith(prefix):
@@ -135,7 +141,7 @@ def plan(items: list[dict], episodes: list[dict], now: datetime, rules: dict,
     for i in items:
         if at_floor(i.get("severity"), floor) and i.get("id") and i["id"] not in present:
             present[i["id"]] = i
-    out: dict[str, list] = {"create": [], "notify": [], "touch": [], "close": []}
+    out: dict[str, list] = {"create": [], "notify": [], "touch": [], "close": [], "blind": [], "restart": []}
     enabled = bool(rules.get("enabled"))
     for iid, item in present.items():
         ep = by_item.get(iid)
@@ -150,26 +156,37 @@ def plan(items: list[dict], episodes: list[dict], now: datetime, rules: dict,
         was = d.get("notified_severity")
         if was is None or SEV_RANK.get(item.get("severity") or "", 9) < SEV_RANK.get(was, 9):
             out["notify"].append((item, ep))
+    _absent([ep for ep in episodes if ep["subject"] not in present], now, rules, is_blind, out)
+    return out
+
+
+def _absent(episodes: list[dict], now: datetime, rules: dict, is_blind: Optional[Callable[[str], bool]],
+            out: dict) -> None:
+    """The open episodes whose item is not on the page this tick: blind (kept, clock unchanged), restart (first
+    visible tick after a blind spell: the clear clock starts now) or close (gone for the clear minutes). Pure."""
     clear = timedelta(minutes=int(rules.get("clear_minutes") or 0))
     for ep in episodes:
-        if ep["subject"] in present or (is_blind and is_blind(ep["subject"])):
-            continue   # present, or not visible this tick: keep it open, its clock unchanged
-        seen = _aware(_details(ep.get("details")).get("last_seen")) or _aware(ep.get("occurred_at")) or now
-        if now - seen >= clear:
+        d = _details(ep.get("details"))
+        if is_blind and is_blind(ep["subject"]):
+            out["blind"].append(ep)
+        elif d.get("blind"):
+            out["restart"].append(ep)
+        elif now - (_aware(d.get("last_seen")) or _aware(ep.get("occurred_at")) or now) >= clear:
             out["close"].append(ep)
-    return out
 
 
 def email_due(d: dict, now: Optional[datetime] = None) -> bool:
     """An episode that notified but whose e-mail failed, or stayed "pending" longer than ``EMAIL_PENDING_S`` (the pass
     was cut off between its commit and the publish), with attempts left. Pure."""
-    if not d.get("notified_at") or int(d.get("email_attempts") or 0) >= EMAIL_ATTEMPTS:
+    attempts = int(d.get("email_attempts") or 0)
+    if not d.get("notified_at") or attempts >= EMAIL_ATTEMPTS:
         return False
     if d.get("email") == "failed":
         return True
     at = _aware(d.get("notified_at"))
-    return d.get("email") == "pending" and now is not None and at is not None and \
-        (_aware(now) - at).total_seconds() > EMAIL_PENDING_S
+    old = now is not None and at is not None and (_aware(now) - at).total_seconds() > EMAIL_PENDING_S
+    # "pending": never attempted (safe to send); "sending": maybe sent already, one retry only (at most two e-mails)
+    return old and ((d.get("email") == "pending" and attempts == 0) or (d.get("email") == "sending" and attempts < 2))
 
 
 def admin_link(item: dict) -> str:
@@ -210,7 +227,7 @@ def _bell_payload(item: dict, escalated_from: Optional[str]) -> str:
 def _episode_details(item: dict, now: datetime, prev: Optional[dict] = None) -> dict:
     d = dict(prev or {})
     d.update({"item_id": item.get("id"), "last_seen": now.isoformat(), "status": item.get("status"),
-              "source": item.get("source")})
+              "source": item.get("source"), "blind": False})
     return d
 
 
@@ -220,9 +237,31 @@ def view_of(status: dict, misses: list) -> dict:
     v = status.get("verdict") or {}
     secs = status.get("sections") or {}
     unseen = {k for k, sec in secs.items() if not (isinstance(sec, dict) and sec.get("status") == "ok")}
+    unseen |= set(v.get("unknown") or [])
     return {"items": list(v.get("attention") or []), "status": v.get("status"),
             "acks_ok": bool((status.get("acks") or {}).get("read_ok")), "unseen": unseen,
-            "cache_missed": bool(misses)}
+            "cache_missed": bool(misses), "blind_ids": unseen_rows(secs)}
+
+
+def _data(secs: dict, name: str) -> Any:
+    sec = secs.get(name)
+    return sec.get("data") if isinstance(sec, dict) and sec.get("status") == "ok" else None
+
+
+def unseen_rows(secs: dict) -> set[str]:
+    """The item ids whose own row was not measured inside an answering section: a service with no fresh sample, an
+    app health check with no fresh sample, a job queue that did not answer. Pure."""
+    out: set[str] = set()
+    for r in (_data(secs, "runtimes") or {}).get("rows") or []:
+        if r.get("kind") == "ecs_service" and r.get("state") not in ("ok", "warn", "degraded", "down"):
+            out.add(f"svc-{r.get('subject')}")
+    for a in _data(secs, "apps") or []:
+        if (a.get("health") or {}).get("state") not in ("ok", "degraded", "down"):
+            out.add(f"health-{a.get('app')}")
+    for q in (_data(secs, "jobs") or {}).get("queues") or []:
+        if q.get("status") != "ok":
+            out.add(f"queue-{q.get('id')}")
+    return out
 
 
 async def _items(pool: Any, redis: Any, now: datetime) -> dict:
@@ -295,17 +334,33 @@ async def _touch(conn: Any, ep: dict, item: dict, now: datetime, notify: bool) -
     return mail
 
 
+MARK_SQL = """
+    UPDATE acp_shared.ops_event SET details = details || $2::jsonb, updated_at = now()
+     WHERE event_id = $1 AND ended_at IS NULL
+"""
+
+
+async def _mark(conn: Any, p: dict, now: datetime) -> None:
+    """A blind episode is marked (once); the first visible tick after it restarts the clear clock."""
+    for ep in p["blind"]:
+        if not _details(ep.get("details")).get("blind"):
+            await conn.execute(MARK_SQL, ep["event_id"], json.dumps({"blind": True}))
+    for ep in p["restart"]:
+        await conn.execute(MARK_SQL, ep["event_id"], json.dumps({"blind": False, "last_seen": now.isoformat()}))
+
+
 async def _apply(pool: Any, view: dict, rules: dict, now: datetime, job_id: Optional[str],
                  out: dict) -> list[tuple]:
     """Under the advisory lock: read the open episodes, plan, write, in one transaction; the (item, escalated_from,
     event_id) to e-mail after it."""
     sent: list[tuple] = []
     unseen, missed = set(view.get("unseen") or ()), bool(view.get("cache_missed"))
+    ids = frozenset(view.get("blind_ids") or ())
     async with pool.acquire() as conn:
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock($1)", _LOCK_KEY)
             episodes = [dict(r) for r in await conn.fetch(OPEN_SQL)]
-            p = plan(view["items"], episodes, now, rules, lambda iid: blind(iid, unseen, missed))
+            p = plan(view["items"], episodes, now, rules, lambda iid: blind(iid, unseen, missed, ids))
             notify_ids = {ep["event_id"] for _, ep in p["notify"]}
             for item in p["create"]:
                 eid = await _create(conn, item, now, job_id)
@@ -318,25 +373,36 @@ async def _apply(pool: Any, view: dict, rules: dict, now: datetime, job_id: Opti
                 if mail:
                     sent.append(mail)
                     out["notified"] += int(ep["event_id"] in notify_ids)
+            await _mark(conn, p, now)
             for ep in p["close"]:
                 await conn.execute(CLOSE_SQL, ep["event_id"], now)
                 out["closed"] += 1
     return sent
 
 
+EMAIL_STATE_SQL = """
+    UPDATE acp_shared.ops_event
+       SET details = details || jsonb_build_object(
+               'email', $2::text, 'email_attempts', coalesce((details->>'email_attempts')::int, 0) + $3),
+           updated_at = now()
+     WHERE event_id = $1
+"""
+
+
 async def _mail(pool: Any, sent: list[tuple], sns_client: Any, factory: Callable[[], Any]) -> list[str]:
     """Publish each e-mail and record its outcome on the episode (attempts counted)."""
     results = []
     for item, was, eid in sent:
+        try:   # count the attempt first: a crash after the publish then retries at most once ("sending")
+            await pool.execute(EMAIL_STATE_SQL, eid, "sending", 1)
+        except Exception as e:  # noqa: BLE001 — without the count the publish could repeat: skip it this tick
+            logger.warning("ops_status_push_email_state_failed", event_id=eid, error=type(e).__name__)
+            continue
         res = await _publish(item, was, sns_client, factory)
         results.append(res)
         try:
-            row = await pool.fetchrow("SELECT details FROM acp_shared.ops_event WHERE event_id = $1", eid)
-            d = _details(row["details"]) if row else {}
-            d.update({"email": res, "email_attempts": int(d.get("email_attempts") or 0) + 1})
-            await pool.execute("UPDATE acp_shared.ops_event SET details = $2::jsonb, updated_at = now() "
-                               "WHERE event_id = $1", eid, json.dumps(d, default=str))
-        except Exception as e:  # noqa: BLE001 — the bell is in; the e-mail state is a convenience
+            await pool.execute(EMAIL_STATE_SQL, eid, res, 0)
+        except Exception as e:  # noqa: BLE001 — the bell is in; "sending" is retried at most once
             logger.warning("ops_status_push_email_state_failed", event_id=eid, error=type(e).__name__)
     return results
 

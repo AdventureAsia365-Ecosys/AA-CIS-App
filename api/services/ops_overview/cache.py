@@ -85,19 +85,29 @@ async def _set(redis: Any, key: str, value: dict, ttl_s: int) -> None:
         logger.warning("ops_overview_cache_write_failed", key=key, error=repr(e)[:200])
 
 
+def _decode_or_none(hit: Any, key: str) -> Optional[dict]:
+    if not hit:
+        return None
+    try:
+        value = _decode(hit)
+    except (ValueError, TypeError):
+        logger.warning("ops_overview_cache_corrupt", key=key)
+        return None
+    return value if isinstance(value, dict) else None
+
+
 async def _cache_only_read(redis: Any, key: str) -> dict:
     """AA-1198: the cached value of a ``needs_cache`` section, or ``unavailable: cache_only`` (no Redis, a miss, a read
-    error). Never the 24 h last-good value: an old spike is not a problem now."""
+    error, or a cached failure: a failed read is cached 60 s and must count as "not seen", not as a value). Never the
+    24 h last-good value: an old spike is not a problem now."""
     try:
         hit = await redis.get(key) if redis is not None else None
     except Exception as e:  # noqa: BLE001 — a background reader treats it as a miss
         logger.warning("ops_overview_cache_read_failed", key=key, error=repr(e)[:200])
         hit = None
-    if hit:
-        try:
-            return {**_decode(hit), "_cached": True}
-        except (ValueError, TypeError):
-            logger.warning("ops_overview_cache_corrupt", key=key)
+    value = _decode_or_none(hit, key)
+    if value is not None and value.get("status") == "ok":
+        return {**value, "_cached": True}
     misses = _MISSES.get()
     if misses is not None:
         misses.append(key)

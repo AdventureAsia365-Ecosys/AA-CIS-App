@@ -264,9 +264,18 @@ def test_an_episode_whose_source_was_not_seen_stays_open_with_its_clock():
     warm = push.plan([_item(iid="errors-cis")], [ep], NOW + timedelta(minutes=5), RULES,
                      lambda iid: push.blind(iid, set(), False))
     assert warm["create"] == [] and warm["notify"] == [] and len(warm["touch"]) == 1
-    # a warm read without it: the item really resolved, the episode ends
-    gone = push.plan([], [ep], NOW + timedelta(minutes=10), RULES, lambda iid: push.blind(iid, set(), False))
-    assert [e["event_id"] for e in gone["close"]] == [7]
+    assert [e["event_id"] for e in cold["blind"]] == [7]
+    # a warm read without it after a blind spell: the clear clock restarts there (no early close) ...
+    marked = {**ep, "details": {**ep["details"], "blind": True}}
+    first = push.plan([], [marked], NOW + timedelta(minutes=10), RULES, lambda iid: push.blind(iid, set(), False))
+    assert first["close"] == [] and [e["event_id"] for e in first["restart"]] == [7]
+    # ... and it ends once gone for the clear minutes since then
+    restarted = {**ep, "details": {**ep["details"], "blind": False,
+                                   "last_seen": (NOW + timedelta(minutes=10)).isoformat()}}
+    later = push.plan([], [restarted], NOW + timedelta(minutes=20), RULES, lambda iid: push.blind(iid, set(), False))
+    assert later["close"] == []
+    done = push.plan([], [restarted], NOW + timedelta(minutes=26), RULES, lambda iid: push.blind(iid, set(), False))
+    assert [e["event_id"] for e in done["close"]] == [7]
 
 
 def test_blind_maps_item_prefixes_to_their_sources():
@@ -323,3 +332,46 @@ def test_a_drill_needs_dev_and_a_synthetic_title(monkeypatch):
     assert verdict.alarm_items([{**row, "text": "Real-looking drill"}]) == []
     monkeypatch.setenv("ENVIRONMENT", "prod")
     assert verdict.alarm_items([row]) == []
+
+
+# ── review round 2: cached failures, rows not measured, at-most-twice e-mail ────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_a_cached_failure_is_a_miss_for_the_background_reader():
+    compute = AsyncMock()
+    with cache.cache_only() as misses:
+        out = await cache.cached_section(_Redis(b'{"status": "unavailable", "reason": "aws_error"}'), "sig", 60,
+                                         compute, needs_cache=True)
+    assert out["reason"] == cache.CACHE_ONLY_REASON and len(misses) == 1 and compute.await_count == 0
+
+
+@pytest.mark.parametrize("iid", ["res-cpu", "res-connections", "res-free_storage", "slo-fast-cis", "slo-slow-booking",
+                                 "forecast-rds_free"])
+def test_cloudwatch_backed_items_are_blind_when_a_cached_read_failed(iid):
+    ep = _ep(subject=iid, notified="sev2", last_seen=NOW - timedelta(hours=1))
+    # resources / slo / forecast answered "ok" from the DB part, but a CloudWatch read failed (a cache-only miss)
+    p = push.plan([], [ep], NOW, RULES, lambda i: push.blind(i, set(), True))
+    assert p["close"] == [] and len(p["blind"]) == 1
+
+
+def test_rows_not_measured_inside_an_answering_section_are_blind():
+    secs = {"runtimes": {"status": "ok", "data": {"rows": [
+                {"kind": "ecs_service", "subject": "aa-cis-dev-api", "state": "no_sample"},
+                {"kind": "ecs_service", "subject": "aa-cis-dev-worker", "state": "ok"}]}},
+            "apps": {"status": "ok", "data": [{"app": "crm", "health": {"state": "no_sample"}},
+                                              {"app": "cis", "health": {"state": "ok"}}]},
+            "jobs": {"status": "ok", "data": {"queues": [{"id": "crm.job", "status": "unavailable"},
+                                                         {"id": "shared.job", "status": "ok"}]}}}
+    assert push.unseen_rows(secs) == {"svc-aa-cis-dev-api", "health-crm", "queue-crm.job"}
+    v = push.view_of({"verdict": {"attention": [], "unknown": ["runtimes"]}, "sections": secs,
+                      "acks": {"read_ok": True}}, [])
+    assert "runtimes" in v["unseen"] and v["blind_ids"] == {"svc-aa-cis-dev-api", "health-crm", "queue-crm.job"}
+    assert push.blind("health-crm", set(), False, v["blind_ids"]) and not push.blind("health-cis", set(), False,
+                                                                                      v["blind_ids"])
+
+
+def test_a_maybe_sent_email_is_retried_at_most_once():
+    base = {"notified_at": (NOW - timedelta(minutes=5)).isoformat()}
+    assert push.email_due({**base, "email": "sending", "email_attempts": 1}, NOW)
+    assert not push.email_due({**base, "email": "sending", "email_attempts": 2}, NOW)
+    assert not push.email_due({**base, "email": "pending", "email_attempts": 1}, NOW)
