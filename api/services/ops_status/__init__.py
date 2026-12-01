@@ -23,8 +23,8 @@ time and degrade on their own (S285 advisory phase 1-2, mockup v2 approved 19/11
 AA-1141 (P1, S291) adds, all free:
 - ``changes``  "What changed": deploys, setting changes, migrations, waves and route control versions of the range
                (:mod:`.changes`), also drawn as typed annotations on every chart (``signals.annotations``);
-- ``forecast`` capacity forecast: days until RDS storage, each AI connection's monthly cap (the Actions cache has no
-               source: not measured) reach their limit (:mod:`.forecast`);
+- ``forecast`` capacity forecast: days until RDS storage, each AI connection's monthly cap and (AA-1198) each repo's
+               GitHub Actions cache reach their limit (:mod:`.forecast`);
 - ``anomaly``  AI cost anomaly by app x provider x route: an hour above N x its median hour (:mod:`.anomaly`);
 - ``acks``     ack / snooze / mute in force on the attention items, the recent trail and the rules (:mod:`.acks`);
                ``viewer.can_ack`` says whether this caller may act (ops.write, never the business owner);
@@ -175,6 +175,10 @@ async def _cost(redis: Any, pool: Any, now: datetime) -> dict:
 async def _cards(pool: Any, redis: Any) -> dict[str, dict]:
     from api.services import platform_apps
 
+    if cache.cache_only_active():
+        # AA-1198: the background push needs no app cards (no item is built from them), and collect_apps would write
+        # the shared App health key from the worker (its own SHA as the api's, no traffic)
+        return {}
     try:
         apps = await platform_apps.collect_apps(pool, redis)
         return {a["id"]: a for a in apps.get("apps", [])}
@@ -255,7 +259,7 @@ async def build_status(pool: Any, redis: Any = None, *, range_key: Optional[str]
         run("changes", _changes(pool, rng, now)),
         run("forecast", forecast.collect(pool, redis, now)),
         run("anomaly", anomaly.collect(pool, redis, now)),
-        _guarded(acks.read_in_force(pool, now), ({}, {})),
+        _guarded(acks.read_in_force(pool, now), None),
         _guarded(acks.history(pool, rng.start), []),
         run("slo", slo.collect(pool, redis, now)), run("external", external.collect(pool, rng, now)))
     events_rows = ev_src.get("data", []) if ev_src.get("status") == "ok" else []
@@ -274,7 +278,8 @@ async def build_status(pool: Any, redis: Any = None, *, range_key: Optional[str]
     secs["signals"]["annotations"] = annotations(chg)
     thresholds = th.snapshot()
     factor = th.stale_factor()
-    in_force, names = ack_rows
+    acks_ok = ack_rows is not None   # AA-1198: the push sends nothing when the set-aside state is unknown
+    in_force, names = ack_rows if acks_ok else ({}, {})
     return {
         "generated_at": now.isoformat(),
         "environment": cw_series.cloudwatch.environment(),
@@ -286,7 +291,7 @@ async def build_status(pool: Any, redis: Any = None, *, range_key: Optional[str]
         "sections": secs,
         "sources": [freshness(k, v, now, factor) for k, v in secs.items()],
         "pipelines": await pipelines.collect(pool, dl, now, factor),
-        "acks": {"rules": thresholds["acks"], "recent": ack_trail},
+        "acks": {"rules": thresholds["acks"], "recent": ack_trail, "read_ok": acks_ok},
         "viewer": {"can_ack": bool(can_ack)},
     }
 
