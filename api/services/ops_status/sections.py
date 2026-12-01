@@ -539,7 +539,8 @@ def _payload(v: Any) -> dict:
 
 
 _TASKS_RE = re.compile(r"(\d+) of (\d+) tasks running")
-_LANE = {"deploy": "deploy", "rollout_failed": "deploy", "alarm": "alarm", "service_down": "service"}
+_LANE = {"deploy": "deploy", "rollout_failed": "deploy", "alarm": "alarm", "service_down": "service",
+         "status_push": "check", "drill": "alarm"}
 
 
 def service_down_msg(subject: str, title: str) -> dict:
@@ -566,7 +567,23 @@ def ops_event_msg(e: dict) -> dict:
         return {"key": "alarm", "name": subject}
     if kind == "service_down":
         return service_down_msg(subject, e.get("title") or "")
+    if kind == "status_push":   # AA-1198: the SEV1/2 push told people about an item (``push.py``)
+        return {"key": "status_push", "sev": e.get("severity"), "item": d.get("item_id") or subject,
+                "notified": bool(d.get("notified_at"))}
+    if kind == "drill":   # AA-1198: a synthetic Dev drill item (title starts with SYNTHETIC)
+        return {"key": "drill", "name": e.get("title") or subject}
     return {"key": "other"}
+
+
+def _event_open(e: dict) -> bool:
+    """An event that is still a problem now: not ended (a drill ends at its planned ``ended_at``); a deploy or a push
+    marker never is. Pure."""
+    if e["kind"] in ("deploy", "status_push"):
+        return False
+    end = e.get("ended_at")
+    if e["kind"] == "drill":
+        return end is None or end > datetime.now(timezone.utc)
+    return end is None
 
 
 def _ops_event_row(e: dict) -> dict:
@@ -577,7 +594,7 @@ def _ops_event_row(e: dict) -> dict:
             "text": clean(e["title"], 300) or e["kind"], "msg": ops_event_msg(e),
             # outside free text (alarm description, ECS rollout reason): shown as written, no tracker IDs
             "detail": None if deploy else clean(e.get("detail")), "detail_source": not deploy and bool(e.get("detail")),
-            "open": e.get("ended_at") is None and not deploy}
+            "open": _event_open(e)}
 
 
 def _bell_row(b: dict) -> dict:

@@ -6,8 +6,8 @@ The digest is the existing report OPS-12 (``services/reports/digest.py``): a ``r
 that stores its run in ``shared.report_run``, shows it on Reports and e-mails the OPS-12 opt-in list. ``run_report``
 builds this part on the job's pool and Redis (the page's own cache: the CloudWatch signals cost nothing more when the
 page was opened in the last 5 minutes) and hands it to the renderer as an input; a failure leaves the part out with
-its reason, never the digest. Push for SEV1 / SEV2 not acknowledged after N minutes is P2 (not built): the digest is
-daily, the SNS alarms still page in real time. :func:`compact` and :func:`markdown` are pure.
+its reason, never the digest. The real-time push of SEV1 / SEV2 items is AA-1198 (:mod:`.push`, after each sampler
+tick); the digest stays the daily summary. :func:`compact` and :func:`markdown` are pure.
 
 AA-1154 A2: the part also carries the admin assistant's paragraph (``assistant``): its hit rate over
 ``cis.ops.assist_digest_days`` days ("right n of m" checked action cards, ``ops_assist.outcome.track``), the same
