@@ -210,8 +210,8 @@ def render(item: dict, escalated_from: Optional[str] = None, environment: Option
         lines += [str(item["detail"])[:1000], ""]
     lines += [f"App: {item.get('app') or 'shared'}", f"Since: {item.get('since') or 'this check'}",
               f"Source: {item.get('source') or '-'}", "", f"Open: {admin_link(item)}",
-              "Acknowledge, snooze or mute it on the page; the push sends once per item and episode (AA-1198, "
-              "settings cis.ops.status_push_*). The same alert is in the admin notification bell."]
+              "Acknowledge, snooze or mute it on the page; the push sends once per item and episode (settings "
+              "cis.ops.status_push_*). The same alert is in the admin notification bell."]
     return subject.encode("ascii", "replace").decode("ascii"), "\n".join(lines)
 
 
