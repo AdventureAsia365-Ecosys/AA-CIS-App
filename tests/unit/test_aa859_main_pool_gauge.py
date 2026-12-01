@@ -8,6 +8,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from api.core import aa859_main_pool_gauge as gauge
+from shared import settings as platform_settings
 
 
 def _fake_pool(size=4, idle=3, max_size=10):
@@ -106,7 +107,11 @@ async def test_api_lifespan_runs_the_gauge_and_cancels_it_before_the_pool_closes
             patch("shared.jobs.worker.in_api_enabled", return_value=False), \
             patch.object(gauge, "stop_main_pool_gauge", stop), \
             patch("api.core.identity_config.start_cis_staff_jwks_prefetch", return_value=None), \
-            patch.dict("os.environ", {"DATABASE_URL": "postgresql://x:y@localhost/z"}):
+            patch.dict("os.environ", {"DATABASE_URL": "postgresql://x:y@localhost/z"}), \
+            patch.object(platform_settings.READER, "_pool", platform_settings.READER._pool):
+        # The lifespan installs its (fake) pool into the settings reader for the whole process; the patch puts the
+        # reader back on exit, so later tests do not see a settings pool (S300: with ENVIRONMENT=dev the pilot fence
+        # then read "no snapshot" as unknown and refused every E2E identity, test_s286_e2e_cs_booking_grant).
         app = SimpleNamespace(state=SimpleNamespace())
         async with main.lifespan(app):
             running = gauge_tasks()
