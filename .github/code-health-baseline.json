@@ -368,7 +368,6 @@
   "frontend/app/_kit/core/check-kit-copy.mjs::copyProblems": 28,
   "frontend/app/_kit/core/check-kit-copy.mjs::importProblem": 12,
   "frontend/app/_kit/core/check-kit-copy.mjs::main": 15,
-  "frontend/app/_kit/core/check-kit-copy.mjs::parseArgs": 12,
   "frontend/app/_kit/core/check-kit-copy.mjs::readSuppressions": 14,
   "frontend/app/_kit/core/check-kit-copy.mjs::stripComments": 18,
   "frontend/app/_kit/core/check-kit-copy.mjs::suppressionMain": 13,
