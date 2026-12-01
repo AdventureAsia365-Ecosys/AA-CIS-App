@@ -5,13 +5,16 @@
 // sample photos, folder-level assign), Gallery (every photo, any status). API: /admin/photos/*.
 // Places (destinations) are matched only with "Match places + covers", per country, after its rerun
 // tours are re-extracted; a photo is compared only with the places on its own tour's itinerary.
+// AA-1217 (S300 audit P0-07): Sync asks in the kit ConfirmModal; Reject shows the photo rejected at once with an Undo
+// toast and is stored when the toast closes (kit undoableToast: the reject API clears the photo's tour and place, so
+// there is no lossless reverse call to undo with).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, HardDrive, Map as MapIcon, Images, AlertTriangle, CheckCircle2 } from "lucide-react";
 import {
   Button, DataTable, Tabs, PageFrame, PageHeader, useFormat, useT, type ColumnDef, Checkbox, Select,
   K, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile,
-  LinkButton,
+  LinkButton, undoableToast, useConfirm, useToast,
   type Tone,
 } from "../../_kit";
 import { PH } from "./messages";
@@ -182,6 +185,8 @@ export default function PhotosPage() {
   const [total, setTotal] = useState(0);
   const [status, setStatus] = useState("");
   const [offset, setOffset] = useState(0);
+  const { confirm, confirmDialog } = useConfirm();
+  const toast = useToast();
 
   const loadSummary = useCallback(async () => {
     const r = await fetch("/api/admin/photos/summary");
@@ -229,9 +234,11 @@ export default function PhotosPage() {
   }
 
   async function syncNow() {
-    const scope = country || t("allConFolders");
-    const extra = matchPlaces ? t("matchExtra") : "";
-    if (!window.confirm(t("confirmSync", scope, extra))) return;
+    const ok = await confirm({
+      title: t("confirmSync"), objectLabel: t("syncObject"), object: country || t("allConFolders"),
+      body: matchPlaces ? t("matchExtra") : undefined, consequence: t("syncConsequence"), confirmLabel: t("syncAction"),
+    });
+    if (!ok) return;
     setBusy("sync");
     try {
       const r = await fetch("/api/admin/photos/sync", {
@@ -269,15 +276,24 @@ export default function PhotosPage() {
     } finally { setBusy(null); }
   }
 
-  async function reject(p: Photo) {
-    setBusy(p.id);
-    try {
-      const r = await fetch(`/api/admin/photos/${p.id}/assign`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reject: true }),
-      });
-      if (!r.ok) setError(t("rejectFailed", r.status));
-      await Promise.all([loadPhotos(), loadSummary()]);
-    } finally { setBusy(null); }
+  function setPhotoStatus(id: string, next: string) {
+    setPhotos(prev => prev.map(x => (x.id === id ? { ...x, status: next } : x)));
+  }
+
+  function reject(p: Photo) {
+    // Shown as rejected at once; stored when the Undo toast closes (or the page is left); Undo puts it back.
+    setPhotoStatus(p.id, "rejected");
+    undoableToast(toast, t("photoRejected", p.place_label || p.file_name), {
+      onUndo: () => setPhotoStatus(p.id, p.status),
+      onCommit: async () => {
+        const r = await fetch(`/api/admin/photos/${p.id}/assign`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reject: true }),
+          keepalive: true,
+        }).catch(() => null);
+        if (!r || !r.ok) toast.error(t("rejectFailed", r ? r.status : 0));
+        await Promise.all([loadPhotos(), loadSummary()]);
+      },
+    });
   }
 
   if (!countries || !totals) return <PageFrame><LoadingScreen message={t("loading")} /></PageFrame>;
@@ -286,6 +302,7 @@ export default function PhotosPage() {
 
   return (
       <PageFrame>
+        {confirmDialog}
         <PageHeader
           title={t("title")}
           description={t("description")}

@@ -21,7 +21,7 @@ import {
   Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
   Section, mono,
   Select,
-  LinkButton,
+  LinkButton, useConfirm,
 } from "../../_kit";
 import { PL } from "./messages";
 import LinesTab from "./LinesTab";
@@ -96,6 +96,7 @@ function AttributionFooter({ a }: { a: Attribution }) {
 
 export default function PlacesPage() {
   const t = useT(PL);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const { formatDateTime } = useFormat();
   const checkLabel = (c: string) => (CHECK_LABEL[c] ? t(CHECK_LABEL[c]) : c);
   // The loaders read the translator through a ref, so a language switch does not refetch.
@@ -190,6 +191,7 @@ export default function PlacesPage() {
 
   return (
     <PageFrame>
+      {confirmDialog}
       <PageHeader
         title={t("title")}
         description={t("description")}
@@ -288,7 +290,11 @@ export default function PlacesPage() {
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                 {fix.result.dry_run && ((fix.result.changes?.length ?? 0) > 0 || (fix.result.restored ?? 0) > 0) && (
                   <Button variant="primary" size="sm" disabled={!!busy}
-                       onClick={() => { if (window.confirm(t("confirmFix"))) runFix({ ...fix.body, dry_run: false, fingerprint: fix.result.fingerprint }); }}>
+                       onClick={async () => {
+                         const ok = await confirm({ title: t("confirmFix"), consequence: t("fixConsequence"),
+                           confirmLabel: t("apply") });
+                         if (ok) runFix({ ...fix.body, dry_run: false, fingerprint: fix.result.fingerprint });
+                       }}>
                     {t("apply")}
                   </Button>
                 )}

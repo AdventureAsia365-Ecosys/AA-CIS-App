@@ -20,11 +20,19 @@
 // media query, so it is CSS: the kit's own style element (MODAL_CSS, hoisted once like ShellStyles), keyed on
 // `data-kit-modal` (box / body / footer). `initialFocus` focuses the first control of the body (else the footer) on open;
 // `bodyTestId` names the scrolling body.
+//
+// AA-1217 (S300 UI audit P0-07 / M11 / P2-08) — ConfirmModal v2 and `useConfirm()`. A confirm names the object and the
+// consequence: `object` (the tenant, tour or photo, with an optional `objectLabel`) is shown in its own band under the
+// title, `consequence` (what happens next) in its own line under the body, so a dialog never reads "Are you sure?"
+// alone. `reason.multiline: false` asks for a one-line value (a name) instead of a textarea. `useConfirm()` replaces the
+// browser's `window.confirm` / `prompt`: `const { confirm, confirmDialog } = useConfirm()`, render `{confirmDialog}`
+// once, then `if (!(await confirm({ title, object, consequence }))) return;` (null on Cancel, else `{ reason }`).
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, Info, X } from "lucide-react";
 import { Button } from "./primitives";
-import { Field, Textarea } from "./FormControls";
+import { Field, Input, Textarea } from "./FormControls";
 import { K, RADIUS, sans, serif } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
@@ -113,11 +121,15 @@ export function Modal({
   const more = useMoreBelow(open && pinFooter && !!moreLabel, boxRef, bodyRef);
   useEffect(() => {
     if (!open) return;
+    // AA-1217: capture phase + stopPropagation, so Escape closes only this dialog and not the Drawer under it (a
+    // confirm opened from a drawer used to close both).
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
   useEffect(() => {
     if (!open || !initialFocus) return;
@@ -245,7 +257,36 @@ export function Modal({
   );
 }
 
-type ConfirmReason = { label: string; required?: boolean; placeholder?: string; maxLength?: number };
+/** The free-text field of a ConfirmModal. `multiline: false` (AA-1217) is a one-line Input (a name), else a Textarea. */
+export type ConfirmReason = {
+  label: string; required?: boolean; placeholder?: string; maxLength?: number; multiline?: boolean;
+  /** A typed text shorter than this (trimmed) blocks the action. */
+  minLength?: number;
+  /** The text the field starts with each time the dialog opens (default empty). */
+  initial?: string;
+};
+
+/** What a confirm says (AA-1217 v2): the props of ConfirmModal without its open / close / busy wiring. */
+export type ConfirmContent = {
+  title: string;
+  /** What happens; name the entity ("Retire tour Angkor at Dawn"). `message` is the same (Booking name). */
+  body?: React.ReactNode;
+  message?: React.ReactNode;
+  /** AA-1217: the object the action is on ("Acme Travel"), shown in its own band under the title. */
+  object?: React.ReactNode;
+  /** AA-1217: the kind of object, a label before it ("Tenant"). */
+  objectLabel?: string;
+  /** AA-1217: what happens next ("Its users cannot sign in until it is resumed."), its own line under the body. */
+  consequence?: React.ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Danger styling (red icon and action). `danger` is the same (Booking name). */
+  destructive?: boolean;
+  danger?: boolean;
+  /** Ask for a reason; `required` blocks the action until one is typed; `maxLength` defaults to 2000. */
+  reason?: ConfirmReason;
+  testId?: string;
+};
 
 const NO_CLOSE = () => {};
 
@@ -256,6 +297,9 @@ export function ConfirmModal({
   title,
   body,
   message,
+  object,
+  objectLabel,
+  consequence,
   confirmLabel,
   cancelLabel,
   destructive,
@@ -264,36 +308,19 @@ export function ConfirmModal({
   busy = false,
   error,
   testId = "confirm-dialog",
-}: {
+}: ConfirmContent & {
   open: boolean;
   onClose: () => void;
   /** Receives the trimmed reason text ("" without a `reason` field). */
   onConfirm: (reason: string) => void;
-  title: string;
-  /** What happens; name the entity ("Retire tour Angkor at Dawn"). `message` is the same (Booking name). */
-  body?: React.ReactNode;
-  message?: React.ReactNode;
-  confirmLabel?: string;
-  cancelLabel?: string;
-  /** Danger styling (red icon and action). `danger` is the same (Booking name). */
-  destructive?: boolean;
-  danger?: boolean;
-  /** Ask for a reason; `required` blocks the action until one is typed; `maxLength` defaults to 2000. */
-  reason?: ConfirmReason;
   busy?: boolean;
   error?: string | null;
-  testId?: string;
 }) {
   const t = useT(KIT_MESSAGES);
   const isDanger = !!(destructive ?? danger);
-  // The reason starts empty each time the dialog opens (state adjusted during render, no effect).
-  const [text, setText] = useState("");
-  const [wasOpen, setWasOpen] = useState(open);
-  if (wasOpen !== open) {
-    setWasOpen(open);
-    if (open) setText("");
-  }
-  const blocked = busy || (!!reason?.required && !text.trim());
+  const [text, setText] = useReasonText(open, reason);
+  const blocked = confirmBlocked(busy, reason, text);
+  const submit = () => onConfirm(text.trim());
   return (
     <Modal
       open={open}
@@ -301,13 +328,14 @@ export function ConfirmModal({
       width={520}
       ariaLabel={title}
       testId={testId}
+      initialFocus={reason?.multiline === false}
       footerStyle={{ flexWrap: "wrap", background: K.panel }}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {cancelLabel ?? t("cancel")}
           </Button>
-          <Button variant={isDanger ? "danger" : "primary"} onClick={() => onConfirm(text.trim())} disabled={blocked}>
+          <Button variant={isDanger ? "danger" : "primary"} onClick={submit} disabled={blocked}>
             {busy ? t("working") : (confirmLabel ?? t("confirm"))}
           </Button>
         </>
@@ -324,26 +352,118 @@ export function ConfirmModal({
           {isDanger ? <AlertTriangle size={20} /> : <Info size={20} />}
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, flex: 1 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
-            <div style={{ marginTop: 6, fontSize: 14, color: K.body, overflowWrap: "anywhere" }}>{body ?? message}</div>
-          </div>
+          <ConfirmText title={title} object={object} objectLabel={objectLabel} body={body ?? message}
+            consequence={consequence} danger={isDanger} />
           {reason && (
-            // AA-994 S6a: the kit Field + Textarea (focus / disabled states, aria-required).
-            <Field label={reason.label} required={reason.required}>
-              <Textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                rows={3}
-                maxLength={reason.maxLength ?? 2000}
-                placeholder={reason.placeholder}
-                style={{ width: "100%" }}
-              />
-            </Field>
+            <ConfirmField reason={reason} text={text} onText={setText} onEnter={blocked ? NO_CLOSE : submit} />
           )}
           {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: K.danger }}>{error}</p>}
         </div>
       </div>
     </Modal>
   );
+}
+
+/** The reason text of a ConfirmModal: empty (or `reason.initial`) each time the dialog opens (state adjusted during
+ *  render, no effect). */
+function useReasonText(open: boolean, reason: ConfirmReason | undefined): [string, (v: string) => void] {
+  const initial = reason?.initial ?? "";
+  const [text, setText] = useState(open ? initial : "");
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open) setText(initial);
+  }
+  return [text, setText];
+}
+
+/** The action is off while busy, while a required reason is empty, or while a typed one is under `minLength`. Pure. */
+export function confirmBlocked(busy: boolean, reason: ConfirmReason | undefined, text: string): boolean {
+  const typed = text.trim().length;
+  if (busy || !reason) return busy;
+  if (reason.required && !typed) return true;
+  return typed > 0 && typed < (reason.minLength ?? 0);
+}
+
+/** The title, the object band (AA-1217), the body and the consequence line of a ConfirmModal. */
+function ConfirmText({ title, object, objectLabel, body, consequence, danger }: {
+  title: string; object?: React.ReactNode; objectLabel?: string; body?: React.ReactNode; consequence?: React.ReactNode;
+  danger: boolean;
+}) {
+  const line: CSSProperties = { overflowWrap: "anywhere" };
+  return (
+    <div>
+      <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
+      {object != null && (
+        <div data-kit-confirm="object" style={{ ...line, marginTop: 8, padding: "6px 10px", borderRadius: RADIUS.md,
+          background: K.panel, border: `1px solid ${K.line}`, fontSize: 14, color: K.ink, fontWeight: 600 }}>
+          {objectLabel && <span style={{ fontWeight: 400, color: K.muted, marginRight: 6 }}>{objectLabel}</span>}
+          {object}
+        </div>
+      )}
+      {body != null && <div style={{ ...line, marginTop: 6, fontSize: 14, color: K.body }}>{body}</div>}
+      {consequence != null && (
+        <p data-kit-confirm="consequence"
+          style={{ ...line, margin: "8px 0 0", fontSize: 13, lineHeight: 1.45, color: danger ? K.danger : K.muted }}>
+          {consequence}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The reason field: the kit Field + Textarea (AA-994 S6a: focus / disabled states, aria-required), or one Input line
+ *  where Enter confirms (AA-1217, `multiline: false`). */
+function ConfirmField({ reason, text, onText, onEnter }: {
+  reason: ConfirmReason; text: string; onText: (v: string) => void; onEnter: () => void;
+}) {
+  const common = {
+    value: text, maxLength: reason.maxLength ?? 2000, placeholder: reason.placeholder, style: { width: "100%" },
+  };
+  return (
+    <Field label={reason.label} required={reason.required}>
+      {reason.multiline === false ? (
+        <Input {...common} onChange={(e) => onText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
+      ) : (
+        <Textarea {...common} rows={3} onChange={(e) => onText(e.target.value)} />
+      )}
+    </Field>
+  );
+}
+
+/** The answer of `useConfirm()`: null when the dialog was cancelled, else the trimmed reason ("" without a field). */
+export type ConfirmAnswer = { reason: string } | null;
+
+/** AA-1217 — the kit's replacement for `window.confirm` / `window.prompt`: an awaitable ConfirmModal.
+ *  `const { confirm, confirmDialog } = useConfirm();` render `{confirmDialog}` once in the component, then
+ *  `const ok = await confirm({ title, object, consequence, destructive, reason })`; `ok` is null on Cancel, Escape or a
+ *  backdrop click. One dialog at a time: a second call while one is open answers the first with null. The dialog is
+ *  portalled to document.body, so it sits above a Drawer or a sliding panel (their transform would otherwise trap a
+ *  fixed child) wherever `{confirmDialog}` is rendered; React events still bubble to where it is rendered. */
+export function useConfirm(): {
+  confirm: (content: ConfirmContent) => Promise<ConfirmAnswer>;
+  confirmDialog: React.ReactNode;
+} {
+  const [pending, setPending] = useState<{ content: ConfirmContent; resolve: (a: ConfirmAnswer) => void } | null>(null);
+  const confirm = useCallback((content: ConfirmContent) => new Promise<ConfirmAnswer>((resolve) => {
+    setPending((prev) => {
+      prev?.resolve(null);
+      return { content, resolve };
+    });
+  }), []);
+  const answer = (a: ConfirmAnswer) => {
+    pending?.resolve(a);
+    setPending(null);
+  };
+  const confirmDialog = pending && typeof document !== "undefined" ? createPortal(
+    <ConfirmModal
+      {...pending.content}
+      open
+      onClose={() => answer(null)}
+      onConfirm={(reason) => answer({ reason })}
+    />,
+    document.body,
+  ) : null;
+  return { confirm, confirmDialog };
 }

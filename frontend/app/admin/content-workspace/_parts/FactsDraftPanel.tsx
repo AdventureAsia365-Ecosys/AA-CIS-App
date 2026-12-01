@@ -5,12 +5,13 @@
 // publishes it. The panel says so, shows who wrote it and why, the diff against the live facts (served columns, then
 // the cover and each day's photos), and Publish (POST /api/admin/tours/{id}/fact-draft/publish: the two-person rule,
 // the stale check and the required list are the API's; it carries the draft version shown, so a save since is 409
-// fact_draft_changed) and Discard (DELETE). A stale draft cannot be published.
+// fact_draft_changed) and Discard (DELETE). A stale draft cannot be published. AA-1217: Discard asks in the kit
+// ConfirmModal (useConfirm), not the browser's confirm().
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  ApiError, Badge, Button, DataTable, K, Section, apiSend, useAdminIdentity, useT, useToast, type ColumnDef,
+  ApiError, Badge, Button, DataTable, K, Section, apiSend, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef,
   type Translator,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
@@ -48,8 +49,10 @@ function useDraftAction(tourId: string, version: string | null, t: T) {
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const run = async (publish: boolean) => {
-    if (!publish && !window.confirm(t("fdDiscardConfirm"))) return;
+    if (!publish && !(await confirm({ title: t("fdDiscardConfirm"), consequence: t("fdDiscardConsequence"),
+      confirmLabel: t("fdDiscard"), destructive: true }))) return;
     setBusy(true);
     try {
       await apiSend(publish ? factDraftPublishUrl(tourId, version) : factDraftApi(tourId),
@@ -64,7 +67,7 @@ function useDraftAction(tourId: string, version: string | null, t: T) {
       setBusy(false);
     }
   };
-  return { busy, run };
+  return { busy, run, confirmDialog };
 }
 
 export function FactsDraftPanel({ tourId, draft, twoPerson }: {
@@ -72,7 +75,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
 }) {
   const t = useT(CW);
   const { role } = useAdminIdentity();
-  const { busy, run } = useDraftAction(tourId, draft.version, t);
+  const { busy, run, confirmDialog } = useDraftAction(tourId, draft.version, t);
   const acts = draftActions(draft, {
     publish: can(role, "content.publish") || can(role, "review.act"), write: can(role, "content.write"),
   });
@@ -85,6 +88,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
   return (
     <Section title={t("fdTitle")} testId="cw-facts-draft">
       <div style={stack(8)}>
+        {confirmDialog}
         <p style={{ ...NOTE, color: K.ink }}>{t("fdIntro", draft.author, draft.reason)}</p>
         <p style={NOTE}>{t("fdLiveStays")}</p>
         {draft.editors.length > 1 && <p style={NOTE}>{t("fdEditors", draft.editors.join(", "))}</p>}

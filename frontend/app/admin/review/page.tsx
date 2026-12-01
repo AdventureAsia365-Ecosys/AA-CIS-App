@@ -16,7 +16,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CheckCircle, Filter, RotateCcw, X } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import {
   K, mono, sans,
   Button,
@@ -60,17 +60,8 @@ import {
 import { reviewLevel, scoreFilterNumbers } from "@/lib/qualityThresholds";
 import { usePassLine, useScoreBands } from "../_components/useQualityThresholds";
 
-// Reviewer identity prompt (temporary until AA-232). Called once on mount so the x-reviewer-id
-// header the BFF forwards is populated for the audit trail.
-function ensureReviewerId(prompt: string) {
-  if (typeof window === "undefined") return;
-  const id = window.localStorage.getItem("cis_reviewer_id") || "";
-  if (!id) {
-    const entered = window.prompt(prompt, "");
-    const v = (entered || "").trim();
-    if (v) window.localStorage.setItem("cis_reviewer_id", v);
-  }
-}
+// AA-1217 (S300 audit P0-07): no reviewer-name prompt on load any more. The admin BFF sets the reviewer handle of the
+// audit trail from the verified staff identity (app/api/admin/[...path]/route.ts, lib/reviewerHandle.ts).
 
 // ── Reason chips (color-coded by failure nature) ──────────────────────────────
 function ReasonChips({ codes }: { codes: string[] }) {
@@ -134,7 +125,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const qc = useQueryClient();
   // AA-878 — the read-only viewer sees the queue and the editor, without the actions (the BFF and the
   // backend refuse its writes anyway).
-  const role = useAdminIdentity().role;
+  const { role, userName } = useAdminIdentity();
   const canAct = can(role, "review.act");
 
   const [filterStatus, setFilterStatusRaw] = useState("pending");
@@ -158,15 +149,6 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [reasonAction, setReasonAction] = useState<{ action: ReasonAction; item: ReviewItem } | null>(null);
   // review ids whose regenerate job is in flight (client-only flag → poll + spinner)
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
-  const initRef = useRef(false);
-
-  useEffect(() => {
-    if (initRef.current) return;
-    initRef.current = true;
-    // Prompt for a reviewer name once (writes localStorage; no React state involved).
-    ensureReviewerId(t("reviewerPrompt"));
-  }, [t]);
-
   // ── Query: the review queue for the selected status ──
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["review-queue", filterStatus, filterCountry, filterScore, filterPolicy, tourFilter, pageIndex, pageSize],
@@ -524,7 +506,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         columns={columns}
         tableId="review-queue"
         getRowId={(r) => r.id}
-        userId={(typeof window !== "undefined" && window.localStorage.getItem("cis_reviewer_id")) || "admin"}
+        userId={userName || "admin"}
         loading={isLoading}
         error={isError ? (error instanceof Error ? error.message : t("loadFailed")) : null}
         onRetry={() => refetch()}

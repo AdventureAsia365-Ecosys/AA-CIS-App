@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { X, ChevronRight } from "lucide-react";
 import {
   K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
-  useAdminIdentity, useFormat, useT, useToast, Input, Textarea, type ColumnDef,
+  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef,
 } from "../../_kit";
 import { tourTraceHref } from "@/lib/aiGateway";
 import { M } from "./tour.messages";
@@ -370,6 +370,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
   const bands = useScoreBands();
   const t = useT(M);
   const toast = useToast();
+  const { confirm, confirmDialog } = useConfirm();
   const { isAdmin, role } = useAdminIdentity();
   const td = useT(DRAFT_M);
   // AA-1146: the source tour's fields follow the role (content.write); the price text only reference_price.write (D5)
@@ -432,10 +433,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
     setTab(next);
   }
 
-  function showToast(msg: string, type: "success" | "error") {
-    if (type === "success") toast.success(msg, 3000);
-    else toast.error(msg, 3000);
-  }
+  const showToast = (msg: string, type: "success" | "error") => toast[type](msg, 3000);
 
   async function loadVersion(versionNum: number) {
     setLoadingVersion(true);
@@ -447,7 +445,8 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
   }
 
   async function promoteVersion(versionNum: number) {
-    if (!confirm(t("promoteConfirm", versionNum))) return;
+    if (!(await confirm({ title: t("promoteConfirm", versionNum), objectLabel: t("tourObject"), object: tourName,
+      consequence: t("promoteConsequence"), confirmLabel: t("promoteAction") }))) return;   // AA-1217: the kit confirm
     setPromoting(true);
     try {
       const r = await fetch(`/api/admin/tours/${tourId}/versions/${versionNum}/promote`, { method: "POST" });
@@ -560,7 +559,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
   const pub = detail?.published;
 
   return (
-    <>
+    <>{confirmDialog}
       {/* Backdrop */}
       <div
         onClick={onClose}

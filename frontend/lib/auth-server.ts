@@ -163,7 +163,10 @@ export type RequireAdminResult =
   // `iss`), else null. Proxies forward it as Authorization: Bearer (staffCredentialHeaders) so the API's
   // staff_bearer middleware takes the role and actor from the verified token instead of the headers.
   // AA-1157: inside an own view, role / capabilities are the view's (never wider than the verified ones).
-  | { ok: true; adminId: string; role: string; capabilities: string[]; bearer: string | null; viewAs?: StaffViewAsAuth }
+  // AA-1217: `name` is the verified display name (verify-admin display_name, else e-mail, else username), for the
+  // reviewer handle the admin proxy sends upstream; optional so hand-built results stay valid.
+  | { ok: true; adminId: string; role: string; capabilities: string[]; bearer: string | null; viewAs?: StaffViewAsAuth;
+      name?: string }
   | { ok: false; response: NextResponse };
 
 /** AA-1157: requireAdmin() options. `allowDuringViewAs`: the route acts as the owner during a view (the end and the
@@ -335,5 +338,6 @@ async function verifyStaff(request: NextRequest): Promise<RequireAdminResult> {
     role: verified.role,
     capabilities: verified.capabilities,
     bearer: isCognitoToken(token) ? token : null,
+    name: verified.name,
   };
 }

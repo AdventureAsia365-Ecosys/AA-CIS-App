@@ -11,12 +11,11 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Plus, Trash2, ChevronDown, ChevronUp, RefreshCw, Upload, X } from "lucide-react";
-import { useAdminIdentity } from "../../_kit/useAdminIdentity";
 import { can } from "@/lib/rbac";
-import { useT } from "../../_kit/core/useI18n";
 import { M } from "./BrandIdentityEditor.messages";
 import {
-  Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea,
+  Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea, useConfirm,
+  useAdminIdentity, useT,
 } from "../../_kit";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -365,8 +364,7 @@ function parseBrandText(paragraphs: string[]): Partial<BrandForm> {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 export default function BrandIdentityEditor() {
-  // AA-882 — brand writes are content.settings.write (admin) on the backend; other roles read only.
-  const canEdit = can(useAdminIdentity().role, "content.settings.write");
+  const canEdit = can(useAdminIdentity().role, "content.settings.write");   // AA-882: admin writes, others read only
   const t = useT(M);
   const [brands, setBrands]           = useState<BrandSummary[]>([]);
   const [selected, setSelected]       = useState<string | null>(null);
@@ -378,9 +376,9 @@ export default function BrandIdentityEditor() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [loading, setLoading]         = useState(true);
   const [deleting, setDeleting]       = useState(false);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const [parsing, setParsing]         = useState(false);
-  // viewingVersion: null = editing active version, N = viewing read-only version N
-  const [viewingVersion, setViewingVersion] = useState<number | null>(null);
+  const [viewingVersion, setViewingVersion] = useState<number | null>(null);   // null = the active version, N = read-only vN
   const [activating, setActivating]   = useState(false);
   const docxRef                       = useRef<HTMLInputElement>(null);
 
@@ -437,7 +435,8 @@ export default function BrandIdentityEditor() {
 
   async function activateVersion(version: number) {
     if (!selected) return;
-    if (!confirm(t("activateConfirm", version, selected))) return;
+    if (!(await confirm({ title: t("activateConfirm", version), objectLabel: t("brandObject"), object: selected,
+      consequence: t("activateConsequence"), confirmLabel: t("setActiveV", version) }))) return;
     setActivating(true); setMsg(null);
     try {
       const r = await fetch(`/api/admin/brands/${encodeURIComponent(selected)}/activate`, {
@@ -484,7 +483,8 @@ export default function BrandIdentityEditor() {
 
   async function deleteBrand() {
     if (!selected) return;
-    if (!confirm(t("deleteConfirm", selected))) return;
+    if (!(await confirm({ title: t("deleteConfirm"), objectLabel: t("brandObject"), object: selected,
+      consequence: t("deleteConsequence"), confirmLabel: t("delete"), destructive: true }))) return;
     setDeleting(true); setMsg(null);
     try {
       const r = await fetch(`/api/admin/brands/${encodeURIComponent(selected)}`, { method: "DELETE" });
@@ -543,7 +543,7 @@ export default function BrandIdentityEditor() {
 
   return (
         <div style={{ display: "flex", minWidth: 0, minHeight: 640, height: "calc(100vh - 220px)", fontFamily: sans,
-                      background: K.bg, border: `1px solid ${K.line}`, borderRadius: 10, overflow: "hidden" }}>
+                      background: K.bg, border: `1px solid ${K.line}`, borderRadius: 10, overflow: "hidden" }}>{confirmDialog}
           {/* Left panel — brand list */}
           <div style={{ width: 260, borderRight: `1px solid ${K.line}`, background: K.card, display: "flex", flexDirection: "column" }}>
             <div style={{ padding: "16px 16px 10px", borderBottom: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
