@@ -60,7 +60,7 @@ async def test_first_call_enqueues_one_job_per_country(pool):
                             "WHERE kind = 'photo_sync' ORDER BY idempotency_key")
     assert sorted(r["idempotency_key"] for r in rows) == sorted(
         f"photo_sync:schedule:{country_slug(f['country'])}:{DAY}" for f in CON_FOLDERS)
-    assert {r["created_by"] for r in rows} == {"scheduler:aa-844"}
+    assert {r["created_by"] for r in rows} == {"scheduler:photo-sync"}
     assert {r["status"] for r in rows} == {"queued"}
     for r in rows:
         payload = r["payload"] if isinstance(r["payload"], dict) else json.loads(r["payload"])
@@ -131,3 +131,13 @@ async def test_last_scheduled_ignores_manual_jobs(pool):
     await enqueue(pool, "photo_sync", {"folders": CON_FOLDERS[:1]}, created_by="admin:test")
     async with pool.acquire() as conn:
         assert await photo_sync_job.last_scheduled(conn) is None
+
+
+@pytest.mark.asyncio
+async def test_last_scheduled_still_reads_rows_with_the_old_principal(pool):
+    # AA-1200: scheduled rows written before the rename carry "scheduler:aa-844" for up to 8 days.
+    await photo_sync_job.enqueue_scheduled(pool, day=DAY, created_by=photo_sync_job.LEGACY_SCHEDULE_CREATED_BY)
+    await _finish_all(pool)
+    async with pool.acquire() as conn:
+        got = await photo_sync_job.last_scheduled(conn)
+    assert got is not None and got["all_ok"] is True

@@ -83,7 +83,7 @@ async def test_upsert_overwrites_the_day(pool):
 
 async def test_runs_schedule_once_manual_many_and_last_runs(pool):
     async with pool.acquire() as c:
-        first = await store.create_run(c, "EX-04", DAY, DAY, trigger="schedule", triggered_by="scheduler:aa-1003")
+        first = await store.create_run(c, "EX-04", DAY, DAY, trigger="schedule", triggered_by="scheduler:reports-daily")
         assert first is not None
         assert await store.create_run(c, "EX-04", DAY, DAY, trigger="schedule", triggered_by="x") is None
         m1 = await store.create_run(c, "EX-04", DAY, DAY, trigger="manual", triggered_by="admin:p")

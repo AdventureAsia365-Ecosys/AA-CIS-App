@@ -301,7 +301,7 @@ async def _writing_memory_part(pool, kinds: dict, ts: datetime, out: dict) -> No
         return
     job_id, created = await enqueue(pool, FACT_FILTER, {"trigger": "daily"},
                                     idempotency_key=f"{FACT_FILTER}:day:{ts.date().isoformat()}",
-                                    created_by="scheduler:aa-917")
+                                    created_by="scheduler:writing-signal-fact-filter")
     if created:
         out["writing_memory_fact_filter"] = job_id
 
@@ -325,7 +325,8 @@ async def _writing_memory_post_activation_part(pool, kinds: dict, ts: datetime, 
         return
     bucket = int(ts.timestamp()) // int(POST_ACTIVATION_EVERY_S)
     job_id, created = await enqueue(pool, POST_ACTIVATION, {"apply": True},
-                                    idempotency_key=f"{POST_ACTIVATION}:{bucket}", created_by="scheduler:aa-920")
+                                    idempotency_key=f"{POST_ACTIVATION}:{bucket}",
+                                    created_by="scheduler:writing-memory-post-activation")
     if created:
         out["writing_memory_post_activation"] = job_id
 
@@ -342,7 +343,8 @@ async def _writing_memory_kpi_part(pool, kinds: dict, ts: datetime, out: dict) -
     week = last_full_week(ts)
     job_id, created = await enqueue(pool, KPI_WEEKLY, {"week_start": week.isoformat(), "apply": True,
                                                        "trigger": "schedule"},
-                                    idempotency_key=f"{KPI_WEEKLY}:{week.isoformat()}", created_by="scheduler:aa-922")
+                                    idempotency_key=f"{KPI_WEEKLY}:{week.isoformat()}",
+                                    created_by="scheduler:writing-memory-kpi-weekly")
     if created:
         out["writing_memory_kpi_weekly"] = job_id
 

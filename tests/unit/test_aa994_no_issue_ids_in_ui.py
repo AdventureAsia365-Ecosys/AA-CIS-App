@@ -21,7 +21,7 @@ from tests.unit.ui_text_scan import python_ui_strings, ts_hits
 
 REPO = Path(__file__).resolve().parents[2]
 # The tracker prefixes of api/services/issue_refs.py (the runtime strip of outside text, e.g. alarm descriptions).
-ISSUE_ID = re.compile(r"(?<![A-Za-z0-9])(?:AA|CRM|KAN|PR|CON)-[0-9]+")
+ISSUE_ID = re.compile(r"(?<![A-Za-z0-9])(?:AA|CRM|KAN|PR|CON)-[0-9]+", re.IGNORECASE)
 
 FRONTEND_ROOTS = ("frontend/app", "frontend/lib", "frontend/components")
 SKIPPED_DIRS = {"node_modules", ".next"}
@@ -124,3 +124,30 @@ def test_python_scan_skips_what_is_never_shown(tmp_path):
         encoding="utf-8")
     shown = [t for _, t in python_ui_strings(f) if ISSUE_ID.search(t)]
     assert shown == ["AA-6 shown"]
+
+
+# AA-1200 (Q9): the Jobs "By" column shows a job's created_by as stored, so a scheduler principal names its job kind
+# ("scheduler:ops-status-sample"), never an issue ("scheduler:aa-1140"). Old rows keep their value; the admin maps
+# them through frontend/lib/jobPrincipal.ts. The only allowed old value in code is a LEGACY_* constant that reads them.
+PRINCIPAL_WITH_ID = re.compile(
+    r"""["'](?:scheduler|system|admin):[^"']*?(?<![A-Za-z0-9])(?:aa|crm|kan|pr|con)-?[0-9]""", re.IGNORECASE)
+
+
+def test_job_principals_never_name_an_issue():
+    found = []
+    for root in ("api", "services", "shared"):
+        for path in sorted((REPO / root).rglob("*.py")):
+            if "migrations" in path.relative_to(REPO).parts:
+                continue
+            for no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                if PRINCIPAL_WITH_ID.search(line) and not line.lstrip().startswith(("LEGACY_", "#")):
+                    found.append(f"{path.relative_to(REPO)}:{no}: {line.strip()[:120]}")
+    assert not found, ("A job principal names an issue (AA-1200); name it by job kind, e.g. "
+                       "'scheduler:ops-status-sample':\n" + "\n".join(found))
+
+
+def test_the_principal_pattern():
+    for bad in ('"scheduler:aa-1140"', "'scheduler:AA-917'", '"scheduler:aa1073-departures"', '"system:crm-14"'):
+        assert PRINCIPAL_WITH_ID.search(bad), bad
+    for ok in ('"scheduler:ops-status-sample"', '"scheduler:aws-bills"', '"admin:1a2b3c4d"', '"scheduler:photo-sync"'):
+        assert not PRINCIPAL_WITH_ID.search(ok), ok

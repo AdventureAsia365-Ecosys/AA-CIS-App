@@ -26,7 +26,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "cost_explorer_refresh"
-SCHEDULER = "scheduler:aa-1127"
+SCHEDULER = "scheduler:cost-explorer-refresh"
 
 
 def _window(payload: dict, today: date) -> tuple[date, date]:

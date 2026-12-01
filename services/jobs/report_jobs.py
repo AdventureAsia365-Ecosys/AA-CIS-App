@@ -47,7 +47,7 @@ logger = structlog.get_logger()
 
 SNAPSHOT_KIND = "kpi_snapshot_daily"
 REPORT_KIND = "report_generate"
-SCHEDULER = "scheduler:aa-1003"
+SCHEDULER = "scheduler:reports-daily"
 CHAIN_SCHEDULES = ("daily", "live", "weekly", "monthly")   # R3 adds weekly and monthly
 
 

@@ -453,7 +453,7 @@ async def ensure_jobs(pool, now: Optional[datetime] = None) -> list[str]:
     out = []
     for r in rows:
         job_id, created = await ensure_job(pool, r["request_id"], r["phase"], int(r["round"]),
-                                           created_by="scheduler:aa-1093")
+                                           created_by="scheduler:tenant-erasure-saga")
         if created:
             out.append(job_id)
     return out

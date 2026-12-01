@@ -33,7 +33,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "ops_external_check"
-SCHEDULER = "scheduler:aa-1142"
+SCHEDULER = "scheduler:ops-external-check"
 _EXISTS_SQL = "SELECT EXISTS (SELECT 1 FROM shared.job WHERE idempotency_key = $1)"
 
 

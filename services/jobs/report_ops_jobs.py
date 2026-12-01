@@ -33,7 +33,7 @@ logger = structlog.get_logger()
 
 CHECK_KIND = handoff.CHECK_KIND
 EMAIL_KIND = "report_email"
-SCHEDULER = "scheduler:aa-1003"
+SCHEDULER = "scheduler:reports-daily"
 # Report -> the environment variable that lists its opt-in recipients (tech lead only today).
 # R3: FI-02 (weekly spend digest) goes to the same list as OPS-12 (catalog decision 5: the tech lead gets both); give
 # it its own variable when someone opts in to one of them only.
