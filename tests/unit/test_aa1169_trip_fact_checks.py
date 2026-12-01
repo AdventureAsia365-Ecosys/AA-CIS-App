@@ -26,14 +26,14 @@ from services.acp_content_writing import trip_facts as tf
 SEED = """Lagoon village — visit
 Location: Lagoon Village, Western Province, Sri Lanka (do not place it in any other town, region or country)
 Day 1 of the trip
-Source itinerary: The tour visits the lagoon village, then continues to Colombo for a brief city tour.
+Source itinerary: The tour visits the lagoon village, then drives north to Negombo for a brief city tour.
 Place background (checked facts about the place itself — you may use these; they say nothing about what this trip does):
 - It is a coastal fishing community beside a brackish lagoon.
 
 Galle Fort — visit
 Location: Galle Fort, Galle, Southern Province, Sri Lanka (do not place it in any other town, region or country)
 Day 2 of the trip
-Source itinerary: In Galle, the tour visits the Old Dutch Fort, a UNESCO World Heritage site.
+Source itinerary: The tour walks the ramparts of Galle Fort in the late afternoon.
 Place background (checked facts about the place itself — you may use these; they say nothing about what this trip does):
 - Portuguese forces built the fort's earliest European fortifications.
 - The Dutch rebuilt and expanded its walls.
@@ -42,9 +42,9 @@ Place background (checked facts about the place itself — you may use these; th
 Yala National Park — go on a jeep safari
 Location: Yala National Park, Southern and Uva, Sri Lanka (do not place it in any other town, region or country)
 Day 4 of the trip
-Source itinerary: The day starts with a jeep safari in Yala National Park, which is home to leopards and elephants.
+Source itinerary: An early jeep safari crosses Yala National Park in search of leopards.
 Place background (checked facts about the place itself — you may use these; they say nothing about what this trip does):
-- Yala National Park is a protected area in southeastern Sri Lanka.
+- Yala National Park is a protected area on the dry southeast coast.
 - The park contains the ancient Buddhist monastic site of Sithulpawwa.
 """
 BRAND = "SYNTHETIC Hearth Family Journeys"
@@ -157,15 +157,15 @@ def test_the_seeded_mode_is_shadow():
 # ---------------------------------------------------------------- 2. brand framing as a property of the trip
 
 def test_family_label_on_the_trip_is_found_in_title_meta_and_body():
-    found = _framing("This guide follows days 1 to 4 of our Sri Lanka family journey.",
-                     title="Sri Lanka Family Trip: Galle and Yala", meta="See how this family route unfolds.")
+    found = _framing("These notes cover the first four days of our Sri Lanka family journey.",
+                     title="Sri Lanka Family Trip: Galle and Yala", meta="Read how this family route runs day by day.")
     assert len(found) == 3
     assert any(f.startswith("title ") for f in found) and any(f.startswith("meta ") for f in found)
 
 
 def test_a_brand_line_is_the_brands_own_unless_tied_to_this_trip():
     plain = "SYNTHETIC Atlas Lanterns builds private cultural journeys around depth and heritage."
-    tied = ("SYNTHETIC Atlas Lanterns designs private cultural journeys, and this stretch of Sri Lanka suits that "
+    tied = ("SYNTHETIC Atlas Lanterns designs private cultural journeys, and this stretch of the south coast fits that "
             "approach.")
     assert _framing(plain, brand="SYNTHETIC Atlas Lanterns") == []
     assert len(_framing(tied, brand="SYNTHETIC Atlas Lanterns")) == 1
@@ -185,7 +185,7 @@ def test_a_group_form_the_seed_states_is_supported():
 
 
 def test_suitability_words_are_framing():
-    assert len(_framing("The safari day is ideal for families with young children.")) == 1
+    assert len(_framing("The safari day is great for families with small children.")) == 1
     assert len(_framing("This is a family-friendly route.")) == 1
 
 
