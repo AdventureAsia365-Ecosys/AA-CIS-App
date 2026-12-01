@@ -57,7 +57,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "llm_connection_probe"
-SCHEDULER = "scheduler:aa-1018"
+SCHEDULER = "scheduler:llm-connection-probe"
 SWITCH_ENV = "LLM_DAILY_PROBE"
 SCHEDULE_HOUR_UTC = 5
 # AA-1042 (S269): 50, was 30. CIS 376 brings the enabled text + embedding deployments on enabled connections to 33

@@ -149,6 +149,6 @@ def test_scheduled_status_all_ok_only_when_every_country_ran_clean():
 
 def test_scheduled_payload_is_one_incremental_country_per_job():
     # The shape enqueue_scheduled sends: run() reads folders, trigger and match_destinations from it.
-    assert photo_sync_job.SCHEDULE_CREATED_BY == "scheduler:aa-844"
+    assert photo_sync_job.SCHEDULE_CREATED_BY == "scheduler:photo-sync"
     assert photo_sync_job.SCHEDULE_KEY_PREFIX == "photo_sync:schedule:"
     assert len({S.country_slug(f["country"]) for f in S.CON_FOLDERS}) == len(S.CON_FOLDERS)

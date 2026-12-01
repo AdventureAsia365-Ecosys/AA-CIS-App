@@ -25,7 +25,7 @@ from shared.jobs.registry import JobContext, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "tenant_billing_tick"
-SCHEDULER = "scheduler:aa-1037"
+SCHEDULER = "scheduler:tenant-billing-tick"
 SWITCH_ENV = "TENANT_BILLING_TICK"
 
 _EXISTS_SQL = "SELECT EXISTS (SELECT 1 FROM shared.job WHERE idempotency_key = $1)"

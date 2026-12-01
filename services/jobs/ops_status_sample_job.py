@@ -29,7 +29,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "ops_status_sample"
-SCHEDULER = "scheduler:aa-1140"
+SCHEDULER = "scheduler:ops-status-sample"
 SWITCH_ENV = "OPS_STATUS_SAMPLER"
 BUCKET_MINUTES = 5
 LATE_AFTER_S = 600  # technical-constant: two buckets late = the sample would carry the wrong time

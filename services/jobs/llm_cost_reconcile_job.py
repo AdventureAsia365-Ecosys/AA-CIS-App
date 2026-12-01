@@ -26,7 +26,7 @@ from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 logger = structlog.get_logger()
 
 KIND = "llm_cost_reconcile"
-SCHEDULER = "scheduler:aa-1002"
+SCHEDULER = "scheduler:llm-cost-reconcile"
 SCHEDULE_HOUR_UTC = 2
 SWITCH_ENV = "LLM_COST_RECONCILE"
 

@@ -18,6 +18,7 @@ import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { tenant360Href } from "@/lib/adminIa";
 import { traceHref } from "@/lib/aiGateway";
 import { accountName, withAccountNames } from "@/lib/awsAccounts";
+import { principalLabel } from "@/lib/jobPrincipal";
 import {
   canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, usd, type Job, type JobAction, type JevBlock,
 } from "./jobsShared";
@@ -247,7 +248,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
             <span style={{ color: rel >= maxReleases - 1 && rel > 0 ? K.danger : K.body }}>{rel}/{maxReleases}</span>
             {rel > 0 && <span style={{ color: K.muted }}>{t("releasedNote", maxReleases)}</span>}
           </Row>
-          <Row label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", job.created_by) : ""}</Row>
+          <Row label={t("created")}>{fmtTime(job.created_at)}{job.created_by ? t("byWho", principalLabel(job.created_by, { kind: job.kind, scheduler: t("scheduler"), several: t("schedulerSeveral") })) : ""}</Row>
           <Row label={t("startedFinished")}>{fmtTime(job.started_at)} → {fmtTime(job.finished_at)}</Row>
           <Row label={t("duration")}>
             {secs == null ? "—" : fmtSeconds(secs)}

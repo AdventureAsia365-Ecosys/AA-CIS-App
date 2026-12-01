@@ -305,7 +305,7 @@ KINDS = tuple(SPECS)
 OPEN_WAVE_SQL = "SELECT count(*) FROM shared.rerun_wave WHERE status = 'open'"
 
 
-async def schedule_all(pool, *, day: str, created_by: str = "scheduler:aa-825") -> dict:
+async def schedule_all(pool, *, day: str, created_by: str = "scheduler:retention") -> dict:
     """Called once a day by the ops scheduler (POST /admin/job-runner/retention/schedule). Enqueues
     one `trigger=schedule` job per retention kind, idempotent per UTC day. Nothing is enqueued while
     a rerun wave is open (C5.4d: retention I/O stays off a wave)."""
