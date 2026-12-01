@@ -16,6 +16,9 @@
 //   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EOWNER=1 E2EOWNER_INCIDENT=1 \
 //     npx playwright test --project=admin-evidence incident-live
 //
+// E2EOWNER_INCIDENT_ID=<id> re-records an incident declared earlier (steps 2-4 skipped, nothing written): the timeline
+// screenshot of a run that stopped after closing it.
+//
 // Writes on Dev: one acp_shared.ops_incident row and its updates (title starts with SYNTHETIC; audit rows name the E2E
 // owner). Output: tests/e2e/results/admin-evidence/incident-live-*.png and incident-live.json (ids and statuses only).
 import { test, expect, type Page } from '@playwright/test';
@@ -47,6 +50,35 @@ test('A10h E2E owner: declare, update and close one synthetic incident', async (
   await signInByEmailCode(page, { email: E2E_OWNER_EMAIL, prefix: MAILBOX_ADMIN_PREFIX });
   await page.waitForURL((u) => u.origin === CIS && u.pathname.startsWith('/admin'), { timeout: 30000 });
 
+  const reuse = Number(process.env.E2EOWNER_INCIDENT_ID || 0);
+  const id = reuse || await declareUpdateClose(page, report);
+  report.incident_id = id;
+
+  // 5. the record and its timeline
+  const detail = await page.request.get(`${CIS}/api/admin/overview/incidents/${id}`);
+  expect(detail.status()).toBe(200);
+  const body = await detail.json();
+  report.title = body.title ?? body.incident?.title ?? report.title;
+  report.final_status = body.status ?? body.incident?.status;
+  const timeline = (body.timeline ?? body.incident?.timeline ?? []) as { kind?: string }[];
+  report.timeline_rows = timeline.length;
+  report.timeline_kinds = [...new Set(timeline.map((r) => r.kind))];
+  fs.writeFileSync(`${SHOTS}/incident-live.json`, JSON.stringify(report, null, 2));
+  await page.goto(`${CIS}/admin/overview?range=24h`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('status-incidents')).toBeVisible({ timeout: 45000 });
+  const open = page.getByTestId(`status-incident-open-${id}`);
+  if (!(await open.isVisible().catch(() => false))) {
+    // a resolved incident is listed only after "Show resolved"
+    await page.getByTestId('status-incidents').getByRole('button', { name: /show resolved/i }).click();
+  }
+  await expect(open).toBeVisible({ timeout: 20000 });
+  await open.click();
+  await expect(page.getByTestId('status-incident-timeline')).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(1000);
+  await shot(page, '3-timeline');
+});
+
+async function declareUpdateClose(page: Page, report: Record<string, unknown>): Promise<number> {
   // 2. declare through the UI
   await page.goto(`${CIS}/admin/overview?range=24h`, { waitUntil: 'domcontentloaded' });
   const declare = page.getByTestId('status-incident-declare');
@@ -65,7 +97,6 @@ test('A10h E2E owner: declare, update and close one synthetic incident', async (
   expect(res.status(), await res.text()).toBeLessThan(300);
   const declared = await res.json();
   const id = declared.incident_id as number;
-  report.incident_id = id;
   await page.waitForTimeout(1500);
   await shot(page, '2-declared');
 
@@ -83,19 +114,5 @@ test('A10h E2E owner: declare, update and close one synthetic incident', async (
   report.update_resolved = await upd({ status: 'resolved',
     note: 'SYNTHETIC: closed; this incident only proves declare, update and close on Dev.' });
 
-  // 5. the record and its timeline
-  const detail = await page.request.get(`${CIS}/api/admin/overview/incidents/${id}`);
-  expect(detail.status()).toBe(200);
-  const body = await detail.json();
-  report.final_status = body.status ?? body.incident?.status;
-  const timeline = (body.timeline ?? body.incident?.timeline ?? []) as { kind?: string }[];
-  report.timeline_rows = timeline.length;
-  report.timeline_kinds = [...new Set(timeline.map((r) => r.kind))];
-  await page.goto(`${CIS}/admin/overview?range=24h`, { waitUntil: 'domcontentloaded' });
-  const open = page.getByTestId(`status-incident-open-${id}`);
-  await expect(open).toBeVisible({ timeout: 45000 });
-  await open.click();
-  await expect(page.getByTestId('status-incident-timeline')).toBeVisible({ timeout: 20000 });
-  await shot(page, '3-timeline');
-  fs.writeFileSync(`${SHOTS}/incident-live.json`, JSON.stringify(report, null, 2));
-});
+  return id;
+}

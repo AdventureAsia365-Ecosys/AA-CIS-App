@@ -17,6 +17,7 @@ from urllib.parse import quote
 
 import structlog
 
+from services.photos.credit import extract_credit
 from services.photos.drive import DriveClient, walk
 from shared.aws_client.bronze import bronze_bucket
 from services.photos.match import AMBIGUOUS, WEAK, match_tour, place_label, resolve_destination
@@ -154,16 +155,18 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 #   - $20 (re-match this row: match_destinations=True AND this run read the tour's places) takes this run's answer;
 #   - otherwise an automatic destination is kept, and an empty one is filled.
 # The status keeps 'matched' for a row with no tour only while its destination is kept.
-# Parameters: $1..$18 the row, $19 keep the tour + status (manual / rejected row), $20 re-match, $21/$22 renditions.
+# Parameters: $1..$18 the row, $19 keep the tour + status (manual / rejected row), $20 re-match, $21/$22 renditions,
+# $23 the credit read from the downloaded file (AA-1181 f, services/photos/credit.py): written only with a download
+# ($11 set), so the file's own metadata decides it; a row not downloaded this run keeps its credit.
 UPSERT_SQL = """
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
         height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
-        destination_match_source)
+        destination_match_source, credit)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
             $11, $12, $13, $14, $15, $16, $17, $18, now(), $21, $22,
-            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END)
+            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23)
     ON CONFLICT (drive_file_id) DO UPDATE SET
         folder_path = EXCLUDED.folder_path, tour_folder = EXCLUDED.tour_folder,
         file_name = EXCLUDED.file_name, place_label = EXCLUDED.place_label,
@@ -199,6 +202,7 @@ UPSERT_SQL = """
         s3_key_medium = coalesce($22, place_photo.s3_key_medium),
         width = coalesce($13, place_photo.width), height = coalesce($14, place_photo.height),
         bytes = coalesce($15, place_photo.bytes), sha256 = coalesce($16, place_photo.sha256),
+        credit = CASE WHEN $11::text IS NOT NULL THEN $23 ELSE place_photo.credit END,
         drive_modified_at = CASE WHEN $18::text IS NULL THEN EXCLUDED.drive_modified_at
                                  ELSE place_photo.drive_modified_at END,
         error = $18, synced_at = now(), updated_at = now()
@@ -282,6 +286,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
                     raise ValueError(f"file is {f.size} bytes (max {MAX_BYTES})")
                 data = await client.download(f.id, f.thumbnail_link)
                 sizes, w, h = await asyncio.to_thread(make_sizes, data)
+                credit = await asyncio.to_thread(extract_credit, data)
                 keys = {name: s3_key(country, f.id, name) for name in SIZES}
                 for name, body in sizes.items():
                     await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=keys[name], Body=body,
@@ -292,7 +297,8 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
                                         CacheControl="public, max-age=31536000")
                 sizes_meta = {"s3_key_original": orig_key, "s3_key_medium": keys["medium"],
                               "s3_key_large": keys["large"], "s3_key_small": keys["small"], "width": w,
-                              "height": h, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                              "height": h, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
+                              "credit": credit}
                 del data, sizes
                 c["downloaded"] += 1
                 consecutive_errors = 0
@@ -309,7 +315,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             sizes_meta.get("s3_key_large"), sizes_meta.get("s3_key_small"), sizes_meta.get("width"),
             sizes_meta.get("height"), sizes_meta.get("bytes"), sizes_meta.get("sha256"),
             modified, error, keep_match, rematch, sizes_meta.get("s3_key_original"),
-            sizes_meta.get("s3_key_medium"))
+            sizes_meta.get("s3_key_medium"), sizes_meta.get("credit"))
         if progress and (n % 10 == 0 or n == len(images)):
             await progress(step=country, done=n, total=len(images))
         if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:

@@ -8,6 +8,7 @@ from shared.llm_client import call_log as _call_log  # AA-1058: the tour every S
 from shared.secrets import get_database_url  # AA-838 D9: default application_name
 from services.quality import final_contract as _fcon  # AA-1047 W1 (REPORT-mode exit contract)
 from services.quality import final_contract_store as _fc_store  # AA-1047 W1
+from services.content_generation.forbidden_words import parse_forbidden_words
 
 from api.routers.admin_pipeline._shared import _resolve_brand_rule, logger
 from api.routers.admin_pipeline._engine import _rowcount
@@ -118,12 +119,15 @@ async def _revalidate_tour(content_id: str) -> dict:
             "cost_usd": 0.0, "model_used": "",
             "brand_system_prompt":  _br.get("system_prompt", ""),
             "brand_style_guide":    _br.get("style_guide", ""),
-            "brand_forbidden_words": _br.get("forbidden_words", []),
+            # AA-1181 (S300): this connection has no jsonb codec, so the row's list arrives as its JSON text; read as a
+            # string, every character became a "word" and a lone "a" in the copy fired FORBIDDEN_WORD, failing the
+            # checks of every hand edit (the same parse as the write path, forbidden_words.parse_forbidden_words).
+            "brand_forbidden_words": parse_forbidden_words(_br.get("forbidden_words")),
             "rewrite_language":     "en-US",
             "brand_core_idea":        _br.get("core_idea", ""),
             "brand_customer_segment": _br.get("customer_segment", ""),
             "brand_customer_mindset": _br.get("customer_mindset", ""),
-            "brand_voice_examples":   _br.get("voice_examples", []),
+            "brand_voice_examples":   _jsonb(_br.get("voice_examples")) or [],
             "brand_good_examples":    _br.get("good_examples", ""),
             "subtitle_focus": "standard", "seo_mode": "dataforseo",
             "brand_audit_status": "", "brand_audit_codes": [], "brand_audit_issues": [],

@@ -31,14 +31,30 @@ logger = structlog.get_logger()
 
 # A served library photo: matched, with its 1600 w rendition (the rule of shared.v_tour_photos).
 _SERVED = "p.status = 'matched' AND p.s3_key_large IS NOT NULL"
+# Great-circle distance in km from a place of the tour (``n``) to the photo's place (``lib``), haversine; the sine
+# term is capped at 1 so rounding never leaves asin's domain. A photo without a place is filtered out before it
+# (``least`` ignores a NULL: it would answer half the globe), so its distance is NULL.
+_KM = ("2 * 6371 * asin(least(1, sqrt(power(sin(radians(n.lat - lib.lat) / 2), 2) "
+       "+ cos(radians(lib.lat)) * cos(radians(n.lat)) * power(sin(radians(n.lng - lib.lng) / 2), 2))))")
+# S300 (O8 of the S299 UI audit): after the photos of the day's places and an exact place match, the library lists
+# the photos nearest to the tour's places (the catalog places of the day cards, looked up by name in the tour's
+# country), so a tour with no photo of its own places sees the photos of the places around it first, not an
+# alphabetical page of other regions. Photos without a place come last, then the old order.
 # The canonical row of each file: the earliest served row of the same sha256 (CIS 290), else the row itself, chosen
 # across every country (the id shared.v_tour_photos names in ``path``); a file is listed for a country when any served
 # copy of it is in that country (the window runs before DISTINCT ON).
 _LIBRARY_SQL = f"""
-    WITH lib AS (
+    WITH near AS MATERIALIZED (
+        SELECT d.lat, d.lng
+          FROM shared.destinations d
+         WHERE COALESCE(d.name_norm, lower(d.name)) = ANY($5::text[])
+           AND d.duplicate_of IS NULL
+           AND ($7::text IS NULL OR lower(d.country) = lower($7))
+         LIMIT 50
+    ), lib AS (
         SELECT DISTINCT ON (COALESCE(p.sha256, p.id::text))
                p.id, p.place_label, p.country, p.credit, p.width, p.height, p.tour_folder, p.file_name,
-               d.name AS place, COALESCE(d.name_norm, lower(d.name)) AS place_key, p.created_at,
+               d.name AS place, COALESCE(d.name_norm, lower(d.name)) AS place_key, d.lat, d.lng, p.created_at,
                bool_or($1::text IS NULL OR lower(p.country) = lower($1))
                    OVER (PARTITION BY COALESCE(p.sha256, p.id::text)) AS in_country
           FROM shared.place_photo p
@@ -46,13 +62,14 @@ _LIBRARY_SQL = f"""
          WHERE {_SERVED}
          ORDER BY COALESCE(p.sha256, p.id::text), p.created_at, p.id
     )
-    SELECT lib.id::text AS id, lib.place_label, lib.country, lib.credit, lib.width, lib.height, lib.place
+    SELECT lib.id::text AS id, lib.place_label, lib.country, lib.credit, lib.width, lib.height, lib.place,
+           (SELECT round(min({_KM}))::int FROM near n WHERE lib.lat IS NOT NULL) AS distance_km
       FROM lib
      WHERE lib.in_country
        AND ($2::text = '' OR lib.place_key LIKE $3 OR lower(COALESCE(lib.place_label, '')) LIKE $4
             OR lower(COALESCE(lib.tour_folder, '')) LIKE $4)
      ORDER BY COALESCE(lib.place_key = ANY($5::text[]), false) DESC, COALESCE(lib.place_key = $2, false) DESC,
-              lib.place NULLS LAST,
+              distance_km NULLS LAST, lib.place NULLS LAST,
               lib.place_label NULLS LAST, lib.file_name, lib.id
      LIMIT $6
 """
@@ -93,9 +110,12 @@ def urls(photo_id: str) -> dict:
 
 
 def _item(r, available: bool = True) -> dict:
-    return {"id": r["id"], **urls(r["id"]), "available": available, "place_label": r["place_label"],
-            "place": r["place"], "country": r["country"], "credit": r["credit"], "width": r["width"],
-            "height": r["height"]}
+    out = {"id": r["id"], **urls(r["id"]), "available": available, "place_label": r["place_label"],
+           "place": r["place"], "country": r["country"], "credit": r["credit"], "width": r["width"],
+           "height": r["height"]}
+    if "distance_km" in r.keys():   # library search only: km from the nearest place of the tour (None: unknown)
+        out["distance_km"] = r["distance_km"]
+    return out
 
 
 async def _fetch(pool, sql: str, *args) -> Optional[list]:
@@ -111,22 +131,32 @@ async def _fetch(pool, sql: str, *args) -> Optional[list]:
         return None
 
 
-async def search(pool, query: str, *, country: Optional[str], places: Iterable[Optional[str]] = (),
-                 limit: int) -> Optional[list[dict]]:
-    """Library photos of the tour's country (``country`` is an ISO code or a name; None: every country) whose place,
-    label or Drive folder contains ``query`` (accent-blind on the place; blank: every photo), the photos of ``places``
-    (the day card's places) first, then an exact place match, then by place and label. None when unreadable."""
+def _country(value: Optional[str]):
+    """The country of an ISO code or a name; None for a blank value, False for an unknown one."""
     from shared import countries
 
-    c = None
-    if country and country.strip():
-        c = countries.by_iso2(country) if len(country.strip()) == 2 else countries.resolve(country)
-        if c is None:
-            return []
+    if not value or not value.strip():
+        return None
+    c = countries.by_iso2(value) if len(value.strip()) == 2 else countries.resolve(value)
+    return c if c is not None else False
+
+
+async def search(pool, query: str, *, country: Optional[str], places: Iterable[Optional[str]] = (),
+                 limit: int, near_country: Optional[str] = None) -> Optional[list[dict]]:
+    """Library photos of the tour's country (``country`` is an ISO code or a name; None: every country) whose place,
+    label or Drive folder contains ``query`` (accent-blind on the place; blank: every photo), the photos of ``places``
+    (the day card's places) first, then an exact place match, then the nearest to those places (``distance_km``; the
+    places are looked up in ``near_country``, the tour's country, else ``country``), then by place and label. None
+    when unreadable."""
+    c = _country(country)
+    if c is False:
+        return []
+    near = _country(near_country) or c or None
     q = name_norm(query)
     raw = (query or "").strip().lower()
     keys = sorted({k for k in (name_norm(p) for p in places) if k})
-    rows = await _fetch(pool, _LIBRARY_SQL, c.name if c else None, q, f"%{q}%", f"%{raw}%", keys, limit)
+    rows = await _fetch(pool, _LIBRARY_SQL, c.name if c else None, q, f"%{q}%", f"%{raw}%", keys, limit,
+                        near.name if near else None)
     return None if rows is None else [_item(r) for r in rows]
 
 
