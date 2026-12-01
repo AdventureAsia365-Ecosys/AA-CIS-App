@@ -99,7 +99,7 @@ function Spark({ tile }: { tile: ResourceTile }) {
   return (
     <div style={{ height: 44 }} aria-hidden>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 2, right: 2, left: 2, bottom: 2 }}>
+        <LineChart data={rows} margin={{ top: 2, right: 2, left: 2, bottom: 2 }} accessibilityLayer={false}>
           <YAxis hide domain={[0, top]} />
           {tile.warn != null && <ReferenceLine y={tile.warn} stroke={c.warn} strokeDasharray="4 3" />}
           {tile.crit != null && <ReferenceLine y={tile.crit} stroke={c.crit} />}

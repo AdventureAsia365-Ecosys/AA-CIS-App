@@ -99,7 +99,7 @@ function ProviderCell({ row }: { row: Row }) {
       {row.switch === "crm_settings" && <span style={small}>{t("crmSettings")}</span>}
       {row.usage_url && (
         <a href={row.usage_url} target="_blank" rel="noopener noreferrer" data-testid={`ai-gateway-usage-${row.key}`}
-          style={{ ...small, color: K.accent, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          style={{ ...small, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: 4 }}>
           {t("mapboxUsage")} <ExternalLink size={11} aria-hidden />
         </a>
       )}

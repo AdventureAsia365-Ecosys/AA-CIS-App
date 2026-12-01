@@ -87,12 +87,12 @@ function TagsInput({ value, onChange, placeholder, readOnly }: {
           <span key={tag} style={{
             display: "inline-flex", alignItems: "center", gap: 4,
             padding: "2px 8px", borderRadius: 20, fontSize: 12,
-            background: K.accentTint, color: K.accent, fontWeight: 600,
+            background: K.accentTint, color: K.accentDeep, fontWeight: 600,
           }}>
             {tag}
             {!readOnly && (
               <IconButton variant="plain" size="xs" onClick={() => onChange(value.filter(x => x !== tag))}
-                label={t("remove", tag)} style={{ color: K.accent, width: 16, height: 16 }}>
+                label={t("remove", tag)} style={{ color: K.accentDeep, width: 16, height: 16 }}>
                 <X size={11} />
               </IconButton>
             )}

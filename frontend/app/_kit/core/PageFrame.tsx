@@ -45,10 +45,15 @@ type PageHeaderProps = {
   description?: ReactNode;
   actions?: ReactNode;
   breadcrumbs?: { label: string; href?: string }[];
+  /** The browser tab's page name when `title` is not plain text (AA-1199; see PageHeader). */
+  documentTitle?: string;
+  /** The browser tab's section (default the first breadcrumb). */
+  section?: string;
 };
 
 export function PageFrame({
   children, style, testId, className, variant = "page", width = "full", title, description, actions, breadcrumbs,
+  documentTitle, section,
 }: FrameProps & PageHeaderProps & { variant?: "page" | "split"; width?: PageFrameWidth }) {
   if (variant === "split") {
     return (
@@ -68,7 +73,8 @@ export function PageFrame({
           display: "flex", flexDirection: "column", gap: 20, minWidth: 0, maxWidth, margin: "0 auto", width: "100%",
         }}>
           {title != null && (
-            <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs} />
+            <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs}
+              documentTitle={documentTitle} section={section} />
           )}
           {children}
         </div>

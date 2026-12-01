@@ -718,7 +718,7 @@ function S1RewritePageInner() {
               <div data-testid="s1-route-model"
                 style={{ padding: "7px 0", fontSize: 13, color: K.ink, fontFamily: sans, overflowWrap: "anywhere" }}>
                 {s1Model || "—"}{" "}
-                <a href="/admin/ai-gateway?tab=routing" style={{ fontSize: 12, color: K.accent }}>{t("routeLink")}</a>
+                <a href="/admin/ai-gateway?tab=routing" style={{ fontSize: 12, color: K.accentDeep }}>{t("routeLink")}</a>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
@@ -764,7 +764,7 @@ function S1RewritePageInner() {
                 <span style={{ display: "block" }}>{t("toursTotal", tours.length)}</span>
                 {seoPrefetch && (
                   <span style={{ display: "block", fontSize: 12, marginTop: 6,
-                    color: seoPrefetch.state === "failed" ? K.danger : seoPrefetch.state === "done" ? K.success : K.accent }}>
+                    color: seoPrefetch.state === "failed" ? K.danger : seoPrefetch.state === "done" ? K.success : K.accentDeep }}>
                     {seoPrefetch.text}
                   </span>
                 )}

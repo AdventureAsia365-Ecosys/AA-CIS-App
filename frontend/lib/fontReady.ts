@@ -19,6 +19,29 @@ export const LABEL_WEIGHTS = [400, 700] as const;
 /** Upper bound on the wait: a font that never arrives must not keep a diagram from being drawn. */
 export const FONT_WAIT_MS = 3_000;
 
+/**
+ * A font-family list with its `var(--name, fallback)` parts replaced by the variable's value (AA-1199: the kit fonts
+ * are next/font faces named by --font-poppins etc.), for a canvas font or a FontFaceSet query, which cannot read
+ * var(). `read` returns a custom property's value ("" when unset: the fallback is used). Without a reader (server),
+ * the fallbacks are used.
+ */
+export function resolveFontFamily(fontFamily: string, read?: (name: string) => string): string {
+  return fontFamily.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*?))?\s*\)/g, (_m, name: string, fallback?: string) => {
+    const value = read ? read(name).trim() : "";
+    return value || (fallback ?? "").trim();
+  });
+}
+
+/** Reads a custom property of <html> in the browser (resolveFontFamily's reader); "" outside one. */
+export function documentCssVar(name: string): string {
+  if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return "";
+  try {
+    return getComputedStyle(document.documentElement).getPropertyValue(name);
+  } catch {
+    return "";
+  }
+}
+
 /** The first family of a CSS font-family list, quotes kept ("'Poppins', system-ui" → "'Poppins'"). */
 export function primaryFamily(fontFamily: string): string {
   return fontFamily.split(",")[0].trim();

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { FONT_WAIT_MS, fontIsReady, labelFontSpecs, primaryFamily, waitForFont } from "./fontReady.ts";
+import { FONT_WAIT_MS, fontIsReady, labelFontSpecs, primaryFamily, resolveFontFamily, waitForFont } from "./fontReady.ts";
 
 const FAMILY = "'Poppins', system-ui, -apple-system, sans-serif";
 
@@ -61,4 +61,14 @@ test("a font that never arrives does not hold the diagram past the cap", async (
 test("a failed font download resolves (draw with the fallback face)", async () => {
   await waitForFont(fakeFonts({ failLoad: true }), FAMILY, 5_000);
   await waitForFont(undefined, FAMILY, 5_000);
+});
+
+test("var() parts resolve to the next/font family, else to their fallback (AA-1199)", () => {
+  const kit = "var(--font-poppins, 'Poppins'), system-ui, -apple-system, sans-serif";
+  const read = (name) => (name === "--font-poppins" ? " '__Poppins_abc', '__Poppins_Fallback_abc'" : "");
+  assert.equal(resolveFontFamily(kit, read), "'__Poppins_abc', '__Poppins_Fallback_abc', system-ui, -apple-system, sans-serif");
+  assert.equal(resolveFontFamily(kit), "'Poppins', system-ui, -apple-system, sans-serif");
+  assert.equal(resolveFontFamily(kit, () => ""), "'Poppins', system-ui, -apple-system, sans-serif");
+  assert.equal(resolveFontFamily(FAMILY, read), FAMILY, "a list without var() is unchanged");
+  assert.equal(primaryFamily(resolveFontFamily(kit, read)), "'__Poppins_abc'");
 });

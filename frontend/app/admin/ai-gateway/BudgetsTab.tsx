@@ -354,7 +354,7 @@ function TenantBudgetTable({ rows, loading }: { rows: TenantBudgetRow[]; loading
       cell: (c) => (
         <Lines>
           <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.tenant_name ?? "—"}</span>
-          <a href={tenantCostHref(c.row.original.tenant_id)} style={{ fontSize: 12, color: K.accent }}>
+          <a href={tenantCostHref(c.row.original.tenant_id)} style={{ fontSize: 12, color: K.accentDeep }}>
             {t("openTenant")}</a>
         </Lines>
       ) },

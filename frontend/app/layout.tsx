@@ -1,17 +1,21 @@
 // app/layout.tsx
-// AA-605: brand fonts (Fahkwang display, Poppins body, JetBrains Mono for IDs) are loaded once
-// here via Google Fonts; globals.css sets Poppins as the body default. Inter is no longer used.
+// AA-605: brand fonts (Fahkwang display, Poppins body, JetBrains Mono for IDs). AA-1199 (S300 audit Q15): self-hosted by
+// next/font through the kit (app/_kit/core/fonts.ts: KIT_FONT_CLASS on <html> sets the --font-* variables tokens.css
+// reads); no Google Fonts request at run time. globals.css sets the brand sans as the body default.
 
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import { KIT_FONT_CLASS } from "./_kit/core/fonts";
 import { Providers } from "./_kit/core/Providers";
 import { themeStore } from "./_kit/theme";
 import { langStore } from "./_kit/i18n";
 import { NONCE_HEADER } from "@/lib/securityHeaders";
 
 export const metadata: Metadata = {
-  title: "AA-CIS",
+  // The admin shell names each tab "<page> · <section> · CIS admin" (kit ShellFrame appName, AA-1199); this is the
+  // name of pages outside it (sign-in).
+  title: "CIS admin",
   description: "Adventure Asia Content Intelligence System",
 };
 
@@ -22,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     // The head scripts set data-theme / data-sidebar / lang before paint, so <html> attributes may differ from the
     // server HTML on purpose.
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={KIT_FONT_CLASS} suppressHydrationWarning>
       <head>
         {/* AA-601 part B — theme restore (runs before paint, no wrong-theme flash).
             localStorage.cis_theme holds the CHOICE: 'light' | 'dark' | (absent === system).
@@ -49,15 +53,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           })();
         `}} />
 
-        {/* AA-605 — Fahkwang (display) + Poppins (UI) are the Adventure Asia brand faces
-            (app/_kit/core/brand.ts), used by admin and the tenant portal;
-            JetBrains Mono for IDs/codes. */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Fahkwang:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body style={{ margin: 0 }}>
         {/* AA-662: app-wide react-query provider (client entry point) around all routes. */}

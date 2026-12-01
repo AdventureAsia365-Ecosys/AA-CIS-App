@@ -13,7 +13,7 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  LEGACY_MODULES, PRESETS, RULES, STAGED_RULES, isModule, kitConfig, kitRules, plugin, resolveImport,
+  ACCENT_TEXT_RULES, LEGACY_MODULES, PRESETS, RULES, STAGED_RULES, isModule, kitConfig, kitRules, plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
 
@@ -151,7 +151,10 @@ tester.run("aa-kit/no-legacy-kit", RULES["no-legacy-kit"], {
 });
 
 tester.run("aa-kit/no-class-name", RULES["no-class-name"], {
-  valid: [page(`const P = () => <div style={{ padding: 4 }} />;`)],
+  valid: [
+    page(`const P = () => <div style={{ padding: 4 }} />;`),
+    page(`const L = ({ c }) => <html lang="en" className={KIT_FONT_CLASS}><body className="x">{c}</body></html>;`),
+  ],
   invalid: [bad(`const P = () => <div className="p-4" />;`)],
 });
 
@@ -170,6 +173,25 @@ tester.run("aa-kit/no-raw-form-control", RULES["no-raw-form-control"], {
     bad(`const P = () => <select><option>a</option></select>;`),
     bad(`const P = () => <textarea rows={3} />;`),
     bad(`const P = () => <div><input /><select /></div>;`, 2),
+  ],
+});
+
+tester.run("aa-kit/no-accent-text", RULES["no-accent-text"], {
+  valid: [
+    page(`const P = () => <span style={{ color: K.accentDeep }}>Live</span>;`),
+    page(`const P = () => <span style={{ background: K.accent, borderColor: A.gold }} />;`),
+    page(`const s = { color: K.accentDeep, fill: K.accent, stroke: A.gold };`),
+    page(`const P = () => <p className="text-accent-deep bg-accent border-accent" />;`),
+    page(`const s = { color: "var(--aa-accent-deep)" };`),
+  ],
+  invalid: [
+    bad(`const P = () => <span style={{ color: K.accent }}>Live</span>;`),
+    bad(`const s = { color: A.gold };`),
+    bad(`const s = { color: "var(--aa-accent)" };`),
+    bad(`const s = { color: on ? K.accent : K.muted };`),
+    bad(`const P = () => <p className="font-semibold text-accent" />;`),
+    bad(`const P = () => <p className="hover:text-accent" />;`),
+    bad(`const P = () => <p className="text-[var(--aa-gold)]" />;`),
   ],
 });
 
@@ -213,6 +235,10 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   }
   const cfg = kitConfig({ preset: "inline", files: ["app/**/*.tsx"], rules: STAGED_RULES });
   assert.equal(cfg.rules["aa-kit/no-raw-form-control"], "error");
+  // AA-1199: rule 10 is staged on its own, outside STAGED_RULES (which every consumer already turns on).
+  assert.deepEqual(ACCENT_TEXT_RULES, { "aa-kit/no-accent-text": "error" });
+  assert.ok(plugin.rules["no-accent-text"]);
+  for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-accent-text"));
 });
 
 test("kit-new-rules: a rule is new only when on at the head and off at the base for every file listing it", async () => {
@@ -231,7 +257,7 @@ test("kit-new-rules: a rule is new only when on at the head and off at the base 
 test("frontend eslint.config.mjs: kit preset at error on page code, the kit folder exempt", async () => {
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
-  for (const n of [...PRESETS.inline, "no-raw-form-control"]) {
+  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));

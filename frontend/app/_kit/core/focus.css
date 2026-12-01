@@ -1,0 +1,26 @@
+/* UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json). */
+/* app/_kit/core/focus.css — the one keyboard focus of every kit app (AA-1199, S300 audit Q5): the two-tone ring of
+   tokens.css (--aa-focus-ring ink outline + --aa-focus-halo gold inside it), so one tone always reaches 3:1, on a card
+   as on the dark sidebar.
+
+   It is the weakest rule on the page on purpose: :where() keeps its specificity at zero and each app imports it in
+   its lowest layer, so any focus style of a component or a utility wins.
+     - Tailwind 4 apps (CIS admin, Booking): `@import "./_kit/core/focus.css" layer(base);` in globals.css, after the
+       Tailwind import, so a `focus-visible:` utility (@layer utilities) beats it.
+     - Apps without Tailwind (the AA-Partner agency app): import it unlayered (`import "./_kit/core/focus.css"`); its
+       own rules are unlayered too and win by order and specificity.
+     - TripPlanner (Tailwind 3, tokens profile) does not take it: it has its own focus classes.
+   Form fields get the ink outline only (no halo glow on a field you click into), and the kit form controls
+   (.aa-kit-control, .aa-kit-filter-control: an accent border on focus) are left to their own style.
+   Plain CSS only, no braces inside comments. */
+
+:where(a[href], button, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--aa-focus-ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--aa-focus-halo);
+}
+
+:where(input, select, textarea, [contenteditable="true"]):not(.aa-kit-control, .aa-kit-filter-control):focus-visible {
+  outline: 2px solid var(--aa-focus-ring);
+  outline-offset: 1px;
+}

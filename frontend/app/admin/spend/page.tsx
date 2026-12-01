@@ -857,7 +857,7 @@ function CostOperationsInner() {
             <div style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
               <Building2 size={14} color={K.muted} style={{ flexShrink: 0 }} />
               <span style={{ fontSize: 12, color: K.muted, marginRight: 4 }}>{t("tenant")}</span>
-              <Select value={tenantFilter ?? ""} onChange={e => setTenantFilter(e.target.value || null)}
+              <Select aria-label={t("tenant")} value={tenantFilter ?? ""} onChange={e => setTenantFilter(e.target.value || null)}
                 style={{ fontSize: 12.5, padding: "5px 8px", borderRadius: 7, border: `1px solid ${K.line}`, background: K.card, color: K.ink2, fontFamily: sans, cursor: "pointer", minWidth: 0, maxWidth: "100%" }}>
                 <option value="">{t("allTenants")}</option>
                 {tenantOptions.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
@@ -1062,7 +1062,7 @@ function CostOperationsInner() {
                             {ceTopServices.map(s => (
                               <div key={`${s.account_id}-${s.service}`} style={{ display: "flex", gap: 8, fontSize: 12 }}>
                                 <span style={{ color: K.muted2, minWidth: 44, fontFamily: mono }}>{ceName(s, names.name)}</span>
-                                <span style={{ color: s.is_bedrock ? K.accent : K.ink2 }}>{s.service}</span>
+                                <span style={{ color: s.is_bedrock ? K.accentDeep : K.ink2 }}>{s.service}</span>
                                 <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{fmtUsd2(s.amount_usd)}</span>
                               </div>
                             ))}

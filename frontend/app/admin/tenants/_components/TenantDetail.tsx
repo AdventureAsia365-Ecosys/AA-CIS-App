@@ -161,7 +161,7 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
               </span>
             ) },
           { id: "cost", header: t("colCost"), accessorKey: "llm_cost_usd", meta: { align: "right" },
-            cell: ({ row: { original: r } }) => <span style={{ color: K.accent }}>{r.llm_cost_usd == null ? "—" : `$${r.llm_cost_usd.toFixed(4)}`}</span> },
+            cell: ({ row: { original: r } }) => <span style={{ color: K.accentDeep }}>{r.llm_cost_usd == null ? "—" : `$${r.llm_cost_usd.toFixed(4)}`}</span> },
           { id: "status", header: t("colStatus"), accessorKey: "status", meta: { align: "right" },
             cell: ({ row: { original: r } }) => <StatusChip status={r.status} /> },
         ]}
@@ -311,7 +311,7 @@ function BrandTabContent({ rules, tenantId }: { rules: TenantDetails["brand_rule
               <div>
                 <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("toneOfVoice")}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.accentTint, color: K.accent, borderRadius: 20 }}>{t}</span>)}
+                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.accentTint, color: K.accentDeep, borderRadius: 20 }}>{t}</span>)}
                 </div>
               </div>
             )}
@@ -458,7 +458,7 @@ function SocialContentTabContent({ tenantId }: { tenantId: string }) {
       </div>
       <div style={{ fontSize: 11.5, color: K.muted2, fontStyle: "italic" }}>
         {t("socialNoteA")}{" "}
-        <a href={`/admin/tenant-qa/trace?tenant=${encodeURIComponent(tenantId)}`} style={{ color: K.accent }}
+        <a href={`/admin/tenant-qa/trace?tenant=${encodeURIComponent(tenantId)}`} style={{ color: K.accentDeep }}
           data-testid="tenant-social-trace-link">{t("contentTrace")}</a> {t("socialNoteB")}
       </div>
     </div>

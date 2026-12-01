@@ -306,7 +306,7 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
                   <span style={{ color: K.muted }}>{(k.competition || "—")}{k.competition_index != null ? ` (${k.competition_index})` : ""}</span>
                 ) },
                 { id: "cpc", header: t("colCpc"), meta: { align: "right" }, accessorFn: (k) => k.cpc ?? -1,
-                  cell: ({ row: { original: k } }) => <span style={{ fontFamily: mono, color: K.accent }}>{fmtCpcVal(k.cpc)}</span> },
+                  cell: ({ row: { original: k } }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{fmtCpcVal(k.cpc)}</span> },
               ]}
             />
           </div>
@@ -1226,7 +1226,7 @@ function MasterContentPageInner() {
                 Content Library tab showed (GET /admin/metrics/library · score_distribution). */}
             <Section>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <div style={{ padding: 8, borderRadius: 8, background: alpha(K.accent, 8), color: K.accent }}>
+                <div style={{ padding: 8, borderRadius: 8, background: alpha(K.accent, 8), color: K.accentDeep }}>
                   <BarChart2 size={16} />
                 </div>
                 <span style={{ fontSize: 12, color: K.muted }}>{t("scoreDistribution")}</span>
@@ -1417,7 +1417,7 @@ function MasterContentPageInner() {
             <div>
               {/* AA-687 — the background jobs for this tour (atomize, tenant rewrites). */}
               <div style={{ padding: "0 0 10px", fontSize: 12 }}>
-                <a href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accent }}>{t("jobsLink")}</a>
+                <a href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accentDeep }}>{t("jobsLink")}</a>
               </div>
               {vLoading ? (
                 <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{t("loadingVersions")}</div>
@@ -1445,10 +1445,10 @@ function MasterContentPageInner() {
                         ) },
                       { id: "version", header: t("vVersion"), accessorKey: "version_num", cell: ({ row: { original: v } }) => (
                         <span>
-                          <span style={{ padding: "2px 7px", borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accent, fontSize: 11, fontWeight: 600 }}>
+                          <span style={{ padding: "2px 7px", borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accentDeep, fontSize: 11, fontWeight: 600 }}>
                             v{v.version_num}
                           </span>
-                          {v.is_current && <span style={{ marginLeft: 6, fontSize: 10, color: K.accent }}>{t("current")}</span>}
+                          {v.is_current && <span style={{ marginLeft: 6, fontSize: 10, color: K.accentDeep }}>{t("current")}</span>}
                         </span>
                       ) },
                       { id: "model", header: t("vModel"), enableSorting: false,

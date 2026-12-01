@@ -183,7 +183,7 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
                 width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
                 display: "flex", alignItems: "center", justifyContent: "center",
                 background: active ? KX.onSolid : done ? K.success : K.muted2,
-                color: active ? K.accent : KX.onSolid, fontSize: 11, fontWeight: 700,
+                color: active ? K.accentDeep : KX.onSolid, fontSize: 11, fontWeight: 700,
               }}>
                 {done ? "✓" : s.n}
               </div>
@@ -435,7 +435,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
           </span>
           {!loading && (
             <span style={{
-              fontSize: 12, background: K.accentTint, color: K.accent,
+              fontSize: 12, background: K.accentTint, color: K.accentDeep,
               padding: "2px 10px", borderRadius: 10, fontWeight: 700,
             }}>{filtered.length}</span>
           )}
@@ -448,7 +448,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
             <RefreshCw size={14} />
           </IconButton>
           <a href="/admin/s1-rewrite" style={{
-            fontSize: 12, fontWeight: 600, color: K.accent,
+            fontSize: 12, fontWeight: 600, color: K.accentDeep,
             textDecoration: "none", display: "flex", alignItems: "center", gap: 4,
           }}>
             {t("goToS1")} <ArrowRight size={12} />
@@ -501,7 +501,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
                 { id: "file", header: t("colSourceFile"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: 12 }}>{tr.filename ? stripUuidPrefix(tr.filename) : "—"}</span> },
                 { id: "ingested", header: t("colIngestedAt"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: 12 }}>{relativeTime(tr.ingest_at)}</span> },
                 { id: "action", header: t("colAction"), enableSorting: false, cell: ({ row: { original: tr } }) => <><a href={`/admin/s1-rewrite?tour_id=${tr.tour_id}`} style={{
-                          fontSize: 12, fontWeight: 600, color: K.accent,
+                          fontSize: 12, fontWeight: 600, color: K.accentDeep,
                           textDecoration: "none", display: "flex", alignItems: "center", gap: 4,
                         }}>
                           {t("rewrite")} <ArrowRight size={11} />
@@ -866,7 +866,7 @@ function DuplicateReviewStep({
                 <div style={{ padding: "12px 16px", borderRight: `1px solid ${K.line}` }}>
                   <div style={{
                     fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-                    letterSpacing: "0.12em", color: K.accent, marginBottom: 8,
+                    letterSpacing: "0.12em", color: K.accentDeep, marginBottom: 8,
                   }}>
                     {t("incoming")}
                   </div>
@@ -1366,7 +1366,7 @@ function TourContentTab() {
             {[
               { label: t("toursReadyCard"),   value: totalReady,   color: K.success },
               { label: t("toursBlockedCard"), value: totalBlocked, color: totalBlocked > 0 ? K.danger : K.muted2 },
-              { label: t("filesCard"),         value: fileStates.length, color: K.accent },
+              { label: t("filesCard"),         value: fileStates.length, color: K.accentDeep },
             ].map(c => (
               <Section key={c.label}>
                 <Eyebrow>{c.label}</Eyebrow>
@@ -1536,7 +1536,7 @@ function TourContentTab() {
                   </div>
                   <span style={{ fontSize: 13, flex: 1, color: K.body }}>{fs.file.name}</span>
                   <span style={{ fontSize: 12, fontWeight: 600,
-                    color: fs.status === "done" && noNewTours ? K.accent : fileStatusColor[fs.status] }}>
+                    color: fs.status === "done" && noNewTours ? K.accentDeep : fileStatusColor[fs.status] }}>
                     {fs.status === "done"
                       ? (() => {
                           const written = fs.commitResult?.tours_written ?? fs.commitResult?.tour_count ?? 0;
@@ -1558,7 +1558,7 @@ function TourContentTab() {
             {allDone && dupBatchIds.length === 0 && allDoneFilesHaveNoNewTours && (
               <div style={{ marginTop: 20 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8,
-                  color: K.accent, fontSize: 14, fontWeight: 600, marginBottom: 16 }}>
+                  color: K.accentDeep, fontSize: 14, fontWeight: 600, marginBottom: 16 }}>
                   <AlertCircle size={16} />
                   {t("toastNoNew")}
                 </div>
@@ -1630,7 +1630,7 @@ export default function UploadPage() {
                 <span style={{ display: "block", marginBottom: 4 }}>{t("subtitle")}</span>
                 <span style={{ display: "block", fontSize: 12, color: K.muted2 }}>
                   {t("brandLead")}{" "}
-                  <a href="/admin/settings?tab=brand" style={{ color: K.accent, textDecoration: "none", fontWeight: 500 }}>
+                  <a href="/admin/settings?tab=brand" style={{ color: K.accentDeep, textDecoration: "none", fontWeight: 500 }}>
                     {t("brandLink")}
                   </a>
                 </span>
