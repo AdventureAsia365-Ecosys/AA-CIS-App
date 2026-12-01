@@ -35,7 +35,7 @@ import io
 import re
 from typing import Iterable, Optional
 
-MAX_LEN = 120          # the column has no limit; a caption line, not a paragraph
+MAX_LEN = 120  # technical-constant: display cap of a one-line caption, not a policy (the column has no limit)
 HEADER_BYTES = 1 << 20  # what the backfill reads of each original: the metadata segments sit before the pixels
 XMP_MAX = 64 * 1024    # the XMP packet read: a credit packet is a few KiB; a larger one is ignored, never decoded
 
