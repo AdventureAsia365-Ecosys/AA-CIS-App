@@ -74,6 +74,8 @@ export interface ImageOptions { cover_required: boolean; max_day_photos: number;
 export interface PhotoInfo {
   id: string; path: string; url_small: string; url_large: string; available: boolean; place_label: string | null;
   place: string | null; country: string | null; credit: string | null; width: number | null; height: number | null;
+  /** Library search only: km from the nearest place of the tour's day cards (null: the photo has no place). */
+  distance_km?: number | null;
 }
 export interface PlacePickerOptions { search_limit: number; typed_allowed: boolean }
 /** A catalog place (shared.destinations) offered by the place picker. */
@@ -367,12 +369,22 @@ export function isTypedPlace(name: string, marks: PlaceMarks, serverTyped: Reado
 
 /** The photo library search URL: the tour's country (none: every country), a typed search and the day's places (their
  * photos first). */
-export function photosUrl(q: string, country: string, places: readonly string[]): string {
+export function photosUrl(q: string, country: string, places: readonly string[], nearCountry = ""): string {
   const s = new URLSearchParams();
   if (q.trim()) s.set("q", q.trim());
   if (country) s.set("country", country);
   for (const p of places.slice(0, 12)) s.append("place", p);
+  // The tour's country, sent even when "only this country" is off: the API finds the day places there and lists the
+  // photos nearest to them first (S300, O8).
+  if (nearCountry) s.set("near_country", nearCountry);
   return `${CW_API}/photos?${s.toString()}`;
+}
+
+/** Whole km from the tour's places worth showing under a library photo: none for an unknown distance or under 1 km
+ *  (a photo of the place itself). */
+export function photoDistanceKm(p: PhotoInfo | undefined): number | null {
+  const km = p?.distance_km;
+  return typeof km === "number" && Number.isFinite(km) && km >= 1 ? Math.round(km) : null;
 }
 
 /** Add a photo to a day's list once, at the end, while the day holds fewer than `max` (the setting); else unchanged. */
