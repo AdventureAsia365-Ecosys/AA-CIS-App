@@ -3,7 +3,7 @@
 // app/_kit/core/NavGroup.tsx
 // S264 — a collapsible group of a sidebar nav (Pipeline, Assets, CRM, Money…), the same in every app's sidebar.
 //
-// NavGroupHeader is the group title as a disclosure button: uppercase caption, chevron, aria-expanded and
+// NavGroupHeader is the group title as a disclosure button: uppercase caption (12 px, AA-1199), chevron, aria-expanded and
 // aria-controls. Folded, it carries what its items would show: the sum of their counts as a pill (`badge`, e.g. the
 // Review Queue's pending count) and the accent colour when it holds the current page (`active`).
 // NavGroup wraps a header and its items. The items stay in the DOM (`hidden` when folded) so aria-controls always
@@ -49,7 +49,9 @@ export function NavGroupHeader({
 }: NavGroupHeaderProps) {
   const t = useT(KIT_MESSAGES);
   const count = !open && badge != null && badge > 0 ? badge : 0;
-  const color = !open && active ? K.accent : "var(--aa-side-text3)";
+  // AA-1199 (S300 audit Q4): side-text2, 4.69:1 on the light-theme sidebar and 5.56:1 on the dark one (side-text3 was
+  // 3.21:1 at 9.5 px); 12 px with light tracking instead of 9.5 px at 0.16em.
+  const color = !open && active ? K.accent : K.sideText2;
   return (
     <button
       type="button"
@@ -64,7 +66,7 @@ export function NavGroupHeader({
       style={{
         display: "flex", alignItems: "center", gap: 6, width: "100%",
         padding: "0 10px 8px", border: "none", background: "transparent", cursor: "pointer",
-        fontFamily: sans, fontSize: 9.5, fontWeight: 600, letterSpacing: "0.16em",
+        fontFamily: sans, fontSize: 12, fontWeight: 600, letterSpacing: "0.04em",
         textTransform: "uppercase", textAlign: "left", color,
         ...style,
       }}
@@ -78,7 +80,7 @@ export function NavGroupHeader({
           aria-label={badgeLabel ?? t("groupBadge", count)}
           style={{
             background: K.accent, color: "var(--aa-on-accent)", borderRadius: 999,
-            fontSize: 9.5, fontWeight: 700, letterSpacing: 0, minWidth: 16, height: 15,
+            fontSize: 10, fontWeight: 700, letterSpacing: 0, minWidth: 16, height: 15,
             display: "grid", placeItems: "center", padding: "0 4px", flexShrink: 0,
           }}
         >

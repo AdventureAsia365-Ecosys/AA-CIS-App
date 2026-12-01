@@ -169,3 +169,70 @@ test("the gallery shows the shell (entry `shell`)", () => {
   assert.match(src, /<Entry id="shell"/);
   assert.match(src, /<ShellFrame\s+embedded/);
 });
+
+// AA-1199 (S300 audit Q6, Q7, Q8): skip link, tab title, sticky error toasts, route states.
+test("the frame starts with a Skip to content link to the main, hidden until focused", () => {
+  const html = shell({ sidebar: h("nav"), mainId: "main" });
+  assert.match(html, /^<style[^>]*>[\s\S]*?<\/style><div[^>]*data-kit-shell="frame"[^>]*><a href="#main" data-kit-shell="skip"[^>]*>Skip to content<\/a><div data-kit-shell="sidebar"/);
+  assert.match(S.SHELL_CSS, /\[data-kit-shell="skip"\] \{[^}]*transform: translateY\(-200%\)/);
+  assert.match(S.SHELL_CSS, /\[data-kit-shell="skip"\]:focus, \[data-kit-shell="skip"\]:focus-visible \{ transform: none; \}/);
+});
+
+test("tabTitle: page · section · app, empty parts and a section equal to the page left out", () => {
+  assert.equal(S.tabTitle("Bills", "Money", "CIS admin"), "Bills · Money · CIS admin");
+  assert.equal(S.tabTitle("Jobs", "", "CIS admin"), "Jobs · CIS admin");
+  assert.equal(S.tabTitle("Jobs", "Jobs", "CIS admin"), "Jobs · CIS admin");
+  assert.equal(S.tabTitle("  Two\n words ", null, "CRM"), "Two words · CRM");
+  assert.equal(S.tabTitle("", "", "CRM"), "CRM");
+});
+
+test("readPageTitle: the kit PageHeader's h1 first, then the main's h1, then the current nav item", () => {
+  const el = (attrs = {}, text = "") => ({ dataset: attrs, textContent: text, getAttribute: (n) => attrs[n] ?? null });
+  const root = (found) => ({ querySelector: (sel) => found[sel] ?? null });
+  assert.deepEqual(S.readPageTitle(root({ "[data-kit-page-title]": el({ kitPageTitle: "Bills", kitPageSection: "Money" }) })),
+    { page: "Bills", section: "Money" });
+  assert.deepEqual(S.readPageTitle(root({ "main h1": el({}, " Ecosystem status ") })), { page: "Ecosystem status", section: "" });
+  assert.deepEqual(S.readPageTitle(root({ '[data-kit-shell="sidebar"] [aria-current="page"]': el({ "aria-label": "Inbox" }, "Inbox 3") })),
+    { page: "Inbox", section: "" });
+  assert.deepEqual(S.readPageTitle(root({})), { page: "", section: "" });
+});
+
+test("the kit PageHeader's h1 carries the tab title hooks; actions share one button size", async () => {
+  const P = await import(pathToFileURL(join(dir, "primitives.mjs")).href);
+  const B = await import(pathToFileURL(join(dir, "Buttons.mjs")).href);
+  const html = render(h(P.PageHeader, { title: "Bills", breadcrumbs: [{ label: "Money", href: "/m" }, { label: "Bills" }],
+    actions: h(B.Button, { size: "sm", variant: "primary" }, "Export") }));
+  assert.match(html, /<h1 data-kit-page-title="Bills" data-kit-page-section="Money"/);
+  assert.match(html, /padding:8px 16px;[^"]*font-size:13px/, "an sm button in the header is drawn at md");
+  assert.ok(!/text-transform:uppercase/.test(html), "sentence case by default");
+  const node = render(h(P.PageHeader, { title: h("span", null, "x"), documentTitle: "Tenant 360", section: "Tenants" }));
+  assert.match(node, /<h1 data-kit-page-title="Tenant 360" data-kit-page-section="Tenants"/);
+  assert.match(render(h(B.Button, { variant: "primary", caps: true }, "Enquire")), /text-transform:uppercase/);
+  assert.ok(!/text-transform/.test(render(h(P.Badge, { tone: "success" }, "Ready"))));
+  assert.match(render(h(P.Badge, { tone: "success", caps: true }, "Ready")), /text-transform:uppercase/);
+});
+
+test("toasts: an error stays until closed, the others keep their duration", async () => {
+  const T = await import(pathToFileURL(join(dir, "Toast.mjs")).href);
+  assert.equal(T.toastDuration("error"), 0);
+  assert.equal(T.toastDuration("error", 3000), 0, "an old error(msg, 3000) call stays too");
+  assert.equal(T.toastDuration("error", { duration: 2000, action: { label: "Retry", onClick() {} } }), 0);
+  assert.equal(T.toastDuration("success"), 4000);
+  assert.equal(T.toastDuration("info", 1500), 1500);
+  assert.equal(T.toastDuration("success", { duration: 0 }), 0);
+  const src = readFileSync(join(CORE, "Toast.tsx"), "utf8");
+  assert.match(src, /role=\{t\.tone === "error" \? "alert" : "status"\}/);
+});
+
+test("route states: a busy skeleton, and an error with Retry that never shows the error text", async () => {
+  const R = await import(pathToFileURL(join(dir, "RouteStates.mjs")).href);
+  const loading = render(h(R.RouteLoading));
+  assert.match(loading, /role="status" aria-busy="true" aria-label="Loading this page" data-kit-route="loading"/);
+  assert.ok(!loading.includes("<main"), "no frame by default");
+  assert.match(render(h(R.RouteLoading, { frame: true })), /<main[^>]*data-kit-frame="page"/);
+  const err = render(h(R.RouteError, { error: new Error("secret internals"), reset: () => {} }));
+  assert.match(err, /role="alert" data-kit-route="error"/);
+  assert.match(err, /This page could not be shown/);
+  assert.match(err, /Retry/);
+  assert.ok(!err.includes("secret internals"));
+});

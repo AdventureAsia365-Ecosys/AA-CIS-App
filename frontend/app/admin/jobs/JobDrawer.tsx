@@ -266,7 +266,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
               <div>{t("other")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(Math.max(0, total - llmCost))}</span></div>
               {/* AA-804: the job's calls across every paid ledger, on the AI providers page */}
               <a href={traceHref(job.id)} data-testid="job-drawer-open-trace" title={t("openTraceTitle")}
-                style={{ color: K.accent }}>{t("openTrace")}</a>
+                style={{ color: K.accentDeep }}>{t("openTrace")}</a>
             </div>
           </div>
 
@@ -296,20 +296,20 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
               {links.tour_id && (
                 <Row label={t("tour")}>
                   <span style={{ fontFamily: mono }}>{links.tour_id}</span>
-                  {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accent }}>{t("allJobsTour")}</a>
+                  {" · "}<a href={`/admin/jobs?tour_id=${links.tour_id}`} style={{ color: K.accentDeep }}>{t("allJobsTour")}</a>
                   {links.version_id && <span style={{ color: K.muted }}> · {t("version")} <span style={{ fontFamily: mono }}>{links.version_id.slice(0, 8)}</span></span>}
                 </Row>
               )}
               {links.tour_versions.map(v => (
                 <Row key={v.version_id} label={t("tenantVersion")}>
                   <span style={{ fontFamily: mono }}>v{v.version_number} · {v.version_id.slice(0, 8)}</span> · {v.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accent }}><TenantName id={v.tenant_id} /></a></span>
+                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(v.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={v.tenant_id} /></a></span>
                 </Row>
               ))}
               {links.content_pieces.map(p => (
                 <Row key={p.piece_id} label={t("contentPiece")}>
                   <span style={{ fontFamily: mono }}>{p.piece_id.slice(0, 8)}</span> · {p.status}
-                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accent }}><TenantName id={p.tenant_id} /></a></span>
+                  <span style={{ color: K.muted }}> · {t("tenant")} <a href={tenantHref(p.tenant_id)} style={{ color: K.accentDeep }}><TenantName id={p.tenant_id} /></a></span>
                 </Row>
               ))}
             </div>

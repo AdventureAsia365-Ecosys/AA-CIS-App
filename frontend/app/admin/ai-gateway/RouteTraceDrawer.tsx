@@ -95,7 +95,7 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
               {data.job_id && (
                 <Line label={t("drawerJob")}>
                   <a href={`/admin/jobs?job=${encodeURIComponent(data.job_id)}`}
-                    style={{ color: K.accent, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</a>
+                    style={{ color: K.accentDeep, fontFamily: mono, overflowWrap: "anywhere" }}>{data.job_id}</a>
                 </Line>
               )}
             </div>

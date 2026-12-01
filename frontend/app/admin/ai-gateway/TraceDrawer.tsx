@@ -146,10 +146,10 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
               {job && (
                 <Line label={t("traceJob")}>
                   <span style={{ fontFamily: mono }}>{job.id}</span>{" · "}
-                  <a href={`/admin/jobs?job=${encodeURIComponent(job.id)}`} style={{ color: K.accent }}>
+                  <a href={`/admin/jobs?job=${encodeURIComponent(job.id)}`} style={{ color: K.accentDeep }}>
                     {t("traceOpenJob")}</a>
                   {" · "}
-                  <a href={callsHref({ job_id: job.id })} style={{ color: K.accent }}>{t("tabCalls")}</a>
+                  <a href={callsHref({ job_id: job.id })} style={{ color: K.accentDeep }}>{t("tabCalls")}</a>
                 </Line>
               )}
               {job && data.window && (
@@ -166,7 +166,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
                 <Line label={t("traceJob")}>
                   <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     {tour.jobs.slice(0, 12).map((j) => (
-                      <a key={j.id} href={traceHref(j.id)} style={{ color: K.accent, fontFamily: mono, fontSize: 12 }}
+                      <a key={j.id} href={traceHref(j.id)} style={{ color: K.accentDeep, fontFamily: mono, fontSize: 12 }}
                         title={j.id}>{j.kind}</a>
                     ))}
                   </span>

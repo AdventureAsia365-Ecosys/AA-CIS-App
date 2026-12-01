@@ -154,7 +154,7 @@ export default function TraceTab({ target, onOpen }: {
     { id: "tour", header: t("colTour"), accessorFn: (r) => r.tour_name ?? "",
       cell: ({ row: { original: r } }) => (
         <a href={`/admin/master-content?tour=${encodeURIComponent(r.tour_id)}`} title={t("openTour")}
-          style={{ color: K.accent, fontSize: 12.5, overflowWrap: "anywhere" }}>{r.tour_name ?? t("colTour")}</a>
+          style={{ color: K.accentDeep, fontSize: 12.5, overflowWrap: "anywhere" }}>{r.tour_name ?? t("colTour")}</a>
       ) },
     { id: "version", header: t("colVersion"), accessorFn: (r) => r.version ?? 0, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{row.original.version ?? "—"}</span> },
@@ -229,7 +229,7 @@ export default function TraceTab({ target, onOpen }: {
       </Section>
 
       <Section testId="route-fallback-content" title={t("contentTitle")} description={t("contentIntro")}
-        actions={canTenant ? <a href="/admin/tenant-qa/quality" style={{ color: K.accent, fontSize: 12.5 }}>
+        actions={canTenant ? <a href="/admin/tenant-qa/quality" style={{ color: K.accentDeep, fontSize: 12.5 }}>
           {t("openQuality")}</a> : undefined}>
         {(contentQ.isLoading || (canTenant && tenantQ.isLoading)) && <Spinner />}
         {(contentQ.isError || (canTenant && tenantQ.isError)) && (

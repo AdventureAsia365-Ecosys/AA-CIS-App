@@ -25,7 +25,7 @@
       "sha256": "9e42076c70e34f46f8a604375b272b99c23f8996478af5e205eb21426f6da480"
     },
     "Buttons.tsx": {
-      "sha256": "c75447387b3598f64c6c89ee8045fe2b4e410de0d2140f3c74cb052ec3e7f7fc"
+      "sha256": "d41db2a016aa3f72eafaabeb3b0f4b75413f2d7e7dca307c79c3a1f5a8a8d959"
     },
     "DataTable.tsx": {
       "sha256": "73301be1842a65fbb6242a7d3ec79d30a0a6aeca227b21e02320783951186e01"
@@ -67,10 +67,13 @@
       "sha256": "831a7f2266ef50869646043e9aea3b403316c91afd84dd8513ad9d17adeeedb6"
     },
     "NavGroup.tsx": {
-      "sha256": "4b7f9c87143af7839dc44a89f48b9b00975c81a47145a46523d1c63cd3b13d92"
+      "sha256": "bb59faecd77b346b6abdf1fd5501f9e55f5a6ac31702326d637135d407ac2f35"
     },
     "PageFrame.tsx": {
-      "sha256": "77cc2e2a3aff5284b95276216dab409932f96e0b416a8849a7b4deda3c8f0411"
+      "sha256": "2dc2d381449a31865dcd0e4e78533620b30d29a0684ef891de37edde7f8cde21"
+    },
+    "PageHeaderParts.tsx": {
+      "sha256": "a1487c01f57ba92c483ea200a8917dd4daa6775a76fed6736fb64ed66ec3605b"
     },
     "PageHeaderStyles.tsx": {
       "sha256": "12621644a3073b02238ecb02f0b7f507af67e902884d929f035d404279c16a02"
@@ -81,6 +84,9 @@
     "ReadOnly.tsx": {
       "sha256": "01221fcf45b911c857659cbfde661fce6c7517ec936f5485b9e28fedc3f0bb81"
     },
+    "RouteStates.tsx": {
+      "sha256": "cbbbcc60d13876f9a2d5a227ab63cb95301e6b8a2b6ab94cd05517b33d975746"
+    },
     "RowMenu.tsx": {
       "sha256": "eaf5d23f270158a75b7c73d8c0330680dd1fa32dce0a01e7835cf72454846f63"
     },
@@ -88,10 +94,10 @@
       "sha256": "cd5866f1f9879af76870d189042219eef6a3f9b0a2c67cad0a1247ddfe155388"
     },
     "ShellFrame.tsx": {
-      "sha256": "9edf1b16987d5f77020b383861c256adb1d56ed2284332c3b7f47308d0a2af49"
+      "sha256": "c5ee0c5e4e530d68933952360b2714aa7d0f21baa2e68300868b5a59a1fc2823"
     },
     "Toast.tsx": {
-      "sha256": "0a8813902842ac63feba66873ad7d47e3a9162f27f5a43da33ba2b149eaaf4c5"
+      "sha256": "1d200326671b8ae8a9f32969e35cc1a455f5b14a8c8065c9c9a9426859d1b9df"
     },
     "TraceTimeline.tsx": {
       "sha256": "260c5bf648b13241961d085880d2e8f63aff9da041a8ee5f2044c0da387ede12"
@@ -100,7 +106,7 @@
       "sha256": "4e14c790280b0d8a99b09db5dd7a90fd12721ff70c324bc24da277b8c6ede525"
     },
     "brand.ts": {
-      "sha256": "bc6773a9a5a69ae55496752779c9c2fc8ac49eb07ed832cc91edff70c21dda00"
+      "sha256": "eb5e34d1fffdf3402cc3ca837c93ee49db38b1974adeefc0cbabe77267672744"
     },
     "brandTheme.ts": {
       "sha256": "998300c4c672d896fdddc006cb11c5754fff6de37294e7d5518c2885c033a247"
@@ -118,7 +124,10 @@
       "sha256": "6f78eb3a60a81ac4a6c59e7ed52ce8d4006f0e10eb4dc16bccec92450e050c85"
     },
     "eslint-kit.mjs": {
-      "sha256": "d48d0070d126524dab68dc1dd5478ff985119d7b8ecc04dd95d695d4dfe99934"
+      "sha256": "3c15437e26928f4b3d2741db122a3e9063baaf473cb16a64a09d006be3743bf2"
+    },
+    "fonts.ts": {
+      "sha256": "aefec4aac26531a098b8e3b556f7b6f8d606eaba55aae0a9eb8afd2798face61"
     },
     "format.ts": {
       "sha256": "8e6b8c5655c6f32f619b6ad7521edf167276201320015673877e4badb734873d"
@@ -130,13 +139,13 @@
       "sha256": "44abb6d5201474cbbd8a7eb449d535829bc3c77af044362385156ea88310d583"
     },
     "kit.messages.ts": {
-      "sha256": "b38f091d1e5fbda7cedcfeb5e9d9c5d97761ba38445a808ef68a05b5787e6ce6"
+      "sha256": "3a005d0327037b4c90e005381cd04c92e90734e99610125053c8065be164999e"
     },
     "kitGallery.messages.ts": {
       "sha256": "7cde99066423d69077b4f2460fd6f09292ee123967518929adb2af79f61b47ee"
     },
     "primitives.tsx": {
-      "sha256": "3e6ee3ee5ce249f8d4751af92357a22d06ee2a6cbc5ab8ab9e9136d1ba03010e"
+      "sha256": "11c20eb026a32e5b3291ed134f535cff9c0549e9704dd2e89f266806f0fc4700"
     },
     "savedViews.ts": {
       "sha256": "902e4502baa8e95134d6ef20773bf624fbc07ac044063824e3a424de33c5eb24"
@@ -148,7 +157,7 @@
       "sha256": "23d70cb0649f15fbe55e7ef91a7cfa2780128f93a371c286e27db4dcbcddeb00"
     },
     "tokens.css": {
-      "sha256": "17f8bc6cf10dd0e6586510fc5b4c75476d76e047c9b0d1fc7bc08dc9bcf52899"
+      "sha256": "bd70300f9ba4b7aaccb860eb54ff2aa093e8847cb45cddb414969fcd23d9cefe"
     },
     "tokens.ts": {
       "sha256": "c794544ed97ce9562c526e79d0020891879bbe1efae496c691be496b9d3e01d3"

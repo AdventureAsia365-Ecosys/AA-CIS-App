@@ -295,7 +295,7 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
       meta: { align: "right" },
       cell: ({ row }) => <span style={{ color: K.muted }}>{compDisplay(row.original)}</span> },
     { id: "cpc", header: t("colCpc"), accessorFn: (k) => k.cpc ?? -1, sortDescFirst: true, meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono, color: K.accent }}>{fmtCpc(row.original.cpc)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{fmtCpc(row.original.cpc)}</span> },
   ], [t]);
 
   if (loading) {
@@ -503,7 +503,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
     { id: "version", header: t("hVersion"), accessorFn: (h) => h.version_num, cell: ({ row: { original: h } }) => {
       const isActive = selectedVersion?.version_num === h.version_num;
       return (
-        <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 10, background: isActive ? K.accent : K.accentTint, color: isActive ? KX.onAccent : K.accent, fontWeight: 600 }}>
+        <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 10, background: isActive ? K.accent : K.accentTint, color: isActive ? KX.onAccent : K.accentDeep, fontWeight: 600 }}>
           v{h.version_num}
         </span>
       );
@@ -520,7 +520,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
     ) },
     { id: "brandV", header: t("hBrandV"), enableSorting: false, cell: ({ row: { original: h } }) => (
       h.brand_rules_version != null
-        ? <span style={{ padding: "1px 6px", borderRadius: 8, background: K.accentTint, color: K.accent, fontWeight: 600, fontSize: 10 }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
+        ? <span style={{ padding: "1px 6px", borderRadius: 8, background: K.accentTint, color: K.accentDeep, fontWeight: 600, fontSize: 10 }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
         : <span style={{ fontSize: 11, color: K.muted2 }}>—</span>
     ) },
     { id: "overall", header: t("hOverall"), accessorFn: (h) => h.score_overall ?? undefined, sortUndefined: "last", cell: ({ row: { original: h } }) => (
@@ -533,7 +533,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
       <span style={{ color: scoreColor(h.score_seo, bands) }}>{h.score_seo != null ? h.score_seo.toFixed(1) : "—"}</span>
     ) },
     { id: "cost", header: t("hCost"), accessorFn: (h) => h.cost_usd ?? undefined, sortUndefined: "last", cell: ({ row: { original: h } }) => (
-      <span style={{ color: K.accent }}>{h.cost_usd != null ? `$${h.cost_usd.toFixed(4)}` : "—"}</span>
+      <span style={{ color: K.accentDeep }}>{h.cost_usd != null ? `$${h.cost_usd.toFixed(4)}` : "—"}</span>
     ) },
     { id: "date", header: t("hDate"), accessorFn: (h) => h.created_at ?? "", cell: ({ row: { original: h } }) => (
       <span style={{ color: K.muted2, fontSize: 12 }}>{rel(h.created_at)}</span>
@@ -603,7 +603,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 {/* AA-804 UI part 3: every paid call of the tour (AI providers is admin only, so is the link). */}
                 {isAdmin && (
                   <a href={tourTraceHref(tourId)} data-testid="tour-open-trace" title={t("openTraceTitle")}
-                    style={{ color: K.accent, textDecoration: "none" }}>{t("openTrace")}</a>
+                    style={{ color: K.accentDeep, textDecoration: "none" }}>{t("openTrace")}</a>
                 )}
                 {rewriteCount > 0 && <span>{t("rewritten", rewriteCount)}</span>}
                 {pub?.published_at && <span>{t("publishedWhen", rel(pub.published_at))}</span>}

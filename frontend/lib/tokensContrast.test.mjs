@@ -44,6 +44,9 @@ const PAIRS = [
   ["green-darkest", "green-bg"],
   // Dark panels (toast, the sidebar that is dark in both themes).
   ["on-dark", "toast-bg"], ["side-text", "side-bg"], ["side-title", "side-bg"], ["side-text2", "side-bg"],
+  // AA-1199 (S300 audit Q4): the sidebar group titles use side-text2 (side-text3 was 3.21:1 at 9.5 px); the folded
+  // group that holds the current page shows its title in the accent.
+  ["accent", "side-bg"],
 ];
 
 // Non-text pairs (WCAG 1.4.11 / 2.4.13, 3:1): the kit focus ring (Buttons.tsx FOCUS, accent-deep) on every surface a
@@ -51,6 +54,10 @@ const PAIRS = [
 // (card colour). AA-994 review: the ring was --aa-accent (2.5:1 on light card) and the off track --aa-line (1.25:1).
 // [foreground token, background token].
 const NON_TEXT_PAIRS = [
+  // AA-1199 (S300 audit Q5): the two-tone focus ring. The ink outline shows on every light surface, the gold halo on the
+  // dark sidebar (where the outline does not).
+  ["focus-ring", "card"], ["focus-ring", "bg"], ["focus-ring", "accent-tint"], ["focus-ring", "line2"],
+  ["focus-ring", "red-soft"], ["focus-ring", "neutral-bg"], ["focus-halo", "side-bg"], ["focus-halo", "side-panel"],
   ["accent-deep", "card"], ["accent-deep", "bg"], ["accent-deep", "accent-tint"], ["accent-deep", "line2"],
   ["accent-deep", "red-soft"],
   ["green", "card"], ["green", "bg"], ["muted2", "card"], ["muted2", "bg"],

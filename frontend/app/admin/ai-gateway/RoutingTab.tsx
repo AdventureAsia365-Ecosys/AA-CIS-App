@@ -316,7 +316,7 @@ function JevStagesCard() {
   return (
     <Section title={t("jevTitle")}
       description={<>{t("jevIntroA")} <b>{t("jevIntroB")}</b> {t("jevIntroC")}{" "}
-        <a href="/admin/decisions" style={{ color: K.accent }}>{t("jevDecisions")}</a>.</>}
+        <a href="/admin/decisions" style={{ color: K.accentDeep }}>{t("jevDecisions")}</a>.</>}
       padded={false}>
       <DataTable<JevQuestionRow>
         tableId="ai-gateway-jev-stages" data={rows} columns={columns} getRowId={(r) => r.question_key}

@@ -209,7 +209,7 @@ test("a folded active header is marked and accented; data-* hooks pass through",
   assert.match(html, /data-testid="g-toggle"/);
   assert.match(html, /class="my-title"/);
   assert.match(render(h(N.NavGroupHeader, { label: "Assets", open: true, active: true, onToggle: () => {} })),
-    /color:var\(--aa-side-text3\)/, "an open active group keeps the normal colour (its item shows the page)");
+    /color:var\(--aa-side-text2\)/, "an open active group keeps the normal colour (its item shows the page)");
 });
 
 // ── 4. NavGroup ──
