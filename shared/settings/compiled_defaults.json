@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 512_aa1169_blog_trip_fact_checks.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -16612,6 +16612,82 @@
    }
   },
   {
+   "key": "cis.t9.background_descriptor_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Blog check: words that identify a background place",
+   "description": "Read only while cis.t9.background_visit_mode is not off. A sentence that does not name a background-only place is read as that place when it carries at least this many of the words that describe it in its 'Place background' bullet and that no trip line or other bullet uses (right after the place was named, any word of its bullet counts). Lower finds more such sentences and flags more correct ones; higher flags fewer. 1-5, default 2. Evidence required: a $0 replay of the check on stored blogs (services/writer_proof first-pass gate replay) showing the change.",
+   "value_type": "int",
+   "unit": "words",
+   "min_value": 1,
+   "max_value": 5,
+   "allowed_values": null,
+   "default_value": 2,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many describing words a sentence needs before the check reads it as being about a background place it does not name ('a monastic site' for a named monastery).",
+     "raise": "Higher: the check flags fewer sentences; some background places written as part of the trip are missed.",
+     "lower": "Lower: the check finds more of them, but may flag sentences about the trip's own stops that share a word.",
+     "when": "Change it only with a replay on stored blogs that shows fewer wrong flags or fewer misses.",
+     "example": "With 2, after 'The park contains the ancient Buddhist monastic site of X' and a sentence that counts it into the day ('The day is a look at two kinds of heritage.'), the sentence 'The other is a monastic site from the ancient past' is read as X: it carries two words of that bullet, 'monastic' and 'ancient'."
+    },
+    "vi": {
+     "what": "Một câu cần bao nhiêu từ mô tả thì bước kiểm hiểu nó đang nói về một địa điểm nền mà câu không gọi tên ('một khu tu viện' cho một tu viện đã nêu tên).",
+     "raise": "Cao hơn: bước kiểm đánh dấu ít câu hơn; có thể bỏ sót vài địa điểm nền bị viết thành một phần chuyến đi.",
+     "lower": "Thấp hơn: bước kiểm tìm được nhiều câu như vậy hơn, nhưng có thể đánh dấu nhầm câu về điểm dừng thật của chuyến đi có chung một từ.",
+     "when": "Chỉ đổi khi có lần chạy lại trên các blog đã lưu cho thấy ít đánh dấu sai hơn hoặc ít bỏ sót hơn.",
+     "example": "Với giá trị 2, sau câu 'Vườn có khu tu viện Phật giáo cổ X' và một câu tính nó vào ngày đi ('Ngày hôm đó là dịp ngắm hai loại di sản.'), câu 'Loại còn lại là một khu tu viện từ thời cổ' được hiểu là X: nó có hai từ của câu nền đó, 'tu viện' và 'cổ'."
+    }
+   }
+  },
+  {
+   "key": "cis.t9.background_visit_mode",
+   "app": "cis",
+   "area": "content",
+   "label": "Blog check: a background place written as part of the trip",
+   "description": "The blog trip-fact check (F17) can flag a sentence that makes a place the content seed names only in a 'Place background' bullet part of the trip: the trip, the day, the group or the reader visits, sees, explores or looks at it, or a day is said to give it ('the other is a monastic site'), and a title or meta description that names such a place. shadow (default): the findings are recorded with the check and logged, never blocking and never repaired, until a measurement shows their precision. enforce: they are F17 findings (a body finding goes to the cheap sentence repair; title and meta findings are warnings). off: not run. Blogs only. Read by services/acp_content_writing/trip_claim_settings.py on every blog quality check; an unknown or unreadable value counts as shadow. Evidence required: a $0 replay of the check on stored blogs or an eval run that shows the precision.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "enforce",
+    "shadow",
+    "off"
+   ],
+   "default_value": "shadow",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the blog check acts on a place the trip only mentions as background (a temple inside a park, a town's history) when the blog writes it as something the trip visits or a day includes.",
+     "raise": "enforce: such sentences are rewritten before the blog is delivered, so readers are not promised a visit the trip does not make; a wrong flag costs one small rewrite.",
+     "lower": "shadow: they are only recorded for review; off: the check does not run, and only the later AI claim review can still catch them.",
+     "when": "Keep shadow until a measured run shows the flags are right; then switch to enforce with that run as evidence.",
+     "example": "With the default shadow: the trip's day is a jeep safari in a park that contains an old monastery. 'The safari day is also a look at the monastery' is recorded, not rewritten; 'The park also contains an old monastery' is never flagged."
+    },
+    "vi": {
+     "what": "Bước kiểm blog có xử lý một địa điểm mà chuyến đi chỉ nhắc như thông tin nền (ngôi chùa trong vườn quốc gia, lịch sử của thị trấn) khi blog viết nó thành nơi chuyến đi ghé thăm hoặc một ngày có bao gồm hay không.",
+     "raise": "enforce: những câu như vậy được viết lại trước khi giao blog, nên người đọc không bị hứa một chuyến ghé thăm mà chuyến đi không có; một lần đánh dấu sai tốn một lần sửa nhỏ.",
+     "lower": "shadow: chỉ ghi lại để xem xét; off: bước kiểm không chạy, chỉ còn bước AI rà câu khẳng định phía sau có thể bắt được.",
+     "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
+     "example": "Với mặc định shadow: ngày của chuyến đi là safari bằng xe jeep trong một vườn quốc gia có một tu viện cổ. Câu 'Ngày safari cũng là dịp ngắm tu viện' được ghi lại, không bị viết lại; câu 'Trong vườn còn có một tu viện cổ' không bao giờ bị đánh dấu."
+    }
+   }
+  },
+  {
    "key": "cis.t9.blog_chars_max",
    "app": "cis",
    "area": "content",
@@ -16902,6 +16978,46 @@
      "lower": "Cả những câu chỉ na ná nhau cũng bị xoá; ít bài bị giữ hơn, nhưng có thể mất một câu người đọc cần.",
      "when": "Đổi khi bước kiểm tra lặp vẫn giữ lại nhiều bài vì một câu nói hai lần (hạ xuống một chút), hoặc khi người duyệt thấy bài bị mất câu (nâng lên). Mỗi lần đổi phải kèm lần replay làm bằng chứng.",
      "example": "Với mặc định 0,9: câu sau bị xoá khi 90 % số từ khớp với câu trước theo đúng thứ tự."
+    }
+   }
+  },
+  {
+   "key": "cis.t9.trip_framing_mode",
+   "app": "cis",
+   "area": "content",
+   "label": "Blog check: brand framing written as a property of the trip",
+   "description": "The blog trip-fact check (F17) can flag a sentence, title or meta description that calls this trip private, small-group, exclusive, a family trip, family-friendly or suited to children when no trip line of the content seed and no Facts line states it ('Lake X Family Trip', '... and this stretch suits that approach'). A sentence that names the brand or speaks as the brand ('We design ...') and does not tie the label to this trip is the brand's own line; the brand name itself never counts, nor does wording the seed carries word for word. shadow (default): recorded with the check and logged, never blocking and never repaired, until a measurement shows the precision. enforce: F17 findings (body: the cheap sentence repair; title and meta: warnings). off: not run. Blogs only. Read by services/acp_content_writing/trip_claim_settings.py; an unknown or unreadable value counts as shadow. Evidence required: a $0 replay of the check on stored blogs or an eval run that shows the precision.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "enforce",
+    "shadow",
+    "off"
+   ],
+   "default_value": "shadow",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the blog check acts on the brand's own style (private journeys, a family brand) written as if this particular trip were private, a family trip or suited to children, when the trip itself does not say so.",
+     "raise": "enforce: such labels are removed from the blog body, and flagged in the title and meta description, so the blog only promises what the trip offers.",
+     "lower": "shadow: the labels are only recorded for review; off: the check does not run.",
+     "when": "Keep shadow until a measured run shows the flags are right; then switch to enforce with that run as evidence.",
+     "example": "With the default shadow, a family brand's blog titled 'Lake Khövsgöl Family Trip' for a trip that never says it is for families is recorded, not changed; 'You and the children ride to the lake' is never flagged when the trip includes the ride."
+    },
+    "vi": {
+     "what": "Bước kiểm blog có xử lý phong cách riêng của thương hiệu (hành trình riêng tư, thương hiệu gia đình) bị viết như thể chính chuyến đi này là riêng tư, là chuyến đi gia đình hay hợp với trẻ em, khi chuyến đi không nói vậy hay không.",
+     "raise": "enforce: những nhãn như vậy được bỏ khỏi thân blog, và được đánh dấu ở tiêu đề và mô tả meta, để blog chỉ hứa điều chuyến đi có.",
+     "lower": "shadow: các nhãn chỉ được ghi lại để xem xét; off: bước kiểm không chạy.",
+     "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
+     "example": "Với mặc định shadow, blog của một thương hiệu gia đình đặt tiêu đề 'Lake Khövsgöl Family Trip' cho chuyến đi không hề nói dành cho gia đình sẽ được ghi lại, không bị sửa; câu 'Bạn và các con đi ngựa ra hồ' không bao giờ bị đánh dấu khi chuyến đi có chặng đi ngựa đó."
     }
    }
   },
