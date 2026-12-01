@@ -67,9 +67,10 @@ def _framing(text: str, title=None, meta=None, seed: str = SEED, **kw) -> list[s
 
 # ---------------------------------------------------------------- 1. background made part of the day
 
-PANEL_CASE = ("The park was made a national park long ago. The park contains the ancient Buddhist monastic site of "
-              "Sithulpawwa.\n\nThat makes the day a look at two kinds of heritage at once. One is protected wild "
-              "land, and the other is a monastic site from the ancient past.")
+# The panel case's shape in invented words (the real blog text stays out of this public repo, AA-919 guard).
+PANEL_CASE = ("Rangers have guarded these plains for many decades. The park contains the ancient Buddhist monastic "
+              "site of Sithulpawwa.\n\nSo the morning covers two kinds of heritage together. One is open scrub full "
+              "of wildlife, and the other is a monastic site of ancient monks.")
 
 
 def test_the_panel_case_is_found_on_the_sentence_that_counts_the_site_into_the_day():
