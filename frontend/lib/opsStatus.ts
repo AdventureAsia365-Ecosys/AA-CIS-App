@@ -122,7 +122,9 @@ export interface ForecastRow { id: string; label: string; status: string; reason
   unit?: string; latest?: number | null; per_day?: number | null; days_left?: number | null; cap_usd?: number;
   forecast_usd?: number; month_days_left?: number; days_to_warn?: number | null; days_to_ceiling?: number | null;
   warn_gib?: number | null; allocated_gib?: number | null; max_allocated_gib?: number | null; basis?: string;
-  connection_key?: string }
+  connection_key?: string;
+  // AA-1198: a repo's GitHub Actions cache row (id "actions_cache:<repo>"): its limit, sample time and staleness
+  repo?: string; limit_gb?: number; used_pct?: number | null; count?: number | null; as_of?: string; stale?: boolean }
 export interface Forecast { rows: ForecastRow[]; window_days: number; warn: number; crit: number; warn_key: string;
   crit_key: string; window_key: string }
 export interface AnomalyRow { app: string; provider: string; route: string; hour: string; partial: boolean;

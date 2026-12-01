@@ -93,7 +93,7 @@ PROBE_SQL = """
 EVENTS_SQL = f"""
     SELECT event_id, occurred_at, ended_at, kind, severity, app, subject
       FROM acp_shared.ops_event
-     WHERE occurred_at >= $1 OR (ended_at IS NULL AND kind <> 'deploy')
+     WHERE (occurred_at >= $1 OR (ended_at IS NULL AND kind <> 'deploy')) AND kind <> 'status_push'   -- AA-1198
      ORDER BY occurred_at DESC
      LIMIT {EVENT_ROWS}
 """

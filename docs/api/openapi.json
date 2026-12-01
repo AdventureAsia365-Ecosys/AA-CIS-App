@@ -26617,7 +26617,7 @@
     },
     "/admin/content-workspace/photos": {
       "get": {
-        "description": "Served library photos (one per file) of the ``country`` (none: every country) matching ``q``, the photos of the\nday card's ``place`` names first. At most the photo search limit setting (a smaller ``limit`` is honoured).\n``available`` False when the library cannot be read.",
+        "description": "Served library photos (one per file) of the ``country`` (none: every country) matching ``q``, the photos of the\nday card's ``place`` names first, then the nearest to those places (``distance_km``; the places are looked up in\n``near_country``, the tour's country, which the editor sends even when \"only this country\" is off). At most the\nphoto search limit setting (a smaller ``limit`` is honoured). ``available`` False when the library cannot be\nread.",
         "operationId": "search_photos_admin_content_workspace_photos_get",
         "parameters": [
           {
@@ -26678,6 +26678,23 @@
                 }
               ],
               "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near_country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Near Country"
             }
           },
           {

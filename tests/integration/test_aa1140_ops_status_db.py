@@ -84,12 +84,36 @@ def no_peers(monkeypatch):
     monkeypatch.setattr(platform_apps, "http_health_card", card)
 
 
+class _Resp:
+    def __init__(self, status: int, body: dict):
+        self.status_code, self._body, self.headers = status, body, {"x-ratelimit-remaining": "59"}
+
+    def json(self) -> dict:
+        return self._body
+
+
+class _GitHub:
+    """AA-1198: the GitHub cache usage reads of the tick (one repo rate limited, the others 4 GB)."""
+
+    def __init__(self) -> None:
+        self.urls: list[str] = []
+
+    async def get(self, url: str, headers: dict | None = None) -> _Resp:
+        self.urls.append(url)
+        if "/AA-Website/" in url:
+            return _Resp(403, {"message": "API rate limit exceeded"})
+        return _Resp(200, {"active_caches_size_in_bytes": 4_000_000_000, "active_caches_count": 12})
+
+
 @pytest.mark.asyncio
 async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     at = _now()
     job_id = "00000000-0000-0000-0000-000000001140"
+    sampler._actions_cache_tried.clear()   # AA-1198: this tick must read the cache usage (deterministic)
+    await pool.execute("DELETE FROM acp_shared.ops_sample WHERE kind = 'actions_cache'")
     out = await sampler.tick(pool, at, job_id, env=ENV, ecs_client=_ecs("IN_PROGRESS", at), cw_client=_cw(True, at),
-                             external_loader=lambda: None)   # AA-1142: no external run published yet
+                             external_loader=lambda: None,   # AA-1142: no external run published yet
+                             github_client=_GitHub())   # AA-1198: no call to GitHub from a test
     assert not [k for k in out if k.endswith("_error")], out
     rows = await pool.fetch("SELECT kind, subject, state FROM acp_shared.ops_sample WHERE job_id = $1::uuid "
                             "ORDER BY kind, subject", job_id)
@@ -99,6 +123,9 @@ async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     assert got[("ecs_service", f"aa-crm-{ENV}-web")] == "unknown"
     assert got[("app_health", "crm")] == "down" and got[("app_health", "cis")] == "ok"
     assert ("queue", "shared.job") in got and ("database", "rds") in got and ("alarms", "all") in got
+    # AA-1198 (CIS 509): one sample per repo, a refused read is unknown
+    assert got[("actions_cache", "AA-CIS-App")] == "ok" and got[("actions_cache", "AA-Website")] == "unknown"
+    assert out["actions_cache_samples"] == len(sampler.GITHUB_REPOS)
     db = await pool.fetchval("SELECT value::text FROM acp_shared.ops_sample WHERE job_id = $1::uuid AND kind = "
                              "'database'", job_id)
     assert json.loads(db)["allocated_gib"] == 20 and json.loads(db)["max_allocated_gib"] == 100
@@ -112,7 +139,7 @@ async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     # a re-run of the same bucket writes nothing twice
     before = await pool.fetchval("SELECT count(*) FROM acp_shared.ops_sample WHERE job_id = $1::uuid", job_id)
     await sampler.tick(pool, at, job_id, env=ENV, ecs_client=_ecs("IN_PROGRESS", at), cw_client=_cw(True, at),
-                       external_loader=lambda: None)
+                       external_loader=lambda: None, github_client=_GitHub())
     assert await pool.fetchval("SELECT count(*) FROM acp_shared.ops_sample WHERE job_id = $1::uuid",
                                job_id) == before
     assert await pool.fetchval("SELECT count(*) FROM acp_shared.ops_event WHERE dedupe_key LIKE '%zz1140%'") == 3
@@ -120,7 +147,7 @@ async def test_tick_writes_samples_and_events_and_closes_them(pool, no_peers):
     # the next tick: rollout completed, alarm OK, the worker still down
     nxt = at + timedelta(minutes=5)
     await sampler.tick(pool, nxt, job_id, env=ENV, ecs_client=_ecs("COMPLETED", nxt), cw_client=_cw(False, nxt),
-                       external_loader=lambda: None)
+                       external_loader=lambda: None, github_client=_GitHub())
     ev = {r["kind"]: r for r in await pool.fetch(
         "SELECT kind, ended_at FROM acp_shared.ops_event WHERE dedupe_key LIKE '%zz1140%'")}
     assert ev["alarm"]["ended_at"] is not None and ev["deploy"]["ended_at"] is not None
@@ -164,7 +191,8 @@ async def test_build_status_reads_the_samples_back(pool, no_peers, monkeypatch):
     at = _now()
     job_id = "00000000-0000-0000-0000-000000001140"
     await sampler.tick(pool, at - timedelta(minutes=5), job_id, env=ENV,
-                       ecs_client=_ecs("COMPLETED", at), cw_client=_cw(True, at), external_loader=lambda: None)
+                       ecs_client=_ecs("COMPLETED", at), cw_client=_cw(True, at), external_loader=lambda: None,
+                       github_client=_GitHub())
     from api.services import delivery_metrics, platform_apps
 
     monkeypatch.setattr(platform_apps, "collect_apps", AsyncMock(return_value={"apps": [
