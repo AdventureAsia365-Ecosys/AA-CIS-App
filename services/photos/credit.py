@@ -20,6 +20,9 @@ in the header segments) and returns one short credit, or None when the file name
   3. no base: the creator alone. A leading label ("Credit:", "Photo by") is dropped.
 
 Values that name nobody are dropped (blank, only punctuation or digits, "Copyright", "unknown", a camera maker...).
+Contact details are removed from every field first: e-mail addresses, URLs and web domains, phone numbers (the
+credit is stored and shown; a photographer's contact is not attribution). The XMP packet is read only when it ends
+within :data:`XMP_MAX` bytes of its start tag.
 The answer is at most :data:`MAX_LEN` characters. Never raises: an unreadable file is "no credit".
 
 Callers: the photo sync, on every file it downloads (``credit`` is written with the renditions), and the one-off
@@ -34,6 +37,19 @@ from typing import Iterable, Optional
 
 MAX_LEN = 120          # the column has no limit; a caption line, not a paragraph
 HEADER_BYTES = 1 << 20  # what the backfill reads of each original: the metadata segments sit before the pixels
+XMP_MAX = 64 * 1024    # the XMP packet read: a credit packet is a few KiB; a larger one is ignored, never decoded
+
+# Contact details are never part of a credit (shown to staff and stored): e-mail addresses, URLs / web domains and
+# phone numbers are removed from every field before it is used (a name next to them is kept).
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|info|biz|io|co|me|photo|"
+                  r"photos|photography|studio|gallery|art|vn|uk|de|fr|jp|kr|cn|tw|au|ca|in|ru|th|ph|lk|bt|mn)"
+                  r"(?:/\S*)?\b")
+_PHONE = re.compile(r"(?<![\w])\+?\(?\d[\d\s().-]{5,}\d(?![\w])")
+_EMPTY_BRACKETS = re.compile(r"[(\[<{]\s*[)\]>}]")
+# The label a removed contact leaves behind ("tel", "e-mail:", "web").
+_CONTACT_LABEL = re.compile(r"(?i)\b(?:tel|phone|mobile|mob|cell|fax|e-?mail|mail|web|website|site|contact)\b\.?\s*:?"
+                            r"(?=\s*(?:[,;/|]|$))")
 
 # Words that name nobody: an author / copyright value equal to one of these (after cleaning) is not a credit.
 _NOBODY = frozenset({
@@ -81,10 +97,19 @@ def _text(value) -> str:
     return _SPACE.sub(" ", _CONTROL.sub(" ", str(value))).strip()
 
 
+def scrub_contacts(value: str) -> str:
+    """``value`` without e-mail addresses, URLs / web domains and phone numbers (7 or more digits)."""
+    v = _URL.sub(" ", _EMAIL.sub(" ", html.unescape(value or "")))
+    v = _PHONE.sub(lambda m: " " if sum(ch.isdigit() for ch in m.group(0)) >= 7 else m.group(0), v)
+    v = _EMPTY_BRACKETS.sub(" ", v)
+    v = _CONTACT_LABEL.sub(" ", _SPACE.sub(" ", v).strip())
+    return re.sub(r"\s+([,;/|])", r"\1", re.sub(r"([,;/|])(?:\s*[,;/|])+", r"\1", _SPACE.sub(" ", v))).strip()
+
+
 def _clean(value: str) -> str:
-    """A name as a credit: whitespace folded, a leading "Credit:" / "Photo by" label and edge punctuation trimmed,
-    nobody-values dropped ("")."""
-    v = _SPACE.sub(" ", html.unescape(value or "")).strip(_EDGE)
+    """A name as a credit: contacts removed (:func:`scrub_contacts`), whitespace folded, a leading "Credit:" /
+    "Photo by" label and edge punctuation trimmed, nobody-values dropped ("")."""
+    v = _SPACE.sub(" ", scrub_contacts(value)).strip(_EDGE)
     v = _LABEL.sub("", v).strip(_EDGE)
     if not v or not re.search(r"[^\W\d_]", v) or v.lower() in _NOBODY:
         return ""
@@ -94,7 +119,7 @@ def _clean(value: str) -> str:
 def clean_rights(value: str) -> str:
     """A rights notice without its boilerplate: the usage sentence, "Copyright", "(c)", "©", years and "all rights
     reserved" removed. "" when nothing that names someone is left."""
-    v = _RIGHTS_TAIL.sub("", _SPACE.sub(" ", html.unescape(value or "")).strip())
+    v = _RIGHTS_TAIL.sub("", _SPACE.sub(" ", scrub_contacts(value)).strip())
     v = _RIGHTS_NOISE.sub(" ", v)
     v = re.sub(r"\s*/\s*", "/", _SPACE.sub(" ", v)).strip(_EDGE)
     v = re.sub(r"^(?:by)\s+", "", v, flags=re.I)
@@ -116,8 +141,11 @@ def compose(credit_line: str = "", creator: str = "", rights: str = "") -> Optio
     return out
 
 
-def _first(values: Iterable[str]) -> str:
-    return next((v for v in values if _clean(v)), "")
+def _first(values: Iterable[str], keeps=None) -> str:
+    """The first value that still names someone once cleaned by ``keeps`` (default :func:`_clean`; a rights notice
+    is judged by :func:`clean_rights`, so a boilerplate-only notice never hides a later one)."""
+    keeps = keeps or _clean
+    return next((v for v in values if keeps(v)), "")
 
 
 def _xmp(data: bytes) -> dict[str, str]:
@@ -127,8 +155,11 @@ def _xmp(data: bytes) -> dict[str, str]:
         start = data.find(b"<rdf:RDF")
     if start < 0:
         return {}
-    end = data.find(b"</x:xmpmeta>", start)
-    packet = data[start:end if end > 0 else start + 65536].decode("utf-8", "replace")
+    end = data.find(b"</x:xmpmeta>", start, start + XMP_MAX)
+    if end < 0:
+        # no end within XMP_MAX: a packet larger than any credit packet (or cut): ignored, never decoded whole
+        return {}
+    packet = data[start:end].decode("utf-8", "replace")
 
     def find(tag: str, li: bool) -> str:
         for pattern in ((_XMP_LI,) if li else ()) + (_XMP_TEXT, _XMP_ATTR):
@@ -174,10 +205,10 @@ def extract_credit(data: bytes) -> Optional[str]:
         return compose(
             credit_line=_first([img.get("iptc_credit", ""), xmp.get("credit", "")]),
             creator=_first([img["creator"], xmp.get("creator", ""), img.get("iptc_byline", ""), img["xp_author"]]),
-            rights=_first([img["rights"], xmp.get("rights", ""), img.get("iptc_rights", "")]),
+            rights=_first([img["rights"], xmp.get("rights", ""), img.get("iptc_rights", "")], keeps=clean_rights),
         )
     except Exception:  # noqa: BLE001 — a credit is never worth failing a sync for
         return None
 
 
-__all__ = ["HEADER_BYTES", "MAX_LEN", "clean_rights", "compose", "extract_credit"]
+__all__ = ["HEADER_BYTES", "MAX_LEN", "XMP_MAX", "clean_rights", "compose", "extract_credit", "scrub_contacts"]

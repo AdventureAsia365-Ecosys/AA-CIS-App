@@ -86,7 +86,8 @@ function useLibrary(ctx: PhotoCtx, places: readonly string[]) {
   const dq = useDebounced(q.trim(), SEARCH_PAUSE_MS);
   const country = onlyCountry ? ctx.country : "";
   const lib = useQuery({
-    queryKey: ["content-workspace-photos", dq, country, places.join("|")], retry: false, staleTime: 60_000,
+    queryKey: ["content-workspace-photos", dq, country, places.join("|"), ctx.country], retry: false,
+    staleTime: 60_000,
     queryFn: () => apiGet<LibraryResult>(photosUrl(dq, country, places, ctx.country)),
   });
   const { remember } = ctx;

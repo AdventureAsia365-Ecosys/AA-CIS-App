@@ -113,6 +113,38 @@ def test_a_png_xmp_packet_is_read():
     assert C.extract_credit(buf.getvalue()) == "Zz Png"
 
 
+def test_an_xmp_packet_larger_than_the_cap_is_ignored_and_a_small_one_read():
+    """A closing tag far into a big file never makes the whole span a packet (review S300: up to 40 MiB decoded)."""
+    big = _xmp(creator="Zz Far").replace(b"<rdf:RDF", b"<rdf:RDF" + b" " * (5 << 20), 1)
+    assert C.extract_credit(_jpeg(xmp=big[:60000]) + big) is None              # start tag, end 5 MiB later
+    padded = _xmp(creator="Zz Near").replace(b"<rdf:RDF", b"<rdf:RDF" + b" " * (C.XMP_MAX - 2048), 1)
+    assert len(padded) < C.XMP_MAX and C.extract_credit(_jpeg(xmp=padded)) == "Zz Near"
+    huge = b"<x:xmpmeta>" + b"z" * (C.XMP_MAX + 10) + b"<dc:creator>Zz</dc:creator></x:xmpmeta>"
+    assert C._xmp(huge) == {}
+
+
+@pytest.mark.parametrize("raw, credit", [
+    ("John Zz <john@zz.example.com>", "John Zz"),
+    ("Jane Zz (+84 912 345 678)", "Jane Zz"),
+    ("Studio Zz, www.zz-photo.com", "Studio Zz"),
+    ("https://zz.example.org/p/1 Ann Zz", "Ann Zz"),
+    ("Zz Ann, tel 0912345678, ann@zz.vn", "Zz Ann"),
+    ("Zz / zzphoto.com / +1 (415) 555-0199", "Zz"),
+    ("zz@zz.example.com", None),
+])
+def test_contacts_never_reach_the_credit(raw, credit):
+    assert C.compose(creator=raw) == credit
+    assert C.compose(rights=f"Copyright 2020 {raw}. All rights reserved.") == credit
+    out = C.extract_credit(_jpeg({0x013B: raw}))
+    assert out == credit and (out is None or ("@" not in out and "www" not in out))
+
+
+def test_a_boilerplate_only_notice_does_not_hide_the_next_one():
+    # EXIF Copyright says only "Copyright 2019"; the XMP rights name the agency: the agency is the credit
+    data = _jpeg({0x8298: "Copyright 2019"}, xmp=_xmp(rights="(c) Stockzz"))
+    assert C.extract_credit(data) == "Stockzz"
+
+
 def test_compose_rules_and_length_cap():
     assert C.compose(creator="Zz Ann", rights="(c) Zz Ann") == "Zz Ann"
     assert C.compose(creator="Zz Ann", rights="Stockzz") == "Zz Ann / Stockzz"
