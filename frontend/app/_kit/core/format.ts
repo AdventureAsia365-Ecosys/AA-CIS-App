@@ -147,3 +147,25 @@ export function relativeParts(value: string | number | Date, now: number = Date.
   if (diff < 7 * DAY) return { unit: "d", n: Math.floor(diff / DAY) };
   return null;
 }
+
+// ── Enum labels (AA-1199) ─────────────────────────────────────────────────────────────────────────────────────────
+// A raw machine value shown as a label ("held_volume" -> "Held volume", "llm" -> "LLM"). The kit Badge applies it to a
+// plain lower-case token child, so a status written straight from the API reads in sentence case without upper case.
+const ENUM_ACRONYMS: Readonly<Record<string, string>> = {
+  ai: "AI", api: "API", aws: "AWS", dfs: "DFS", id: "ID", llm: "LLM", pii: "PII", seo: "SEO", sla: "SLA", url: "URL",
+  csv: "CSV", pdf: "PDF", gpt: "GPT", rds: "RDS", ecs: "ECS", s3: "S3", cpu: "CPU", ok: "OK", vat: "VAT", sms: "SMS",
+};
+
+/** True for a raw lower-case machine token: "held_volume", "ingested", "s1_generate" (no space, no capital). */
+export function isEnumToken(value: string): boolean {
+  return /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(value);
+}
+
+/** "held_volume" -> "Held volume"; known acronyms in capitals ("llm_error" -> "LLM error"); other text unchanged. */
+export function enumLabel(value: string): string {
+  if (!isEnumToken(value)) return value;
+  const words = value.split("_").map((w) => ENUM_ACRONYMS[w] ?? w);
+  const first = words[0];
+  words[0] = first === first.toLowerCase() ? first.charAt(0).toUpperCase() + first.slice(1) : first;
+  return words.join(" ");
+}

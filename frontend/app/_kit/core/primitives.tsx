@@ -21,6 +21,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { K, RADIUS, sans, serif } from "./tokens";
 import { ButtonSizeScope, ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
+import { enumLabel } from "./format";
 import { PageHeaderStyles } from "./PageHeaderStyles";
 import { HeaderCrumbs, titleHooks, type Crumb } from "./PageHeaderParts";
 import { useT } from "./useI18n";
@@ -102,7 +103,8 @@ export const TONE: Record<Tone, { bg: string; fg: string }> = {
 
 // ── Badge ───────────────────────────────────────────────────────────────────
 // AA-1199 (S300 audit Q11): sentence case by default ("Ready", "Needs review"), as the text is written; `caps` turns on
-// the brand upper case with tracking, for public pages only.
+// the brand upper case with tracking, for public pages only. A plain lower-case machine token as the child
+// ("held_volume", "ingested") is shown through enumLabel ("Held volume", "Ingested"), as the upper case used to hide it.
 export function Badge({
   children,
   tone = "neutral",
@@ -147,7 +149,7 @@ export function Badge({
           }}
         />
       )}
-      {children}
+      {typeof children === "string" ? enumLabel(children) : children}
     </span>
   );
 }

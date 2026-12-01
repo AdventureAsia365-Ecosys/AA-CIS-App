@@ -363,7 +363,8 @@ test("focus styles: the two-tone kit ring (ink outline + gold halo, AA-1199), in
   assert.doesNotMatch(css, /outline:2px solid var\(--aa-accent\)/, "light --aa-accent is 2.5:1 on card");
   assert.match(css, /\.aa-kit-listbtn:focus-visible\{outline:2px solid var\(--aa-focus-ring\);outline-offset:-2px;box-shadow:inset 0 0 0 4px var\(--aa-focus-halo\)\}/);
   assert.doesNotMatch(css, /aa-kit-listbtn[^{]*\{[^}]*outline:none/, "list rows keep a visible focus ring");
-  assert.match(css, /\.aa-kit-tab:focus-visible\{outline:none\}/);
+  // AA-1199 review: the tab clears the halo too (a ring round the tab would be clipped by the scrolling tablist).
+  assert.match(css, /\.aa-kit-tab:focus-visible\{outline:none;box-shadow:none\}/);
   assert.match(css, /\.aa-kit-tab:focus-visible>\.aa-kit-tab__label\{outline:2px solid var\(--aa-focus-ring\);outline-offset:2px;/);
   // The later rule wins at equal specificity: the list row and tab rules must come after the generic ring.
   const generic = css.indexOf(".aa-kit-btn:focus-visible{");

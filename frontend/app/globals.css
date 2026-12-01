@@ -4,6 +4,8 @@
    AA-TripPlanner-Web. Edit values there, never here: `check-kit-copy.mjs --css .` (Frontend Build) fails on an
    `--aa-*` definition in any other CSS file. This file keeps only CIS-local rules. */
 @import "./_kit/core/tokens.css";
+/* AA-1199 (S300 audit Q5): the kit's two-tone keyboard focus, in Tailwind's base layer so any focus utility wins. */
+@import "./_kit/core/focus.css" layer(base);
 
 /* ──────────────────────────────────────────────────────────────────────────
    AA-601 part B — admin dark theme (CIS-local part).

@@ -130,3 +130,13 @@ test("the font tokens use the next/font variable with the brand family as fallba
     assert.match(css, new RegExp(`--aa-font-${name}:\\s*var\\(--font-[\\w-]+, "${family}"\\)`), name);
   }
 });
+
+test("the kit focus rule (core/focus.css): zero specificity, the two-tone ring on controls, outline only on fields", () => {
+  const focus = readFileSync(new URL("../app/_kit/core/focus.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(focus, /:where\(a\[href\], button, summary, \[tabindex\]:not\(\[tabindex="-1"\]\)\):focus-visible \{[^}]*outline: 2px solid var\(--aa-focus-ring\);[^}]*box-shadow: 0 0 0 2px var\(--aa-focus-halo\);/);
+  assert.match(focus, /:where\(input, select, textarea, \[contenteditable="true"\]\):not\(\.aa-kit-control, \.aa-kit-filter-control\):focus-visible \{[^}]*outline: 2px solid var\(--aa-focus-ring\);[^}]*\}/);
+  assert.ok(!/input[^{]*\{[^}]*box-shadow/.test(focus.split(":where(input")[1] ?? ""), "no halo glow on form fields");
+  assert.ok(!css.includes(":focus-visible"), "tokens.css stays tokens only (the rule is focus.css, imported in a low layer)");
+  const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(globals, /@import "\.\/_kit\/core\/focus\.css" layer\(base\);/, "CIS imports it in Tailwind's base layer");
+});

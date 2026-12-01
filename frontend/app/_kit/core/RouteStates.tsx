@@ -4,10 +4,15 @@
 // AA-1199 (S300 audit Q8) — what a route shows while it loads and when it fails, the same in every app. A Next.js
 // route folder re-exports them:
 //
-//   // app/(crm)/loading.tsx
+//   // app/(crm)/loading.tsx (a server file may re-export it)
 //   export { RouteLoading as default } from "@/app/_kit/core/RouteStates";
-//   // app/(crm)/error.tsx ("use client" is this file's, so a re-export is enough)
-//   export { RouteError as default } from "@/app/_kit/core/RouteStates";
+//
+//   // app/(crm)/error.tsx: Next.js requires the error file itself to start with "use client"
+//   "use client";
+//   import { RouteError } from "@/app/_kit/core/RouteStates";
+//   export default function SectionError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+//     return <RouteError error={error} reset={reset} />;
+//   }
 //
 // RouteLoading: a skeleton of the usual page (a title bar, a line of text, a table), announced once as "Loading this
 // page" (role="status", aria-busy). RouteError: the kit ErrorState with a Retry that calls Next's `reset` (render the

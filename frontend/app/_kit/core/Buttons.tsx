@@ -111,7 +111,7 @@ const BUTTONS_CSS =
   `.aa-kit-tab[aria-selected="false"]:not(:disabled):hover{color:${K.ink} !important}` +
   // The ring goes round the label, not the whole tab: the tablist scrolls (overflow clips) and the tab has no top
   // padding, so a ring round the tab would lose its top and bottom. The tablist keeps 4px of room for it.
-  `.aa-kit-tab:focus-visible{outline:none}` +
+  `.aa-kit-tab:focus-visible{outline:none;box-shadow:none}` +
   `.aa-kit-tab:focus-visible>.aa-kit-tab__label{${FOCUS};border-radius:4px}` +
   // ListButton
   // Keyboard focus keeps a visible inset ring; the tint alone is about 1.1:1 on card and would not show.

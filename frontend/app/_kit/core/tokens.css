@@ -142,7 +142,8 @@
   --aa-on-solid:      #FFFFFF;
   /* Focus ring (AA-1199, S300 audit Q5): two tones, so one of them always shows. The ring is an ink outline (3:1 and
      more on card, page and tint surfaces); the halo is the brand gold just inside it (the part that shows on the
-     dark sidebar, where the ink ring does not). lib/tokensContrast.test.mjs checks both. */
+     dark sidebar, where the ink ring does not). lib/tokensContrast.test.mjs checks both. The global rule that uses
+     them is core/focus.css (each app imports it in its lowest layer). */
   --aa-focus-ring:    #1F2933;
   --aa-focus-halo:    #DB9628;
 
@@ -329,12 +330,4 @@ html[data-motion="reduce"] {
   --aa-dur-base:    0.01ms;
   --aa-dur-slow:    0.01ms;
   --aa-dur-reveal:  0.01ms;
-}
-
-/* Focus (AA-1199, S300 audit Q5): one visible keyboard focus in every app, the two-tone ring above. :where() keeps the
-   specificity at zero, so a component that draws its own focus (the kit Buttons, an input's border) still wins. */
-:where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]):focus-visible {
-  outline: 2px solid var(--aa-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--aa-focus-halo);
 }

@@ -236,3 +236,17 @@ test("route states: a busy skeleton, and an error with Retry that never shows th
   assert.match(err, /Retry/);
   assert.ok(!err.includes("secret internals"));
 });
+
+test("Badge shows a raw machine token as a sentence-case label (AA-1199 review)", async () => {
+  const P = await import(pathToFileURL(join(dir, "primitives.mjs")).href);
+  const F = await import(pathToFileURL(join(dir, "format.mjs")).href);
+  assert.equal(F.enumLabel("held_volume"), "Held volume");
+  assert.equal(F.enumLabel("ingested"), "Ingested");
+  assert.equal(F.enumLabel("llm_error"), "LLM error");
+  assert.equal(F.enumLabel("s1_generate"), "S1 generate");
+  assert.equal(F.enumLabel("Needs review"), "Needs review", "written text is unchanged");
+  assert.equal(F.enumLabel("v2.1"), "v2.1");
+  assert.equal(F.enumLabel("sonnet-5-5"), "sonnet-5-5", "ids with dashes stay as they are");
+  assert.match(render(h(P.Badge, { tone: "warning" }, "held_volume")), />Held volume<\/span>$/);
+  assert.match(render(h(P.Badge, null, "Ready")), />Ready<\/span>$/);
+});
