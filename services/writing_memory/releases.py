@@ -1,6 +1,5 @@
 """AA-919 WM-18 — writing-memory releases (app ADR 0010): drafts, evidence, approval, activation, rollback, the memory
-switch, the monthly train close and the reverify scan, over shared.writing_memory_release / writing_memory_writer
-(CIS 287).
+switch, the train close and the reverify scan, over shared.writing_memory_release / writing_memory_writer (CIS 287).
 
 The double check of ADR 0010 decision 1: `evidence_problem()` is the API's half — the same rules as the CHECK
 `writing_memory_release_evidence_check` and the trigger `writing_memory_release_guard` (CIS 287), checked on the
@@ -22,8 +21,8 @@ release); the previous one goes from `retired` back to `active` on its own evide
 current status: a rollback must not be blocked). Release 0 has no previous: 409 `no_previous` (the memory switch is
 the answer there).
 
-Every state change writes one `acp_shared.audit_log` row (ids, statuses, numbers; never text) in the same
-transaction, last (the audit chain trigger holds a transaction lock, QRY-4).
+Every state change writes one `acp_shared.audit_log` row (ids, statuses, numbers; never text) in the same transaction,
+last (the audit chain trigger holds a transaction lock, QRY-4).
 """
 from __future__ import annotations
 
@@ -34,6 +33,8 @@ from typing import Any, Optional
 from uuid import UUID
 
 import structlog
+
+from services.writing_memory import rules as rules_mod
 
 logger = structlog.get_logger()
 
@@ -327,9 +328,8 @@ async def runs_of(conn, release: dict) -> dict[str, Optional[dict]]:
     return out
 
 
-# The run `details` keys the Releases tab may show (AA-919 WM-22): counts, hashes and our own reason strings, never
-# per-input rows or tenant text. `results` (baseline_import) is a {mode:verdict: count} map; `reasons` (r0_replay)
-# are the verdict reasons release0 writes ("3 byte differences").
+# The run `details` keys the Releases tab may show (AA-919 WM-22): counts, hashes, our reason strings; never per-input
+# rows or tenant text (`results`: baseline_import {mode:verdict: count}; `reasons`: r0_replay, "3 byte differences").
 SUMMARY_NUMBERS = ("inputs", "errors", "byte_diffs", "byte_diffs_none_vs_r0", "byte_diffs_vs_pre", "compared_with_pre",
                    "stored_hashes", "stored_hash_match", "distinct_system_prompts", "skipped_post_edit",
                    "source_cost_usd", "cost_usd", "kappa_pairs")
@@ -716,24 +716,25 @@ async def attach_evidence(conn, release_id: str, *, r0_run_id: Optional[str] = N
 
 async def approve(conn, release_id: str, *, approved_by: str, approval_ref: Optional[str] = None,
                   allow_agent: bool = False) -> dict:
-    """evaluated -> approved: one human's click (ADR 0010 decision 1). `allow_agent` (the release-0 CLI only, empty
-    class, with the human decision in approval_ref) is the ADR 0010 note's exception."""
+    """evaluated -> approved: one human's click (ADR 0010 d1; AA-921: approves its rules too); allow_agent: is_human."""
     rel = await get_release(conn, release_id, for_update=True)
     if rel is None:
         raise ReleaseError(404, "not_found", "Unknown release")
-    agent = allow_agent and str(approved_by).startswith("agent:") and rel["content_class"] == "empty" \
-        and bool(approval_ref)
+    agent = allow_agent and str(approved_by).startswith("agent:") and rel["content_class"] == "empty" and approval_ref
     if not (is_human(approved_by) or agent):
         raise ReleaseError(403, "no_actor", "an approval needs a signed-in admin (never a job)")
     if rel["status"] != "evaluated":
         raise ReleaseError(409, "not_evaluated", f"a {rel['status']} release cannot be approved (evaluate it first)")
+    problem, promoted = await rules_mod.approve_for_release(conn, rel, approved_by=str(approved_by))
+    if problem:
+        raise ReleaseError(409, *problem)
     row = await conn.fetchrow(
         f"""UPDATE shared.writing_memory_release SET status = 'approved', approved_by = $2, approved_at = now(),
                    approval_ref = $3 WHERE release_id = $1::uuid RETURNING {_COLUMNS}""",
         str(release_id), str(approved_by)[:128], (approval_ref or None) and approval_ref[:300])
     out = dict(row)
     await _audit(conn, out, f"admin:{approved_by}" if is_human(approved_by) else str(approved_by), "approved",
-                 {"approval_ref": approval_ref})
+                 {"approval_ref": approval_ref, "rules_approved": promoted})
     return out
 
 
@@ -746,9 +747,9 @@ async def reject(conn, release_id: str, *, actor: str, reason: str) -> dict:
     row = await conn.fetchrow(
         f"""UPDATE shared.writing_memory_release SET status = 'rejected', rejected_by = $2, rejected_reason = $3
              WHERE release_id = $1::uuid RETURNING {_COLUMNS}""", str(release_id), actor[:128], reason[:500])
-    out = dict(row)
-    await _audit(conn, out, actor, "rejected")
-    return out
+    moved = await rules_mod.unapprove_for_release(conn, rel)     # AA-921: its rules go back to candidate
+    await _audit(conn, dict(row), actor, "rejected", {"rules_unapproved": moved})
+    return dict(row)
 
 
 async def _active_of(conn, rel: dict, *, for_update: bool = True) -> Optional[dict]:
@@ -825,9 +826,9 @@ async def rollback(conn, release_id: str, *, actor: str, reason: str) -> dict:
         if type(e).__name__ in ("CheckViolationError", "RaiseError", "RestrictViolationError", "UniqueViolationError"):
             raise _db_refused(e)
         raise
-    out = dict(row)
+    out, moved = dict(row), await rules_mod.unapprove_for_release(conn, rel)     # AA-921: back to candidate
     await _audit(conn, rel, actor, "rolled_back", {"to_release_id": out["release_id"],
-                                                     "to_release_no": out["release_no"]})
+                                                     "to_release_no": out["release_no"], "rules_unapproved": moved})
     logger.info("wm_release_rolled_back", writer=rel["writer"], scope=rel["scope"], from_no=rel["release_no"],
                 to_no=out["release_no"])
     await reverify_scan_in_tx(conn, actor=actor)
@@ -905,8 +906,7 @@ async def close_month(conn, writer: str, month: date, *, actor: str) -> dict:
 __all__ = ["CONTENT_CLASSES", "DBRefused", "EMERGENCY_REASONS", "MIN_R0_INPUTS", "ReleaseError", "STATUSES",
            "TRAIN_KINDS", "WIRED_CLASSES", "WRITERS", "WRITER_STAGES", "activate", "active_releases", "approve",
            "attach_evidence", "check", "close_month", "config_drift", "content_class_of", "create_draft",
-           "current_fingerprint",
-           "evidence_problem", "get_release", "is_human", "items_sha256", "list_releases", "reject",
-           "release_link_problem", "retire_without_previous", "reverify_reasons", "reverify_scan",
-           "reverify_scan_in_tx", "reverify_scan_safe", "rollback", "serialise",
-           "set_memory_enabled", "transition_problem", "wiring_problem", "writers"]
+           "current_fingerprint", "evidence_problem", "get_release", "is_human", "items_sha256", "list_releases",
+           "reject", "release_link_problem", "retire_without_previous", "reverify_reasons", "reverify_scan",
+           "reverify_scan_in_tx", "reverify_scan_safe", "rollback", "serialise", "set_memory_enabled",
+           "transition_problem", "wiring_problem", "writers"]

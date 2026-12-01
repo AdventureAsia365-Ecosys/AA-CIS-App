@@ -13,8 +13,8 @@ export const VM = defineMessages(
     activeRules: "Active rules",
     candidateRules: (n: number) => `${n} candidate(s) waiting`,
     summaries: "Voice summaries",
-    summaryOff: "drafting needs the LLM path (off)",
-    summaryReady: "drafting available",
+    summaryOff: "drafting switched off",
+    summaryReady: "drafting switched on",
     exemplars: "Voice examples",
     activeReleases: "Active tenant releases",
     noReleases: "No tenant release yet: the writers use the platform rules only.",
@@ -28,7 +28,6 @@ export const VM = defineMessages(
     noExamples: "No voice example for this tenant yet.",
     exampleCounts: (pinned: number, candidate: number, never: number) =>
       `${pinned} pinned · ${candidate} candidate · ${never} never use`,
-    summaryHeading: "Voice summary",
     openWritingMemory: "Open Writing memory",
   },
   {
@@ -40,8 +39,8 @@ export const VM = defineMessages(
     activeRules: "Luật đang hoạt động",
     candidateRules: (n: number) => `${n} ứng viên đang chờ`,
     summaries: "Tóm tắt giọng văn",
-    summaryOff: "soạn tóm tắt cần đường LLM (đang tắt)",
-    summaryReady: "có thể soạn tóm tắt",
+    summaryOff: "đang tắt soạn tóm tắt",
+    summaryReady: "đang bật soạn tóm tắt",
     exemplars: "Ví dụ giọng văn",
     activeReleases: "Bản phát hành tenant đang chạy",
     noReleases: "Chưa có bản phát hành cho tenant: writer chỉ dùng luật của nền tảng.",
@@ -55,7 +54,6 @@ export const VM = defineMessages(
     noExamples: "Tenant này chưa có ví dụ giọng văn.",
     exampleCounts: (pinned: number, candidate: number, never: number) =>
       `${pinned} đã ghim · ${candidate} ứng viên · ${never} không dùng`,
-    summaryHeading: "Tóm tắt giọng văn",
     openWritingMemory: "Mở Writing memory",
   },
 );

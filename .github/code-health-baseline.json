@@ -38,7 +38,6 @@
   "api/routers/admin_pipeline/versions.py::export_tour_version_docx": 21,
   "api/routers/admin_pipeline/versions.py::export_tour_versions": 13,
   "api/routers/admin_places.py::relocate_run": 16,
-  "api/routers/admin_writing_memory.py::run": 11,
   "api/routers/v1_integrations.py::_disconnect": 11,
   "api/routers/v1_integrations.py::test_wordpress": 11,
   "api/routers/v1_pipeline.py::_rewrite_tour": 16,
