@@ -552,9 +552,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {/* Body */}
       {error ? (
         // AA-1221 (S300 audit B3-4): a failed read is the kit LoadError (alert, warning icon, Retry), not the empty
-        // state's look, so an outage never reads as "nothing here".
+        // state's look, so an outage never reads as "nothing here". The kit sentence always shows; the consumer's
+        // `error` (often a raw "Failed to fetch" or "HTTP 500") is only the muted detail under it.
         <div style={{ padding: 16 }}>
-          <LoadError bare message={error} onRetry={onRetry} testId="kit-datatable-error" />
+          <LoadError bare detail={error} onRetry={onRetry} testId="kit-datatable-error" />
         </div>
       ) : loading ? (
         isPhone ? (

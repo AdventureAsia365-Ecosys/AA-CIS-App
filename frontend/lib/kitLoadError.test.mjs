@@ -8,7 +8,8 @@
 //   2. `what` fills the kit sentence, `message` replaces it, no input gives the generic sentence (never empty);
 //   3. Retry only with onRetry, disabled while retrying; `bare` drops the card frame;
 //   4. the Vietnamese catalogue has both new messages (no empty copy key);
-//   5. the kit DataTable renders its `error` as this LoadError, not as its empty state (audit B3-4).
+//   5. the kit DataTable renders its `error` as this LoadError, not as its empty state (audit B3-4), and a raw
+//      consumer string ("Failed to fetch") is only the muted detail under the kit sentence, never the whole message.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -68,6 +69,13 @@ test("what fills the kit sentence, message replaces it, nothing gives the generi
   assert.ok(bare.includes("This could not load. Check your connection and try again."));
 });
 
+test("detail is a muted line under the sentence, never in place of it", () => {
+  const html = render(h(L.LoadError, { detail: "Failed to fetch" }));
+  assert.ok(html.includes("This could not load. Check your connection and try again."), html);
+  assert.match(html, /data-kit-load-error-detail="[^"]*"[^>]*>Failed to fetch</);
+  assert.ok(!render(h(L.LoadError, { what: "x" })).includes("data-kit-load-error-detail"));
+});
+
 test("Retry only with onRetry, disabled while retrying; bare drops the card frame", () => {
   assert.ok(!render(h(L.LoadError, { what: "x" })).includes("<button"));
   const withRetry = render(h(L.LoadError, { what: "x", onRetry: () => {} }));
@@ -94,7 +102,15 @@ test("the kit DataTable shows a failed read as the LoadError, not as its empty s
     emptyTitle: "Nothing here yet",
   }));
   assert.match(html, /role="alert" data-kit-load-error="" data-testid="kit-datatable-error"/);
-  assert.ok(html.includes("The list could not load."));
+  assert.ok(html.includes("This could not load. Check your connection and try again."), "the kit sentence stays");
+  assert.ok(html.includes("The list could not load."), "the consumer's text is the detail");
   assert.match(html, /<button[^>]*>Retry<\/button>/);
   assert.ok(!html.includes("kit-empty-state"), "an error is not the empty state");
+});
+
+test("a raw consumer error in the kit DataTable still reads as a failed read", async () => {
+  const D = await import(pathToFileURL(join(dir, "DataTable.mjs")).href);
+  const html = render(h(D.DataTable, { data: [], columns: [], tableId: "t", error: "Failed to fetch" }));
+  assert.ok(html.includes("This could not load. Check your connection and try again."), html);
+  assert.ok(html.includes("Failed to fetch"));
 });

@@ -8,9 +8,10 @@
 //   {state === "error" ? <LoadError what={t("todaysNumbers")} onRetry={reload} /> : …}
 //
 // `what` names the thing in the reader's words ("today's numbers") and fills the kit sentence "Could not load
-// today's numbers. Check your connection and try again."; `message` replaces the whole sentence. The error itself is
-// never shown (it may hold internals: a status line, an API code). `onRetry` adds a Retry button; without it the
-// card still says what failed (a server-rendered section passes an app wrapper that refreshes the route).
+// today's numbers. Check your connection and try again."; `message` replaces the whole sentence. `detail` is an
+// optional muted line under the sentence (the caller's own text, e.g. the kit DataTable's `error`); the sentence
+// always stays, so a raw "Failed to fetch" never stands alone. `onRetry` adds a Retry button; without it the card
+// still says what failed (a server-rendered section passes an app wrapper that refreshes the route).
 // `bare` drops the card frame for a section that already sits inside a card.
 import type { CSSProperties } from "react";
 import { AlertTriangle } from "lucide-react";
@@ -24,6 +25,8 @@ export type LoadErrorProps = {
   what?: string;
   /** The whole sentence instead of the kit one. */
   message?: string;
+  /** A muted line under the sentence (never in place of it). */
+  detail?: string;
   /** Adds a Retry button. */
   onRetry?: () => void;
   /** Retry is running: the button is disabled. */
@@ -35,7 +38,7 @@ export type LoadErrorProps = {
   style?: CSSProperties;
 };
 
-export function LoadError({ what, message, onRetry, retrying = false, bare = false, testId, style }: LoadErrorProps) {
+export function LoadError({ what, message, detail, onRetry, retrying = false, bare = false, testId, style }: LoadErrorProps) {
   const t = useT(KIT_MESSAGES);
   const text = message ?? (what ? t("loadErrorWhat", what) : t("loadErrorGeneric"));
   const frame: CSSProperties = bare
@@ -59,7 +62,14 @@ export function LoadError({ what, message, onRetry, retrying = false, bare = fal
       }}
     >
       <AlertTriangle size={16} color={K.danger} aria-hidden="true" style={{ flexShrink: 0 }} />
-      <span style={{ flex: 1, minWidth: 180, lineHeight: 1.5 }}>{text}</span>
+      <span style={{ flex: 1, minWidth: 180, lineHeight: 1.5 }}>
+        {text}
+        {detail && detail !== text && (
+          <span data-kit-load-error-detail="" style={{ display: "block", fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>
+            {detail}
+          </span>
+        )}
+      </span>
       {onRetry && (
         <Button size="sm" variant="secondary" onClick={onRetry} disabled={retrying} style={{ whiteSpace: "nowrap" }}>
           {t("retry")}
