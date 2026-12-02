@@ -29,6 +29,8 @@ test("the identity hook carries the read-only flag; the session hint treats a vi
   const hook = read("app/_kit/useCanWrite.ts");
   assert.match(hook, /useReadOnly\(\)/);
   assert.match(hook, /writeControlsShown\(readOnly, reason, opts\.e2eAllowlisted\)/);
+  // No role yet (server render, before the cookie is read): no write control, so nothing flashes and then vanishes.
+  assert.match(hook, /const held = role !== "" && \(/);
   assert.match(read("app/_kit/index.ts"), /export \{ useCanWrite \} from "\.\/useCanWrite";/);
 });
 
@@ -40,7 +42,7 @@ const PAGES = {
   "app/admin/tenants/data-erasure/DataErasure.tsx": /useCanWrite\("tenant\.write"\)/,
   "app/admin/tenants/data-erasure/TenantOffboarding.tsx": /useCanWrite\("tenant\.write", \{ e2eAllowlisted: true \}\)/,
   "app/admin/reports/ReportsBoard.tsx": /useCanWrite\("ops\.write"\)/,
-  "app/admin/platform/staff/DirectoryHealth.tsx": /useCanWrite\(\)/,
+  "app/admin/platform/staff/DirectoryHealth.tsx": /useCanWrite\("staff\.read"\)/,
   "app/admin/platform/staff/StaffDirectory.tsx": /canWriteStaff\(viewer\) && mayWrite/,
   "app/admin/platform/alerts/AlertRecipients.tsx": /viewer\?\.can_write && mayWrite/,
   "app/admin/platform/compliance/CompliancePage.tsx": /useCanWrite\("compliance\.write"\)/,
@@ -64,6 +66,7 @@ test("the alert recipients page hides Refresh status too (a POST) and the plans 
   const alerts = read("app/admin/platform/alerts/AlertRecipients.tsx");
   const i = alerts.indexOf('t("refreshStatus")');
   assert.ok(alerts.lastIndexOf("{mayWrite && (", i) > alerts.lastIndexOf("actions={", i), "Refresh status inside mayWrite");
+  assert.match(alerts, /const mayWrite = useCanWrite\("alerts\.write"\)/, "Refresh status needs the POST's capability");
   assert.match(read("app/admin/tenants/plans/PlansCatalogue.tsx"), /readOnly=\{!canWrite\}/);
   assert.match(read("app/admin/tenants/plans/PlanDrawer.tsx"), /noWrite: frozen \|\| readOnly/);
 });

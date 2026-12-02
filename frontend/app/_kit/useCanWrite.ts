@@ -24,6 +24,8 @@ export function useCanWrite(capability?: Capability | readonly Capability[],
   const readOnly = useReadOnly();
   const { reason } = useSessionAccess();
   const caps = capability === undefined ? [] : typeof capability === "string" ? [capability] : capability;
-  const held = caps.length === 0 || caps.some((c) => can(role, c));
+  // No role yet (the server render, before the identity cookie is read) shows nothing, so a write control never
+  // appears in the server HTML and then disappears for a view-as session once the page hydrates.
+  const held = role !== "" && (caps.length === 0 || caps.some((c) => can(role, c)));
   return held && writeControlsShown(readOnly, reason, opts.e2eAllowlisted);
 }

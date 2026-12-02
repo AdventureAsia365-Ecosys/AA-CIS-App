@@ -193,17 +193,39 @@ test.describe('AA-816 A10b — admin evidence as the Dev-only E2E CIS admin', ()
       await page.emulateMedia({ colorScheme: 'light' });
     }
 
-    // ── 7a. AA-1035 (directory capability UI): the admin keeps every Directory write control (the desk roles get
-    //        none, cs-scope.spec.ts). Nothing is clicked. ──
+    // ── 7a. AA-1035 (directory capability UI) + AA-1215 (read-only sessions): this Dev-only E2E admin is a read-only
+    //        session (reason "e2e"), so the Directory offers it no write control: no New tenant, no Offboard /
+    //        Restore, the status pill is read-only text. Plans, Compliance and Reports offer it no New plan / Refresh
+    //        evidence / Generate now either. Only a report row is clicked (it opens the drawer, a read); each page is
+    //        loaded before the zero count. ──
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/admin/tenants', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 30000 });
-    await expect(page.getByRole('button', { name: /new tenant/i }), 'admin still creates tenants').toBeVisible();
-    await expect(page.getByRole('button', { name: /^(offboard|restore)$/i }).first(), 'admin still offboards')
-      .toBeVisible();
-    await expect(page.locator('table tbody').getByRole('button', { name: /^(active|suspended)$/i }).first(),
-      'a clickable status pill').toBeVisible();
-    await shot(page, 'tenants-directory-admin-desktop-light', true);
+    await page.waitForTimeout(2000);   // the session answer (GET /admin/session) settles the read-only hint
+    await expect(page.getByRole('button', { name: /new tenant/i }), 'no create for a read-only session').toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(offboard|restore)$/i }), 'no offboard / restore').toHaveCount(0);
+    await expect(page.locator('table tbody').getByRole('button', { name: /^(active|suspended|offboarded)$/i }),
+      'status pill read-only').toHaveCount(0);
+    await shot(page, 'tenants-directory-readonly-desktop-light', true);
+    const readOnlyPages: { path: string; ready: string; hidden: string }[] = [
+      { path: '/admin/tenants/plans', ready: 'table tbody tr', hidden: '[data-testid="plan-new"]' },
+      { path: '/admin/platform/compliance', ready: '[data-testid="compliance-banner"], table tbody tr',
+        hidden: '[data-testid="compliance-refresh"]' },
+    ];
+    for (const ro of readOnlyPages) {
+      await page.goto(ro.path, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator(ro.ready).first(), `${ro.path} loaded`).toBeVisible({ timeout: 30000 });
+      await page.waitForTimeout(1000);
+      await expect(page.locator(ro.hidden), `${ro.path}: no write control for a read-only session`).toHaveCount(0);
+    }
+    // Reports: Generate now lives in a report's drawer; opening it only reads (the drawer's run list).
+    await page.goto('/admin/reports', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 30000 });
+    await page.locator('table tbody tr').first().click();
+    await expect(page.getByTestId('admin-report-drawer')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('report-generate-read-only'), 'the kit read-only line instead').toBeVisible();
+    await expect(page.getByRole('button', { name: /generate now/i }), 'no Generate now').toHaveCount(0);
+    await shot(page, 'reports-drawer-readonly-desktop-light', true);
 
     // ── 7b. AA-898 docs reader: the EN / VI switch on a translated page, an owner-only page (docs.owner_read: Dev
     //        only, is_owner stays false), and a Mermaid diagram + callouts when such pages are published ──

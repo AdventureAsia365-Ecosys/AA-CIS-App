@@ -336,7 +336,7 @@ export default function AlertRecipients() {
   const data = list.data;
   // AA-1215: the API's viewer block AND a session that may change data (the kit hint; the API folds in the same rule
   // and refuses every write of a read-only session with 403). Refresh status is a POST too: hidden the same way.
-  const mayWrite = useCanWrite();
+  const mayWrite = useCanWrite("alerts.write");
   const canWrite = !!data?.configured && !!data?.viewer?.can_write && mayWrite;
 
   // Resend countdowns: a coarse clock, ticking only while a row is waiting.

@@ -153,7 +153,7 @@ function findingLines(r: Report, w: Words): string[] {
 /** "Check now" enqueues a reconcile job (a POST). AA-1215: not for a read-only session (view-as, read-only role, Dev
  *  E2E identity), which the API refuses anyway: the kit read-only line instead. */
 function CheckNow({ running, onCheck, t }: { running: boolean; onCheck: () => void; t: Words["t"] }) {
-  const mayCheck = useCanWrite();
+  const mayCheck = useCanWrite("staff.read");   // the reconcile POST's capability (api/core/staff_authz.py)
   if (!mayCheck) return <ReadOnlyNote testId="directory-health-read-only" />;
   return (
     <Button variant="secondary" size="sm" onClick={onCheck} disabled={running} title={t("checkTitle")}>
