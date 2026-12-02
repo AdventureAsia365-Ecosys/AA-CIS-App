@@ -52,7 +52,7 @@ import {
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Save, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadCsv, toCsv } from "./csv";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { EmptyState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primitives";
 import { LoadError } from "./LoadError";
 import { useIsPhone } from "./useMediaQuery";
@@ -163,7 +163,7 @@ const toolbarBtn: React.CSSProperties = {
   border: `1px solid ${K.line}`,
   background: K.card,
   color: K.ink3,
-  fontSize: 12,
+  fontSize: TYPE.caption,
   fontWeight: 600,
   cursor: "pointer",
   fontFamily: sans,
@@ -410,7 +410,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           display: "flex",
           alignItems: "center",
           gap: 10,
-          marginBottom: 12,
+          marginBottom: SPACE.md,
           flexWrap: "wrap",
         }}
       >
@@ -436,7 +436,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 padding: "7px 12px 7px 32px",
                 borderRadius: RADIUS.pill,
                 border: `1px solid ${K.line}`,
-                fontSize: 13,
+                fontSize: TYPE.small,
                 fontFamily: sans,
                 color: K.ink,
                 minWidth: isPhone ? 0 : 220,
@@ -500,7 +500,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 .getAllLeafColumns()
                 .filter((c) => c.id !== "__select" && c.getCanHide())
                 .map((c) => (
-                  <label key={c.id} style={{ ...menuItem, display: "flex", gap: 8, alignItems: "center" }}>
+                  <label key={c.id} style={{ ...menuItem, display: "flex", gap: SPACE.sm, alignItems: "center" }}>
                     <input
                       type="checkbox"
                       checked={c.getIsVisible()}
@@ -526,7 +526,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
+            gap: SPACE.md,
             padding: "10px 14px",
             marginBottom: 10,
             borderRadius: RADIUS.md,
@@ -534,10 +534,10 @@ export function DataTable<T>(props: DataTableProps<T>) {
             border: `1px solid ${K.accentBorder}`,
           }}
         >
-          <span style={{ fontSize: 13, fontWeight: 600, color: K.accentDeep }}>
+          <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.accentDeep }}>
             {t("selected", selectedRows.length)}
           </span>
-          <div style={{ display: "flex", gap: 8, flex: 1 }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flex: 1 }}>
             {bulkActions?.({ selectedRows, clearSelection })}
           </div>
           <button
@@ -554,7 +554,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         // AA-1221 (S300 audit B3-4): a failed read is the kit LoadError (alert, warning icon, Retry), not the empty
         // state's look, so an outage never reads as "nothing here". The kit sentence always shows; the consumer's
         // `error` (often a raw "Failed to fetch" or "HTTP 500") is only the muted detail under it.
-        <div style={{ padding: 16 }}>
+        <div style={{ padding: SPACE.lg }}>
           <LoadError bare detail={error} onRetry={onRetry} testId="kit-datatable-error" />
         </div>
       ) : loading ? (
@@ -571,7 +571,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             ))}
           </div>
         ) : (
-          <div aria-busy="true" aria-label={t("loading")} style={{ padding: 16 }}>
+          <div aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
             <TableSkeleton rows={6} cols={Math.min(allColumns.length, 5)} />
           </div>
         )
@@ -609,7 +609,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                   <div
                     className="aa-dt-card-title"
-                    style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: K.ink }}
+                    style={{ flex: 1, minWidth: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}
                   >
                     {titleCell && flexRender(titleCell.column.columnDef.cell, titleCell.getContext())}
                   </div>
@@ -634,11 +634,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       return (
                         <div
                           key={cell.id}
-                          style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}
+                          style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md }}
                         >
                           <span
                             style={{
-                              fontSize: 11,
+                              fontSize: TYPE.caption,
                               fontWeight: 600,
                               textTransform: "uppercase",
                               letterSpacing: "0.06em",
@@ -648,7 +648,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           >
                             {label}
                           </span>
-                          <span style={{ fontSize: 13, color: K.body, minWidth: 0, textAlign: "right" }}>
+                          <span style={{ fontSize: TYPE.small, color: K.body, minWidth: 0, textAlign: "right" }}>
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </span>
                         </div>
@@ -691,7 +691,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                         style={{
                           padding: `10px ${padX}px`,
-                          fontSize: 11,
+                          fontSize: TYPE.caption,
                           fontWeight: 600,
                           textTransform: "uppercase",
                           letterSpacing: "0.1em",
@@ -708,7 +708,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         }}
                       >
                         <span style={{
-                          display: "inline-flex", alignItems: "center", gap: 4,
+                          display: "inline-flex", alignItems: "center", gap: SPACE.xs,
                           flexDirection: align === "right" ? "row-reverse" : "row",
                         }}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -738,7 +738,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       key={cell.id}
                       style={{
                         padding: `${compact ? 12 : 13}px ${padX}px`,
-                        fontSize: 13,
+                        fontSize: TYPE.small,
                         color: K.body,
                         borderBottom: `1px solid ${K.line2}`,
                         textAlign: columnAlign(cell.column.columnDef),
@@ -756,7 +756,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {!isPhone && overflowsX && scrollEl && !loading && !error && totalFiltered > 0 && (
         <div
           data-testid="kit-datatable-scroll-hint"
-          style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: 11, color: K.muted, fontFamily: sans }}
+          style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: TYPE.caption, color: K.muted, fontFamily: sans }}
         >
           <ArrowLeftRight size={12} aria-hidden /> {t("scrollHint")}
         </div>
@@ -769,12 +769,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
-            marginTop: 12,
+            gap: SPACE.md,
+            marginTop: SPACE.md,
             flexWrap: "wrap",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12, color: K.muted }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: TYPE.caption, color: K.muted }}>
             <span>
               {t(
                 "rangeOf",
@@ -789,7 +789,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               onChange={(e) =>
                 sp ? sp.onChange(0, Number(e.target.value)) : setPageSizeState(Number(e.target.value))
               }
-              style={{ padding: "4px 8px", borderRadius: RADIUS.sm, border: `1px solid ${K.line}`, fontSize: 12,
+              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.line}`, fontSize: TYPE.caption,
                 fontFamily: sans, color: K.ink3, cursor: "pointer" }}
             >
               {pageSizeOptions.map((n) => (
@@ -808,7 +808,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             >
               <ChevronLeft size={14} />
             </button>
-            <span style={{ fontSize: 12, color: K.muted, minWidth: 70, textAlign: "center" }}>
+            <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 70, textAlign: "center" }}>
               {t("pageOf", pageIndex + 1, Math.max(pageCount, 1))}
             </span>
             <button
@@ -860,7 +860,7 @@ const menuItem: React.CSSProperties = {
   borderRadius: RADIUS.sm,
   border: "none",
   background: "transparent",
-  fontSize: 13,
+  fontSize: TYPE.small,
   color: K.ink3,
   cursor: "pointer",
   fontFamily: sans,

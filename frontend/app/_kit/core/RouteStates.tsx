@@ -23,6 +23,7 @@ import { useEffect } from "react";
 import { PageFrame } from "./PageFrame";
 import { ErrorState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primitives";
 import { KIT_MESSAGES } from "./kit.messages";
+import { SPACE, space } from "./tokens";
 import { useT } from "./useI18n";
 
 function Framed({ frame, children }: { frame: boolean; children: React.ReactNode }) {
@@ -34,9 +35,9 @@ export function RouteLoading({ frame = false }: { frame?: boolean } = {}) {
   return (
     <Framed frame={frame}>
       <div role="status" aria-busy="true" aria-label={t("routeLoading")} data-kit-route="loading"
-        style={{ display: "flex", flexDirection: "column", gap: 20, padding: frame ? 0 : "24px 0" }}>
+        style={{ display: "flex", flexDirection: "column", gap: space(5), padding: frame ? 0 : `${SPACE.xl} 0` }}>
         <SkeletonStyle />
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <SkeletonBar w={260} h={24} />
           <SkeletonBar w="45%" h={12} />
         </div>

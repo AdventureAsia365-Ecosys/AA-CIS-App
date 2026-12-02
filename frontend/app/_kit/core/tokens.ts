@@ -131,7 +131,69 @@ export function formatDateTime(input: string | number | Date | null | undefined,
 
 export { BTN_RADIUS, BTN_PRIMARY_TEXT };
 
-// Shared radii/spacing — the app had no scale object before; the kit introduces a small one so
-// kit components are internally consistent. Pages keep using inline literals where they already do.
-export const RADIUS = { sm: 6, md: 8, lg: 12, pill: BTN_RADIUS } as const;
-export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22 } as const;
+// ── Scales (AA-1201, S300 UI audit sec. 6.2-6.3) ────────────────────────────────────────────────────────────────
+// One type, space and radius scale, defined in core/tokens.css; lib/kitScale.test.mjs checks these maps against it.
+// Page code takes a step from here instead of a number: the staged lint rules aa-kit/no-raw-font-size and
+// aa-kit/no-raw-spacing (core/eslint-kit.mjs) count raw literals, and each app's count may only shrink.
+
+/** Productive type scale (admin apps, agency app), font sizes: caption 12 (the floor), small 13, body 14 (default UI
+ *  and table text), h3 16 (section title), h2 20 (sub-page or drawer title), h1 24 (the page title), metric 28 (KPI
+ *  value, with tabular-nums). The public pages keep the fluid --aa-text-* scale (Tailwind text-display/h1/h2/h3). */
+export const TYPE = {
+  caption: "var(--aa-type-caption)",
+  small: "var(--aa-type-small)",
+  body: "var(--aa-type-body)",
+  h3: "var(--aa-type-h3)",
+  h2: "var(--aa-type-h2)",
+  h1: "var(--aa-type-h1)",
+  metric: "var(--aa-type-metric)",
+} as const;
+export type TypeStep = keyof typeof TYPE;
+
+/** The line height that goes with each TYPE step (16, 18, 20, 24, 28, 32, 36 px). */
+export const LEADING: { readonly [S in TypeStep]: string } = {
+  caption: "var(--aa-leading-caption)",
+  small: "var(--aa-leading-small)",
+  body: "var(--aa-leading-body)",
+  h3: "var(--aa-leading-h3)",
+  h2: "var(--aa-leading-h2)",
+  h1: "var(--aa-leading-h1)",
+  metric: "var(--aa-leading-metric)",
+};
+
+/** fontSize + lineHeight of a step, to spread into a style object: `style={{ ...TEXT.body, color: K.ink }}`. */
+export const TEXT = Object.fromEntries(
+  (Object.keys(TYPE) as TypeStep[]).map((s) => [s, { fontSize: TYPE[s], lineHeight: LEADING[s] }]),
+) as { readonly [S in TypeStep]: { readonly fontSize: string; readonly lineHeight: string } };
+
+/** Every step of the spacing scale (px): 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96. */
+export const SPACE_STEPS = {
+  0: 0, 0.5: 2, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48, 10: 64, 11: 96,
+} as const;
+export type SpaceStep = keyof typeof SPACE_STEPS;
+
+/** One step of the spacing scale as its CSS variable: space(2) -> "var(--aa-space-2)" (8 px), space(0.5) -> 2 px. */
+export function space(step: SpaceStep): string {
+  return `var(--aa-space-${String(step).replace(".", "_")})`;
+}
+
+/** The common spacing steps by name (4 px base). xs 4 and sm 8 inside controls, md 12 and lg 16 between parts of a
+ *  component, xl 24 between components, 2xl 32 and up for page layout. Use in a style object (`gap: SPACE.sm`) or a
+ *  shorthand (`padding: `${SPACE.sm} ${SPACE.md}``); 20 px is space(5). */
+export const SPACE = {
+  "2xs": space(0.5),
+  xs: space(1),
+  sm: space(2),
+  md: space(3),
+  lg: space(4),
+  xl: space(6),
+  "2xl": space(7),
+  "3xl": space(8),
+  "4xl": space(9),
+  "5xl": space(10),
+  "6xl": space(11),
+} as const;
+
+/** Radii in px, equal to --aa-radius-* in tokens.css: sm 6 (badges, chips), md 8 (inputs, square buttons), lg 12
+ *  (cards, drawers, tiles), xl 16 (dialogs, hero cards), 2xl 24 (hero search), pill. */
+export const RADIUS = { sm: 6, md: 8, lg: 12, xl: 16, "2xl": 24, pill: BTN_RADIUS } as const;

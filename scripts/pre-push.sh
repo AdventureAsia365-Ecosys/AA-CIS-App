@@ -74,7 +74,7 @@ CI_CMD[gitleaks]="gitleaks git . --log-opts=\"--no-renames <base>..<head>\" -c .
 GITLEAKS_VERSION=8.30.1 # .github/workflows/secret-scan.yml (gitleaks v8.30.1 in every repo)
 GITLEAKS_LOCAL=.tmp-session/gitleaks-8301/gitleaks # where the PR opener and the lanes keep the checked download
 CI_CMD[frontend_tsc]="cd frontend && npx tsc --noEmit -p .   (ci.yml Frontend Build > Type-check; next build stays CI-only)"
-CI_CMD[frontend_kit]="cd frontend && node app/_kit/core/check-kit-copy.mjs --self && node app/_kit/core/check-kit-copy.mjs --css . && node app/_kit/core/check-kit-copy.mjs --copy-text . && node app/_kit/core/check-kit-copy.mjs --suppressions <base eslint-suppressions.json> eslint-suppressions.json --base-files <git ls-tree -r --name-only <base> -- frontend/> && node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit   (ci.yml Frontend Build > Kit core self-check; Frontend Lint > Suppressions do not grow, No inline disable of a kit rule)"
+CI_CMD[frontend_kit]="cd frontend && node app/_kit/core/check-kit-copy.mjs --self && node app/_kit/core/check-kit-copy.mjs --css . && node app/_kit/core/check-kit-copy.mjs --copy-text . && node app/_kit/core/check-kit-copy.mjs --suppressions <base eslint-suppressions.json> eslint-suppressions.json --base-files <git ls-tree -r --name-only <base> -- frontend/> [--new-rules <output of node scripts/kit-new-rules.mjs <base>>] && node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit   (ci.yml Frontend Build > Kit core self-check; Frontend Lint > Suppressions do not grow, No inline disable of a kit rule)"
 CI_CMD[frontend_lint]="cd frontend && npx eslint --prune-suppressions && git diff --exit-code eslint-suppressions.json   (ci.yml Frontend Lint; locally only the changed files, or all of frontend/ when the lint config, the kit rules or the suppressions file changed; fix, or after fixing old violations: npx eslint --prune-suppressions <files>)"
 # Checks that CI runs with continue-on-error: a failure is reported, never blocks.
 REPORT_ONLY=" "
@@ -776,6 +776,13 @@ do_frontend_kit() {
   if git show "$BASE:frontend/eslint-suppressions.json" >"$base_file" 2>/dev/null \
     && git ls-tree -r --name-only "$BASE" -- frontend/ | sed 's#^frontend/##' >"$base_list"; then
     supp=(node app/_kit/core/check-kit-copy.mjs --suppressions "$base_file" eslint-suppressions.json --base-files "$base_list")
+    # AA-1201: like CI, a rule this change switches on (scripts/kit-new-rules.mjs, needs node_modules) may freeze its
+    # existing violations once; without node_modules or on its failure every rule must shrink (fails closed, as CI).
+    local new_rules=""
+    if [[ -d frontend/node_modules/eslint ]]; then
+      new_rules=$(cd frontend && node scripts/kit-new-rules.mjs "$BASE" 2>/dev/null) || new_rules=""
+    fi
+    if [[ -n $new_rules ]]; then supp+=(--new-rules "$new_rules"); fi
   fi
   run_check frontend_kit "kit core self-check + --css + no kit disable + suppressions growth vs $BASE (frontend/)" bash -c '
     cd frontend || exit 2

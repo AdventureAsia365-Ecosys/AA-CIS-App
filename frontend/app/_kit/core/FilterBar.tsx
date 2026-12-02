@@ -19,7 +19,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { DateField } from "./DateField";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -61,8 +61,8 @@ export const filterControlStyle: CSSProperties = {
   borderRadius: RADIUS.md,
   border: `1px solid ${K.line}`,
   background: K.card,
-  padding: "0 12px",
-  fontSize: 13,
+  padding: `0 ${SPACE.md}`,
+  fontSize: TYPE.small,
   fontFamily: sans,
   color: K.ink,
   outline: "none",
@@ -89,7 +89,7 @@ export function FilterField({ label, children, as = "label" }: { label: string; 
       data-kit-filter=""
       style={{ display: "flex", minWidth: 0, maxWidth: "100%", alignItems: "center", gap: 6, fontFamily: sans }}
     >
-      <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 500, color: K.muted }}>{label}</span>
+      <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: TYPE.caption, fontWeight: 500, color: K.muted }}>{label}</span>
       {children}
     </Tag>
   );
@@ -151,7 +151,7 @@ export function FilterBar({
       style={
         layout === "toolbar"
           ? { display: "contents" }
-          : { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 12, minWidth: 0,
+          : { display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.md, rowGap: SPACE.md, minWidth: 0,
             fontFamily: sans }
       }
     >
@@ -181,7 +181,7 @@ export function FilterBar({
         </label>
       )}
       {tools && (
-        <span data-kit-filter-row="1" style={{ order: 1, marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+        <span data-kit-filter-row="1" style={{ order: 1, marginLeft: "auto", display: "flex", alignItems: "center", gap: SPACE.sm }}>
           {tools}
         </span>
       )}
@@ -190,7 +190,7 @@ export function FilterBar({
           data-kit-filter-row="2"
           style={{
             order: 2, display: "flex", minWidth: 0, flexBasis: "100%", flexWrap: "wrap", alignItems: "center",
-            columnGap: 10, rowGap: 8, fontFamily: sans,
+            columnGap: 10, rowGap: SPACE.sm, fontFamily: sans,
           }}
         >
           {selects.map((s) => (
@@ -212,7 +212,7 @@ export function FilterBar({
           ))}
           {dateRange && (
             <FilterField label={dateRange.label} as="div">
-              <span style={{ display: "flex", minWidth: 0, alignItems: "center", gap: 4 }}>
+              <span style={{ display: "flex", minWidth: 0, alignItems: "center", gap: SPACE.xs }}>
                 <DateField
                   aria-label={t("rangeFrom", dateRange.label)}
                   placeholder={t("dateFrom")}
@@ -247,9 +247,9 @@ export function FilterBar({
               }}
               className="aa-kit-filter-reset"
               style={{
-                marginLeft: "auto", display: "inline-flex", height: 36, alignItems: "center", gap: 4,
-                whiteSpace: "nowrap", borderRadius: RADIUS.md, padding: "0 4px", border: "none",
-                background: "transparent", fontSize: 13, fontWeight: 500, fontFamily: sans,
+                marginLeft: "auto", display: "inline-flex", height: 36, alignItems: "center", gap: SPACE.xs,
+                whiteSpace: "nowrap", borderRadius: RADIUS.md, padding: `0 ${SPACE.xs}`, border: "none",
+                background: "transparent", fontSize: TYPE.small, fontWeight: 500, fontFamily: sans,
                 cursor: active ? "pointer" : "default",
               }}
             >

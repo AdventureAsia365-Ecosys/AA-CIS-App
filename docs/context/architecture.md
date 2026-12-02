@@ -119,6 +119,14 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     closes only the dialog); `undoableToast()` (`Toast.tsx`, pure core `undoable.ts`) shows a light change at once and
     stores it when the toast closes, Undo cancels it. ESLint rule 11 `no-native-dialog` (staged, `NATIVE_DIALOG_RULES`)
     is on in CIS with no use left; the admin shell mounts one `ToastProvider` for every admin page.
+    **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
+    the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
+    28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing
+    `SPACE` / `space(step)` on a 4 px base (`--aa-space-0` .. `-11`, `SPACE.xl` = 24) and `RADIUS` equal to
+    `--aa-radius-*` (sm 6, md 8, lg 12, xl 16, 2xl 24, pill); `lib/kitScale.test.mjs` keeps them equal. Kit core
+    components read `TYPE` for every font size. ESLint rules 12 `no-raw-font-size` and 13 `no-raw-spacing` (staged,
+    `SCALE_RULES`) are on in CIS with the existing literals frozen in `eslint-suppressions.json` (only shrinks); the kit
+    gallery opens with the scale.
     **AA-994 button variants (S260):** `Buttons.tsx` — every kind of button, re-exported by `primitives.tsx` (so
     every barrel that does `export * from "./core/primitives"` has them): `Button` (now with a `dashed` variant and
     native / ARIA passthrough: `aria-*`, `data-*`, `role`, `id`, `testId` → `data-testid`, `className` for Tailwind
@@ -172,7 +180,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     AA-Booking, AA-TripPlanner-Web tokens profile) an `aa-ecosys-ci-bot` token narrowed to that repo regenerates
     branch `bot/kit-sync` from its `main` and opens or updates one PR `chore: sync UI kit core to AA-CIS-App <sha7>`
     (no-op when no copied file but `MANIFEST.json` changes; the agent merges it through the merge queue); the same
-    workflow writes a nightly freshness table (report only). A PR touching `core/**` runs **Kit Consumers**
+    workflow writes a nightly freshness table (report only) with a `::warning` "UI kit drift (<consumer>)" for each
+    consumer more than 2 working days behind a core release (the kit sync SLA of ADR 0016 decision 6, AA-1233; the
+    same warning job runs warn-only on every CIS PR in `kit-consumers.yml`). A PR touching `core/**` runs **Kit Consumers**
     (`kit-consumers.yml`, non-required): core overlaid on each consumer's `main`, then integrity, `tsc --noEmit` and
     the app's lint. **Shell frame (AA-1008 S6e):** `core/ShellFrame.tsx` is the one app shell frame of every kit
     consumer (CIS admin, Booking admin, the AA-Partner agency app): layout [sidebar | topbar over the page], the phone

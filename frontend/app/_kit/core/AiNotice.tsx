@@ -20,7 +20,7 @@
 
 import type { CSSProperties } from "react";
 import { Info, Sparkles } from "lucide-react";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { useLang } from "./useI18n";
 import { aiBadgeText, aiNoticeText, type AiNoticeVariant } from "./aiNotice.messages";
 
@@ -60,14 +60,14 @@ export function AiNotice({
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: 4,
+          gap: SPACE.xs,
           flexShrink: 0,
           padding: "1px 7px",
           borderRadius: RADIUS.pill,
           border: `1px solid ${K.line}`,
           background: K.neutralBg,
           fontFamily: sans,
-          fontSize: 11,
+          fontSize: TYPE.caption,
           fontWeight: 600,
           lineHeight: 1.6,
           whiteSpace: "nowrap",
@@ -93,13 +93,13 @@ export function AiNotice({
         margin: 0,
         minWidth: 0,
         fontFamily: sans,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         lineHeight: 1.5,
         color: K.muted,
         ...style,
       }}
     >
-      <Info size={13} aria-hidden="true" focusable="false" style={{ flexShrink: 0, marginTop: 2, color: K.muted2 }} />
+      <Info size={13} aria-hidden="true" focusable="false" style={{ flexShrink: 0, marginTop: SPACE["2xs"], color: K.muted2 }} />
       <span>{sentence}</span>
     </p>
   );

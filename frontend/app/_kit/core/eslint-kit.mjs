@@ -44,6 +44,19 @@
 //                            message. A local function or variable named confirm/alert/prompt is not flagged. STAGED on
 //                            its own (NATIVE_DIALOG_RULES): CIS turns it on with no use left; each consumer turns it on
 //                            in its sync PR with its existing uses frozen in eslint-suppressions.json (shrinking).
+//  12 no-raw-font-size       no raw font size (AA-1201, S300 audit M1 / P1-03): a number or a px / rem / em / pt length
+//                            as `fontSize` (style key or SVG attribute) or inside a `font` shorthand, a Tailwind
+//                            arbitrary size `text-[13px]`, or arithmetic on a size literal (`fz - 1`). Inline: TYPE.<step>
+//                            or TEXT.<step> from core/tokens.ts (caption 12, small 13, body 14, h3 16, h2 20, h1 24,
+//                            metric 28); Tailwind: the token text classes. `inherit`, a percentage, a keyword or a
+//                            variable is not flagged. STAGED (SCALE_RULES).
+//  13 no-raw-spacing         no raw spacing length (AA-1201): a non-zero number or px / rem / em / pt length as padding*,
+//                            margin*, gap, rowGap or columnGap (style key), or a Tailwind arbitrary spacing class
+//                            (`p-[13px]`, `gap-[6px]`, `mt-[2rem]`). Inline: SPACE.<name> or space(<step>) from
+//                            core/tokens.ts (0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96); Tailwind: the scale
+//                            classes. 0, `auto`, a percentage and a variable are not flagged. STAGED (SCALE_RULES): an
+//                            app turns rules 12 and 13 on with its existing literals frozen in eslint-suppressions.json,
+//                            whose counts may only shrink (each codemod PR prunes them).
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -162,6 +175,65 @@ function colourProblem(context, node, text) {
   if (!HEX_IN_TEXT.test(text)) return null;
   return inStyle || colourKey || CSS_WORDS.test(text) ? "a hex colour" : null;
 }
+
+// ---- rules 12-13: type and spacing scale (AA-1201) -----------------------------------------------------------------
+
+/** A length with a unit in CSS-ish text: 13px, .5rem, 1.2em, 10pt (not 0, not a percentage). */
+const LENGTH = /(?<![\w.#-])-?(\d*\.?\d+)(?:px|rem|em|pt)(?![\w-])/g;
+/** True when a CSS-ish text holds a non-zero length with a unit. */
+function hasRawLength(text) {
+  if (text == null) return false;
+  for (const m of text.matchAll(LENGTH)) if (Number.parseFloat(m[1]) !== 0) return true;
+  return false;
+}
+const isNumberLiteral = (n) => n.type === "Literal" && typeof n.value === "number" && n.value !== 0;
+/** A plain number string ("13", " 0.5 "), not zero. */
+const NUMBER_TEXT = /^\s*-?\d*\.?\d+\s*$/;
+function rawLiteral(node) {
+  if (typeof node.value === "number") return node.value !== 0;
+  if (typeof node.value !== "string") return false;
+  return hasRawLength(node.value) || (NUMBER_TEXT.test(node.value) && Number.parseFloat(node.value) !== 0);
+}
+const ARITHMETIC = new Set(["+", "-", "*", "/"]);
+/** How rawLength reads each node type (types not listed are never raw). */
+const RAW_BY_TYPE = {
+  Literal: rawLiteral,
+  TemplateLiteral: (n) => n.quasis.some((q) => hasRawLength(q.value.cooked ?? q.value.raw)),
+  UnaryExpression: (n) => rawLength(n.argument),
+  BinaryExpression: (n) => ARITHMETIC.has(n.operator)
+    && [n.left, n.right].some((side) => isNumberLiteral(side) || rawLength(side)),
+  ConditionalExpression: (n) => rawLength(n.consequent) || rawLength(n.alternate),
+  LogicalExpression: (n) => rawLength(n.left) || rawLength(n.right),
+  TSAsExpression: (n) => rawLength(n.expression),
+  TSSatisfiesExpression: (n) => rawLength(n.expression),
+  TSNonNullExpression: (n) => rawLength(n.expression),
+};
+/** True when an expression is (or chooses between, or computes with) a raw size: a non-zero number, a string or
+ *  template text holding a non-zero px / rem / em / pt length, or arithmetic with a number literal (`fz - 1`).
+ *  A plain number string ("13") counts too. Identifiers, members (TYPE.body, SPACE.sm), calls and keywords do not. */
+function rawLength(node) {
+  const read = node && RAW_BY_TYPE[node.type];
+  return read ? read(node) : false;
+}
+/** The static key of an object property ("fontSize", "padding-top"); "" for a computed key. */
+function propKey(node) {
+  if (node.computed) return "";
+  if (node.key.type === "Identifier") return node.key.name;
+  if (node.key.type === "Literal") return String(node.key.value);
+  return "";
+}
+const SPACING_KEYS = new Set(["gap", "rowGap", "columnGap", "row-gap", "column-gap"].concat(
+  ...["padding", "margin"].map((b) => ["", "Top", "Right", "Bottom", "Left", "Inline", "Block", "InlineStart",
+    "InlineEnd", "BlockStart", "BlockEnd"].flatMap((s) => [b + s, s ? `${b}-${s.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}` : b])),
+));
+/** A `font` shorthand with a size: "600 13px Poppins", "12px/1.4 sans-serif". */
+const FONT_SHORTHAND_SIZE = /(?:^|\s)(?:\d*\.?\d+)(?:px|rem|em|pt)(?:\/\S+)?\s+\S/;
+/** CSS text with a raw font-size declaration: "font-size: 13px" (a class block in a <style> string). */
+const CSS_FONT_SIZE = /font-size\s*:\s*-?(?:\d*\.?\d+)(?:px|rem|em|pt)/;
+/** A Tailwind arbitrary font size: text-[13px], md:text-[0.8rem], text-[length:12px] (not text-[#fff] or text-[var(…)]). */
+const TW_TEXT_SIZE = /(?:^|[\s:])!?text-\[(?:length:)?\d*\.?\d+(?:px|rem|em|pt)?\]/;
+/** A Tailwind arbitrary spacing class: p-[13px], -mt-[6px], gap-x-[10px], space-y-[3px], px-[1.5rem]. */
+const TW_SPACING = /(?:^|[\s:])!?-?(?:p[xytrblse]?|m[xytrblse]?|gap(?:-[xy])?|space-[xy])-\[\d*\.?\d+(?:px|rem|em|pt)?\]/;
 
 // ---- rule 9: legacy kit modules ------------------------------------------------------------------------------------
 
@@ -449,6 +521,63 @@ export const RULES = {
     },
   },
 
+  "no-raw-font-size": {
+    meta: {
+      type: "problem",
+      docs: { description: "No raw font size in page code; use the kit type scale (TYPE / TEXT, Tailwind token classes)" },
+      messages: {
+        kit: "Raw font size ({{what}}): use TYPE.<step> or TEXT.<step> from the kit (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric 28) or the Tailwind token text class, so every page reads one type scale. (AA-1201)",
+      },
+      schema: [],
+    },
+    create: (context) => {
+      const report = (node, what) => context.report({ node, messageId: "kit", data: { what } });
+      return {
+        Property(node) {
+          const k = propKey(node);
+          if (k === "fontSize" || k === "font-size") {
+            if (rawLength(node.value)) report(node, "fontSize");
+          } else if (k === "font") {
+            const t = stringText(node.value);
+            if (t != null && FONT_SHORTHAND_SIZE.test(t)) report(node, "font shorthand");
+          }
+        },
+        JSXAttribute(node) {
+          if (jsxName(node.name) !== "fontSize" || !node.value) return;
+          const v = node.value.type === "JSXExpressionContainer" ? node.value.expression : node.value;
+          if (rawLength(v)) report(node, "fontSize attribute");
+        },
+        ...stringVisitors((node, text) => {
+          if (text && TW_TEXT_SIZE.test(text)) report(node, "Tailwind text-[…]");
+          else if (text && CSS_FONT_SIZE.test(text)) report(node, "font-size in CSS text");
+        }),
+      };
+    },
+  },
+
+  "no-raw-spacing": {
+    meta: {
+      type: "problem",
+      docs: { description: "No raw spacing length in page code; use the kit spacing scale (SPACE / space(), Tailwind scale classes)" },
+      messages: {
+        kit: "Raw spacing ({{what}}): use SPACE.<name> or space(<step>) from the kit (0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96) or a Tailwind scale class, so every page keeps one rhythm. (AA-1201)",
+      },
+      schema: [],
+    },
+    create: (context) => {
+      const report = (node, what) => context.report({ node, messageId: "kit", data: { what } });
+      return {
+        Property(node) {
+          const k = propKey(node);
+          if (SPACING_KEYS.has(k) && rawLength(node.value)) report(node, k);
+        },
+        ...stringVisitors((node, text) => {
+          if (text && TW_SPACING.test(text)) report(node, "Tailwind arbitrary spacing");
+        }),
+      };
+    },
+  },
+
   "no-class-name": rule(
     "No className on JSX in pages (inline preset: inline style + K tokens)",
     `No className on JSX in page code: use inline style with K.<token> and the kit components from ${KIT}. ${REF}`,
@@ -465,7 +594,7 @@ export const RULES = {
   ),
 };
 
-export const plugin = { meta: { name: "aa-kit", version: "1.2.0" }, rules: RULES };
+export const plugin = { meta: { name: "aa-kit", version: "1.3.0" }, rules: RULES };
 
 const SHARED = [
   "no-raw-main", "no-raw-table", "no-raw-dialog", "no-hex-colour", "no-hand-styled-button", "no-raw-aa-var",
@@ -485,6 +614,11 @@ export const ACCENT_TEXT_RULES = { "aa-kit/no-accent-text": "error" };
 /** Rule 11 (AA-1217), staged on its own like rule 10: an app adds `...NATIVE_DIALOG_RULES` in the PR that removes or
  *  freezes (eslint-suppressions.json) its existing browser confirm() / alert() / prompt() calls. */
 export const NATIVE_DIALOG_RULES = { "aa-kit/no-native-dialog": "error" };
+
+/** Rules 12-13 (AA-1201), staged on their own like rules 10 and 11: an app adds `...SCALE_RULES` in the PR that freezes
+ *  its existing raw font sizes and spacing in eslint-suppressions.json (`npx eslint --suppress-rule aa-kit/no-raw-font-size
+ *  --suppress-rule aa-kit/no-raw-spacing`); the counts then only shrink, one codemod PR at a time. */
+export const SCALE_RULES = { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-spacing": "error" };
 
 /** The rule map of a preset, every rule at `severity` (default "error"). */
 export function kitRules(preset, severity = "error") {

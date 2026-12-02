@@ -18,7 +18,7 @@ import { useWords } from "./words";
 const metricLabel = { fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
   color: K.muted2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
 
-const metricGap = `${SPACE.sm}px ${SPACE.md}px`;
+const metricGap = `${SPACE.sm} ${SPACE.md}`;
 const metricPair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: metricGap } as const;
 
 function Metric({ label, value, level, sub }: { label: string; value: string; level?: string; sub?: string }) {
@@ -97,7 +97,7 @@ function Tile({ tile, sig, compare }: { tile: AppTile; sig: Signals; compare: bo
   const w = useWords();
   return (
     <div data-testid={`status-app-${tile.app}`} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md,
-      padding: `${SPACE.md}px ${SPACE.md}px`, background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
+      padding: SPACE.md, background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
       <div style={{ ...rowWrap, justifyContent: "space-between" }}>
         <span style={{ fontWeight: 700, color: K.ink }}>{w.app(tile.app)}</span>
         <span title={tile.overall.reason}>

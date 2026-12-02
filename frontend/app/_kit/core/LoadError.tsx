@@ -17,7 +17,7 @@ import type { CSSProperties } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { useT } from "./useI18n";
 
 export type LoadErrorProps = {
@@ -52,10 +52,10 @@ export function LoadError({ what, message, detail, onRetry, retrying = false, ba
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 12,
+        gap: SPACE.md,
         flexWrap: "wrap",
         fontFamily: sans,
-        fontSize: 13,
+        fontSize: TYPE.small,
         color: K.ink,
         ...frame,
         ...style,
@@ -65,7 +65,7 @@ export function LoadError({ what, message, detail, onRetry, retrying = false, ba
       <span style={{ flex: 1, minWidth: 180, lineHeight: 1.5 }}>
         {text}
         {detail && detail !== text && (
-          <span data-kit-load-error-detail="" style={{ display: "block", fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>
+          <span data-kit-load-error-detail="" style={{ display: "block", fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
             {detail}
           </span>
         )}

@@ -18,7 +18,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
-import { K, sans, serif } from "./tokens";
+import { K, TYPE, sans, serif, SPACE, space } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -174,8 +174,8 @@ export function Drawer({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
-            padding: "16px 20px",
+            gap: SPACE.md,
+            padding: `${SPACE.lg} ${space(5)}`,
             borderBottom: `1px solid ${K.line}`,
             flexShrink: 0,
           }}
@@ -195,7 +195,7 @@ export function Drawer({
               minWidth: 0,
               overflowWrap: "break-word",
               fontFamily: serif,
-              fontSize: 17,
+              fontSize: TYPE.h2,
               fontWeight: 600,
               color: K.ink,
             }}
@@ -218,7 +218,7 @@ export function Drawer({
             <X size={18} />
           </button>
         </div>
-        <div style={{ flex: 1, overflow: "auto", padding: "18px 20px", fontSize: 14, color: K.body }}>
+        <div style={{ flex: 1, overflow: "auto", padding: "18px 20px", fontSize: TYPE.body, color: K.body }}>
           {children}
         </div>
         {footer && (
@@ -226,7 +226,7 @@ export function Drawer({
             style={{
               display: "flex",
               justifyContent: "flex-end",
-              gap: 8,
+              gap: SPACE.sm,
               padding: "14px 20px",
               borderTop: `1px solid ${K.line}`,
               flexShrink: 0,

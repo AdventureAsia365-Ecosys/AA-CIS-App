@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -130,7 +130,7 @@ export function RowMenu({ items, label, testId }: { items: RowMenuItem[]; label?
         >
           {items.map((it) => (
             <div key={it.label}>
-              {it.divider && <div aria-hidden="true" style={{ margin: "4px 0", borderTop: `1px solid ${K.line2}` }} />}
+              {it.divider && <div aria-hidden="true" style={{ margin: `${SPACE.xs} 0`, borderTop: `1px solid ${K.line2}` }} />}
               <button
                 type="button"
                 role="menuitem"
@@ -143,7 +143,7 @@ export function RowMenu({ items, label, testId }: { items: RowMenuItem[]; label?
                 className="aa-kit-rowmenu-item"
                 style={{
                   display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "8px 14px",
-                  textAlign: "left", fontSize: 13, fontFamily: sans, border: "none",
+                  textAlign: "left", fontSize: TYPE.small, fontFamily: sans, border: "none",
                   cursor: it.disabled ? "not-allowed" : "pointer", opacity: it.disabled ? 0.5 : 1,
                 }}
               >

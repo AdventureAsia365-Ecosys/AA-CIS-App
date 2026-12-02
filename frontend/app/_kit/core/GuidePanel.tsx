@@ -10,7 +10,7 @@
 // works: everything wraps, nothing scrolls sideways, and long words break.
 
 import { AlertTriangle, ArrowRight, Info } from "lucide-react";
-import { K, RADIUS, alpha, sans } from "./tokens";
+import { K, TYPE, RADIUS, alpha, sans, SPACE } from "./tokens";
 import { TONE } from "./primitives";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
@@ -22,14 +22,14 @@ import {
 /** The kit's control-card captions (core/guide.ts GUIDE_CONTROL_CAPTIONS), in the UI language. */
 const CONTROL_CAPTION = { does: "ctlDoes", cost: "ctlCost", when: "ctlWhen", avoid: "ctlAvoid" } as const;
 
-const PROSE: React.CSSProperties = { margin: "8px 0", color: K.body };
+const PROSE: React.CSSProperties = { margin: `${SPACE.sm} 0`, color: K.body };
 
 /** A label the page prints, shown as a neutral pill (same tone as the kit Badge, without its caps). */
 function Chip({ children }: { children: React.ReactNode }) {
   const t = TONE.neutral;
   return (
     <span style={{ display: "inline-block", padding: "1px 9px", borderRadius: RADIUS.pill, background: t.bg,
-      color: t.fg, fontSize: 12, fontWeight: 500, lineHeight: "20px" }}>
+      color: t.fg, fontSize: TYPE.caption, fontWeight: 500, lineHeight: "20px" }}>
       {children}
     </span>
   );
@@ -37,13 +37,13 @@ function Chip({ children }: { children: React.ReactNode }) {
 
 function Terms({ items, uiLabels }: { items: GuideTerm[]; uiLabels?: boolean }) {
   return (
-    <dl style={{ margin: "8px 0" }}>
+    <dl style={{ margin: `${SPACE.sm} 0` }}>
       {items.map((t) => (
-        <div key={t.term} style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", padding: "8px 0",
+        <div key={t.term} style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}`, padding: `${SPACE.sm} 0`,
           borderBottom: `1px solid ${K.line2}` }}>
           <dt style={{ flex: "0 0 210px", maxWidth: "100%", fontWeight: 600, color: K.ink }}>
             {uiLabels ? (
-              <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+              <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs }}>
                 {t.term.split(" / ").map((x) => <Chip key={x}>{x}</Chip>)}
               </span>
             ) : t.term}
@@ -61,7 +61,7 @@ function Callout({ tone, title, text }: { tone: "note" | "warning"; title?: stri
   const line = warn ? K.amber : K.info;
   const Icon = warn ? AlertTriangle : Info;
   return (
-    <div role="note" style={{ display: "flex", gap: 10, margin: "12px 0", padding: "10px 12px",
+    <div role="note" style={{ display: "flex", gap: 10, margin: `${SPACE.md} 0`, padding: "10px 12px",
       borderRadius: RADIUS.md, border: `1px solid ${alpha(line, 35)}`, borderLeft: `3px solid ${line}`,
       background: warn ? K.amberSoft : K.infoSoft }}>
       <Icon size={16} color={line} aria-hidden style={{ flexShrink: 0, marginTop: 3 }} />
@@ -76,12 +76,12 @@ function Callout({ tone, title, text }: { tone: "note" | "warning"; title?: stri
 function Flow({ steps }: { steps: string[] }) {
   const tk = useT(KIT_MESSAGES);
   return (
-    <ol aria-label={tk("stepsInOrder")} style={{ listStyle: "none", padding: 0, margin: "12px 0", display: "flex",
+    <ol aria-label={tk("stepsInOrder")} style={{ listStyle: "none", padding: 0, margin: `${SPACE.md} 0`, display: "flex",
       flexWrap: "wrap", alignItems: "center", gap: 6 }}>
       {steps.map((s, i) => (
         <li key={`${i}-${s}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
           <span style={{ padding: "6px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`,
-            background: K.bg, color: K.ink, fontSize: 12.5, lineHeight: 1.35 }}>{s}</span>
+            background: K.bg, color: K.ink, fontSize: TYPE.small, lineHeight: 1.35 }}>{s}</span>
           {i < steps.length - 1 && <ArrowRight size={14} color={K.muted2} aria-hidden style={{ flexShrink: 0 }} />}
         </li>
       ))}
@@ -93,16 +93,16 @@ function Control({ b }: { b: Extract<GuideBlock, { kind: "control" }> }) {
   const tk = useT(KIT_MESSAGES);
   const rows = (["does", "cost", "when", "avoid"] as const).filter((k) => b[k]);
   return (
-    <div style={{ margin: "12px 0", padding: "12px 14px", borderRadius: RADIUS.lg, border: `1px solid ${K.line}`,
+    <div style={{ margin: `${SPACE.md} 0`, padding: "12px 14px", borderRadius: RADIUS.lg, border: `1px solid ${K.line}`,
       background: K.bg }}>
       {/* Plain bold text, not a button look-alike: the card describes the page's button, it is not clickable. */}
-      <div style={{ color: K.ink, fontSize: 13.5, fontWeight: 600 }}>{b.label}</div>
-      <dl style={{ margin: "8px 0 0", display: "grid", gap: 8 }}>
+      <div style={{ color: K.ink, fontSize: TYPE.body, fontWeight: 600 }}>{b.label}</div>
+      <dl style={{ margin: `${SPACE.sm} 0 0`, display: "grid", gap: SPACE.sm }}>
         {rows.map((k) => (
           <div key={k}>
-            <dt style={{ fontSize: 11.5, fontWeight: 600, color: k === "avoid" ? K.danger : K.muted }}>
+            <dt style={{ fontSize: TYPE.caption, fontWeight: 600, color: k === "avoid" ? K.danger : K.muted }}>
               {tk(CONTROL_CAPTION[k])}</dt>
-            <dd style={{ margin: "2px 0 0", color: K.body }}>{b[k]}</dd>
+            <dd style={{ margin: `${SPACE["2xs"]} 0 0`, color: K.body }}>{b[k]}</dd>
           </div>
         ))}
       </dl>
@@ -115,12 +115,12 @@ function Block({ b }: { b: GuideBlock }) {
     case "paragraph":
       return <p style={PROSE}>{b.text}</p>;
     case "subheading":
-      return <h4 style={{ margin: "18px 0 6px", fontSize: 13.5, fontWeight: 600, color: K.ink }}>{b.text}</h4>;
+      return <h4 style={{ margin: "18px 0 6px", fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{b.text}</h4>;
     case "list": {
       const Tag = b.ordered ? "ol" : "ul";
       return (
-        <Tag style={{ margin: "8px 0", paddingLeft: 22, color: K.body }}>
-          {b.items.map((x, i) => <li key={i} style={{ marginBottom: 5, paddingLeft: 2 }}>{x}</li>)}
+        <Tag style={{ margin: `${SPACE.sm} 0`, paddingLeft: 22, color: K.body }}>
+          {b.items.map((x, i) => <li key={i} style={{ marginBottom: 5, paddingLeft: SPACE["2xs"] }}>{x}</li>)}
         </Tag>
       );
     }
@@ -142,8 +142,8 @@ function Section({ id, n, heading, children }: { id: string; n: number; heading:
   return (
     <section id={anchor} aria-labelledby={`${anchor}-h`}
       style={{ scrollMarginTop: 80, marginTop: 22, paddingTop: 18, borderTop: `1px solid ${K.line}` }}>
-      <h3 id={`${anchor}-h`} style={{ margin: "0 0 6px", fontSize: 16, fontWeight: 600, color: K.ink }}>
-        <span style={{ color: K.accentDeep, marginRight: 8, fontVariantNumeric: "tabular-nums" }}>{n}.</span>
+      <h3 id={`${anchor}-h`} style={{ margin: "0 0 6px", fontSize: TYPE.h3, fontWeight: 600, color: K.ink }}>
+        <span style={{ color: K.accentDeep, marginRight: SPACE.sm, fontVariantNumeric: "tabular-nums" }}>{n}.</span>
         {heading}
       </h3>
       {children}
@@ -160,21 +160,21 @@ export function GuidePanel({ content, testId = "guide-panel" }: { content: Guide
     <article data-testid={testId} aria-labelledby={`${testId}-title`}
       style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "clamp(14px, 3vw, 24px)",
         background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, fontFamily: sans,
-        fontSize: 13.5, lineHeight: 1.6, color: K.body, overflowWrap: "anywhere" }}>
-      <h2 id={`${testId}-title`} style={{ margin: 0, fontSize: 19, fontWeight: 600, color: K.ink }}>
+        fontSize: TYPE.body, lineHeight: 1.6, color: K.body, overflowWrap: "anywhere" }}>
+      <h2 id={`${testId}-title`} style={{ margin: 0, fontSize: TYPE.h2, fontWeight: 600, color: K.ink }}>
         {content.title}
       </h2>
       {content.intro && <p style={{ margin: "6px 0 0", color: K.muted }}>{content.intro}</p>}
       <div className={outline.length >= GUIDE_TOC_MIN_SECTIONS ? "aa-guide-layout aa-guide-layout--toc" : "aa-guide-layout"}>
       {outline.length >= GUIDE_TOC_MIN_SECTIONS && (
-        <nav aria-label={tk("onThisPage")} className="aa-guide-toc" style={{ marginTop: 16, padding: "12px 14px",
+        <nav aria-label={tk("onThisPage")} className="aa-guide-toc" style={{ marginTop: SPACE.lg, padding: "12px 14px",
           borderRadius: RADIUS.lg, border: `1px solid ${K.line}`, background: K.bg }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: K.muted, marginBottom: 6 }}>{tk("onThisPage")}</div>
+          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: 6 }}>{tk("onThisPage")}</div>
           <ol className="aa-guide-toc-list" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid",
-            gap: "4px 16px" }}>
+            gap: `${SPACE.xs} ${SPACE.lg}` }}>
             {outline.map((o) => (
               <li key={o.id}>
-                <a href={`#${guideAnchor(o.id)}`} style={{ color: K.ink2, textDecoration: "none", fontSize: 13 }}>
+                <a href={`#${guideAnchor(o.id)}`} style={{ color: K.ink2, textDecoration: "none", fontSize: TYPE.small }}>
                   <span style={{ color: K.muted2, marginRight: 6, fontVariantNumeric: "tabular-nums" }}>{o.n}.</span>
                   {o.heading}
                 </a>

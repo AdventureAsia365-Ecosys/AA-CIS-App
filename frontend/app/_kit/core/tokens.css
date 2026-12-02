@@ -280,8 +280,11 @@
    <body>, TripPlanner) and with a Google Fonts <link> (CIS, Partner, Booking: the variable is unset, so the family
    name is used). Families are those of brand.ts (FONT_SANS / FONT_DISPLAY / FONT_MONO). Script faces stay app-local
    (Booking --bk-font-*, TripPlanner --tp-font-script).
-   The other scales were introduced by TripPlanner AA-995 ("Golden Hour") and promoted unchanged by AA-994 S1b; the
-   CIS admin does not read them yet (its components use `K` numbers). */
+   Two type scales (AA-1201, S300 UI audit sec. 6.2): the fluid *expressive* scale `--aa-text-*` of the public pages
+   (TripPlanner AA-995 "Golden Hour", promoted by AA-994 S1b; the commercial site) and the fixed *productive* scale
+   `--aa-type-*` / `--aa-leading-*` of the admin apps and the agency app (12 px is the floor). The kit reads the
+   productive scale through TYPE / LEADING / TEXT in tokens.ts, spacing through SPACE / space(), and its numeric RADIUS
+   equals the radius scale here (lib/kitScale.test.mjs checks all three against this file). */
 :root {
   --aa-font-sans:    var(--font-poppins, "Poppins"), system-ui, -apple-system, "Segoe UI", sans-serif;
   --aa-font-display: var(--font-fahkwang, "Fahkwang"), var(--font-poppins, "Poppins"), Georgia, serif;
@@ -290,6 +293,7 @@
   /* Fluid type between 390 and 1440 px (clamp is linear on vw). */
   --aa-text-display: clamp(2rem, 1.4rem + 2.6vw, 3.25rem);       /* 32 -> 52 */
   --aa-text-h1:      clamp(1.75rem, 1.35rem + 1.7vw, 2.5rem);    /* 28 -> 40 */
+  --aa-text-h2:      clamp(1.375rem, 1.2rem + 0.8vw, 1.875rem);  /* 22 -> 30 */
   --aa-text-h3:      clamp(1.125rem, 1.08rem + 0.2vw, 1.25rem);  /* 18 -> 20 */
   --aa-text-lead:    1.0625rem;                                  /* 17; 18 from 1024 px */
   --aa-text-body:    1rem;
@@ -297,14 +301,32 @@
   --aa-text-caption: 0.8125rem;
   --aa-text-kicker:  0.75rem;
 
-  --aa-radius-sm:   6px;   /* badges, small chips */
-  --aa-radius-md:   12px;  /* inputs, thumbs */
-  --aa-radius-lg:   16px;  /* cards */
-  --aa-radius-xl:   24px;  /* hero search card */
+  /* Productive type (admin apps, agency app): size / line height. caption is the floor (table meta, badges, nav group
+     titles); body is the default UI and table text; h1 is the one page title; metric is a KPI value (tabular-nums).
+     Weights 400 / 500 / 600 only. The 12 / 13 / 14 steps have the values of kicker / caption / small above. */
+  --aa-type-caption: 0.75rem;   --aa-leading-caption: 1rem;      /* 12 / 16 */
+  --aa-type-small:   0.8125rem; --aa-leading-small:   1.125rem;  /* 13 / 18 */
+  --aa-type-body:    0.875rem;  --aa-leading-body:    1.25rem;   /* 14 / 20 */
+  --aa-type-h3:      1rem;      --aa-leading-h3:      1.5rem;    /* 16 / 24 */
+  --aa-type-h2:      1.25rem;   --aa-leading-h2:      1.75rem;   /* 20 / 28 */
+  --aa-type-h1:      1.5rem;    --aa-leading-h1:      2rem;      /* 24 / 32 */
+  --aa-type-metric:  1.75rem;   --aa-leading-metric:  2.25rem;   /* 28 / 36 */
+
+  /* One radius scale (AA-1201): tokens.ts RADIUS has the same numbers. */
+  --aa-radius-sm:   6px;   /* badges, chips */
+  --aa-radius-md:   8px;   /* inputs, square buttons */
+  --aa-radius-lg:   12px;  /* cards, drawers, tiles */
+  --aa-radius-xl:   16px;  /* dialogs, hero cards */
+  --aa-radius-2xl:  24px;  /* hero search */
   --aa-radius-pill: 999px;
 
+  /* One spacing scale on a 4 px base (AA-1201): 0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96. tokens.ts SPACE names
+     the common steps, space(step) reaches every one. Small steps inside controls, middle ones between components,
+     large ones for page layout. */
+  --aa-space-0: 0;    --aa-space-0_5: 2px;
   --aa-space-1: 4px;  --aa-space-2: 8px;  --aa-space-3: 12px; --aa-space-4: 16px; --aa-space-5: 20px;
-  --aa-space-6: 24px; --aa-space-7: 32px; --aa-space-8: 48px; --aa-space-9: 64px; --aa-space-10: 96px;
+  --aa-space-6: 24px; --aa-space-7: 32px; --aa-space-8: 40px; --aa-space-9: 48px; --aa-space-10: 64px;
+  --aa-space-11: 96px;
 
   --aa-z-header: 30;
   --aa-z-sticky-cta: 40;

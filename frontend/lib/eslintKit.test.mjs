@@ -13,7 +13,8 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  ACCENT_TEXT_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, STAGED_RULES, isModule, kitConfig, kitRules, plugin, resolveImport,
+  ACCENT_TEXT_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES, STAGED_RULES, isModule, kitConfig, kitRules,
+  plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
 
@@ -216,6 +217,54 @@ tester.run("aa-kit/no-native-dialog", RULES["no-native-dialog"], {
   ],
 });
 
+// AA-1201 rule 12: raw font sizes (style key, SVG attribute, font shorthand, CSS text, Tailwind arbitrary size).
+tester.run("aa-kit/no-raw-font-size", RULES["no-raw-font-size"], {
+  valid: [
+    page(`const P = () => <div style={{ fontSize: TYPE.body, ...TEXT.caption }} />;`),
+    page(`const P = ({ fz }) => <div style={{ fontSize: fz }} />;`),
+    page(`const s = { fontSize: "inherit" }; const t = { fontSize: "120%" }; const u = { fontSize: 0 };`),
+    page(`const P = ({ sm }) => <div style={{ fontSize: sm ? TYPE.caption : TYPE.small }} />;`),
+    page(`const s = { font: "inherit" }; const t = { lineHeight: 1.4, padding: 13 };`),
+    page(`const P = () => <p className="text-body text-muted text-[var(--x)] text-[#fff]">x</p>;`),
+    page(`const P = () => <text fontSize={TYPE.caption}>x</text>;`),
+    page(`type S = { fontSize: 13 }; const label = "Size 13px";`),
+  ],
+  invalid: [
+    bad(`const P = () => <div style={{ fontSize: 13 }} />;`),
+    bad(`const s = { fontSize: "0.8rem" }; const t = { "font-size": "12px" };`, 2),
+    bad(`const P = ({ sm }) => <div style={{ fontSize: sm ? 12 : TYPE.small }} />;`),
+    bad(`const P = ({ fz }) => <span style={{ fontSize: fz - 1 }} />;`),
+    bad(`const P = () => <span style={{ font: "600 13px Poppins" }} />;`),
+    bad(`const P = () => <text fontSize={11}>x</text>;`),
+    bad(`const P = () => <text fontSize="11">x</text>;`),
+    bad(`const css = \`.x{font-size: 14px}\`;`),
+    bad(`const P = () => <p className="md:text-[13px] font-medium">x</p>;`),
+    bad(`const c = cn("text-[0.8rem]", ok);`),
+  ],
+});
+
+// AA-1201 rule 13: raw spacing lengths (padding*, margin*, gap) and Tailwind arbitrary spacing classes.
+tester.run("aa-kit/no-raw-spacing", RULES["no-raw-spacing"], {
+  valid: [
+    page(`const P = () => <div style={{ padding: SPACE.md, gap: space(5), margin: 0, marginLeft: "auto" }} />;`),
+    page(`const s = { padding: \`\${SPACE.sm} \${SPACE.md}\`, margin: "0 auto", paddingTop: "10%" };`),
+    page(`const s = { padding: pad, gap: g, width: 320, top: 12, borderWidth: 1 };`),
+    page(`const P = () => <div className="p-3 gap-2 mt-[var(--x)] px-gutter" />;`),
+    page(`type S = { gap: 6 }; const copy = "gap: 6px";`),
+  ],
+  invalid: [
+    bad(`const P = () => <div style={{ padding: 12, gap: 6 }} />;`, 2),
+    bad(`const s = { padding: "6px 10px" };`),
+    bad(`const s = { margin: "0 0 0 -1px" };`),
+    bad(`const s = { paddingInline: \`\${SPACE.sm} 14px\` };`),
+    bad(`const s = { "margin-top": "1.5rem", rowGap: "4px" };`, 2),
+    bad(`const P = ({ sm }) => <div style={{ gap: sm ? 4 : SPACE.sm }} />;`),
+    bad(`const P = ({ depth }) => <div style={{ paddingLeft: depth * 12 }} />;`),
+    bad(`const P = () => <div className="flex gap-[6px] -mt-[2px]" />;`),
+    bad(`const c = clsx("p-[13px]", "space-y-[3px]");`, 2),
+  ],
+});
+
 test("resolveImport maps the @/ alias and relative paths to app-root paths without extension", () => {
   const root = "/r";
   assert.equal(resolveImport("@/app/_kit", "/r/app/x/page.tsx", root), "app/_kit");
@@ -264,6 +313,12 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   assert.deepEqual(NATIVE_DIALOG_RULES, { "aa-kit/no-native-dialog": "error" });
   assert.ok(plugin.rules["no-native-dialog"]);
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-native-dialog"));
+  // AA-1201: rules 12-13 are staged on their own too (a kit sync must not turn a consumer's lint red).
+  assert.deepEqual(SCALE_RULES, { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-spacing": "error" });
+  for (const n of ["no-raw-font-size", "no-raw-spacing"]) {
+    assert.ok(plugin.rules[n]);
+    for (const names of Object.values(PRESETS)) assert.ok(!names.includes(n));
+  }
 });
 
 test("kit-new-rules: a rule is new only when on at the head and off at the base for every file listing it", async () => {
@@ -282,7 +337,7 @@ test("kit-new-rules: a rule is new only when on at the head and off at the base 
 test("frontend eslint.config.mjs: kit preset at error on page code, the kit folder exempt", async () => {
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
-  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog"]) {
+  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog", "no-raw-font-size", "no-raw-spacing"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));

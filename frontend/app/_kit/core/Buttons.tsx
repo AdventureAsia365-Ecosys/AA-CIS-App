@@ -45,7 +45,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { K, RADIUS, sans, BTN_RADIUS, BTN_PRIMARY_TEXT } from "./tokens";
+import { K, TYPE, RADIUS, sans, BTN_RADIUS, BTN_PRIMARY_TEXT, SPACE } from "./tokens";
 
 // ── shared ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -216,7 +216,7 @@ export function Button(props: ButtonProps) {
   const { children, variant = "secondary", size: ownSize = "md", caps = false, style = {}, className, ...rest } = props;
   const size = useContext(ButtonSizeContext) ?? ownSize;
   const pad = { sm: "5px 12px", md: "8px 16px", lg: "10px 22px" }[size];
-  const fz = { sm: 11, md: 13, lg: 14 }[size];
+  const fz = { sm: TYPE.caption, md: TYPE.small, lg: TYPE.body }[size];
   // secondary is the adventure.asia gold outline (EXPLORE); primary is the gold pill (ENQUIRE).
   const base: Record<ButtonVariant, CSSProperties> = {
     primary: { background: K.accent, color: "var(--aa-on-accent)", border: `1px solid ${K.accent}` },
@@ -293,7 +293,7 @@ export function LinkButton(props: LinkButtonProps) {
           border: "none",
           background: "transparent",
           color,
-          fontSize: size === "inherit" ? "inherit" : size === "sm" ? 12 : 13,
+          fontSize: size === "inherit" ? "inherit" : size === "sm" ? TYPE.caption : TYPE.small,
           fontWeight: weight === "regular" ? 400 : 600,
           lineHeight: "inherit",
           textAlign: "left",
@@ -414,7 +414,7 @@ function chipStyle(on: boolean, size: "sm" | "md"): CSSProperties {
     border: `1px solid ${on ? K.accent : K.line}`,
     background: on ? K.accentTint : "transparent",
     color: on ? K.accentDeep : K.muted,
-    fontSize: size === "sm" ? 12 : 13,
+    fontSize: size === "sm" ? TYPE.caption : TYPE.small,
     fontWeight: on ? 600 : 500,
   };
 }
@@ -569,7 +569,7 @@ export function SegmentedControl<V extends string>({
   }
 
   const chips = appearance === "chips";
-  const fz = size === "sm" ? 12 : 13;
+  const fz = size === "sm" ? TYPE.caption : TYPE.small;
   return (
     <>
       <ButtonStyles />
@@ -584,8 +584,8 @@ export function SegmentedControl<V extends string>({
           maxWidth: "100%",
           minWidth: 0,
           ...(chips
-            ? { gap: 8, flexWrap: "wrap" }
-            : { gap: 4, padding: 4, background: K.line2, borderRadius: RADIUS.md, width: "fit-content", overflowX: "auto" }),
+            ? { gap: SPACE.sm, flexWrap: "wrap" }
+            : { gap: SPACE.xs, padding: SPACE.xs, background: K.line2, borderRadius: RADIUS.md, width: "fit-content", overflowX: "auto" }),
           ...style,
         }}
       >
@@ -634,7 +634,7 @@ export function SegmentedControl<V extends string>({
             >
               {o.label}
               {o.count != null && (
-                <span style={{ fontSize: fz - 1, fontWeight: 400, color: on ? K.accentDeep : K.muted2 }}>{o.count}</span>
+                <span style={{ fontSize: TYPE.caption, fontWeight: 400, color: on ? K.accentDeep : K.muted2 }}>{o.count}</span>
               )}
             </button>
           );
@@ -722,13 +722,13 @@ export function ListButton(props: ListButtonProps) {
           display: "flex",
           width: "100%",
           alignItems: "center",
-          gap: 8,
+          gap: SPACE.sm,
           padding: density === "compact" ? "6px 8px" : "8px 12px",
           border: "none",
           borderRadius: RADIUS.sm,
           background: selected ? K.accentTint : "transparent",
           color: tone === "danger" ? K.danger : K.ink,
-          fontSize: density === "compact" ? 12 : 13,
+          fontSize: density === "compact" ? TYPE.caption : TYPE.small,
           fontWeight: selected ? 600 : 400,
           textAlign: "left",
           cursor: rest.disabled ? "not-allowed" : "pointer",

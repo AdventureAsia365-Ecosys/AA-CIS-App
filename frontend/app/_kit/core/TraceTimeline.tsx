@@ -12,7 +12,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { TONE, type Tone } from "./primitives";
-import { K, RADIUS, mono, sans } from "./tokens";
+import { K, TYPE, RADIUS, mono, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -89,7 +89,7 @@ export function TraceTimeline({
   if (events.length === 0) {
     return (
       <div data-testid={testId} className={className}
-        style={{ fontFamily: sans, fontSize: 13, color: K.muted, padding: "12px 0", ...style }}>
+        style={{ fontFamily: sans, fontSize: TYPE.small, color: K.muted, padding: `${SPACE.md} 0`, ...style }}>
         {emptyText ?? t("timelineEmpty")}
       </div>
     );
@@ -120,26 +120,26 @@ export function TraceTimeline({
                 background: tone.fg, boxShadow: `0 0 0 3px ${tone.bg}`,
               }} />
             </span>
-            <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
-              <span style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
-                <span style={{ fontFamily: mono, fontSize: 11.5, color: K.muted, whiteSpace: "nowrap" }}
+            <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0, flex: 1 }}>
+              <span style={{ display: "flex", gap: SPACE.sm, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
+                <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, whiteSpace: "nowrap" }}
                   title={clock(e.at)}>
                   +{formatDuration(origin ? sinceStart(e.at, origin) : 0)}
                 </span>
                 {e.label != null && (
                   <span style={{
-                    fontSize: 11, fontWeight: 600, color: tone.fg, background: tone.bg, borderRadius: RADIUS.sm,
+                    fontSize: TYPE.caption, fontWeight: 600, color: tone.fg, background: tone.bg, borderRadius: RADIUS.sm,
                     padding: "1px 6px", whiteSpace: "nowrap",
                   }}>{e.label}</span>
                 )}
-                <span style={{ fontSize: 13, color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{e.title}</span>
+                <span style={{ fontSize: TYPE.small, color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{e.title}</span>
               </span>
               {e.detail != null && (
-                <span style={{ fontSize: 12, color: K.muted, minWidth: 0, overflowWrap: "anywhere" }}>{e.detail}</span>
+                <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 0, overflowWrap: "anywhere" }}>{e.detail}</span>
               )}
             </span>
-            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, flexShrink: 0,
-              fontFamily: mono, fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE["2xs"], flexShrink: 0,
+              fontFamily: mono, fontSize: TYPE.caption, fontVariantNumeric: "tabular-nums" }}>
               {e.amount != null && <span style={{ color: K.ink }}>{e.amount}</span>}
               {e.durationMs != null && <span style={{ color: K.muted }}>{formatDuration(e.durationMs)}</span>}
             </span>

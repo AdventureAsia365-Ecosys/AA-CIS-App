@@ -14,7 +14,8 @@
 // keyboard check drives it); the older core components join it with S1d. AA-1217: ConfirmModal v2 (the object and the
 // consequence, `useConfirm()` awaiting the answer) and the toasts, with the undoable toast (its own ToastProvider, so
 // the gallery works in an app shell without one). AA-1226 adds the ChangeDiff (an update with an enum, an id with a
-// name, an instant, a boolean and a folded unchanged field).
+// name, an instant, a boolean and a folded unchanged field). AA-1201 opens it with the scale: every productive type
+// step, the spacing steps and the radius table (tokens.ts TYPE / TEXT, SPACE_STEPS / space(), RADIUS).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -42,12 +43,12 @@ import { ChangeDiff } from "./ChangeDiff";
 import { DateField } from "./DateField";
 import { ShellFrame } from "./ShellFrame";
 import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
-import { K, sans } from "./tokens";
+import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
 import { useLang, useT } from "./useI18n";
 
 const GRID: React.CSSProperties = {
-  display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", minWidth: 0,
+  display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", minWidth: 0,
 };
 
 // AA-1226: a status move with a supplier id the server named, an instant, a flag and one unchanged field.
@@ -63,7 +64,7 @@ const DIFF_DEMO = {
 function Entry({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <div data-kit-gallery={id} style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: 0 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted }}>
         {title}
       </div>
       {children}
@@ -73,9 +74,9 @@ function Entry({ id, title, children }: { id: string; title: string; children: R
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "baseline", flexWrap: "wrap", fontSize: 13, color: K.body }}>
+    <div style={{ display: "flex", gap: SPACE.md, alignItems: "baseline", flexWrap: "wrap", fontSize: TYPE.small, color: K.body }}>
       <span style={{ width: 120, flexShrink: 0, color: K.muted }}>{label}</span>
-      <span style={{ display: "inline-flex", gap: 16, flexWrap: "wrap", minWidth: 0 }}>{children}</span>
+      <span style={{ display: "inline-flex", gap: SPACE.lg, flexWrap: "wrap", minWidth: 0 }}>{children}</span>
     </div>
   );
 }
@@ -104,8 +105,8 @@ function TableDemo() {
     { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
   ], [t]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-      <div style={{ fontSize: 12, color: K.muted }}>{t("tableHint")}</div>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tableHint")}</div>
       <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-trips" getRowId={(r) => r.id}
         pageSize={3} pageSizeOptions={[3, 10]} searchable={false} onRowClick={setOpen} />
       <Drawer open={open !== null} onClose={() => setOpen(null)} title={open?.name} initialFocusRef={noteRef}
@@ -131,15 +132,15 @@ function TableDemo() {
 /** The ShellFrame with demo slots, in a box (embedded): a sidebar, a topbar with the phone menu button, a page. */
 function ShellDemo() {
   const t = useT(GALLERY_MESSAGES);
-  const item: React.CSSProperties = { display: "block", padding: "7px 12px", borderRadius: 6, fontSize: 13, color: "inherit" };
+  const item: React.CSSProperties = { display: "block", padding: "7px 12px", borderRadius: 6, fontSize: TYPE.small, color: "inherit" };
   return (
     <div style={{ height: 240, border: `1px solid ${K.line}`, borderRadius: 10, overflow: "hidden" }}>
       <ShellFrame
         embedded
         sidebarId="kit-gallery-shell-sidebar"
         sidebar={(c) => (
-          <nav aria-label={t("shellBrand")} style={{ width: 180, height: "100%", background: "var(--aa-side-bg)", color: "var(--aa-side-text)", padding: 12, boxSizing: "border-box" }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+          <nav aria-label={t("shellBrand")} style={{ width: 180, height: "100%", background: "var(--aa-side-bg)", color: "var(--aa-side-text)", padding: SPACE.md, boxSizing: "border-box" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.sm }}>
               <span style={{ fontWeight: 600, color: K.accent }}>{t("shellBrand")}</span>
               {c.drawerOpen && (
                 <IconButton label={t("shellCloseMenu")} variant="plain" onClick={c.closeDrawer}>
@@ -152,18 +153,65 @@ function ShellDemo() {
           </nav>
         )}
         topbar={(c) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: `1px solid ${K.line}`, background: K.card, fontSize: 12, color: K.muted }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, borderBottom: `1px solid ${K.line}`, background: K.card, fontSize: TYPE.caption, color: K.muted }}>
             <IconButton label={t("shellMenu")} onClick={c.openDrawer} aria-controls={c.sidebarId} aria-expanded={c.drawerOpen}>
               <Menu size={16} />
             </IconButton>
             <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t("shellTopbar")}</span>
           </div>
         )}
-        mainStyle={{ padding: 16, fontSize: 13, color: K.body }}
+        mainStyle={{ padding: SPACE.lg, fontSize: TYPE.small, color: K.body }}
         mainId="kit-gallery-shell-main"
       >
         {t("shellBody")}
       </ShellFrame>
+    </div>
+  );
+}
+
+const TYPE_PX: Record<TypeStep, string> = {
+  caption: "12/16", small: "13/18", body: "14/20", h3: "16/24", h2: "20/28", h1: "24/32", metric: "28/36",
+};
+
+/** AA-1201 — the scale itself: each type step with a sample line, the spacing steps as bars, the radius table. */
+function ScaleDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const label: React.CSSProperties = { ...TEXT.caption, color: K.muted, width: 96, flexShrink: 0 };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xl, minWidth: 0 }}>
+      <div data-kit-scale="type" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <div style={{ ...TEXT.small, fontWeight: 600, color: K.ink }}>{t("scaleType")}</div>
+        {(Object.keys(TYPE) as TypeStep[]).map((s) => (
+          <div key={s} style={{ display: "flex", gap: SPACE.md, alignItems: "baseline", minWidth: 0 }}>
+            <span style={label}>{s} {TYPE_PX[s]}</span>
+            <span style={{ ...TEXT[s], fontWeight: s === "caption" || s === "small" || s === "body" ? 400 : 600,
+              color: K.ink, minWidth: 0, overflowWrap: "anywhere",
+              fontVariantNumeric: s === "metric" ? "tabular-nums" : undefined }}>
+              {s === "metric" ? "1,284" : t("scaleSample")}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div data-kit-scale="space" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
+        <div style={{ ...TEXT.small, fontWeight: 600, color: K.ink }}>{t("scaleSpace")}</div>
+        {(Object.keys(SPACE_STEPS).map(Number) as SpaceStep[]).filter((s) => s > 0).sort((a, b) => a - b).map((s) => (
+          <div key={s} style={{ display: "flex", gap: SPACE.md, alignItems: "center", minWidth: 0 }}>
+            <span style={label}>space({s}) {SPACE_STEPS[s]}</span>
+            <span aria-hidden style={{ width: space(s), height: SPACE.sm, background: K.accentSoft, border: `1px solid ${K.accentBorder}` }} />
+          </div>
+        ))}
+      </div>
+      <div data-kit-scale="radius" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <div style={{ ...TEXT.small, fontWeight: 600, color: K.ink }}>{t("scaleRadius")}</div>
+        <div style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap" }}>
+          {Object.entries(RADIUS).map(([k, r]) => (
+            <div key={k} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "center" }}>
+              <span aria-hidden style={{ width: 56, height: 40, borderRadius: r, background: K.card, border: `1px solid ${K.line}` }} />
+              <span style={{ ...TEXT.caption, color: K.muted }}>{k} {r === RADIUS.pill ? "" : r}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -180,7 +228,7 @@ function FormDemo() {
   const [pay, setPay] = useState("card");
   return (
     <div style={GRID}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
         <Field label={t("formName")} required hint={t("formNameHint")}>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -195,7 +243,7 @@ function FormDemo() {
           <DateField value={day} onChange={setDay} style={{ height: 40, width: "100%" }} />
         </Field>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
         <Field label={t("formNote")} hint={t("formNoteHint")}>
           <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("formNotePlaceholder")} />
         </Field>
@@ -203,19 +251,19 @@ function FormDemo() {
           <Input value="BK-2026-0142" disabled readOnly />
         </Field>
         <Field label={t("formPay")} as="div">
-          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap" }}>
             {(["card", "transfer"] as const).map((v) => (
               <Radio key={v} name="kit-gallery-pay" value={v} checked={pay === v} onChange={() => setPay(v)}
                 label={t(v === "card" ? "formPayCard" : "formPayTransfer")} />
             ))}
           </div>
         </Field>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <Checkbox checked={notify} onChange={(e) => setNotify(e.target.checked)} label={t("formNotify")} />
           <Checkbox checked={false} indeterminate onChange={() => {}} label={t("formSome")} />
           <Checkbox checked disabled onChange={() => {}} label={t("formDisabled")} />
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <Input size="sm" placeholder={t("formSmall")} aria-label={t("formSmall")} style={{ width: 180 }} />
           <Select size="sm" aria-label={t("formStatus")} placeholder={t("formAnyStatus")} defaultValue=""
             options={[{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }]} />
@@ -263,8 +311,8 @@ function ButtonsDemo() {
         <IconButton label={t("btnRemoveRow")} variant="plain" size="sm" tone="danger" onClick={noop}>
           <Trash2 size={14} />
         </IconButton>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 4px 2px 10px",
-          borderRadius: 999, background: K.accentSoft, fontSize: 12, color: K.accentDeep }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: "2px 4px 2px 10px",
+          borderRadius: 999, background: K.accentSoft, fontSize: TYPE.caption, color: K.accentDeep }}>
           {t("btnChip")}
           <IconButton label={t("btnRemoveChip")} variant="plain" size="xs" round onClick={noop}><X size={12} /></IconButton>
         </span>
@@ -322,15 +370,15 @@ function ButtonsDemo() {
           ]} />
       </Row>
       <Row label={t("btnList")}>
-        <span style={{ display: "inline-flex", flexDirection: "column", gap: 8 }}>
+        <span style={{ display: "inline-flex", flexDirection: "column", gap: SPACE.sm }}>
           <span role="listbox" aria-label={t("btnPlaces")} style={{ display: "flex", flexDirection: "column", width: 220,
-            padding: 4, borderRadius: 8, border: `1px solid ${K.line}`, background: K.card }}>
+            padding: SPACE.xs, borderRadius: 8, border: `1px solid ${K.line}`, background: K.card }}>
             {[["hoan-kiem", t("btnTile")], ["old-quarter", t("formNameValue")]].map(([v, l]) => (
               <ListButton key={v} role="option" selected={place === v} onClick={() => setPlace(v)}>{l}</ListButton>
             ))}
           </span>
           <span role="menu" aria-label={t("menuTitle")} style={{ display: "flex", flexDirection: "column", width: 220,
-            padding: 4, borderRadius: 8, border: `1px solid ${K.line}`, background: K.card }}>
+            padding: SPACE.xs, borderRadius: 8, border: `1px solid ${K.line}`, background: K.card }}>
             <ListButton role="menuitem" onClick={noop}><Copy size={14} /> {t("menuDuplicate")}</ListButton>
             <ListButton role="menuitem" tone="danger" onClick={noop}><XCircle size={14} /> {t("btnCancelCase")}</ListButton>
           </span>
@@ -340,7 +388,7 @@ function ButtonsDemo() {
         <span style={{ display: "inline-block", width: 160 }}>
           <Pressable ariaLabel={t("btnOpenPhoto")} onClick={noop}
             style={{ height: 96, borderRadius: 8, background: "var(--aa-hero-bg)", color: "var(--aa-on-solid)",
-              fontSize: 12, display: "grid", placeItems: "end start", padding: 8 }}>
+              fontSize: TYPE.caption, display: "grid", placeItems: "end start", padding: SPACE.sm }}>
             {t("btnTile")}
           </Pressable>
         </span>
@@ -372,7 +420,7 @@ function AwaitConfirmDemo() {
       {confirmDialog}
       <Button size="sm" variant="secondary" onClick={() => void ask()}>{t("openAwait")}</Button>
       {answer && (
-        <span data-testid="kit-gallery-await-answer" style={{ fontSize: 12, color: K.muted }}>{t("lastAnswer", answer)}</span>
+        <span data-testid="kit-gallery-await-answer" style={{ fontSize: TYPE.caption, color: K.muted }}>{t("lastAnswer", answer)}</span>
       )}
     </>
   );
@@ -384,8 +432,8 @@ function ToastButtons() {
   const toast = useToast();
   const [log, setLog] = useState<string | null>(null);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         <Button size="sm" variant="secondary" onClick={() => toast.success(t("toastSaved"))}>{t("toastSuccess")}</Button>
         <Button size="sm" variant="secondary"
           onClick={() => toast.error(t("toastErrorMsg"), { action: { label: t("toastRetry"), onClick: () => {} } })}>
@@ -401,7 +449,7 @@ function ToastButtons() {
           {t("toastUndo")}
         </Button>
       </div>
-      <div data-testid="kit-gallery-toast-log" style={{ fontSize: 12, color: K.muted }}>{log ?? t("toastNote")}</div>
+      <div data-testid="kit-gallery-toast-log" style={{ fontSize: TYPE.caption, color: K.muted }}>{log ?? t("toastNote")}</div>
     </div>
   );
 }
@@ -414,21 +462,24 @@ export function KitGallery() {
 
   return (
     <div data-testid="kit-gallery" style={{ display: "flex", flexDirection: "column", gap: 28, minWidth: 0, fontFamily: sans }}>
+      <Entry id="scale" title={t("scaleTitle")}>
+        <ScaleDemo />
+      </Entry>
       <Entry id="section" title={t("sectionTitle")}>
         <div style={GRID}>
           <Section title={t("sectionTitle")} description={t("sectionDesc")}
             actions={<Button size="sm" variant="ghost">{t("edit")}</Button>}>
-            <div style={{ fontSize: 13, color: K.body }}>{t("sectionBody")}</div>
+            <div style={{ fontSize: TYPE.small, color: K.body }}>{t("sectionBody")}</div>
           </Section>
           <Section title={t("sectionFlush")} padded={false}>
-            <div style={{ padding: "12px 20px", fontSize: 13, color: K.body, borderBottom: `1px solid ${K.line2}` }}>
+            <div style={{ padding: `${SPACE.md} ${space(5)}`, fontSize: TYPE.small, color: K.body, borderBottom: `1px solid ${K.line2}` }}>
               {t("sectionFlushBody")}
             </div>
-            <div style={{ padding: "12px 20px", fontSize: 13, color: K.body }}>{t("sectionFlushBody")}</div>
+            <div style={{ padding: `${SPACE.md} ${space(5)}`, fontSize: TYPE.small, color: K.body }}>{t("sectionFlushBody")}</div>
           </Section>
           <Section>
             <Eyebrow>{t("eyebrow")}</Eyebrow>
-            <div style={{ fontSize: 13, color: K.body }}>{t("eyebrowBody")}</div>
+            <div style={{ fontSize: TYPE.small, color: K.body }}>{t("eyebrowBody")}</div>
           </Section>
         </div>
       </Entry>
@@ -461,7 +512,7 @@ export function KitGallery() {
             dateRange={{ fromKey: "kg_from", toKey: "kg_to", label: t("filterCreated") }}
           />
         </Suspense>
-        <div style={{ fontSize: 12, color: K.muted }}>{t("filterNote")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("filterNote")}</div>
       </Entry>
 
       <Entry id="form" title={t("formTitle")}>
@@ -487,7 +538,7 @@ export function KitGallery() {
       </Entry>
 
       <Entry id="confirm" title={t("confirmTitle")}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           <Button size="sm" onClick={() => setConfirm("plain")}>{t("openConfirm")}</Button>
           <Button size="sm" variant="danger" onClick={() => setConfirm("danger")}>{t("openDanger")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm("busy")}>{t("openBusy")}</Button>
@@ -517,7 +568,7 @@ export function KitGallery() {
           <AiNotice variant="publisher" testId="kit-gallery-ai-publisher" />
           <AiNotice variant="traveller" testId="kit-gallery-ai-traveller" />
           <AiNotice variant="narration" testId="kit-gallery-ai-narration" />
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <AiNotice variant="publisher" form="badge" testId="kit-gallery-ai-badge" />
             <AiNotice variant="staff" form="badge" testId="kit-gallery-ai-badge-staff" />
           </div>
@@ -533,7 +584,7 @@ export function KitGallery() {
       </Entry>
 
       <Entry id="formats" title={t("formatTitle")}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <Row label={t("fmtMoney")}>
             <Money amount="1845" currency="USD" />
             <Money amount="2390.5" currency="eur" />
