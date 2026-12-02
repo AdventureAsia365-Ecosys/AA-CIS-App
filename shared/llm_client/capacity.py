@@ -89,6 +89,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "llm_batch": BULK,           # AA-1076: the gateway batch lane (one provider batch per wave; no TPM of its own)
     "segment_research": BULK, "place_extract": BULK, "place_dedupe": BULK, "place_cards_build": BULK,
     "embedding_reembed": BULK, "writing_memory_mine": BULK, "writing_memory_r0": BULK, "writing_memory_r2": BULK,
+    "place_embed_fill": BULK,    # AA-1263: missing geo.tour_place embeddings (dry run $0, a fill is capped)
     "writing_memory_shadow": BULK, "writing_signal_backfill": BULK, "writing_signal_fact_filter": BULK,
     # prod: tenant work someone waits for
     "t2_rewrite": PROD, "t7_slate": PROD, "t8_angles": PROD, "t9_write": PROD, "supply_content_draft": PROD,

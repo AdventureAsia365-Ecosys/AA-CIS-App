@@ -7,7 +7,7 @@
 // supported way to render client-only values without a hydration mismatch warning).
 
 import { useSyncExternalStore } from "react";
-import { registerSessionCapabilities } from "@/lib/rbac";
+import { isReadOnlyRole, registerSessionCapabilities } from "@/lib/rbac";
 import { CAPS_COOKIE, ROLE_NAME_COOKIE } from "@/lib/staffSession";
 import { STAFF_VIEW_DISPLAY_COOKIE, parseDisplayCookie } from "@/lib/staffViewAs";
 
@@ -19,6 +19,12 @@ export interface AdminIdentity {
   roleName: string;
   /** AA-1157: the owner is viewing as this role (read-only; the cis_view display hint), else false. */
   viewing: boolean;
+  /** AA-1215: the cookies already say this session changes nothing (a view-as session or a read-only role). The API's
+   *  own answer (GET /admin/session, app/_kit/useSessionAccess.ts) adds the Dev-only E2E identity; a page asks
+   *  useCanWrite() (app/_kit/useCanWrite.ts), which reads both. */
+  readOnly: boolean;
+  /** AA-1215: the opposite of readOnly, for a page that only needs the cookie-level answer. */
+  canWrite: boolean;
 }
 
 function readCookie(name: string): string {
@@ -39,7 +45,7 @@ function readIdentity(): AdminIdentity {
     registerSessionCapabilities(view.role, view.caps);
     const rawUser = readCookie("cis_user");
     return { role: view.role, isAdmin: view.role === "admin", userName: rawUser ? decodeURIComponent(rawUser) : "Admin",
-      roleName: view.label, viewing: true };
+      roleName: view.label, viewing: true, readOnly: true, canWrite: false };
   }
   const role = readCookie("cis_role");
   const rawName = readCookie("cis_user");
@@ -53,15 +59,18 @@ function readIdentity(): AdminIdentity {
   const caps = decodeURIComponent(readCookie(CAPS_COOKIE)).split(",").filter(Boolean);
   if (role) registerSessionCapabilities(role, caps);
   const rawRoleName = readCookie(ROLE_NAME_COOKIE);
+  const readOnly = isReadOnlyRole(role);
   return { role, isAdmin: role === "admin", userName, roleName: rawRoleName ? decodeURIComponent(rawRoleName) : "",
-    viewing: false };
+    viewing: false, readOnly, canWrite: !readOnly };
 }
 
 // The cookie value is read fresh each snapshot; it only changes on login/logout (a navigation),
 // so there is no live subscription to maintain beyond the no-op below.
 const EMPTY = () => () => {};
 
-const SERVER: AdminIdentity = { role: "", isAdmin: false, userName: "Content", roleName: "", viewing: false };
+// AA-1215: before hydration nothing is known: no write control (canWrite false), and no read-only note either.
+const SERVER: AdminIdentity = { role: "", isAdmin: false, userName: "Content", roleName: "", viewing: false,
+  readOnly: false, canWrite: false };
 
 // Cache the client snapshot so useSyncExternalStore gets a stable reference between renders
 // (it compares by identity; a fresh object each call would loop).

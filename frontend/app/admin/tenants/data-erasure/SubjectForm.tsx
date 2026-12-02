@@ -8,7 +8,7 @@
 
 import { Play } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Button, K, Tabs, mono, useFormat, useT, Input } from "../../../_kit";
+import { Button, K, ReadOnlyNote, Tabs, mono, useFormat, useT, Input } from "../../../_kit";
 import {
   emailLooksValid, emailSha256, hoursSince, tenantIdProblem, type Subject, type TenantOption,
 } from "@/lib/dataErasure";
@@ -21,7 +21,25 @@ import { ER } from "./messages";
 const OTHER = "__other__";
 const isOffboarded = (t: TenantRef) => t.status === "offboarded";
 
-export default function SubjectForm({ tenants, tenantsError, retentionDays, now, send, onStarted }: {
+/** Run DRY RUN. AA-1215: a session that may not change data gets the kit read-only line instead. */
+function RunDryRun({ canWrite, disabled, busy, onRun }: {
+  canWrite: boolean; disabled: boolean; busy: boolean; onRun: () => void;
+}) {
+  const t = useT(ER);
+  if (!canWrite) return <ReadOnlyNote testId="erasure-run-read-only" />;
+  return (
+    <>
+      <Button variant="primary" onClick={onRun} disabled={disabled}>
+        <Play size={13} /> {busy ? t("starting") : t("runDry")}
+      </Button>
+      <span style={{ fontSize: 12.5, color: K.muted }}>{t("readOnly")}</span>
+    </>
+  );
+}
+
+export default function SubjectForm({ canWrite, tenants, tenantsError, retentionDays, now, send, onStarted }: {
+  /** AA-1215: false for a session that may not change data: no Run DRY RUN button (the read-only note instead). */
+  canWrite: boolean;
   tenants: TenantOption[] | undefined;
   tenantsError: string | null;
   retentionDays: number | undefined;
@@ -153,10 +171,7 @@ export default function SubjectForm({ tenants, tenantsError, retentionDays, now,
       )}
       {error && <div style={{ marginTop: 12 }}><Notice tone="danger" testId="erasure-run-error">{error}</Notice></div>}
       <div style={{ marginTop: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-        <Button variant="primary" onClick={run} disabled={!canRun}>
-          <Play size={13} /> {busy ? t("starting") : t("runDry")}
-        </Button>
-        <span style={{ fontSize: 12.5, color: K.muted }}>{t("readOnly")}</span>
+        <RunDryRun canWrite={canWrite} disabled={!canRun} busy={busy} onRun={run} />
       </div>
     </Section>
   );

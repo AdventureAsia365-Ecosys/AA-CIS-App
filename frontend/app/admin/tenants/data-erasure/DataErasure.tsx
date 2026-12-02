@@ -28,8 +28,8 @@ import { ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono, useFormat, useT,
-  type ColumnDef,
+  Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono, useCanWrite,
+  useFormat, useT, type ColumnDef,
 } from "../../../_kit";
 import {
   ERASURE_API, ERASURE_KIND, JOBS_API, detailMessage, isTerminal, isVerifyRun, jobHash, jobMode, jobSubject,
@@ -96,8 +96,17 @@ function useJob(id: string | null) {
   });
 }
 
+/** The Apply panel shows under a succeeded erasure DRY RUN while no apply is in view; AA-1215: only to a session that
+ *  may change data (canWrite: tenant.write and not a read-only session). */
+function applyPanelShown(canWrite: boolean, dryJob: ErasureJob | undefined, applyInView: boolean): boolean {
+  return canWrite && !!dryJob && dryJob.kind === ERASURE_KIND && dryJob.status === "succeeded"
+    && jobMode(dryJob) === "dry_run" && !applyInView;
+}
+
 export default function DataErasure() {
   const t = useT(ER);
+  // AA-1215: DRY RUN, apply and the verification run need tenant.write AND a session that may change data.
+  const canWrite = useCanWrite("tenant.write");
   const to = useT(TO);
   // AA-1093 L2: the Tenant offboarding tab (the erasure saga across the apps); kept in the URL (?tab=offboarding)
   const search = useSearchParams().toString();
@@ -313,8 +322,7 @@ export default function DataErasure() {
   // Hidden as soon as an apply id is in view (not only once the apply job has loaded): a second click on
   // "Apply erasure" while the new job loads would enqueue a second apply (the job refuses it, single-use DRY RUN).
   const isErasureJob = !!dryJob && dryJob.kind === ERASURE_KIND;
-  const showApplyPanel = !!dryJob && isErasureJob && dryJob.status === "succeeded" && jobMode(dryJob) === "dry_run"
-    && !view.apply;
+  const showApplyPanel = applyPanelShown(canWrite, dryJob, !!view.apply);
 
   return (
     <div data-testid="data-erasure-ready" style={{ minWidth: 0 }}>
@@ -367,6 +375,7 @@ export default function DataErasure() {
       </Section>
 
       <SubjectForm
+        canWrite={canWrite}
         tenants={tenants.data?.tenants}
         tenantsError={tenants.error ? (tenants.error as Error).message : null}
         retentionDays={s?.tenant_retention_days}
@@ -421,7 +430,7 @@ export default function DataErasure() {
                     ? t("nextSucceeded")
                     : t("nextFailed")}
                 </p>
-                {applyJob.status === "succeeded" && (
+                {canWrite && applyJob.status === "succeeded" && (
                   <Button variant="secondary" onClick={runVerification}>
                     <RotateCcw size={13} /> {t("runVerification")}
                   </Button>

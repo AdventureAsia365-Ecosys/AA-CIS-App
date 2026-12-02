@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
+  Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
   type ColumnDef, type Translator,
 } from "../../../_kit";
 import {
@@ -209,15 +209,15 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
   );
 }
 
-/** AA-1191: a currency picker of the enabled currencies only; hidden while there is no choice (USD only). */
+/** AA-1191: a currency picker of the enabled currencies only; hidden while there is no choice (USD only).
+ *  AA-1219: the kit CurrencySelect (a stored value that is not enabled stays shown as "not enabled"). */
 function CurrencyPicker({ label, value, onChange, enabled }: {
   label: string; value: string; onChange: (v: string) => void; enabled?: string[];
 }) {
-  const options = currencyOptions(enabled);
-  if (options.length < 2) return null;
+  if (currencyOptions(enabled).length < 2) return null;
   return (
     <Field label={label}>
-      <Select value={value} onChange={(e) => onChange(e.target.value)} options={options} />
+      <CurrencySelect value={value} onChange={(e) => onChange(e.target.value)} enabled={enabled} />
     </Field>
   );
 }

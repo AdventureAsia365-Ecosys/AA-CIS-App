@@ -3,6 +3,11 @@
 // check, the import / export helpers and one call helper that turns a FastAPI error into one readable line.
 // Backend: api/routers/admin_reference_prices.py (CIS 402); every call goes through the BFF /api/admin/reference-prices.
 // Dependency-free (no React), so lib/referencePrices.test.mjs can import it.
+// AA-1219: the currency picker offers the enabled currencies only (kit CurrencySelect, the list served with the page);
+// a suggestion in a currency that is not enabled is not offered for Accept and the editor starts in USD with the
+// amount empty (the suggestion stays visible, so the price is converted by hand and the source kept in the note).
+
+import { currencyNotEnabled, isCurrencyEnabled } from "../app/_kit/core/currency.ts";
 
 export const BASE = "/api/admin/reference-prices";
 
@@ -14,11 +19,6 @@ export const FILTERS = ["no_price", "suggested", "needs_review", "parsed", "conf
 export type RefFilter = (typeof FILTERS)[number];
 export const BASES = ["per_person", "per_group", "from"] as const;
 export type Basis = (typeof BASES)[number];
-// services/reference_price/parse.py CODES, the common ones first.
-export const CURRENCIES = [
-  "USD", "EUR", "GBP", "AUD", "SGD", "THB", "VND", "JPY", "INR", "NPR", "BTN", "LAK", "KHR", "MMK", "MYR", "IDR", "PHP",
-  "LKR", "MVR", "KRW", "CNY", "HKD", "TWD", "MNT", "NZD", "CAD", "CHF", "BND", "AED",
-] as const;
 export const MAX_NOTE = 500;
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
@@ -69,6 +69,8 @@ export interface RefPage {
   page_size: number;
   counts: Counts;
   countries: string[];
+  /** AA-1219: the enabled currencies (USD first); absent from an older API (the page then offers USD only). */
+  enabled_currencies?: string[];
 }
 
 export interface RefFilters {
@@ -109,15 +111,37 @@ export interface Draft {
   note: string;
 }
 
-/** The inline editor's start values: the saved price, else the parser's suggestion, else empty (USD, per person). */
-export function draftOf(item: RefItem): Draft {
+/** The inline editor's start values: the saved price, else the parser's suggestion, else empty (USD, per person).
+ *  A suggestion in a currency that is not `enabled` (AA-1219; USD only when unknown) starts in USD with no amount. */
+export function draftOf(item: RefItem, enabled?: readonly string[] | null): Draft {
   if (item.saved) {
     return { amount: trimZeros(item.saved.amount), currency: item.saved.currency, basis: item.saved.basis,
       note: item.saved.note ?? "" };
   }
-  const s = item.suggestion;
-  return { amount: s?.amount ? trimZeros(s.amount) : "", currency: s?.currency ?? "USD",
-    basis: s?.basis ?? "per_person", note: "" };
+  return suggestionDraft(item.suggestion, enabled);
+}
+
+function suggestionDraft(s: Suggestion | null, enabled?: readonly string[] | null): Draft {
+  const empty: Draft = { amount: "", currency: "USD", basis: s?.basis ?? "per_person", note: "" };
+  if (!s?.currency) return { ...empty, amount: s?.amount ? trimZeros(s.amount) : "" };
+  if (!isCurrencyEnabled(s.currency, enabled)) return empty;
+  return { ...empty, amount: s.amount ? trimZeros(s.amount) : "", currency: s.currency };
+}
+
+/** The row's stored currency, or null (nothing saved). */
+export function savedCurrency(item: RefItem): string | null {
+  return item.saved ? item.saved.currency : null;
+}
+
+/** The editor shows the suggestion as text under a saved price, and in place of a suggestion it cannot offer (its
+ *  currency is not enabled). */
+export function showsSuggestionText(item: RefItem, enabled?: readonly string[] | null): boolean {
+  return !!item.suggestion && (!!item.saved || suggestionNotEnabled(item, enabled));
+}
+
+/** The parser's suggestion is in a currency that is not enabled (the row shows it, Accept is not offered). */
+export function suggestionNotEnabled(item: RefItem, enabled?: readonly string[] | null): boolean {
+  return !item.saved && currencyNotEnabled(item.suggestion?.currency, enabled);
 }
 
 /** "1450.00" -> "1450", "1450.50" -> "1450.50". */
@@ -140,14 +164,26 @@ export function amountOf(text: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** The first problem of a draft (a message key), or null. */
-export function draftProblem(d: Draft): "errAmount" | "errCurrency" | "errBasis" | "errNote" | null {
+/** The first problem of a draft (a message key), or null. With `enabled` (AA-1219): a currency that is not enabled is
+ *  a problem unless it is the row's stored one (a stored price keeps its currency). */
+export function draftProblem(
+  d: Draft, enabled?: readonly string[] | null, stored?: string | null,
+): "errAmount" | "errCurrency" | "errCurrencyNotEnabled" | "errBasis" | "errNote" | null {
   const n = amountOf(d.amount);
   if (n === null || n <= 0 || n > 9999999999.99) return "errAmount";
-  if (!/^[A-Z]{3}$/.test(d.currency.trim().toUpperCase())) return "errCurrency";
+  const currency = currencyProblem(d.currency.trim().toUpperCase(), enabled, stored);
+  if (currency) return currency;
   if (!(BASES as readonly string[]).includes(d.basis)) return "errBasis";
   if (d.note.length > MAX_NOTE) return "errNote";
   return null;
+}
+
+function currencyProblem(
+  code: string, enabled: readonly string[] | null | undefined, stored: string | null | undefined,
+): "errCurrency" | "errCurrencyNotEnabled" | null {
+  if (!/^[A-Z]{3}$/.test(code)) return "errCurrency";
+  if (enabled === undefined || isCurrencyEnabled(code, enabled)) return null;
+  return code === (stored ?? "").toUpperCase() ? null : "errCurrencyNotEnabled";
 }
 
 /** Has the draft changed from what the row shows as saved? (a row with no saved price always counts as changed) */
@@ -161,15 +197,15 @@ export function draftChanged(item: RefItem, d: Draft): boolean {
 
 /** The row's inputs differ from what it opened with (the saved price, else the suggestion). An unsaved suggestion
  * counts as `draftChanged` (Save stores it) but not as edited, so its Accept stays offered until someone types. */
-export function draftEdited(item: RefItem, d: Draft): boolean {
-  const o = draftOf(item);
+export function draftEdited(item: RefItem, d: Draft, enabled?: readonly string[] | null): boolean {
+  const o = draftOf(item, enabled);
   return amountOf(d.amount) !== amountOf(o.amount) || d.currency.trim().toUpperCase() !== o.currency.toUpperCase()
     || d.basis !== o.basis || d.note.trim() !== o.note.trim();
 }
 
 /** The row offers Accept (its primary action) while it can be accepted and nobody has edited it. */
-export function offersAccept(item: RefItem, d: Draft): boolean {
-  return canAccept(item) && !draftEdited(item, d);
+export function offersAccept(item: RefItem, d: Draft, enabled?: readonly string[] | null): boolean {
+  return canAccept(item) && !suggestionNotEnabled(item, enabled) && !draftEdited(item, d, enabled);
 }
 
 export function saveBody(item: RefItem, d: Draft) {

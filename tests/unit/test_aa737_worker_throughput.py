@@ -58,6 +58,7 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
     background = {n for n, k in kinds().items() if k.background}
     assert background == {"place_extract", "place_geocode", "tour_graph_build", "place_shape", "place_dedupe",
                           "place_relocate",   # AA-997
+                          "place_embed_fill",   # AA-1263 (missing place embeddings; dry run $0, fill capped)
                           # AA-825 retention kinds (data standards C5.4d)
                           "retention_llm_call_log", "retention_tenant_api_usage", "retention_job",
                           "retention_decision_log", "retention_cost_explorer_snapshot",

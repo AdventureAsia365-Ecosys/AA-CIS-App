@@ -62,6 +62,7 @@ export const RM = defineMessages(
     cleared: "Reference price cleared.",
     errAmount: "Enter an amount above 0.",
     errCurrency: "Pick a 3-letter currency.",
+    errCurrencyNotEnabled: "This currency is not enabled: convert the price to USD and keep the source price in the note.",
     errBasis: "Pick a basis.",
     errNote: "The note is at most 500 characters.",
     s_missing: "No price",
@@ -123,6 +124,8 @@ export const RM = defineMessages(
       "CIS reads the source price text of every tour that has no saved reference price and saves what it finds as Not reviewed (or Needs review when it has doubts). Confirmed prices and prices a person entered are never changed.",
     parseCounts: (create: number, update: number, review: number, none: number) =>
       `${create} new, ${update} updated (text changed), ${review} with doubts; ${none} text(s) name no price.`,
+    parseClosed: (n: number) =>
+      `${n} text(s) name a price in a currency that is not enabled: not saved, they stay suggestions to convert to USD.`,
     parseApply: "Save these suggestions",
     parseDone: (n: number) => `${n} suggestion(s) saved as Not reviewed / Needs review.`,
     sample: "First tours",
@@ -183,6 +186,7 @@ export const RM = defineMessages(
     cleared: "Đã xoá giá tham khảo.",
     errAmount: "Nhập số tiền lớn hơn 0.",
     errCurrency: "Chọn mã tiền tệ 3 chữ.",
+    errCurrencyNotEnabled: "Tiền tệ này chưa được bật: đổi giá sang USD và ghi giá gốc vào ghi chú.",
     errBasis: "Chọn cách tính.",
     errNote: "Ghi chú tối đa 500 ký tự.",
     s_missing: "Chưa có giá",
@@ -240,6 +244,8 @@ export const RM = defineMessages(
       "CIS đọc đoạn giá gốc của mọi tour chưa lưu giá tham khảo và lưu kết quả ở trạng thái Chưa duyệt (hoặc Cần xem lại khi có nghi vấn). Giá đã xác nhận và giá do người nhập không bao giờ bị đổi.",
     parseCounts: (create: number, update: number, review: number, none: number) =>
       `${create} mới, ${update} cập nhật (đoạn giá đã đổi), ${review} có nghi vấn; ${none} đoạn không có giá.`,
+    parseClosed: (n: number) =>
+      `${n} đoạn ghi giá bằng tiền tệ chưa bật: không lưu, vẫn là gợi ý để quy đổi sang USD.`,
     parseApply: "Lưu các gợi ý này",
     parseDone: (n: number) => `Đã lưu ${n} gợi ý ở trạng thái Chưa duyệt / Cần xem lại.`,
     sample: "Các tour đầu",

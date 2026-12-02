@@ -7,9 +7,10 @@
 // when it fails, the role cookie decides (lib/rbac isReadOnlyRole); the API still refuses what it must. `settled` is
 // true once the API answered (or the read failed): a page that sends a POST by itself (the status page's automatic AI
 // analysis, AA-1154) waits for it, so the E2E identity's "admin" cookie never fires a write before the answer.
+// AA-1215: while pending the cookie answer includes an owner's view-as session (useAdminIdentity().readOnly), so its
+// write controls never flash in before the API says "view_as".
 
 import { useQuery } from "@tanstack/react-query";
-import { isReadOnlyRole } from "@/lib/rbac";
 import { sessionReadOnly, SESSION_API, type SessionHint } from "@/lib/sessionAccess";
 import { apiGet } from "./api";
 import { useAdminIdentity } from "./useAdminIdentity";
@@ -17,7 +18,7 @@ import { useAdminIdentity } from "./useAdminIdentity";
 export const SESSION_ACCESS_KEY = ["admin", "session"] as const;
 
 export function useSessionAccess(): { readOnly: boolean; reason: SessionHint["reason"]; settled: boolean } {
-  const role = useAdminIdentity().role;
+  const { role, readOnly: cookieReadOnly, viewing } = useAdminIdentity();
   const q = useQuery({
     queryKey: SESSION_ACCESS_KEY,
     queryFn: () => apiGet<SessionHint>(SESSION_API, { admin: true }),
@@ -26,7 +27,8 @@ export function useSessionAccess(): { readOnly: boolean; reason: SessionHint["re
     enabled: !!role,
   });
   return {
-    readOnly: sessionReadOnly(q.data, isReadOnlyRole(role)), reason: q.data?.reason ?? null,
+    // A view-as session is read-only whatever a cached answer says (the API always answers "view_as" for it).
+    readOnly: viewing || sessionReadOnly(q.data, cookieReadOnly), reason: q.data?.reason ?? (viewing ? "view_as" : null),
     settled: q.isSuccess || q.isError,
   };
 }

@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useT, type ColumnDef,
+  Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useCanWrite, useT, type ColumnDef,
 } from "../../../_kit";
 import {
   FEATURES_API, PLANS_API, PLANS_KEY, PRODUCTS, currencyEnabled, money, sendJson, type Feature, type Plan, type PlansResp,
@@ -21,6 +21,9 @@ export default function PlansCatalogue() {
   const t = useT(PLANS);
   const qc = useQueryClient();
   const [showRetired, setShowRetired] = useState(false);
+  // AA-1215: New plan, Save and Retire need tenant.write (admin; finance only reads) AND a session that may change
+  // data (not a view-as, read-only role or Dev E2E session). The drawer opens read-only otherwise.
+  const canWrite = useCanWrite("tenant.write");
   const [open, setOpen] = useState<{ plan: Plan | null; product: Product } | null>(null);
   const plansQ = useQuery({
     queryKey: [...PLANS_KEY, showRetired],
@@ -90,10 +93,12 @@ export default function PlansCatalogue() {
             <Button variant="secondary" size="sm" onClick={refresh} disabled={plansQ.isFetching}>
               <RefreshCw size={13} /> {plansQ.isFetching ? t("loading") : t("refresh")}
             </Button>
-            <Button variant="primary" size="sm" disabled={!featuresQ.data} testId="plan-new"
-              onClick={() => setOpen({ plan: null, product: "content" })}>
-              <Plus size={13} /> {t("newPlan")}
-            </Button>
+            {canWrite && (
+              <Button variant="primary" size="sm" disabled={!featuresQ.data} testId="plan-new"
+                onClick={() => setOpen({ plan: null, product: "content" })}>
+                <Plus size={13} /> {t("newPlan")}
+              </Button>
+            )}
           </>
         }
       />
@@ -125,7 +130,7 @@ export default function PlansCatalogue() {
       )}
       {open && (
         <PlanDrawer key={open.plan?.plan_key ?? "new"} plan={open.plan} product={open.product} catalogue={catalogue}
-          vnd={vnd} onClose={() => setOpen(null)} />
+          vnd={vnd} readOnly={!canWrite} onClose={() => setOpen(null)} />
       )}
     </>
   );

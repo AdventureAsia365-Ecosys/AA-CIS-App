@@ -30,6 +30,9 @@
     "ChangeDiff.tsx": {
       "sha256": "9ab915b7165998bbc9be91544a19c10b98a57119f9db5928d1e2354b4f5334f2"
     },
+    "CurrencySelect.tsx": {
+      "sha256": "b5009ec2123f0bf75a92c37aaead58126921a3e49f889dbf11bcff500905df83"
+    },
     "DataTable.tsx": {
       "sha256": "2b82aab4c61086d3e7d5d812523220a74e3cdac0c375e59e7645a61eb79d53e7"
     },
@@ -120,11 +123,20 @@
     "changeDiff.ts": {
       "sha256": "08fcb180500f0ef357fe5dc23541dfc40db2562c2c145e8e78cdd6dbbe2911b6"
     },
+    "check-currency-literals.mjs": {
+      "sha256": "644a79f3cc494d6d79dd6f7655c756397086bd4b917cca16342d6359aa35bb11"
+    },
     "check-kit-copy.mjs": {
       "sha256": "5ba9399b2d078b7b77e7c865c61c53581b9b3d14b887587267fd87caceddea92"
     },
     "csv.ts": {
       "sha256": "3609313353164f3d0089b9e5675248d6a825c8826808b2f6b968ddb750c5189f"
+    },
+    "currency.messages.ts": {
+      "sha256": "2acbc357ae705af583dd7cf109864fb3c616fc1ebd8b55e6e65c0597a7919d82"
+    },
+    "currency.ts": {
+      "sha256": "b4e36fd8195db4690d1db06910092c31bb07ee4dcb71b33aa9d7e6d3216bbb20"
     },
     "dataTableRows.tsx": {
       "sha256": "2bded570afa39815f38117967aee5d43d4261b2133a5c0f4a68e21732d608a01"
@@ -176,6 +188,9 @@
     },
     "undoable.ts": {
       "sha256": "b85c15195c7bb4b3cbd05ab985bccc5e828a493cb99d41f557ab7c77bd7a4b66"
+    },
+    "useEnabledCurrencies.ts": {
+      "sha256": "4565b551ff97908711f55ec0fbc3fc4ce9377ab720d7d93dec2220e60226b83b"
     },
     "useHydrated.ts": {
       "sha256": "ff03882575b53db53178d782e184fc9844ab02f03e5c89d09ff981f2422180a4"
