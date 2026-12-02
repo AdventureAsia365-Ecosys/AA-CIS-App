@@ -12,8 +12,8 @@
       "refs": "AA-1169"
     },
     "prompt_registry": {
-      "sha": "fc7db2104b30ba2f",
-      "evidence": "break-glass:AA-1169 S302 r8 follow-up (tech lead go on 02/12 after the w5-t9-r7 panel): t9_write v14 claim-check lines on place words in metas and headings, day framing, whole-trip labels, the article's day range, brief and Status words, SEO talk and family or group framing of the trip, behind cis.t9.blog_claim_rule; measured by the w5-t9-r8 re-measure",
+      "sha": "0d51af378cadf463",
+      "evidence": "break-glass:AA-1169 S301 r5 (tech lead go on the S301 list after the w5-t9-r4 panel): t9_write v13 claim-check lines against wildlife sightings, lost place words and route starts, plus the KEYWORD PLACE line, behind cis.t9.blog_claim_rule; measured by the w5-t9-r5 re-measure",
       "refs": "AA-1169"
     },
     "route_defaults": {

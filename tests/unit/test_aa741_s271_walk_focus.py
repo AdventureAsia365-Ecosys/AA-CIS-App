@@ -234,9 +234,8 @@ def test_manifest_v3_hashes_the_focus_symbols():
     entry = newest(load_manifest(), "t9_write")
     # S279 L2: v8 length values at call time (CIS 413); AA-1077: v7 plan + no-source rule (CIS 405), v6 target (CIS
     # 399); v3 walk focus; AA-1167: v9 the untrusted-data fence (CIS 467); AA-1169: v10 the blog claim check (CIS 490),
-    # v11 its S300 lines (CIS 512), v12 its S300 r4 lines (CIS 513), v13 its S301 r5 lines (CIS 515), v14 its S302 r8
-    # lines (CIS 519)
-    assert entry["version"] == "v14"
+    # v11 its S300 lines (CIS 512), v12 its S300 r4 lines (CIS 513), v13 its S301 r5 lines (CIS 515)
+    assert entry["version"] == "v13"
     assert {"_WALK_FOCUS_MARK", "_WALK_FOCUS_RULE", "_blog_length_instructions"} <= set(entry["symbols"])
     assert prompt_hash_of(entry["source_path"], entry["symbols"]) == entry["prompt_sha256"]
     t8 = newest(load_manifest(), "t8_angle_gen")
