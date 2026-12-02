@@ -196,7 +196,7 @@ def read_lock(repo: Path, rev: str, lock: str) -> dict:
 def profile_paths(cis: Path, head: str, profile: str) -> list[str]:
     """CIS paths whose commits matter to a consumer of this profile (MANIFEST.json alone never does)."""
     if profile != "tokens":
-        return [CANON_PATH]
+        return [CANON_PATH, f":(exclude){CANON_PATH}/{MANIFEST}"]
     try:
         manifest = json.loads(git(cis, "show", f"{head}:{CANON_PATH}/{MANIFEST}"))
         files = (manifest.get("profiles") or {}).get("tokens") or []
@@ -250,8 +250,10 @@ def drift(cis: Path, lock_ref: str, head: str, profile: str, today: date) -> Dri
     stamps = git(cis, "log", "--format=%ct", f"{lock_ref}..{head}", "--", *paths).split()
     names = git(cis, "diff", "--name-only", lock_ref, head, "--", *paths).splitlines()
     files = tuple(n[len(CANON_PATH) + 1:] for n in names if n.startswith(f"{CANON_PATH}/") and Path(n).name != MANIFEST)
-    if not stamps:
-        return Drift(0, files, None, 0)
+    if not stamps or not files:
+        # The sync no-op rule: no core file other than MANIFEST.json differs (a MANIFEST-only commit, or a change and
+        # its revert), so Kit Sync has nothing to copy and the consumer already carries the CIS head's core.
+        return Drift(0, (), None, 0)
     since = datetime.fromtimestamp(int(stamps[-1]), ICT).date()
     return Drift(len(stamps), files, since, working_days_between(since, today))
 
@@ -270,13 +272,14 @@ def drift_annotation(c: Consumer, d: Drift | str, sla: int, pr: str) -> str | No
         return annotation("warning", title, f"{c.repo} {c.lock}: cannot measure kit freshness: {d}")
     if d.commits == 0:
         return None
-    shown = ", ".join(d.files[:FILES_SHOWN]) or "MANIFEST.json only"
+    shown = ", ".join(d.files[:FILES_SHOWN])
     more = f" (+{len(d.files) - FILES_SHOWN} more)" if len(d.files) > FILES_SHOWN else ""
     text = (f"{c.repo} {c.dest} is {d.commits} core commit(s) behind AA-CIS-App main, the oldest from {d.since} "
             f"({d.working_days} working day(s) ago, SLA {sla}); files behind: {shown}{more}.")
     if d.working_days <= sla:
         return annotation("notice", title, f"{text} Within the kit sync SLA.")
-    fix = f"merge its open sync PR {pr}" if pr.startswith("[#") else "run Kit Sync (workflow_dispatch, dry_run off)"
+    # `pr` is the plain annotation text of open_pr_cell ("#<n>", or "" when none is open or it was not looked up).
+    fix = f"merge its open sync PR {pr}" if pr else "run Kit Sync (workflow_dispatch, dry_run off)"
     return annotation("warning", title, f"{text} Past the kit sync SLA (root ADR 0016): {fix}.")
 
 

@@ -20,7 +20,9 @@ No network and no `gh`: --dry-run never calls it, --offline skips the PR step bu
 - `report` prints how many core commits each consumer is behind. AA-1233 (kit sync SLA, root ADR 0016 decision 6):
   it also prints the date and working-day age of the oldest unsynced core commit, and with --annotate writes one
   `::warning` per consumer past the SLA (commits and files behind), a `::notice` within it, a `::warning` when the
-  freshness cannot be read, and nothing for a consumer that carries the CIS head's core. Both kit workflows run it in
+  freshness cannot be read, and nothing for a consumer that carries the CIS head's core (a MANIFEST-only core commit or
+  a change and its revert leave none behind: the sync no-op rule); past the SLA the warning names the open sync PR
+  when there is one. Both kit workflows run it in
   warn-only form (never part of the required "Kit consumers" result).
 - The workflows: the sync job is main-only, in the `ci-bot` environment, mints a token narrowed to one consumer repo
   with Contents + Pull requests only; the PR check reads no secret and has a stable "Kit consumers" result job that is
@@ -512,6 +514,47 @@ def test_report_warns_when_freshness_cannot_be_read(tmp_path, cis):
     booking = [w for w in res.stdout.splitlines() if w.startswith("::warning title=UI kit drift (booking)::")]
     assert booking == [("::warning title=UI kit drift (booking)::AA-Booking frontend/kit.lock.json: cannot measure "
                         "kit freshness: no lock")]
+
+
+def test_past_sla_warning_names_the_open_sync_pr(monkeypatch):
+    """open_pr_cell hands drift_annotation the plain text "#<n>" (the table cell is the Markdown link)."""
+    from datetime import date
+    mod = load_bot(monkeypatch)
+    booking = mod.Consumer("booking", "AA-Booking", "frontend/ui/core", "frontend/kit.lock.json", "full")
+    d = mod.Drift(1, ("DataTable.tsx",), date(2026, 11, 23), 3)
+    assert "merge its open sync PR #42." in mod.drift_annotation(booking, d, 2, "#42")
+    assert "run Kit Sync (workflow_dispatch, dry_run off)." in mod.drift_annotation(booking, d, 2, "")
+
+
+@pytest.mark.parametrize("revert", [False, True])
+def test_report_ignores_core_commits_that_leave_no_file_behind(cis, drifted, revert):
+    """A MANIFEST-only core commit, or a change followed by its revert, gives Kit Sync nothing to copy (its no-op
+    rule), so the consumer is not behind: no annotation, 0 commits behind, not past the SLA."""
+    base = g(cis, "rev-parse", "HEAD")
+    names = {"AA-Partner": "crm-web", "AA-Booking": "booking", "AA-TripPlanner-Web": "tripplanner"}
+    for arg in drifted[1::2]:
+        repo, path = arg.split("=", 1)
+        subprocess.run(["bash", str(KIT_SYNC), names[repo], "--cis", str(cis), "--dest-repo", path, "--ref", base,
+                        "--no-fetch"], check=True, capture_output=True)
+        commit_all(Path(path), "chore: kit sync to v2")
+    stamp = {**os.environ, "GIT_COMMITTER_DATE": RELEASE, "GIT_AUTHOR_DATE": RELEASE}
+    if revert:
+        write_core(cis, {**BASE_FILES, "DataTable.tsx": "export const DataTable = 3;\n"})
+        g(cis, "add", "-A")
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "commit", "-q", "-m", "feat: kit v3"], check=True, env=stamp)
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "revert", "--no-edit", "HEAD"], check=True,
+                       capture_output=True, env=stamp)
+    else:
+        manifest = cis / CORE / "MANIFEST.json"
+        manifest.write_text(manifest.read_text().replace('"root ADR 0016"', '"root ADR 0016 (rev)"'))
+        g(cis, "add", "-A")
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "commit", "-q", "-m", "chore: manifest only"], check=True,
+                       env=stamp)
+    res = report(cis, drifted, "--annotate", "--today", "2026-11-26")
+    rows = report_rows(res.stdout)
+    assert [rows[name][2:] for name in ("crm-web", "booking", "tripplanner")] == [["0", "n/a (offline)", "-", "-"]] * 3
+    assert "::" not in res.stdout
+    assert "Every consumer is within the kit sync SLA (2 working days)." in res.stdout
 
 
 def test_annotation_escapes_workflow_command_text(monkeypatch):
