@@ -233,10 +233,8 @@ def test_the_v12_lines_name_no_number_and_keep_the_older_lines():
 
 def test_the_manifest_registers_v12_with_its_migration_row():
     from pathlib import Path
-    from shared.llm_client.prompt_registry import load_manifest, newest, prompt_hash_of
-    entry = newest(load_manifest(), "t9_write")
-    assert entry["version"] == "v12"
-    assert prompt_hash_of(entry["source_path"], entry["symbols"]) == entry["prompt_sha256"]
+    from shared.llm_client.prompt_registry import load_manifest
+    entry = next(e for e in load_manifest()["t9_write"] if e["version"] == "v12")   # r5 (CIS 515) made v13 newest
     sql = (Path(__file__).resolve().parents[2] / "api" / "migrations"
            / "513_aa1169_pipeline_words_check.sql").read_text(encoding="utf-8")
     assert f"('t9_write', 'v12', '{entry['prompt_sha256']}'" in sql

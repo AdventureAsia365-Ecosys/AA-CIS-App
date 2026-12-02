@@ -229,6 +229,11 @@ def _blog_length_instructions() -> str:
 # or the writing process (r3: "the source", "the seed", "the itinerary describes", "is described as"; the F13_leak gate
 # checks it after the write, pipeline_words.py, CIS 513), and the angle brief's layout and the SEO keyword never become
 # trip facts (r3: a section-length instruction written as the trip's longest stop; a keyword's place moving a moment).
+# S301 r5 (after the panel on w5-t9-r4): three lines more (t9_write v13). Wildlife a place is home to is never a
+# sighting the trip delivers (t9b-029: "the jeep safari is the way the route meets them"); each moment keeps its seed
+# place word and the route starts at the first moment (borderline: "lunch at" for "near", "nearby" in the meta, a route
+# start in a city the seed reaches later). The F17 gate checks them in shadow (trip_place_claims.py, CIS 515), and an
+# agency keyword that puts the search near a place gets its own KEYWORD PLACE line (_keyword_place_note).
 _BLOG_CLAIM_RULE = """
 
 CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the CONTENT SEED and FACTS alone):
@@ -257,6 +262,15 @@ CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the 
   section's length or order is not the time spent there (no "longest stop", no ranking of hours or days), no
   geography the seed or FACTS do not state, and a keyword's place wording never moves a moment from its seed
   Location.
+- Wildlife a seed or background line says a place "is home to" tells what lives there, never what this trip shows:
+  never write that the safari, the day, the route or the reader sees, spots, meets, watches or encounters those
+  animals, that a sighting is likely, or that the trip is "the way to meet them", unless a seed line says the trip
+  does. Write it as a fact about the place: "The park is home to leopards and elephants."
+- Keep each moment's own place words: a seed "near X" or "on the way to X" stays near or on the way (never "at X" or
+  "in X"), and add no closeness between places ("nearby", "close by", "close to", "a short drive from") in the
+  title, meta or body unless a seed line states it.
+- The route starts at the first moment of the CONTENT SEED and a day begins with the first moment of that day: never
+  name a later stop, a city the seed reaches later or a place the seed does not give as the start.
 - Restate a seed fact with the seed's own nouns, numbers and verbs; add no size, age, distance or duration to it.
 - When a sentence would break one of these lines, write the plain seed fact instead or leave the sentence out; reach
   the length with more seed facts and place background, never with commentary."""
@@ -320,6 +334,44 @@ different angle). It is never shown to the reader, so it does not need to read w
 just be accurate. Skip this entirely for the one channel below whose output format is a JSON
 envelope: put the summary in that envelope's own "summary" field instead, not as a trailing
 line outside the JSON."""
+
+
+# AA-1169 r5 (S301) — the agency keyword puts the search near / from / around a place ('Sri Lanka safari near
+# Colombo', t9b-029: the writer placed the Yala safari near Colombo and started the route there in r3 and r4). The
+# keyword words stay required in the title and meta (the SEO fit), so the writer is told what the place is in the seed.
+# trip_place_claims.keyword_place decides which keywords name a place: a proximity word always; 'from' / 'around' only
+# for a seed moment (never a source market or a price: 'tours from Australia', 'from 1000 USD'), the place cut at a
+# connector ('from Kotte to Kumana' → Kotte). Only with the CLAIM CHECK block on (cis.t9.blog_claim_rule): off renders
+# the prompt byte for byte as before.
+def _keyword_place_note(keyword: str | None, seed: str | None, claim_rule: bool) -> str:
+    from services.acp_content_writing.trip_place_claims import keyword_place
+    kp = keyword_place(keyword, seed) if claim_rule else None
+    if not kp:
+        return ""
+    # only the keyword's own words (already in the prompt) and a day number: no seed text outside its fence (AA-1167)
+    phrase, place = f"{kp['prep']} {kp['place']}", kp["place"]
+    said = f"the keyword says '{phrase}'"
+    if kp["moment"]:
+        where = "In the CONTENT SEED that place is " + (f"a Day {kp['day']} stop" if kp["day"] else "one stop")
+        start = ("it is the first moment of the CONTENT SEED, so the route may start there" if kp["first"] else
+                 f"never say the route starts at {place}: it is not the first moment of the CONTENT SEED")
+        use = (f"reordered so that '{phrase}' stays true there (about the route's start or that place only)"
+               if kp["first"] else f"reordered so that '{phrase}' is about that place only, never the route's start")
+        rest = f"never place another moment near {place} (each moment stays at its own seed Location); {start}."
+    elif kp["located"]:
+        where = ("That place is no moment of the CONTENT SEED; " + (
+            f"one stop's own Location line names it (Day {kp['located_day']})" if kp["located_day"] else
+            "one stop's own Location line names it" if kp["located"] == 1 else
+            "some stops' own Location lines name it"))
+        use = f"reordered so that '{phrase}' is about those stops only, as their Location lines put it"
+        rest = (f"tie a moment to {place} only when its own Location line names it, exactly as that line gives it, "
+                f"and never say the route starts there.")
+    else:
+        where = "That place is not a moment of the CONTENT SEED"
+        use = f"reordered so that '{phrase}' never says where a moment is or where the route starts"
+        rest = f"never write that a moment is {phrase}, in it or reached from it."
+    return f"\nKEYWORD PLACE: {said}. {where}. Use the keyword's words in the title and meta, {use}; in the " \
+           f"title, meta and body {rest}"
 
 
 def _keyword_line(keyword: str | None) -> str:
@@ -660,7 +712,8 @@ def build_user_prompt(
         if claim_rule:
             prompt += _BLOG_CLAIM_RULE  # AA-1169 — the first draft's claim check (setting cis.t9.blog_claim_rule)
         # AA-514 — every blog response is the JSON envelope, revision or not.
-        prompt += _SEO_ENVELOPE_INSTRUCTIONS.format(keyword_line=_keyword_line(keyword))
+        prompt += _SEO_ENVELOPE_INSTRUCTIONS.format(
+            keyword_line=_keyword_line(keyword) + _keyword_place_note(keyword, content_seed, claim_rule))
     return prompt
 
 

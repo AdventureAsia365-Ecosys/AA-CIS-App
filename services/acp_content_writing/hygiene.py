@@ -1236,7 +1236,10 @@ def number_ranges(text: Optional[str]) -> set[tuple[int, int]]:
 # The writer's brief showing through as published text (S234 panel §2 class 5): an H2 that reads
 # like an instruction ("A Single Sentence on What Time Has Taken", #10; "A Sentence on Loss", #16),
 # the piece describing itself ("This piece traces one route…", #18; "This guide covers days three
-# through fourteen…", #9/#17; "What follows is a guide to the route…", #19).
+# through fourteen…", #9/#17; "What follows is a guide to the route…", #19). AA-1169 r5 (S301): a line
+# that names the trip's own days after 'covers / follows / traces / on / through / to', or ties them to the
+# trip ('of this journey'), orients the reader and is no leak (day_orientation.py) — so #9/#17 above, and
+# "This guide covers days three to five.", now pass; the self-describing verbs without such days still leak.
 # 'guide' and 'post' only with 'this' ('the guide will meet you…' is the tour guide, 'the post' a
 # border or trading post), and a 'will' only with a self-describing verb — never an open 'will \w+'.
 _SELF_VERBS = (r"traces|covers|explores|follows|looks\s+at|focuses\s+on|examines|walks\s+(?:you\s+)?through"
@@ -1249,7 +1252,6 @@ INSTRUCTION_LEAK_RE = re.compile(
     rf"|\bthis\s+(?:guide|post)\s+(?:{_SELF_VERBS})\b"
     r"|\bin\s+this\s+(?:piece|post|article|guide)\b"
     r"|\bwhat\s+follows\s+is\s+(?:a|an|the)\b", re.I)
-_DAY_RANGE_RE = re.compile(rf"\bdays\s+({NUM_TOKEN}){_RANGE_SEP}({NUM_TOKEN})\b", re.I)
 _SCOPE_DAYS_RE = re.compile(r"\bdays?\s+(\d+)(?:\s*[–—-]\s*(\d+))?", re.I)
 
 
@@ -1263,16 +1265,12 @@ def scope_days(scope: Optional[str]) -> Optional[tuple[int, int]]:
 
 
 def instruction_leaks(sentence: str, scope: Optional[str] = None) -> list[str]:
-    """The writer-instruction phrases in one sentence or heading: INSTRUCTION_LEAK_RE, plus a day
-    range that is exactly the SCOPE line's span ('days three through fourteen' on a days 3–14
-    piece — the scope mechanics, not something a reader needs)."""
-    out = [m.group(0) for m in INSTRUCTION_LEAK_RE.finditer(sentence or "")]
-    span = scope_days(scope)
-    if span and span[0] != span[1]:
-        for m in _DAY_RANGE_RE.finditer(sentence or ""):
-            if (small_number(m.group(1)), small_number(m.group(2))) == span:
-                out.append(m.group(0))
-    return out
+    """The writer-instruction phrases in one sentence or heading: INSTRUCTION_LEAK_RE, plus a day range that is exactly
+    the SCOPE span. AA-1169 r5 (S301): a line that orients by the trip's own days ('This guide follows days 3 to 5 of
+    the … journey') is one the panel allows, so neither counts there (day_orientation.py)."""
+    from services.acp_content_writing.day_orientation import not_orientation
+    hits = [m.group(0) for m in INSTRUCTION_LEAK_RE.finditer(sentence or "")]
+    return not_orientation(sentence, hits, scope_days(scope))
 
 
 _PERSON_NOUNS = (r"travell?ers?|famil(?:y|ies)|kids?|child(?:ren)?|adults?|teens?|teenagers?|youngsters?"
@@ -2990,7 +2988,8 @@ def _round2_fix(spans: list[dict], i: int, ctx: HygieneContext,
                 trim_only: bool = False) -> Optional[tuple[str, str]]:
     """S234 round 2 fixes of one body sentence: drop the whole trip's length used as an adjective
     ('the full fifteen-day Mongolia itinerary' → 'the full Mongolia itinerary'); delete a
-    sentence that describes the piece itself ('This guide covers days three through fourteen…');
+    sentence that describes the piece itself ('This piece traces one route…'; since AA-1169 r5 a line that orients
+    by the trip's own days, 'This guide covers days three through fourteen…', is kept: day_orientation.py);
     trim or delete the brand's audience range. A delete happens only when it leaves no dangling
     pronoun; otherwise the sentence is left for F13_leak (blocking). None = nothing to do."""
     s = spans[i]

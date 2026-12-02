@@ -280,7 +280,16 @@ def gate_summary(pairs: Iterable[tuple[dict, dict]]) -> dict:
 
 def _shadow_kind(finding: str) -> str:
     """AA-1169: the kind of a shadow F17 finding (counts only, no text in the report)."""
-    return "trip_framing" if "frames this trip" in finding else "background_visit"
+    for marker, kind in _SHADOW_MARKERS:
+        if marker in finding:
+            return kind
+    return "background_visit"
+
+
+# AA-1169 r5: the marker phrase of each newer kind's problem text (trip_place_claims), first match wins
+_SHADOW_MARKERS = (("frames this trip", "trip_framing"), ("promises a wildlife sighting", "wildlife_sighting"),
+                   ("never moves a moment", "place_geography"), ("does not start it there", "place_geography"),
+                   ("keep the source's own place word", "place_geography"))
 
 
 # ── the stored rows (READ ONLY) ────────────────────────────────────────────────────────────────────────────────────
