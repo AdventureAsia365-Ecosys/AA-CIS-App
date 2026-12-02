@@ -70,3 +70,11 @@ export function deleteView<S = unknown>(
   safeWrite(key, next as SavedView[]);
   return next;
 }
+
+/** AA-1217 — the kit dialog (useConfirm) that asks a new view's name: one line, required, Enter saves. */
+export function viewNameQuestion(t: (key: "saveViewTitle" | "saveView" | "viewName") => string) {
+  return {
+    title: t("saveViewTitle"), confirmLabel: t("saveView"), testId: "kit-save-view",
+    reason: { label: t("viewName"), required: true, multiline: false, maxLength: 80 },
+  };
+}

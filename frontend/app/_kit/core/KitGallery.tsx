@@ -11,8 +11,10 @@
 // own entry; S6b adds the Eyebrow (the section entry); AA-1033 the AI notice (its three variants); AA-1008 the
 // ShellFrame (embedded in a box: a sidebar and topbar slot, the drawer below 768px); AA-1131 a DataTable whose rows
 // open a Drawer (keyboard rows, the named and focus-trapped drawer, the named page-size select: the visual job's
-// keyboard check drives it); the older core components join it with S1d. AA-1226 adds the ChangeDiff (an update with
-// an enum, an id with a name, an instant, a boolean and a folded unchanged field).
+// keyboard check drives it); the older core components join it with S1d. AA-1217: ConfirmModal v2 (the object and the
+// consequence, `useConfirm()` awaiting the answer) and the toasts, with the undoable toast (its own ToastProvider, so
+// the gallery works in an app shell without one). AA-1226 adds the ChangeDiff (an update with an enum, an id with a
+// name, an instant, a boolean and a folded unchanged field).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -27,7 +29,8 @@ import { Drawer } from "./Drawer";
 import {
   Button, ButtonGroup, ChipButton, IconButton, LinkButton, ListButton, Pressable, SegmentedControl, Switch,
 } from "./Buttons";
-import { ConfirmModal } from "./Modal";
+import { ConfirmModal, useConfirm } from "./Modal";
+import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
@@ -351,6 +354,58 @@ const DEMO_NOW = Date.UTC(2026, 9, 9, 7, 5);
 
 type ConfirmDemo = null | "plain" | "danger" | "busy";
 
+/** AA-1217 — `useConfirm()`: the page awaits the dialog's answer (null on Cancel, else the reason). */
+function AwaitConfirmDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const { confirm, confirmDialog } = useConfirm();
+  const [answer, setAnswer] = useState<string | null>(null);
+  async function ask() {
+    const a = await confirm({
+      title: t("awaitTitle"), objectLabel: t("awaitObjectLabel"), object: t("awaitObject"),
+      consequence: t("awaitConsequence"), confirmLabel: t("awaitAction"), destructive: true,
+      reason: { label: t("reasonLabel"), required: true }, testId: "kit-gallery-await-confirm",
+    });
+    setAnswer(a ? t("answerConfirmed", a.reason) : t("answerCancelled"));
+  }
+  return (
+    <>
+      {confirmDialog}
+      <Button size="sm" variant="secondary" onClick={() => void ask()}>{t("openAwait")}</Button>
+      {answer && (
+        <span data-testid="kit-gallery-await-answer" style={{ fontSize: 12, color: K.muted }}>{t("lastAnswer", answer)}</span>
+      )}
+    </>
+  );
+}
+
+/** AA-1217 — the toasts: success, error with an action, and the undoable toast (no backend: the "commit" is a line). */
+function ToastButtons() {
+  const t = useT(GALLERY_MESSAGES);
+  const toast = useToast();
+  const [log, setLog] = useState<string | null>(null);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <Button size="sm" variant="secondary" onClick={() => toast.success(t("toastSaved"))}>{t("toastSuccess")}</Button>
+        <Button size="sm" variant="secondary"
+          onClick={() => toast.error(t("toastErrorMsg"), { action: { label: t("toastRetry"), onClick: () => {} } })}>
+          {t("toastError")}
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => {
+          setLog(null);
+          undoableToast(toast, t("toastUndoMsg"), {
+            onUndo: () => setLog(t("toastUndone")),
+            onCommit: () => setLog(t("toastCommitted")),
+          });
+        }}>
+          {t("toastUndo")}
+        </Button>
+      </div>
+      <div data-testid="kit-gallery-toast-log" style={{ fontSize: 12, color: K.muted }}>{log ?? t("toastNote")}</div>
+    </div>
+  );
+}
+
 export function KitGallery() {
   const t = useT(GALLERY_MESSAGES);
   const [confirm, setConfirm] = useState<ConfirmDemo>(null);
@@ -436,15 +491,24 @@ export function KitGallery() {
           <Button size="sm" onClick={() => setConfirm("plain")}>{t("openConfirm")}</Button>
           <Button size="sm" variant="danger" onClick={() => setConfirm("danger")}>{t("openDanger")}</Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm("busy")}>{t("openBusy")}</Button>
+          <AwaitConfirmDemo />
         </div>
         <ConfirmModal open={confirm === "plain"} onClose={close} onConfirm={close}
-          title={t("confirmPlainTitle")} body={t("confirmPlainBody")} />
+          title={t("confirmPlainTitle")} objectLabel={t("tourLabel")} object={DEMO_TRIPS[0].name}
+          consequence={t("confirmPlainBody")} />
         <ConfirmModal open={confirm === "danger"} onClose={close} onConfirm={close} destructive
-          title={t("confirmDangerTitle")} body={t("confirmDangerBody")} confirmLabel={t("confirmDangerAction")}
+          title={t("confirmDangerTitle")} objectLabel={t("tourLabel")} object={DEMO_TRIPS[1].name}
+          body={t("confirmDangerBody")} consequence={t("confirmDangerConsequence")} confirmLabel={t("confirmDangerAction")}
           reason={{ label: t("reasonLabel"), required: true, placeholder: t("reasonPlaceholder") }} />
         <ConfirmModal open={confirm === "busy"} onClose={close} onConfirm={close} destructive busy
           title={t("confirmDangerTitle")} body={t("confirmDangerBody")} confirmLabel={t("confirmDangerAction")}
           error={t("confirmError")} />
+      </Entry>
+
+      <Entry id="toast" title={t("toastTitle")}>
+        <ToastProvider>
+          <ToastButtons />
+        </ToastProvider>
       </Entry>
 
       <Entry id="ai-notice" title={t("aiNoticeTitle")}>

@@ -31,7 +31,7 @@ import {
   K, serif, mono, sans, Section, Eyebrow, Badge, LoadingScreen,
   DataTable, type ColumnDef,
   type Tone,
-  ButtonGroup, ChipButton, Pressable, useAdminIdentity,
+  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useConfirm,
 } from "../../_kit";
 import { legacyTenantLinkTarget, tenant360Href } from "@/lib/adminIa";
 import { tenantDirectoryControls, type TenantDirectoryControls } from "@/lib/tenantDirectory";
@@ -257,7 +257,9 @@ function tenantLifecycle(tenant: Tenant): Lifecycle {
 }
 
 /** Status pill that toggles active <-> suspended (AA-797; offboarded is read-only). A role that may not suspend or
- *  resume (AA-1035: neither tenant.write nor billing.write) gets the pill as read-only text. */
+ *  resume (AA-1035: neither tenant.write nor billing.write) gets the pill as read-only text. AA-1217 (S300 audit
+ *  P0-07): a click opens a confirm naming the tenant and the consequence; suspend needs a reason, resume takes an
+ *  optional note; the API writes it into the status audit row. */
 function TenantStatusToggle({ tenant, onChanged, canToggle }: {
   tenant: Tenant; onChanged: () => void; canToggle: boolean;
 }) {
@@ -267,14 +269,27 @@ function TenantStatusToggle({ tenant, onChanged, canToggle }: {
   const status = tenantStatus(tenant);
   const offboarded = status === "offboarded";
   const chip = TENANT_STATUS_STYLE[status];
+  const { confirm, confirmDialog } = useConfirm();
 
   async function toggle() {
     if (offboarded) return;
+    const suspending = status === "active";
+    const answer = await confirm({
+      title: t(suspending ? "suspendTitle" : "resumeTitle"),
+      objectLabel: t("tenantObject"),
+      object: tenant.name,
+      consequence: t(suspending ? "suspendConsequence" : "resumeConsequence"),
+      confirmLabel: t(suspending ? "suspendAction" : "resumeAction"),
+      destructive: suspending,
+      reason: { label: t(suspending ? "suspendReason" : "resumeReason"), required: suspending, maxLength: 2000 },
+      testId: "tenant-status-confirm",
+    });
+    if (!answer) return;
     setToggling(true); setRowError("");
     try {
       const res = await fetch(`/api/admin/tenants/${tenant.tenant_id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_active: status !== "active" }),
+        body: JSON.stringify({ is_active: !suspending, ...(answer.reason ? { reason: answer.reason } : {}) }),
       });
       if (!res.ok) { setRowError(await errorDetail(res, t("statusUpdateFailed"))); return; }
       onChanged();
@@ -290,6 +305,7 @@ function TenantStatusToggle({ tenant, onChanged, canToggle }: {
   const toggleTitle = status === "active" ? t("suspendHint") : t("resumeHint");
   return (
     <div onClick={e => e.stopPropagation()}>
+      {confirmDialog}
       <Pressable display="inline" onClick={toggle} disabled={toggling} title={toggleTitle}>
         <Badge tone={chip.tone} dot={false}>{toggling ? "…" : t(chip.label)}</Badge>
       </Pressable>

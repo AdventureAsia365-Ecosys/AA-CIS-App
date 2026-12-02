@@ -15072,7 +15072,7 @@
         "type": "object"
       },
       "UpdateTenantRequest": {
-        "description": "AA-797: a JSON body. The route used to read these as query params while the UI sent a\nbody, so the Active toggle returned 200 and changed nothing.",
+        "description": "AA-797: a JSON body (read as query params once, while the UI sent a body: the toggle changed nothing).",
         "properties": {
           "daily_publish_limit": {
             "anyOf": [
@@ -15121,6 +15121,18 @@
               }
             ],
             "title": "Rate Limit Rpm"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           }
         },
         "title": "UpdateTenantRequest",

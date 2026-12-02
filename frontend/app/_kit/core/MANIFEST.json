@@ -31,7 +31,7 @@
       "sha256": "9ab915b7165998bbc9be91544a19c10b98a57119f9db5928d1e2354b4f5334f2"
     },
     "DataTable.tsx": {
-      "sha256": "73301be1842a65fbb6242a7d3ec79d30a0a6aeca227b21e02320783951186e01"
+      "sha256": "2b82aab4c61086d3e7d5d812523220a74e3cdac0c375e59e7645a61eb79d53e7"
     },
     "DateField.tsx": {
       "sha256": "0ee4d7483890c51b365f60dfc2abd36d95c89a59ba970a47c003b698ffc0cca1"
@@ -52,7 +52,7 @@
       "sha256": "8dd928920b5dc760b7b80433011f8b482ae6592c91456557542cb45df59142a5"
     },
     "KitGallery.tsx": {
-      "sha256": "438eba6768401cc7246f6ec76e9696118e4a2d36d74d50625fad05cdc9b16c24"
+      "sha256": "021fa8c463675144c42d91afe9cd1440d850ed8e7abb42f8b60763244029de0e"
     },
     "KpiTile.tsx": {
       "sha256": "f421219ad2f1fb24806aad077199fe950aaadbc0c192989e424e96fe338f827f"
@@ -64,7 +64,7 @@
       "sha256": "af487dedc10704c17e15aa53a9ab5a16253aa2e6e8fbba9f87e7fa383d22e4e9"
     },
     "Modal.tsx": {
-      "sha256": "097128126700f1910c207d9a5ac5f09ad33e80eaf14d89dd85704b8c41599c39"
+      "sha256": "c7445292ac0f7e4cab2f324efaab7997af8dd74bd23fc42aa3a2a16a196bfc87"
     },
     "Money.tsx": {
       "sha256": "831a7f2266ef50869646043e9aea3b403316c91afd84dd8513ad9d17adeeedb6"
@@ -100,7 +100,7 @@
       "sha256": "c5ee0c5e4e530d68933952360b2714aa7d0f21baa2e68300868b5a59a1fc2823"
     },
     "Toast.tsx": {
-      "sha256": "1d200326671b8ae8a9f32969e35cc1a455f5b14a8c8065c9c9a9426859d1b9df"
+      "sha256": "4097f97aaeb92bfe4507addd76a0ddb891c6a7dc7e739a4c96d9668874a45131"
     },
     "TraceTimeline.tsx": {
       "sha256": "260c5bf648b13241961d085880d2e8f63aff9da041a8ee5f2044c0da387ede12"
@@ -133,7 +133,7 @@
       "sha256": "6f78eb3a60a81ac4a6c59e7ed52ce8d4006f0e10eb4dc16bccec92450e050c85"
     },
     "eslint-kit.mjs": {
-      "sha256": "3c15437e26928f4b3d2741db122a3e9063baaf473cb16a64a09d006be3743bf2"
+      "sha256": "2503edf1526bedc19649e34ef5c8e911d07bbc85e2d1ebb136a5725d3158d721"
     },
     "focus.css": {
       "sha256": "58049127cffbf94a15bfb4ecd739ee0007e51eb33de36427d602fa0e0c8cac48"
@@ -151,16 +151,16 @@
       "sha256": "44abb6d5201474cbbd8a7eb449d535829bc3c77af044362385156ea88310d583"
     },
     "kit.messages.ts": {
-      "sha256": "3a005d0327037b4c90e005381cd04c92e90734e99610125053c8065be164999e"
+      "sha256": "c621d9ca7266ea10189a81ad503e486a4400d6ee1fde1d92c297aa7ece54837e"
     },
     "kitGallery.messages.ts": {
-      "sha256": "67fea77abdff9c0da56854a86bb73961f813b05219b3a3d7049ef359ff39c030"
+      "sha256": "aba2a461807a52aecef7ccb4bf6787f79cd84417c94f967ce283dec16b9f1837"
     },
     "primitives.tsx": {
       "sha256": "b3876229f0809e3a971a09da9b32fac22c5a620d137ceb724e0584d692b00aad"
     },
     "savedViews.ts": {
-      "sha256": "902e4502baa8e95134d6ef20773bf624fbc07ac044063824e3a424de33c5eb24"
+      "sha256": "0d999f519b72407ffb5a48a9af885bc9f3773fb31081cfcbaca2c5a6af75f8ff"
     },
     "sidebarStore.ts": {
       "sha256": "dba86f9478c51e7398efcd4120618fe59f3bc5ea7597229ff6b7c228de6ce06b"
@@ -173,6 +173,9 @@
     },
     "tokens.ts": {
       "sha256": "2e32484fa194ac81632d9366fb0b2bc95f38d12ddeb41a3b0a687bc346522584"
+    },
+    "undoable.ts": {
+      "sha256": "b85c15195c7bb4b3cbd05ab985bccc5e828a493cb99d41f557ab7c77bd7a4b66"
     },
     "useHydrated.ts": {
       "sha256": "ff03882575b53db53178d782e184fc9844ab02f03e5c89d09ff981f2422180a4"

@@ -59,8 +59,8 @@ export const TO = defineMessages(
     newRound: "Start a new round",
     newRoundDone: "A new DRY RUN round started.",
     stop: "Stop for good",
-    stopConfirm:
-      "Stop this erasure request for good? It stays failed and cannot start a new round. Data an app already erased is not restored.",
+    stopConfirm: "Stop this erasure request for good?",
+    stopConsequence: "It stays failed and cannot start a new round. Data an app already erased is not restored.",
     stopDone: "The request is stopped (failed).",
     approveTitle: "Approve the combined fingerprint",
     approveLead:
@@ -133,8 +133,8 @@ export const TO = defineMessages(
     newRound: "Bắt đầu vòng mới",
     newRoundDone: "Đã bắt đầu vòng DRY RUN mới.",
     stop: "Dừng hẳn",
-    stopConfirm:
-      "Dừng hẳn yêu cầu xoá này? Yêu cầu giữ trạng thái failed và không bắt đầu vòng mới được. Dữ liệu app nào đã xoá thì không khôi phục.",
+    stopConfirm: "Dừng hẳn yêu cầu xoá này?",
+    stopConsequence: "Yêu cầu giữ trạng thái failed và không bắt đầu vòng mới được. Dữ liệu app nào đã xoá thì không khôi phục.",
     stopDone: "Đã dừng yêu cầu (failed).",
     approveTitle: "Duyệt fingerprint chung",
     approveLead:

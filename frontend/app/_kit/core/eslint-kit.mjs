@@ -38,6 +38,12 @@
 //                            icons (an icon's colour is fine: freeze it in the suppressions or give it `fill`/`stroke`).
 //                            STAGED on its own (ACCENT_TEXT_RULES): an app turns it on once its suppressions hold the
 //                            existing uses (CIS first, AA-1199).
+//  11 no-native-dialog       no browser dialog: confirm(), alert() or prompt(), bare or on window / globalThis / self
+//                            (AA-1217, S300 audit M11). A confirm is the kit ConfirmModal (`useConfirm()` awaits it),
+//                            a light change takes an undo toast (`undoableToast`), an error a toast or an inline
+//                            message. A local function or variable named confirm/alert/prompt is not flagged. STAGED on
+//                            its own (NATIVE_DIALOG_RULES): CIS turns it on with no use left; each consumer turns it on
+//                            in its sync PR with its existing uses frozen in eslint-suppressions.json (shrinking).
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -401,6 +407,48 @@ export const RULES = {
     },
   },
 
+  "no-native-dialog": {
+    meta: {
+      type: "problem",
+      docs: { description: "No browser confirm() / alert() / prompt(); use the kit ConfirmModal, an undo toast or a toast" },
+      messages: {
+        kit: "No browser {{name}}(): use the kit ConfirmModal (useConfirm) for a confirm or a typed value, undoableToast for a light change, a toast or an inline message for an error, from " + `${KIT}. (AA-1217)`,
+      },
+      schema: [],
+    },
+    create: (context) => {
+      const NAMES = new Set(["confirm", "alert", "prompt"]);
+      const HOSTS = new Set(["window", "globalThis", "self"]);
+      const sc = context.sourceCode ?? context.getSourceCode();
+      /** True when `name` resolves to a declaration in the file (a local function, import or parameter). */
+      const isLocal = (node, name) => {
+        let scope = sc.getScope ? sc.getScope(node) : context.getScope();
+        while (scope) {
+          const v = scope.set.get(name);
+          if (v && v.defs.length > 0) return true;
+          scope = scope.upper;
+        }
+        return false;
+      };
+      const memberName = (m) => (m.computed
+        ? (m.property.type === "Literal" && typeof m.property.value === "string" ? m.property.value : "")
+        : m.property.type === "Identifier" ? m.property.name : "");
+      return {
+        CallExpression(node) {
+          const c = node.callee.type === "ChainExpression" ? node.callee.expression : node.callee;
+          if (c.type === "Identifier" && NAMES.has(c.name) && !isLocal(node, c.name)) {
+            context.report({ node, messageId: "kit", data: { name: c.name } });
+            return;
+          }
+          if (c.type === "MemberExpression" && c.object.type === "Identifier" && HOSTS.has(c.object.name)
+            && NAMES.has(memberName(c)) && !isLocal(node, c.object.name)) {
+            context.report({ node, messageId: "kit", data: { name: memberName(c) } });
+          }
+        },
+      };
+    },
+  },
+
   "no-class-name": rule(
     "No className on JSX in pages (inline preset: inline style + K tokens)",
     `No className on JSX in page code: use inline style with K.<token> and the kit components from ${KIT}. ${REF}`,
@@ -417,7 +465,7 @@ export const RULES = {
   ),
 };
 
-export const plugin = { meta: { name: "aa-kit", version: "1.1.0" }, rules: RULES };
+export const plugin = { meta: { name: "aa-kit", version: "1.2.0" }, rules: RULES };
 
 const SHARED = [
   "no-raw-main", "no-raw-table", "no-raw-dialog", "no-hex-colour", "no-hand-styled-button", "no-raw-aa-var",
@@ -433,6 +481,10 @@ export const STAGED_RULES = { "aa-kit/no-raw-form-control": "error" };
 /** Rule 10 (AA-1199), staged on its own: STAGED_RULES is already on in every consumer, so adding it there would turn
  *  their lint red on the next kit sync. An app adds `...ACCENT_TEXT_RULES` in the PR that freezes its existing uses. */
 export const ACCENT_TEXT_RULES = { "aa-kit/no-accent-text": "error" };
+
+/** Rule 11 (AA-1217), staged on its own like rule 10: an app adds `...NATIVE_DIALOG_RULES` in the PR that removes or
+ *  freezes (eslint-suppressions.json) its existing browser confirm() / alert() / prompt() calls. */
+export const NATIVE_DIALOG_RULES = { "aa-kit/no-native-dialog": "error" };
 
 /** The rule map of a preset, every rule at `severity` (default "error"). */
 export function kitRules(preset, severity = "error") {

@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Play, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, DateText, ErrorState, Input, K, StatusBadge, TableSkeleton, apiGet, mono, useT,
+  Badge, Button, DataTable, DateText, ErrorState, Input, K, StatusBadge, TableSkeleton, apiGet, mono, useConfirm, useT,
   type ColumnDef,
 } from "../../../_kit";
 import {
@@ -78,8 +78,10 @@ type Act = (path: string, body: Record<string, unknown>, done: string) => Promis
 function DetailActions({ req, busy, act }: { req: SagaRequest; busy: boolean; act: Act }) {
   const t = useT(TO);
   const can = decisionActions(req);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {confirmDialog}
       {WORKING_PHASES.includes(req.phase) && (
         <Button size="sm" variant="secondary" disabled={busy}
           onClick={() => void act("/advance", {}, t("runQueued"))}>
@@ -94,7 +96,11 @@ function DetailActions({ req, busy, act }: { req: SagaRequest; busy: boolean; ac
       )}
       {can.stop && (
         <Button size="sm" variant="danger" disabled={busy} testId="tenant-erasure-stop"
-          onClick={() => { if (window.confirm(t("stopConfirm"))) void act("/stop", {}, t("stopDone")); }}>
+          onClick={async () => {
+            const ok = await confirm({ title: t("stopConfirm"), object: <TenantName id={req.tenant_id} />,
+              consequence: t("stopConsequence"), confirmLabel: t("stop"), destructive: true });
+            if (ok) void act("/stop", {}, t("stopDone"));
+          }}>
           <Ban size={13} /> {t("stop")}
         </Button>
       )}

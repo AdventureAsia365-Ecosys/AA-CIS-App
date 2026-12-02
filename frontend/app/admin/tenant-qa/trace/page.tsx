@@ -77,7 +77,7 @@ import { fetchJson, EmptyState, ErrorState } from "../../_components/auditPanels
 import { TenantSelect } from "../../_components/TenantSelect";
 import {
   PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Badge, K, LoadingScreen, Section, mono,
-  sans, type Tone, Button, DataTable, DateField, Drawer, FilterField, Select, type ColumnDef,
+  sans, type Tone, Button, DataTable, DateField, Drawer, FilterField, Select, type ColumnDef, useConfirm,
 } from "../../../_kit";
 import { CHANNEL, TRACE } from "./messages";
 import {
@@ -179,6 +179,7 @@ function ContentTracePage() {
   const t = useT(TRACE);
   const channelLabel = useChannelLabel();
   const initialTenant = useTenantParam();
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const [tenantId, setTenantId] = useState(initialTenant);
   const [channel, setChannel] = useState("");
   const [status, setStatus] = useState("");
@@ -231,7 +232,9 @@ function ContentTracePage() {
   // refused (409 tenant_removes_post): the tenant removes it from the portal. The label, the confirm text and the
   // error line say exactly that.
   const handleForceUnpublish = useCallback(async (publishId: string) => {
-    if (!window.confirm(t("confirmUnpublish"))) return;
+    const ok = await confirm({ title: t("confirmUnpublish"), consequence: t("unpublishConsequence"),
+      confirmLabel: t("markUnpublished"), destructive: true });
+    if (!ok) return;
     setUnpublishingId(publishId);
     setUnpublishError(null);
     try {
@@ -248,7 +251,7 @@ function ContentTracePage() {
     } finally {
       setUnpublishingId(null);
     }
-  }, [load, t]);
+  }, [confirm, load, t]);
 
   // AA-572 point 2 — tenant stat header: total pieces + per-channel breakdown for the current filters (Tenant
   // included). S263 F3: from the API's own `total` / `by_channel` (every match), not the rows of the loaded page.
@@ -256,6 +259,7 @@ function ContentTracePage() {
 
   return (
     <PageFrame variant="split">
+        {confirmDialog}
         <PageFrameHeader>
           <PageHeader
             title={t("title")}

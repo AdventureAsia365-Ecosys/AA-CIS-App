@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle2, Route, Waves } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select, Textarea,
-  LinkButton,
+  LinkButton, useConfirm,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -42,6 +42,7 @@ const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${
 
 export default function LinesTab({ countries, onError }: { countries: string[]; onError: (m: string) => void }) {
   const t = useT(PL);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const { formatDateTime } = useFormat();
   // The loader reads the translator through a ref, so a language switch does not refetch.
   const tRef = useRef(t);
@@ -96,7 +97,9 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
   }
 
   async function clearManual(item: LineItem) {
-    if (!window.confirm(t("confirmClear", item.name))) return;
+    const ok = await confirm({ title: t("confirmClear"), objectLabel: t("placeObject"), object: item.name,
+      consequence: t("clearConsequence"), confirmLabel: t("clearAction"), destructive: true });
+    if (!ok) return;
     const r = await fetch(`/api/admin/places/${item.destination_id}/shape`, { method: "DELETE" });
     if (!r.ok) { onError(t("clearFailed", r.status)); return; }
     await load();
@@ -142,6 +145,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
 
   return (
     <>
+      {confirmDialog}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 18 }}>
         <KpiTile label={t("linePlaces")} value={String(data.lines)} icon={<Route size={16} />} hint={country || t("wholeCatalog")} />
         <KpiTile label={t("drawn")} value={`${data.drawn}/${data.lines}`} icon={<CheckCircle2 size={16} />}
@@ -186,7 +190,11 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
           <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
             {backfill.result.dry_run && !backfill.result.would_refuse?.length && backfill.result.items.length > 0 && (
               <Button variant="primary" size="sm" disabled={busy}
-                   onClick={() => { if (window.confirm(t("confirmBackfill"))) runBackfill({ ...backfill.body, dry_run: false }); }}>
+                   onClick={async () => {
+                     const ok = await confirm({ title: t("confirmBackfill"), consequence: t("backfillConsequence"),
+                       confirmLabel: t("backfillAction") });
+                     if (ok) runBackfill({ ...backfill.body, dry_run: false });
+                   }}>
                 {t("apply")}
               </Button>
             )}
