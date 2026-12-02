@@ -335,7 +335,7 @@ async function main(argv) {
     overrideConfig: [
       {
         files: ["**/*.{ts,tsx}"],
-        ignores: ["app/_kit/core/**", "**/*.d.ts", ...excludes],
+        ignores: ["app/_kit/core/**", "app/global-error.tsx", "**/*.d.ts", ...excludes],
         languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
         linterOptions: { reportUnusedDisableDirectives: "off" },
         plugins: { codemod: { rules: { scale: codemodRule } } },

@@ -1117,6 +1117,11 @@
       "count": 8
     }
   },
+  "app/global-error.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
   "app/login/LoginForm.tsx": {
     "aa-kit/no-raw-font-size": {
       "count": 1
