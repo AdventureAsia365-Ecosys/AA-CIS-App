@@ -3,12 +3,9 @@
 // as x-admin-user-id. AA-816 (C9): the upstream credential is the Cognito Bearer for a Cognito
 // session and X-Admin-Secret only for a legacy session (lib/auth-server.ts staffCredentialHeaders).
 //
-// x-reviewer-id (AA-241 shim) is kept as-is for backward compatibility
-// with the current FE (frontend/app/admin/review/page.tsx still sends it
-// from localStorage) — NOT removed in this slice. Once the backend
-// (admin_pipeline.py) is updated to read x-admin-user-id and write a real
-// UUID into generated_content.reviewed_by, x-reviewer-id becomes fully
-// redundant and can be retired in a follow-up.
+// x-reviewer-id (AA-241 shim): the free-text reviewer handle the API keeps in a human edit's edit_diff
+// (reviewed_by is the verified x-admin-user-id). Since AA-1217 this proxy sets it from the verified staff name
+// (lib/reviewerHandle.ts); the Review Queue no longer asks for a name in a browser prompt.
 //
 // AA-253: this route is NOT covered by proxy.ts's matcher, so a
 // request hitting /api/admin/* directly never passed through page-level
@@ -52,6 +49,7 @@ import { isViewAsStartPath } from "@/lib/viewAs";
 import { isStaffViewAsStartPath } from "@/lib/staffViewAs";
 import { answerStaffUpstream } from "@/lib/staffViewCookies";
 import { withDownloadHeaders } from "@/lib/downloadHeaders";
+import { reviewerHandle } from "@/lib/reviewerHandle";
 
 const API_URL = process.env.API_URL ?? "https://api-cis.lumiguides.it.com";
 const ADMIN_SECRET = process.env.ADMIN_SECRET ?? "";
@@ -104,8 +102,9 @@ async function handler(
   };
 
   // AA-241 shim — kept for backward compat until backend reads
-  // x-admin-user-id instead. See file header.
-  const reviewerId = req.headers.get("x-reviewer-id");
+  // x-admin-user-id instead. See file header. AA-1217: the handle is the verified staff name (the Review Queue no
+  // longer prompts for one); a browser-sent header is used only when the verified answer had no name.
+  const reviewerId = reviewerHandle(auth.name, req.headers.get("x-reviewer-id"));
   if (reviewerId) {
     outHeaders["x-reviewer-id"] = reviewerId;
   }

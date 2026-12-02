@@ -25,7 +25,8 @@ export function apiErrorCode(body: unknown): string | null {
   return typeof code === "string" && code ? code : null;
 }
 
-/** Admin identity header (temporary until AA-232 per-user auth): x-reviewer-id from localStorage. */
+/** Admin identity header (temporary until AA-232 per-user auth): x-reviewer-id from localStorage, an old value only;
+ *  since AA-1217 the BFF sends the verified staff name instead and uses this one only when that is empty. */
 export function adminHeaders(json = false): Record<string, string> {
   const h: Record<string, string> = {};
   const rid =

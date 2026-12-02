@@ -60,7 +60,7 @@ import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select,
   K, mono, sans, Section, Badge, LoadingScreen,
   type Tone,
-  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useIsPhone, type ColumnDef,
+  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { AT } from "./messages";
@@ -198,6 +198,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
   const current = list?.key === listKey ? list : null;
   const atoms = current?.atoms ?? [];
   const total = current?.total ?? 0;
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const atomsLoading = current == null;
   const atomsError = current?.error ?? null;
   const [loadingMore, setLoadingMore] = useState(false);
@@ -284,12 +285,11 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
   }
 
   async function deleteAtom(atom: Atom) {
-    if (!confirm(t("confirmDelete"))) return;
+    if (!(await confirm({ title: t("confirmDelete"), objectLabel: t("atomObject"), object: atom.text,
+      consequence: t("deleteConsequence"), confirmLabel: t("deleteAction"), destructive: true }))) return;
     setList(prev => (prev ? { ...prev, atoms: prev.atoms.filter(a => a.atom_id !== atom.atom_id) } : prev));
-    await fetch(`/api/admin/atoms/${atom.atom_id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deleted: true }),
-    });
+    await fetch(`/api/admin/atoms/${atom.atom_id}`,
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deleted: true }) });
     onSummaryChange();
   }
 
@@ -305,7 +305,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
     : (summary?.reviewed_count ?? 0);
 
   return (
-    <>
+    <>{confirmDialog}
       {summaryLoading ? <LoadingScreen message={t("loadingDashboard")} /> : (
         <>
           {/* AA-601 — "content rendered" signal for the UI smoke: present only once the curation

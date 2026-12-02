@@ -9,7 +9,7 @@ import {
 import { Pagination } from "../_components/Pagination";
 import {
   Button, PageFrame, PageHeader, useFormat, useT, Input, Select, K, serif, sans, mono, Section, Eyebrow, Badge,
-  DataTable, IconButton, KX, LinkButton, useIsPhone, type ColumnDef,
+  DataTable, IconButton, KX, LinkButton, useConfirm, useIsPhone, useToast, type ColumnDef,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { phoneCardColumns } from "@/lib/tableSort";
@@ -348,6 +348,9 @@ function ToursReadySection({ tours, loading, onRefresh }: {
   const [restoring, setRestoring]     = useState<string | null>(null);
   const [trashedTours, setTrashedTours] = useState<TourReadyItem[]>([]);
   const [trashedLoading, setTrashedLoading] = useState(false);
+  // AA-1217 (S300 audit P0-07): Trash asks in the kit ConfirmModal; a failure is an error toast (was alert()).
+  const { confirm, confirmDialog } = useConfirm();
+  const toast = useToast();
   const [localTours, setLocalTours]   = useState<TourReadyItem[]>(tours);
 
   // A new `tours` prop (a refresh) replaces the local copy while rendering (was an effect, AA-1006).
@@ -392,13 +395,15 @@ function ToursReadySection({ tours, loading, onRefresh }: {
   }
 
   async function trashTour(tourId: string, tourName: string) {
-    if (!confirm(t("confirmTrash", tourName))) return;
+    const ok = await confirm({ title: t("confirmTrash"), objectLabel: t("tourObject"), object: tourName,
+      consequence: t("trashConsequence"), confirmLabel: t("trashAction"), destructive: true });
+    if (!ok) return;
     setTrashing(tourId);
     try {
       const r = await fetch(`/api/admin/tours/${tourId}/trash`, { method: "PATCH" });
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
-        alert(err.detail || t("trashFailed"));
+        toast.error(err.detail || t("trashFailed"));
         return;
       }
       setLocalTours(prev => prev.filter(x => x.tour_id !== tourId));
@@ -415,7 +420,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       const r = await fetch(`/api/admin/tours/${tourId}/restore`, { method: "PATCH" });
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
-        alert(err.detail || t("restoreFailed"));
+        toast.error(err.detail || t("restoreFailed"));
         return;
       }
       setTrashedTours(prev => prev.filter(x => x.tour_id !== tourId));
@@ -425,6 +430,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
 
   return (
     <Section padded={false} style={{ marginTop: 32 }}>
+      {confirmDialog}
       <div style={{
         padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",

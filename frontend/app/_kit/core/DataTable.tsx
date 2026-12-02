@@ -57,9 +57,10 @@ import { EmptyState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primiti
 import { useIsPhone } from "./useMediaQuery";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
-import { deleteView, listViews, saveView, type SavedView } from "./savedViews";
+import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
 import { DataTableStyles, rowOpenProps } from "./dataTableRows";
+import { useConfirm } from "./Modal";
 
 type PersistedState = {
   sorting: SortingState;
@@ -349,17 +350,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
     setPageSizeState(v.state.pageSize ?? pageSize);
     setShowViews(false);
   };
-  const handleSaveView = () => {
-    const name = typeof window !== "undefined" ? window.prompt(t("saveViewPrompt")) : null;
+  const { confirm: askViewName, confirmDialog: viewNameDialog } = useConfirm();   // AA-1217: a kit dialog, no prompt()
+  const handleSaveView = async () => {
+    const name = (await askViewName(viewNameQuestion(t)))?.reason;
     if (!name) return;
-    const next = saveView<PersistedState>(tableId, userId, name, {
-      sorting,
-      columnVisibility,
-      columnFilters,
-      globalFilter,
-      pageSize: pageSizeState,
-    });
-    setViews(next);
+    setViews(saveView<PersistedState>(tableId, userId, name,
+      { sorting, columnVisibility, columnFilters, globalFilter, pageSize: pageSizeState }));
   };
   const handleDeleteView = (id: string) => {
     setViews(deleteView<PersistedState>(tableId, userId, id));
@@ -455,6 +451,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
         <div style={{ flex: 1 }} />
 
+        {viewNameDialog}
         {enableSavedViews && (
           <div ref={hideMenuRef} style={{ position: "relative" }}>
             <button style={toolbarBtn} onClick={() => { setShowViews((v) => !v); setShowCols(false); }}>

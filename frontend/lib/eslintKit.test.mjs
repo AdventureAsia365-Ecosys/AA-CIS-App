@@ -13,7 +13,7 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  ACCENT_TEXT_RULES, LEGACY_MODULES, PRESETS, RULES, STAGED_RULES, isModule, kitConfig, kitRules, plugin, resolveImport,
+  ACCENT_TEXT_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, STAGED_RULES, isModule, kitConfig, kitRules, plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
 
@@ -195,6 +195,27 @@ tester.run("aa-kit/no-accent-text", RULES["no-accent-text"], {
   ],
 });
 
+// AA-1217 — rule 11: no browser confirm() / alert() / prompt(); a local function of the same name is fine.
+tester.run("aa-kit/no-native-dialog", RULES["no-native-dialog"], {
+  valid: [
+    page(`async function f(ask) { if (!(await ask({ title: "x" }))) return; }`),
+    page(`function confirm() { return true; } const ok = confirm();`),
+    page(`import { alert } from "./x"; alert("y");`),
+    page(`const P = ({ prompt }) => prompt("x");`),
+    page(`const x = { confirm() {} }; x.confirm(); toast.error("no");`),
+    page(`const window = { alert() {} }; window.alert("local object");`),
+  ],
+  invalid: [
+    bad(`if (!confirm("Delete?")) {}`),
+    bad(`window.confirm("Delete?");`),
+    bad(`alert("Failed");`),
+    bad(`const n = window.prompt("Name?");`),
+    bad(`globalThis.alert("x"); self.prompt("y");`, 2),
+    bad(`window?.confirm?.("x");`),
+    bad(`window["alert"]("x");`),
+  ],
+});
+
 test("resolveImport maps the @/ alias and relative paths to app-root paths without extension", () => {
   const root = "/r";
   assert.equal(resolveImport("@/app/_kit", "/r/app/x/page.tsx", root), "app/_kit");
@@ -239,6 +260,10 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   assert.deepEqual(ACCENT_TEXT_RULES, { "aa-kit/no-accent-text": "error" });
   assert.ok(plugin.rules["no-accent-text"]);
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-accent-text"));
+  // AA-1217: rule 11 is staged on its own too.
+  assert.deepEqual(NATIVE_DIALOG_RULES, { "aa-kit/no-native-dialog": "error" });
+  assert.ok(plugin.rules["no-native-dialog"]);
+  for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-native-dialog"));
 });
 
 test("kit-new-rules: a rule is new only when on at the head and off at the base for every file listing it", async () => {
@@ -257,7 +282,7 @@ test("kit-new-rules: a rule is new only when on at the head and off at the base 
 test("frontend eslint.config.mjs: kit preset at error on page code, the kit folder exempt", async () => {
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
-  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text"]) {
+  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));

@@ -647,16 +647,15 @@ async def get_tenant_usage(
 
 
 class UpdateTenantRequest(BaseModel):
-    """AA-797: a JSON body. The route used to read these as query params while the UI sent a
-    body, so the Active toggle returned 200 and changed nothing."""
+    """AA-797: a JSON body (read as query params once, while the UI sent a body: the toggle changed nothing)."""
     plan_tier: Optional[str] = None
     is_active: Optional[bool] = None
-    # AA-766: an explicit per-tenant override of the plan's default RPM (content.rate_limit_rpm). Sent alone
-    # it changes only the limit; sent with plan_tier it wins over that plan's default.
+    # AA-766: per-tenant RPM override (content.rate_limit_rpm); alone only the limit, with plan_tier it wins.
     rate_limit_rpm: Optional[int] = Field(None, ge=1, le=RATE_LIMIT_RPM_MAX)
     # AA-819 (AUP 2026-11): per-tenant override of the daily publish limit (code default 20 per UTC
     # day). An explicit `null` clears the override (back to the default); leaving the key out keeps it.
     daily_publish_limit: Optional[int] = Field(None, ge=1, le=daily_limit.DAILY_PUBLISH_LIMIT_MAX)
+    reason: Optional[str] = Field(None, max_length=2000)   # AA-1217: why (suspend / resume); the audit row only
 
 
 @router.patch("/tenants/{tenant_id}", summary="Update tenant plan, rate limit, publish limit or status",
@@ -676,7 +675,7 @@ async def update_tenant(
     Each change writes one audit row with before/after, in the same transaction. Before migration 230
     the publish limit override is refused with 409 (the code default applies to every tenant)."""
     verify_admin_secret(x_admin_secret)
-    _require_tenant_patch(x_admin_role, set(body.model_fields_set))
+    _require_tenant_patch(x_admin_role, set(body.model_fields_set) - {"reason"})
     set_publish_limit = "daily_publish_limit" in body.model_fields_set
     if body.plan_tier is None and body.is_active is None and body.rate_limit_rpm is None and not set_publish_limit:
         raise HTTPException(status_code=422, detail="Nothing to update: send plan_tier, rate_limit_rpm, "
@@ -780,7 +779,8 @@ async def update_tenant(
                 conn, tenant_id=str(tenant_id), actor=actor, action=AdminTenantAuditAction.STATUS_CHANGED,
                 resource_type="tenant", resource_id=str(tenant_id),
                 details={"before": tenant_status(before["is_active"], None),
-                         "after": tenant_status(body.is_active, None)},
+                         "after": tenant_status(body.is_active, None),
+                         **({"reason": body.reason.strip()} if (body.reason or "").strip() else {})},
             )
             changed.append("status")
 

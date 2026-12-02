@@ -13,8 +13,9 @@ export const TRACE = defineMessages(
     any: "Any",
     published: "Published",
     notPublished: "Not published",
-    confirmUnpublish:
-      "Mark this post unpublished in AA's record? This does NOT remove it from the tenant's WordPress site or Facebook Page, and afterwards the tenant can no longer remove it from the portal: they must delete it on the channel directly.",
+    confirmUnpublish: "Mark this post unpublished in AA's record?",
+    unpublishConsequence:
+      "This does NOT remove it from the tenant's WordPress site or Facebook Page, and afterwards the tenant can no longer remove it from the portal: they must delete it on the channel directly.",
     title: "Content Trace",
     description:
       "Every content piece written across ALL tenants, one row per write attempt — full lineage, all 3 generated angles, gate detail, and retry reasoning on click. Admin-only lesson log, not the tenant's own view of their content.",
@@ -83,8 +84,9 @@ export const TRACE = defineMessages(
     any: "Bất kỳ",
     published: "Đã đăng",
     notPublished: "Chưa đăng",
-    confirmUnpublish:
-      "Đánh dấu bài này là chưa đăng trong hồ sơ của AA? Việc này KHÔNG gỡ bài khỏi trang WordPress hay Trang Facebook của tenant, và sau đó tenant không gỡ được bài từ portal nữa: họ phải xoá trực tiếp trên kênh.",
+    confirmUnpublish: "Đánh dấu bài này là chưa đăng trong hồ sơ của AA?",
+    unpublishConsequence:
+      "Việc này KHÔNG gỡ bài khỏi trang WordPress hay Trang Facebook của tenant, và sau đó tenant không gỡ được bài từ portal nữa: họ phải xoá trực tiếp trên kênh.",
     title: "Truy vết nội dung",
     description:
       "Mọi mẩu nội dung được viết cho TẤT CẢ tenant, mỗi dòng là một lần viết — đầy đủ nguồn gốc, cả 3 góc viết đã tạo, chi tiết cổng và lý do thử lại khi bấm vào. Nhật ký bài học chỉ dành cho quản trị, không phải góc nhìn của tenant về nội dung của họ.",

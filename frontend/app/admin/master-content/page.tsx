@@ -12,7 +12,7 @@ import {
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, type ColumnDef,
-  Tabs, ToastProvider, useToast,
+  Tabs, ToastProvider, useToast, useConfirm,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -812,6 +812,7 @@ function MasterContentPageInner() {
   const [toggling, setToggling]         = useState<string | null>(null);
   const [masterStatusFilter, setMasterStatusFilter] = useState<string>("");
   const toast = useToast();
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: Promote and Set inactive confirm in the kit
 
   const [compareVersionSel, setCompareVersionSel] = useState<Record<string, Set<number>>>({});
   const [compareVersionOpen, setCompareVersionOpen] = useState<{ tourId: string; tourName: string; vNums: [number, number] } | null>(null);
@@ -1090,7 +1091,8 @@ function MasterContentPageInner() {
   }
 
   async function promoteVersion(tourId: string, tourName: string, versionNum: number) {
-    if (!confirm(t("promoteConfirm", versionNum, tourName))) return;
+    if (!(await confirm({ title: t("promoteConfirm", versionNum), objectLabel: t("tourObject"), object: tourName,
+      consequence: t("promoteConsequence"), confirmLabel: t("promoteAction") }))) return;
     setPromoting(`${tourId}-${versionNum}`);
     try {
       const r = await fetch(`/api/admin/tours/${tourId}/versions/${versionNum}/promote`, { method: "POST" });
@@ -1103,7 +1105,7 @@ function MasterContentPageInner() {
         showToast(t("promoted", versionNum));
       } else {
         const err = await r.json().catch(() => ({}));
-        alert(staffErrorMessage(r.status, err.detail, t("promoteFailed"), rbacT("adminOnly")));
+        toast.error(staffErrorMessage(r.status, err.detail, t("promoteFailed"), rbacT("adminOnly")));
       }
     } finally { setPromoting(null); }
   }
@@ -1124,11 +1126,11 @@ function MasterContentPageInner() {
     });
   }
 
-  function showToast(msg: string) {
-    toast.success(msg, 3000);
-  }
+  const showToast = (msg: string) => toast.success(msg, 3000);
 
   async function toggleMasterStatus(tourId: string, tourName: string, newStatus: "active" | "inactive") {
+    if (newStatus === "inactive" && !(await confirm({ title: t("inactiveTitle"), objectLabel: t("tourObject"),
+      object: tourName, consequence: t("inactiveConsequence"), confirmLabel: t("setInactive"), destructive: true }))) return;
     setToggling(tourId);
     try {
       const endpoint = newStatus === "active" ? "activate" : "deactivate";
@@ -1136,14 +1138,12 @@ function MasterContentPageInner() {
       const r = await fetch(`/api/admin/master/${tourId}/${endpoint}`, { method: "PATCH" });
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
-        alert(staffErrorMessage(r.status, err.detail, t("setStatusFailed", statusName), rbacT("adminOnly")));
+        toast.error(staffErrorMessage(r.status, err.detail, t("setStatusFailed", statusName), rbacT("adminOnly")));
         return;
       }
       refetch();
       showToast(t("statusSet", tourName, statusName));
-    } finally {
-      setToggling(null);
-    }
+    } finally { setToggling(null); }
   }
 
   function trashMaster(tourId: string, tourName: string) {
@@ -1163,7 +1163,7 @@ function MasterContentPageInner() {
       const r = await fetch(`/api/admin/master/${tourId}/restore`, { method: "PATCH" });
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
-        alert(staffErrorMessage(r.status, err.detail, t("restoreFailed"), rbacT("adminOnly")));
+        toast.error(staffErrorMessage(r.status, err.detail, t("restoreFailed"), rbacT("adminOnly")));
         return;
       }
       refetch();
@@ -1182,7 +1182,7 @@ function MasterContentPageInner() {
   }
 
   return (
-    <>
+    <>{confirmDialog}
       {/* AA-718: define the spin keyframe (used by Refresh icon + kit StatusBadge running state). */}
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
 

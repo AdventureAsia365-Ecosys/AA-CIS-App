@@ -15,7 +15,7 @@ import { GitMerge, Play, Undo2 } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select,
-  LinkButton,
+  LinkButton, useConfirm,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -65,6 +65,7 @@ async function post(path: string, body: unknown) {
 
 export default function MergesTab({ onError }: { onError: (msg: string) => void }) {
   const t = useT(PL);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const { formatDateTime } = useFormat();
   // The loaders read the translator through a ref, so a language switch does not refetch.
   const tRef = useRef(t);
@@ -146,6 +147,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
 
   return (
     <>
+      {confirmDialog}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 18 }}>
         <KpiTile label={t("ruleVersion")} value={status.rule_version} icon={<GitMerge size={16} />}
                   hint={run ? t("lastRun", formatDateTime(run.finished_at), run.mode) : t("noRunYet")} />
@@ -186,7 +188,11 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
                 {!al && <Button size="sm" disabled={!!busy} onClick={() => setMode(c, "dry_run")}>{t("addDryRun")}</Button>}
                 {al && r?.diff_hash && r.status !== "applied" && (
                   <Button variant="primary" size="sm" disabled={!!busy}
-                       onClick={() => { if (window.confirm(t("confirmApprove", r.diff_size, c))) setMode(c, "apply", r.diff_hash); }}>
+                       onClick={async () => {
+                         const ok = await confirm({ title: t("confirmApprove", r.diff_size), objectLabel: t("countryObject"),
+                           object: c, consequence: t("approveConsequence"), confirmLabel: t("approveDiff", r.diff_size) });
+                         if (ok) setMode(c, "apply", r.diff_hash);
+                       }}>
                     {t("approveDiff", r.diff_size)}
                   </Button>
                 )}
@@ -228,7 +234,12 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <Button variant="danger" size="sm" disabled={!!busy}
-                 onClick={() => { if (window.confirm(t("confirmUndo"))) runUndo(undo.merge, false); }}>{t("undoMerge")}</Button>
+                 onClick={async () => {
+                   const ok = await confirm({ title: t("confirmUndo"), objectLabel: t("mergeObject"),
+                     object: `${undo.merge.merged_name} → ${undo.merge.keeper_name}`, consequence: t("undoConsequence"),
+                     confirmLabel: t("undoMerge"), destructive: true });
+                   if (ok) runUndo(undo.merge, false);
+                 }}>{t("undoMerge")}</Button>
             <Button size="sm" onClick={() => setUndo(null)}>{t("close")}</Button>
           </div>
         </Section>

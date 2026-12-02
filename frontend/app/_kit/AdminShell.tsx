@@ -17,6 +17,8 @@
 // (useSessionAccess, GET /admin/session), so a page hides its run / save / paid buttons with useReadOnly() / WriteOnly.
 // AA-1157: inside an owner's "view as a lower role" session the hint is read-only too (reason view_as) and the
 // StaffViewAsBanner sits above the page.
+// AA-1217: the shell renders one kit ToastProvider for every admin page, so any page can show a toast (an API error
+// that used to be a browser alert(), an undo toast); a page that mounts its own provider keeps using its own.
 
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -25,6 +27,7 @@ import { CommandPalette } from "./CommandPalette";
 import { SessionKeepAlive } from "./SessionKeepAlive";
 import { ShellFrame } from "./core/ShellFrame";
 import { ReadOnlyProvider } from "./core/ReadOnly";
+import { ToastProvider } from "./core/Toast";
 import { I18nProvider } from "./core/useI18n";
 import { langStore } from "./i18n";
 import { useSessionAccess } from "./useSessionAccess";
@@ -49,7 +52,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           palette={(c) => <CommandPalette open={c.paletteOpen} onClose={c.closePalette} />}
         >
           {/* The page renders the kit AdminMain as its frame and scroll region (never a hand-written <main>). */}
-          {children}
+          <ToastProvider>{children}</ToastProvider>
         </ShellFrame>
       </ReadOnlyProvider>
     </I18nProvider>
