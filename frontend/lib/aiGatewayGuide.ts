@@ -109,9 +109,10 @@ export function docView(resp: Pick<GuideResp, "doc" | "doc_reason"> | undefined,
            fallback: lang !== "en" };
 }
 
-/** The page text without internal references (issue IDs, session codes, Jira keys): one implementation for every
- *  page that renders repo Markdown (lib/issueIds stripInternalRefsMarkdown, AA-1220). */
-export { stripInternalRefsMarkdown as stripIssueIdsMarkdown } from "./issueIds.ts";
+/** The words of the page without internal references (issue IDs, session codes, Jira keys): the one implementation
+ *  every page that renders repo Markdown uses, on the parsed page's text nodes only (MarkdownView transformText,
+ *  lib/markdownText), so links, images and code stay as written (AA-1220). */
+export { stripInternalRefsText as stripIssueIdsText } from "./issueIds.ts";
 
 /** How one link of the page renders (MarkdownView's MarkdownLink without the click handler): another published page
  *  opens the docs reader only when this viewer may read /admin/docs (backend flag AND the page rule of the viewer's

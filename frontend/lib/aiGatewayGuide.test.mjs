@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   GUIDE_ASSET_API, cellTone, coverageRows, docView, guideImage, guideLink, matrixRows, routeRows,
-  stripIssueIdsMarkdown,
+  stripIssueIdsText,
 } from "./aiGatewayGuide.ts";
 
 const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
@@ -129,27 +129,10 @@ test("coverageRows: no-live stages first, then live, then the switched-off list"
   assert.deepEqual(coverageRows({ ready: false, stages: [], uncovered: [], disabled: [] }), []);
 });
 
-test("stripIssueIdsMarkdown keeps the Markdown structure, fences and code spans", () => {
-  const md = [
-    "- **Route trace** (AA-1042): every row.",
-    "  The page (`/admin/zz`, AA-1042, CIS 370) changes routing.",
-    "| Item | **Live** (AA-1042, S268) | AA-1002 S4, AA-1018, AA-1024 |",
-    "See `AA-1002.md` for the notes.",
-    "```text",
-    "AA-1042 stays in a fence",
-    "```",
-    "AA-Partner and AA-CIS-App are repo names.",
-  ].join("\n");
-  assert.equal(stripIssueIdsMarkdown(md), [
-    "- **Route trace**: every row.",
-    "  The page (`/admin/zz`, CIS 370) changes routing.",
-    "| Item | **Live** | |",
-    "See `AA-1002.md` for the notes.",
-    "```text",
-    "AA-1042 stays in a fence",
-    "```",
-    "AA-Partner and AA-CIS-App are repo names.",
-  ].join("\n"));
+test("stripIssueIdsText strips the words of the page (MarkdownView applies it to text nodes only)", () => {
+  assert.equal(stripIssueIdsText(": every row (AA-1042)."), ": every row.");
+  assert.equal(stripIssueIdsText("The page (CIS 370, AA-1042) changes routing."), "The page (CIS 370) changes routing.");
+  assert.equal(stripIssueIdsText("AA-Partner and AA-CIS-App are repo names."), "AA-Partner and AA-CIS-App are repo names.");
 });
 
 test("guideImage: an image the backend listed for the page loads through the tab's own route (AA-1064)", () => {

@@ -366,3 +366,26 @@ test("AA-1141 the page reads limits from the API and says levels in words, not c
   assert.match(read("app/admin/overview/_status/Ack.tsx"), /rules\.reason_min_chars/);
   assert.doesNotMatch(read("app/admin/overview/_status/Ack.tsx"), /reason_min_chars\s*[:=]\s*\d/);
 });
+
+// AA-1220: synthetic drills stay out of the verdict count unless "Show drills" is on.
+import { verdictWithoutDrills } from "./opsStatus.ts";
+
+test("verdictWithoutDrills leaves drill items out of the list, the counts and the headline", () => {
+  const item = (id, status = "open") => ({ id, app: "cis", severity: "warn", status, title: id, source: "x",
+    since: null, count: 1, links: [] });
+  const base = { status: "attention", open: 1, set_aside: 1, unknown: [], resolved: [],
+    chips: { alarms_firing: 0, open_alerts: 0, deploy_gate: null, deploy_gate_blocked_by: [] },
+    attention: [item("drill-1"), item("drill-2", "snoozed")] };
+  const v = verdictWithoutDrills(base);
+  assert.equal(v.attention.length, 0);
+  assert.equal(v.open, 0);
+  assert.equal(v.set_aside, 0);
+  assert.equal(v.status, "ok");
+  assert.equal(verdictHeadline(v).key, "allNormal");
+  assert.equal(verdictWithoutDrills({ ...base, unknown: ["alarms"] }).status, "partial");
+  const real = verdictWithoutDrills({ ...base, open: 2, attention: [item("alarm-1"), ...base.attention] });
+  assert.equal(real.status, "attention");
+  assert.equal(real.open, 1);
+  const none = { ...base, attention: [item("alarm-1")] };
+  assert.equal(verdictWithoutDrills(none), none);
+});

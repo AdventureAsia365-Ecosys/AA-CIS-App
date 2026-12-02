@@ -13,7 +13,7 @@
 // (English by default); a page without a copy in it shows English with a note. Links in the page open /admin/docs
 // for a viewer who may read it (backend flag + the page rule of the role), anything else is plain text
 // (lib/aiGatewayGuide guideLink). Images (AA-1064): a bundle image the page links (doc.assets) loads through
-// GET /api/admin/ai-gateway/guide/asset (spend.read, lib/aiGatewayGuide guideImage); any other stays alt text. Issue references, session codes and Jira keys in the page are left out of the text shown (stripIssueIdsMarkdown), and an internal account key reads as the account ID (AA-1220, useAccountIds), in the page and in the live tables.
+// GET /api/admin/ai-gateway/guide/asset (spend.read, lib/aiGatewayGuide guideImage); any other stays alt text. Issue references, session codes and Jira keys in the page are left out of the text shown (stripIssueIdsText on the rendered text only: links, images and code stay as written), and an internal account key reads as the account ID (AA-1220, useAccountIds), in the page and in the live tables.
 // Kit only (ADR 0016). testIds: ai-gateway-guide (the tab), ai-gateway-guide-doc, ai-gateway-guide-live-ready.
 
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +27,7 @@ import { MarkdownView, type MarkdownLink } from "../../_kit/MarkdownView";
 import { outline } from "@/lib/docsReader";
 import {
   GUIDE_API, GUIDE_QUERY_KEY, cellTone, coverageRows, docView, guideImage, guideLink, matrixRows, routeRows,
-  stripIssueIdsMarkdown, type CapRow, type CoverageRow, type GuideDoc, type GuideResp, type MatrixRow,
+  stripIssueIdsText, type CapRow, type CoverageRow, type GuideDoc, type GuideResp, type MatrixRow,
   type RegisterRow, type RouteRow,
 } from "@/lib/aiGatewayGuide";
 import { usd } from "@/lib/aiGateway";
@@ -90,6 +90,11 @@ function isSource(source: string): source is (typeof GUIDE_SOURCES_KEYS)[number]
   return (GUIDE_SOURCES_KEYS as readonly string[]).includes(source);
 }
 
+/** The page's Markdown source and its repo path (empty when the page is not shown). */
+function pageSource(view: ReturnType<typeof docView>): { markdown: string; fromPath: string } {
+  return view.kind === "page" ? { markdown: view.markdown, fromPath: view.path } : { markdown: "", fromPath: "" };
+}
+
 function DocPart({ resp }: { resp: GuideResp }) {
   const t = useT(GUIDE_TAB);
   const lang = useLang();
@@ -100,11 +105,13 @@ function DocPart({ resp }: { resp: GuideResp }) {
   const doc = resp.doc && !resp.doc.missing ? (resp.doc as GuideDoc) : undefined;
   const canOpenDocs = canSeePage(role, "/admin/docs");
   const ids = useAccountIds();
-  const markdown = useMemo(() => (view.kind === "page" ? ids(stripIssueIdsMarkdown(view.markdown)) : ""), [view, ids]);
+  // AA-1220: the source goes to the renderer as written (links, images, code and heading slugs stay the source's, as
+  // in the Docs reader); only the words shown change.
+  const { markdown, fromPath } = pageSource(view);
+  const shownText = useCallback((text: string) => ids(stripIssueIdsText(text)), [ids]);
   const headings = useMemo(() => outline(markdown), [markdown]);
   const byLine = useMemo(() => new Map(headings.map((h) => [h.line, h.slug])), [headings]);
   const slugForLine = useCallback((line: number | undefined) => (line ? byLine.get(line) : undefined), [byLine]);
-  const fromPath = view.kind === "page" ? view.path : "";
   const resolveHref = useCallback((href: string | undefined): MarkdownLink => {
     const r = guideLink(href, fromPath, doc?.links, canOpenDocs);
     if (r.kind === "internal") return { kind: "internal", href: r.href, onNavigate: () => router.push(r.href) };
@@ -120,7 +127,7 @@ function DocPart({ resp }: { resp: GuideResp }) {
       <article lang={view.lang} style={{ minWidth: 0 }}>
         {view.fallback && <div style={{ ...small, marginBottom: 10 }}>{t("langFallback")}</div>}
         <MarkdownView markdown={markdown} resolveHref={resolveHref} slugForLine={slugForLine}
-          resolveImage={resolveImage} />
+          resolveImage={resolveImage} transformText={shownText} />
         {doc?.generated_at && (
           <div style={{ ...small, marginTop: 16 }}>{t("published", formatDateTime(doc.generated_at))}</div>
         )}

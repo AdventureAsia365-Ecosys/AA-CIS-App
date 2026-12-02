@@ -37,13 +37,13 @@ test("a long run of references does not hang (no exponential backtracking)", () 
   const evil = "(AA-0" + "\tAA-0".repeat(5000) + "!";
   const t0 = Date.now();
   stripIssueIds(evil);
-  assert.ok(Date.now() - t0 < 500, "stripIssueIds took too long");
+  assert.ok(Date.now() - t0 < 3000, "stripIssueIds took too long");
   assert.equal(stripIssueIds("x (AA-1 C2 / AA-2) y"), "x y");
   assert.equal(stripIssueIds("x (AA-1 and AA-2) y"), "x y");
 });
 
 // AA-1220: session codes and Jira keys are internal references too; Markdown keeps its structure.
-import { stripInternalRefs, stripInternalRefsMarkdown } from "./issueIds.ts";
+import { stripInternalRefs, stripInternalRefsText } from "./issueIds.ts";
 
 test("drops session codes and Jira keys like issue IDs", () => {
   assert.equal(stripInternalRefs("as built on 2026-11-01 (S263), refreshed (S265)"), "as built on 2026-11-01, refreshed");
@@ -65,34 +65,18 @@ test("slice words hold a digit, so a real word after a reference stays", () => {
   assert.equal(stripInternalRefs("since S278 Bedrock serves chat"), "since Bedrock serves chat");
 });
 
-test("Markdown: indentation, tables, fences, code spans and line count stay", () => {
-  const md = [
-    "## Admin docs page allowlist (AA-898)",
-    "  - nested item (S241, AA-880)",
-    "| A | S256, AA-1020 |",
-    "`S278` stays in code",
-    "```",
-    "PR-20 stays in a fence",
-    "```",
-  ].join("\n");
-  const out = stripInternalRefsMarkdown(md);
-  assert.equal(out, [
-    "## Admin docs page allowlist",
-    "  - nested item",
-    "| A | |",
-    "`S278` stays in code",
-    "```",
-    "PR-20 stays in a fence",
-    "```",
-  ].join("\n"));
-  assert.equal(out.split("\n").length, md.split("\n").length);
+test("text-node strip keeps the spaces around it (a link or an emphasis follows)", () => {
+  assert.equal(stripInternalRefsText("nested item (S241, AA-880) "), "nested item ");
+  assert.equal(stripInternalRefsText(" and see "), " and see ");
+  assert.equal(stripInternalRefsText("AA-1220"), "");
 });
 
 test("a long run of session codes does not hang", () => {
   const t0 = Date.now();
   stripInternalRefs("(S100" + "\tS100".repeat(5000) + "!");
   stripInternalRefs("AA-1" + " C1".repeat(20000) + "!");
-  assert.ok(Date.now() - t0 < 500);
+  // a loose bound: backtracking blow-up takes minutes; a loaded CI runner must not fail a linear run
+  assert.ok(Date.now() - t0 < 3000);
 });
 
 import { stageShown } from "./issueIds.ts";

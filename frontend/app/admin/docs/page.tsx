@@ -62,7 +62,7 @@ import { DocToc } from "./DocToc";
 import { DocFeedback, FeedbackToggle, FeedbackView } from "./DocFeedback";
 import { SearchFallbackNote, useDocsSearchPanel } from "./DocSearchResults";
 import { M } from "./messages";
-import { stripInternalRefs, stripInternalRefsMarkdown } from "@/lib/issueIds";
+import { stripInternalRefs, stripInternalRefsText } from "@/lib/issueIds";
 import { useAccountIds } from "../_components/useAwsAccounts";
 import { DocsList } from "./DocsList";
 import { DOC_AUDIENCE_MESSAGES, DOC_LANG_MESSAGES, DOC_TYPE_MESSAGES } from "@/lib/docsReader.messages";
@@ -211,13 +211,14 @@ function Reader({
   const markdown = data?.markdown ?? "";
   // AA-1133: the header shows the title, so the body's own H1 is taken out (its slug still counts: outline seed).
   const split = useMemo(() => splitLeadingH1(markdown), [markdown]);
-  // AA-1220: the page as shown has no issue IDs, session codes or Jira keys, and names AWS accounts by ID. The strip
-  // keeps every line, so heading anchors stay the ones of the source text (outline on the raw body, looked up by
-  // line); only the words shown change (body, title, table of contents).
+  // AA-1220: the page as shown has no issue IDs, session codes or Jira keys, and names AWS accounts by ID. Only the
+  // words shown change (MarkdownView transformText on text nodes: body, title, table of contents); the Markdown
+  // source goes to the renderer as written, so link targets, image paths, code and heading anchors (outline on the
+  // raw body, looked up by line) stay the source's.
   const ids = useAccountIds();
   const shownText = useCallback((text: string) => ids(stripInternalRefs(text)), [ids]);
   const rawBody = split.body;
-  const body = useMemo(() => ids(stripInternalRefsMarkdown(rawBody)), [rawBody, ids]);
+  const bodyText = useCallback((text: string) => ids(stripInternalRefsText(text)), [ids]);
   const headings = useMemo(() => outline(rawBody, split.h1 ? [split.h1] : []), [rawBody, split.h1]);
   const byLine = useMemo(() => new Map(headings.map((h) => [h.line, h.slug])), [headings]);
   const toc = useMemo(() => headings.filter((h) => h.level === 2 || h.level === 3)
@@ -277,17 +278,18 @@ function Reader({
       <DocHeader
         page={p}
         title={shownText(split.h1 ?? p.title)}
-        markdown={body}
+        markdown={rawBody}
         links={githubLinks(data.source, pagePath, role === "admin")}
         hasVietnamese={choice.available.includes("vi") && choice.lang !== "vi"}
         github={data.source.github}
       />
       <ReaderColumns toc={toc} scrollTo={pendingHash}>
           <MarkdownView
-            markdown={body}
+            markdown={rawBody}
             resolveHref={resolveHref}
             slugForLine={slugForLine}
             resolveImage={resolveImg}
+            transformText={bodyText}
           />
           <footer
             style={{

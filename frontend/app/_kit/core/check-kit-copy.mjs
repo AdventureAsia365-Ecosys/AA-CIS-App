@@ -552,28 +552,37 @@ export function copyTextIssues(name, src, { tenant = false } = {}) {
   const out = [];
   if (MESSAGE_FILE.test(name)) {
     for (const [line, body] of stringLiterals(src)) {
-      // A dotted key ("duty.region.VN") has no space; a sentence join is inside text.
-      if (/\s/.test(body) && SENTENCE_JOIN.test(body)) {
-        out.push([line, `two sentences glued without a space: "${body.slice(0, 80)}"`]);
-      }
-      if (UUID.test(body)) out.push([line, `a UUID in a message: "${body.slice(0, 80)}"`]);
-      else if (ID_FRAGMENT.test(body)) out.push([line, `an id fragment as a label in a message: "${body.slice(0, 80)}"`]);
-      for (const [re, what] of INTERNAL_LABELS) {
-        if (re.test(body)) out.push([line, `${what} in a message: "${body.slice(0, 80)}"`]);
-      }
-      if (tenant && TENANT_SCORE.test(body)) {
-        out.push([line, `an internal score in tenant copy: "${body.slice(0, 80)}"`]);
-      }
+      for (const why of messageIssues(body, tenant)) out.push([line, why]);
     }
   }
-  if (name.endsWith(".tsx")) {
-    const code = stripComments(src);
-    for (const m of code.matchAll(JSX_SENTENCE_END)) {
-      const end = m.index + m[0].length - 1; // the next "{"
-      if (continuesInline(code.slice(end, end + 400))) {
-        out.push([code.slice(0, m.index).split("\n").length,
-          "a sentence ends a JSX expression and the next line continues inline: the line break is dropped"]);
-      }
+  if (name.endsWith(".tsx")) out.push(...jsxGlueIssues(src));
+  return out;
+}
+
+/** The problems of one message string (why, for each). */
+function messageIssues(body, tenant) {
+  const out = [];
+  const quoted = `"${body.slice(0, 80)}"`;
+  // A dotted key ("duty.region.VN") has no space; a sentence join is inside text.
+  if (/\s/.test(body) && SENTENCE_JOIN.test(body)) out.push(`two sentences glued without a space: ${quoted}`);
+  if (UUID.test(body)) out.push(`a UUID in a message: ${quoted}`);
+  else if (ID_FRAGMENT.test(body)) out.push(`an id fragment as a label in a message: ${quoted}`);
+  for (const [re, what] of INTERNAL_LABELS) {
+    if (re.test(body)) out.push(`${what} in a message: ${quoted}`);
+  }
+  if (tenant && TENANT_SCORE.test(body)) out.push(`an internal score in tenant copy: ${quoted}`);
+  return out;
+}
+
+/** JSX sentence glue in a .tsx file, as [line, why] pairs. */
+function jsxGlueIssues(src) {
+  const out = [];
+  const code = stripComments(src);
+  for (const m of code.matchAll(JSX_SENTENCE_END)) {
+    const end = m.index + m[0].length - 1; // the next "{"
+    if (continuesInline(code.slice(end, end + 400))) {
+      out.push([code.slice(0, m.index).split("\n").length,
+        "a sentence ends a JSX expression and the next line continues inline: the line break is dropped"]);
     }
   }
   return out;

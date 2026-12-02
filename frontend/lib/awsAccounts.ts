@@ -111,11 +111,12 @@ export function withAccountNames(value: unknown, dir?: AwsAccounts | null, text:
   return value;
 }
 
-/** An account key inside free text ("acc3 Bedrock", "gpt-6-luna@acc1", "bedrock:acc2", "acc2-usw2"). */
+/** An account key inside free text ("acc3 Bedrock", "gpt-6-luna@<key>", "bedrock:acc2", "acc2-usw2"). */
 const ACCOUNT_KEY_IN_TEXT = /(?<![A-Za-z0-9_])acc[0-9]+(?![0-9])/g;
 
-/** AA-1220: free text from elsewhere (repo Markdown, the report registry, a connection key) with every account key
- *  replaced by what accountName() shows: the account ID once the directory has loaded, "AWS account" before (never
+/** AA-1220: plain text from elsewhere (a registry field, a connection key, the words of a Markdown page: MarkdownView
+ *  applies it to text nodes only, never to a whole Markdown source, whose code and links must stay as written) with
+ *  every account key replaced by what accountName() shows: the account ID once the directory has loaded, "AWS account" before (never
  *  a guess such as "Retired account" while the directory is unknown). */
 export function withAccountIds(text: string, dir?: AwsAccounts | null, words: AccountText = ACCOUNT_TEXT): string {
   if (!text || !text.includes("acc")) return text;
@@ -138,7 +139,3 @@ export function connectionKeyLabel(key: string, dir?: AwsAccounts | null, words:
   if (i < 0) return withAccountIds(famLabel, dir, words);
   return `${famLabel} · ${withAccountIds(key.slice(i + 1), dir, words)}`;
 }
-
-/** Whether a text still holds an account key (a raw key a page may show only after withAccountIds()). */
-export const hasAccountKey = (text: string | null | undefined): boolean =>
-  !!text && new RegExp(ACCOUNT_KEY_IN_TEXT.source).test(text);

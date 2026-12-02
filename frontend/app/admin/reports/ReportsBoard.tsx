@@ -42,7 +42,7 @@ import {
 } from "../../_kit";
 import { MarkdownView } from "../../_kit/MarkdownView";
 import { can } from "@/lib/rbac";
-import { stripInternalRefs, stripInternalRefsMarkdown } from "@/lib/issueIds";
+import { stripInternalRefs, stripInternalRefsText } from "@/lib/issueIds";
 import { useAccountIds } from "../_components/useAwsAccounts";
 import {
   DUE_TONE,
@@ -242,6 +242,8 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
   // AA-1220: registry text without issue IDs, session codes or Jira keys, and with account IDs for account keys
   const ids = useAccountIds();
   const shown = useCallback((text: string) => ids(stripInternalRefs(text)), [ids]);
+  // the run output: the same, on its rendered words only (code and links as written)
+  const runText = useCallback((text: string) => ids(stripInternalRefsText(text)), [ids]);
   const toast = useToast();
   const qc = useQueryClient();
   const { formatDateTime } = useFormat();
@@ -397,7 +399,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               </div>
             )}
             {run.data.markdown ? (
-              <MarkdownView markdown={ids(stripInternalRefsMarkdown(run.data.markdown))} resolveHref={() => ({ kind: "text" })}
+              <MarkdownView markdown={run.data.markdown} transformText={runText} resolveHref={() => ({ kind: "text" })}
                 slugForLine={() => undefined} />
             ) : !run.data.error && <div style={{ color: K.muted, fontSize: 13 }}>{t("noOutput")}</div>}
           </div>

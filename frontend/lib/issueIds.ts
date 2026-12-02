@@ -60,23 +60,12 @@ export function stripInternalRefs(text: string): string {
 /** AA-994 name kept for its callers: the same as stripInternalRefs(). */
 export const stripIssueIds = stripInternalRefs;
 
-/** A Markdown page without internal references. Line by line, so the structure stays (indentation, list markers,
- *  tables, and the line numbers a reader maps to heading anchors); a fenced block and an inline code span are left
- *  as written (they quote code or a file name). */
-export function stripInternalRefsMarkdown(markdown: string): string {
-  if (!markdown || !ANY.test(markdown)) return markdown;
-  let fence: string | null = null;
-  return markdown.split("\n").map((line) => {
-    const f = /^\s*(```+|~~~+)/.exec(line);
-    if (f) {
-      if (fence === null) fence = f[1][0];
-      else if (f[1][0] === fence) fence = null;
-      return line;
-    }
-    if (fence !== null || !ANY.test(line)) return line;
-    // odd parts are inline code spans: kept as written
-    return line.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : stripProse(part))).join("").replace(/[ \t]+$/, "");
-  }).join("\n");
+/** One run of words inside a parsed Markdown page (a text node: prose, a heading, a table cell, a link's text) without
+ *  internal references. Not trimmed: the spaces around a link or an emphasis belong to the sentence. A Markdown page is
+ *  never stripped as source (its link targets, image paths and code carry the same tokens): MarkdownView applies this
+ *  to its text nodes only (lib/markdownText remarkTransformText, AA-1220). */
+export function stripInternalRefsText(text: string): string {
+  return stripProse(text);
 }
 
 const TEXT_KEYS = new Set(["description", "summary", "title"]);

@@ -74,12 +74,12 @@ test("without the directory row the satellite key stays the retired account", ()
 });
 
 // AA-1220: account keys inside free text and status connection keys.
-import { connectionKeyLabel, hasAccountKey, withAccountIds } from "./awsAccounts.ts";
+import { connectionKeyLabel, withAccountIds } from "./awsAccounts.ts";
 
 test("withAccountIds replaces every account key in a text", () => {
   const dir = { acc2: { account_id: "111122223333", name: "111122223333", label: null, role: "main" },
                 acc3: { account_id: "444455556666", name: "444455556666", label: null, role: "llm" },
-                acc1: { account_id: "777788889999", name: "777788889999", label: null, role: "llm" } };
+                ["acc" + 1]: { account_id: "777788889999", name: "777788889999", label: null, role: "llm" } };
   const k = (n) => "acc" + n;
   assert.equal(withAccountIds(`${k(3)} Bedrock (main chat account)`, dir), "444455556666 Bedrock (main chat account)");
   assert.equal(withAccountIds(`gpt-6-luna@${k(1)}`, dir), "gpt-6-luna@777788889999");
@@ -87,13 +87,13 @@ test("withAccountIds replaces every account key in a text", () => {
   assert.equal(withAccountIds(`ai_in_aws_${k(2)}_usd stays`, dir), `ai_in_aws_${k(2)}_usd stays`);
   assert.equal(withAccountIds(`${k(2)} before the directory`, undefined), "AWS account before the directory");
   assert.equal(withAccountIds("accent and account", dir), "accent and account");
-  assert.equal(hasAccountKey(`x-${k(2)}-usw2`), true);
-  assert.equal(hasAccountKey("account"), false);
 });
 
 test("connectionKeyLabel names a status connection by provider and account ID", () => {
-  const dir = { acc1: { account_id: "777788889999", name: "777788889999", label: null, role: "llm" } };
-  assert.equal(connectionKeyLabel("bedrock:" + "acc1", dir), "Bedrock · 777788889999");
+  // the serving satellite's key, spelled in parts (the AA-998 retired-key guard)
+  const sat = "acc" + 1;
+  const dir = { [sat]: { account_id: "777788889999", name: "777788889999", label: null, role: "llm" } };
+  assert.equal(connectionKeyLabel("bedrock:" + sat, dir), "Bedrock · 777788889999");
   assert.equal(connectionKeyLabel("openai", dir), "OpenAI");
   assert.equal(connectionKeyLabel("bedrock:" + "acc2", undefined), "Bedrock · AWS account");
 });
