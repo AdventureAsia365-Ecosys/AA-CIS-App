@@ -5,12 +5,13 @@
 // Run checks (the existing re-validation of that version) → Publish (POST …/draft/publish: the one gate, which locks
 // the published text against automatic rewrites). Unlock needs master.admin. Before the database update the API answers
 // 503 and the drawer keeps its old inline editor (`fallback`). Buttons follow can() (the backend re-checks every call).
+// AA-1217 (S300 audit P0-07): Discard and Unlock ask in the kit ConfirmModal (the tour named, Unlock's reason typed
+// there), not the browser's confirm() / prompt().
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, Input, Textarea, mono, useAdminIdentity, useFormat, useT, useToast, type Translator,
+  K, Badge, Button, Input, Textarea, mono, useCanWrite, useConfirm, useFormat, useT, useToast, type Translator,
 } from "../../_kit";
-import { can } from "@/lib/rbac";
 import { FIELD } from "../review/messages";
 import { D } from "./tourDraft.messages";
 
@@ -255,17 +256,21 @@ function useDraftCalls(tourId: string, t: T, setBusy: (b: Busy) => void) {
 
 function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: DraftState; reload: () => void; t: T }) {
   const toast = useToast();
-  const { role } = useAdminIdentity();
+  // AA-1215: every write here needs its capability AND a session that may change data (useCanWrite).
+  const canEdit = useCanWrite("content.write");
+  const canUnlock = useCanWrite("master.admin");
+  const canPublish = useCanWrite(["content.publish", "review.act"]);
   const [state, setState] = useState<DraftState>(initial);
   const [texts, setTexts] = useState<Texts>(() => textsOf(initial));
   const [reason, setReason] = useState(initial.draft?.reason ?? "");
   const [busy, setBusy] = useState<Busy>("");
   const call = useDraftCalls(tourId, t, setBusy);
-  const canEdit = can(role, "content.write");
   const base = textsOf(state);
   const changed = FIELDS.filter(f => texts[f.key] !== base[f.key]);
   const draft = state.draft;
   const url = `/api/admin/tours/${tourId}`;
+  const { confirm, confirmDialog } = useConfirm();
+  const tourName = base.aa_name || undefined;
   const json = { "Content-Type": "application/json" };
   const done = (key: "discarded" | "unlocked") => () => { toast.success(t(key), 3000); reload(); };
   const on: Actions = {
@@ -279,18 +284,25 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
       toast.success(t("published", (body as { version_num: number }).version_num), 5000);
       reload();
     }),
-    discard: () => { if (confirm(t("discardConfirm"))) call("discard", `${url}/draft`, { method: "DELETE" }, done("discarded")); },
+    discard: async () => {
+      const ok = await confirm({ title: t("discardConfirm"), objectLabel: t("tourObject"), object: tourName,
+        consequence: t("discardConsequence"), confirmLabel: t("discard"), destructive: true });
+      if (ok) call("discard", `${url}/draft`, { method: "DELETE" }, done("discarded"));
+    },
   };
-  const unlock = () => {
-    const why = (prompt(t("unlockPrompt")) ?? "").trim();
-    if (why.length >= 3) {
-      call("unlock", `${url}/unlock`, { method: "POST", headers: json, body: JSON.stringify({ reason: why }) },
+  const unlock = async () => {
+    const ok = await confirm({ title: t("unlockTitle"), objectLabel: t("tourObject"), object: tourName,
+      consequence: t("unlockConsequence"), confirmLabel: t("unlock"), destructive: true,
+      reason: { label: t("unlockReason"), required: true, minLength: 3, maxLength: 500 } });
+    if (ok) {
+      call("unlock", `${url}/unlock`, { method: "POST", headers: json, body: JSON.stringify({ reason: ok.reason }) },
         done("unlocked"));
     }
   };
   return (
     <div>
-      <DraftHeader state={state} canUnlock={can(role, "master.admin")} busy={busy} onUnlock={unlock} t={t} />
+      {confirmDialog}
+      <DraftHeader state={state} canUnlock={canUnlock} busy={busy} onUnlock={unlock} t={t} />
       <DraftNotes state={state} canEdit={canEdit} t={t} />
       {FIELDS.map(f => (
         <FieldBox key={f.key} f={f} value={texts[f.key]} readOnly={!canEdit}
@@ -303,7 +315,7 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
             placeholder={t("reasonHint")} />
         </div>
       )}
-      <DraftActions draft={draft} canEdit={canEdit} canPublish={can(role, "content.publish") || can(role, "review.act")}
+      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
         dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
       {draft && <DraftChecks draft={draft} diff={state.diff} t={t} />}
     </div>

@@ -124,7 +124,7 @@ def test_admin_reads_the_page(client, token, db, sns):
     assert [r["email"] for r in body["recipients"]] == ["ok@adventure.asia"]
     assert body["recipients"][0]["has_subscription"] is True
     assert body["limits"] == {"max_active": 10, "active": 1, "adds_left_today": 10, "max_note": 80}
-    assert body["viewer"] == {"auth": "cognito", "can_write": True}
+    assert body["viewer"] == {"auth": "cognito", "can_write": True, "read_only": False}
     assert body["reconcile_error"] is None and body["reconciled_at"]
     assert "arn:" not in resp.text and "111122223333" not in resp.text
 
@@ -132,7 +132,7 @@ def test_admin_reads_the_page(client, token, db, sns):
 def test_legacy_admin_reads_but_may_not_write(client, sns):
     resp = client.get(BASE, headers=_h())
     assert resp.status_code == 200
-    assert resp.json()["viewer"] == {"auth": "legacy", "can_write": False}
+    assert resp.json()["viewer"] == {"auth": "legacy", "can_write": False, "read_only": False}
 
 
 def test_fallback_mailbox_shown_when_it_differs(client, token, monkeypatch):

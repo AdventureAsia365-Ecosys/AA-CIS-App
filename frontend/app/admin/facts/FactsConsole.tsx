@@ -34,7 +34,7 @@ import {
   useToast,
   type ColumnDef,
   type Translator,
-  Checkbox, Input, Select, Textarea,
+  Checkbox, Input, Select, Textarea, useConfirm,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -295,6 +295,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: unsaved-changes confirm in the kit, not the browser
   const changes = changedFields(fact, form);
   const dirty = Object.keys(changes).length > 0;
   const problem = formProblem(form);
@@ -305,9 +306,10 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
     retry: false,
   });
 
-  const close = () => {
+  const close = async () => {
     if (busy) return;
-    if (dirty && typeof window !== "undefined" && !window.confirm(t("unsavedClose"))) return;
+    if (dirty && !(await confirm({ title: t("unsavedClose"), object: fact.title, consequence: t("unsavedConsequence"),
+      confirmLabel: t("discardChanges"), destructive: true }))) return;
     onClose();
   };
 
@@ -392,6 +394,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
           </div>
         </div>
       </Drawer>
+      {confirmDialog}
       <Modal open={confirmDelete} onClose={() => { if (!busy) setConfirmDelete(false); }} title={t("deleteTitle")}
         footer={
           <>

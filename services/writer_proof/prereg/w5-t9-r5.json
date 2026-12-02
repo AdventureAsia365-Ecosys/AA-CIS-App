@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "w5-t9-r5",
+  "workflow": "t9",
+  "status": "registered",
+  "registered_by": "tech_lead",
+  "registered_on": "2026-12-02",
+  "golden_set": {
+    "name": "aa729",
+    "version": "1.7.0"
+  },
+  "eval_split": "gate",
+  "sample_ids": [
+    "t9b-006",
+    "t9b-008",
+    "t9b-013",
+    "t9b-014",
+    "t9b-019",
+    "t9b-020",
+    "t9b-024",
+    "t9b-025",
+    "t9b-028",
+    "t9b-029",
+    "t9b-033",
+    "t9b-034"
+  ],
+  "noise_sample_ids": [],
+  "release_id": null,
+  "judge": {
+    "model_key": "gpt-6-luna-openai",
+    "connection": "openai-direct",
+    "instrument": "aa1048-two-step-v7",
+    "advisory": true
+  },
+  "metrics": [
+    {
+      "name": "fail_claims_per_item",
+      "kind": "computed",
+      "direction": "lower",
+      "primary": true
+    },
+    {
+      "name": "item_fail_rate",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "first_pass_yield",
+      "kind": "computed",
+      "direction": "higher",
+      "target": {
+        "op": ">=",
+        "value": 0.3
+      }
+    },
+    {
+      "name": "writer_requests_per_object",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 5
+      }
+    },
+    {
+      "name": "writer_cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0.25
+      }
+    },
+    {
+      "name": "cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "requests_per_object",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "hard_stops",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "contract_violations",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "unsupported_trip_promises_panel_read_12",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    }
+  ],
+  "decision": {
+    "rule": "non_inferior",
+    "metric": "fail_claims_per_item",
+    "margin_abs": 4.0,
+    "alpha": 0.05,
+    "noise_se_k": 2.0
+  },
+  "requirements": {
+    "paired_all": true,
+    "max_mixed_judges": 0,
+    "max_hard_stop_1": 0
+  },
+  "power": {
+    "min_power": 0.8,
+    "writer_sd": 4.6,
+    "claims_per_item": 60
+  },
+  "cap_usd": 5.0,
+  "note": "AA-1169 fourth re-measure of the W5 T9 writer proof (S301, 02/12/2026), the tech lead's go on the S301 work list after the agent panel on w5-t9-r4 (contract text 0 of 12, met; 1 clear unsupported trip promise: t9b-029, a park 'home to' leopards and elephants written as the jeep safari meeting them, next to the agency keyword 'safari near Colombo' placing the safari and the route start near Colombo; borderline place glosses such as 'lunch at' a town the seed has lunch 'near'). Same 12 t9_blog GATE items, judge and instrument, metrics, decision and power as w5-t9-r4 (first_pass_yield 0.25, fail_claims_per_item 2.0 against control 5.17, non_inferior; 1.38 USD on the ledger). B = the current t9_blog writer with cis.t9.blog_claim_rule ON, now t9_write v13 (CIS 515: three CLAIM CHECK lines, wildlife a place is home to is never a sighting the trip delivers, each moment keeps its seed place word and adds no closeness, the route starts at the first moment; plus a per-piece KEYWORD PLACE line when the agency keyword puts the search near / from / around a place), with the new F17 checks cis.t9.wildlife_sighting_mode and cis.t9.place_geography_mode in shadow (seed default; they never change a first draft) and the F13_leak writer-instruction rule letting a day-orientation line through (no setting; it changes only the gate replay, not the W5 verdict). The R2 runner's QA-trace pre-check is unchanged from r4, so r5's hard_stops and item_fail_rate are comparable with r4's. The DRY plan names A's control run: it must be written WITHOUT the claim block (as for r2 to r4). Targets: first_pass_yield >= 0.3 (the AA-1169 bar), errors per blog non_inferior (margin 4.0), hard_stops 0, and the external metrics: contract_violations 0 and unsupported_trip_promises_panel_read_12 0 (an agent panel read of the 12 B blogs as in S300, plus the $0 replays: scripts/aa1169/pipeline_words_replay.py and the gate replay's shadow F17 counts by kind). Cost: about 1.5 USD expected (r4: 1.38), cap 5 USD, the run command uses 4.8."
+}

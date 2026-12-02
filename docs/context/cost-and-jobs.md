@@ -73,6 +73,18 @@
     only (`frontend/lib/downloadHeaders.ts`); the PDFs are 7-bit ASCII (the API Gateway is not binary safe). Fixed plans count
     only in the months of their from..to window. CSV text cells are guarded against formulas. Reads only: no AWS or
     vendor call.
+  - **A reseller invoice as a month's official AWS bill** (AA-1277, CIS 514). When Cost Explorer cannot give a final
+    figure (the infrastructure account after the organization move of 02/12/2026), an administrator records the
+    reseller's invoice for one account and month in the bill drawer (`api/routers/admin_aws_bill_invoices.py` →
+    `api/services/aws_bill_invoices.py`: number, date, amount USD, the PDF as base64 JSON, stored as bytea in
+    `shared.aws_bill_invoice` with a CHECK-proven SHA-256). Maker-checker: proposed -> approved by a second
+    administrator (self-approval recorded while `cis.settings.two_person_approval` is off) | rejected | withdrawn;
+    admin role + Cognito, audited. Approval links it from `shared.aws_bill_month.invoice_id` (`source = 'invoice'`,
+    status final; on a closed month a new revision with the Cost Explorer lines copied); the bill keeps its Cost
+    Explorer totals as the estimate and every reader uses the official figure (`official_total` on the page, the
+    statement's AWS row "AWS bill - final (invoice)", the bill CSV / PDF "Official figure" block). Cost Explorer
+    refreshes never replace an invoice-backed month; a close waits while a proposal is open; once closed, the guards
+    freeze the bill and the invoice it links.
   - **How the admin names an AWS account** (AA-998): never by the internal key (acc2 / acc3 stay as keys in
     `account_route`, `llm_call_log.account` and the cost rows) but by its 12-digit account ID, read at run time
     (acc2: STS of the task's own credentials, once per process; acc3: `BEDROCK_ACCT_PRIMARY`) by

@@ -37,7 +37,7 @@ import {
   useT,
   useToast,
   Input, Textarea,
-  ChipButton, Pressable,
+  ChipButton, Pressable, useConfirm,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -116,6 +116,7 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
   const canAdmin = can(role, "master.admin");
   // content_ids with unsaved edits: read only when the drawer is closed (a ref, so typing re-renders nothing here).
   const dirty = useRef<Set<string>>(new Set());
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: unsaved-changes confirm in the kit, not the browser
 
   const group = useQuery({
     queryKey: groupKeyOf(groupKey),
@@ -138,8 +139,9 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
     });
     onChanged();
   };
-  const close = () => {
-    if (dirty.current.size && !window.confirm(t("unsavedClose"))) return;
+  const close = async () => {
+    if (dirty.current.size && !(await confirm({ title: t("unsavedClose"), consequence: t("unsavedConsequence"),
+      confirmLabel: t("discardChanges"), destructive: true }))) return;
     onClose();
   };
 
@@ -180,6 +182,7 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
           </div>
         )}
       </div>
+      {confirmDialog}
     </Drawer>
   );
 }

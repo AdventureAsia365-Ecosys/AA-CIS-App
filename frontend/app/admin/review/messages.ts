@@ -39,7 +39,6 @@ export const M = defineMessages(
     untitledTour: "Untitled tour",
     unknownCountry: "Unknown",
     // page
-    reviewerPrompt: "Reviewer name (for the edit audit trail):",
     approved: "Approved",
     approveFailed: "Approve failed",
     rejected: "Rejected",
@@ -177,7 +176,6 @@ export const M = defineMessages(
   {
     untitledTour: "Tour chưa có tên",
     unknownCountry: "Không rõ",
-    reviewerPrompt: "Tên người duyệt (cho nhật ký chỉnh sửa):",
     approved: "Đã duyệt",
     approveFailed: "Duyệt thất bại",
     rejected: "Đã từ chối",

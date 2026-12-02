@@ -33,9 +33,10 @@ from services.acp_shared.offered import strip_status_lines
 if TYPE_CHECKING:  # pragma: no cover
     from services.acp_content_writing.trip_facts import TripFactContext
 
-PIN_KEYS = ("background_visit", "trip_framing", "descriptor_min")
+PIN_KEYS = ("background_visit", "trip_framing", "descriptor_min", "wildlife_sighting", "place_geography")
 SHADOW_KEY = "shadow"        # TripFactContext.claims[SHADOW_KEY]: the shadow-mode findings of the last check
 SHADOW_LOG_EVENT = "t9_trip_claim_shadow"
+SHADOW_ERROR_EVENT = "t9_trip_claim_shadow_error"  # AA-1169 r5: a shadow kind raised; logged, no finding
 logger = structlog.get_logger()
 
 
@@ -387,24 +388,27 @@ _FRAMING_LABEL = {"private": "private", "small-group": "a small-group trip", "ex
 def findings(text: str, ctx: "TripFactContext", seo_title: Optional[str] = None,
              meta_description: Optional[str] = None) -> list[str]:
     """AA-1169 (S300 panel) — background-only places made part of the trip and brand framing written as a property
-    of the trip, blogs only (like the F17 pace check). Returns the findings of the kinds in mode ``enforce`` (F17);
-    the ``shadow`` kinds' findings go to ``ctx.claims["shadow"]`` and one log line with their counts (never blocking,
-    never repaired: S300 tech lead, AA-1050 shadow first, until w5-t9-r3 measures the precision); ``off`` runs
-    nothing."""
+    of the trip, blogs only (like the F17 pace check); r5 (S301): wildlife a place is home to written as a sighting and
+    place geography (trip_place_claims). Returns the findings of the kinds in mode ``enforce`` (F17); the ``shadow``
+    kinds' findings go to ``ctx.claims["shadow"]`` and one log line with their counts (never blocking, never repaired:
+    S300 tech lead, AA-1050 shadow first, until a re-measure shows the precision); ``off`` runs nothing. A shadow
+    kind that raises is logged (``SHADOW_ERROR_EVENT``) and counts as no finding."""
     claims = getattr(ctx, "claims", None)
     if claims is None or getattr(ctx, "channel", None) != "blog":
         return []
     claims[SHADOW_KEY] = []
-    kinds = {"background_visit": tcs.background_visit_mode(claims.get("background_visit")),
-             "trip_framing": tcs.trip_framing_mode(claims.get("trip_framing"))}
     found: dict[str, list[str]] = {}
-    if kinds["background_visit"] != tcs.OFF:
-        k = tcs.descriptor_min(claims.get("descriptor_min"))
-        found["background_visit"] = [_quoted(BACKGROUND_VISIT_PROBLEM.format(place=hit["place"]), hit["span"]["clean"])
-                                     for hit in background_visits(text, ctx, k)]
-        found["background_visit"] += background_in_seo(ctx, seo_title, meta_description)
-    if kinds["trip_framing"] != tcs.OFF:
-        found["trip_framing"] = framing_claims(text, ctx, seo_title=seo_title, meta_description=meta_description)
+    kinds = {kind: mode_of(claims.get(kind)) for kind, (mode_of, _) in _KINDS.items()}
+    for kind, (_, run) in _KINDS.items():
+        if kinds[kind] == tcs.OFF:
+            continue
+        try:
+            found[kind] = run(text, ctx, seo_title, meta_description)
+        except Exception as e:  # noqa: BLE001 — a shadow check never breaks the blocking blog QA; enforce raises
+            if kinds[kind] != tcs.SHADOW:
+                raise
+            logger.warning(SHADOW_ERROR_EVENT, kind=kind, error=type(e).__name__)
+            found[kind] = []
     out: list[str] = []
     for kind, items in found.items():
         (out if kinds[kind] == tcs.ENFORCE else claims[SHADOW_KEY]).extend(items)
@@ -414,5 +418,32 @@ def findings(text: str, ctx: "TripFactContext", seo_title: Optional[str] = None,
     return out
 
 
-__all__ = ["BackgroundPlace", "PIN_KEYS", "SHADOW_KEY", "SHADOW_LOG_EVENT", "background_in_seo",
+def _background_visit_findings(text, ctx, seo_title, meta_description) -> list[str]:
+    k = tcs.descriptor_min(ctx.claims.get("descriptor_min"))
+    return ([_quoted(BACKGROUND_VISIT_PROBLEM.format(place=hit["place"]), hit["span"]["clean"])
+             for hit in background_visits(text, ctx, k)] + background_in_seo(ctx, seo_title, meta_description))
+
+
+def _framing_findings(text, ctx, seo_title, meta_description) -> list[str]:
+    return framing_claims(text, ctx, seo_title=seo_title, meta_description=meta_description)
+
+
+def _sighting_findings(text, ctx, seo_title, meta_description) -> list[str]:
+    from services.acp_content_writing import trip_place_claims  # AA-1169 r5; imports this module
+    return trip_place_claims.sighting_claims(text, ctx, seo_title=seo_title, meta_description=meta_description)
+
+
+def _geography_findings(text, ctx, seo_title, meta_description) -> list[str]:
+    from services.acp_content_writing import trip_place_claims  # AA-1169 r5; imports this module
+    return trip_place_claims.geography_claims(text, ctx, seo_title=seo_title, meta_description=meta_description)
+
+
+# kind (the PIN_KEYS name a caller pins) → (its mode reader, its check)
+_KINDS = {"background_visit": (tcs.background_visit_mode, _background_visit_findings),
+          "trip_framing": (tcs.trip_framing_mode, _framing_findings),
+          "wildlife_sighting": (tcs.wildlife_sighting_mode, _sighting_findings),
+          "place_geography": (tcs.place_geography_mode, _geography_findings)}
+
+
+__all__ = ["BackgroundPlace", "PIN_KEYS", "SHADOW_ERROR_EVENT", "SHADOW_KEY", "SHADOW_LOG_EVENT", "background_in_seo",
            "background_only_places", "background_visits", "findings", "framing_claims"]

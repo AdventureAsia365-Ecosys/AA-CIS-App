@@ -35,6 +35,7 @@ from uuid import UUID
 import structlog
 
 from services.writing_memory import rules as rules_mod
+from services.writing_memory.voice_eval import summary_view as voice_view   # AA-921 WM-27
 
 logger = structlog.get_logger()
 
@@ -333,7 +334,7 @@ async def runs_of(conn, release: dict) -> dict[str, Optional[dict]]:
 SUMMARY_NUMBERS = ("inputs", "errors", "byte_diffs", "byte_diffs_none_vs_r0", "byte_diffs_vs_pre", "compared_with_pre",
                    "stored_hashes", "stored_hash_match", "distinct_system_prompts", "skipped_post_edit",
                    "source_cost_usd", "cost_usd", "kappa_pairs")
-SUMMARY_STRINGS = ("prompt_sha256", "git_sha", "source")
+SUMMARY_STRINGS = ("prompt_sha256", "git_sha", "source", "calibration_scope")
 # AA-919 S257: the R2 judge calibration per stratum (eval_checks.kappa_by_stratum): ids, counts and ratios only.
 STRATUM_KEYS = ("dim", "value", "n", "labels", "agree", "kappa", "kappa_max", "pass_recall", "fail_recall",
                 "measurable", "below")
@@ -385,10 +386,9 @@ def run_summary(details: Any) -> dict[str, Any]:
         rows = [r for r in (_stratum(x) for x in strata[:40]) if r is not None]
         if rows:
             out["kappa_strata"] = rows
-    below = d.get("kappa_strata_below")
-    if isinstance(below, list):
+    if isinstance(below := d.get("kappa_strata_below"), list):
         out["kappa_strata_below"] = [str(b)[:90] for b in below if isinstance(b, str)][:40]
-    return out
+    return {**out, **voice_view(d.get("voice"))}       # AA-921 WM-27: the result word and counts only
 
 
 async def run_verdicts(conn, run_ids: list[str]) -> dict[str, dict]:

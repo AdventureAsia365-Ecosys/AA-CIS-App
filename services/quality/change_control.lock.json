@@ -7,13 +7,13 @@
       "refs": "AA-1052"
     },
     "gates": {
-      "sha": "bc19a1b91d646242",
-      "evidence": "break-glass:AA-1169 S300 r4 (tech lead go after the w5-t9-r3 panel): the CIS 513 pipeline-word kill switch cis.t9.pipeline_words_check joins the evidence-gated quality keys (ALL_KEYS); parity of every older gate setting unchanged",
+      "sha": "12dd56b3a6968e86",
+      "evidence": "break-glass:AA-1169 S301 r5 (tech lead go on the S301 list after the w5-t9-r4 panel): the CIS 515 blog F17 modes cis.t9.wildlife_sighting_mode and cis.t9.place_geography_mode (shadow by default) join the evidence-gated quality keys (ALL_KEYS); parity of every older gate setting unchanged",
       "refs": "AA-1169"
     },
     "prompt_registry": {
-      "sha": "d1b05bec599d090e",
-      "evidence": "break-glass:AA-1169 S300 r4 (tech lead go after the w5-t9-r3 panel): t9_write v12 claim-check lines against pipeline words in reader copy and brief / keyword instructions turned into trip facts, behind cis.t9.blog_claim_rule; measured by the w5-t9-r4 re-measure",
+      "sha": "0d51af378cadf463",
+      "evidence": "break-glass:AA-1169 S301 r5 (tech lead go on the S301 list after the w5-t9-r4 panel): t9_write v13 claim-check lines against wildlife sightings, lost place words and route starts, plus the KEYWORD PLACE line, behind cis.t9.blog_claim_rule; measured by the w5-t9-r5 re-measure",
       "refs": "AA-1169"
     },
     "route_defaults": {

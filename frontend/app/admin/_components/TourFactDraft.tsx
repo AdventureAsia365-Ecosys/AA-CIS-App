@@ -8,10 +8,11 @@
 // AA-1181: a sheet never changes a tour made by hand in the content workspace (``hand_made``): the note says so and
 // Publish is off (the API refuses it too, 409 fact_draft_hand_made); Discard stays. AA-1181 d: the facts draft of a
 // published hand-made tour (``kind`` workspace, saved in the content workspace) is shown and published here too.
+// AA-1217: Discard asks in the kit ConfirmModal, not the browser's confirm().
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, DataTable, useAdminIdentity, useT, useToast, type ColumnDef, type Translator,
+  K, Badge, Button, DataTable, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef, type Translator,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
@@ -67,6 +68,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   const { role } = useAdminIdentity();
   const { state, reload } = useFactDraft(tourId);
   const [busy, setBusy] = useState(false);
+  const { confirm, confirmDialog } = useConfirm();
   const draft = state?.draft;
   if (!state || !draft) return null;
 
@@ -87,10 +89,15 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
     { id: "current", header: t("factNow"), accessorFn: f => show(f.current) },
     { id: "after", header: t("factNew"), accessorFn: f => show(f.after) },
   ];
-  const discard = () => { if (confirm(t("factDiscardConfirm"))) act("DELETE", t("factDiscarded")); };
+  const discard = async () => {
+    const ok = await confirm({ title: t("factDiscardConfirm"), consequence: t("discardConsequence"),
+      confirmLabel: t("factDiscard"), destructive: true });
+    if (ok) act("DELETE", t("factDiscarded"));
+  };
   const publishOff = busy || draft.stale.length > 0 || (state.hand_made === true && draft.kind !== "workspace");
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+      {confirmDialog}
       <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
         marginBottom: 6 }}>{t("factTitle")}</div>
       <FactNotes state={state} draft={draft} t={t} />

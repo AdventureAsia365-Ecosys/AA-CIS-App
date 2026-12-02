@@ -202,7 +202,34 @@ export interface ReleaseRun {
     compared_with_pre?: number; stored_hashes?: number; stored_hash_match?: number; prompt_sha256?: string;
     git_sha?: string; source?: string; results?: Record<string, number>; reasons?: string[];
     kappa_pairs?: number; kappa_labels?: { pass: number; fail: number }; kappa_strata?: KappaStratum[];
-    kappa_strata_below?: string[] };
+    kappa_strata_below?: string[]; calibration_scope?: string; voice?: RunVoice };
+}
+
+/** AA-921 WM-27: a tenant release's R2 voice evidence (services/writing_memory/voice_eval.voice_summary): word edit
+ *  distance to the tenant's own hand edits (0 = same words, 1 = nothing in common), candidate vs control. */
+export interface RunVoice {
+  result: "carried_over" | "not_measured" | "lower" | "not_lower";
+  items?: number; paired?: number; lower?: number; higher?: number; same?: number;
+  candidate_mean?: number; control_mean?: number; carried_over?: number; target_overlap?: number;
+}
+
+/** The numbers of the voice line: `line` = [candidate mean, control mean, closer, paired] when measured, else null;
+ *  `copied` drafts that copied a pinned example; `overlap` tenant edits left out (they share text with an example). */
+export function voiceFacts(v: RunVoice): { line: [string, string, number, number] | null; copied: number;
+  overlap: number } {
+  const { paired, candidate_mean: cand, control_mean: ctl } = v;
+  return {
+    line: paired && cand != null && ctl != null ? [cand.toFixed(3), ctl.toFixed(3), v.lower ?? 0, paired] : null,
+    copied: v.carried_over ?? 0, overlap: v.target_overlap ?? 0,
+  };
+}
+
+/** The tone of the voice line: copied examples or no gain are red, a lower distance green, nothing measured muted. */
+export function voiceTone(v: RunVoice | null | undefined): "success" | "danger" | "muted" {
+  if (!v) return "muted";
+  if (v.result === "lower") return "success";
+  if (v.result === "not_measured") return "muted";
+  return "danger";
 }
 
 /** "tier long_9d" for a stratum row; a tenant id is shortened (the drawer shows ids, never names here). */

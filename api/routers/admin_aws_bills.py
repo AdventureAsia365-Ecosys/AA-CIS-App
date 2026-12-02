@@ -21,6 +21,9 @@
                                                         verified company sign-in, audited, like close.
   POST /admin/aws-bills/{account_key}/{month}/close     close (freeze) a final month: the built-in admin role
                                                         only, a verified company sign-in, audited.       spend.write
+                                                        AA-1277: 409 bill_invoice_pending while a reseller
+                                                        invoice proposal of the month is open (the invoice
+                                                        routes: api/routers/admin_aws_bill_invoices.py).
 
 Reads never call AWS. Before CIS 502 is applied every route answers 503 "not migrated". Included in main.py without an
 include prefix (staff_policy reads the route template from scope["route"].path).
@@ -48,6 +51,8 @@ _ACCOUNT = Path(..., pattern=r"^[a-z][a-z0-9_]{0,31}$")
 _MONTH = Path(..., pattern=r"^\d{4}-\d{2}$")
 CLOSE_NEEDS_ADMIN = "Only an administrator can close or correct a month's AWS bill"
 NOT_MIGRATED = "The monthly AWS bills are not set up yet (database migration pending)"
+_CLOSE_CONFLICT = {"closed": "this month is already closed",
+                   "invoice_pending": "a recorded invoice of this month waits for approval; approve or reject it first"}
 
 
 def _actor(request: Request) -> str:
@@ -184,8 +189,7 @@ async def close_bill(request: Request, account_key: str = _ACCOUNT, month: str =
     except aws_bills.BillStateConflict as e:
         raise HTTPException(status_code=409, detail={
             "code": f"bill_{e.status}",
-            "message": ("this month is already closed" if e.status == "closed"
-                        else "only a final month can be closed; this one is still estimated")})
+            "message": _CLOSE_CONFLICT.get(e.status, "only a final month can be closed; this one is still estimated")})
     except aws_bills.BillsUnavailable:
         raise HTTPException(status_code=503, detail=NOT_MIGRATED)
     closed["pdf_seal"] = await _seal_at_close(request, closed)

@@ -41,7 +41,7 @@ import {
   apiGet,
   apiSend,
   useToast, PageFrame, useT, useLang,
-  ChipButton,
+  ChipButton, useConfirm, type Translator,
 } from "../../_kit";
 import { fmtCount } from "@/lib/numberFormat";
 import { JOBS } from "./messages";
@@ -156,10 +156,30 @@ function writeView(v: View) {
 // Which fields are filters — changing any of them resets the page to 0.
 const FILTER_KEYS: (keyof View)[] = ["kind", "status", "createdBy", "since", "until", "q", "tourId"];
 
+/** AA-1217 — the kit confirm of a job action (was the browser's confirm()). AA-1083: releasing a recompute held above
+ *  its Jev cap names the estimate the staff member approves. */
+const JOB_CONFIRM = {
+  cancel: { consequence: "cancelConsequence", label: "cancel" },
+  retry: { consequence: "retryConsequence", label: "retry" },
+  "release-jev-cap": { consequence: "releaseConsequence", label: "release" },
+} as const;
+
+function jobConfirm(t: Translator<typeof JOBS.en>, jb: Job, action: JobAction) {
+  const id = jb.id.slice(0, 8);
+  const estimate = jevBlock(jb)?.estimate?.usd;
+  const title = action === "release-jev-cap"
+    ? t("confirmRelease", id, estimate == null ? "—" : usd(estimate, 2))
+    : t(action === "cancel" ? "confirmCancel" : "confirmRetry", jb.kind, id);
+  const c = JOB_CONFIRM[action];
+  return { title, consequence: t(c.consequence), confirmLabel: t(c.label), destructive: action === "cancel",
+    cancelLabel: action === "cancel" ? t("keepJob") : undefined };
+}
+
 function JobsPageInner() {
   const t = useT(JOBS);
   const lang = useLang();
   const toast = useToast();
+  const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const qc = useQueryClient();
 
   const [view, setView] = useState<View>(() => readView());
@@ -272,14 +292,8 @@ function JobsPageInner() {
         e instanceof Error ? e.message : String(e))),
   });
 
-  const act = (jb: Job, action: JobAction) => {
-    // AA-1083: releasing a recompute held above its Jev cap names the estimate the staff member approves.
-    const estimate = jevBlock(jb)?.estimate?.usd;
-    const question = action === "release-jev-cap"
-      ? t("confirmRelease", jb.id.slice(0, 8), estimate == null ? "—" : usd(estimate, 2))
-      : t(action === "cancel" ? "confirmCancel" : "confirmRetry", jb.kind, jb.id.slice(0, 8));
-    if (!window.confirm(question)) return;
-    actM.mutate({ job: jb, action });
+  const act = async (jb: Job, action: JobAction) => {
+    if (await confirm(jobConfirm(t, jb, action))) actM.mutate({ job: jb, action });
   };
   const busyId = actM.isPending ? (actM.variables?.job.id ?? null) : null;
 
@@ -303,6 +317,7 @@ function JobsPageInner() {
 
   return (
     <PageFrame>
+      {confirmDialog}
       <PageHeader
         title={t("title")}
         description={t("description",

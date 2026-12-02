@@ -114,6 +114,11 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     `<option>` children), `Textarea`, `Checkbox` (`indeterminate`) and `Radio`; 40px high (`size="sm"`: 36px, the
     FilterBar height), focus / invalid / disabled states from one stylesheet; every native prop passes through, so a
     page swaps `<input>` for `<Input>` without touching its state. ConfirmModal's reason box is a Field + Textarea.
+    **AA-1217 (S300 UI audit P0-07 / P2-08):** ConfirmModal v2 names the `object` (with `objectLabel`) and the
+    `consequence`; `useConfirm()` awaits it in place of `window.confirm` / `prompt` (portalled above drawers; Escape
+    closes only the dialog); `undoableToast()` (`Toast.tsx`, pure core `undoable.ts`) shows a light change at once and
+    stores it when the toast closes, Undo cancels it. ESLint rule 11 `no-native-dialog` (staged, `NATIVE_DIALOG_RULES`)
+    is on in CIS with no use left; the admin shell mounts one `ToastProvider` for every admin page.
     **AA-994 button variants (S260):** `Buttons.tsx` — every kind of button, re-exported by `primitives.tsx` (so
     every barrel that does `export * from "./core/primitives"` has them): `Button` (now with a `dashed` variant and
     native / ARIA passthrough: `aria-*`, `data-*`, `role`, `id`, `testId` → `data-testid`, `className` for Tailwind

@@ -158,3 +158,19 @@ def kappa_by_side(records: list[dict], side: Optional[str]) -> Optional[dict]:
     k_cal, k_side = out["cal"]["kappa"], out[side]["kappa"]
     out["gap"] = round(abs(k_cal - k_side), 3) if (k_cal is not None and k_side is not None) else None
     return out
+
+
+def prereg_refusal(conf: Any, prior: list[dict]) -> Optional[str]:
+    """AA-1051: why a pre-registered run may not start, or None. An earlier run of the same pre-registration that has
+    at least one result and recorded another sha means the file was edited after its first result; one that recorded
+    the same arm means this arm already ran (a pre-registered decision is taken once: no same-configuration rerun until
+    it passes, the audit's R2-gate). A run with no result (refused at $0) does not count."""
+    for r in prior or []:
+        if int(r.get("results") or 0) > 0 and r.get("sha256") != conf.prereg_sha256:
+            return (f"pre-registration {conf.prereg_id} was edited after its first result: run {r.get('run_id')} "
+                    f"recorded sha {str(r.get('sha256'))[:12]}…, the file now hashes to {conf.prereg_sha256[:12]}…")
+    for r in prior or []:
+        if int(r.get("results") or 0) > 0 and r.get("arm") == conf.prereg_arm:
+            return (f"pre-registration {conf.prereg_id} arm {conf.prereg_arm} already has a run with results "
+                    f"({r.get('run_id')}): a pre-registered proof runs once; register a new file for a new attempt")
+    return None

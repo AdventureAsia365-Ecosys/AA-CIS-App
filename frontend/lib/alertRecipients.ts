@@ -46,7 +46,8 @@ export interface AlertRecipientsPage {
   limits: { max_active: number; active: number; adds_left_today: number; max_note: number };
   reconciled_at: string | null;
   reconcile_error: string | null;
-  viewer?: { auth: "cognito" | "legacy"; can_write: boolean };
+  /** AA-1215: can_write is false and read_only true for a read-only session (view-as, read-only role, Dev E2E). */
+  viewer?: { auth: "cognito" | "legacy"; can_write: boolean; read_only?: boolean };
 }
 
 export type StatusTone = "success" | "warning" | "neutral" | "danger";

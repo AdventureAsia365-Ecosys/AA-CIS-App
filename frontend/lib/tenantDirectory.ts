@@ -27,12 +27,14 @@ export function canPatchBillingFields(role: string | null | undefined): boolean 
   return can(role, "tenant.write") || can(role, "billing.write");
 }
 
-/** The Directory's write controls for `role` (an unknown or empty role gets none of them). */
-export function tenantDirectoryControls(role: string | null | undefined): TenantDirectoryControls {
+/** The Directory's write controls for `role` (an unknown or empty role gets none of them). AA-1215: `mayWrite` false
+ *  (a read-only session: view-as, a read-only role, the Dev E2E identity; app/_kit/useCanWrite.ts) drops every write
+ *  control whatever the role; the market banner is a read and stays. */
+export function tenantDirectoryControls(role: string | null | undefined, mayWrite = true): TenantDirectoryControls {
   return {
-    create: can(role, "tenant.write"),
-    offboardRestore: can(role, "tenant.write"),
-    statusToggle: canPatchBillingFields(role),
+    create: mayWrite && can(role, "tenant.write"),
+    offboardRestore: mayWrite && can(role, "tenant.write"),
+    statusToggle: mayWrite && canPatchBillingFields(role),
     unmappedMarkets: can(role, "tenant.read"),
   };
 }

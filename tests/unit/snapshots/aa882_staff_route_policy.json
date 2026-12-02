@@ -247,6 +247,14 @@
     "capability": "spend.read",
     "module": "api.routers.admin_aws_bills"
   },
+  "GET /admin/aws-bills/{account_key}/{month}/invoices": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bill_invoices"
+  },
+  "GET /admin/aws-bills/{account_key}/{month}/invoices/{invoice_id}/pdf": {
+    "capability": "spend.read",
+    "module": "api.routers.admin_aws_bill_invoices"
+  },
   "GET /admin/aws-bills/{account_key}/{month}/pdf": {
     "capability": "spend.read",
     "module": "api.routers.admin_aws_bills"
@@ -1514,6 +1522,18 @@
   "POST /admin/aws-bills/{account_key}/{month}/close": {
     "capability": "spend.write",
     "module": "api.routers.admin_aws_bills"
+  },
+  "POST /admin/aws-bills/{account_key}/{month}/invoices": {
+    "capability": "spend.write",
+    "module": "api.routers.admin_aws_bill_invoices"
+  },
+  "POST /admin/aws-bills/{account_key}/{month}/invoices/{invoice_id}/approve": {
+    "capability": "spend.write",
+    "module": "api.routers.admin_aws_bill_invoices"
+  },
+  "POST /admin/aws-bills/{account_key}/{month}/invoices/{invoice_id}/reject": {
+    "capability": "spend.write",
+    "module": "api.routers.admin_aws_bill_invoices"
   },
   "POST /admin/brand-identity": {
     "capability": "content.settings.write",

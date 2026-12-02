@@ -9,9 +9,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, UserPlus } from "lucide-react";
 import {
   Badge, Button, ChipButton, DataTable, Drawer, ErrorState, Field, Input, K, PageHeader, Section, Select,
-  useAdminIdentity, useT, useToast, type ColumnDef, type Tone,
+  useCanWrite, useT, useToast, type ColumnDef, type Tone,
 } from "../../../_kit";
-import { can, staffErrorMessage } from "@/lib/rbac";
+import { staffErrorMessage } from "@/lib/rbac";
 import {
   ASSIGNABLE_STAFF_API, ASSIGNMENTS_API, ASSIGNMENTS_QUERY_KEY, addableStaff, assignmentPath, availableKinds,
   filterTenants, ofKind, staffLabel,
@@ -143,13 +143,14 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
 export default function Assignments() {
   const t = useT(ASSIGN);
   const qc = useQueryClient();
-  const role = useAdminIdentity().role;
+  // AA-1215: tenant.assign AND a session that may change data (useCanWrite); the API's can_assign folds in the same.
+  const mayAssign = useCanWrite("tenant.assign");
   const [filter, setFilter] = useState<AssignmentFilter>("all");
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const q = useQuery({ queryKey: ASSIGNMENTS_QUERY_KEY, queryFn: () => send<AssignmentsResp>(ASSIGNMENTS_API, "GET") });
   const rows = useMemo(() => filterTenants(q.data?.tenants ?? [], filter, query), [q.data, filter, query]);
-  const canAssign = (q.data?.can_assign ?? false) && can(role, "tenant.assign");
+  const canAssign = (q.data?.can_assign ?? false) && mayAssign;
   const open = q.data?.tenants.find((x) => x.tenant_id === openId) ?? null;
 
   const statusText = useMemo(() => (s: string) => (
