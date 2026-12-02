@@ -25,10 +25,14 @@ Subcommands:
           sync commit. When an open PR holds the branch and GitHub still refuses the force-push, that PR is closed
           as superseded, the branch is recreated the same way and a new PR is opened. A refusal after that is a
           clear error (exit 1).
-  report  [--head <CIS ref>] [--checkout <repo>=<path>]... [--offline]
+  report  [--head <CIS ref>] [--checkout <repo>=<path>]... [--offline] [--annotate] [--sla-days <n>]
           Freshness (report only, never a gate): consumer | lock ref on main | CIS head | core commits behind |
-          open sync PR. Locks are read from the consumers' `main` on GitHub (public repos) unless --checkout gives a
-          local checkout; --offline skips the PR lookup. Always exits 0.
+          open sync PR | oldest unsynced core commit | working days since. Locks are read from the consumers'
+          `main` on GitHub (public repos) unless --checkout gives a local checkout; --offline skips the PR lookup.
+          --annotate (AA-1233, the kit sync SLA of root ADR 0016 decision 6) adds one GitHub `::warning` per
+          consumer whose oldest unsynced core commit is more than --sla-days working days old (default
+          SLA_WORKING_DAYS), naming the commits and files it is behind, and per consumer whose freshness cannot be
+          read; a consumer behind but within the SLA gets a `::notice`. Always exits 0.
 
 Common option: --cis <AA-CIS-App checkout> (default: the repo this script is in). Exit codes: 0 done (including a
 no-op), 1 a git / gh / copy step failed, 2 usage error.
@@ -42,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 OWNER = "AdventureAsia365-Ecosys"
@@ -55,6 +60,12 @@ KIT_SYNC = HERE / "kit-sync.sh"
 BOT_NAME = "aa-ecosys-ci-bot[bot]"
 BOT_EMAIL = "aa-ecosys-ci-bot[bot]@users.noreply.github.com"
 LOG_LIMIT = 50
+# Kit sync SLA (AA-1233, root ADR 0016 decision 6): a consumer's main carries a kit core release within this many
+# working days (Monday to Friday, Vietnam time; public holidays are not skipped). The value is the ADR's: change both
+# together. CI has no admin-editable settings store, so this is the one place the workflows read it from.
+SLA_WORKING_DAYS = 2
+ICT = timezone(timedelta(hours=7))
+FILES_SHOWN = 8
 # Consumers whose own CSS still defines `--aa-*` tokens (ADR 0016 decisions 3c and 4 not yet applied in that app),
 # with the AA-994 plan slice that migrates them. kit-consumers.yml runs the `check-kit-copy.mjs --css` check on these
 # in report-only mode (a warning plus a summary count) instead of failing the leg; the copy check, tsc, lint and the
@@ -208,6 +219,67 @@ def behind(cis: Path, lock_ref: str, head: str, profile: str) -> str:
     return count
 
 
+@dataclass(frozen=True)
+class Drift:
+    """How far a consumer's lock is behind CIS: the core commits (on its profile's paths) it does not have, the core
+    files that differ (MANIFEST.json left out), and the date and age of the oldest such commit."""
+    commits: int
+    files: tuple[str, ...]
+    since: date | None
+    working_days: int
+
+
+def working_days_between(start: date, end: date) -> int:
+    """Weekdays (Monday to Friday) after `start` up to and including `end`; 0 when `end` is not after `start`.
+
+    A release on Monday is 2 working days old on Wednesday and 3 on Thursday; one on Friday is 1 on Monday."""
+    days, day = 0, start
+    while day < end:
+        day += timedelta(days=1)
+        if day.weekday() < 5:
+            days += 1
+    return days
+
+
+def drift(cis: Path, lock_ref: str, head: str, profile: str, today: date) -> Drift | str:
+    """The consumer's drift, or the reason it cannot be measured (the same reasons as behind())."""
+    lag = behind(cis, lock_ref, head, profile)
+    if not lag.isdigit():
+        return lag
+    paths = profile_paths(cis, head, profile)
+    stamps = git(cis, "log", "--format=%ct", f"{lock_ref}..{head}", "--", *paths).split()
+    names = git(cis, "diff", "--name-only", lock_ref, head, "--", *paths).splitlines()
+    files = tuple(n[len(CANON_PATH) + 1:] for n in names if n.startswith(f"{CANON_PATH}/") and Path(n).name != MANIFEST)
+    if not stamps:
+        return Drift(0, files, None, 0)
+    since = datetime.fromtimestamp(int(stamps[-1]), ICT).date()
+    return Drift(len(stamps), files, since, working_days_between(since, today))
+
+
+def annotation(level: str, title: str, message: str) -> str:
+    """A GitHub workflow command (::warning / ::notice) with its data and title escaped."""
+    def esc(text: str) -> str:
+        return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return f"::{level} title={esc(title).replace(':', '%3A').replace(',', '%2C')}::{esc(message)}"
+
+
+def drift_annotation(c: Consumer, d: Drift | str, sla: int, pr: str) -> str | None:
+    """The annotation of one consumer's freshness row, or None when it carries the CIS head's core."""
+    title = f"UI kit drift ({c.name})"
+    if isinstance(d, str):
+        return annotation("warning", title, f"{c.repo} {c.lock}: cannot measure kit freshness: {d}")
+    if d.commits == 0:
+        return None
+    shown = ", ".join(d.files[:FILES_SHOWN]) or "MANIFEST.json only"
+    more = f" (+{len(d.files) - FILES_SHOWN} more)" if len(d.files) > FILES_SHOWN else ""
+    text = (f"{c.repo} {c.dest} is {d.commits} core commit(s) behind AA-CIS-App main, the oldest from {d.since} "
+            f"({d.working_days} working day(s) ago, SLA {sla}); files behind: {shown}{more}.")
+    if d.working_days <= sla:
+        return annotation("notice", title, f"{text} Within the kit sync SLA.")
+    fix = f"merge its open sync PR {pr}" if pr.startswith("[#") else "run Kit Sync (workflow_dispatch, dry_run off)"
+    return annotation("warning", title, f"{text} Past the kit sync SLA (root ADR 0016): {fix}.")
+
+
 def find_pr(repo: str) -> dict | None:
     out = gh("pr", "list", "--repo", f"{OWNER}/{repo}", "--head", BRANCH, "--state", "open",
              "--json", "number,url", "--limit", "1")
@@ -275,9 +347,9 @@ def push_branch(dest: Path, repo: str, base: str, remote: str, pr: dict | None, 
     return "; ".join([*notes, f"force-pushed `{BRANCH}`"]), pr
 
 
-def freshness_table(rows: list[tuple[str, str, str, str, str]]) -> str:
-    lines = ["| Consumer | Lock ref (main) | CIS head | Core commits behind | Open sync PR |",
-             "|---|---|---|---|---|"]
+def freshness_table(rows: list[tuple[str, ...]], extra: tuple[str, ...] = ()) -> str:
+    head = ["Consumer", "Lock ref (main)", "CIS head", "Core commits behind", "Open sync PR", *extra]
+    lines = [f"| {' | '.join(head)} |", "|" + "---|" * len(head)]
     lines += [f"| {' | '.join(r)} |" for r in rows]
     return "\n".join(lines)
 
@@ -455,33 +527,58 @@ def remote_lock(repo: str, lock: str) -> dict:
     return json.loads(text)
 
 
+def open_pr_cell(repo: str, offline: bool) -> tuple[str, str]:
+    """(table cell, plain text for an annotation) of the consumer repo's open sync PR."""
+    if offline:
+        return "n/a (offline)", ""
+    try:
+        pr = find_pr(repo)
+    except (BotError, ValueError) as exc:
+        return f"error: {str(exc)[:80]}", ""
+    return (f"[#{pr['number']}]({pr['url']})", f"#{pr['number']}") if pr else ("none", "")
+
+
+def consumer_drift(cis: Path, c: Consumer, checkouts: dict[str, str], head: str,
+                   today: date) -> tuple[str, Drift | str]:
+    """(lock ref, drift or the reason it cannot be measured) of one consumer's main."""
+    try:
+        lock = (read_lock(Path(checkouts[c.repo]), "HEAD", c.lock) if c.repo in checkouts
+                else remote_lock(c.repo, c.lock))
+        ref = lock.get("ref", "")
+        return ref, drift(cis, ref, head, c.profile, today)
+    except (BotError, ValueError) as exc:
+        return "", f"error: {str(exc)[:120]}"
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     cis = Path(args.cis)
     checkouts = dict(item.split("=", 1) for item in args.checkout)
     head = git(cis, "rev-parse", f"{args.head}^{{commit}}")
-    rows = []
-    prs: dict[str, str] = {}
+    today = date.fromisoformat(args.today) if args.today else datetime.now(ICT).date()
+    rows, notes, past = [], [], []
+    prs: dict[str, tuple[str, str]] = {}
     for c in consumers():
-        try:
-            lock = (read_lock(Path(checkouts[c.repo]), "HEAD", c.lock) if c.repo in checkouts
-                    else remote_lock(c.repo, c.lock))
-            ref = lock.get("ref", "")
-            lag = behind(cis, ref, head, c.profile)
-        except (BotError, ValueError) as exc:
-            ref, lag = "", f"error: {str(exc)[:120]}"
+        ref, d = consumer_drift(cis, c, checkouts, head, today)
         if c.repo not in prs:
-            if args.offline:
-                prs[c.repo] = "n/a (offline)"
-            else:
-                try:
-                    pr = find_pr(c.repo)
-                    prs[c.repo] = f"[#{pr['number']}]({pr['url']})" if pr else "none"
-                except (BotError, ValueError) as exc:
-                    prs[c.repo] = f"error: {str(exc)[:80]}"
-        rows.append((c.name, f"`{(ref or 'none')[:7]}`", f"`{head[:7]}`", lag, prs[c.repo]))
-    table = freshness_table(rows)
+            prs[c.repo] = open_pr_cell(c.repo, args.offline)
+        if isinstance(d, Drift):
+            lag, oldest, age = str(d.commits), str(d.since or "-"), str(d.working_days) if d.commits else "-"
+            if d.commits and d.working_days > args.sla_days:
+                past.append(f"{c.name} ({d.working_days} working days)")
+        else:
+            lag, oldest, age = d, "-", "-"
+        rows.append((c.name, f"`{(ref or 'none')[:7]}`", f"`{head[:7]}`", lag, prs[c.repo][0], oldest, age))
+        note = drift_annotation(c, d, args.sla_days, prs[c.repo][1])
+        if note:
+            notes.append(note)
+    table = freshness_table(rows, ("Oldest unsynced core commit", f"Working days (SLA {args.sla_days})"))
+    verdict = (f"Past the kit sync SLA: {', '.join(past)}." if past
+               else f"Every consumer is within the kit sync SLA ({args.sla_days} working days).")
     print(table)
-    write_summary("### UI kit freshness (report only)\n\n" + table)
+    print(verdict)
+    if args.annotate:
+        print("\n".join(notes))
+    write_summary("### UI kit freshness (report only)\n\n" + table + "\n\n" + verdict)
     return 0
 
 
@@ -512,6 +609,10 @@ def main(argv: list[str] | None = None) -> int:
     sr.add_argument("--head", default="HEAD")
     sr.add_argument("--checkout", action="append", default=[], metavar="REPO=PATH")
     sr.add_argument("--offline", action="store_true")
+    sr.add_argument("--annotate", action="store_true", help="GitHub ::warning / ::notice lines (AA-1233)")
+    sr.add_argument("--sla-days", type=int, default=SLA_WORKING_DAYS,
+                    help=f"kit sync SLA in working days (default {SLA_WORKING_DAYS}, root ADR 0016)")
+    sr.add_argument("--today", default="", help="YYYY-MM-DD instead of today in Vietnam time (tests)")
 
     args = p.parse_args(argv)
     args.cis = args.cis or str(default_cis())
