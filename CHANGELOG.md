@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.24.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.23.0...v0.24.0) (2026-12-02)
+
+
+### Features
+
+* CIS 514 reseller invoice table and bill link for monthly AWS bills ([#1773](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1773)) ([849425f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/849425fcfe689cab013b8ba603072201f5095ca1))
+* hide write controls from read-only staff sessions ([#1783](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1783)) ([693f779](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/693f77947c1d3c41affa715b6bd776ebe89dce2d))
+* kit accessibility quick wins - focus ring, nav titles, tab titles, skip link, sticky error toast, self-hosted fonts ([#1762](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1762)) ([771d31c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/771d31c58b57531ab5a4b11976c46241a1036e37))
+* kit ChangeDiff with field, enum and id labels and local times ([#1777](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1777)) ([12d6e29](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/12d6e2948424322ef5800a894c9f555d504061c7))
+* kit ConfirmModal v2, useConfirm and undoable toast; no browser dialogs in CIS admin ([#1774](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1774)) ([51dfb49](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/51dfb49b1f4ea961d21c77f1a73fa06c04408229))
+* kit CurrencySelect and enabled-currencies hook; reference prices offer only enabled currencies ([#1785](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1785)) ([8578fa0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8578fa020a5c01c112121a04541768d6474f5c83))
+* neutral slate theme for tenant pages in the kit brand layer ([#1781](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1781)) ([0f5061c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0f5061c54db5ecd02df9304a20e0cb924d74d116))
+* place_embed_fill job to fill missing place embeddings per country ([#1782](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1782)) ([66bc1b0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/66bc1b09d243cecb7b279ab4ffed8e65ff1aee1c))
+* record a reseller invoice as a month's official AWS bill ([#1772](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1772)) ([175baf9](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/175baf9c9d4e1b371ae9a41d6b044e7f84daf662))
+* status page SEV1/2 push, GitHub Actions cache source, data render in the admin route check (CIS 509) ([#1758](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1758)) ([23c73bc](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/23c73bc81f59107edd90324add9bf772693dc7fd))
+* tenant release R2 calibrates writer-wide and measures voice against the tenant's own edits ([#1778](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1778)) ([79f69f5](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/79f69f53a4de34af1bbe3b85c53a156bb92e3ca1))
+* tenant voice summary on Tenant 360 Brand and voice, drafter settings, release approval approves its rules ([#1755](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1755)) ([1378dae](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1378dae059b4e3b857a12e99e206629fb7774a00))
+
+
+### Bug Fixes
+
+* a pre-registered measurement run records a pipeline-word hard stop and keeps measuring ([#1784](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1784)) ([15176f4](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/15176f40299e405c21f8faec853aa10b6bd7d9cd))
+* bump cross-spawn for GHSA-ghv9-86vm-4v8m ([#1766](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1766)) ([def0204](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/def0204ccf21e24a65d6c6aa439f031cf783ca24))
+* kit contrast follow-ups from the live accessibility capture ([#1768](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1768)) ([8c8919a](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8c8919a144685ec7231b246ed7da77ce7c3c858d))
+* name Platform settings as the AWS budget source in the forecast footnote ([#1754](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1754)) ([e51621d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/e51621de90d2b5770c4a88c35acf19c90de6a3e6))
+* name scheduler principals by job kind and label old ones in Jobs ([#1764](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1764)) ([da9e7b0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/da9e7b073c9e72db0ad3eb56ba11178524e68155))
+* photo credits from the file metadata, nearest library photos first, hand-edit checks read the brand words as a list ([#1757](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1757)) ([b393a62](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/b393a62f1fbfa9341f655a1a98670b800969d9ba))
+* photo credits read UTF-8 EXIF text correctly ([#1770](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1770)) ([154278f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/154278fc133100663f3a6ab24d69bfb31c6ccf34))
+* reference prices offer Accept on an untouched suggestion ([#1769](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1769)) ([7a3efa2](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/7a3efa2449d8976cb03794d4b5a1a226d34cc309))
+* remove internal labels from staff screens and extend the copy guard ([#1786](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1786)) ([c4b4e4a](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c4b4e4a973e98668ca869c0a3f50651a682e9211))
+* T9 blog claim rule for place background and brand framing, new checks in shadow mode (CIS 512) ([#1767](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1767)) ([5d73bcc](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/5d73bcc3bfe11269cdd0e634e0896a0cb6cde5b6))
+* T9 blog pipeline-word check, t9_write v12 claim lines, prereg w5-t9-r4 (CIS 513) ([#1771](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1771)) ([db1bc1c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/db1bc1c4b29b416b1f3effd167c9e7a94f47deba))
+* T9 blog wildlife sighting and place geography checks, t9_write v13, day-orientation lines, prereg w5-t9-r5 ([#1779](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1779)) ([7129a97](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/7129a97c84738c649ce8dcac5e0fe20fd202d91e))
+* wait for the second sweep in the recompute sweep loop test ([#1788](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1788)) ([0d50fbe](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0d50fbe154e702de43e1626f777f6ba708ea5e27))
+
 ## [0.23.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.22.0...v0.23.0) (2026-11-30)
 
 
