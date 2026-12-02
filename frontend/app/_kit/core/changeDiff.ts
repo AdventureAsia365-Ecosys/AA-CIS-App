@@ -193,8 +193,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function isBlank(value: unknown): boolean {
+  return (value ?? null) === null;
+}
+
+type ChangeRowsResult = { rows: ChangeRow[]; unchanged: number };
+
+function fieldRow(field: string, before: unknown, after: unknown, changed: boolean, fmt: DiffFormat, labels?: DiffLabels): ChangeRow {
+  return {
+    field, label: fieldWords(field, labels), changed,
+    before: diffValueText(field, before, fmt, labels), after: diffValueText(field, after, fmt, labels),
+  };
+}
+
+/** Two plain values: one "value" row, none when both sides are empty. */
+function plainRows(before: unknown, after: unknown, fmt: DiffFormat, labels?: DiffLabels): ChangeRowsResult {
+  if (before == null && after == null) return { rows: [], unchanged: 0 };
+  return { rows: [fieldRow("value", before, after, !same(before, after), fmt, labels)], unchanged: 0 };
+}
+
+/** One row per field of two records: an update keeps the changed fields and counts the rest; a create or delete keeps
+ *  every field that has a value on either side. */
+function recordRows(
+  b: Record<string, unknown>,
+  a: Record<string, unknown>,
+  update: boolean,
+  hidden: ReadonlySet<string>,
+  fmt: DiffFormat,
+  labels?: DiffLabels,
+): ChangeRowsResult {
+  const fields = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((f) => !hidden.has(f));
+  const rows: ChangeRow[] = [];
+  let unchanged = 0;
+  for (const field of fields) {
+    const changed = !same(b[field], a[field]);
+    if (update && !changed) unchanged += 1;
+    else if (update || !isBlank(b[field]) || !isBlank(a[field])) {
+      rows.push(fieldRow(field, b[field], a[field], update ? changed : true, fmt, labels));
+    }
+  }
+  return { rows, unchanged };
 }
 
 /** The rows of a change. An update (both sides are objects) lists only the fields that changed and counts the rest
@@ -205,38 +251,9 @@ export function changeRows(
   after: unknown,
   fmt: DiffFormat,
   labels?: DiffLabels & { hide?: readonly string[] },
-): { rows: ChangeRow[]; unchanged: number } {
+): ChangeRowsResult {
+  if (!isRecord(before) && !isRecord(after)) return plainRows(before, after, fmt, labels);
   const hidden = new Set(labels?.hide ?? []);
-  if (!isRecord(before) && !isRecord(after)) {
-    if (before == null && after == null) return { rows: [], unchanged: 0 };
-    return {
-      rows: [{
-        field: "value", label: fieldWords("value", labels), changed: !same(before, after),
-        before: diffValueText("value", before, fmt, labels), after: diffValueText("value", after, fmt, labels),
-      }],
-      unchanged: 0,
-    };
-  }
   const update = isRecord(before) && isRecord(after);
-  const b = isRecord(before) ? before : {};
-  const a = isRecord(after) ? after : {};
-  const fields = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((f) => !hidden.has(f));
-  const rows: ChangeRow[] = [];
-  let unchanged = 0;
-  for (const field of fields) {
-    const changed = !same(b[field], a[field]);
-    if (update && !changed) {
-      unchanged += 1;
-      continue;
-    }
-    if (!update && (b[field] ?? null) === null && (a[field] ?? null) === null) continue;
-    rows.push({
-      field,
-      label: fieldWords(field, labels),
-      before: diffValueText(field, b[field], fmt, labels),
-      after: diffValueText(field, a[field], fmt, labels),
-      changed: update ? changed : true,
-    });
-  }
-  return { rows, unchanged };
+  return recordRows(asRecord(before), asRecord(after), update, hidden, fmt, labels);
 }

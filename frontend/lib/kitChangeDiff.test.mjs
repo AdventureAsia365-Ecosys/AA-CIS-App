@@ -129,6 +129,12 @@ test("an update lists the changed fields and counts the rest; a create lists its
   assert.equal(create.unchanged, 0);
   assert.deepEqual(D.changeRows("Old text", "New text", FMT).rows.map((r) => [r.label, r.before.text, r.after.text]), [["Value", "Old text", "New text"]]);
   assert.deepEqual(D.changeRows(null, undefined, FMT), { rows: [], unchanged: 0 });
+  const del = D.changeRows({ code: "TC-000042", notes: null, pax: 0 }, null, FMT);
+  assert.deepEqual(del.rows.map((r) => [r.label, r.before.text, r.after.text, r.changed]), [["Code", "TC-000042", "", true], ["Pax", "0", "", true]]);
+  const added = D.changeRows({ pax: 2 }, { pax: 2, notes: "Late arrival" }, FMT, { hide: ["pax"] });
+  assert.deepEqual(added.rows.map((r) => [r.label, r.before.text, r.after.text]), [["Notes", "", "Late arrival"]]);
+  assert.equal(added.unchanged, 0);
+  assert.equal(D.changeRows(2, 2, FMT).rows[0].changed, false);
 });
 
 test("localizeText rewrites stored values inside a sentence", () => {
