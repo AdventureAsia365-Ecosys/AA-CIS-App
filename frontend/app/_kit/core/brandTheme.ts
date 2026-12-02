@@ -20,6 +20,10 @@
 //     focus rings carry their own contrast (borders, accent-deep), as in tokens.css.
 //   - The dark theme takes the tenant's `accent` (and its picked `on-accent`) only when the accent keeps 3:1 against
 //     the kit's dark card (a button, WCAG 1.4.11); the deep / soft / tint / border tokens stay the kit's dark values.
+//   - A tenant's pages never fall back to the kit's gold, Adventure Asia's own brand (S300 UI audit 5.4, X-2): a theme
+//     with no usable accent is replaced by NEUTRAL_TENANT_THEME (a slate accent family) through tenantTheme(). The
+//     dark theme of that family is the consumer's derivation (TripPlanner lib/tenantBrand.ts darkFamily) until the
+//     derivation moves here; this module alone keeps the kit's dark accent for it (slate is under 3:1 on dark card).
 //   - Output selectors name the theme the restore script writes on <html data-theme>, plus the no-script default,
 //     with one more element than tokens.css so the block wins whatever order the stylesheets load in. The block has no
 //     quote, angle bracket or ampersand, so it renders as the text of a <style> element as it is.
@@ -74,6 +78,19 @@ export function contrast(a: string, b: string): number {
 export function onColour(background: string): string {
   return contrast(INK, background) >= contrast(WHITE, background) ? INK : WHITE;
 }
+
+/** The accent family of a tenant's pages when its theme sets no usable accent: slate, never the kit's gold (S300 UI
+ * audit 5.4). White on the accent 9.27:1, accent-deep 9.27 on card, 8.59 on bg, 7.90 on tint, 6.09 on soft; the
+ * tint, soft and border are the accent mixed 90 / 75 / 35 % towards the card. lib/kitBrandTheme.test.mjs checks
+ * every BRAND_PAIRS pair. */
+export const NEUTRAL_TENANT_THEME: Readonly<Record<BrandToken, string>> = {
+  accent: "#35495e",
+  "accent-deep": "#35495e",
+  "accent-soft": "#cdd2d7",
+  "accent-tint": "#ebedef",
+  "accent-border": "#7c8996",
+  "on-accent": WHITE,
+};
 
 export interface BrandTheme {
   /** Light-theme overrides that passed every pair (token -> "#rrggbb"). */
@@ -145,4 +162,10 @@ export function brandThemeCss(theme: unknown): string {
   if (lightDecl) css += `html:not([data-theme]) body,html[data-theme=light] body{${lightDecl}}`;
   if (darkDecl) css += `html[data-theme=dark] body{${darkDecl}}`;
   return css;
+}
+
+/** The theme to render a tenant's pages with: the tenant's own when it themes a usable accent, else the neutral one
+ * (NEUTRAL_TENANT_THEME), so a tenant that has not set a brand colour never looks like an Adventure Asia page. */
+export function tenantTheme(theme: unknown): unknown {
+  return resolveBrandTheme(theme).light.accent ? theme : NEUTRAL_TENANT_THEME;
 }

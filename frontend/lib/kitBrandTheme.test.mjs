@@ -12,8 +12,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { BRAND_PAIRS, BRAND_TOKENS, KIT_DARK_CARD, KIT_LIGHT, brandThemeCss, contrast, onColour,
-  resolveBrandTheme } from "../app/_kit/core/brandTheme.ts";
+import { BRAND_PAIRS, BRAND_TOKENS, KIT_DARK_CARD, KIT_LIGHT, NEUTRAL_TENANT_THEME, brandThemeCss, contrast, onColour,
+  resolveBrandTheme, tenantTheme } from "../app/_kit/core/brandTheme.ts";
 import { TOKENS_PROFILE } from "../app/_kit/core/check-kit-copy.mjs";
 import { readThemeTokens } from "./contrast.mjs";
 
@@ -79,6 +79,26 @@ test("the CSS block is safe <style> text and wins over tokens.css", () => {
   assert.match(out, /^html:not\(\[data-theme\]\) body,html\[data-theme=light\] body\{--aa-accent:#e07a1f;/);
   assert.match(out, /html\[data-theme=dark\] body\{--aa-accent:#e07a1f;--aa-on-accent:#[0-9a-f]{6};\}$/);
   assert.doesNotMatch(out, /["'<>&]/);
+});
+
+// S300 UI audit X-2: a tenant without a usable accent wore the kit's gold, which is Adventure Asia's brand.
+test("a tenant without a usable accent gets the neutral slate family, never the kit's gold", () => {
+  const golds = new Set(Object.values(KIT_LIGHT).filter((v) => v !== KIT_LIGHT.card && v !== KIT_LIGHT.bg));
+  for (const token of BRAND_TOKENS) {
+    assert.ok(token in NEUTRAL_TENANT_THEME, `${token} is set`);
+    assert.ok(!golds.has(NEUTRAL_TENANT_THEME[token]), `${token} is not a kit gold`);
+  }
+  const value = (t) => NEUTRAL_TENANT_THEME[t] ?? KIT_LIGHT[t];
+  for (const [fg, bg, min] of BRAND_PAIRS) assert.ok(contrast(value(fg), value(bg)) >= min, `${fg} on ${bg}`);
+  const r = resolveBrandTheme(NEUTRAL_TENANT_THEME);
+  assert.deepEqual(r.dropped, []);
+  assert.deepEqual(r.light, { ...NEUTRAL_TENANT_THEME });
+  for (const none of [null, undefined, {}, [], "theme", { accent: "teal" }, { "accent-deep": "#14485a" }]) {
+    assert.equal(tenantTheme(none), NEUTRAL_TENANT_THEME, JSON.stringify(none));
+  }
+  const teal = { accent: "#1f6f8b" };
+  assert.equal(tenantTheme(teal), teal);
+  assert.match(brandThemeCss(tenantTheme({})), /--aa-accent:#35495e;/);
 });
 
 test("brandTheme.ts is a tokens-profile file and imports nothing", () => {
