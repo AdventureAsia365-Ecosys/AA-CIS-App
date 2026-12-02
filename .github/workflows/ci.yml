@@ -940,7 +940,7 @@ jobs:
           node app/_kit/core/check-kit-copy.mjs --css .
           node app/_kit/core/check-kit-copy.mjs --copy-text .
           node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs
-          node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
+          node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit, pull request)
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -1002,7 +1002,7 @@ jobs:
       # AA-1201: kit type / spacing / radius scale (tokens.ts equals tokens.css, no raw font size in core, core raw
       # spacing only shrinks). Needs typescript + eslint + @typescript-eslint/parser, so after npm ci.
       - name: Kit button render tests
-        run: node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
+        run: node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit)
         run: npx tsc --noEmit -p .
