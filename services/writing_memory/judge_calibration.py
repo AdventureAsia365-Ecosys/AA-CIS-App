@@ -103,5 +103,27 @@ def record(judge_kappa: Optional[float], run_verdict: str, n_pairs: int, details
             "unlocks": "writing-memory freeze of this writer (mining, preference summaries, first activation)"}
 
 
-__all__ = ["CALIBRATE_KINDS", "KIND", "calibration_items", "calibration_ready", "calibration_split", "kind_problem",
-           "record", "verdict"]
+def _bar(v: Any) -> Optional[dict]:
+    """A recorded `calibration_bar`, shape-checked: {min_kappa: number, min_pairs: int, min_per_label: int}, else
+    None."""
+    if not isinstance(v, dict) or set(v) != {"min_kappa", "min_pairs", "min_per_label"}:
+        return None
+    if not isinstance(v["min_kappa"], (int, float)) or isinstance(v["min_kappa"], bool):
+        return None
+    if not all(isinstance(v[k], int) and not isinstance(v[k], bool) for k in ("min_pairs", "min_per_label")):
+        return None
+    return {"min_kappa": v["min_kappa"], "min_pairs": v["min_pairs"], "min_per_label": v["min_per_label"]}
+
+
+def bar_view(recorded: Any, summary: dict) -> dict:
+    """The Releases tab's `calibration_bar` for one run (releases.run_summary), so the copy renders the bar the run was
+    decided on and never a number of its own. A run that recorded none but shows judge numbers ran before CIS 518 on
+    the old constants, which are the settings floors (`cfg.kappa_bar_floor`). A run with no judge numbers: nothing."""
+    bar = _bar(recorded)
+    if bar is None and any(k in summary for k in ("kappa_pairs", "kappa_labels", "kappa_strata")):
+        bar = cfg.kappa_bar_floor()
+    return {"calibration_bar": bar} if bar is not None else {}
+
+
+__all__ = ["CALIBRATE_KINDS", "KIND", "bar_view", "calibration_items", "calibration_ready", "calibration_split",
+           "kind_problem", "record", "verdict"]

@@ -34,8 +34,7 @@ from uuid import UUID
 
 import structlog
 
-from services.writing_memory import config as cfg
-from services.writing_memory import rules as rules_mod
+from services.writing_memory import judge_calibration as jc, rules as rules_mod
 from services.writing_memory.voice_eval import summary_view as voice_view   # AA-921 WM-27
 
 logger = structlog.get_logger()
@@ -363,16 +362,6 @@ def _stratum(v: Any) -> Optional[dict[str, Any]]:
     return {**{k: v.get(k) for k in STRATUM_KEYS}, "labels": labels}
 
 
-def _kappa_bar(v: Any) -> Optional[dict[str, Any]]:
-    """A run's recorded `calibration_bar` (AA-921 S302), shape-checked: {min_kappa: number, min_pairs: int,
-    min_per_label: int}; anything else is None."""
-    if not isinstance(v, dict) or set(v) != {"min_kappa", "min_pairs", "min_per_label"} or _num(v["min_kappa"]) is None:
-        return None
-    if not all(isinstance(v[k], int) and not isinstance(v[k], bool) for k in ("min_pairs", "min_per_label")):
-        return None
-    return {"min_kappa": v["min_kappa"], "min_pairs": v["min_pairs"], "min_per_label": v["min_per_label"]}
-
-
 def run_summary(details: Any) -> dict[str, Any]:
     """The part of a run's `details` the admin page shows: whitelisted numbers / short strings, the `results` count map
     and the `reasons` list (both shape-checked). Everything else (per-input rows, keys, sources) stays out."""
@@ -399,14 +388,7 @@ def run_summary(details: Any) -> dict[str, Any]:
             out["kappa_strata"] = rows
     if isinstance(below := d.get("kappa_strata_below"), list):
         out["kappa_strata_below"] = [str(b)[:90] for b in below if isinstance(b, str)][:40]
-    # AA-921 S302: the judge-calibration bar the run was decided on, so the tab never states a hard-coded rule beside
-    # it; a run with judge numbers but no recorded bar ran before CIS 518, on the old constants = the settings floors
-    bar = _kappa_bar(d.get("calibration_bar"))
-    if bar is None and any(k in out for k in ("kappa_pairs", "kappa_labels", "kappa_strata")):
-        bar = cfg.kappa_bar_floor()
-    if bar is not None:
-        out["calibration_bar"] = bar
-    return {**out, **voice_view(d.get("voice"))}       # AA-921 WM-27: the result word and counts only
+    return {**out, **voice_view(d.get("voice")), **jc.bar_view(d.get("calibration_bar"), out)}   # AA-921 WM-27, S302
 
 
 async def run_verdicts(conn, run_ids: list[str]) -> dict[str, dict]:
