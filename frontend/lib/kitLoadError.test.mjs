@@ -7,7 +7,8 @@
 //   1. role="alert", the data hook and the default test id, so a test can find every failed card;
 //   2. `what` fills the kit sentence, `message` replaces it, no input gives the generic sentence (never empty);
 //   3. Retry only with onRetry, disabled while retrying; `bare` drops the card frame;
-//   4. the Vietnamese catalogue has both new messages (no empty copy key).
+//   4. the Vietnamese catalogue has both new messages (no empty copy key);
+//   5. the kit DataTable renders its `error` as this LoadError, not as its empty state (audit B3-4).
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -84,4 +85,16 @@ test("both new messages have a Vietnamese text (no empty copy key)", async () =>
   const vi = I.translator(M.KIT_MESSAGES, "vi");
   assert.match(vi("loadErrorWhat", "số liệu"), /^Không tải được số liệu\./);
   assert.ok(vi("loadErrorGeneric").length > 0);
+});
+
+test("the kit DataTable shows a failed read as the LoadError, not as its empty state", async () => {
+  const D = await import(pathToFileURL(join(dir, "DataTable.mjs")).href);
+  const html = render(h(D.DataTable, {
+    data: [], columns: [], tableId: "t", error: "The list could not load.", onRetry: () => {},
+    emptyTitle: "Nothing here yet",
+  }));
+  assert.match(html, /role="alert" data-kit-load-error="" data-testid="kit-datatable-error"/);
+  assert.ok(html.includes("The list could not load."));
+  assert.match(html, /<button[^>]*>Retry<\/button>/);
+  assert.ok(!html.includes("kit-empty-state"), "an error is not the empty state");
 });
