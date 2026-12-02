@@ -37,9 +37,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.core.staff_authz import (
-    StaffPrincipal, denial_reason, request_session_read_only, request_staff_identity, session_read_only, staff_policy,
-)
+from api.core.staff_authz import StaffPrincipal, denial_reason, request_staff_identity, staff_policy
+from api.core.staff_read_only import request_session_read_only, session_read_only
 from api.routers.admin import verify_admin_secret
 from api.services import alert_recipients as svc
 from shared import alert_recipients as ar

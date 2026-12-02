@@ -980,14 +980,6 @@ def denial_reason(principal: StaffPrincipal, method: str, route: str) -> Optiona
     return None
 
 
-def session_read_only(principal: StaffPrincipal) -> bool:
-    """AA-1215: may this session change nothing at all? A read-only role, an owner's view-as session (AA-1157) or a
-    Dev-only E2E identity (its few allow-listed drill writes are page-specific, see admin_session.session_hint). The
-    one rule behind every ``viewer`` / ``can_*`` block a list route returns for the UI, so a page never offers a
-    write the API refuses (_write_refusal below refuses them whatever the page shows)."""
-    return bool(principal.role in READ_ONLY_ROLES or principal.view_as_session or principal.e2e_read_only)
-
-
 def _write_refusal(principal: StaffPrincipal, method: str, route: str) -> Optional[str]:
     """A write refused whatever its capability: a read-only role; AA-1157 a view-as session (defence in depth behind
     api/middleware/staff_view_as.py); AA-816 A10b an E2E identity (behind the bearer middleware; AA-1035 A10d: the
@@ -1024,12 +1016,6 @@ def request_staff_identity(request: Request) -> Any:
 
         identity = current_staff.get()
     return identity
-
-
-def request_session_read_only(request: Request) -> bool:
-    """AA-1215: session_read_only() for the caller of ``request`` (its x-admin-role and verified identity), for the
-    ``viewer`` / ``can_*`` hints a list route returns without taking the principal as a parameter."""
-    return session_read_only(principal_from_role(request.headers.get("x-admin-role"), request_staff_identity(request)))
 
 
 def _route_template(request: Request) -> Optional[str]:

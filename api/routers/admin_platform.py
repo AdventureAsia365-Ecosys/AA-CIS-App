@@ -55,7 +55,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from typing_extensions import Annotated
 
 from api.core import staff_roles, staff_view_as
-from api.core.staff_authz import STAFF_ROLES, request_session_read_only, request_staff_identity, staff_policy
+from api.core.staff_authz import STAFF_ROLES, request_staff_identity, staff_policy
+from api.core.staff_read_only import request_session_read_only
 from api.routers.admin import verify_admin_secret
 from api.services import staff_custom_roles, staff_directory, staff_invite, staff_presets
 from api.services.staff_directory import CognitoDirectory, StaffDirectoryError, WriteResult, get_cognito

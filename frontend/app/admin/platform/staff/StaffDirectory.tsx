@@ -106,6 +106,12 @@ function setUrl(id: string | null): void {
   window.history.replaceState(window.history.state, "", id ? `${BASE_PATH}/${encodeURIComponent(id)}` : BASE_PATH);
 }
 
+/** AA-1215: the API's viewer block AND a session that may change data (the API folds in the same read-only rule). */
+function useStaffWrite(viewer: StaffViewer | null | undefined): boolean {
+  const mayWrite = useCanWrite();
+  return canWriteStaff(viewer) && mayWrite;
+}
+
 export default function StaffDirectory({ initialId = null }: { initialId?: string | null }) {
   const t = useT(STAFF);
   const { formatDate, formatDateTime } = useFormat();
@@ -125,9 +131,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
   const disabledCount = useMemo(() => staff.filter((s) => !s.is_active).length, [staff]);
   const visibleStaff = useMemo(() => (showDisabled ? staff : staff.filter((s) => s.is_active)), [staff, showDisabled]);
   const viewer = list.data?.viewer;
-  // AA-1215: the API's viewer block AND a session that may change data (the API folds in the same read-only rule).
-  const mayWrite = useCanWrite();
-  const canWrite = canWriteStaff(viewer) && mayWrite;
+  const canWrite = useStaffWrite(viewer);
   const crmAvailable = list.data?.crm_roles_available !== false;
 
   const open = (id: string) => { setOpenId(id); setUrl(id); };

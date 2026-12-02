@@ -2,7 +2,7 @@
 
 Read-only sessions: an owner's "view as a lower role" session (AA-1157), a read-only role (viewer) and the Dev-only
 E2E identity (``e2e_read_only``). The list routes' ``viewer`` / ``can_*`` hints fold in the one rule
-(staff_authz.session_read_only), so the admin pages hide Add / Send test / Refresh (alert recipients), the staff
+(staff_read_only.session_read_only), so the admin pages hide Add / Send test / Refresh (alert recipients), the staff
 writes and Assign; and every write of such a session is 403 (staff_policy), whatever the page shows.
 
 The read-only identities are injected where the staff bearer middleware would put them (request_staff_identity), on
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.core import staff_authz
+from api.core import staff_authz, staff_read_only
 from api.routers import admin_alert_recipients, admin_platform, admin_session
 from tests.unit.test_aa913_admin_alert_recipients import (  # noqa: F401 — pytest fixtures of the AA-913 suite
     BASE, _env, _h, client, db, issuer, sns,
@@ -42,7 +42,7 @@ def as_session(monkeypatch, db):  # noqa: F811
     """Make every request of the test run as `kind` (the identity the bearer middleware would have verified)."""
     def use(kind: str):
         ident = _identity(kind, db.admin_id)
-        for mod in (staff_authz, admin_alert_recipients, admin_platform):
+        for mod in (staff_authz, staff_read_only, admin_alert_recipients, admin_platform):
             monkeypatch.setattr(mod, "request_staff_identity", lambda request, _i=ident: _i)
         return ident
     return use
@@ -53,15 +53,15 @@ def as_session(monkeypatch, db):  # noqa: F811
 @pytest.mark.parametrize("kind", ["e2e", "view_as"])
 def test_session_read_only_matches_the_shell_hint(kind):
     principal = staff_authz.principal_from_role("admin", _identity(kind, "a1"))
-    assert staff_authz.session_read_only(principal) is True
+    assert staff_read_only.session_read_only(principal) is True
     assert admin_session.session_hint(principal).read_only is True
 
 
 def test_viewer_role_and_a_writing_admin():
-    assert staff_authz.session_read_only(staff_authz.principal_from_role("viewer")) is True
+    assert staff_read_only.session_read_only(staff_authz.principal_from_role("viewer")) is True
     owner = staff_authz.principal_from_role("admin", _identity("owner", "a1"))
-    assert staff_authz.session_read_only(owner) is False
-    assert staff_authz.session_read_only(staff_authz.MACHINE) is False
+    assert staff_read_only.session_read_only(owner) is False
+    assert staff_read_only.session_read_only(staff_authz.MACHINE) is False
 
 
 # ── alert recipients: the GET says read-only, every write is 403 ─────────────────────────────────────────────────

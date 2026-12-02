@@ -20,8 +20,9 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from api.core.staff_authz import (
-    TENANT_ASSIGN, StaffPrincipal, principal_from_role, request_staff_identity, session_read_only, staff_policy,
+    TENANT_ASSIGN, StaffPrincipal, principal_from_role, request_staff_identity, staff_policy,
 )
+from api.core.staff_read_only import session_read_only
 from api.core.tenant_scope import AA_INTERNAL_TENANT, tenant_scope_filter
 from api.routers.admin import tenant_status, verify_admin_secret
 from api.routers.admin_tenant360 import ASSIGNABLE_ROLES

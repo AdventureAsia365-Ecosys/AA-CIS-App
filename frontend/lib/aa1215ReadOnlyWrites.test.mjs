@@ -65,5 +65,5 @@ test("the alert recipients page hides Refresh status too (a POST) and the plans 
   const i = alerts.indexOf('t("refreshStatus")');
   assert.ok(alerts.lastIndexOf("{mayWrite && (", i) > alerts.lastIndexOf("actions={", i), "Refresh status inside mayWrite");
   assert.match(read("app/admin/tenants/plans/PlansCatalogue.tsx"), /readOnly=\{!canWrite\}/);
-  assert.match(read("app/admin/tenants/plans/PlanDrawer.tsx"), /const noWrite = frozen \|\| readOnly;/);
+  assert.match(read("app/admin/tenants/plans/PlanDrawer.tsx"), /noWrite: frozen \|\| readOnly/);
 });

@@ -221,6 +221,13 @@ function RegistryState({ q, crmReadOnly, empty }: {
   );
 }
 
+/** AA-1215: an admin, the CRM's own group check, AND a session that may change data: a view-as, read-only role or
+ *  Dev E2E session gets no Change button, no "Save and approve" and no Approve in the history (the API refuses them). */
+function useSettingsWrite(isAdmin: boolean, crmReadOnly: boolean): boolean {
+  const mayWrite = useCanWrite();
+  return isAdmin && !crmReadOnly && mayWrite;
+}
+
 function AppSettings({ app, initialArea, initialQuery, initialPending = false }: {
   app: SettingApp; initialArea: string; initialQuery: string; initialPending?: boolean;
 }) {
@@ -234,10 +241,7 @@ function AppSettings({ app, initialArea, initialQuery, initialPending = false }:
   const pending = usePendingOnly(items, initialPending);
   // the CRM checks its own group (crm-platform-admin writes): offer the writes only when it says this person may
   const crmReadOnly = app === "crm" && q.data?.can_write === false;
-  // AA-1215: and a session that may change data: a view-as, read-only role or Dev E2E session gets no Change button,
-  // no "Save and approve" and no Approve in the history (the API refuses them anyway).
-  const mayWrite = useCanWrite();
-  const canWrite = isAdmin && !crmReadOnly && mayWrite;
+  const canWrite = useSettingsWrite(isAdmin, crmReadOnly);
   const [editing, setEditing] = useState<SettingItem | null>(null);
   const [viewing, setViewing] = useState<SettingItem | null>(null);
   const refresh = () => {

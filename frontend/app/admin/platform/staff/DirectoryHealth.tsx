@@ -150,14 +150,23 @@ function findingLines(r: Report, w: Words): string[] {
   return lines;
 }
 
+/** "Check now" enqueues a reconcile job (a POST). AA-1215: not for a read-only session (view-as, read-only role, Dev
+ *  E2E identity), which the API refuses anyway: the kit read-only line instead. */
+function CheckNow({ running, onCheck, t }: { running: boolean; onCheck: () => void; t: Words["t"] }) {
+  const mayCheck = useCanWrite();
+  if (!mayCheck) return <ReadOnlyNote testId="directory-health-read-only" />;
+  return (
+    <Button variant="secondary" size="sm" onClick={onCheck} disabled={running} title={t("checkTitle")}>
+      <RefreshCw size={13} /> {running ? t("checking") : t("checkNow")}
+    </Button>
+  );
+}
+
 export default function DirectoryHealth() {
   const words = useWords();
   const { t } = words;
   const { formatDateTime } = useFormat();
   const qc = useQueryClient();
-  // AA-1215: "Check now" enqueues a reconcile job (a POST): not for a read-only session (view-as, read-only role, Dev
-  // E2E identity), which the API refuses anyway.
-  const mayCheck = useCanWrite();
   const health = useQuery({
     queryKey: HEALTH_KEY,
     queryFn: () => apiGet<HealthResp>("/api/admin/platform/staff-directory/health"),
@@ -200,12 +209,7 @@ export default function DirectoryHealth() {
           </Badge>
         )}
         <span style={{ flex: 1 }} />
-        {mayCheck ? (
-          <Button variant="secondary" size="sm" onClick={() => run.mutate()} disabled={running}
-            title={t("checkTitle")}>
-            <RefreshCw size={13} /> {running ? t("checking") : t("checkNow")}
-          </Button>
-        ) : <ReadOnlyNote testId="directory-health-read-only" />}
+        <CheckNow running={running} onCheck={() => run.mutate()} t={t} />
       </div>
 
       <div style={{ color: K.muted, fontSize: 12, marginTop: 6 }}>

@@ -785,7 +785,7 @@ the capability AND the session may write (`lib/sessionAccess.ts` `writeControlsS
 control on the Dev-only E2E write allow-list, the erasure drill, for the E2E identity only). Used by Tenants
 (Directory, Assignments, Plans, Data erasure), Reports, Staff (Check now, directory writes), Alerts › Recipients,
 Compliance refresh, Settings and the Content workspace editor. The list routes' hints fold in the same rule
-(`staff_authz.session_read_only` / `request_session_read_only`): alert recipients `viewer.can_write` (+ `read_only`),
+(`api/core/staff_read_only.py` `session_read_only` / `request_session_read_only`): alert recipients `viewer.can_write` (+ `read_only`),
 the staff directory `viewer.can_write`, tenant assignments `can_assign`; alert recipients also refuse
 `GET ?refresh=true` (a reconcile) to a read-only session with the POST's 403. UI smoke runs in **viewer mode** when the smoke session is
 the viewer (since the AA-816 S2 path: the Cognito E2E user on the fixed Preview host, capped at viewer by the API;

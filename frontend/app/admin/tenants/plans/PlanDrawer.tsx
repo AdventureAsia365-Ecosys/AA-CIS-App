@@ -27,12 +27,18 @@ const ERR = {
   overage: "err_overage",
 } as const satisfies Record<Exclude<PlanDraftError, KeyedError>, keyof typeof PLANS.en>;
 
-export function PlanDrawer({ plan, product, catalogue, vnd, readOnly = false, onClose }: {
+/** A retired plan is frozen; AA-1215: a session that may not change plans sees the drawer read-only as well. */
+function writeState(plan: Plan | null, readOnly: boolean): { frozen: boolean; noWrite: boolean } {
+  const frozen = !!plan?.retired_at;
+  return { frozen, noWrite: frozen || readOnly };
+}
+
+export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }: {
   plan: Plan | null; product: Product; catalogue: Feature[];
   /** AA-1191: VND is an enabled currency (the VND list fields show only then). */
   vnd: boolean;
   /** AA-1215: the session may not change plans (no tenant.write, or a read-only session): no Save / Retire, inputs off. */
-  readOnly?: boolean;
+  readOnly: boolean;
   onClose: () => void;
 }) {
   const t = useT(PLANS);
@@ -49,8 +55,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly = false, on
   const [draft, setDraft] = useState<PlanDraft>(() => planDraftOf(plan, product));
   const [retiring, setRetiring] = useState(false);
   const [apiError, setApiError] = useState("");
-  const frozen = !!plan?.retired_at;
-  const noWrite = frozen || readOnly;
+  const { frozen, noWrite } = writeState(plan, readOnly);
   const features = useMemo(() => featuresFor(draft.product, catalogue), [draft.product, catalogue]);
   const { body, error, field } = planBody(draft, catalogue, plan);
   const set = (p: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...p }));

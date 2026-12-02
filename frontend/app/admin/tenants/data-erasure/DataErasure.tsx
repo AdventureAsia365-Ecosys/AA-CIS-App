@@ -96,6 +96,13 @@ function useJob(id: string | null) {
   });
 }
 
+/** The Apply panel shows under a succeeded erasure DRY RUN while no apply is in view; AA-1215: only to a session that
+ *  may change data (canWrite: tenant.write and not a read-only session). */
+function applyPanelShown(canWrite: boolean, dryJob: ErasureJob | undefined, applyInView: boolean): boolean {
+  return canWrite && !!dryJob && dryJob.kind === ERASURE_KIND && dryJob.status === "succeeded"
+    && jobMode(dryJob) === "dry_run" && !applyInView;
+}
+
 export default function DataErasure() {
   const t = useT(ER);
   // AA-1215: DRY RUN, apply and the verification run need tenant.write AND a session that may change data.
@@ -315,8 +322,7 @@ export default function DataErasure() {
   // Hidden as soon as an apply id is in view (not only once the apply job has loaded): a second click on
   // "Apply erasure" while the new job loads would enqueue a second apply (the job refuses it, single-use DRY RUN).
   const isErasureJob = !!dryJob && dryJob.kind === ERASURE_KIND;
-  const showApplyPanel = canWrite && !!dryJob && isErasureJob && dryJob.status === "succeeded"
-    && jobMode(dryJob) === "dry_run" && !view.apply;
+  const showApplyPanel = applyPanelShown(canWrite, dryJob, !!view.apply);
 
   return (
     <div data-testid="data-erasure-ready" style={{ minWidth: 0 }}>

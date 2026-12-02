@@ -311,6 +311,15 @@ const inputStyle: React.CSSProperties = {
   fontSize: 13, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
+/** Why the page offers no change (the header line), or null when it does or there is nothing to change. AA-1215: a
+ *  read-only session says "Read-only." even on a password session; only a writing legacy session gets the sign-in hint. */
+function readOnlyKey(data: AlertRecipientsPage | undefined, canWrite: boolean,
+                     mayWrite: boolean): "readOnly" | "readOnlyLegacy" | null {
+  if (!data || canWrite || !data.configured) return null;
+  const legacyOnly = mayWrite && !data.viewer?.read_only && data.viewer?.auth === "legacy";
+  return legacyOnly ? "readOnlyLegacy" : "readOnly";
+}
+
 export default function AlertRecipients() {
   const t = useT(ALERTS);
   const lang = useLang();
@@ -490,11 +499,11 @@ export default function AlertRecipients() {
     { id: "by", accessorFn: (r) => r.removed_by ?? "", header: t("colBy"), cell: (c) => c.row.original.removed_by ?? "—" },
   ], [t, aw, formatDateTime]);
 
+  const roKey = readOnlyKey(data, canWrite, mayWrite);
   const description = (
     <>
       {t("intro")}{" "}
-      {data && !canWrite && data.configured && (mayWrite && !data.viewer?.read_only && data.viewer?.auth === "legacy"
-        ? t("readOnlyLegacy") : t("readOnly"))}
+      {roKey && t(roKey)}
     </>
   );
 
