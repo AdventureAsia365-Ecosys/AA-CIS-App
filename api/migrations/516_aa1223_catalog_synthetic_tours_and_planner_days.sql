@@ -1,4 +1,4 @@
--- Migration 518: AA-1223 (S300 audits: ecosystem N11, UI/UX P0-13 / Q2 / B2-1) — keep synthetic test tours out of
+-- Migration 516: AA-1223 (S300 audits: ecosystem N11, UI/UX P0-13 / Q2 / B2-1) — keep synthetic test tours out of
 -- every catalog read, and the TripPlanner planner's trip-length range as two platform settings.
 --
 -- Why. A Dev test tour named "SYNTHETIC S300 … Taiwan old towns …" was the first card of the public TripPlanner home
@@ -28,7 +28,7 @@
 --      The tour itself is untouched: the CIS admin, the Writing Lab, gold liveness and catalog.v_tour_retired keep
 --      it. A test that needs its tour on a public page names it without the prefix and retires it after, or uses the
 --      signed preview link (catalog.tour.preview).
---   3. Register 518.
+--   3. Register 516.
 --
 -- Behaviour on apply. Every synthetic tour on Dev leaves the catalog views at once: TripPlanner's home, lists, tour
 -- pages and planner routes, catalog.http.v1, Booking's reads of v_tour. Its TripPlanner tour page answers 404 (it was
@@ -54,14 +54,14 @@
 -- ROLE catalog_owner; the view DDL; SET LOCAL ROLE cis_owner; REVOKE CREATE. DB Migrate runs the file as cis_owner
 -- (login db_migrator). Never RESET ROLE, no SECURITY DEFINER, no role DDL, no dynamic SQL. The conftest replay runs
 -- only the settings-seed block of this file (tests/integration/_replay_parts.py);
--- tests/integration/test_aa1223_migration_518.py applies 253 ... 289 + 359 + 518 the DB Migrate way in one
+-- tests/integration/test_aa1223_migration_516.py applies 253 ... 289 + 359 + 516 the DB Migrate way in one
 -- transaction and rolls back.
 --
--- Number. 518 is the number the S301 orchestrator gave this lane (515-517 are other lanes' open PRs). If the owner
--- main max + 1 differs at merge, renumber: git grep '518_' and "'518'" (this file,
--- tests/integration/test_aa1223_migration_518.py, tests/integration/_replay_parts.py,
+-- Number. 516 = owner main max (515) + 1 (first drafted as 518, renumbered in S301 when 515 reached main). If the owner
+-- main max + 1 differs at merge, renumber: git grep '516_' and "'516'" (this file,
+-- tests/integration/test_aa1223_migration_516.py, tests/integration/_replay_parts.py,
 -- tests/integration/test_aa1096_migration_414.py, tests/integration/test_aa1096_migration_415.py,
--- tests/unit/test_aa1096_tp_settings_seed.py and compiled_defaults.json; AA-TripPlanner-Web names CIS 518 in
+-- tests/unit/test_aa1096_tp_settings_seed.py and compiled_defaults.json; AA-TripPlanner-Web names CIS 516 in
 -- backend/config.py, backend/shared/settings.py and backend/tests/test_s279_settings.py).
 --
 -- Locks. One INSERT of two rows (the definition guard trigger allows the file's role, cis_owner); one CREATE OR
@@ -82,22 +82,22 @@ DECLARE
     cols text;
 BEGIN
     IF (SELECT count(*) FROM shared.schema_versions WHERE version IN ('273', '359')) <> 2 THEN
-        RAISE EXCEPTION 'migration 518: apply 273 and 359 first';
+        RAISE EXCEPTION 'migration 516: apply 273 and 359 first';
     END IF;
     IF (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = 'catalog') IS DISTINCT FROM 'cis_owner' THEN
-        RAISE EXCEPTION 'migration 518: schema catalog is not owned by cis_owner (apply 245 first)';
+        RAISE EXCEPTION 'migration 516: schema catalog is not owned by cis_owner (apply 245 first)';
     END IF;
     IF to_regclass('catalog._live_tour') IS NULL
        OR (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = to_regclass('catalog._live_tour'))
           <> 'catalog_owner' THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour is missing or not catalog_owner''s';
+        RAISE EXCEPTION 'migration 516: catalog._live_tour is missing or not catalog_owner''s';
     END IF;
     SELECT string_agg(a.attname, ',' ORDER BY a.attnum) INTO cols
       FROM pg_attribute a WHERE a.attrelid = 'catalog._live_tour'::regclass AND a.attnum > 0 AND NOT a.attisdropped;
     IF cols IS DISTINCT FROM 'tour_id,source_id,source_version,sku,country,duration,inclusions,exclusions,activities,'
                              'best_time_to_go,group_size,lifecycle_stage,aa_name,aa_subtitle,aa_summary,'
                              'aa_description,aa_highlights,aa_itineraries,published_at,master_updated_at' THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour has unexpected columns: %', cols;
+        RAISE EXCEPTION 'migration 516: catalog._live_tour has unexpected columns: %', cols;
     END IF;
 END $$;
 
@@ -125,7 +125,7 @@ GRANT CREATE ON SCHEMA catalog TO catalog_owner;
 SET LOCAL ROLE catalog_owner;
 
 -- ── What the closing check compares with (as catalog_owner: only its RLS policy admits rows) ─────────────────────
--- The rule below is written twice (here and in the view); test_aa1223_migration_518 checks both copies are equal.
+-- The rule below is written twice (here and in the view); test_aa1223_migration_516 checks both copies are equal.
 DO $$
 BEGIN
     PERFORM set_config('app.tenant_id', '00000000-0000-0000-0000-000000000000', true);
@@ -172,12 +172,12 @@ SELECT rt.tour_id,
    AND pt.deleted_at IS NULL
    AND rt.source_status = 'active'
    AND rt.deleted_at IS NULL
-   -- 518 (AA-1223): a synthetic test tour (Dev naming rule) is never served
+   -- 516 (AA-1223): a synthetic test tour (Dev naming rule) is never served
    AND NOT (COALESCE(pt.aa_name, '') || E'\n' || COALESCE(rt.src_name, '')) ~* '\msynthetic\M|(^|\n)\s*e2e\M';
 
 COMMENT ON VIEW catalog._live_tour IS
     'AA-847 — INTERNAL: the live-tour rule of the catalog (AA master tenant, Master Content active and not deleted, '
-    'source active and not deleted, and (518, AA-1223) not a synthetic test tour: neither the Master name nor the '
+    'source active and not deleted, and (516, AA-1223) not a synthetic test tour: neither the Master name nor the '
     'source name has the word synthetic or starts with E2E), with the source columns v_tour shows. source_id is '
     'raw_tours.source_key (258: a stored column, so the join is an index condition under FORCE RLS). '
     'master_updated_at (273) is the Master row''s last change. Not security_barrier so the views that join it can '
@@ -193,25 +193,25 @@ BEGIN
     SELECT string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod), ', ' ORDER BY a.attnum) INTO cols
       FROM pg_attribute a WHERE a.attrelid = 'catalog._live_tour'::regclass AND a.attnum > 0 AND NOT a.attisdropped;
     IF cols IS DISTINCT FROM current_setting('aa1223.live_tour_cols') THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour columns changed: %', cols;
+        RAISE EXCEPTION 'migration 516: catalog._live_tour columns changed: %', cols;
     END IF;
     SELECT count(*) INTO n FROM catalog._live_tour;
     IF n <> current_setting('aa1223.expected_live')::bigint THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour has % rows, expected % (before less % synthetic)', n,
+        RAISE EXCEPTION 'migration 516: catalog._live_tour has % rows, expected % (before less % synthetic)', n,
             current_setting('aa1223.expected_live'), current_setting('aa1223.synthetic');
     END IF;
     IF (SELECT md5(COALESCE(string_agg(l.tour_id::text || '/' || l.source_id, '|' ORDER BY l.tour_id), ''))
           FROM catalog._live_tour l) IS DISTINCT FROM current_setting('aa1223.kept_md5') THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour is not the non-synthetic tours of before';
+        RAISE EXCEPTION 'migration 516: catalog._live_tour is not the non-synthetic tours of before';
     END IF;
     IF EXISTS (SELECT 1 FROM catalog._live_tour l
                 WHERE COALESCE(l.aa_name, '') ~* '\msynthetic\M|^\s*e2e\M') THEN
-        RAISE EXCEPTION 'migration 518: a synthetic tour is still live';
+        RAISE EXCEPTION 'migration 516: a synthetic tour is still live';
     END IF;
     IF (SELECT count(*) FROM catalog.v_tour) <> n THEN
-        RAISE EXCEPTION 'migration 518: catalog.v_tour and catalog._live_tour disagree';
+        RAISE EXCEPTION 'migration 516: catalog.v_tour and catalog._live_tour disagree';
     END IF;
-    RAISE NOTICE 'migration 518: as catalog_owner, % live tours, % synthetic left out', n,
+    RAISE NOTICE 'migration 516: as catalog_owner, % live tours, % synthetic left out', n,
         current_setting('aa1223.synthetic');
     PERFORM set_config('app.tenant_id', '', true);
 END $$;
@@ -224,20 +224,20 @@ DO $$
 BEGIN
     IF (SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'catalog._live_tour'::regclass)
        <> 'catalog_owner' THEN
-        RAISE EXCEPTION 'migration 518: catalog._live_tour is not catalog_owner''s';
+        RAISE EXCEPTION 'migration 516: catalog._live_tour is not catalog_owner''s';
     END IF;
     IF has_schema_privilege('catalog_owner', 'catalog', 'CREATE') THEN
-        RAISE EXCEPTION 'migration 518: catalog_owner still has CREATE on schema catalog';
+        RAISE EXCEPTION 'migration 516: catalog_owner still has CREATE on schema catalog';
     END IF;
     IF EXISTS (SELECT 1 FROM pg_roles r
                 WHERE r.rolname IN ('tripplanner', 'booking', 'aa_app_user', 'cis_app')
                   AND has_table_privilege(r.rolname, 'catalog._live_tour', 'SELECT')) THEN
-        RAISE EXCEPTION 'migration 518: a consumer role can read catalog._live_tour';
+        RAISE EXCEPTION 'migration 516: a consumer role can read catalog._live_tour';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('518', now(), 'AA-1223: synthetic test tours out of catalog._live_tour (every catalog tour view); TripPlanner '
+VALUES ('516', now(), 'AA-1223: synthetic test tours out of catalog._live_tour (every catalog tour view); TripPlanner '
                       'planner trip-length range settings (tripplanner.planner.days_min, days_max)')
 ON CONFLICT (version) DO NOTHING;
 

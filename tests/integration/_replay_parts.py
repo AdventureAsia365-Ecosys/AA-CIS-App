@@ -29,10 +29,10 @@ PARTS = {
     # CRM onboarding) and the Trip planner module reads, and the seed of cis.tenant.crm_agency_seen_hours (a compiled
     # default the settings tests compare with); test_aa1160_migration_474 applies the whole file.
     "474_": ("-- ── Part A", "-- ── Part B"),
-    # AA-1223 (S301): 518's catalog part (catalog._live_tour without synthetic tours) needs 253-273 (skipped by the
+    # AA-1223 (S301): 516's catalog part (catalog._live_tour without synthetic tours) needs 253-273 (skipped by the
     # replay) and the catalog recipe. Its settings-seed block only: the TripPlanner planner's trip-length range, compiled
-    # defaults the settings tests compare with (test_aa1223_migration_518 applies the whole file).
-    "518_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    # defaults the settings tests compare with (test_aa1223_migration_516 applies the whole file).
+    "516_": ("-- settings-seed:begin", "-- settings-seed:end"),
 }
 
 

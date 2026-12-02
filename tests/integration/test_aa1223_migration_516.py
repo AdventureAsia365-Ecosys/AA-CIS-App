@@ -1,9 +1,9 @@
-"""AA-1223 (S300 audits N11 / P0-13) — migration 518: synthetic test tours leave catalog._live_tour (so every catalog tour
+"""AA-1223 (S300 audits N11 / P0-13) — migration 516: synthetic test tours leave catalog._live_tour (so every catalog tour
 view), and the TripPlanner planner's trip-length range becomes two settings.
 
-conftest replays only 518's settings-seed block (tests/integration/_replay_parts.py). Each test here runs in ONE
+conftest replays only 516's settings-seed block (tests/integration/_replay_parts.py). Each test here runs in ONE
 transaction on the RDS-like state of test_aa860_migration_245 (module fixture), the way test_aa1040_migration_359 builds
-it: 273's replayed column is dropped first, 253 / 256 / 257 / 258 / 273 / 289 / 359 and 518 are applied as cis_owner
+it: 273's replayed column is dropped first, 253 / 256 / 257 / 258 / 273 / 289 / 359 and 516 are applied as cis_owner
 (DB Migrate's live-owner switch), the checks run, and the transaction is rolled back.
 
 Checks: registered once, re-runnable; _live_tour stays catalog_owner's, granted to no consumer, catalog_owner loses
@@ -31,7 +31,7 @@ from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fi
 from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module autouse fixture)
 
 BEFORE = t359.BEFORE + (t359.MIGRATION,)
-MIGRATION = "518_aa1223_catalog_synthetic_tours_and_planner_days.sql"
+MIGRATION = "516_aa1223_catalog_synthetic_tours_and_planner_days.sql"
 RULE = r"'\msynthetic\M|(^|\n)\s*e2e\M'"
 TITLES_SQL = "SELECT t.title FROM catalog.v_tour t WHERE t.title LIKE %s ORDER BY t.title"
 KEEP = ("Real Laos loop {tag}", "Photosynthetic gardens {tag}", "Synthetics museum {tag}", "Route e2e north {tag}")
@@ -40,7 +40,7 @@ DROP = ("SYNTHETIC S301 Taiwan old towns {tag}", "E2E fixture tour {tag}", "  e2
 
 
 class _Cur(psycopg2.extensions.cursor):
-    """Carries the seed tag and the pre-518 state."""
+    """Carries the seed tag and the pre-516 state."""
 
 
 def _as(c, role, sql, *args):
@@ -85,7 +85,7 @@ def cur(rds_like_245):  # noqa: F811
 
 def test_registered_rerunnable_owned_and_not_granted(cur):
     t289._apply(cur, MIGRATION)                              # idempotent re-run
-    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '518'")
+    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '516'")
     assert cur.fetchone()[0] == 1
     cur.execute("SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'catalog._live_tour'::regclass")
     assert cur.fetchone()[0] == "catalog_owner"
@@ -130,17 +130,17 @@ def test_closing_check_refuses_a_view_that_keeps_a_synthetic_tour(cur):
     # back to 273's rows first (the mutated statement is 273's), so the before-count sees the synthetic tours again
     view = "CREATE OR REPLACE VIEW catalog._live_tour AS" + body.split(
         "CREATE OR REPLACE VIEW catalog._live_tour AS", 1)[1].split(";\n", 1)[0] + ";"
-    cur.execute("SAVEPOINT aa1223_518")
+    cur.execute("SAVEPOINT aa1223_516")
     try:
         cur.execute("GRANT CREATE ON SCHEMA catalog TO catalog_owner")
         cur.execute("SET LOCAL ROLE catalog_owner")
         cur.execute(view)
         cur.execute("RESET ROLE")
         cur.execute("SET LOCAL ROLE cis_owner")
-        with pytest.raises(psycopg2.Error, match="migration 518: catalog._live_tour has"):
+        with pytest.raises(psycopg2.Error, match="migration 516: catalog._live_tour has"):
             cur.execute(body)
     finally:
-        cur.execute("ROLLBACK TO SAVEPOINT aa1223_518")
+        cur.execute("ROLLBACK TO SAVEPOINT aa1223_516")
 
 
 @pytest.mark.parametrize("key,default,lo,hi", [("tripplanner.planner.days_min", 2, 1, 7),
