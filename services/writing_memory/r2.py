@@ -8,7 +8,8 @@ Sequence (WM-19 scope 1, cost-cuts #3):
   0. calibrate  two things, both with the current judge (`writing_memory_eval`, ~$0.002 a call), both stored as
                 mode `rejudge` rows (scored_result_id = the stored result the text came from), one row per item:
                 (a) CALIBRATION, every run, whatever supplies the control: the FROZEN labelled output of every labelled
-                    non-trap item of the writer and owner (not only the planned ones, so a cheap `--limit` run is
+                    non-trap item of the writer, of every owner (AA-921 S301, voice_eval.calibration_scope_items)
+                    (not only the planned ones, so a cheap `--limit` run is
                     calibrated too), scored against the baseline_import run's score_only row. Cohen's kappa of these
                     verdicts vs the golden labels decides whether the judge COUNTS (kappa >= 0.6 on >= 10 pairs,
                     scope 4); otherwise the run is informative only: it stops after tune (no holdout money) and
@@ -73,6 +74,8 @@ refuses to spend writer money on a result that cannot count:
   - Hard stop 1 counts a new hard fact class only on a candidate verdict fail against a control verdict pass
     (eval_checks.compare_item).
 
+AA-921 WM-27 (S301): a tenant release's run also measures its voice, `details.voice` (voice_eval.VoiceProbe).
+
 AA-1051 (Quality W5 code part, root ADR 0020): the frozen DEV / CAL / GATE split (CIS 400, shared.eval_golden_split,
 services/writer_proof/splits.py) and pre-registered runs.
   - `eval_split` (dev | cal | gate) plans only the non-trap items of that side (traps stay in the probe), and the
@@ -116,10 +119,11 @@ import structlog
 
 from services.writing_memory import config as cfg
 from services.writing_memory import eval_checks as ec
+from services.writing_memory import voice_eval as ve
 from services.writing_memory.r2_w5 import (  # noqa: F401 — re-exported (AA-1051): callers and tests use r2.<name>
     ITEM_COST_SAMPLES_SQL, NULL_CONTROL_RANKS, PREREG_FULL_SAMPLE, _instrument_check, _instrument_version, _max_claims,
-    active_release_ids, full_sample, kappa_by_side, null_config_problems, null_control, null_control_sources, tune_step,
-    writes_per_item)
+    active_release_ids, full_sample, kappa_by_side, null_config_problems, null_control, null_control_sources,
+    prereg_refusal, tune_step, writes_per_item)
 from shared import settings
 from shared.llm_client import family_rule
 
@@ -406,22 +410,6 @@ def calibration_split(calib: list[dict], planned: list[dict], eval_split: Option
     return counting + extra, {it["item_id"] for it in counting}
 
 
-def prereg_refusal(conf: "R2Config", prior: list[dict]) -> Optional[str]:
-    """AA-1051: why a pre-registered run may not start, or None. An earlier run of the same pre-registration that has
-    at least one result and recorded another sha means the file was edited after its first result; one that recorded
-    the same arm means this arm already ran (a pre-registered decision is taken once: no same-configuration rerun until
-    it passes, the audit's R2-gate). A run with no result (refused at $0) does not count."""
-    for r in prior or []:
-        if int(r.get("results") or 0) > 0 and r.get("sha256") != conf.prereg_sha256:
-            return (f"pre-registration {conf.prereg_id} was edited after its first result: run {r.get('run_id')} "
-                    f"recorded sha {str(r.get('sha256'))[:12]}…, the file now hashes to {conf.prereg_sha256[:12]}…")
-    for r in prior or []:
-        if int(r.get("results") or 0) > 0 and r.get("arm") == conf.prereg_arm:
-            return (f"pre-registration {conf.prereg_id} arm {conf.prereg_arm} already has a run with results "
-                    f"({r.get('run_id')}): a pre-registered proof runs once; register a new file for a new attempt")
-    return None
-
-
 def _release_prompt(release: Optional[dict]) -> Optional[str]:
     """The release's prompt register (`fingerprint.prompt_sha256`, recorded by an R0 replay), when known."""
     fp = (release or {}).get("fingerprint")
@@ -640,7 +628,8 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
                                    await store.fingerprint(writer))
         if why:
             raise R2Refused("the null run is not null by construction: " + "; ".join(why))
-    calib_all, counting_ids = calibration_split(calibration_items(items, conf.judge_instrument), planned,
+    scan = await ve.calibration_scope_items(store, gs["set_id"], writer, owner_tenant, items)   # AA-921 S301
+    calib_all, counting_ids = calibration_split(calibration_items(scan, conf.judge_instrument), planned,
                                                 conf.eval_split)
     calib = [it for it in calib_all if it["item_id"] in counting_ids]
     frozen_src = (await store.calibration_sources(baseline, [it["item_id"] for it in calib_all])
@@ -678,7 +667,7 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
     details: dict[str, Any] = {
         "control_run_id": control_run, "calibration_run_id": baseline, "goal": goal, "control_mode": ctl_mode,
         "cap_usd": conf.cap_usd, "planned": {k: len(v) for k, v in plan.items()}, "calibration_items": len(calib),
-        "limit": conf.limit, "seeded_fault": conf.seed_fault,
+        "limit": conf.limit, "seeded_fault": conf.seed_fault, "calibration_scope": "writer",
         "candidate": "release" if release else "current", "t9_first_draft_only": writer in ew.T9_WRITERS,
         "golden_set": f"{gs['name']}@{gs['version']}", "writer_prompt_sha256": writer_prompt,
         "log_stage": conf.log_stage,
@@ -740,6 +729,8 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
             details["overspend_phase"] = phase
 
     judges_seen: dict[tuple, int] = {}
+    voice = ve.VoiceProbe(release, conf.seed_fault, writer, writer_fn, shared_inputs, views_for, _Stop,  # AA-921
+                          spent=spent, exemplars=exemplar_texts)
 
     async def judge(item: dict, output: dict, arm: str):
         # S256 source parity: the judge reads what the AA-729 panel read (eval_judge.judge_source_text), not the
@@ -795,7 +786,7 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
     try:
         with bind_eval_stage(conf.log_stage, run_id):
             # 0. calibrate (every run) + re-judge the stored controls (rejudge mode; reverify regenerates them below)
-            for it in [x for x in items if not x.get("trap") and ((x["item_id"] in planned_ids
+            for it in [x for x in scan if not x.get("trap") and ((x["item_id"] in planned_ids
                                                                     and not conf.calibrate_only)
                                                                    or x["item_id"] in calib_ids)]:
                 iid = it["item_id"]
@@ -888,7 +879,10 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
                                                 shared_inputs=shared_inputs, judge=judge, checks=checks,
                                                 control=controls.get(it["item_id"]), counts=out.judge_counts,
                                                 row=result_row, family_models=family_models)
-                    row["cost_usd"] = round(max(await spent() - before, 0.0), 6)
+                    row["cost_usd"] = round(max(await spent() - before, 0.0), 6)   # one write: the ledger median
+                    await voice.observe(it, row, controls, functools.partial(reserve, estimate_item["item_usd"], phase),
+                                        stored=control_text(sources.get(it["item_id"]), it)[0],
+                                        hard_stop=cmp["hard_stop"] is not None)
                     await store.insert_result(row)
                     judge_mixed(phase)
                     if row["verdict"] == "error":
@@ -920,10 +914,12 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
         stop_reason, stopped_phase = "error", "error"
         details["error"] = f"{type(e).__name__}: {str(e)[:300]}"
         details["judge_identities"] = _identities(judges_seen)
+        voice.attach(details)
         await _finish(store, out, run_id, conf, stop_reason, stopped_phase, details, counters, compared, pairs,
                       tune_result, plan, spent_fn=spent, t0=t0)
         raise
     details["judge_identities"] = _identities(judges_seen)
+    voice.attach(details)
     await _finish(store, out, run_id, conf, stop_reason, stopped_phase, details, counters, compared, pairs,
                   tune_result, plan, spent_fn=spent, t0=t0)
     return out
@@ -1367,7 +1363,8 @@ async def estimate(pool, conf: R2Config) -> dict:
     if conf.seed_fault:
         plan["probe"] = [it for it in plan["probe"] if it.get("split") != "trap"]
     n = {k: len(v) for k, v in plan.items()}
-    calib_all, counting_ids = calibration_split(calibration_items(items, conf.judge_instrument),
+    scan = await ve.calibration_scope_items(store, gs["set_id"], conf.writer, owner, items)
+    calib_all, counting_ids = calibration_split(calibration_items(scan, conf.judge_instrument),
                                                 plan["probe"] + plan["tune"] + plan["holdout"], conf.eval_split)
     calib = [it for it in calib_all if it["item_id"] in counting_ids]
     calib_labels = {v: sum(1 for it in calib if it["label_verdict"] == v) for v in ("pass", "fail")}
@@ -1404,6 +1401,8 @@ async def estimate(pool, conf: R2Config) -> dict:
     judge_only = (len(calib_all) + n_written) * cfg.JUDGE_CALL_ESTIMATE_USD
     gen = n_written * (cfg.JUDGE_CALL_ESTIMATE_USD if conf.seed_fault else est["item_usd"]
                        + cfg.JUDGE_CALL_ESTIMATE_USD)
+    n_voice = 0 if conf.calibrate_only else ve.voice_items(planned, release, conf.seed_fault)
+    gen += n_voice * est["item_usd"]                     # AA-921: at most one control write per post_edit item
     est_max = round(judge_only + gen, 3)
     month = await store.month_spend()
     # S271 W0 (F8): a run whose own estimate passes its cap (or the month cap) reserves its way to `budget_cap`,
@@ -1431,7 +1430,8 @@ async def estimate(pool, conf: R2Config) -> dict:
             "eval_split": conf.eval_split, "sample_ids": len(conf.sample_ids or []),
             "eval_split_counts": dict(sorted(Counter(str(it.get("eval_split")) for it in items
                                                      if not it.get("trap")).items())),
-            "calibration_judged_items": len(calib_all),
+            "calibration_judged_items": len(calib_all), "calibration_scope": "writer",
+            "voice_items": n_voice,
             "prereg": ({"id": conf.prereg_id, "sha256": conf.prereg_sha256, "prior_runs": prereg_prior}
                        if conf.prereg_id else None),
             "null_check": null_check}

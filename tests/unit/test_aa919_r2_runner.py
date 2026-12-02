@@ -525,8 +525,14 @@ def test_tenant_release_runs_its_tenant_items_only():
     items += [_item(400 + i, "tune", writer="t9_social", tenant=TENANT_B) for i in range(3)]
     rel = _release(writer="t9_social", scope="tenant", tenant_id=TENANT_A, content_class="empty")
     store = FakeStore(items, release=rel)
-    out, _, _ = run(store, r2.R2Config(writer="t9_social", release_id="rel-1", require_calibrated=False))
-    assert {r["tenant_id"] for r in store.results} == {TENANT_A}
+    out, writer, _ = run(store, r2.R2Config(writer="t9_social", release_id="rel-1", require_calibrated=False))
+    # AA-921 (S301): the candidates and every write are the owner's; the judge calibration also reads the writer's
+    # labelled frozen items of the other tenants (judged only: rejudge rows, no output, their own tenant id)
+    assert {r["tenant_id"] for r in store.results if r["arm"] == "candidate"} == {TENANT_A}
+    assert all(name.startswith("Invented loop 3") for name in writer.calls)
+    foreign = [r for r in store.results if r["tenant_id"] != TENANT_A]
+    assert all(r["arm"] == "control" and r["mode"] == "rejudge" and r["output"] is None
+               and r["details"]["calibration"] == "only" for r in foreign)
 
 
 def test_payload_round_trip():
