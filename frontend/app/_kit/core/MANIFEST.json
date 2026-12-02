@@ -34,7 +34,7 @@
       "sha256": "b5009ec2123f0bf75a92c37aaead58126921a3e49f889dbf11bcff500905df83"
     },
     "DataTable.tsx": {
-      "sha256": "2b82aab4c61086d3e7d5d812523220a74e3cdac0c375e59e7645a61eb79d53e7"
+      "sha256": "c218f163bba020174125c0089f5178395308cecb590d0888a07d9d5bcaebcdbd"
     },
     "DateField.tsx": {
       "sha256": "0ee4d7483890c51b365f60dfc2abd36d95c89a59ba970a47c003b698ffc0cca1"
@@ -65,6 +65,9 @@
     },
     "LatencyStrip.tsx": {
       "sha256": "af487dedc10704c17e15aa53a9ab5a16253aa2e6e8fbba9f87e7fa383d22e4e9"
+    },
+    "LoadError.tsx": {
+      "sha256": "5ec6adcf1e66731505db1a24211eef114dffb565dc800690d223e790d42e7fd3"
     },
     "Modal.tsx": {
       "sha256": "c7445292ac0f7e4cab2f324efaab7997af8dd74bd23fc42aa3a2a16a196bfc87"
@@ -163,7 +166,7 @@
       "sha256": "44abb6d5201474cbbd8a7eb449d535829bc3c77af044362385156ea88310d583"
     },
     "kit.messages.ts": {
-      "sha256": "c621d9ca7266ea10189a81ad503e486a4400d6ee1fde1d92c297aa7ece54837e"
+      "sha256": "a9e391442532a634c75d0a594d8a13a00f5304ce57ed75ae588c993f553651ed"
     },
     "kitGallery.messages.ts": {
       "sha256": "aba2a461807a52aecef7ccb4bf6787f79cd84417c94f967ce283dec16b9f1837"

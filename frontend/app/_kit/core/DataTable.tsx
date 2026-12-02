@@ -54,6 +54,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { downloadCsv, toCsv } from "./csv";
 import { K, RADIUS, sans } from "./tokens";
 import { EmptyState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primitives";
+import { LoadError } from "./LoadError";
 import { useIsPhone } from "./useMediaQuery";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
@@ -550,18 +551,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
       {/* Body */}
       {error ? (
-        <div style={{ padding: 24 }}>
-          <EmptyState
-            title={t("couldNotLoad")}
-            description={error}
-            action={
-              onRetry && (
-                <button style={toolbarBtn} onClick={onRetry}>
-                  {t("retry")}
-                </button>
-              )
-            }
-          />
+        // AA-1221 (S300 audit B3-4): a failed read is the kit LoadError (alert, warning icon, Retry), not the empty
+        // state's look, so an outage never reads as "nothing here". The kit sentence always shows; the consumer's
+        // `error` (often a raw "Failed to fetch" or "HTTP 500") is only the muted detail under it.
+        <div style={{ padding: 16 }}>
+          <LoadError bare detail={error} onRetry={onRetry} testId="kit-datatable-error" />
         </div>
       ) : loading ? (
         isPhone ? (
