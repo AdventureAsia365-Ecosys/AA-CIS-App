@@ -888,6 +888,29 @@
         "_keyword_place_note"
       ],
       "prompt_sha256": "d8bc472b8e6e6b73088b97cdf16abacfbbe62c589e1c44c8eea66c88320eed2f"
+    },
+    {
+      "stage": "t9_write",
+      "version": "v14",
+      "source_path": "services/acp_content_writing/prompts.py",
+      "symbols": [
+        "SYSTEM_PROMPT",
+        "build_user_prompt",
+        "_BLOG_WORDS_TOP",
+        "_blog_words",
+        "_BLOG_WORDS_MAX",
+        "_BLOG_SECTIONS_MAX",
+        "_BLOG_FAQ_PLAN",
+        "_BLOG_RICHEST_SHARE",
+        "_blog_length_plan",
+        "_blog_length_instructions",
+        "_WALK_FOCUS_MARK",
+        "_WALK_FOCUS_RULE",
+        "_seed_with_facts",
+        "_BLOG_CLAIM_RULE",
+        "_keyword_place_note"
+      ],
+      "prompt_sha256": "7ca7e1e8b8c8082b3efef45442b88598ba1a3224a39040f928f759c02e07f95b"
     }
   ]
 }
