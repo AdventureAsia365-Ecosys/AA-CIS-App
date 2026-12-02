@@ -102,6 +102,15 @@ def kappa_bar() -> dict:
     return {"min_kappa": min_kappa(), "min_pairs": min_kappa_pairs(), "min_per_label": min_kappa_per_label()}
 
 
+def kappa_bar_floor() -> dict:
+    """The lowest bar the three settings accept (their definitions' min_value). It is also the bar every run before
+    CIS 518 was decided on (the old constants), so the Releases tab shows it for a run that recorded no bar."""
+    def floor(key: str) -> float:
+        return float(_settings.definition(key).min_value)
+    return {"min_kappa": floor(JUDGE_MIN_KAPPA_SETTING), "min_pairs": int(floor(JUDGE_MIN_KAPPA_PAIRS_SETTING)),
+            "min_per_label": int(floor(JUDGE_MIN_KAPPA_PER_LABEL_SETTING))}
+
+
 NOISE_K = 1                      # quality-system design 4.2: one shared noise_k = 1 until a tier has >= 20 items
 MAX_ERROR_SHARE = 0.2            # more than 20% of the attempted items in error: the run is invalid
 # Pre-call reservation per item (the cap check reserves this before each item; actuals come from llm_call_log).

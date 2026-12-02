@@ -202,7 +202,22 @@ export interface ReleaseRun {
     compared_with_pre?: number; stored_hashes?: number; stored_hash_match?: number; prompt_sha256?: string;
     git_sha?: string; source?: string; results?: Record<string, number>; reasons?: string[];
     kappa_pairs?: number; kappa_labels?: { pass: number; fail: number }; kappa_strata?: KappaStratum[];
-    kappa_strata_below?: string[]; calibration_scope?: string; voice?: RunVoice };
+    kappa_strata_below?: string[]; calibration_scope?: string; voice?: RunVoice; calibration_bar?: KappaBar };
+}
+
+/** AA-921 S302: the judge-calibration bar a run was decided on (settings cis.writing_memory.judge_min_kappa,
+ *  judge_min_kappa_pairs, judge_min_kappa_per_label; releases.run_summary gives the settings floors for a run that
+ *  recorded none). The tab renders the rule from it, never from a number in the copy. */
+export interface KappaBar { min_kappa: number; min_pairs: number; min_per_label: number }
+
+/** The run's bar when it is well formed, else null (the copy then names the bar without numbers). */
+export function kappaBar(s: { calibration_bar?: unknown } | null | undefined): KappaBar | null {
+  const b = s?.calibration_bar as Partial<KappaBar> | undefined;
+  if (!b || typeof b !== "object") return null;
+  const ok = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  return ok(b.min_kappa) && ok(b.min_pairs) && ok(b.min_per_label)
+    ? { min_kappa: b.min_kappa as number, min_pairs: b.min_pairs as number, min_per_label: b.min_per_label as number }
+    : null;
 }
 
 /** AA-921 WM-27: a tenant release's R2 voice evidence (services/writing_memory/voice_eval.voice_summary): word edit

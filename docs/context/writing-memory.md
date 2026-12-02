@@ -190,8 +190,8 @@ candidate release (or today's writers) against the golden set: the judge calibra
 (every run) and the stored controls re-judged by the current judge (stage `writing_memory_eval`, CIS 291; regenerated
 only in a `reverify` run), then probe (<= 3, traps first) -> tune ->
 holdout of the affected tiers, each candidate written through the real writer path (`eval_writers.py`; T9 = the first
-write only) and checked for a new hard fact class (counts only when the judge's kappa vs the labels >= 0.6, and since
-S271 W0 only on a candidate verdict fail against a control verdict pass), a QA
+write only) and checked for a new hard fact class (counts only when the judge's kappa vs the labels reaches the
+calibration bar, settings `cis.writing_memory.judge_min_kappa*` since AA-921 S302, and since S271 W0 only on a candidate verdict fail against a control verdict pass), a QA
 trace and another tenant's text (`eval_checks.py`); fail-only early stop; hard cap <= $10 a run from llm_call_log.
 S271 W0 (AA-900): controls are paired on (`sample_id`, `input_sha256`), and release 0 / an empty release whose eval run
 is the baseline of an older golden version uses this version's baseline (`details.control_run_stale`); the run is

@@ -30,7 +30,8 @@ import {
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
   EVIDENCE_NEEDED, RELEASE_STATUSES, WM_API, WRITERS, actorLabel, checkTone,
-  evidenceOk, evidenceWord, isUuid, monthStart, releaseActions, releaseTone, stratumLabel, voiceFacts, voiceTone,
+  evidenceOk, evidenceWord, isUuid, kappaBar, monthStart, releaseActions, releaseTone, stratumLabel, voiceFacts,
+  voiceTone,
   type ActiveReleases, type ContentClass, type PostActivationReport, type Release, type ReleaseDetail, type ReleaseRun,
   type ReleasesPage, type RunVoice, type Writer, type WriterSwitch,
 } from "@/lib/writingMemory";
@@ -254,7 +255,7 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
       {run.judge_kappa != null && s.kappa_labels && (
         <div>{t("kappaLine", run.judge_kappa.toFixed(3), s.kappa_pairs ?? 0, s.kappa_labels.pass, s.kappa_labels.fail)}
           {" · "}<span style={{ color: run.judge_counts ? K.success : K.danger }}>
-            {t(run.judge_counts ? "kappaCounts" : "kappaNotCounts")}</span></div>)}
+            {t(run.judge_counts ? "kappaCounts" : "kappaNotCounts", kappaBar(s))}</span></div>)}
       {(s.kappa_strata ?? []).length > 1 && <KappaStrata s={s} />}
       <VoiceLine v={s.voice} scope={s.calibration_scope} />
       {s.prompt_sha256 && <div style={{ color: K.muted }}>{t("prompt")} <span style={{ fontFamily: mono }}>
@@ -284,7 +285,7 @@ function VoiceLine({ v, scope }: { v?: RunVoice; scope?: string }) {
 }
 
 // AA-919 S257: the judge's agreement with the golden labels per stratum (channel, tenant, tier, split). The gate is the
-// overall kappa above; a measurable stratum under 0.6 is named in red.
+// overall kappa above; a measurable stratum under the run's kappa bar (settings, AA-921 S302) is named in red.
 function KappaStrata({ s }: { s: ReleaseRun["summary"] }) {
   const t = useT(R);
   const rows = (s.kappa_strata ?? []).filter((r) => r.dim !== "all");
@@ -299,7 +300,7 @@ function KappaStrata({ s }: { s: ReleaseRun["summary"] }) {
           </li>))}
       </ul>
       {(s.kappa_strata_below ?? []).length > 0 && (
-        <div style={{ color: K.danger, marginTop: 4 }}>{t("kappaBelow", (s.kappa_strata_below ?? []).join(", "))}</div>)}
+        <div style={{ color: K.danger, marginTop: 4 }}>{t("kappaBelow", kappaBar(s), (s.kappa_strata_below ?? []).join(", "))}</div>)}
     </details>
   );
 }

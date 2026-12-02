@@ -159,3 +159,28 @@ def test_a_passing_r1_record_unfreezes_its_writer_only(monkeypatch):
     assert r1_gate.summary(recs)["frozen"] == ["t2", "t9_blog", "t9_social"]
     assert mining.decide_run("manual", new_pass=0, runs_this_month=0, auto_runs_this_month=0, open_waves=0,
                              r1_writers=0).startswith("mining is frozen until the writing-memory judge")
+
+
+# ── the Releases tab shows the run's own bar (never a number in the copy) ──────────────────────────────────────────
+
+def test_run_summary_passes_the_recorded_bar_through():
+    from services.writing_memory import releases as rel
+
+    bar = {"min_kappa": 0.7, "min_pairs": 20, "min_per_label": 4}
+    out = rel.run_summary({"kappa_pairs": 20, "kappa_labels": {"pass": 12, "fail": 8}, "calibration_bar": bar})
+    assert out["calibration_bar"] == bar
+
+
+def test_run_summary_gives_the_settings_floors_to_a_run_without_a_recorded_bar():
+    from services.writing_memory import releases as rel
+
+    floor = cfg.kappa_bar_floor()
+    assert floor == {"min_kappa": 0.6, "min_pairs": 10, "min_per_label": 3}       # = the old constants
+    out = rel.run_summary({"kappa_pairs": 11, "kappa_labels": {"pass": 7, "fail": 4}})
+    assert out["calibration_bar"] == floor
+    # a malformed bar falls back the same way; a run with no judge numbers gets no bar
+    bad = {"min_kappa": "0.7", "min_pairs": 20, "min_per_label": 4}
+    assert rel.run_summary({"kappa_pairs": 11, "calibration_bar": bad})["calibration_bar"] == floor
+    assert rel.run_summary({"kappa_pairs": 11, "calibration_bar": {**bad, "min_kappa": 0.7, "x": 1}}
+                           )["calibration_bar"] == floor
+    assert "calibration_bar" not in rel.run_summary({"inputs": 25, "byte_diffs": 0})
