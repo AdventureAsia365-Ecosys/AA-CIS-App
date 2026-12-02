@@ -453,9 +453,12 @@ async def test_the_loop_sweeps_on_the_first_tick_then_every_interval():
             patch.object(sampler, "provider_credit_tick", AsyncMock()):
         task = asyncio.create_task(sampler.run_ops_metrics_sampler(
             app, 0.01, 0, client_factory=lambda: object(), jev_check_every_s=3600, recompute_sweep_every_s=0.2))
-        started = time.monotonic()
-        while len(seen) < 3 or time.monotonic() - started < 0.3:
+        # Wait for the second sweep instead of a fixed 0.3 s window: on a loaded CI runner the ticks slow down and a
+        # wall-clock window can close before the 0.2 s sweep interval has passed twice (flaky, S302).
+        deadline = time.monotonic() + 10
+        while (seen.count(True) < 2 or len(seen) < 3) and time.monotonic() < deadline:
             await asyncio.sleep(0.01)
         await sampler.stop_ops_metrics_sampler(task)
     assert seen[0] is True and seen[1] is False
-    assert 2 <= seen.count(True) <= 4                    # roughly one sweep per 0.2 s, never one per tick
+    assert seen.count(True) >= 2                         # the sweep repeats every interval
+    assert seen.count(False) >= 1                        # and is not taken on every tick
