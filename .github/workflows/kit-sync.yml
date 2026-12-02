@@ -19,6 +19,10 @@ name: Kit Sync
 # is a green no-op; a stale open sync PR is then closed as superseded. Manual run: Actions -> Kit Sync -> Run
 # workflow on main; dry_run (default true) copies and commits in the runner, prints the PR it would open, and never
 # pushes or calls the PR API. The nightly run only writes the freshness table (report only, never a gate).
+# AA-1233: the report also checks the kit sync SLA (root ADR 0016 decision 6: a consumer's main carries a core release
+# within SLA_WORKING_DAYS working days, kit_sync_bot.py) and writes one `::warning` "UI kit drift (<consumer>)" per
+# consumer past it, with the commits and files it is behind; the run stays green. The root tools/github/guard_runs.py
+# reads those warnings from the latest scheduled run for the session-start block.
 on:
   push:
     branches: [main]
@@ -143,8 +147,8 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - name: Consumer lock refs against CIS main (report only)
+      - name: Consumer lock refs against CIS main (report only, SLA warnings)
         env:
           # The consumer repos are public: github.token only lifts the API rate limit, it writes nothing.
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/scripts/kit_sync_bot.py report --head "$GITHUB_SHA"
+        run: python3 .github/scripts/kit_sync_bot.py report --head "$GITHUB_SHA" --annotate

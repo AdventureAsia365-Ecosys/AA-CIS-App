@@ -26,6 +26,12 @@ name: Kit Consumers
 # green "Kit consumers" in seconds with every leg skipped. The aggregator fails when the plan job did not succeed or
 # any leg did not succeed (failed, cancelled, or skipped although the plan said "changed").
 # Read only: no secret, no App token; the consumer repos are public.
+#
+# Kit freshness (AA-1233, warn only): on every pull request (not the merge queue) the job "Kit freshness (report only)"
+# compares each consumer's kit.lock.json on its main with CIS main (kit_sync_bot.py report --annotate) and writes a
+# `::warning` per consumer more than SLA_WORKING_DAYS working days behind a core release (root ADR 0016 decision 6),
+# naming the commits and files it is behind. It is not part of the "Kit consumers" result, never fails a PR, and the
+# nightly Kit Sync report runs the same check.
 on:
   pull_request:
   merge_group:
@@ -178,6 +184,24 @@ jobs:
             exit 0
           fi
           npm run "$script"
+
+  freshness:
+    name: Kit freshness (report only)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Consumer pins against CIS main (warn only)
+        env:
+          # The consumer repos are public: github.token only lifts the API rate limit, it writes nothing.
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/kit_sync_bot.py report --head origin/main --annotate
 
   kit-consumers:
     name: Kit consumers

@@ -172,7 +172,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     AA-Booking, AA-TripPlanner-Web tokens profile) an `aa-ecosys-ci-bot` token narrowed to that repo regenerates
     branch `bot/kit-sync` from its `main` and opens or updates one PR `chore: sync UI kit core to AA-CIS-App <sha7>`
     (no-op when no copied file but `MANIFEST.json` changes; the agent merges it through the merge queue); the same
-    workflow writes a nightly freshness table (report only). A PR touching `core/**` runs **Kit Consumers**
+    workflow writes a nightly freshness table (report only) with a `::warning` "UI kit drift (<consumer>)" for each
+    consumer more than 2 working days behind a core release (the kit sync SLA of ADR 0016 decision 6, AA-1233; the
+    same warning job runs warn-only on every CIS PR in `kit-consumers.yml`). A PR touching `core/**` runs **Kit Consumers**
     (`kit-consumers.yml`, non-required): core overlaid on each consumer's `main`, then integrity, `tsc --noEmit` and
     the app's lint. **Shell frame (AA-1008 S6e):** `core/ShellFrame.tsx` is the one app shell frame of every kit
     consumer (CIS admin, Booking admin, the AA-Partner agency app): layout [sidebar | topbar over the page], the phone

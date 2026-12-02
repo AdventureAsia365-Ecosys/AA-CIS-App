@@ -17,7 +17,13 @@ No network and no `gh`: --dry-run never calls it, --offline skips the PR step bu
   is a clear error. Tested with a fake `gh` and a pre-receive hook that refuses like GitHub.
 - A tokens-profile consumer (TripPlanner) is a no-op when only a non-token file (and so MANIFEST.json) changed.
 - A first-time core file is called out in the PR body (lesson S256); the body carries `Refs AA-994`.
-- `report` prints how many core commits each consumer is behind.
+- `report` prints how many core commits each consumer is behind. AA-1233 (kit sync SLA, root ADR 0016 decision 6):
+  it also prints the date and working-day age of the oldest unsynced core commit, and with --annotate writes one
+  `::warning` per consumer past the SLA (commits and files behind), a `::notice` within it, a `::warning` when the
+  freshness cannot be read, and nothing for a consumer that carries the CIS head's core (a MANIFEST-only core commit or
+  a change and its revert leave none behind: the sync no-op rule); past the SLA the warning names the open sync PR
+  when there is one. Both kit workflows run it in
+  warn-only form (never part of the required "Kit consumers" result).
 - The workflows: the sync job is main-only, in the `ci-bot` environment, mints a token narrowed to one consumer repo
   with Contents + Pull requests only; the PR check reads no secret and has a stable "Kit consumers" result job that is
   green when the plan says unchanged.
@@ -421,10 +427,139 @@ def test_report_counts_core_commits_behind(tmp_path, cis):
     res = bot("--cis", str(cis), "report", "--offline", "--checkout", f"AA-Partner={partner}",
               "--checkout", f"AA-Booking={booking}", "--checkout", f"AA-TripPlanner-Web={tp}")
     assert res.returncode == 0, res.stderr
-    rows = {line.split("|")[1].strip(): [c.strip() for c in line.split("|")[2:-1]]
-            for line in res.stdout.splitlines()[2:]}
+    rows = report_rows(res.stdout)
     assert "portal" not in rows and rows["crm-web"][2] == "1" and rows["booking"][2] == "1"
     assert rows["tripplanner"][2] == "0"  # DataTable is not in the tokens profile
+
+
+def report_rows(stdout: str) -> dict[str, list[str]]:
+    table = [line for line in stdout.splitlines() if line.startswith("|")][2:]
+    return {line.split("|")[1].strip(): [c.strip() for c in line.split("|")[2:-1]] for line in table}
+
+
+# AA-1233: the kit sync SLA. A release on Monday 23/11/2026 (Vietnam time) is 2 working days old on Wednesday 25/11
+# (within the SLA of 2) and 3 on Thursday 26/11 (past it); one on Friday 27/11 is 1 working day old on Monday 30/11.
+RELEASE = "2026-11-23T10:00:00+07:00"
+
+
+@pytest.mark.parametrize(("start", "end", "want"), [
+    ("2026-11-23", "2026-11-23", 0),
+    ("2026-11-23", "2026-11-25", 2),
+    ("2026-11-23", "2026-11-26", 3),
+    ("2026-11-27", "2026-11-30", 1),
+    ("2026-11-28", "2026-11-29", 0),  # Saturday to Sunday
+    ("2026-11-26", "2026-11-23", 0),  # end before start
+])
+def test_working_days_between(monkeypatch, start, end, want):
+    from datetime import date
+    mod = load_bot(monkeypatch)
+    assert mod.working_days_between(date.fromisoformat(start), date.fromisoformat(end)) == want
+
+
+@pytest.fixture()
+def drifted(tmp_path, cis):
+    """Three consumers synced at kit v1, then a kit v2 release (DataTable only) dated RELEASE on CIS main."""
+    work = {repo: make_consumer(tmp_path, cis, repo, [name]) for repo, name in
+            [("AA-Partner", "crm-web"), ("AA-Booking", "booking"), ("AA-TripPlanner-Web", "tripplanner")]}
+    write_core(cis, {**BASE_FILES, "DataTable.tsx": "export const DataTable = 2;\n"})
+    g(cis, "add", "-A")
+    subprocess.run(["git", *GIT_CFG, "-C", str(cis), "commit", "-q", "-m", "feat: kit v2"], check=True,
+                   env={**os.environ, "GIT_COMMITTER_DATE": RELEASE, "GIT_AUTHOR_DATE": RELEASE})
+    return [arg for repo, path in work.items() for arg in ("--checkout", f"{repo}={path}")]
+
+
+def report(cis: Path, checkouts: list[str], *extra: str) -> subprocess.CompletedProcess:
+    res = bot("--cis", str(cis), "report", "--offline", *checkouts, *extra)
+    assert res.returncode == 0, res.stderr
+    return res
+
+
+def test_report_warns_past_the_kit_sync_sla(cis, drifted):
+    res = report(cis, drifted, "--annotate", "--today", "2026-11-26")
+    rows = report_rows(res.stdout)
+    assert rows["booking"][2:] == ["1", "n/a (offline)", "2026-11-23", "3"]
+    assert rows["tripplanner"][2:] == ["0", "n/a (offline)", "-", "-"]
+    warnings = [line for line in res.stdout.splitlines() if line.startswith("::warning")]
+    assert len(warnings) == 2 and not [line for line in res.stdout.splitlines() if line.startswith("::notice")]
+    booking = next(w for w in warnings if "title=UI kit drift (booking)::" in w)
+    assert "AA-Booking frontend/ui/core is 1 core commit(s) behind AA-CIS-App main" in booking
+    assert "from 2026-11-23 (3 working day(s) ago, SLA 2)" in booking
+    assert "files behind: DataTable.tsx." in booking and "MANIFEST" not in booking
+    assert "run Kit Sync" in booking  # no open sync PR known (offline)
+    assert "Past the kit sync SLA: crm-web (3 working days), booking (3 working days)." in res.stdout
+
+
+def test_report_notices_within_the_kit_sync_sla(cis, drifted):
+    res = report(cis, drifted, "--annotate", "--today", "2026-11-25")
+    lines = res.stdout.splitlines()
+    assert not [line for line in lines if line.startswith("::warning")]
+    notices = [line for line in lines if line.startswith("::notice")]
+    assert len(notices) == 2 and all("Within the kit sync SLA." in n for n in notices)
+    assert "Every consumer is within the kit sync SLA (2 working days)." in res.stdout
+
+
+def test_report_sla_days_option_and_no_annotations_without_the_flag(cis, drifted):
+    res = report(cis, drifted, "--today", "2026-11-26", "--sla-days", "3")
+    assert "::" not in res.stdout and "Working days (SLA 3)" in res.stdout
+    assert "Every consumer is within the kit sync SLA (3 working days)." in res.stdout
+
+
+def test_report_warns_when_freshness_cannot_be_read(tmp_path, cis):
+    empty = tmp_path / "AA-Booking"
+    empty.mkdir()
+    g(empty, "init", "-q")
+    (empty / "README.md").write_text("no kit\n")
+    commit_all(empty, "chore: no lock")
+    res = report(cis, ["--checkout", f"AA-Booking={empty}"], "--annotate", "--today", "2026-11-26")
+    booking = [w for w in res.stdout.splitlines() if w.startswith("::warning title=UI kit drift (booking)::")]
+    assert booking == [("::warning title=UI kit drift (booking)::AA-Booking frontend/kit.lock.json: cannot measure "
+                        "kit freshness: no lock")]
+
+
+def test_past_sla_warning_names_the_open_sync_pr(monkeypatch):
+    """open_pr_cell hands drift_annotation the plain text "#<n>" (the table cell is the Markdown link)."""
+    from datetime import date
+    mod = load_bot(monkeypatch)
+    booking = mod.Consumer("booking", "AA-Booking", "frontend/ui/core", "frontend/kit.lock.json", "full")
+    d = mod.Drift(1, ("DataTable.tsx",), date(2026, 11, 23), 3)
+    assert "merge its open sync PR #42." in mod.drift_annotation(booking, d, 2, "#42")
+    assert "run Kit Sync (workflow_dispatch, dry_run off)." in mod.drift_annotation(booking, d, 2, "")
+
+
+@pytest.mark.parametrize("revert", [False, True])
+def test_report_ignores_core_commits_that_leave_no_file_behind(cis, drifted, revert):
+    """A MANIFEST-only core commit, or a change followed by its revert, gives Kit Sync nothing to copy (its no-op
+    rule), so the consumer is not behind: no annotation, 0 commits behind, not past the SLA."""
+    base = g(cis, "rev-parse", "HEAD")
+    names = {"AA-Partner": "crm-web", "AA-Booking": "booking", "AA-TripPlanner-Web": "tripplanner"}
+    for arg in drifted[1::2]:
+        repo, path = arg.split("=", 1)
+        subprocess.run(["bash", str(KIT_SYNC), names[repo], "--cis", str(cis), "--dest-repo", path, "--ref", base,
+                        "--no-fetch"], check=True, capture_output=True)
+        commit_all(Path(path), "chore: kit sync to v2")
+    stamp = {**os.environ, "GIT_COMMITTER_DATE": RELEASE, "GIT_AUTHOR_DATE": RELEASE}
+    if revert:
+        write_core(cis, {**BASE_FILES, "DataTable.tsx": "export const DataTable = 3;\n"})
+        g(cis, "add", "-A")
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "commit", "-q", "-m", "feat: kit v3"], check=True, env=stamp)
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "revert", "--no-edit", "HEAD"], check=True,
+                       capture_output=True, env=stamp)
+    else:
+        manifest = cis / CORE / "MANIFEST.json"
+        manifest.write_text(manifest.read_text().replace('"root ADR 0016"', '"root ADR 0016 (rev)"'))
+        g(cis, "add", "-A")
+        subprocess.run(["git", *GIT_CFG, "-C", str(cis), "commit", "-q", "-m", "chore: manifest only"], check=True,
+                       env=stamp)
+    res = report(cis, drifted, "--annotate", "--today", "2026-11-26")
+    rows = report_rows(res.stdout)
+    assert [rows[name][2:] for name in ("crm-web", "booking", "tripplanner")] == [["0", "n/a (offline)", "-", "-"]] * 3
+    assert "::" not in res.stdout
+    assert "Every consumer is within the kit sync SLA (2 working days)." in res.stdout
+
+
+def test_annotation_escapes_workflow_command_text(monkeypatch):
+    mod = load_bot(monkeypatch)
+    assert mod.annotation("warning", "a: b, c", "50%\nnext") == "::warning title=a%3A b%2C c::50%25%0Anext"
 
 
 # --- workflows ----------------------------------------------------------------------------------------------------
@@ -456,6 +591,20 @@ def test_sync_workflow_token_is_main_only_and_narrowed_to_one_consumer():
     text = SYNC_WF.read_text()
     assert "AA-CIS-Infra" not in text.replace("covers AA-CIS-Infra", "")
     assert "secrets." in text and text.count("secrets.") == 1  # only the App key, only in the sync job
+
+
+def test_kit_workflows_report_freshness_warn_only():
+    """AA-1233: the nightly report and a PR job write the SLA warnings; neither can fail a PR or the queue."""
+    report_step = _wf(SYNC_WF)["jobs"]["report"]["steps"][-1]
+    assert "kit_sync_bot.py report" in report_step["run"] and "--annotate" in report_step["run"]
+    wf = _wf(CONSUMERS_WF)
+    job = wf["jobs"]["freshness"]
+    assert job["if"] == "github.event_name == 'pull_request'"
+    assert job["continue-on-error"] is True and job["timeout-minutes"] <= 10
+    run = job["steps"][-1]["run"]
+    assert run == "python3 .github/scripts/kit_sync_bot.py report --head origin/main --annotate"
+    assert job["steps"][0]["with"]["persist-credentials"] is False
+    assert "freshness" not in wf["jobs"]["kit-consumers"]["needs"]
 
 
 def test_consumers_workflow_reads_no_secret_and_has_a_stable_result_job():
