@@ -17,7 +17,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { Badge, Button, K, RADIUS, apiGet, apiSend, sans, useFormat, useT, type Tone } from "../../../_kit";
+import {
+  Badge, Button, K, RADIUS, ReadOnlyNote, apiGet, apiSend, sans, useCanWrite, useFormat, useT, type Tone,
+} from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import { HEALTH, HEALTH_KIND, HEALTH_REASON } from "./messages";
 
@@ -153,6 +155,9 @@ export default function DirectoryHealth() {
   const { t } = words;
   const { formatDateTime } = useFormat();
   const qc = useQueryClient();
+  // AA-1215: "Check now" enqueues a reconcile job (a POST): not for a read-only session (view-as, read-only role, Dev
+  // E2E identity), which the API refuses anyway.
+  const mayCheck = useCanWrite();
   const health = useQuery({
     queryKey: HEALTH_KEY,
     queryFn: () => apiGet<HealthResp>("/api/admin/platform/staff-directory/health"),
@@ -195,10 +200,12 @@ export default function DirectoryHealth() {
           </Badge>
         )}
         <span style={{ flex: 1 }} />
-        <Button variant="secondary" size="sm" onClick={() => run.mutate()} disabled={running}
-          title={t("checkTitle")}>
-          <RefreshCw size={13} /> {running ? t("checking") : t("checkNow")}
-        </Button>
+        {mayCheck ? (
+          <Button variant="secondary" size="sm" onClick={() => run.mutate()} disabled={running}
+            title={t("checkTitle")}>
+            <RefreshCw size={13} /> {running ? t("checking") : t("checkNow")}
+          </Button>
+        ) : <ReadOnlyNote testId="directory-health-read-only" />}
       </div>
 
       <div style={{ color: K.muted, fontSize: 12, marginTop: 6 }}>

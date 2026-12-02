@@ -27,10 +27,12 @@ const ERR = {
   overage: "err_overage",
 } as const satisfies Record<Exclude<PlanDraftError, KeyedError>, keyof typeof PLANS.en>;
 
-export function PlanDrawer({ plan, product, catalogue, vnd, onClose }: {
+export function PlanDrawer({ plan, product, catalogue, vnd, readOnly = false, onClose }: {
   plan: Plan | null; product: Product; catalogue: Feature[];
   /** AA-1191: VND is an enabled currency (the VND list fields show only then). */
   vnd: boolean;
+  /** AA-1215: the session may not change plans (no tenant.write, or a read-only session): no Save / Retire, inputs off. */
+  readOnly?: boolean;
   onClose: () => void;
 }) {
   const t = useT(PLANS);
@@ -48,6 +50,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, onClose }: {
   const [retiring, setRetiring] = useState(false);
   const [apiError, setApiError] = useState("");
   const frozen = !!plan?.retired_at;
+  const noWrite = frozen || readOnly;
   const features = useMemo(() => featuresFor(draft.product, catalogue), [draft.product, catalogue]);
   const { body, error, field } = planBody(draft, catalogue, plan);
   const set = (p: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...p }));
@@ -80,7 +83,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, onClose }: {
     onError: (e) => { setRetiring(false); setApiError(e instanceof Error ? e.message : String(e)); },
   });
   const busy = save.isPending || retire.isPending;
-  const lock = busy || frozen;
+  const lock = busy || noWrite;
 
   function toggle(key: string, on: boolean) {
     setDraft((d) => {
@@ -96,13 +99,13 @@ export function PlanDrawer({ plan, product, catalogue, vnd, onClose }: {
       footer={
         <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
           <span>
-            {plan && !frozen && (
+            {plan && !noWrite && (
               <Button variant="ghost" onClick={() => setRetiring(true)} disabled={busy}>{t("retire")}</Button>
             )}
           </span>
           <span style={{ display: "inline-flex", gap: 8 }}>
             <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-            {!frozen && (
+            {!noWrite && (
               <Button variant="primary" disabled={!body || busy} onClick={() => { setApiError(""); save.mutate(); }}>
                 {save.isPending ? t("saving") : plan ? t("save") : t("create")}
               </Button>

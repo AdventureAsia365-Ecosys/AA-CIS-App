@@ -31,7 +31,7 @@ import {
   apiGet,
   apiSend,
   mono,
-  useAdminIdentity,
+  ReadOnlyNote, useCanWrite, useReadOnly,
   useFormat,
   useLang,
   useT,
@@ -41,7 +41,6 @@ import {
   type Translator,
 } from "../../_kit";
 import { MarkdownView } from "../../_kit/MarkdownView";
-import { can } from "@/lib/rbac";
 import { stripIssueIds } from "@/lib/issueIds";
 import {
   DUE_TONE,
@@ -238,8 +237,10 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
   const toast = useToast();
   const qc = useQueryClient();
   const { formatDateTime } = useFormat();
-  const role = useAdminIdentity().role;
-  const canRun = can(role, "ops.write");
+  // AA-1215: ops.write AND a session that may change data (a view-as, read-only role or Dev E2E session gets no
+  // "Generate now"; the API refuses it anyway).
+  const canRun = useCanWrite("ops.write");
+  const readOnly = useReadOnly();
   const [page, setPage] = useState(1);
   const [runId, setRunId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -300,7 +301,8 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
           <Button variant="primary" size="sm" onClick={() => void generate()} disabled={busy}>
             <Play size={13} /> {busy ? t("generating") : t("generateNow")}
           </Button>
-        ) : <span style={{ fontSize: 12.5, color: K.muted }}>{t("adminOnly")}</span>
+        ) : readOnly ? <ReadOnlyNote testId="report-generate-read-only" />
+          : <span style={{ fontSize: 12.5, color: K.muted }}>{t("adminOnly")}</span>
       ) : <span style={{ fontSize: 12.5, color: K.muted }}>
         {report.due.state === "retired" ? t("retiredNote", report.retired_on ?? "—") : t("notGeneratedHere")}
       </span>}>

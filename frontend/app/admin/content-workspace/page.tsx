@@ -12,9 +12,8 @@ import { Link2, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import {
-  Badge, Button, DataTable, K, PageFrame, PageHeader, apiGet, useAdminIdentity, useFormat, useT, type ColumnDef,
+  Badge, Button, DataTable, K, PageFrame, PageHeader, apiGet, useCanWrite, useFormat, useT, type ColumnDef,
 } from "../../_kit";
-import { can } from "@/lib/rbac";
 import { CW_API, CW_PAGE, stateTone, tourHref, type TourRow } from "@/lib/contentWorkspace";
 import { CW } from "./messages";
 
@@ -23,7 +22,7 @@ const KEY = ["content-workspace-tours"] as const;
 export default function ContentWorkspacePage() {
   const t = useT(CW);
   const qc = useQueryClient();
-  const { role } = useAdminIdentity();
+  const canCreate = useCanWrite("content.write");   // AA-1215: and not a read-only session
   const { formatDateTime } = useFormat();
   const q = useQuery({
     queryKey: KEY,
@@ -70,7 +69,7 @@ export default function ContentWorkspacePage() {
               disabled={q.isFetching} aria-label="Refresh">
               <RefreshCw size={13} />
             </Button>
-            {can(role, "content.write") && (
+            {canCreate && (
               <Link href={`${CW_PAGE}/new`} style={{ textDecoration: "none" }}>
                 <Button variant="primary" size="sm"><Plus size={13} /> {t("newTour")}</Button>
               </Link>

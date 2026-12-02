@@ -39,7 +39,7 @@ import {
   useT,
   useToast,
   type ColumnDef,
-  Checkbox, Input, Select,
+  Checkbox, Input, Select, useCanWrite,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -325,7 +325,10 @@ export default function AlertRecipients() {
     staleTime: 30_000,
   });
   const data = list.data;
-  const canWrite = !!data?.configured && !!data?.viewer?.can_write;
+  // AA-1215: the API's viewer block AND a session that may change data (the kit hint; the API folds in the same rule
+  // and refuses every write of a read-only session with 403). Refresh status is a POST too: hidden the same way.
+  const mayWrite = useCanWrite();
+  const canWrite = !!data?.configured && !!data?.viewer?.can_write && mayWrite;
 
   // Resend countdowns: a coarse clock, ticking only while a row is waiting.
   const [now, setNow] = useState(() => Date.now());
@@ -490,7 +493,8 @@ export default function AlertRecipients() {
   const description = (
     <>
       {t("intro")}{" "}
-      {data && !canWrite && data.configured && (data.viewer?.auth === "legacy" ? t("readOnlyLegacy") : t("readOnly"))}
+      {data && !canWrite && data.configured && (mayWrite && !data.viewer?.read_only && data.viewer?.auth === "legacy"
+        ? t("readOnlyLegacy") : t("readOnly"))}
     </>
   );
 
@@ -514,10 +518,12 @@ export default function AlertRecipients() {
                 <Send size={13} /> {t("sendTest")}
               </Button>
             )}
-            <Button variant="secondary" size="sm" onClick={() => void refresh()} disabled={refreshing || list.isFetching}
-              title={t("refreshTitle")}>
-              <RefreshCw size={13} /> {refreshing ? t("checking") : t("refreshStatus")}
-            </Button>
+            {mayWrite && (
+              <Button variant="secondary" size="sm" onClick={() => void refresh()} disabled={refreshing || list.isFetching}
+                title={t("refreshTitle")}>
+                <RefreshCw size={13} /> {refreshing ? t("checking") : t("refreshStatus")}
+              </Button>
+            )}
           </div>
         }
       />

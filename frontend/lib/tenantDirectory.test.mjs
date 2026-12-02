@@ -48,3 +48,10 @@ test("the Tenant 360 plan editor follows the same billing-field rule: admin and 
     assert.equal(canPatchBillingFields(role), false, role);
   }
 });
+
+test("AA-1215: a read-only session gets no write control whatever the role; the market banner (a read) stays", () => {
+  assert.deepEqual(tenantDirectoryControls("admin", false), { ...NONE, unmappedMarkets: true });
+  assert.deepEqual(tenantDirectoryControls("finance", false), NONE);
+  assert.deepEqual(tenantDirectoryControls("admin", true),
+    { create: true, offboardRestore: true, statusToggle: true, unmappedMarkets: true });
+});

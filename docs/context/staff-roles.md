@@ -778,7 +778,16 @@ readiness (no email / sub), a legacy-only exception. **Session hint (AA-1127 C3)
 `READ_ONLY_ROLES` (`reason` "role") and for a Dev-only E2E identity (`e2e_read_only`, "e2e"). The admin shell reads it
 once (`app/_kit/useSessionAccess.ts`, 5 min) and renders the kit core `ReadOnlyProvider`; pages hide run / save / paid
 buttons with `WriteOnly` / `useReadOnly()` (Writing memory, Usage, Spend so far). A UI hint only; the API refuses the
-writes anyway. UI smoke runs in **viewer mode** when the smoke session is
+writes anyway. **One write gate (AA-1215):** `useAdminIdentity()` carries `readOnly` / `canWrite` from the cookies
+(a view-as session or a read-only role), `useSessionAccess()` treats a view-as session as read-only before the API
+answers, and pages ask `useCanWrite(capability?, { e2eAllowlisted? })` (`app/_kit/useCanWrite.ts`): the role holds
+the capability AND the session may write (`lib/sessionAccess.ts` `writeControlsShown`; `e2eAllowlisted` keeps a
+control on the Dev-only E2E write allow-list, the erasure drill, for the E2E identity only). Used by Tenants
+(Directory, Assignments, Plans, Data erasure), Reports, Staff (Check now, directory writes), Alerts › Recipients,
+Compliance refresh, Settings and the Content workspace editor. The list routes' hints fold in the same rule
+(`staff_authz.session_read_only` / `request_session_read_only`): alert recipients `viewer.can_write` (+ `read_only`),
+the staff directory `viewer.can_write`, tenant assignments `can_assign`; alert recipients also refuse
+`GET ?refresh=true` (a reconcile) to a read-only session with the POST's 403. UI smoke runs in **viewer mode** when the smoke session is
 the viewer (since the AA-816 S2 path: the Cognito E2E user on the fixed Preview host, capped at viewer by the API;
 before it, this legacy account): readable pages get the full page check, admin-only pages must redirect to
 `/admin/review`, a BFF write and the staff list must answer 403. A smoke-public test keeps the page list's

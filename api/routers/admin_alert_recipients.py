@@ -16,6 +16,8 @@ Who may call (api/core/staff_authz.py POLICY): the GET needs ``ops.read`` (admin
 ``alerts.write`` (admin). Because the topic also carries security alerts, add / remove / resend / test additionally
 need a verified Cognito session (the staff bearer middleware's identity): a legacy password session, a forged
 x-admin-role or the machine gets 403. The status refresh only mirrors SNS, so an admin password session may run it.
+AA-1215: a read-only session (a read-only role, an owner's view-as session, the Dev E2E identity) gets 403 on every
+POST / DELETE (staff_policy) and on ``GET ?refresh=true``; the GET's ``viewer.can_write`` is false for it.
 The staff-audit middleware logs every non-GET call; the service adds ``alert_recipient.*`` audit rows with what the
 HTTP row lacks (e-mail, SNS outcome).
 
@@ -35,7 +37,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from api.core.staff_authz import request_staff_identity, staff_policy
+from api.core.staff_authz import (
+    StaffPrincipal, denial_reason, request_session_read_only, request_staff_identity, session_read_only, staff_policy,
+)
 from api.routers.admin import verify_admin_secret
 from api.services import alert_recipients as svc
 from shared import alert_recipients as ar
@@ -87,9 +91,13 @@ def _actor_name(request: Request) -> Optional[str]:
 
 
 def _viewer(request: Request) -> dict:
-    """For the UI only (the backend re-checks every change): may this session change the list?"""
+    """For the UI only (the backend re-checks every change): may this session change the list? AA-1215: not a
+    read-only session (a read-only role, an owner's view-as session, the Dev E2E identity), whose every POST / DELETE
+    here staff_policy refuses with 403 before the route runs; ``read_only`` lets the page say why."""
     cognito = _identity(request) is not None
-    return {"auth": "cognito" if cognito else "legacy", "can_write": cognito}
+    read_only = request_session_read_only(request)
+    return {"auth": "cognito" if cognito else "legacy", "can_write": cognito and not read_only,
+            "read_only": read_only}
 
 
 def _refused(exc: svc.AlertRecipientError) -> JSONResponse:
@@ -120,7 +128,13 @@ async def _page(request: Request, sns: Any, *, refresh: bool, actor: str) -> dic
 # Literal paths (refresh, test-email) before the /{recipient_id} routes of the same method.
 
 @router.get("/alert-recipients", summary="Platform alert recipients (reconciled with SNS)")
-async def list_alert_recipients(request: Request, refresh: bool = False, sns: Any = Depends(get_sns)):
+async def list_alert_recipients(request: Request, refresh: bool = False, sns: Any = Depends(get_sns),
+                                principal: StaffPrincipal = Depends(staff_policy)):
+    if refresh and session_read_only(principal):
+        # AA-1215: ?refresh=true reconciles now (writes the status mirror), like POST …/refresh: a read-only session
+        # gets the same 403 that POST gets from staff_policy, before any DB or AWS call.
+        raise HTTPException(status_code=403,
+                            detail=denial_reason(principal, "POST", "/admin/platform/alert-recipients/refresh"))
     identity = _identity(request)
     actor = f"admin:{identity.admin_id}" if identity is not None else ar.ACTOR_RECONCILE
     return await _page(request, sns, refresh=refresh, actor=actor)

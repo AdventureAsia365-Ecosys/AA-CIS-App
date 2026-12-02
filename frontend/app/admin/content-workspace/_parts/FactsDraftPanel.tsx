@@ -11,10 +11,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  ApiError, Badge, Button, DataTable, K, Section, apiSend, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef,
+  ApiError, Badge, Button, DataTable, K, Section, apiSend, useCanWrite, useConfirm, useT, useToast, type ColumnDef,
   type Translator,
 } from "../../../_kit";
-import { can } from "@/lib/rbac";
 import {
   DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
 } from "@/lib/contentWorkspace";
@@ -74,11 +73,11 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
   tourId: string; draft: FactsDraft; twoPerson: boolean;
 }) {
   const t = useT(CW);
-  const { role } = useAdminIdentity();
+  // AA-1215: the role's capability AND a session that may change data (useCanWrite): a read-only session gets none.
+  const publish = useCanWrite(["content.publish", "review.act"]);
+  const write = useCanWrite("content.write");
   const { busy, run, confirmDialog } = useDraftAction(tourId, draft.version, t);
-  const acts = draftActions(draft, {
-    publish: can(role, "content.publish") || can(role, "review.act"), write: can(role, "content.write"),
-  });
+  const acts = draftActions(draft, { publish, write });
   const columns: ColumnDef<DraftField, unknown>[] = [
     { id: "field", header: t("fdField"), accessorFn: (f) => fieldLabel(f, t),
       cell: ({ row: { original: f } }) => <Badge tone={f.stale ? "danger" : "warning"}>{fieldLabel(f, t)}</Badge> },

@@ -10,9 +10,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, Input, Textarea, mono, useAdminIdentity, useConfirm, useFormat, useT, useToast, type Translator,
+  K, Badge, Button, Input, Textarea, mono, useCanWrite, useConfirm, useFormat, useT, useToast, type Translator,
 } from "../../_kit";
-import { can } from "@/lib/rbac";
 import { FIELD } from "../review/messages";
 import { D } from "./tourDraft.messages";
 
@@ -257,13 +256,15 @@ function useDraftCalls(tourId: string, t: T, setBusy: (b: Busy) => void) {
 
 function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: DraftState; reload: () => void; t: T }) {
   const toast = useToast();
-  const { role } = useAdminIdentity();
+  // AA-1215: every write here needs its capability AND a session that may change data (useCanWrite).
+  const canEdit = useCanWrite("content.write");
+  const canUnlock = useCanWrite("master.admin");
+  const canPublish = useCanWrite(["content.publish", "review.act"]);
   const [state, setState] = useState<DraftState>(initial);
   const [texts, setTexts] = useState<Texts>(() => textsOf(initial));
   const [reason, setReason] = useState(initial.draft?.reason ?? "");
   const [busy, setBusy] = useState<Busy>("");
   const call = useDraftCalls(tourId, t, setBusy);
-  const canEdit = can(role, "content.write");
   const base = textsOf(state);
   const changed = FIELDS.filter(f => texts[f.key] !== base[f.key]);
   const draft = state.draft;
@@ -301,7 +302,7 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
   return (
     <div>
       {confirmDialog}
-      <DraftHeader state={state} canUnlock={can(role, "master.admin")} busy={busy} onUnlock={unlock} t={t} />
+      <DraftHeader state={state} canUnlock={canUnlock} busy={busy} onUnlock={unlock} t={t} />
       <DraftNotes state={state} canEdit={canEdit} t={t} />
       {FIELDS.map(f => (
         <FieldBox key={f.key} f={f} value={texts[f.key]} readOnly={!canEdit}
@@ -314,7 +315,7 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
             placeholder={t("reasonHint")} />
         </div>
       )}
-      <DraftActions draft={draft} canEdit={canEdit} canPublish={can(role, "content.publish") || can(role, "review.act")}
+      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
         dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
       {draft && <DraftChecks draft={draft} diff={state.diff} t={t} />}
     </div>

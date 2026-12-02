@@ -20,7 +20,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from api.core.staff_authz import (
-    TENANT_ASSIGN, StaffPrincipal, principal_from_role, request_staff_identity, staff_policy,
+    TENANT_ASSIGN, StaffPrincipal, principal_from_role, request_staff_identity, session_read_only, staff_policy,
 )
 from api.core.tenant_scope import AA_INTERNAL_TENANT, tenant_scope_filter
 from api.routers.admin import tenant_status, verify_admin_secret
@@ -100,7 +100,8 @@ async def list_tenant_assignments(
             "segment": t["segment"], "status": tenant_status(t["is_active"], t["cancelled_at"]),
             "in_pool": in_pool(t, assignments), "assignments": assignments,
         })
-    return {"tenants": out, "can_assign": TENANT_ASSIGN in caller.perms,
+    # AA-1215: a read-only session (view-as, read-only role, Dev E2E identity) is never offered Assign.
+    return {"tenants": out, "can_assign": TENANT_ASSIGN in caller.perms and not session_read_only(caller),
             "scope": "all" if scope is None else "scoped"}
 
 

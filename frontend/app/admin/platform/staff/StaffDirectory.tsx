@@ -36,7 +36,7 @@ import {
   useT,
   type ColumnDef,
   type Tone, PageFrame,
-  Checkbox,
+  Checkbox, useCanWrite,
 } from "../../../_kit";
 import { canWriteStaff, type StaffViewer } from "@/lib/rbac";
 import { cisRoleOf } from "@/lib/rolesMatrix";
@@ -125,7 +125,9 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
   const disabledCount = useMemo(() => staff.filter((s) => !s.is_active).length, [staff]);
   const visibleStaff = useMemo(() => (showDisabled ? staff : staff.filter((s) => s.is_active)), [staff, showDisabled]);
   const viewer = list.data?.viewer;
-  const canWrite = canWriteStaff(viewer);
+  // AA-1215: the API's viewer block AND a session that may change data (the API folds in the same read-only rule).
+  const mayWrite = useCanWrite();
+  const canWrite = canWriteStaff(viewer) && mayWrite;
   const crmAvailable = list.data?.crm_roles_available !== false;
 
   const open = (id: string) => { setOpenId(id); setUrl(id); };
