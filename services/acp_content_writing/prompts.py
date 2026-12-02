@@ -234,16 +234,6 @@ def _blog_length_instructions() -> str:
 # place word and the route starts at the first moment (borderline: "lunch at" for "near", "nearby" in the meta, a route
 # start in a city the seed reaches later). The F17 gate checks them in shadow (trip_place_claims.py, CIS 515), and an
 # agency keyword that puts the search near a place gets its own KEYWORD PLACE line (_keyword_place_note).
-# S302 r8 (tech lead go on the AA-1169 follow-up after the panel on w5-t9-r7, root docs/audits/2026-12-02-S302-session/
-# aa921-r1-proposal.md section 5): six lines more and the place-word line widened (t9_write v14). r7 met both targets
-# (0/12 contract text, 0/12 clear promises) but every sample kept borderline items: place words lost in metas and
-# headings (things drawn to a lake, lunch "in" a town the seed has it "near"), day framing (a whole day on foot, a day
-# that "begins at" or "starts at" a place, a day "ends in" read as an overnight, one moment the "anchor" of a shared
-# day; the r5 route-start line no longer says how a day begins, so it cannot be copied as a template), whole-trip
-# labels ("by bicycle", "safari trip"), lines outside the article's day range, angle-brief / Status words in reader
-# copy, SEO talk about the keyword and family / group framing of the trip itself. The family-brand rule
-# (ai_tells.FAMILY_RULE) is kept: its travellers stay in the seed's own moments; only the trip, a day, a room or a meal
-# is never framed as made for them.
 _BLOG_CLAIM_RULE = """
 
 CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the CONTENT SEED and FACTS alone):
@@ -276,31 +266,11 @@ CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the 
   never write that the safari, the day, the route or the reader sees, spots, meets, watches or encounters those
   animals, that a sighting is likely, or that the trip is "the way to meet them", unless a seed line says the trip
   does. Write it as a fact about the place: "The park is home to leopards and elephants."
-- Keep each moment's own place words everywhere, the title, the meta description and every "## " heading included:
-  a seed "near X", "outside X" or "on the way to X" stays near, outside or on the way (never "at X" or "in X"). Add
-  no closeness between places ("nearby", "close by", "close to", "a short drive from", "on the shore of") and never
-  draw a place, view, camp or meal closer to another place than its seed line puts it, unless a seed line states it.
-- The route starts at the first moment of the CONTENT SEED: never name a later stop, a city the seed reaches later
-  or a place the seed does not give as the start of the route or of a day.
-- Describe a day by what its seed lines list for it: never say a day is spent doing one of its moments ("a day on
-  foot", "a day among the temples"), that it begins, starts or ends somewhere ("the day begins at", "the day starts
-  at", "the day ends in") or includes an overnight, unless that day's seed lines say so, and never call one moment
-  the anchor, centre or highlight of a day the seed shares between several.
-- Never label the whole trip or the days this article covers by one mode or activity ("by bicycle", "on foot", "a
-  safari trip", "a trekking holiday") unless every one of those days supports it; give a mode with the days whose
-  seed lines name it.
-- Stay inside the days this article covers (its SCOPE line, when it has one): never open or close on a place, a stop
-  or a day outside them, and never name one in the title or meta.
-- The angle brief's words and the seed's labels are planning notes, not reader copy: never write "anchor", "focus",
-  "included", "available" or another Status label as the article's own framing ("the anchor of the journey", "the
-  included visits are", "available on request"). Write what the traveller does; the OFFERED, NOT INCLUDED rule still
-  decides how an offered moment is described.
-- Never write about keywords, searches, search engines or what people look for online, in the body, a heading or the
-  FAQ: the target keyword only shapes the wording of the title and meta.
-- Family, group or private wording describes the brand's travellers, never what this trip, a day, a room or a meal is
-  made for ("one table for the whole family", "a stay built for groups", "private evenings"), in the body, the
-  headings and the FAQ alike, unless a seed or FACTS line states it. A FAMILY BRAND block, when the brief has one,
-  still applies: the children and the parents take part in the seed's own moments.
+- Keep each moment's own place words: a seed "near X" or "on the way to X" stays near or on the way (never "at X" or
+  "in X"), and add no closeness between places ("nearby", "close by", "close to", "a short drive from") in the
+  title, meta or body unless a seed line states it.
+- The route starts at the first moment of the CONTENT SEED and a day begins with the first moment of that day: never
+  name a later stop, a city the seed reaches later or a place the seed does not give as the start.
 - Restate a seed fact with the seed's own nouns, numbers and verbs; add no size, age, distance or duration to it.
 - When a sentence would break one of these lines, write the plain seed fact instead or leave the sentence out; reach
   the length with more seed facts and place background, never with commentary."""
