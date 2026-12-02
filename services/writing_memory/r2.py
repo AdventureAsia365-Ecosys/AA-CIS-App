@@ -28,7 +28,8 @@ Sequence (WM-19 scope 1, cost-cuts #3):
   Per candidate item: regenerate through the writer with the candidate view, judge, then the deterministic checks:
   QA artefacts (hard stop 3), isolation probe against every other tenant of the golden set (hard stop 2), trap
   defence. Stop at once on a hard stop (1 = a NEW hard fact class vs the item's control, counted only with a
-  calibrated judge) or at the end of tune on futility. Never stop early on success.
+  calibrated judge; a pre-registered run measures past a pipeline-word stop 3, eval_checks.stop_on_hard, AA-1169 r6,
+  and still ends `hard_stop`) or at the end of tune on futility. Never stop early on success.
 
 Money (E4 / D3): a HARD cap per run, <= $10 (`cfg.R2_RUN_CAP_USD`), configurable lower, read from llm_call_log: every
 model call of the run (writer, its own judges and Jev, the eval judge) is written under stage `writing_memory_eval`
@@ -71,8 +72,7 @@ refuses to spend writer money on a result that cannot count:
   - The per-item reservation is read from the ledger (`item_estimate`: median logged cost of the writer's last 50
     candidate items x 1.3, the config constant until 5 exist), and a finished run keeps its verdict when the last item
     passes the cap (`details.overspend_usd`); the reservation before each item is the stop.
-  - Hard stop 1 counts a new hard fact class only on a candidate verdict fail against a control verdict pass
-    (eval_checks.compare_item).
+  - Hard stop 1 counts a new hard fact class only on a candidate verdict fail against a control pass (compare_item).
 
 AA-921 WM-27 (S301): a tenant release's run also measures its voice, `details.voice` (voice_eval.VoiceProbe).
 
@@ -894,8 +894,8 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
                     if cmp["hard_stop"] is not None:
                         key = str(cmp["hard_stop"])
                         counters["hard_stops"][key] = counters["hard_stops"].get(key, 0) + 1
-                        eff = ec.result_phase(it)      # a tune item run in the probe is a tune item
-                        raise _Stop("probe_fail" if eff == "probe" else "hard_stop", eff)
+                        # raises _Stop (AA-1169 r6: a pre-registered run records a pipeline-word stop and goes on)
+                        ec.stop_on_hard(cmp, it, details, measure=bool(conf.prereg_id), stop=_Stop)
                 if ec.too_many_errors(counters["errors"], counters["attempted"]):
                     raise _Stop("error", phase)
                 if phase == "tune":
@@ -1008,8 +1008,8 @@ async def _candidate(it, *, conf, writer, view, writer_fn, shared_inputs, judge,
 
 async def _finish(store, out: Outcome, run_id, conf, stop_reason, stopped_phase, details, counters, compared, pairs,
                   tune_result, plan, *, spent_fn, t0) -> None:
-    holdout_stats = ec.paired_stats(compared["holdout"])
-    goal = details["goal"]
+    stop_reason, stopped_phase = ec.deferred_stop(stop_reason, stopped_phase, details)   # AA-1169 r6
+    holdout_stats, goal = ec.paired_stats(compared["holdout"]), details["goal"]
     truncated = conf.limit is not None
     if stop_reason in ("hard_stop", "probe_fail", "futility"):
         verdict = "fail"
