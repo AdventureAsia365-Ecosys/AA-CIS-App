@@ -1,19 +1,24 @@
 name: Change guard
 # AA-1136 (app-repo slice of the agent change hooks; root advisory docs/audits/2026-11-18-S284-hooks-spec-advisory,
-# section 4). Two WARN jobs on every PR, run by the same checker the Claude Code Stop hooks use
-# (tools/sync/change_guard.py of the AA-Ecosys root repo):
-#   notes-present   code (.py .ts .tsx .js .sh ...) or schema (.sql .tf ...) changed and the issue's implementation note
-#                   docs/implementation-notes/AA-<n>[-<lane>].md did not, with no `No note needed: <reason>` line in it;
-#   test-cochange   code changed and no test file did, with no `No test needed: <reason>` line in the note.
-# The issue id comes from the branch name and the `Refs AA-<n>` lines of the PR's commits. A finding is a warning
-# annotation plus a line in the job summary; the jobs never fail and are never required checks (tech lead S284: warn
-# first, measure for a week, then decide block vs warn for notes-present).
+# section 4). Two jobs on every PR, run by the same checker the Claude Code Stop hooks use
+# (tools/sync/change_guard.py of the AA-Ecosys root repo, commands `check` then `ci`):
+#   notes-present   BLOCKS: code (.py .ts .tsx .js .sh ...) or schema (.sql .tf ...) changed and the issue's
+#                   implementation note docs/implementation-notes/AA-<n>[-<lane>].md did not, with no
+#                   `No note needed: <reason>` line in it; the job fails with an error annotation;
+#   test-cochange   WARN only: code changed and no test file did, with no `No test needed: <reason>` line in the note.
+# The issue id comes from the branch name and the `Refs AA-<n>` lines of the PR's commits. Consumer copies of the UI kit
+# core (frontend/ui/core/, web/app/_kit/core/, written by kit-sync) count as nothing. A checker that cannot be checked
+# out or cannot read the change fails open (warning, job green). Tech lead S302 (02/12/2026, root
+# docs/audits/2026-12-02-S302-session/aa1136-m7-warn-week.md): notes-present blocks in the four app repos after one
+# measured warn week; AA-CIS-Infra and test-cochange stay warn. The job only stops the merge queue once
+# `change guard notes-present` is a required status check of main (branch protection, set by hand).
 #
 # A third job, `lean` (AA-1161), BLOCKS: tools/repo/lean_guard.py refuses big images, build zips under dist/,
 # executables and files over 5 MiB (its comment below). It also runs on merge_group and on bot PRs.
 #
 # Listens to pull_request and merge_group without a `paths:` filter (the merge-queue rule for new jobs); on merge_group
-# and on bot PRs (Dependabot, the CI bot's bot/* and release-please branches) the jobs are skipped. The checker comes
+# and on bot PRs (Dependabot, the CI bot's bot/* and release-please branches) the two guard jobs run no check and pass,
+# so they can be required checks. The checker comes
 # from a sparse checkout of AA-Ecosys at the same commit the Spec trace caller pins (spec-trace.yml): re-pin both
 # together, in all five app repos at once. Free: one short job per guard, no secret, no AWS, read-only token.
 on:
@@ -31,19 +36,35 @@ concurrency:
 jobs:
   guard:
     name: change guard ${{ matrix.guard }}
-    if: >-
-      github.event_name == 'pull_request'
-      && !startsWith(github.head_ref, 'bot/')
-      && !startsWith(github.head_ref, 'release-please--')
-      && !startsWith(github.head_ref, 'dependabot/')
+    # No job-level `if` (S302): a skipped matrix job reports under the unexpanded name "change guard ${{ matrix.guard }}",
+    # so a required `change guard notes-present` would wait forever on merge_group and on bot PRs. The job always runs
+    # and reports; on merge_group and bot branches its steps are skipped and it passes in a few seconds.
+    env:
+      RUN_GUARD: >-
+        ${{ github.event_name == 'pull_request'
+        && !startsWith(github.head_ref, 'bot/')
+        && !startsWith(github.head_ref, 'release-please--')
+        && !startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        guard: [notes-present, test-cochange]
+        include:
+          - guard: notes-present
+            block: true
+          - guard: test-cochange
+            block: false
     steps:
+      - name: Not checked (merge queue or bot PR)
+        if: env.RUN_GUARD != 'true'
+        env:
+          GUARD: ${{ matrix.guard }}
+          EVENT: ${{ github.event_name }}
+        run: echo "${GUARD} not checked on ${EVENT} (merge queue or bot branch); a PR is checked on pull_request"
+
       - name: Checkout (full history, no blobs)
+        if: env.RUN_GUARD == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: app
@@ -53,20 +74,23 @@ jobs:
 
       # Outside the app checkout, so the checker never counts its own files as a change of this PR.
       - name: Checkout the AA-Ecosys change guard
+        if: env.RUN_GUARD == 'true'
         id: tools
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: AdventureAsia365-Ecosys/AA-Ecosys
-          ref: ff8d33e3dbe53962ac61e58ccd6d1c2326207257
+          ref: 8a97c68123cea8637ddd33c2cd3e4f8520c40657
           path: aa-tools
           persist-credentials: false
           sparse-checkout: |
             tools/sync
 
-      - name: ${{ matrix.guard }} (warn only)
+      - name: ${{ matrix.guard }}
+        if: env.RUN_GUARD == 'true'
         env:
           GUARD: ${{ matrix.guard }}
+          BLOCK: ${{ matrix.block }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
           set -uo pipefail
@@ -80,47 +104,13 @@ jobs:
           git -C app config diff.renames false
           AA_SYNC_HOOKS=log python3 -I -B aa-tools/tools/sync/change_guard.py check --repo-dir app --json \
             > "$RUNNER_TEMP/guard.json" || true
-          python3 -I -B - "$RUNNER_TEMP/guard.json" <<'PY'
-          import json, os, sys
+          # Annotation + job summary; exit 1 only with --block and a finding (a report it cannot read passes).
+          block=()
+          if [ "$BLOCK" = "true" ]; then block=(--block); fi
+          python3 -I -B aa-tools/tools/sync/change_guard.py ci --report "$RUNNER_TEMP/guard.json" --guard "$GUARD" \
+            "${block[@]}"
 
-          guard = os.environ["GUARD"]
-          finding = {"notes-present": "no-note", "test-cochange": "no-test"}[guard]
-          try:
-              with open(sys.argv[1], encoding="utf-8") as fh:
-                  rep = json.load(fh)
-          except (OSError, ValueError) as e:
-              rep = {"error": f"no report ({type(e).__name__})"}
-
-          def show(files):
-              return ", ".join(files[:3]) + (f" (+{len(files) - 3})" if len(files) > 3 else "")
-
-          ids = ", ".join(rep.get("issues") or []) or "no issue id in the branch name or a Refs line"
-          note = f"docs/implementation-notes/{(rep.get('issues') or ['AA-<n>'])[0]}.md"
-          if rep.get("error"):
-              text = f"could not check: {rep['error']}"
-          elif finding not in (rep.get("findings") or []):
-              text = ""
-          elif finding == "no-note":
-              changed = (rep.get("code") or []) + (rep.get("schema") or [])
-              text = (f"code changed ({show(changed)}) and no implementation-note change ({ids}): update {note} "
-                      f"(Decisions / Changed / Tradeoffs / Should know), or write 'No note needed: <reason>' there.")
-          else:
-              text = (f"{len(rep.get('code') or [])} code file(s) changed ({show(rep.get('code') or [])}) and no test "
-                      f"file: add or update a test, or write 'No test needed: <reason>' in {note}.")
-          line = text.replace("%", "%25").replace("\r", " ").replace("\n", " ")
-          if text:
-              print(f"::warning title={guard}::{line}")
-          else:
-              print(f"{guard}: ok (code {len(rep.get('code') or [])}, schema {len(rep.get('schema') or [])}, "
-                    f"tests {len(rep.get('tests') or [])}, notes {len(rep.get('notes') or [])}, "
-                    f"waivers {', '.join(rep.get('waivers') or []) or 'none'})")
-          summary = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary:
-              with open(summary, "a", encoding="utf-8") as fh:
-                  fh.write(f"### {guard} (warn only)\n\n{text or 'No finding.'}\n")
-          PY
-
-  # AA-1161 (S286): the lean repo guard, BLOCKING (unlike the two warn-only guards above). tools/repo/lean_guard.py of
+  # AA-1161 (S286): the lean repo guard, BLOCKING (like notes-present above). tools/repo/lean_guard.py of
   # this repo (a byte-identical copy of the AA-Ecosys root one) refuses, among the files the change adds or changes: a
   # raster image over 500 KiB, more than 10 MiB of images, a *.zip under dist/, an ELF / Mach-O / PE executable, and
   # any file over 5 MiB that .lean-allow does not list with a reason. Runs on pull_request and merge_group (bot PRs
