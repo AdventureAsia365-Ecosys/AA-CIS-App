@@ -39,7 +39,7 @@ import {
   useT,
   useToast,
   type ColumnDef,
-  Checkbox, Input, Select,
+  Checkbox, Input, Select, useCanWrite,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -311,6 +311,15 @@ const inputStyle: React.CSSProperties = {
   fontSize: 13, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
+/** Why the page offers no change (the header line), or null when it does or there is nothing to change. AA-1215: a
+ *  read-only session says "Read-only." even on a password session; only a writing legacy session gets the sign-in hint. */
+function readOnlyKey(data: AlertRecipientsPage | undefined, canWrite: boolean,
+                     mayWrite: boolean): "readOnly" | "readOnlyLegacy" | null {
+  if (!data || canWrite || !data.configured) return null;
+  const legacyOnly = mayWrite && !data.viewer?.read_only && data.viewer?.auth === "legacy";
+  return legacyOnly ? "readOnlyLegacy" : "readOnly";
+}
+
 export default function AlertRecipients() {
   const t = useT(ALERTS);
   const lang = useLang();
@@ -325,7 +334,10 @@ export default function AlertRecipients() {
     staleTime: 30_000,
   });
   const data = list.data;
-  const canWrite = !!data?.configured && !!data?.viewer?.can_write;
+  // AA-1215: the API's viewer block AND a session that may change data (the kit hint; the API folds in the same rule
+  // and refuses every write of a read-only session with 403). Refresh status is a POST too: hidden the same way.
+  const mayWrite = useCanWrite("alerts.write");
+  const canWrite = !!data?.configured && !!data?.viewer?.can_write && mayWrite;
 
   // Resend countdowns: a coarse clock, ticking only while a row is waiting.
   const [now, setNow] = useState(() => Date.now());
@@ -487,10 +499,11 @@ export default function AlertRecipients() {
     { id: "by", accessorFn: (r) => r.removed_by ?? "", header: t("colBy"), cell: (c) => c.row.original.removed_by ?? "—" },
   ], [t, aw, formatDateTime]);
 
+  const roKey = readOnlyKey(data, canWrite, mayWrite);
   const description = (
     <>
       {t("intro")}{" "}
-      {data && !canWrite && data.configured && (data.viewer?.auth === "legacy" ? t("readOnlyLegacy") : t("readOnly"))}
+      {roKey && t(roKey)}
     </>
   );
 
@@ -514,10 +527,12 @@ export default function AlertRecipients() {
                 <Send size={13} /> {t("sendTest")}
               </Button>
             )}
-            <Button variant="secondary" size="sm" onClick={() => void refresh()} disabled={refreshing || list.isFetching}
-              title={t("refreshTitle")}>
-              <RefreshCw size={13} /> {refreshing ? t("checking") : t("refreshStatus")}
-            </Button>
+            {mayWrite && (
+              <Button variant="secondary" size="sm" onClick={() => void refresh()} disabled={refreshing || list.isFetching}
+                title={t("refreshTitle")}>
+                <RefreshCw size={13} /> {refreshing ? t("checking") : t("refreshStatus")}
+              </Button>
+            )}
           </div>
         }
       />

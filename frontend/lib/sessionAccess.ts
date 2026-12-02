@@ -17,3 +17,12 @@ export function sessionReadOnly(hint: SessionHint | undefined | null, roleIsRead
   if (hint && typeof hint.read_only === "boolean") return hint.read_only;
   return roleIsReadOnly;
 }
+
+/** AA-1215: may a page show a write control to this session? Not when the session is read-only, with one exception:
+ *  a control whose route is on the Dev-only E2E write allow-list (`e2eAllowlisted`; api/core/e2e_staff.py
+ *  E2E_ALLOWED_WRITES: the synthetic-tenant drills) stays for the E2E identity (reason "e2e"), which the API lets
+ *  through there and nowhere else. A read-only role and a view-as session never see one. */
+export function writeControlsShown(readOnly: boolean, reason: SessionHint["reason"], e2eAllowlisted = false): boolean {
+  if (!readOnly) return true;
+  return e2eAllowlisted && reason === "e2e";
+}

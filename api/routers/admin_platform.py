@@ -56,6 +56,7 @@ from typing_extensions import Annotated
 
 from api.core import staff_roles, staff_view_as
 from api.core.staff_authz import STAFF_ROLES, request_staff_identity, staff_policy
+from api.core.staff_read_only import request_session_read_only
 from api.routers.admin import verify_admin_secret
 from api.services import staff_custom_roles, staff_directory, staff_invite, staff_presets
 from api.services.staff_directory import CognitoDirectory, StaffDirectoryError, WriteResult, get_cognito
@@ -134,7 +135,8 @@ def _viewer(request: Request) -> dict:
     return {
         "auth": "cognito" if cognito else "legacy",
         "is_owner": is_owner,
-        "can_write": is_owner,
+        # AA-1215: an owner's view-as session (or any read-only session) is never offered a staff write.
+        "can_write": is_owner and not request_session_read_only(request),
         "admin_id": getattr(identity, "admin_id", None) if cognito else None,
     }
 

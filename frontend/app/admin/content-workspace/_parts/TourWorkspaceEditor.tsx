@@ -18,11 +18,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ApiError, Badge, Button, Field, Input, K, PageFrame, PageHeader, Section, Tabs, apiGet, apiSend, useAdminIdentity,
-  useFormat, useIsPhone, useT, useToast, type Translator,
+  ApiError, Badge, Button, Field, Input, K, PageFrame, PageHeader, ReadOnlyNote, Section, Tabs, apiGet, apiSend,
+  useCanWrite, useFormat, useIsPhone, useReadOnly, useT, useToast, type Translator,
 } from "../../../_kit";
 import TourDraftEditor from "../../_components/TourDraftEditor";
-import { can } from "@/lib/rbac";
 import {
   CW_API, CW_PAGE, bodyOf, editorKey, emptyForm, formKey, formOf, mergePhotoInfo, noticeKeys, placeKey, savedTypeLabel,
   stateTone, tourHref, typedFromChecklist, type CheckItem, type FactsForm, type Options, type PhotoInfo,
@@ -136,12 +135,13 @@ function statusLine(status: Status, dirty: boolean, isNew: boolean, at: string |
 function Editor({ tourId, view }: { tourId: string | null; view: TourView | null }) {
   const t = useT(CW);
   const toast = useToast();
-  const { role } = useAdminIdentity();
   const { formatDateTime } = useFormat();
   const [form, setForm] = useState<FactsForm>(() => (view ? formOf(view.facts) : emptyForm()));
   const [reason, setReason] = useState("");
   const saver = useFactsSaver(tourId, view, form, toast, t);
-  const writer = can(role, "content.write");
+  // AA-1215: content.write AND a session that may change data: a read-only session (view-as, read-only role, Dev E2E)
+  // gets the editor read-only, no autosave and no create.
+  const writer = useCanWrite("content.write");
   const readOnly = !writer || (view !== null && !view.editable);
   const autosave = !!tourId && !readOnly && !view?.reason_required;
   useAutosave(autosave && saver.dirty && saver.status !== "stale", saver.save);
@@ -301,6 +301,7 @@ function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel, view }:
 
 function Notices({ view, writer, status }: { view: TourView | null; writer: boolean; status: Status }) {
   const t = useT(CW);
+  const sessionReadOnly = useReadOnly();
   const box: React.CSSProperties = { border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 12px",
     marginBottom: 12, fontSize: 13, background: K.panel, color: K.ink };
   return (
@@ -311,7 +312,9 @@ function Notices({ view, writer, status }: { view: TourView | null; writer: bool
             {t("reload")}</Button>
         </div>
       )}
-      {noticeKeys(view, writer).map((key) => <div key={key} style={box}>{t(key)}</div>)}
+      {/* AA-1215: in a read-only session (not a reader role) the kit line says why, not "your role". */}
+      {noticeKeys(view, writer).map((key) => <div key={key} style={box}>
+        {key === "readOnlyRole" && sessionReadOnly ? <ReadOnlyNote testId="cw-read-only-session" /> : t(key)}</div>)}
     </>
   );
 }

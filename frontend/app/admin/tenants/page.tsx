@@ -31,7 +31,7 @@ import {
   K, serif, mono, sans, Section, Eyebrow, Badge, LoadingScreen,
   DataTable, type ColumnDef,
   type Tone,
-  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useConfirm,
+  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useCanWrite, useConfirm,
 } from "../../_kit";
 import { legacyTenantLinkTarget, tenant360Href } from "@/lib/adminIa";
 import { tenantDirectoryControls, type TenantDirectoryControls } from "@/lib/tenantDirectory";
@@ -455,7 +455,9 @@ function TenantsPageInner() {
   // by the route (TenantsRouter below), so it never lands on the bare Directory.
   const openTenant = useCallback((tenantId: string) => router.push(tenant360Href(tenantId)), [router]);
   // AA-1035: the controls this role may use (the role reads "" until the identity cookie is read: no controls).
-  const controls = tenantDirectoryControls(useAdminIdentity().role);
+  // AA-1215: a read-only session (view-as, read-only role, Dev E2E identity) gets none of them.
+  const mayWrite = useCanWrite();
+  const controls = tenantDirectoryControls(useAdminIdentity().role, mayWrite);
   const showUnmapped = controls.unmappedMarkets;
   const [tenants, setTenants]       = useState<Tenant[]>([]);
   const [loading, setLoading]       = useState(true);
