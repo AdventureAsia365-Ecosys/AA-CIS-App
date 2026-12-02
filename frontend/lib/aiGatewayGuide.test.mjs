@@ -143,7 +143,7 @@ test("stripIssueIdsMarkdown keeps the Markdown structure, fences and code spans"
   assert.equal(stripIssueIdsMarkdown(md), [
     "- **Route trace**: every row.",
     "  The page (`/admin/zz`, CIS 370) changes routing.",
-    "| Item | **Live** (S268) | |",
+    "| Item | **Live** | |",
     "See `AA-1002.md` for the notes.",
     "```text",
     "AA-1042 stays in a fence",

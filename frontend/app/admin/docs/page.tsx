@@ -62,6 +62,8 @@ import { DocToc } from "./DocToc";
 import { DocFeedback, FeedbackToggle, FeedbackView } from "./DocFeedback";
 import { SearchFallbackNote, useDocsSearchPanel } from "./DocSearchResults";
 import { M } from "./messages";
+import { stripInternalRefs, stripInternalRefsMarkdown } from "@/lib/issueIds";
+import { useAccountIds } from "../_components/useAwsAccounts";
 import { DocsList } from "./DocsList";
 import { DOC_AUDIENCE_MESSAGES, DOC_LANG_MESSAGES, DOC_TYPE_MESSAGES } from "@/lib/docsReader.messages";
 import { HEADING_ID_PREFIX, MarkdownView, scrollToHeading, type MarkdownLink } from "../../_kit/MarkdownView";
@@ -209,10 +211,17 @@ function Reader({
   const markdown = data?.markdown ?? "";
   // AA-1133: the header shows the title, so the body's own H1 is taken out (its slug still counts: outline seed).
   const split = useMemo(() => splitLeadingH1(markdown), [markdown]);
-  const body = split.body;
-  const headings = useMemo(() => outline(body, split.h1 ? [split.h1] : []), [body, split.h1]);
+  // AA-1220: the page as shown has no issue IDs, session codes or Jira keys, and names AWS accounts by ID. The strip
+  // keeps every line, so heading anchors stay the ones of the source text (outline on the raw body, looked up by
+  // line); only the words shown change (body, title, table of contents).
+  const ids = useAccountIds();
+  const shownText = useCallback((text: string) => ids(stripInternalRefs(text)), [ids]);
+  const rawBody = split.body;
+  const body = useMemo(() => ids(stripInternalRefsMarkdown(rawBody)), [rawBody, ids]);
+  const headings = useMemo(() => outline(rawBody, split.h1 ? [split.h1] : []), [rawBody, split.h1]);
   const byLine = useMemo(() => new Map(headings.map((h) => [h.line, h.slug])), [headings]);
-  const toc = useMemo(() => headings.filter((h) => h.level === 2 || h.level === 3), [headings]);
+  const toc = useMemo(() => headings.filter((h) => h.level === 2 || h.level === 3)
+    .map((h) => ({ ...h, text: shownText(h.text) })), [headings, shownText]);
   const slugForLine = useCallback((line: number | undefined) => (line ? byLine.get(line) : undefined), [byLine]);
   const resolveHref = useCallback(
     (href: string | undefined): MarkdownLink => {
@@ -267,7 +276,7 @@ function Reader({
       )}
       <DocHeader
         page={p}
-        title={split.h1 ?? p.title}
+        title={shownText(split.h1 ?? p.title)}
         markdown={body}
         links={githubLinks(data.source, pagePath, role === "admin")}
         hasVietnamese={choice.available.includes("vi") && choice.lang !== "vi"}

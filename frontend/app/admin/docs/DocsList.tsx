@@ -18,6 +18,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { ChevronRight, History, Lock } from "lucide-react";
 import { Button, EmptyState, K, Pressable, mono, sans, useT } from "../../_kit";
 import { M } from "./messages";
+import { stripInternalRefs } from "@/lib/issueIds";
 import { DOC_NAV_MESSAGES, DOC_TYPE_MESSAGES } from "@/lib/docsReader.messages";
 import { DOC_NAV_GROUPS, docsChangesPage, matchesFilter, type DocEntry, type DocNav } from "@/lib/docsReader";
 import {
@@ -104,7 +105,7 @@ function DocRow({ item, selected, onSelect }: { item: NumberedDoc; selected: boo
       <span style={{ display: "block", minWidth: 0, flex: 1 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, minWidth: 0 }}>
           {doc.access === "owner" && <Lock size={12} style={{ color: K.muted, flexShrink: 0 }} aria-label={t("ownerOnly")} />}
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{doc.title}</span>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{stripInternalRefs(doc.title)}</span>
         </span>
         <span style={{ display: "block", fontSize: 11, color: K.muted, fontFamily: mono, marginTop: 2, overflowWrap: "anywhere" }}>
           {doc.id} · {typeLabel(doc.type)}

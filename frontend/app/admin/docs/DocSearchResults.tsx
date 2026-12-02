@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { ApiError, Badge, EmptyState, K, Spinner, apiGet, useT } from "../../_kit";
 import { M } from "./messages";
+import { stripInternalRefs } from "@/lib/issueIds";
 import { DOC_NAV_MESSAGES } from "@/lib/docsReader.messages";
 import {
   DOC_SEARCH_MIN_CHARS, hitHref, searchUrl, type DocSearchResp, type DocSearchResult,
@@ -85,7 +86,7 @@ export function DocSearchResults({
           <a href={hitHref(r, "")} onClick={(e) => go(e, r.path, "")}
              style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: K.ink,
                       textDecoration: "none" }}>
-            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{r.title}</span>
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{stripInternalRefs(r.title)}</span>
             {r.lang !== "en" && <Badge tone="neutral" dot={false}>{t("langBadge", r.lang)}</Badge>}
           </a>
           {r.nav && <div style={{ fontSize: 11, color: K.muted, marginTop: 1 }}>{navLabel(r.nav)}</div>}
@@ -93,7 +94,7 @@ export function DocSearchResults({
             <a key={`${s.slug}-${i}`} href={hitHref(r, s.slug)} onClick={(e) => go(e, r.path, s.slug)}
                style={{ display: "block", marginTop: 5, textDecoration: "none" }}>
               <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: K.accentDeep }}>
-                {s.slug ? s.heading : t("topOfPage")}
+                {s.slug ? stripInternalRefs(s.heading) : t("topOfPage")}
               </span>
               <Snippet segments={s.snippet} />
             </a>

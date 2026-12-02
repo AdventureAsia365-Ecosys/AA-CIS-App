@@ -4,7 +4,7 @@
 // POST …/llm-connections/{key}/test, plus the pure helpers the tab uses (unit-tested in llmConnections.test.mjs).
 // A Bedrock connection is named by its AWS account ID (lib/awsAccounts), never by its internal key.
 
-import { accountName, isLiveAccount, type AccountText, type AwsAccounts } from "./awsAccounts.ts";
+import { accountName, isLiveAccount, withAccountIds, type AccountText, type AwsAccounts } from "./awsAccounts.ts";
 
 export interface Deployment {
   model_key: string;
@@ -223,10 +223,11 @@ export function circuitTone(state: string | null | undefined): Tone {
  *  any other by its key (e.g. "anthropic-direct"). */
 export function connectionName(c: Pick<Connection, "connection_key" | "kind" | "account_id">,
   dir?: AwsAccounts | null, text?: AccountText): string {
-  if (c.kind !== "bedrock") return c.connection_key;
+  if (c.kind !== "bedrock") return withAccountIds(c.connection_key, dir, text);
   if (c.account_id) return c.account_id;
   if (isLiveAccount(c.connection_key, dir)) return accountName(c.connection_key, dir, text);
-  return c.connection_key;
+  // AA-1220: a key that holds an account key with a suffix ("<account key>-usw2") reads with the account ID
+  return withAccountIds(c.connection_key, dir, text);
 }
 
 /** The kinds whose on/off switch the gateway reads (api/services/llm_connections.TOGGLE_KINDS). */

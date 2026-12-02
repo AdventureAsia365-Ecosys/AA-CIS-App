@@ -18,6 +18,7 @@ import {
 import { BUDGET_ROW_STATE, CONN_BUDGETS as M } from "./connectionBudgets.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
+import { useAccountIds } from "../_components/useAwsAccounts";
 import { usd } from "@/lib/aiGateway";
 import {
   BUDGETS_TAB_HREF, CONNECTION_BUDGETS_API, appLabel, budgetOrder, checkDraft, draftOf, rowState,
@@ -74,12 +75,14 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
   onHistory: (r: ConnectionBudgetRow) => void) {
   const t = useT(M);
   const ts = useT(BUDGET_ROW_STATE);
+  const ids = useAccountIds();
   return useMemo<ColumnDef<ConnectionBudgetRow, unknown>[]>(() => [
     { id: "connection", header: t("colConnection"), accessorKey: "connection_key",
       cell: (c) => (
         <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-          <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.label}</span>
-          <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>{c.row.original.connection_key}</span>
+          <span style={{ fontWeight: 600, color: K.ink }}>{ids(c.row.original.label)}</span>
+          {/* AA-1220: the engineer's key line, with an account key read as the account ID */}
+          <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>{ids(c.row.original.connection_key)}</span>
         </div>
       ) },
     { id: "total", header: t("colTotal"), meta: { align: "right" }, accessorFn: (r) => r.total?.usd ?? -1,
@@ -113,7 +116,7 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
             testId={`conn-budget-history-${c.row.original.connection_key}`}>{t("history")}</Button>}
         </div>
       ) },
-  ], [apps, onEdit, onHistory, t, ts]);
+  ], [apps, onEdit, onHistory, t, ts, ids]);
 }
 
 function errorText(t: Translator<typeof M.en>, e: DraftError | undefined): string | undefined {

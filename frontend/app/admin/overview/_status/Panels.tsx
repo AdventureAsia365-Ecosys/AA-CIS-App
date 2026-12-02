@@ -16,6 +16,8 @@ import { fmtCount, fmtUsd } from "@/lib/numberFormat";
 import { freeLimitText } from "@/lib/opsStatusText";
 import { Card, LevelGlyph, NotMeasured, WhenUp, levelColor, num, rowWrap, small, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
+import { useAccountText, useAwsAccounts } from "../../_components/useAwsAccounts";
+import { connectionKeyLabel, type AccountText, type AwsAccounts } from "@/lib/awsAccounts";
 
 const link = { ...small, color: K.accentDeep, fontWeight: 600 } as const;
 
@@ -270,9 +272,11 @@ function CapBar({ a, near, t, lang }: { a: Ai["apps"][number]; near: number; t: 
   );
 }
 
-function connColumns(t: ST, lang: "en" | "vi"): ColumnDef<AiConn>[] {
+// AA-1220: a connection is named by provider and AWS account ID ("Bedrock · <ID>"), never by its account key.
+function connColumns(t: ST, lang: "en" | "vi", dir: AwsAccounts | undefined, words: AccountText): ColumnDef<AiConn>[] {
   return [
-    { id: "key", header: t("colConn"), accessorFn: (c) => c.key, cell: ({ row }) => <code>{row.original.key}</code> },
+    { id: "key", header: t("colConn"), accessorFn: (c) => connectionKeyLabel(c.key, dir, words),
+      cell: ({ row }) => <span data-testid="status-ai-conn-name">{connectionKeyLabel(row.original.key, dir, words)}</span> },
     { id: "cost", header: t("colCost"), accessorFn: (c) => c.cost, cell: ({ row }) => fmtUsd(row.original.cost, lang) },
     { id: "requests", header: t("colReq"), accessorFn: (c) => c.requests,
       cell: ({ row }) => fmtCount(row.original.requests, lang) },
@@ -285,6 +289,8 @@ export function AiCard({ section, view, setView }: { section: Section<Ai>; view:
   const t = useST();
   const w = useWords();
   const lang = useLang();
+  const accounts = useAwsAccounts();
+  const accountWords = useAccountText();
   return (
     <Card title={t("aiTitle")} testId="status-ai" asOf={section.as_of} refreshS={section.refresh_s}
       actions={<Link href="/admin/ai-gateway" style={link}>{t("lAi")}</Link>}>
@@ -299,7 +305,7 @@ export function AiCard({ section, view, setView }: { section: Section<Ai>; view:
             </div>
             <div style={{ display: "grid", gap: 8, alignContent: "start", minWidth: 0 }}>
               <div style={{ fontWeight: 600, fontSize: 12, color: K.ink }}>{t("aiByConn")}</div>
-              <DataTable<AiConn> tableId="status-ai-conn" data={ai.connections} columns={connColumns(t, lang)}
+              <DataTable<AiConn> tableId="status-ai-conn" data={ai.connections} columns={connColumns(t, lang, accounts, accountWords)}
                 getRowId={(c) => c.key} searchable={false} paginate={false} compact
                 sorting={tableSorting(view.sort.conn)}
                 onSortingChange={(s) => setView((v) => ({ sort: withSort(v.sort, "conn", sortingParam(s)) }))} />

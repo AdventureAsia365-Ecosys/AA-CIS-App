@@ -18,6 +18,7 @@ import {
 } from "@/lib/routeTrace";
 import { RT, RT_OUTCOME } from "./routeTrace.messages";
 import { useErrorClassText } from "./useErrorClassText";
+import { stageShown } from "@/lib/issueIds";
 
 const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
 
@@ -66,7 +67,7 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
   return (
     <Drawer open onClose={onClose} width={720}
       title={<span style={{ display: "inline-flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-        {t("drawerTitle")}{data?.stage ? <span style={{ fontFamily: mono, fontSize: 13 }}>{data.stage}</span> : null}
+        {t("drawerTitle")}{data?.stage ? <span style={{ fontFamily: mono, fontSize: 13 }} title={data.stage}>{stageShown(data.stage)}</span> : null}
       </span>}>
       <div data-testid="route-trace-drawer" style={{ display: "grid", gap: 14 }}>
         {q.isLoading && <div style={small}>…</div>}

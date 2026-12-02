@@ -34,7 +34,13 @@
 //                                             holds a UUID or an id fragment used as a label ("hold 1e629798",
 //                                             AA-1226), and no .tsx line ends a sentence in a `{t("….")}` that
 //                                             the next line continues with an inline `{…}` (JSX drops that line break,
-//                                             so the sentences glue); add `{" "}` or make the next element a block
+//                                             so the sentences glue); add `{" "}` or make the next element a block.
+//                                             AA-1220: no message string carries an internal label: an issue ID
+//                                             ("AA-123", "aa1200"), a work-session code ("S278"), a Jira key ("PR-20",
+//                                             "KAN-20", "CON-5") or an internal AWS account key ("acc2")
+//   node <core>/check-kit-copy.mjs --copy-text <dir> --tenant [--ignore <path>]...
+//                                             the same for copy an agency or a traveller reads (AA-1220), plus no
+//                                             internal score shown as a label ("Score {n}", "SCORE {0}")
 //   options: --dir <path> (default: this script's folder), --profile full|tokens (default: kit.lock.json's, else full),
 //            --lock <path> (default: the nearest kit.lock.json in up to 4 parent folders)
 // Exit codes: 0 fine, 1 problems found (listed on stderr), 2 usage error.
@@ -494,9 +500,21 @@ const ID_FRAGMENT = /(?<![\w#-])(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}(?!
 /** A JSX expression that ends a sentence (`{t("….")}`, `{a ? b : t("…!")}`) and a line break before the next `{`. */
 const JSX_SENTENCE_END = /[.!?]["'`]\s*\)\s*\}[ \t]*\r?\n[ \t]*\{/g;
 const BLOCK_TAGS = new Set(["div", "p", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "section", "table", "br"]);
+/** AA-1220: internal labels a reader must never see in a message, as [regex, what] pairs. A repo name ("AA-Partner"),
+ *  an S3 bucket ("S3"), a GitHub PR number ("PR #12") or a word ("account", "accent") never matches. */
+export const INTERNAL_LABELS = Object.freeze([
+  [/(?<![A-Za-z0-9-])(?:AA-[0-9]+|aa[-_]?[0-9]{3,4}(?![0-9]))/, "an issue ID"],
+  [/(?<![A-Za-z0-9-])S[0-9]{3}(?![0-9])/, "a work-session code"],
+  [/(?<![A-Za-z0-9-])(?:PR|KAN|CON)-[0-9]+/, "a Jira key"],
+  [/(?<![A-Za-z0-9_])acc[0-9]+(?![0-9])/, "an internal AWS account key (show the account ID)"],
+]);
+/** AA-1220, tenant copy only: an internal score shown as a label, a message that is just "Score {n}" / "SCORE: {0}".
+ *  A reader's own result ("Your score: {score}%", "Best score: {pct}%") is copy, not an internal score. */
+export const TENANT_SCORE = /^\s*score\s*:?\s*(?:\{|\$\{)/i;
 const FIX_COPY_TEXT = "write one sentence per message or end it with a space; never put an id in user copy (show a " +
   "name, or a plain fallback such as \"an AA tour\"); in JSX add {\" \"} after the sentence or make the next element " +
-  "a block (className block / flex / grid)";
+  "a block (className block / flex / grid); no issue ID, session code, Jira key or account key in copy (account: show " +
+  "the account ID at run time); tenants see content only, never an internal score";
 
 /** The string and template literals of a source text (comments ignored), as [line, body] pairs. */
 export function stringLiterals(src) {
@@ -528,9 +546,9 @@ function continuesInline(after) {
   return !/className=\{?\s*["'`][^"'`]*\b(?:block|flex|grid|table)\b/.test(tag[2]);
 }
 
-/** Copy problems of one file as [line, why] pairs: glued sentences and UUIDs in message strings (message files), and
- *  JSX sentence glue (.tsx files). */
-export function copyTextIssues(name, src) {
+/** Copy problems of one file as [line, why] pairs: glued sentences, UUIDs, id fragments and internal labels in message
+ *  strings (message files; with `tenant`, also an internal score), and JSX sentence glue (.tsx files). */
+export function copyTextIssues(name, src, { tenant = false } = {}) {
   const out = [];
   if (MESSAGE_FILE.test(name)) {
     for (const [line, body] of stringLiterals(src)) {
@@ -540,6 +558,12 @@ export function copyTextIssues(name, src) {
       }
       if (UUID.test(body)) out.push([line, `a UUID in a message: "${body.slice(0, 80)}"`]);
       else if (ID_FRAGMENT.test(body)) out.push([line, `an id fragment as a label in a message: "${body.slice(0, 80)}"`]);
+      for (const [re, what] of INTERNAL_LABELS) {
+        if (re.test(body)) out.push([line, `${what} in a message: "${body.slice(0, 80)}"`]);
+      }
+      if (tenant && TENANT_SCORE.test(body)) {
+        out.push([line, `an internal score in tenant copy: "${body.slice(0, 80)}"`]);
+      }
     }
   }
   if (name.endsWith(".tsx")) {
@@ -556,7 +580,7 @@ export function copyTextIssues(name, src) {
 }
 
 /** Every copy problem under root (minus `ignore`, relative to root; test files skipped), as "path:line: why". */
-export function copyTextProblems(root, { ignore = [] } = {}) {
+export function copyTextProblems(root, { ignore = [], tenant = false } = {}) {
   const top = resolve(root);
   const skip = new Set(ignore.map((p) => resolve(top, p)));
   const out = [];
@@ -568,7 +592,9 @@ export function copyTextProblems(root, { ignore = [] } = {}) {
         if (!CSS_SKIP_DIRS.has(ent.name)) walk(p);
       } else if (CODE_EXT.test(ent.name) && !/\.(?:test|spec)\./.test(ent.name)) {
         const rel = relative(top, p).split(sep).join("/");
-        for (const [line, why] of copyTextIssues(ent.name, readFileSync(p, "utf8"))) out.push(`${rel}:${line}: ${why}`);
+        for (const [line, why] of copyTextIssues(ent.name, readFileSync(p, "utf8"), { tenant })) {
+          out.push(`${rel}:${line}: ${why}`);
+        }
       }
     }
   };
@@ -576,19 +602,20 @@ export function copyTextProblems(root, { ignore = [] } = {}) {
   return out;
 }
 
-function copyTextMain(root, ignore) {
+function copyTextMain(root, ignore, tenant = false) {
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     console.error(`check-kit-copy: --copy-text ${root} is not a folder`);
     return 2;
   }
-  const problems = copyTextProblems(root, { ignore });
+  const problems = copyTextProblems(root, { ignore, tenant });
   if (problems.length) {
     console.error(`check-kit-copy: user copy problems under ${root}: ${problems.length}`);
     for (const p of problems) console.error(`  - ${p}`);
     console.error(`  fix: ${FIX_COPY_TEXT}`);
     return 1;
   }
-  console.log(`check-kit-copy: user copy under ${root} (sentence joins, UUIDs and id fragments, JSX glue): OK`);
+  console.log(`check-kit-copy: user copy under ${root} (sentence joins, UUIDs and id fragments, internal labels` +
+    `${tenant ? ", internal scores" : ""}, JSX glue): OK`);
   return 0;
 }
 
@@ -652,13 +679,14 @@ const PATH_FLAGS = Object.freeze({
 /** The folder scans that run on their own (no kit folder needed): their exit code, else null. */
 function folderScan(opts) {
   if (opts.noDisable) return noKitDisableMain(opts.noDisable, opts.ignore);
-  if (opts.copyText) return copyTextMain(opts.copyText, opts.ignore);
+  if (opts.copyText) return copyTextMain(opts.copyText, opts.ignore, opts.tenant);
   return null;
 }
 
 function parseArgs(argv) {
   const opts = {
     supp: null, baseFiles: null, newRules: null, noDisable: null, copyText: null, ignore: [], self: false, css: null,
+    tenant: false,
     dir: dirname(fileURLToPath(import.meta.url)), profile: null, lock: undefined,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -668,6 +696,7 @@ function parseArgs(argv) {
       return argv[++i];
     };
     if (a === "--self") opts.self = true;
+    else if (a === "--tenant") opts.tenant = true;
     else if (Object.hasOwn(PATH_FLAGS, a)) opts[PATH_FLAGS[a]] = resolve(val());
     else if (a === "--suppressions") opts.supp = [resolve(val()), resolve(val())];
     else if (a === "--new-rules") opts.newRules = new Set(val().split(",").map((r) => r.trim()).filter(Boolean));
