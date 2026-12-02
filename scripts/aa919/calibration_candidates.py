@@ -249,10 +249,10 @@ async def candidates(conn, writer: str, actions: dict[str, dict[str, int]]) -> l
 def parse(argv):
     ap = argparse.ArgumentParser(description="AA-919 calibration candidate picker (read-only, $0)")
     ap.add_argument("--writer", action="append", choices=WRITERS, help="repeatable; default: all four")
-    ap.add_argument("--target-per-label", type=int, default=cfg.MIN_KAPPA_PER_LABEL + 2,
-                    help="overall labels wanted per class (default MIN_KAPPA_PER_LABEL + 2: one item no longer "
+    ap.add_argument("--target-per-label", type=int, default=cfg.min_kappa_per_label() + 2,
+                    help="overall labels wanted per class (default the min_per_label setting + 2: one item no longer "
                          "decides the gate)")
-    ap.add_argument("--stratum-target", type=int, default=cfg.MIN_KAPPA_PER_LABEL)
+    ap.add_argument("--stratum-target", type=int, default=cfg.min_kappa_per_label())
     ap.add_argument("--oversample", type=float, default=2.0)
     ap.add_argument("--seed", type=int, default=919)
     return ap.parse_args(argv)

@@ -33,7 +33,7 @@ It is evidence for the WM-27 Done-when ("lower edit distance, 0 carried-over fac
 evidence card; it never changes the run's verdict (n is 2 per tenant writer in the golden set).
 
 Also here (S301): `calibration_scope_items`, the items the R2 judge calibration reads: the writer's items of EVERY
-owner. A tenant release plans only its own tenant's items, but one tenant never holds MIN_KAPPA_PAIRS labelled items
+owner. A tenant release plans only its own tenant's items, but one tenant never holds the min_pairs labelled items
 (the golden set has 2 to 8 per tenant and writer), so an owner-only calibration refused every tenant release at $0.
 """
 from __future__ import annotations

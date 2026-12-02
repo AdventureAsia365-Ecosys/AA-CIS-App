@@ -34,7 +34,7 @@ from uuid import UUID
 
 import structlog
 
-from services.writing_memory import rules as rules_mod
+from services.writing_memory import judge_calibration as jc, rules as rules_mod
 from services.writing_memory.voice_eval import summary_view as voice_view   # AA-921 WM-27
 
 logger = structlog.get_logger()
@@ -388,7 +388,7 @@ def run_summary(details: Any) -> dict[str, Any]:
             out["kappa_strata"] = rows
     if isinstance(below := d.get("kappa_strata_below"), list):
         out["kappa_strata_below"] = [str(b)[:90] for b in below if isinstance(b, str)][:40]
-    return {**out, **voice_view(d.get("voice"))}       # AA-921 WM-27: the result word and counts only
+    return {**out, **voice_view(d.get("voice")), **jc.bar_view(d.get("calibration_bar"), out)}   # AA-921 WM-27, S302
 
 
 async def run_verdicts(conn, run_ids: list[str]) -> dict[str, dict]:

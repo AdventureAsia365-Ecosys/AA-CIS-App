@@ -302,7 +302,7 @@ def test_low_kappa_judge_is_informative():
     wrong = [i["item_id"] for i in items if i["split"] == "tune"][:5]
     store = FakeStore(items)
     out, writer, _ = run(store, r2.R2Config(writer="a1"), judge=make_judge(wrong_on=wrong))
-    assert out.judge_kappa is not None and out.judge_kappa < cfg.MIN_KAPPA and not out.judge_counts
+    assert out.judge_kappa is not None and out.judge_kappa < cfg.min_kappa() and not out.judge_counts
     assert out.verdict == "informative"
     # S271 W0: require_calibrated (the default) stops before any writer call
     assert writer.calls == [] and (out.stop_reason, out.stopped_phase) == ("completed", "calibrate")

@@ -157,8 +157,8 @@ def test_cohen_kappa():
 
 
 def test_judge_counts_needs_kappa_and_pairs():
-    assert ec.judge_counts(0.8, cfg.MIN_KAPPA_PAIRS)
-    assert not ec.judge_counts(0.8, cfg.MIN_KAPPA_PAIRS - 1)
+    assert ec.judge_counts(0.8, cfg.min_kappa_pairs())
+    assert not ec.judge_counts(0.8, cfg.min_kappa_pairs() - 1)
     assert not ec.judge_counts(0.59, 40)
     assert not ec.judge_counts(None, 40)
 

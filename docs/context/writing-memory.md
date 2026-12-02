@@ -69,6 +69,16 @@ record), and a first activation of a release with content or of an L0 lexicon ru
 (the Releases drawer and the candidate drawer show why). Rollback, retire, the memory switch, empty releases (release
 0, the rollback drill), R0 and R2 / shadow runs are not frozen. Break-glass: `WRITING_MEMORY_R1_GATE=off` (api and
 worker); the summary's `mine_trigger.r1` shows the switch and the frozen writers.
+**The R1 record** (root ADR 0020 Note S302): a calibrate-only run of the R2 runner with `--run-kind r1`, the judge pinned
+to one model and one connection (`--judge-model`, `--judge-connection`), on every labelled golden item of the writer
+(writer-wide scope), no release, no seeded fault, no side or fixed sample, logged under `writing_memory_eval`. It calls
+no writer, stops after the kappa block and finishes `pass` when the judge counts, else `fail` (`details.r1.reason`:
+`too_few_pairs`, `too_few_labels` or `kappa_below`; a budget stop or an error is `invalid`); an R1 fail is never a
+regression. The bar is the same one that decides whether an R2 run's judge counts: three settings (CIS 518, Platform ›
+Settings, maker_checker) `cis.writing_memory.judge_min_kappa` (0.6), `judge_min_kappa_pairs` (10) and
+`judge_min_kappa_per_label` (3); their floors are those defaults, so the bar can only be made stricter, and every run
+records the bar it used (`details.calibration_bar`). The R1 record unfreezes writing memory for its writer only; it is
+not the claim-instrument bar of ADR 0020 D7 (`services/ground_truth/r1.py`) that a gate needs to hold live content.
 Signals reach `pass` through the fact filter (`writing_signal_fact_filter`, `fact_filter.py`, $0, daily from the
 api ops sampler while signals are pending): an edit that adds a number, time, price or promise word the text and
 the source lack fails (quarantined), an added name is grey (admin confirms), a style edit passes. The backfill
@@ -180,8 +190,8 @@ candidate release (or today's writers) against the golden set: the judge calibra
 (every run) and the stored controls re-judged by the current judge (stage `writing_memory_eval`, CIS 291; regenerated
 only in a `reverify` run), then probe (<= 3, traps first) -> tune ->
 holdout of the affected tiers, each candidate written through the real writer path (`eval_writers.py`; T9 = the first
-write only) and checked for a new hard fact class (counts only when the judge's kappa vs the labels >= 0.6, and since
-S271 W0 only on a candidate verdict fail against a control verdict pass), a QA
+write only) and checked for a new hard fact class (counts only when the judge's kappa vs the labels reaches the
+calibration bar, settings `cis.writing_memory.judge_min_kappa*` since AA-921 S302, and since S271 W0 only on a candidate verdict fail against a control verdict pass), a QA
 trace and another tenant's text (`eval_checks.py`); fail-only early stop; hard cap <= $10 a run from llm_call_log.
 S271 W0 (AA-900): controls are paired on (`sample_id`, `input_sha256`), and release 0 / an empty release whose eval run
 is the baseline of an older golden version uses this version's baseline (`details.control_run_stale`); the run is

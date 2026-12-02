@@ -3,11 +3,12 @@
 // (services/writing_memory/releases.py: TRANSITIONS, the route guards, evidence_problem). Run: npm run test:unit.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
   CHECK_CODE_LABELS, EVIDENCE_NEEDED, actorLabel, checkSentence, checkTone, evidenceOk, evidenceWord, isUuid,
-  monthStart, releaseActions, releaseTone,
+  kappaBar, monthStart, releaseActions, releaseTone,
 } from "./writingMemory.ts";
 
 const run = (run_kind, verdict, extra = {}) => ({ run_kind, verdict, finished: true, ...extra });
@@ -84,4 +85,24 @@ test("check verdict tones and sentences follow post_activation.verdict", () => {
 test("every violation code check_write emits has a label, and no label names an issue id", () => {
   for (const code of ["qa_trace", "tenant_leak", "fingerprint_mismatch"]) assert.ok(CHECK_CODE_LABELS[code], code);
   for (const label of Object.values(CHECK_CODE_LABELS)) assert.doesNotMatch(label, /\b(AA|WM)-\d+/);
+});
+
+// AA-921 S302: the judge-calibration bar is three admin settings; the run card renders the run's own bar
+test("kappaBar reads the run's bar and refuses a malformed one", () => {
+  const bar = { min_kappa: 0.7, min_pairs: 20, min_per_label: 4 };
+  assert.deepEqual(kappaBar({ calibration_bar: bar }), bar);
+  assert.equal(kappaBar({}), null);
+  assert.equal(kappaBar(null), null);
+  assert.equal(kappaBar({ calibration_bar: { min_kappa: "0.7", min_pairs: 20, min_per_label: 4 } }), null);
+  assert.equal(kappaBar({ calibration_bar: { min_kappa: 0.7, min_pairs: 20 } }), null);
+});
+
+test("the Releases copy states no kappa bar number: it renders the run's bar (EN and VI)", () => {
+  const src = readFileSync(new URL("../app/admin/lab/writing-memory/releases.messages.ts", import.meta.url), "utf8");
+  const lines = src.split("\n").filter((l) => /kappa|ngưỡng|cặp|pairs|label/i.test(l));
+  for (const l of lines) assert.doesNotMatch(l, /(>=|Under|Dưới)\s*\d/, l.trim());
+  for (const key of ["kappaCounts", "kappaNotCounts", "kappaBelow"]) {
+    const n = src.split(`${key}: (b: KappaBar | null`).length - 1;
+    assert.equal(n, 2, `${key} takes the bar in EN and VI`);
+  }
 });

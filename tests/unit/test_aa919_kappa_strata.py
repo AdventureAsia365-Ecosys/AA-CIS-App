@@ -11,6 +11,7 @@ import pytest
 from services.writing_memory import config as cfg
 from services.writing_memory import eval_checks as ec
 from services.writing_memory import r2
+from shared import settings
 
 TEN_A = "00000000-0000-4000-8000-00000000000a"
 TEN_B = "00000000-0000-4000-8000-00000000000b"
@@ -60,10 +61,10 @@ def test_a_stratum_can_disagree_while_the_overall_kappa_passes():
     b = [_rec("pass", "fail", tenant=TEN_B)] * 4 + [_rec("pass", "pass", tenant=TEN_B)] * 3 \
         + [_rec("fail", "fail", tenant=TEN_B)] * 3
     rows = ec.kappa_by_stratum(a + b)
-    assert rows[0]["kappa"] >= cfg.MIN_KAPPA and not rows[0]["below"]
+    assert rows[0]["kappa"] >= cfg.min_kappa() and not rows[0]["below"]
     ra, rb = _row(rows, "tenant", TEN_A), _row(rows, "tenant", TEN_B)
     assert ra["kappa"] == 1.0 and not ra["below"]
-    assert rb["measurable"] and rb["kappa"] < cfg.MIN_KAPPA and rb["below"]
+    assert rb["measurable"] and rb["kappa"] < cfg.min_kappa() and rb["below"]
     assert ec.strata_below(rows) == [f"tenant:{TEN_B}"]
 
 
@@ -114,7 +115,13 @@ def test_strata_label_counts_show_what_the_golden_set_can_measure():
 
 
 def test_the_gate_threshold_is_unchanged():
-    assert cfg.MIN_KAPPA == 0.6 and cfg.MIN_KAPPA_PAIRS == 10 and cfg.MIN_KAPPA_PER_LABEL == 3
+    """AA-921 S302: the bar is three settings now; their compiled defaults are the old constants and their floors keep
+    an administrator from loosening it (the CIS 284 CHECK needs kappa >= 0.6 whenever the judge counts)."""
+    assert cfg.kappa_bar() == {"min_kappa": 0.6, "min_pairs": 10, "min_per_label": 3}
+    for key, floor in ((cfg.JUDGE_MIN_KAPPA_SETTING, 0.6), (cfg.JUDGE_MIN_KAPPA_PAIRS_SETTING, 10),
+                       (cfg.JUDGE_MIN_KAPPA_PER_LABEL_SETTING, 3)):
+        d = settings.definition(key)
+        assert float(d.min_value) == floor and float(d.default_value) == floor
 
 
 # ── the R2 runner stores them ──────────────────────────────────────────────────────────────────────────────────────

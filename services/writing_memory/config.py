@@ -71,10 +71,46 @@ SHADOW_STAGE = "writing_memory_shadow"  # the llm_call_log label of every shadow
 R2_RUN_CAP_USD = 10.0            # E4 / D3: <= $10 per R2 run; a run may be given a LOWER cap, never a higher one
 SHADOW_RUN_CAP_USD = 7.0         # qlint: allow a dollar cap (cost-cuts K3: T2 50 x $0.10 + 20 x $0.10), not a score
 R2_PROBE_SIZE = 3                # WM-19 scope 1: a 3-item probe first
-MIN_KAPPA = 0.6                  # WM-19 scope 4: the judge counts toward stops only at kappa >= 0.6 ...
-MIN_KAPPA_PAIRS = 10             # ... measured on >= 10 labelled controls (fewer: informative only)
-MIN_KAPPA_PER_LABEL = 3          # ... with >= 3 pass AND >= 3 fail labels among them (S255: a one-class label set
-#                                  gives kappa 1.0 to a judge that never had to find a failure, or swings on one item)
+# WM-19 scope 4 / S255, settings since AA-921 S302 (CIS 518, Platform › Settings, maker_checker): the eval judge
+# counts toward stops (an R2 run) and a writing-memory R1 run passes only at kappa >= judge_min_kappa, measured on
+# >= judge_min_kappa_pairs labelled controls with >= judge_min_kappa_per_label pass AND fail labels among them (a
+# one-class label set gives kappa 1.0 to a judge that never had to find a failure, or swings on one item). The floors
+# of the definitions (0.6 / 10 / 3) are the old constants: an administrator may only make the bar stricter, and the
+# CIS 284 CHECK (judge_counts => judge_kappa >= 0.6) stays true. Read `kappa_bar()` for the bar in force.
+JUDGE_MIN_KAPPA_SETTING = "cis.writing_memory.judge_min_kappa"
+JUDGE_MIN_KAPPA_PAIRS_SETTING = "cis.writing_memory.judge_min_kappa_pairs"
+JUDGE_MIN_KAPPA_PER_LABEL_SETTING = "cis.writing_memory.judge_min_kappa_per_label"
+
+
+def min_kappa() -> float:
+    """The judge-calibration kappa bar in force."""
+    return float(_settings.get(JUDGE_MIN_KAPPA_SETTING))
+
+
+def min_kappa_pairs() -> int:
+    """Labelled pairs the kappa must be measured on, in force."""
+    return int(_settings.get(JUDGE_MIN_KAPPA_PAIRS_SETTING))
+
+
+def min_kappa_per_label() -> int:
+    """Pass labels AND fail labels needed among those pairs, in force."""
+    return int(_settings.get(JUDGE_MIN_KAPPA_PER_LABEL_SETTING))
+
+
+def kappa_bar() -> dict:
+    """The whole bar in force, read once (a run holds it from its start and records it in `details`)."""
+    return {"min_kappa": min_kappa(), "min_pairs": min_kappa_pairs(), "min_per_label": min_kappa_per_label()}
+
+
+def kappa_bar_floor() -> dict:
+    """The lowest bar the three settings accept (their definitions' min_value). It is also the bar every run before
+    CIS 518 was decided on (the old constants), so the Releases tab shows it for a run that recorded no bar."""
+    def floor(key: str) -> float:
+        return float(_settings.definition(key).min_value)
+    return {"min_kappa": floor(JUDGE_MIN_KAPPA_SETTING), "min_pairs": int(floor(JUDGE_MIN_KAPPA_PAIRS_SETTING)),
+            "min_per_label": int(floor(JUDGE_MIN_KAPPA_PER_LABEL_SETTING))}
+
+
 NOISE_K = 1                      # quality-system design 4.2: one shared noise_k = 1 until a tier has >= 20 items
 MAX_ERROR_SHARE = 0.2            # more than 20% of the attempted items in error: the run is invalid
 # Pre-call reservation per item (the cap check reserves this before each item; actuals come from llm_call_log).

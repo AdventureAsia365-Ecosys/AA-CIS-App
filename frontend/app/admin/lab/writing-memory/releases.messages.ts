@@ -2,6 +2,10 @@
 // release drawer, the new-draft modal), English and Vietnamese. Writer, run-kind and content-class codes stay as sent.
 
 import { defineMessages } from "../../../_kit/core/i18n";
+import type { KappaBar } from "@/lib/writingMemory";
+
+/** A decimal written the Vietnamese way (0.6 -> "0,6"). */
+const viNum = (n: number) => String(n).replace(".", ",");
 
 /** Status of a release (lib/writingMemory.ts RELEASE_STATUSES) and the reverify flag. */
 export const RELEASE_STATUS = defineMessages(
@@ -79,13 +83,19 @@ export const R = defineMessages(
     factErrors: (n: number) => `${n} errors`,
     kappaLine: (kappa: string, pairs: number, pass: number, fail: number) =>
       `Judge kappa ${kappa} on ${pairs} labelled pairs (${pass} pass / ${fail} fail labels)`,
-    kappaCounts: "the judge counts (kappa >= 0.6)",
-    kappaNotCounts: "the judge does not count (needs kappa >= 0.6 on >= 10 pairs, >= 3 of each label)",
+    // AA-921 S302: the bar is the run's own (settings), never a number in the copy; null = a bar-less fallback
+    kappaCounts: (b: KappaBar | null) => (b ? `the judge counts (kappa >= ${b.min_kappa})`
+      : "the judge counts (calibration bar met)"),
+    kappaNotCounts: (b: KappaBar | null) => (b
+      ? `the judge does not count (needs kappa >= ${b.min_kappa} on >= ${b.min_pairs} pairs, `
+        + `>= ${b.min_per_label} of each label)`
+      : "the judge does not count (calibration bar not met)"),
     kappaStrataTitle: "Kappa per stratum",
     kappaStratumRow: (label: string, kappa: string, n: number, pass: number, fail: number) =>
       `${label}: ${kappa} (n ${n}, ${pass}/${fail})`,
     kappaTooFew: "too few to measure",
-    kappaBelow: (list: string) => `Under 0.6 in a measurable stratum: ${list}`,
+    kappaBelow: (b: KappaBar | null, list: string) =>
+      `Under ${b ? b.min_kappa : "the calibration bar"} in a measurable stratum: ${list}`,
     voiceLine: (cand: string, ctl: string, lower: number, paired: number) =>
       `Voice: distance to the tenant's own edits ${cand} with this release vs ${ctl} without (${lower} of ${paired} closer)`,
     voiceNotMeasured: "Voice: not measured (no item with a tenant edit was compared)",
@@ -253,13 +263,18 @@ export const R = defineMessages(
     factErrors: (n: number) => `${n} lỗi`,
     kappaLine: (kappa: string, pairs: number, pass: number, fail: number) =>
       `Kappa của judge ${kappa} trên ${pairs} cặp có nhãn (${pass} nhãn đạt / ${fail} nhãn trượt)`,
-    kappaCounts: "judge được tính (kappa >= 0,6)",
-    kappaNotCounts: "judge chưa được tính (cần kappa >= 0,6 trên >= 10 cặp, mỗi loại nhãn >= 3)",
+    kappaCounts: (b: KappaBar | null) => (b ? `judge được tính (kappa >= ${viNum(b.min_kappa)})`
+      : "judge được tính (đạt ngưỡng hiệu chỉnh)"),
+    kappaNotCounts: (b: KappaBar | null) => (b
+      ? `judge chưa được tính (cần kappa >= ${viNum(b.min_kappa)} trên >= ${b.min_pairs} cặp, `
+        + `mỗi loại nhãn >= ${b.min_per_label})`
+      : "judge chưa được tính (chưa đạt ngưỡng hiệu chỉnh)"),
     kappaStrataTitle: "Kappa theo nhóm",
     kappaStratumRow: (label: string, kappa: string, n: number, pass: number, fail: number) =>
       `${label}: ${kappa} (n ${n}, ${pass}/${fail})`,
     kappaTooFew: "quá ít để đo",
-    kappaBelow: (list: string) => `Dưới 0,6 ở nhóm đo được: ${list}`,
+    kappaBelow: (b: KappaBar | null, list: string) =>
+      `Dưới ${b ? viNum(b.min_kappa) : "ngưỡng hiệu chỉnh"} ở nhóm đo được: ${list}`,
     voiceLine: (cand: string, ctl: string, lower: number, paired: number) =>
       `Giọng văn: khoảng cách tới bản tenant tự sửa ${cand} với bản phát hành này, ${ctl} khi không có (${lower}/${paired} gần hơn)`,
     voiceNotMeasured: "Giọng văn: chưa đo (không có mục nào có bản tenant tự sửa được so sánh)",
