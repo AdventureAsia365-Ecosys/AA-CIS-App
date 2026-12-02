@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -16982,6 +16982,46 @@
    }
   },
   {
+   "key": "cis.t9.place_geography_mode",
+   "app": "cis",
+   "area": "content",
+   "label": "Blog check: a stop moved by the keyword, a start or a place word the trip does not give",
+   "description": "The blog trip-fact check (F17) can flag three place errors the content seed does not support: a stop's activity or name put near another place the seed does not tie it to, usually carried by the agency's SEO keyword ('a Sri Lanka safari near Colombo' when the safari is in a park in another province; a sentence that quotes the reader's search is not flagged); a route said to start at a place that is not the seed's first stop, or a day said to begin at a stop that is not that day's first and whose own line says no start; and a seed's 'lunch near X' written as 'lunch at X' or 'in X' (title and meta: the first two only). shadow (default): the findings are recorded with the check and logged, never blocking and never repaired, until a measurement shows their precision. enforce: they are F17 findings (a body finding goes to the cheap sentence repair; title and meta findings are warnings). off: not run. Blogs only. Read by services/acp_content_writing/trip_claim_settings.py on every blog quality check; an unknown or unreadable value counts as shadow. Evidence required: a $0 replay of the check on stored blogs or an eval run that shows the precision.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "enforce",
+    "shadow",
+    "off"
+   ],
+   "default_value": "shadow",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the blog check acts on place errors: a stop moved next to another place (often by the SEO keyword), a start the trip does not give, or 'at' a town the trip only stops near.",
+     "raise": "enforce: such sentences are rewritten before the blog is delivered, so readers get the route's real geography; a wrong flag costs one small rewrite.",
+     "lower": "shadow: they are only recorded for review; off: the check does not run, and only the later AI claim review can still catch them.",
+     "when": "Keep shadow until a measured run shows the flags are right; then switch to enforce with that run as evidence.",
+     "example": "With the default shadow: the keyword is 'safari near Colombo' and the safari is in a park far from Colombo. 'A safari near Colombo leads to Yala' is recorded, not rewritten; 'The route starts on the coast near Colombo and reaches Yala on Day 4' is never flagged."
+    },
+    "vi": {
+     "what": "Bước kiểm blog có xử lý lỗi về địa điểm hay không: một điểm dừng bị đặt cạnh một nơi khác (thường do từ khóa SEO), một điểm xuất phát mà chuyến đi không nêu, hoặc viết 'tại' một thị trấn mà chuyến đi chỉ dừng 'gần' đó.",
+     "raise": "enforce: những câu như vậy được viết lại trước khi giao blog, nên người đọc nhận đúng địa lý thật của lộ trình; một lần đánh dấu sai tốn một lần sửa nhỏ.",
+     "lower": "shadow: chỉ ghi lại để xem xét; off: bước kiểm không chạy, chỉ còn bước AI rà câu khẳng định phía sau có thể bắt được.",
+     "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
+     "example": "Với mặc định shadow: từ khóa là 'safari gần Colombo' còn chuyến safari ở một vườn quốc gia cách xa Colombo. Câu 'Chuyến safari gần Colombo dẫn tới Yala' được ghi lại, không bị viết lại; câu 'Lộ trình bắt đầu ở vùng biển gần Colombo và tới Yala vào ngày 4' không bao giờ bị đánh dấu."
+    }
+   }
+  },
+  {
    "key": "cis.t9.repeat_drop_near_exact",
    "app": "cis",
    "area": "content",
@@ -17054,6 +17094,46 @@
      "lower": "shadow: các nhãn chỉ được ghi lại để xem xét; off: bước kiểm không chạy.",
      "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
      "example": "Với mặc định shadow, blog của một thương hiệu gia đình đặt tiêu đề 'Lake Khövsgöl Family Trip' cho chuyến đi không hề nói dành cho gia đình sẽ được ghi lại, không bị sửa; câu 'Bạn và các con đi ngựa ra hồ' không bao giờ bị đánh dấu khi chuyến đi có chặng đi ngựa đó."
+    }
+   }
+  },
+  {
+   "key": "cis.t9.wildlife_sighting_mode",
+   "app": "cis",
+   "area": "content",
+   "label": "Blog check: wildlife a place is home to written as a sighting",
+   "description": "The blog trip-fact check (F17) can flag a sentence, title or meta description where the trip or the reader sees, spots, meets, watches or encounters animals that the content seed only says a place is home to ('Yala is home to leopards and elephants' written as 'the jeep safari is the way the route meets them', 'leopard sightings on the safari'). A sighting a trip line or Facts line of the seed states itself ('a game drive to spot elephants') is never flagged, nor is 'the park is home to leopards'. shadow (default): the findings are recorded with the check and logged, never blocking and never repaired, until a measurement shows their precision. enforce: they are F17 findings (a body finding goes to the cheap sentence repair; title and meta findings are warnings). off: not run. Blogs only. Read by services/acp_content_writing/trip_claim_settings.py on every blog quality check; an unknown or unreadable value counts as shadow. Evidence required: a $0 replay of the check on stored blogs or an eval run that shows the precision.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "enforce",
+    "shadow",
+    "off"
+   ],
+   "default_value": "shadow",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": true,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the blog check acts on a promise that the trip shows animals when the trip only says the park or reserve is home to them.",
+     "raise": "enforce: such sentences are rewritten before the blog is delivered, so readers are not promised a sighting nobody can guarantee; a wrong flag costs one small rewrite.",
+     "lower": "shadow: they are only recorded for review; off: the check does not run, and only the later AI claim review can still catch them.",
+     "when": "Keep shadow until a measured run shows the flags are right; then switch to enforce with that run as evidence.",
+     "example": "With the default shadow: the trip's day is a jeep safari in a park that is home to leopards. 'On the safari you will meet the leopards' is recorded, not rewritten; 'The park is home to leopards' is never flagged."
+    },
+    "vi": {
+     "what": "Bước kiểm blog có xử lý câu hứa chuyến đi cho khách thấy động vật trong khi nguồn chỉ nói vườn quốc gia hay khu bảo tồn là nơi chúng sinh sống hay không.",
+     "raise": "enforce: những câu như vậy được viết lại trước khi giao blog, nên người đọc không bị hứa một lần nhìn thấy mà không ai đảm bảo được; một lần đánh dấu sai tốn một lần sửa nhỏ.",
+     "lower": "shadow: chỉ ghi lại để xem xét; off: bước kiểm không chạy, chỉ còn bước AI rà câu khẳng định phía sau có thể bắt được.",
+     "when": "Giữ shadow cho tới khi một lần chạy đo được cho thấy các đánh dấu là đúng; sau đó chuyển sang enforce với lần chạy đó làm bằng chứng.",
+     "example": "Với mặc định shadow: ngày của chuyến đi là safari bằng xe jeep trong một vườn quốc gia có báo hoa mai sinh sống. Câu 'Trong chuyến safari bạn sẽ gặp những con báo' được ghi lại, không bị viết lại; câu 'Vườn là nơi sinh sống của báo hoa mai' không bao giờ bị đánh dấu."
     }
    }
   },
