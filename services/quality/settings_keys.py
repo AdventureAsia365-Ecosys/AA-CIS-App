@@ -64,6 +64,12 @@ T9_TRIP_FACT_CHECKS = (T9_BACKGROUND_VISIT_MODE, T9_TRIP_FRAMING_MODE, T9_BACKGR
 # "the source describes", "the brief", "is described as"; services/acp_content_writing/pipeline_words.py), bool, default
 # on. It switches off part of a blocking gate, so it is a quality key (ALL_KEYS) like the CIS 512 modes.
 T9_PIPELINE_WORDS_CHECK = "cis.t9.pipeline_words_check"
+# AA-1169 r5 (CIS 515, S301): two more F17 trip-fact findings of the r4 panel (wildlife a place is home to written as a
+# sighting; a moment moved by the keyword's place wording, a start the seed does not give, a lost 'near'),
+# services/acp_content_writing/trip_place_claims.py, enforce | shadow (default) | off; quality keys like CIS 512.
+T9_WILDLIFE_SIGHTING_MODE = "cis.t9.wildlife_sighting_mode"
+T9_PLACE_GEOGRAPHY_MODE = "cis.t9.place_geography_mode"
+T9_TRIP_PLACE_CHECKS = (T9_WILDLIFE_SIGHTING_MODE, T9_PLACE_GEOGRAPHY_MODE)  # CIS 515
 
 # gate modes (worker env vars before L2; the env var stays the definition's emergency override)
 MODES: dict[str, str] = {
@@ -221,7 +227,8 @@ ALL_KEYS: tuple[str, ...] = tuple(sorted(
     + list(SEED_ALIGN_CLASS_MODES.values()) + list(ADJUDICATE_CLASS_MODES.values()) + list(RULES_CONFIG.values())
     + list(F9_CLASS_ACTIONS.values()) + list(DETECTOR_MODES.values()) + [T7_DEBATE_CONTESTED_CUT,
                                                                    T7_DEBATE_MAX_CUT_FRACTION]
-    + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS) + [T9_PIPELINE_WORDS_CHECK]))
+    + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS) + [T9_PIPELINE_WORDS_CHECK]
+    + list(T9_TRIP_PLACE_CHECKS)))
 # The keys a writer prompt renders at call time (the prompt fingerprint covers them: prompt_settings_fp)
 PROMPT_KEYS: tuple[str, ...] = tuple(sorted(list(SEO.values()) + [key for pair in WRITER_AIMS.values() for key in pair]
                                             + list(T9_BLOG_CHARS) + [QUALITY["t9.blog_length_target_margin"],

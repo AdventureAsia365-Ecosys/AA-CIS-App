@@ -12,10 +12,12 @@ the S300 agent panel on the W5 T9 re-measure (w5-t9-r2) asked for, and the thres
 The modes follow the quality detector modes (cis.quality_detectors.*): ``enforce`` (an F17 finding: blocking, sent to
 the sentence repair), ``shadow`` (the default, S300 tech lead / AA-1050 "shadow first": recorded on the trip-fact
 context and logged, never blocking, never repaired, until the w5-t9-r3 measurement shows the precision) and ``off``
-(not run). A detector "warn" has no F17 form (an F17 body finding always blocks), hence ``off`` in its place. All three
-are quality keys (settings_keys.ALL_KEYS: evidence-gated, maker-checker, in settings_fp and the change-control gates
-lock; CIS 512). The readers never raise: an unreadable or unknown value is the seed default. A caller that pins a value
-(a test, a $0 replay) passes it; ``None`` reads the setting in force.
+(not run). AA-1169 r5 (CIS 515, S301) adds two more modes, same values, seed ``shadow``:
+``cis.t9.wildlife_sighting_mode`` and ``cis.t9.place_geography_mode`` (trip_place_claims.py). A detector "warn" has no
+F17 form (an F17 body finding always blocks), hence ``off`` in its place. All are quality keys
+(settings_keys.ALL_KEYS: evidence-gated, maker-checker, in settings_fp and the change-control gates lock; CIS 512). The
+readers never raise: an unreadable or unknown value is the seed default. A caller that pins a value (a test, a $0
+replay) passes it; ``None`` reads the setting in force.
 """
 from __future__ import annotations
 
@@ -32,7 +34,10 @@ MODES = (ENFORCE, SHADOW, OFF)
 BACKGROUND_VISIT_KEY = settings_keys.T9_BACKGROUND_VISIT_MODE
 TRIP_FRAMING_KEY = settings_keys.T9_TRIP_FRAMING_MODE
 DESCRIPTOR_MIN_KEY = settings_keys.T9_BACKGROUND_DESCRIPTOR_MIN
-DEFAULTS = {BACKGROUND_VISIT_KEY: SHADOW, TRIP_FRAMING_KEY: SHADOW, DESCRIPTOR_MIN_KEY: 2}
+WILDLIFE_SIGHTING_KEY = settings_keys.T9_WILDLIFE_SIGHTING_MODE  # AA-1169 r5 (CIS 515)
+PLACE_GEOGRAPHY_KEY = settings_keys.T9_PLACE_GEOGRAPHY_MODE      # AA-1169 r5 (CIS 515)
+DEFAULTS = {BACKGROUND_VISIT_KEY: SHADOW, TRIP_FRAMING_KEY: SHADOW, DESCRIPTOR_MIN_KEY: 2,
+            WILDLIFE_SIGHTING_KEY: SHADOW, PLACE_GEOGRAPHY_KEY: SHADOW}
 DESCRIPTOR_MIN_BOUNDS = (1, 5)
 
 
@@ -59,6 +64,14 @@ def trip_framing_mode(pinned: Optional[str] = None) -> str:
     return _mode(TRIP_FRAMING_KEY, pinned)
 
 
+def wildlife_sighting_mode(pinned: Optional[str] = None) -> str:
+    return _mode(WILDLIFE_SIGHTING_KEY, pinned)
+
+
+def place_geography_mode(pinned: Optional[str] = None) -> str:
+    return _mode(PLACE_GEOGRAPHY_KEY, pinned)
+
+
 def descriptor_min(pinned: Optional[int] = None) -> int:
     raw = pinned if pinned is not None else _read(DESCRIPTOR_MIN_KEY)
     try:
@@ -70,4 +83,5 @@ def descriptor_min(pinned: Optional[int] = None) -> int:
 
 
 __all__ = ["BACKGROUND_VISIT_KEY", "DEFAULTS", "DESCRIPTOR_MIN_BOUNDS", "DESCRIPTOR_MIN_KEY", "ENFORCE", "MODES", "OFF",
-           "SHADOW", "TRIP_FRAMING_KEY", "background_visit_mode", "descriptor_min", "trip_framing_mode"]
+           "PLACE_GEOGRAPHY_KEY", "SHADOW", "TRIP_FRAMING_KEY", "WILDLIFE_SIGHTING_KEY", "background_visit_mode",
+           "descriptor_min", "place_geography_mode", "trip_framing_mode", "wildlife_sighting_mode"]
