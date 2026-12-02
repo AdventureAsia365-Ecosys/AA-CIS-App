@@ -1,7 +1,7 @@
 // app/admin/overview/_components/opsUi.tsx
 // AA-858 — small building blocks shared by the four ops-overview cards (kit tokens only, inline styles).
 import { CloudOff, ExternalLink } from "lucide-react";
-import { Badge, K, sans, useIsPhone, useT } from "../../../_kit";
+import { Badge, K, sans, useIsPhone, useT, SPACE, TYPE } from "../../../_kit";
 import type { Lang } from "../../../_kit/core/i18n";
 import { SourceHint } from "./SourceHint";
 import { APP_STATUS_LABEL, type AppStatus } from "../../../../lib/platform";
@@ -75,7 +75,7 @@ export function OpsCard({
           display: "flex",
           alignItems: "flex-start",
           justifyContent: "space-between",
-          gap: 12,
+          gap: SPACE.md,
           flexWrap: "wrap",
           marginBottom: 14,
         }}
@@ -93,7 +93,7 @@ export function OpsCard({
             {title}
             {source && <SourceHint source={source} />}
           </h2>
-          {subtitle && <div style={{ fontSize: 12, color: K.muted, marginTop: 3 }}>{subtitle}</div>}
+          {subtitle && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{subtitle}</div>}
         </div>
         {link && (
           <a
@@ -102,13 +102,13 @@ export function OpsCard({
             target={link.external ? "_blank" : undefined}
             rel={link.external ? "noopener noreferrer" : undefined}
             style={{
-              fontSize: 12,
+              fontSize: TYPE.caption,
               color: K.accentDeep,
               textDecoration: "none",
               fontWeight: 500,
               display: "inline-flex",
               alignItems: "center",
-              gap: 4,
+              gap: SPACE.xs,
               whiteSpace: "nowrap",
             }}
           >
@@ -137,7 +137,7 @@ export function UnavailableNote({ section }: { section: Unavailable }) {
         border: `1px dashed ${K.line}`,
         borderRadius: 10,
         color: K.muted,
-        fontSize: 13,
+        fontSize: TYPE.small,
       }}
     >
       <CloudOff size={18} style={{ color: K.muted2, flexShrink: 0 }} aria-hidden />
@@ -183,7 +183,7 @@ export function Kpi({
     >
       <div
         style={{
-          fontSize: 11,
+          fontSize: TYPE.caption,
           fontWeight: 600,
           color: K.muted,
           minWidth: 0,
@@ -199,13 +199,13 @@ export function Kpi({
           color,
           fontVariantNumeric: "tabular-nums",
           letterSpacing: "-0.02em",
-          marginTop: 2,
+          marginTop: SPACE["2xs"],
           whiteSpace: "nowrap",
         }}
       >
         {value}
       </div>
-      {sub != null && <div style={{ fontSize: 11, color: subColor, marginTop: 2 }}>{sub}</div>}
+      {sub != null && <div style={{ fontSize: TYPE.caption, color: subColor, marginTop: SPACE["2xs"] }}>{sub}</div>}
     </div>
   );
 }

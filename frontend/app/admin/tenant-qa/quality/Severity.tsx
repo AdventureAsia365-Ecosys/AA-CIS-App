@@ -3,7 +3,7 @@
 // Content Quality drawers. Severity rules: lib/gateSeverity.ts (findings when the entry has them, else the entry's
 // own `blocking`).
 
-import { K, mono, Badge, useT } from "../../../_kit";
+import { K, mono, Badge, useT, SPACE, TYPE } from "../../../_kit";
 import { SEVERITY_TONE, findingsOf, type LedgerEntryLike, type Severity } from "@/lib/gateSeverity";
 import { D } from "./drawer.messages";
 import { useCqText } from "./useCqText";
@@ -24,7 +24,7 @@ export function SourceNote({ source }: { source: string | null | undefined }) {
   const { gateLabel } = useCqText();
   if (!source) return null;
   return (
-    <span style={{ fontSize: 10.5, color: K.muted }} title={source}>
+    <span style={{ fontSize: TYPE.caption, color: K.muted }} title={source}>
       {t("foundBy")} {gateLabel(source)} <span style={{ fontFamily: mono }}>{source}</span>
     </span>
   );
@@ -36,7 +36,7 @@ export function FindingList({ entry }: { entry: LedgerEntryLike }) {
   const findings = findingsOf(entry);
   if (findings.length === 0) return <span style={{ color: K.muted }}>{t("failedNoDetail")}</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {findings.map((f, j) => (
         <div key={j} data-testid="cq-finding" style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
           <SeverityBadge severity={f.severity} />

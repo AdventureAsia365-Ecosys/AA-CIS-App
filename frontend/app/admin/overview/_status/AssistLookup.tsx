@@ -10,7 +10,7 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ErrorState, K, SegmentedControl, WriteOnly, apiGet, apiSend, useFormat, useT } from "../../../_kit";
+import { Button, ErrorState, K, SegmentedControl, WriteOnly, apiGet, apiSend, useFormat, useT, SPACE, TYPE } from "../../../_kit";
 import { changesPath, costText, windowWords, type ChangesAnswer } from "@/lib/opsAssist";
 import { ASSIST } from "../assist.messages";
 import { useMayAsk } from "./useMayAsk";
@@ -35,10 +35,10 @@ function Phrased({ data }: { data: ChangesAnswer }) {
   }
   const rows = new Map([...data.changes, ...data.events].map((r) => [r.id, r]));
   return (
-    <div data-testid="assist-look-ai" style={{ display: "grid", gap: 4, padding: 8, borderRadius: 6,
+    <div data-testid="assist-look-ai" style={{ display: "grid", gap: SPACE.xs, padding: SPACE.sm, borderRadius: 6,
       background: K.accentSoft, minWidth: 0 }}>
       <span style={{ ...small, fontWeight: 700 }}>{t("lookAi")}</span>
-      <p style={{ margin: 0, fontSize: 13, color: K.ink }}>{data.ai_answer.text}</p>
+      <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{data.ai_answer.text}</p>
       <span style={small}>
         {data.ai_answer.cited.map((id) => rows.get(id)?.title ?? id).join(" · ")}
         {data.llm?.model ? ` · ${data.llm.model}, ${costText(data.llm.cost_usd)}` : ""}
@@ -52,7 +52,7 @@ function Answer({ data }: { data: ChangesAnswer }) {
   const t = useT(ASSIST);
   const missing = Object.keys(data.unavailable ?? {});
   return (
-    <div style={{ display: "grid", gap: 4 }} data-testid="assist-look-answer">
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="assist-look-answer">
       <span style={{ fontWeight: 600, color: K.ink }}>{data.answer.headline}</span>
       {data.answer.lines.map((l, i) => <span key={i} style={{ ...small, overflowWrap: "anywhere" }}>{l}</span>)}
       <span style={small}>
@@ -118,7 +118,7 @@ export function AssistLookup() {
   const t = useT(ASSIST);
   const { records, ai, win, windows, setChosen, phrased, ask } = useLookup();
   return (
-    <div data-testid="assist-lookup" style={{ display: "grid", gap: 8, padding: "10px 12px", minWidth: 0,
+    <div data-testid="assist-lookup" style={{ display: "grid", gap: SPACE.sm, padding: "10px 12px", minWidth: 0,
       border: `1px solid ${K.line}`, borderRadius: 8, background: K.card }}>
       <LookHeader win={win} windows={windows} onPick={setChosen} busy={ai.isFetching || !records.data}
         onPhrase={ask} />

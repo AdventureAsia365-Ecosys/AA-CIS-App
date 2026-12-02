@@ -6,7 +6,7 @@
 // (the editor keys it by the last save). Kit components only (ADR 0016).
 
 import { useEffect, useState } from "react";
-import { ApiError, Button, K, Section, apiSend, useFormat, useT, type Translator } from "../../../_kit";
+import { ApiError, Button, K, Section, apiSend, useFormat, useT, type Translator, SPACE, TYPE } from "../../../_kit";
 import {
   canPreview, msUntilExpiry, previewErrorKey, previewIssueUrl, type PreviewLink,
 } from "@/lib/contentWorkspacePreview";
@@ -14,7 +14,7 @@ import type { TourView } from "@/lib/contentWorkspace";
 import { CW } from "../messages";
 import { stack } from "./stack";
 
-const small: React.CSSProperties = { margin: 0, fontSize: 12, color: K.muted };
+const small: React.CSSProperties = { margin: 0, fontSize: TYPE.caption, color: K.muted };
 
 type T = Translator<typeof CW.en>;
 
@@ -58,9 +58,9 @@ function LinkBox({ link, expired, t }: { link: PreviewLink; expired: boolean; t:
   return (
     <div data-testid="cw-tp-preview-link" style={stack(6)}>
       <a href={link.url} target="_blank" rel="noopener noreferrer"
-        style={{ fontSize: 13, color: K.accentDeep, overflowWrap: "anywhere" }}>{t("tpvOpen")}</a>
+        style={{ fontSize: TYPE.small, color: K.accentDeep, overflowWrap: "anywhere" }}>{t("tpvOpen")}</a>
       <p style={small}>{expired ? t("tpvExpired") : t("tpvExpires", formatDateTime(link.expires_at))}</p>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <Button size="sm" variant="ghost" onClick={copy} disabled={expired} testId="cw-tp-preview-copy">
           {t("tpvCopy")}</Button>
         {copied && <span role="status" style={small}>{copied === "copied" ? t("tpvCopied") : t("tpvCopyFailed")}</span>}

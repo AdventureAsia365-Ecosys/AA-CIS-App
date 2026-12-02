@@ -15,7 +15,7 @@ import { ExternalLink } from "lucide-react";
 import { useMemo } from "react";
 import {
   Badge, DataTable, EmptyState, ErrorState, Field, K, KpiTile, Section, Select, TableSkeleton, apiGet, mono,
-  useFormat, useT, useUrlFilters, type ColumnDef,
+  useFormat, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   CALENDAR_PATH, calendarFilterOf, calendarTone, checkTone, daysUntil, filterCalendar, needsAttention, safeLink,
@@ -23,10 +23,10 @@ import {
 } from "@/lib/compliance";
 import { CALENDAR } from "./calendar.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
 const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))", gap: 10 } as const;
-const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12 } as const;
+const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 
 function useCalT() {
   return useT(CALENDAR);
@@ -43,7 +43,7 @@ function DueCell({ line, today, t }: { line: CalendarLine; today: string | null;
   if (!line.due) return <span style={small}>{line.extra ?? "—"}</span>;
   const n = daysUntil(line.due, today);
   return (
-    <span style={{ display: "grid", gap: 2 }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"] }}>
       <span>{formatDate(line.due)}</span>
       {n !== null && line.state !== "done" && (
         <span style={{ ...small, color: n < 0 ? K.danger : small.color }}>{n < 0 ? t("daysAgo", -n) : t("inDays", n)}</span>
@@ -67,8 +67,8 @@ function CalendarTable({ data, filter, t }: { data: CalendarResp; filter: Calend
       cell: ({ row: { original: r } }) => <DueCell line={r} today={today} t={t} /> },
     { id: "duty", header: t("colDuty"), accessorKey: "title",
       cell: ({ row: { original: r } }) => (
-        <span style={{ display: "grid", gap: 2 }}>
-          <span><span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{r.id}</span> {r.title}</span>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
+          <span><span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{r.id}</span> {r.title}</span>
           {needsAttention(r) && r.note && <span style={small}>{r.note}</span>}
           {r.due && r.extra && <span style={small}>{r.extra}</span>}
         </span>
@@ -81,7 +81,7 @@ function CalendarTable({ data, filter, t }: { data: CalendarResp; filter: Calend
       cell: ({ row: { original: r } }) => <span style={small}>{r.last ? formatDate(r.last) : "—"}</span> },
     { id: "check", header: t("colCheck"), accessorKey: "check",
       cell: ({ row: { original: r } }) => r.check ? (
-        <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+        <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
           <span style={{ ...small, fontFamily: mono }}>{r.check}</span>
           {r.check_state && <Badge tone={checkTone(r.check_state)} dot={false}>
             {label(t, `check_${r.check_state}`)}</Badge>}
@@ -101,11 +101,11 @@ type CalendarView = NonNullable<CalendarResp["calendar"]>;
 function CheckHeader({ check, t }: { check: CheckView; t: CalT }) {
   const href = safeLink(check.link);
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
       <span data-testid="compliance-calendar-check-state" data-state={check.state ?? ""}>
         <Badge tone={checkTone(check.state)}>{check.state ?? "—"}</Badge>
       </span>
-      <span style={{ fontFamily: mono, fontSize: 12 }}>{check.check_id}</span>
+      <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{check.check_id}</span>
       {check.sealed && <Badge tone="neutral" dot={false}>{t("sealed")}</Badge>}
       {href && <a href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}>
         {t("openCalendarFile")}<ExternalLink size={11} /></a>}
@@ -131,7 +131,7 @@ function CheckSection({ check, cal, t }: { check: CheckView; cal: CalendarView; 
     cal.updated ? t("calendarUpdated", formatDate(cal.updated)) : null].filter(Boolean).join(" · ");
   return (
     <Section title={t("checkTitle")} testId="compliance-calendar-check" description={<CheckHeader check={check} t={t} />}>
-      <div style={{ ...small, display: "grid", gap: 4 }}>
+      <div style={{ ...small, display: "grid", gap: SPACE.xs }}>
         {check.reason && <span>{check.reason}</span>}
         {cal.today && <span>{t("asOf", formatDate(cal.today))}</span>}
         {when && <span>{when}</span>}

@@ -15,13 +15,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, K, KpiTile, Section, apiGet, mono, useT, type ColumnDef, type Tone,
+  Badge, DataTable, ErrorState, K, KpiTile, Section, apiGet, mono, useT, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import type { AppsResp, TpSpendToday, TpStageCap, TripPlannerCard } from "@/lib/platform";
 import { TP_CAPS } from "./tpCaps.messages";
 import { capRuleOf, capRuleTone } from "@/lib/spendRules";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 const STATE: Record<TpStageCap["level"], { tone: Tone; label: "stateOk" | "stateWarn" | "stateCap" }> = {
   ok: { tone: "success", label: "stateOk" },
@@ -50,7 +50,7 @@ export function TpStageCaps({ spend, testId = "tp-stage-caps" }: { spend: TpSpen
   const rule = capRuleOf(spend.cap_rule);
   const columns = useMemo<ColumnDef<TpStageCap, unknown>[]>(() => [
     { id: "stage", header: t("colStage"), accessorKey: "stage",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.stage}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{row.original.stage}</span> },
     { id: "spent", header: t("colSpent"), accessorKey: "cost_usd", meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>{usd(row.original.cost_usd)}</span> },
     { id: "calls", header: t("colCalls"), accessorKey: "calls", meta: { align: "right" } },
@@ -66,7 +66,7 @@ export function TpStageCaps({ spend, testId = "tp-stage-caps" }: { spend: TpSpen
       ) },
   ], [t]);
   return (
-    <div data-testid={testId} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8 }}>
+    <div data-testid={testId} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm }}>
       <span data-testid={`${testId}-near`} style={{ display: "inline-flex" }}>
         <Badge tone={spend.near_cap ? "warning" : "success"} dot={false}>
           {spend.near_cap ? t("nearCap", pct) : t("notNear")}
@@ -102,8 +102,8 @@ export function TripPlannerCapsSection() {
   const s = card?.spend_today ?? null;
   return (
     <Section title={t("title")} description={t("description")} testId="cost-tp-caps"
-      actions={<a href="/admin/platform/apps" style={{ fontSize: 12, color: K.accentDeep }}>{t("open")}</a>}
-      bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      actions={<a href="/admin/platform/apps" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("open")}</a>}
+      bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 10 }}>

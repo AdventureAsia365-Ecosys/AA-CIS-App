@@ -16,14 +16,14 @@
 
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { K, LinkButton, mono, useLang, useT } from "../../../_kit";
+import { K, LinkButton, mono, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import {
   actorLabel, directionWords, guideFor, nowExample, parseDraft, withValue, type GuidePart, type NowLine,
   type SettingDefinition, type ValueOf,
 } from "@/lib/settingsRegistry";
 import { SETTINGS } from "./messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 type PartKey = "guideWhat" | "guideWhen" | "guideExample" | "guideRaise_number" | "guideLower_number" |
   "guideRaise_switch" | "guideLower_switch" | "guideRaise_choice" | "guideLower_choice";
 
@@ -67,13 +67,13 @@ function EngineeringNote({ text }: { text: string }) {
   const t = useT(SETTINGS);
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ display: "grid", gap: 4 }}>
+    <div style={{ display: "grid", gap: SPACE.xs }}>
       <LinkButton tone="muted" size="sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
         {open ? t("hideNote") : t("showNote")}
       </LinkButton>
       {open && (
-        <div style={{ ...small, borderLeft: `2px solid ${K.line}`, paddingLeft: 8 }}>
+        <div style={{ ...small, borderLeft: `2px solid ${K.line}`, paddingLeft: SPACE.sm }}>
           <strong>{t("engineeringNote")}:</strong> {text}
         </div>
       )}
@@ -90,18 +90,18 @@ export function GuideDetails({ item, testId, valueOf }: { item: GuideItem; testI
   const now = valueOf ? nowText(t, nowExample(item.key, valueOf, lang)) : null;
   const parts: GuidePart[] = ["what", "raise", "lower", "when", "example"];
   return (
-    <div data-testid={testId} style={{ display: "grid", gap: 8, minWidth: 0 }}>
+    <div data-testid={testId} style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
       {guide ? (
         <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
           {parts.map((part) => (
             <div key={part} style={{ display: "grid", gap: 1 }}>
-              <dt style={{ fontSize: 12, fontWeight: 600, color: K.ink }}>{t(partKey(part, item))}</dt>
+              <dt style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t(partKey(part, item))}</dt>
               <dd style={{ ...small, color: K.body, margin: 0 }}>{guide[part]}</dd>
             </div>
           ))}
           {now && (
             <div style={{ display: "grid", gap: 1 }}>
-              <dt style={{ fontSize: 12, fontWeight: 600, color: K.ink }}>{t("guideNow")}</dt>
+              <dt style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t("guideNow")}</dt>
               <dd style={{ ...small, color: K.body, margin: 0 }} data-testid={`settings-now-${item.key}`}>{now}</dd>
             </div>
           )}
@@ -119,10 +119,10 @@ export function SettingCell({ item, badges, extra, valueOf }: {
   const t = useT(SETTINGS);
   const [open, setOpen] = useState(false);
   return (
-    <div style={{ display: "grid", gap: 4, minWidth: "min(240px, 100%)", maxWidth: 460 }}>
-      <strong style={{ fontSize: 13, overflowWrap: "anywhere" }}>{item.label}</strong>
+    <div style={{ display: "grid", gap: SPACE.xs, minWidth: "min(240px, 100%)", maxWidth: 460 }}>
+      <strong style={{ fontSize: TYPE.small, overflowWrap: "anywhere" }}>{item.label}</strong>
       {!open && <GuideSummary item={item} />}
-      <span style={{ ...small, fontFamily: mono, fontSize: 11, overflowWrap: "anywhere" }}>{item.key}</span>
+      <span style={{ ...small, fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>{item.key}</span>
       {badges}
       {extra}
       <span data-testid={`settings-explain-${item.key}`}>

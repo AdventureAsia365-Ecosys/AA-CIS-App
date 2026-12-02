@@ -8,7 +8,7 @@
 // (lib/docsReader.ts outline), so a link and a search hit land on the same place.
 
 import { useEffect, useRef, useState } from "react";
-import { K, RADIUS, useT } from "../../_kit";
+import { K, RADIUS, useT, SPACE, TYPE } from "../../_kit";
 import { HEADING_ID_PREFIX, scrollToHeading } from "../../_kit/MarkdownView";
 import { M } from "./messages";
 import type { Heading } from "@/lib/docsReader";
@@ -107,10 +107,10 @@ function TocLinks({ items, active, onGo }: { items: Heading[]; active: string; o
             }}
             style={{
               display: "block",
-              fontSize: 13,
+              fontSize: TYPE.small,
               lineHeight: 1.4,
               padding: "3px 0 3px 10px",
-              marginLeft: h.level === 3 ? 12 : 0,
+              marginLeft: h.level === 3 ? SPACE.md : 0,
               borderLeft: `2px solid ${on ? K.accent : "transparent"}`,
               color: on ? K.ink : K.muted,
               fontWeight: on ? 600 : 400,
@@ -134,10 +134,10 @@ export function DocToc({ items, sticky }: { items: Heading[]; sticky: boolean })
       <nav
         aria-label={t("onThisPage")}
         data-testid="docs-toc"
-        style={{ position: "sticky", top: 16, maxHeight: "calc(100vh - 32px)", overflowY: "auto", paddingBottom: 8 }}
+        style={{ position: "sticky", top: 16, maxHeight: "calc(100vh - 32px)", overflowY: "auto", paddingBottom: SPACE.sm }}
       >
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted,
-                      marginBottom: 8 }}>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted,
+                      marginBottom: SPACE.sm }}>
           {t("onThisPage")}
         </div>
         <TocLinks items={items} active={spy.active} onGo={spy.go} />
@@ -148,12 +148,12 @@ export function DocToc({ items, sticky }: { items: Heading[]; sticky: boolean })
     <details
       open={items.length >= 3}
       data-testid="docs-toc"
-      style={{ marginBottom: 16, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "8px 12px" }}
+      style={{ marginBottom: SPACE.lg, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.md}` }}
     >
-      <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: K.ink }}>
+      <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>
         {t("onThisPageCount", items.length)}
       </summary>
-      <nav aria-label={t("onThisPage")} style={{ marginTop: 8 }}>
+      <nav aria-label={t("onThisPage")} style={{ marginTop: SPACE.sm }}>
         <TocLinks items={items} active="" onGo={spy.go} />
       </nav>
     </details>

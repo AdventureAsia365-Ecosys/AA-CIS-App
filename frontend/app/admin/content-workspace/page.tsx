@@ -12,7 +12,7 @@ import { Link2, Plus, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import {
-  Badge, Button, DataTable, K, PageFrame, PageHeader, apiGet, useCanWrite, useFormat, useT, type ColumnDef,
+  Badge, Button, DataTable, K, PageFrame, PageHeader, apiGet, useCanWrite, useFormat, useT, type ColumnDef, SPACE,
 } from "../../_kit";
 import { CW_API, CW_PAGE, stateTone, tourHref, type TourRow } from "@/lib/contentWorkspace";
 import { CW } from "./messages";
@@ -61,7 +61,7 @@ export default function ContentWorkspacePage() {
         title={t("title")}
         description={t("description")}
         actions={
-          <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Link href={`${CW_PAGE}/supplier-links`} style={{ textDecoration: "none" }}>
               <Button variant="secondary" size="sm"><Link2 size={13} /> {t("supplierLinks")}</Button>
             </Link>

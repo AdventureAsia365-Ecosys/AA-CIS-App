@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, K, LatencyStrip, SegmentedControl, StatusBadge,
-  TraceTimeline, apiGet, mono, serif, useT, type ColumnDef, type TimelineEvent,
+  TraceTimeline, apiGet, mono, serif, useT, type ColumnDef, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
   TRACE_SOURCES, callTone, callsHref, tracePath, traceHref, usd, type TraceEvent, type TraceResp, type TraceTarget,
@@ -27,11 +27,11 @@ import { useErrorClassText } from "./useErrorClassText";
 
 type Row = TraceEvent & { _i: number };
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: 12.5, padding: "3px 0", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: 10, fontSize: TYPE.small, padding: "3px 0", flexWrap: "wrap" }}>
       <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
       <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
     </div>
@@ -61,7 +61,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
     const err = typeof e.detail?.error === "string" ? e.detail.error : null;
     return {
       id: String(e._i), at: e.at, label: tsrc(e.source), tone: callTone(e.outcome),
-      title: <><span style={{ fontFamily: mono, fontSize: 12 }}>{e.stage ?? e.what ?? "—"}</span>
+      title: <><span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{e.stage ?? e.what ?? "—"}</span>
         {" "}<span style={{ color: K.muted }}>{outcomeText(e.outcome)}</span></>,
       detail: [who, errorText(e.error_class), err?.slice(0, 120)].filter(Boolean).join(" · ") || null,
       amount: usd(e.cost_usd), durationMs: e.latency_ms,
@@ -75,14 +75,14 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
       cell: ({ row }) => <Badge dot={false}>{tsrc(row.original.source)}</Badge> },
     { id: "stage", header: t("colStageWhat"), accessorFn: (r) => r.stage ?? r.what ?? "",
       cell: ({ row: { original: e } }) => (
-        <span style={{ display: "grid", gap: 2, fontFamily: mono, fontSize: 12, overflowWrap: "anywhere" }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"], fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
           <span>{e.stage ?? "—"}</span>
           {e.what && e.what !== e.stage && <span style={{ color: K.muted }}>{e.what}</span>}
         </span>
       ) },
     { id: "model", header: t("colModel"), accessorFn: (r) => r.model ?? r.provider ?? "",
       cell: ({ row: { original: e } }) => (
-        <span style={{ display: "grid", gap: 2, fontFamily: mono, fontSize: 12, overflowWrap: "anywhere" }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"], fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
           <span>{e.model ?? e.provider ?? "—"}</span>
           {e.account && <span style={{ color: K.muted }}>{accountName(e.account, dir, accountText)}</span>}
         </span>
@@ -92,7 +92,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
         const known = e.outcome != null && e.outcome in OUTCOME.en;
         const err = typeof e.detail?.error === "string" ? e.detail.error : null;
         return (
-          <span style={{ display: "grid", gap: 2, justifyItems: "start" }}>
+          <span style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "start" }}>
             <Badge tone={callTone(e.outcome)} dot={false}>
               {known ? tout(e.outcome as keyof typeof OUTCOME.en) : (e.outcome ?? "—")}
             </Badge>
@@ -102,7 +102,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
       } },
     { id: "cost", header: t("colCostTokens"), accessorFn: (r) => r.cost_usd ?? 0, meta: { align: "right" },
       cell: ({ row: { original: e } }) => (
-        <span style={{ display: "grid", gap: 2, justifyItems: "end", fontFamily: mono, whiteSpace: "nowrap" }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end", fontFamily: mono, whiteSpace: "nowrap" }}>
           <span>{usd(e.cost_usd)}</span>
           {(e.tokens_in != null || e.tokens_out != null) && (
             <span style={{ ...small, fontFamily: mono }} title={t("colTokens")}>
@@ -134,7 +134,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
       <div data-testid="ai-gateway-trace">
         {q.isLoading && <div style={small}>{t("traceLoading")}</div>}
         {q.error && (
-          <div role="alert" style={{ fontSize: 12.5, color: K.danger }}>
+          <div role="alert" style={{ fontSize: TYPE.small, color: K.danger }}>
             {notFound ? (target.kind === "tour" ? t("traceNotFoundTour") : t("traceNotFound"))
               : t("traceLoadError", (q.error as Error).message)}
           </div>
@@ -164,9 +164,9 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
               )}
               {tour && tour.jobs.length > 0 && (
                 <Line label={t("traceJob")}>
-                  <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                     {tour.jobs.slice(0, 12).map((j) => (
-                      <a key={j.id} href={traceHref(j.id)} style={{ color: K.accentDeep, fontFamily: mono, fontSize: 12 }}
+                      <a key={j.id} href={traceHref(j.id)} style={{ color: K.accentDeep, fontFamily: mono, fontSize: TYPE.caption }}
                         title={j.id}>{j.kind}</a>
                     ))}
                   </span>
@@ -178,7 +178,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
             </div>
             <div>
               <Eyebrow>{t("traceSources")}</Eyebrow>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                 {TRACE_SOURCES.map((s) => {
                   const v = data.sources[s];
                   return (
@@ -189,10 +189,10 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
                 })}
               </div>
               {TRACE_SOURCES.filter((s) => data.sources[s].error).map((s) => (
-                <div key={s} style={{ ...small, color: K.danger, marginTop: 4 }}>{data.sources[s].error}</div>
+                <div key={s} style={{ ...small, color: K.danger, marginTop: SPACE.xs }}>{data.sources[s].error}</div>
               ))}
             </div>
-            <div style={{ display: "grid", gap: 4 }}>
+            <div style={{ display: "grid", gap: SPACE.xs }}>
               {data.notes.includes("job_not_started") && <div style={small}>{t("noteNotStarted")}</div>}
               {data.notes.includes("truncated") && <div style={small}>{t("noteTruncated", data.limit_per_source)}</div>}
               {data.notes.includes("rows_before_ledger_v2") && <div style={small}>{t("noteBeforeV2")}</div>}

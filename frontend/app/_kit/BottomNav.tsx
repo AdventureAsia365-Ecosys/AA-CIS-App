@@ -8,7 +8,7 @@
 
 import { useRouter, usePathname } from "next/navigation";
 import { Gauge, ClipboardList, Inbox, Library, ListChecks, Menu } from "lucide-react";
-import { K } from "./core/tokens";
+import { K, SPACE, TYPE } from "./core/tokens";
 import { navActive, useNavLabel } from "./adminNav";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
@@ -58,13 +58,13 @@ export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
                 <span style={bnBadge}>{pending! > 99 ? "99+" : pending}</span>
               ) : null}
             </span>
-            <span style={{ fontSize: 10.5, fontWeight: active ? 600 : 500 }}>{navLabel(it.label)}</span>
+            <span style={{ fontSize: TYPE.caption, fontWeight: active ? 600 : 500 }}>{navLabel(it.label)}</span>
           </button>
         );
       })}
       <button onClick={onOpenMore} aria-label={t("moreNavigation")} style={bnBtn(false)}>
         <Menu size={20} />
-        <span style={{ fontSize: 10.5, fontWeight: 500 }}>{t("more")}</span>
+        <span style={{ fontSize: TYPE.caption, fontWeight: 500 }}>{t("more")}</span>
       </button>
     </nav>
   );
@@ -73,7 +73,7 @@ export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
 function bnBtn(active: boolean): React.CSSProperties {
   return {
     flex: 1, minHeight: 44, display: "flex", flexDirection: "column", alignItems: "center",
-    justifyContent: "center", gap: 2, border: "none", background: "transparent",
+    justifyContent: "center", gap: SPACE["2xs"], border: "none", background: "transparent",
     cursor: "pointer", color: active ? K.accentDeep : K.muted, padding: "6px 2px",
   };
 }

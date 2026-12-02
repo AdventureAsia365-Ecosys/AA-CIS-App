@@ -10,7 +10,7 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { DataTable, K, LinkButton, useLang, useT } from "../../../_kit";
+import { DataTable, K, LinkButton, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import type { Lang } from "../../../_kit/core/i18n";
 import { aiOnBillNote, shownSum } from "../../../../lib/costWording";
 import { COST_WORDING } from "../../../../lib/costWording.messages";
@@ -35,7 +35,7 @@ function monthOnly(ym: string, lang: Lang): string {
 function ShareBar({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.max(2, Math.round((100 * value) / max)) : 0;
   return (
-    <div style={{ height: 4, background: K.line2, borderRadius: 2, marginTop: 4 }} aria-hidden>
+    <div style={{ height: 4, background: K.line2, borderRadius: 2, marginTop: SPACE.xs }} aria-hidden>
       <div style={{ width: `${pct}%`, height: "100%", background: K.accent, borderRadius: 2 }} />
     </div>
   );
@@ -110,16 +110,16 @@ function CostBody({ data }: { data: CostData }) {
           return <span data-testid="ops-cost-total" style={{ fontWeight: 700, color: K.ink }}>{t("allApps")}</span>;
         }
         if (l.kind === "service") {
-          return <span style={{ paddingLeft: 16, fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>{l.service}</span>;
+          return <span style={{ paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{l.service}</span>;
         }
         const r = l.r;
         const isOpen = open.has(r.key);
         return (
           <span data-testid={`ops-cost-row-${r.key}`} style={{ display: "block", color: K.ink, fontWeight: r.kind === "app" ? 600 : 500 }}>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
               {r.top_services.length > 0 ? (
                 <LinkButton tone="inherit" size="inherit" aria-expanded={isOpen} onClick={() => toggle(r.key)}
-                  style={{ gap: 2, color: r.kind === "untagged" ? K.amber : K.ink, fontWeight: "inherit" }}>
+                  style={{ gap: SPACE["2xs"], color: r.kind === "untagged" ? K.amber : K.ink, fontWeight: "inherit" }}>
                   {isOpen ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
                   {r.label}
                 </LinkButton>
@@ -137,7 +137,7 @@ function CostBody({ data }: { data: CostData }) {
       ...hintColumn(cw("awsBill"), cw("awsBillSrc")),
       cell: ({ row: { original: l } }) =>
         l.kind === "row" ? money(shownSum(l.r.aws_usd))
-          : l.kind === "service" ? money(l.amount, { fontSize: 12, color: K.muted })
+          : l.kind === "service" ? money(l.amount, { fontSize: TYPE.caption, color: K.muted })
             : money(shownSum(data.totals.aws_usd), { fontWeight: 600 }),
     },
     {
@@ -163,7 +163,7 @@ function CostBody({ data }: { data: CostData }) {
   return (
     <>
       {!data.has_aws_data && (
-        <div style={{ fontSize: 12, color: K.amber, marginBottom: 10 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.amber, marginBottom: 10 }}>
           {t("noAwsYet")}
         </div>
       )}
@@ -179,7 +179,7 @@ function CostBody({ data }: { data: CostData }) {
           tableMinWidth={520}
         />
       </div>
-      <ul style={{ margin: "10px 0 0", paddingLeft: 16, fontSize: 11, color: K.muted, display: "grid", gap: 2 }}>
+      <ul style={{ margin: "10px 0 0", paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.muted, display: "grid", gap: SPACE["2xs"] }}>
         {data.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}

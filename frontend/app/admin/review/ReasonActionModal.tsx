@@ -6,7 +6,7 @@
 
 import { Ban, X } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Modal, useT } from "../../_kit";
+import { K, Button, Modal, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { WritingReasonChips } from "../_components/WritingReasonChips";
 import { reviewReason, type ReasonCode } from "@/lib/writingReasons";
@@ -48,8 +48,8 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
         </>
       }
     >
-      <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, marginBottom: 4, overflowWrap: "anywhere" }}>{item.name}</div>
-      <p style={{ fontSize: 12.5, color: K.body, lineHeight: 1.6, margin: "0 0 12px" }}>{copy.body}</p>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs, overflowWrap: "anywhere" }}>{item.name}</div>
+      <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{copy.body}</p>
       <WritingReasonChips value={reason} suggested={suggested} disabled={busy} onChange={setReason} />
     </Modal>
   );

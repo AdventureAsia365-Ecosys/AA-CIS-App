@@ -15,7 +15,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast } from "../../../_kit";
+import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast, SPACE, TYPE } from "../../../_kit";
 import {
   PREF_SETTINGS_HREF, RELEASES_HREF, SUMMARY_WRITERS, WM_API, draftBlock, summaryTone,
   runOutcome, type DraftBlock, type RunQueued, type SummaryEligibility, type SummaryWriter, type VoiceMemory, type VoiceSummary,
@@ -27,7 +27,7 @@ import type { Translator } from "../../../_kit/core/i18n";
 import { VS, checkKey } from "./voiceSummary.messages";
 
 type T = Translator<typeof VS.en>;
-const row: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" };
+const row: React.CSSProperties = { display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" };
 
 function RowHead({ t, writer, s, elig }: {
   t: T; writer: SummaryWriter; s?: VoiceSummary; elig?: SummaryEligibility;
@@ -37,9 +37,9 @@ function RowHead({ t, writer, s, elig }: {
     : <Badge tone="neutral" dot={false}>{t("noSummary")}</Badge>;
   return (
     <div style={row}>
-      <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600 }}>{t(`writer_${writer}` as const)}</span>
+      <span style={{ fontFamily: mono, fontSize: TYPE.caption, fontWeight: 600 }}>{t(`writer_${writer}` as const)}</span>
       {badge}
-      <span style={{ fontSize: 11.5, color: K.muted }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>
         {elig ? t("edits", elig.signals, elig.pieces, elig.need_signals, elig.need_pieces) : t("editsUnknown")}
       </span>
     </div>
@@ -52,15 +52,15 @@ function SummaryBody({ t, s }: { t: T; s: VoiceSummary }) {
   const next = s.status === "candidate" ? ` · ${t("candidateNext")}` : "";
   return (
     <>
-      <div style={{ fontSize: 12.5, lineHeight: 1.55, color: K.ink2, overflowWrap: "anywhere" }}>{s.rule_text}</div>
+      <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink2, overflowWrap: "anywhere" }}>{s.rule_text}</div>
       {s.failed_checks.length > 0 && (
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 11.5, color: K.danger }}>
+        <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.caption, color: K.danger }}>
           {s.failed_checks.map((c) => (
             <li key={c.check}>{t(checkKey(c.check))}{c.detail ? `: ${c.detail}` : ""}</li>
           ))}
         </ul>
       )}
-      <div style={{ fontSize: 11, color: K.muted2 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>
         {t("drafted", s.created_at ? formatDateTime(s.created_at) : "—", s.support_signals ?? 0, s.support_pieces ?? 0)}
         {why}{next}
       </div>
@@ -71,7 +71,7 @@ function SummaryBody({ t, s }: { t: T; s: VoiceSummary }) {
 function BlockNote({ t, block }: { t: T; block: DraftBlock | null }) {
   if (!block || block === "no_permission") return null;
   return (
-    <span style={{ fontSize: 11.5, color: K.muted }}>
+    <span style={{ fontSize: TYPE.caption, color: K.muted }}>
       {block === "off" ? <>{t("blockOff")} <Link href={PREF_SETTINGS_HREF}
         style={{ color: K.accentDeep }}>{t("openSetting")}</Link></> : t(`block_${block}` as const)}
     </span>
@@ -87,7 +87,7 @@ function RejectForm({ t, busy, onReject, onCancel }: {
       <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
-      <div style={{ display: "flex", gap: 8 }}>
+      <div style={{ display: "flex", gap: SPACE.sm }}>
         <Button size="sm" variant="danger" disabled={reason.trim().length < 3 || busy}
           onClick={() => onReject(reason.trim())}>{t("confirmReject")}</Button>
         <Button size="sm" variant="secondary" onClick={onCancel}>{t("cancel")}</Button>
@@ -137,7 +137,7 @@ function RowActions({ t, tenantId, writer, s, block }: {
         {candidate && !rejecting && (
           <Button size="sm" variant="ghost" onClick={() => setRejecting(true)}>{t("reject")}</Button>
         )}
-        {candidate && <Link href={RELEASES_HREF} style={{ fontSize: 12, color: K.accentDeep }}>{t("openReleases")}</Link>}
+        {candidate && <Link href={RELEASES_HREF} style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("openReleases")}</Link>}
       </div>
       {rejecting && s && (
         <RejectForm t={t} busy={busy} onCancel={() => setRejecting(false)}
@@ -155,8 +155,8 @@ function WriterRow({ tenantId, writer, data, canWrite }: {
   const s = data.summaries?.find((x) => x.writer === writer);
   const block = draftBlock(data.preference, elig, s, canWrite);
   return (
-    <div data-testid={`voice-summary-${writer}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 12,
-      display: "grid", gap: 8, minWidth: 0 }}>
+    <div data-testid={`voice-summary-${writer}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.md,
+      display: "grid", gap: SPACE.sm, minWidth: 0 }}>
       <RowHead t={t} writer={writer} s={s} elig={elig} />
       {s && <SummaryBody t={t} s={s} />}
       {canWrite && <RowActions t={t} tenantId={tenantId} writer={writer} s={s} block={block} />}
@@ -171,17 +171,17 @@ export function Tenant360VoiceSummary({ tenantId }: { tenantId: string }) {
     queryFn: () => apiGet<VoiceMemory>(`${WM_API}/tenants/${tenantId}/voice`) });
   return (
     <section style={{ minWidth: 0, marginTop: 22 }} data-testid="tenant360-voice-summary">
-      <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
         margin: "18px 0 8px" }}>{t("title")}</div>
-      <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 10 }}>{t("help")}</div>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 10 }}>{t("help")}</div>
       {q.isLoading ? (
-        <div style={{ fontSize: 12, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
           <Spinner size={12} /> {t("loading")}</div>
       ) : q.isError || !q.data ? (
         <ErrorState message={t("loadError", (q.error as Error)?.message ?? "")} onRetry={() => q.refetch()} />
       ) : (
         <div style={{ display: "grid", gap: 10 }}>
-          <div style={{ fontSize: 12, color: q.data.preference.enabled ? K.success : K.muted }}>
+          <div style={{ fontSize: TYPE.caption, color: q.data.preference.enabled ? K.success : K.muted }}>
             {q.data.preference.enabled ? t("switchOn") : t("switchOff")}
           </div>
           {SUMMARY_WRITERS.map((w) => (

@@ -20,7 +20,7 @@ import { Gauge, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, ErrorState, Field, Input, K, KpiTile, Modal, TableSkeleton, apiGet, mono,
-  useT, useToast, type ColumnDef,
+  useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   SOFT_STOP_CODES, WM_API, WRITERS, actionTone, pctOrDash, usd,
@@ -34,7 +34,7 @@ import { useWmText } from "./useWmText";
 type KpiRow = { writer: Writer; b: WriterBlock };
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 style={{ fontSize: 14, margin: "6px 0 6px" }}>{children}</h2>;
+  return <h2 style={{ fontSize: TYPE.body, margin: "6px 0 6px" }}>{children}</h2>;
 }
 
 function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
@@ -64,8 +64,8 @@ function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: 
   return (
     <Modal open={!!target} onClose={onClose} title={target ? t("keepTitle", target.release_no) : ""}
       footer={<Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>{t("keep")}</Button>}>
-      <div style={{ display: "grid", gap: 10, fontSize: 13 }}>
-        <div style={{ fontFamily: mono, fontSize: 12 }}>{codes.length ? codes.join(", ") : t("keepAll")}</div>
+      <div style={{ display: "grid", gap: 10, fontSize: TYPE.small }}>
+        <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>{codes.length ? codes.join(", ") : t("keepAll")}</div>
         <Field label={t("keepReason")} required>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         </Field>
@@ -121,7 +121,7 @@ function Queue({ canAdmin }: { canAdmin: boolean }) {
   return (
     <section>
       <H>{t("queueTitle")}</H>
-      <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 8 }}>{t("queueHelp")}</div>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>{t("queueHelp")}</div>
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : (
         <DataTable tableId="wm-disagreements" data={q.data?.items ?? []} columns={cols}
           getRowId={(d) => d.item_id} loading={q.isLoading} paginate={false} compact tableMinWidth={760}
@@ -170,7 +170,7 @@ export default function MetricsTab() {
     { id: "writes", accessorFn: (r) => r.b.overall.writes, header: t("colWrites") },
     { id: "reflag", accessorFn: (r) => r.b.overall.reflag_rate ?? -1, header: t("colReflag"),
       cell: (c) => { const o = c.row.original.b.overall;
-        return <span>{pctOrDash(o.reflag_rate)}{o.reflag_ci95 && <span style={{ color: K.muted, fontSize: 11.5 }}>
+        return <span>{pctOrDash(o.reflag_rate)}{o.reflag_ci95 && <span style={{ color: K.muted, fontSize: TYPE.caption }}>
           {" "}({pctOrDash(o.reflag_ci95[0], 0)}–{pctOrDash(o.reflag_ci95[1], 0)})</span>}</span>; } },
     { id: "repeat", accessorFn: (r) => r.b.overall.repeat_error_rate ?? -1, header: t("colRepeat"),
       cell: (c) => pctOrDash(c.row.original.b.overall.repeat_error_rate) },
@@ -197,7 +197,7 @@ export default function MetricsTab() {
       cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.writer} #{c.row.original.release_no}{" "}
         {wm.owner(c.row.original.scope, c.row.original.tenant_id)}</span> },
     { id: "stops", header: t("colStops"), enableSorting: false,
-      cell: (c) => <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+      cell: (c) => <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         {c.row.original.stops.map((s) => <Badge key={s.code} tone="danger" dot={false}>{s.code}</Badge>)}
         {c.row.original.kept.map((s) => <Badge key={`k-${s.code}`} tone="warning" dot={false}>{s.code}</Badge>)}
         {!c.row.original.stops.length && !c.row.original.kept.length && "—"}</div> },
@@ -216,9 +216,9 @@ export default function MetricsTab() {
   // tableMinWidth plus the nowrap headers, 1,413 px at 1440) and pushed the header actions, the spend tile and the last
   // KPI columns past the frame (S260 F3). Capped at the frame width, the table scrolls inside its own wrapper.
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 12.5, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
         {canAdmin && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <Button variant="ghost" onClick={measure} disabled={busy} title={t("runDryTitle")}>
@@ -229,11 +229,11 @@ export default function MetricsTab() {
       </div>
       {list.error ? <ErrorState message={(list.error as Error).message} onRetry={() => list.refetch()} />
         : list.isLoading ? <TableSkeleton rows={4} cols={6} />
-        : !report ? <div style={{ fontSize: 13, color: K.muted }} data-testid="wm-metrics-empty">{t("noReport")}</div>
+        : !report ? <div style={{ fontSize: TYPE.small, color: K.muted }} data-testid="wm-metrics-empty">{t("noReport")}</div>
         : (
           <>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <strong style={{ fontSize: 14 }}>{t("week", report.week_start)}</strong>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+              <strong style={{ fontSize: TYPE.body }}>{t("week", report.week_start)}</strong>
               {dry && <Badge tone="warning" dot={false}>{t("dryRunBadge")}</Badge>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 10 }}>
@@ -242,14 +242,14 @@ export default function MetricsTab() {
             </div>
             <DataTable tableId="wm-kpis" data={kpiRows} columns={kpiCols} getRowId={(r) => r.writer}
               paginate={false} compact tableMinWidth={1100} emptyTitle={t("noReport")} />
-            <div style={{ fontSize: 12, color: K.muted }}>{t("cleanPairsHelp")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("cleanPairsHelp")}</div>
             <section>
               <H>{t("softStopsTitle")}</H>
               <DataTable tableId="wm-soft-stops" data={report.soft_stops.filter((s) => s.stops.every((x) => stopCodes.has(x.code)))}
                 columns={stopCols} getRowId={(r) => r.release_id} paginate={false} compact tableMinWidth={760}
                 emptyTitle={t("noSoftStops")} />
             </section>
-            <div style={{ fontSize: 12.5, display: "grid", gap: 4 }}>
+            <div style={{ fontSize: TYPE.small, display: "grid", gap: SPACE.xs }}>
               <div>{t("rulesLine", report.rules.expired.length, report.rules.reconfirmed.length)}</div>
               <div style={{ color: report.project_stop.flagged.length ? K.danger : K.muted }}>
                 {report.project_stop.flagged.length ? t("projectStop", report.project_stop.flagged.join(", "))

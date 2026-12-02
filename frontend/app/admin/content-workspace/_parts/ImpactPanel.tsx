@@ -5,7 +5,7 @@
 // says so, and a failed load shows a note; the box never blocks the publish. Kit components only (ADR 0016).
 
 import { useQuery } from "@tanstack/react-query";
-import { K, Section, apiGet, useT, type Translator } from "../../../_kit";
+import { K, Section, apiGet, useT, type Translator, SPACE, TYPE } from "../../../_kit";
 import {
   aaPageKey, agenciesLine, bookingLine, impactUrl, tripplannerLine, type ImpactLine, type TourImpact,
 } from "@/lib/contentWorkspaceImpact";
@@ -19,16 +19,16 @@ function lineText(line: ImpactLine, t: T): string {
   return (t as unknown as (key: string, ...args: number[]) => string)(line.key, ...line.args);
 }
 
-const small: React.CSSProperties = { margin: 0, fontSize: 12, color: K.muted };
-const listStyle: React.CSSProperties = { margin: "6px 0 0", paddingLeft: 18, fontSize: 12, color: K.ink3,
-  display: "grid", gap: 4 };
+const small: React.CSSProperties = { margin: 0, fontSize: TYPE.caption, color: K.muted };
+const listStyle: React.CSSProperties = { margin: "6px 0 0", paddingLeft: 18, fontSize: TYPE.caption, color: K.ink3,
+  display: "grid", gap: SPACE.xs };
 
 function Part({ testId, summary, open, children }: {
   testId: string; summary: string; open: boolean; children?: React.ReactNode;
 }) {
-  if (!open) return <p data-testid={testId} style={{ margin: 0, fontSize: 13, color: K.ink }}>{summary}</p>;
+  if (!open) return <p data-testid={testId} style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{summary}</p>;
   return (
-    <details data-testid={testId} style={{ fontSize: 13, color: K.ink }}>
+    <details data-testid={testId} style={{ fontSize: TYPE.small, color: K.ink }}>
       <summary style={{ cursor: "pointer", overflowWrap: "anywhere" }}>{summary}</summary>
       <div style={{ ...stack(4), marginTop: 6 }}>{children}</div>
     </details>
@@ -56,7 +56,7 @@ function Agencies({ part, t }: { part: TourImpact["tenants"]; t: T }) {
 function TripPlanner({ part, t }: { part: TourImpact["tripplanner"]; t: T }) {
   return (
     <Part testId="cw-impact-tripplanner" summary={lineText(tripplannerLine(part), t)} open>
-      <p style={{ margin: 0, fontSize: 12, color: K.ink3 }}>{lineText({ key: aaPageKey(part.aa_page), args: [] }, t)}</p>
+      <p style={{ margin: 0, fontSize: TYPE.caption, color: K.ink3 }}>{lineText({ key: aaPageKey(part.aa_page), args: [] }, t)}</p>
       {part.items.length > 0 && (
         <ul style={listStyle}>
           {part.items.map((s) => (

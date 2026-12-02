@@ -3,7 +3,7 @@
 
 import { AlertTriangle, Copy } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, K, RADIUS, Section as KitSection, mono, sans, useLang, useT } from "../../../_kit";
+import { Badge, Button, K, RADIUS, Section as KitSection, mono, sans, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import { ERASURE_WORDS_MESSAGES, ACTION_HELP_MESSAGES } from "@/lib/dataErasure.messages";
 import { actionTone, orderedTotals, type ErasureWords } from "@/lib/dataErasure";
 import { ER } from "./messages";
@@ -25,7 +25,7 @@ export function Section({ title, children, right, testId }: {
   testId?: string;
 }) {
   return (
-    <KitSection title={title} actions={right} testId={testId} style={{ marginBottom: 16 }}>
+    <KitSection title={title} actions={right} testId={testId} style={{ marginBottom: SPACE.lg }}>
       {children}
     </KitSection>
   );
@@ -44,10 +44,10 @@ export function Notice({ tone, children, testId }: {
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       style={{
         display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 14px", borderRadius: RADIUS.md,
-        background: bg, color, fontSize: 13, lineHeight: 1.5, fontFamily: sans, marginBottom: 12,
+        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: SPACE.md,
       }}
     >
-      <AlertTriangle size={16} style={{ flex: "none", marginTop: 2 }} />
+      <AlertTriangle size={16} style={{ flex: "none", marginTop: SPACE["2xs"] }} />
       <div style={{ color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{children}</div>
     </div>
   );
@@ -59,10 +59,10 @@ export function Facts({ items }: { items: { label: string; value: React.ReactNod
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
       {items.map((it) => (
         <div key={it.label} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "10px 12px", minWidth: 0 }}>
-          <div style={{ fontSize: 11.5, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>
             {it.label}
           </div>
-          <div style={{ fontSize: 15, color: K.ink, marginTop: 4, fontWeight: 600, overflowWrap: "anywhere" }}>{it.value}</div>
+          <div style={{ fontSize: 15, color: K.ink, marginTop: SPACE.xs, fontWeight: 600, overflowWrap: "anywhere" }}>{it.value}</div>
         </div>
       ))}
     </div>
@@ -84,13 +84,13 @@ export function TotalsRow({ totals, testId }: { totals: Record<string, number> |
   const t = useT(ER);
   const help = useActionHelp();
   const entries = orderedTotals(totals);
-  if (!entries.length) return <span style={{ fontSize: 13, color: K.muted }}>{t("noRows")}</span>;
+  if (!entries.length) return <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("noRows")}</span>;
   return (
-    <div data-testid={testId} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+    <div data-testid={testId} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
       {entries.map(([k, n]) => (
         <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6 }} title={help[k] ?? k}>
           <Badge tone={actionTone(k)} dot={false}>{k}</Badge>
-          <span style={{ fontFamily: mono, fontSize: 13, color: K.ink }}>{n.toLocaleString("en-US")}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink }}>{n.toLocaleString("en-US")}</span>
         </span>
       ))}
     </div>
@@ -110,10 +110,10 @@ export function Fingerprint({ value }: { value: string }) {
     }
   };
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
       <code
         data-testid="erasure-fingerprint"
-        style={{ fontFamily: mono, fontSize: 12.5, color: K.ink, overflowWrap: "anywhere", wordBreak: "break-all", minWidth: 0 }}
+        style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere", wordBreak: "break-all", minWidth: 0 }}
       >
         <strong>{value.slice(0, 8)}</strong>{value.slice(8)}
       </code>
@@ -126,11 +126,11 @@ export function Fingerprint({ value }: { value: string }) {
 
 export const inputStyle: React.CSSProperties = {
   padding: "8px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
-  fontSize: 13, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
+  fontSize: TYPE.small, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
 export const labelStyle: React.CSSProperties = {
-  display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 600, color: K.ink3, minWidth: 0,
+  display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3, minWidth: 0,
 };
 
-export const hintStyle: React.CSSProperties = { fontSize: 12, fontWeight: 400, color: K.muted, lineHeight: 1.45 };
+export const hintStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 400, color: K.muted, lineHeight: 1.45 };

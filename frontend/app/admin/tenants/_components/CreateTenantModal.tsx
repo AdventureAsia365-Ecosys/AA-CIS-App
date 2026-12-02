@@ -11,7 +11,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle, Loader2, MinusCircle } from "lucide-react";
-import { Button, Field, Input, K, Modal, Select, SegmentedControl, useT } from "../../../_kit";
+import { Button, Field, Input, K, Modal, Select, SegmentedControl, useT, SPACE, TYPE } from "../../../_kit";
 import {
   PLANS_API, PLANS_KEY, addOnChoices, crmOnboardingNote, crmOwnerField, newRequestKey, newTenantBody,
   provisionOutcome, provisionedTenantId, runSaga, sendJson, type OutcomeRow, type PlansResp, type ProvisionJob,
@@ -77,16 +77,16 @@ export function OutcomeList({ rows }: { rows: OutcomeRow[] }) {
     }
   };
   return (
-    <div data-testid="tenant-outcome" style={{ marginTop: 12 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("outcomeTitle")}</div>
+    <div data-testid="tenant-outcome" style={{ marginTop: SPACE.md }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("outcomeTitle")}</div>
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
         {rows.map((r) => {
           const { Icon, color } = OUTCOME_TONE[r.state];
           const d = detail(r);
           return (
             <li key={r.item} data-testid={`tenant-outcome-${r.item}`} data-state={r.state}
-              style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12.5, color: K.muted, minWidth: 0 }}>
-              <Icon size={14} color={color} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              style={{ display: "flex", alignItems: "flex-start", gap: SPACE.sm, fontSize: TYPE.small, color: K.muted, minWidth: 0 }}>
+              <Icon size={14} color={color} aria-hidden="true" style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
               <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                 <strong style={{ color: K.ink, fontWeight: 500 }}>{t(`outcome_${r.item}`)}</strong>
                 {" · "}{t(`outcomeState_${r.state}`)}{d ? ` (${d})` : ""}
@@ -202,7 +202,7 @@ export function CreateTenantModal({ onClose, onCreated }: {
           choices={addOnChoices(addOnPlans.data?.plans, "tripplanner")} onChange={setTpPlan} />
         {error && (
           <div role="alert" style={{ padding: "9px 12px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`,
-            borderRadius: 8, fontSize: 12, color: K.danger }}>
+            borderRadius: 8, fontSize: TYPE.caption, color: K.danger }}>
             {error}
           </div>
         )}

@@ -9,14 +9,14 @@
 // would create a cap that guards nothing. Kit only (Field, Input, Select).
 
 import { useMemo } from "react";
-import { Field, Input, K, Select, useT } from "../../_kit";
+import { Field, Input, K, Select, useT, TYPE } from "../../_kit";
 import { CALL_APPS, isReadOnlyRefusal, usd, type CallSiteRow } from "@/lib/aiGateway";
 import { SPEND_CAP_KINDS, isTightenOnlyRefusal, loosenedFields } from "@/lib/capTighten";
 export { anyOf } from "@/lib/capTighten";
 import { BUDGETS } from "./budgets.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const alertStyle = { fontSize: 12, color: K.danger } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const alertStyle = { fontSize: TYPE.caption, color: K.danger } as const;
 
 /** The providers whose job caps guard LLM calls: a job kind there should be one an LLM call site lists. */
 export const LLM_PROVIDERS = new Set(["bedrock", "openai", "anthropic", "azure_openai", "llm"]);

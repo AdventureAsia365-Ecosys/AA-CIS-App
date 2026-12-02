@@ -14,7 +14,7 @@ import { MessageSquare, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import {
   ApiError, Badge, Button, EmptyState, ErrorState, Field, K, RADIUS, TableSkeleton, Textarea, apiGet, apiSend,
-  useFormat, useT,
+  useFormat, useT, SPACE, TYPE,
 } from "../../_kit";
 import { M } from "./messages";
 import { feedbackRefusal } from "@/lib/docsFeedback";
@@ -48,7 +48,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
   if (sent) {
     return (
       <div role="status" data-testid="docs-feedback-done" style={{ display: "flex", flexWrap: "wrap", alignItems: "center",
-                                                                   gap: 10, fontSize: 13, color: K.ink2 }}>
+                                                                   gap: 10, fontSize: TYPE.small, color: K.ink2 }}>
         {t("feedbackThanks")}
         <Button size="sm" variant="ghost" onClick={() => { setSent(null); setChoice(null); setNote(""); }}>
           {t("feedbackChange")}
@@ -58,8 +58,8 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
   }
   return (
     <section aria-label={t("helpfulQuestion")} data-testid="docs-feedback">
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{t("helpfulQuestion")}</span>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("helpfulQuestion")}</span>
         <Button size="sm" variant={choice === true ? "primary" : "secondary"} onClick={() => answer(true)}
                 disabled={busy} testId="docs-feedback-yes">
           <ThumbsUp size={12} /> {t("helpfulYes")}
@@ -70,7 +70,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
         </Button>
       </div>
       {choice === false && (
-        <div style={{ marginTop: 10, display: "grid", gap: 8, maxWidth: 560 }}>
+        <div style={{ marginTop: 10, display: "grid", gap: SPACE.sm, maxWidth: 560 }}>
           <Field label={t("feedbackNoteLabel")}>
             <Textarea
               value={note}
@@ -81,7 +81,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
               data-testid="docs-feedback-note"
             />
           </Field>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: SPACE.sm }}>
             <Button size="sm" variant="primary" disabled={busy} testId="docs-feedback-send"
                     onClick={() => send.mutate({ helpful: false, comment: note.trim() || null })}>
               {t("feedbackSend")}
@@ -90,7 +90,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
         </div>
       )}
       {refusal && (
-        <div role="alert" data-testid="docs-feedback-error" style={{ marginTop: 8, fontSize: 12, color: K.danger }}>
+        <div role="alert" data-testid="docs-feedback-error" style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.danger }}>
           {t(refusal)}
         </div>
       )}
@@ -123,8 +123,8 @@ export function FeedbackView({ onOpen }: { onOpen: (path: string) => void }) {
   }
   return (
     <div data-testid="docs-feedback-view">
-      <h2 style={{ fontSize: 18, fontWeight: 700, margin: "0 0 4px", color: K.ink }}>{t("feedbackTitle")}</h2>
-      <p style={{ fontSize: 13, color: K.muted, margin: "0 0 14px" }}>
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: `0 0 ${SPACE.xs}`, color: K.ink }}>{t("feedbackTitle")}</h2>
+      <p style={{ fontSize: TYPE.small, color: K.muted, margin: "0 0 14px" }}>
         {t("feedbackDesc")} {t("feedbackTotals", data.totals.yes, data.totals.no)}.
         {data.hidden_pages ? t("feedbackHidden", data.hidden_pages) : ""}
       </p>
@@ -135,7 +135,7 @@ export function FeedbackView({ onOpen }: { onOpen: (path: string) => void }) {
           {data.pages.map((p) => (
             <section key={`${p.repo}/${p.path}`} data-testid="docs-feedback-row"
                      style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "10px 14px" }}>
-              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
                 <a
                   href={`/admin/docs?path=${encodeURIComponent(p.path)}`}
                   onClick={(e) => {
@@ -143,20 +143,20 @@ export function FeedbackView({ onOpen }: { onOpen: (path: string) => void }) {
                     e.preventDefault();
                     onOpen(p.path);
                   }}
-                  style={{ fontWeight: 600, fontSize: 14, color: K.accentDeep, textDecoration: "none" }}
+                  style={{ fontWeight: 600, fontSize: TYPE.body, color: K.accentDeep, textDecoration: "none" }}
                 >
                   {p.title}
                 </a>
                 <Badge tone="success">{t("helpfulYes")} {p.yes}</Badge>
                 <Badge tone={p.no ? "danger" : "neutral"}>{t("helpfulNo")} {p.no}</Badge>
-                <span style={{ fontSize: 12, color: K.muted }}>{t("feedbackLast", formatDateTime(p.last_at))}</span>
+                <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("feedbackLast", formatDateTime(p.last_at))}</span>
               </div>
               {p.notes.length > 0 && (
-                <ul style={{ margin: "8px 0 0", paddingLeft: 18, display: "grid", gap: 4 }}>
+                <ul style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
                   {p.notes.map((n, i) => (
-                    <li key={i} style={{ fontSize: 13, color: K.ink }}>
+                    <li key={i} style={{ fontSize: TYPE.small, color: K.ink }}>
                       {n.comment}{" "}
-                      <span style={{ fontSize: 11, color: K.muted }}>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted }}>
                         ({t("feedbackNoteBy", n.role ?? "staff", formatDateTime(n.at))}, {n.lang.toUpperCase()})
                       </span>
                     </li>

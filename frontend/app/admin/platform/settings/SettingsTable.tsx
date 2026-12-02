@@ -20,7 +20,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, ButtonGroup, ChipButton, DataTable, Input, K, Tabs, useT, type ColumnDef,
+  Badge, ButtonGroup, ChipButton, DataTable, Input, K, Tabs, useT, type ColumnDef, TYPE,
 } from "../../../_kit";
 import {
   groupByArea, matchesInArea, searchAreaCounts, searchAreaPicked, searchSettings, type SettingApp, type SettingItem,
@@ -28,7 +28,7 @@ import {
 import { SETTINGS } from "./messages";
 import { useSettingWords } from "./useSettingWords";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function SearchBox({ value, onChange }: { value: string; onChange: (q: string) => void }) {
   const t = useT(SETTINGS);

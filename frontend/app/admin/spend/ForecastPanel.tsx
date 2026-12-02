@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, useFormat, useT, type ColumnDef, type Translator,
+  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { CeFreshnessBadge, type CeFreshness } from "./CeFreshness";
 import { PanelTitle, STATUS_META, noteStyle, numStyle, panelStyle, usd, type BudgetStatus } from "./costOpsUi";
@@ -62,7 +62,7 @@ function StatusCell({ r }: { r: Projection }) {
     <span title={r.budget_source ?? undefined} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
       <Badge tone={m.tone}>{t(m.label)}</Badge>
       {r.forecast_pct_of_budget != null && (
-        <span style={{ ...numStyle, fontSize: 12, color: K.muted }}>{Math.round(r.forecast_pct_of_budget)}%</span>
+        <span style={{ ...numStyle, fontSize: TYPE.caption, color: K.muted }}>{Math.round(r.forecast_pct_of_budget)}%</span>
       )}
     </span>
   );
@@ -87,7 +87,7 @@ function useColumns(t: Translator<typeof PANELS.en>) {
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{r.label}</div>
             {r.accounts && r.accounts.length > 0 && (
-              <div style={{ fontSize: 11.5, color: K.muted }}>
+              <div style={{ fontSize: TYPE.caption, color: K.muted }}>
                 {r.accounts.map((a) => `${a.label} ${usd(a.forecast_usd)}`).join(" · ")}
               </div>
             )}
@@ -109,7 +109,7 @@ function useColumns(t: Translator<typeof PANELS.en>) {
         return (
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{r.label}</div>
-            <div style={{ fontSize: 11.5, color: r.days_missing ? K.amber : K.muted }}>
+            <div style={{ fontSize: TYPE.caption, color: r.days_missing ? K.amber : K.muted }}>
               {r.covered_to ? t("storedTo", formatDate(r.covered_to), r.days_missing ?? 0) : t("noStoredDays")}
             </div>
           </div>
@@ -158,9 +158,9 @@ export default function ForecastPanel() {
         {t("forecastTitle", data.month)}
       </PanelTitle>
       {data.ce_freshness && (
-        <div style={{ marginBottom: 8, minWidth: 0 }}><CeFreshnessBadge f={data.ce_freshness} /></div>
+        <div style={{ marginBottom: SPACE.sm, minWidth: 0 }}><CeFreshnessBadge f={data.ce_freshness} /></div>
       )}
-      <div style={{ ...noteStyle, marginBottom: 12 }}>
+      <div style={{ ...noteStyle, marginBottom: SPACE.md }}>
         {t("forecastNote", data.complete_days, data.days_in_month, data.run_rate_days)}
         {over.length > 0 && (
           <span style={{ color: K.danger, fontWeight: 600 }}>
@@ -168,7 +168,7 @@ export default function ForecastPanel() {
           </span>
         )}
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
         <DataTable<ProviderRow>
           tableId="cost-ops-forecast-providers"
           data={data.providers}

@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Server } from "lucide-react";
 import { ago, fmtSeconds, type Kind, type Worker, type WorkerHealthResp } from "./jobsShared";
-import { Badge, Button, DataTable, Eyebrow, K, Section, mono, useFormat, useT } from "../../_kit";
+import { Badge, Button, DataTable, Eyebrow, K, Section, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
 import { JOBS } from "./messages";
 
 function WorkerRow({ w, now }: { w: Worker; now: number }) {
@@ -18,8 +18,8 @@ function WorkerRow({ w, now }: { w: Worker; now: number }) {
   const agoT = (iso: string | null) => ago(iso, now, (d) => t("ago", d));
   const reaped = [...(w.last_reaped?.requeued ?? []), ...(w.last_reaped?.failed ?? [])];
   return (
-    <div style={{ fontSize: 12.5, color: K.body, marginBottom: 8 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.sm }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <span
           style={{ width: 8, height: 8, borderRadius: 4, background: w.alive ? K.success : K.muted2, display: "inline-block" }}
           aria-label={w.alive ? t("alive") : t("stopped")}
@@ -36,7 +36,7 @@ function WorkerRow({ w, now }: { w: Worker; now: number }) {
         )}
         <Badge tone={w.running_jobs >= w.max_parallel ? "warning" : "neutral"}>{t("runningOf", w.running_jobs, w.max_parallel)}</Badge>
       </div>
-      <div style={{ color: K.muted, fontSize: 11.5, marginTop: 3, marginLeft: 16 }}>
+      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: 3, marginLeft: SPACE.lg }}>
         {t("reaper", w.reaped_requeued, w.reaped_failed)}
         {w.last_reap_at && <>{t("last", fmtTime(w.last_reap_at))}{reaped.length > 0 && ` (${reaped.map(id => id.slice(0, 8)).join(", ")})`}</>}
       </div>
@@ -71,17 +71,17 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
   const orphanRunning = health.running.filter(r => !r.worker_id || !alive.some(w => w.worker_id === r.worker_id));
 
   return (
-    <Section style={{ marginBottom: 16 }} bodyStyle={{ padding: 16 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
+    <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: SPACE.lg }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
         <Server size={14} style={{ color: K.muted }} />
-        <span style={{ fontSize: 12, color: K.muted }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("separateLead")}<span style={{ fontFamily: mono, color: K.ink3 }}>aa-cis-dev-worker</span>{t("separateTail")}
         </span>
       </div>
 
-      <div style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.xl, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 340px", minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.xs }}>
             <Eyebrow>{t("workers")}</Eyebrow>
             {stopped.length > 0 && (
               <Button size="sm" variant="ghost" aria-expanded={showStopped} onClick={() => setShowStopped(v => !v)}
@@ -92,7 +92,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
           </div>
 
           {alive.length === 0 && !showStopped ? (
-            <div style={{ fontSize: 12.5, color: K.danger }}>
+            <div style={{ fontSize: TYPE.small, color: K.danger }}>
               {t("noLiveWorker", health.alive_seconds)}
             </div>
           ) : (
@@ -100,7 +100,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
               const list = byRevision.get(rev) ?? [];
               return (
                 <div key={String(rev)} style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 11, color: K.muted2, marginBottom: 4 }}>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.xs }}>
                     {t("taskDef")} {rev == null ? t("unknown") : <span style={{ fontFamily: mono, color: K.ink3 }}>:{rev}</span>}
                     {" · "}{t("workerCount", list.length)}
                   </div>
@@ -111,7 +111,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
           )}
 
           {orphanRunning.length > 0 && (
-            <div style={{ fontSize: 11.5, color: K.amber, marginTop: 6 }}>
+            <div style={{ fontSize: TYPE.caption, color: K.amber, marginTop: 6 }}>
               {t("orphan", orphanRunning.reduce((a, r) => a + r.n, 0))}
             </div>
           )}
@@ -128,19 +128,19 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
             compact
             columns={[
               { id: "kind", header: t("colKind"), accessorKey: "kind",
-                cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12, color: K.ink3 }}>{row.original.kind}</span> },
+                cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink3 }}>{row.original.kind}</span> },
               { id: "running", header: t("runningCap"), accessorFn: (r) => runningByKind[r.kind] ?? 0, cell: ({ row }) => {
                 const cap = kinds.find(x => x.kind === row.original.kind)?.concurrency;
                 const run = runningByKind[row.original.kind] ?? 0;
-                return <span style={{ fontFamily: mono, fontSize: 12, color: cap != null && run >= cap ? K.amber : K.body }}>{run}/{cap ?? "?"}</span>;
+                return <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: cap != null && run >= cap ? K.amber : K.body }}>{run}/{cap ?? "?"}</span>;
               } },
               { id: "queued", header: t("queuedReady"), accessorFn: (r) => queuedByKind[r.kind]?.n ?? 0, cell: ({ row }) => {
                 const q = queuedByKind[row.original.kind];
-                return <span style={{ fontFamily: mono, fontSize: 12 }}>{q ? `${q.n} (${q.ready})` : "0"}</span>;
+                return <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{q ? `${q.n} (${q.ready})` : "0"}</span>;
               } },
               { id: "oldest", header: t("oldestQueued"), accessorFn: (r) => queuedByKind[r.kind]?.oldest_created_at ?? "", cell: ({ row }) => {
                 const q = queuedByKind[row.original.kind];
-                return <span style={{ fontSize: 12, color: K.muted }}>{q?.oldest_created_at ? ago(q.oldest_created_at, now, (d) => t("ago", d)) : "—"}</span>;
+                return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{q?.oldest_created_at ? ago(q.oldest_created_at, now, (d) => t("ago", d)) : "—"}</span>;
               } },
             ]}
           />

@@ -16,7 +16,7 @@ import { ExternalLink, FileText } from "lucide-react";
 import { useMemo } from "react";
 import {
   Badge, DataTable, EmptyState, ErrorState, Field, InfoTip, K, Section, Select, TableSkeleton, apiGet, mono,
-  useFormat, useT, useUrlFilters, type ColumnDef,
+  useFormat, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   OBLIGATIONS_PATH, checkTone, lawsWithItems, obligationTone, pivotApplicability, safeLink, safeSourceLink,
@@ -25,9 +25,9 @@ import {
 } from "@/lib/compliance";
 import { COMPLIANCE } from "./messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
-const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12 } as const;
+const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 
 function useCT() {
   return useT(COMPLIANCE);
@@ -51,7 +51,7 @@ function MatrixCell({ row, t, reviewDays }: { row: ApplicabilityRow | undefined;
     `${t("matrixSource")}: ${row.source_title}`, t("matrixAssessed", formatDate(row.assessed_on)),
     row.note].filter(Boolean).join("\n");
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
       <Badge tone={verdictTone(row.verdict)}>{t(`verdict_${row.verdict}` as Parameters<CT>[0]) as string}</Badge>
       {row.counsel_review && <span title={t("counselTip")}><Badge tone="purple" dot={false}>{t("counsel")}</Badge></span>}
       {row.review_due && <span title={t("reviewDueTip", reviewDays)}>
@@ -69,7 +69,7 @@ function Matrix({ data, t }: { data: ObligationsResp; t: CT }) {
   const reviewDays = data.settings.applicability_review_max_age_days;
   const columns: ColumnDef<PivotRow, unknown>[] = [
     { id: "market", header: t("colMarket"), accessorKey: "market",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.market}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.market}</span> },
     { id: "segment", header: t("colSegment"), accessorKey: "segment",
       cell: ({ row: { original: r } }) => <span style={small}>
         {t(`segment_${r.segment}` as Parameters<CT>[0]) as string}</span> },
@@ -94,11 +94,11 @@ function EvidenceCell({ item, t }: { item: ObligationItem; t: CT }) {
   const { formatDate } = useFormat();
   const doc = safeLink(item.doc_url);
   return (
-    <span style={{ display: "grid", gap: 4 }}>
+    <span style={{ display: "grid", gap: SPACE.xs }}>
       {item.evidence.map((e) => {
         const href = safeLink(e.link);
         return (
-          <span key={e.check_id} style={{ display: "inline-flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+          <span key={e.check_id} style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
             <Badge tone={checkTone(e.state)}>{t(`state_${e.state}` as Parameters<CT>[0]) as string}</Badge>
             <span style={{ ...small, fontFamily: mono }}>{e.check_id}</span>
             {e.collected_at && <span style={small}>{formatDate(e.collected_at)}</span>}
@@ -120,10 +120,10 @@ function LawSection({ law, items, t }: { law: LawSummary; items: ObligationItem[
   const c = law.counts;
   const columns: ColumnDef<ObligationItem, unknown>[] = [
     { id: "ref", header: t("colRef"), accessorKey: "ref",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.ref}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.ref}</span> },
     { id: "title", header: t("colObligation"), accessorKey: "title",
       cell: ({ row: { original: r } }) => (
-        <span style={{ display: "grid", gap: 2 }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span>{r.title}</span>
           <SourceLink href={r.source_url} label={t("officialText")} />
         </span>
@@ -153,7 +153,7 @@ function LawSection({ law, items, t }: { law: LawSummary; items: ObligationItem[
       title={law.title}
       testId={`compliance-law-${law.framework}`}
       description={
-        <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
           {law.citation && <span>{law.citation}</span>}
           {law.in_force_on && <span>{t("inForce", formatDate(law.in_force_on))}</span>}
           {law.applies_from && law.applies_from !== law.in_force_on
@@ -179,7 +179,7 @@ export function ObligationsTab() {
   const shown = law === "all" ? laws : laws.filter((l) => l.framework === law);
   return (
     <div style={grid}>
-      <div role="note" data-testid="compliance-obligations-note" style={{ ...small, display: "grid", gap: 4 }}>
+      <div role="note" data-testid="compliance-obligations-note" style={{ ...small, display: "grid", gap: SPACE.xs }}>
         <span><Badge tone="warning">{t("notLegalAdvice")}</Badge></span>
         <span>{t("obligationsIntro")}</span>
       </div>

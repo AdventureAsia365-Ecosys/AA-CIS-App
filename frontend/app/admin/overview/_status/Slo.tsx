@@ -6,7 +6,7 @@
 // and a glyph, never by colour alone; a window with too few events is grey ("few events"), never green. Kit only.
 
 import Link from "next/link";
-import { DataTable, K, useT, type ColumnDef } from "../../../_kit";
+import { DataTable, K, useT, type ColumnDef, SPACE } from "../../../_kit";
 import { fmtNum, inApps, type Section, type View } from "@/lib/opsStatus";
 import { budgetBar, budgetLevel, burnLevel, fmtBurn, type BurnWindow, type Slo, type SloRow } from "@/lib/opsStatusP2";
 import { P2 } from "../p2.messages";
@@ -22,7 +22,7 @@ function burnCell(w: BurnWindow | undefined, t: PT) {
   if (!w || w.state === "none") return <span style={small}>{t("noEvents")}</span>;
   const level = burnLevel(w);
   return (
-    <span style={{ display: "grid", gap: 2 }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"] }}>
       <span style={{ fontWeight: 600, color: levelColor(level) }}>
         <LevelGlyph level={level} />{fmtBurn(w.burn)}{w.state === "alert" ? ` · ${t("burnAlert")}` : ""}
       </span>

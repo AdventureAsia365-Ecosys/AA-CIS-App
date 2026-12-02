@@ -41,7 +41,7 @@ import {
   apiGet,
   apiSend,
   useToast, PageFrame, useT, useLang,
-  ChipButton, useConfirm, type Translator,
+  ChipButton, useConfirm, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { fmtCount } from "@/lib/numberFormat";
 import { JOBS } from "./messages";
@@ -336,7 +336,7 @@ function JobsPageInner() {
               </ChipButton>
             )}
             <Button size="sm" onClick={() => refetch()}>
-              <RefreshCw size={12} style={{ marginRight: 4, animation: isFetching ? "spin .8s linear infinite" : undefined }} />{t("refresh")}
+              <RefreshCw size={12} style={{ marginRight: SPACE.xs, animation: isFetching ? "spin .8s linear infinite" : undefined }} />{t("refresh")}
             </Button>
           </>
         }
@@ -344,12 +344,12 @@ function JobsPageInner() {
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
 
       {isError && (
-        <div style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 8, background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}`, fontSize: 12.5 }}>
+        <div style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 8, background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}`, fontSize: TYPE.small }}>
           {t("loadError", error instanceof Error ? error.message : String(error))}
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
+      <div style={{ display: "flex", gap: SPACE.md, alignItems: "center", flexWrap: "wrap", marginBottom: SPACE.lg }}>
         <Tabs
           tabs={[
             { key: "jobs", label: t("tabJobs") },
@@ -359,7 +359,7 @@ function JobsPageInner() {
           active={tab}
           onChange={(k) => update({ tab: k as TabKey })}
         />
-        <div style={{ marginLeft: "auto", fontSize: 12, color: K.muted, alignSelf: "center" }}>
+        <div style={{ marginLeft: "auto", fontSize: TYPE.caption, color: K.muted, alignSelf: "center" }}>
           {t("cost30d")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(cost30d, undefined, lang)}</span>
         </div>
       </div>
@@ -369,15 +369,15 @@ function JobsPageInner() {
           {/* Status filter chips — clicking sets the status filter, clicking the active one clears it. */}
           {/* AA-1127 C3: the chips count the last 30 days (the API's summary window); the table below has no time
               limit, so the window is named here. */}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 16 }}
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", marginBottom: SPACE.lg }}
             data-testid="jobs-status-chips">
-            <span style={{ fontSize: 12, color: K.muted }}>{t("statusWindow")}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("statusWindow")}</span>
             {byStatus.map(s => (
               <ChipButton key={s.status} selected={status === s.status}
                 onClick={() => update({ status: status === s.status ? "" : s.status })}
-                style={{ borderRadius: 8, padding: "8px 12px", gap: 8 }}>
+                style={{ borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`, gap: SPACE.sm }}>
                 <StatusBadge status={s.status} />
-                <span style={{ fontFamily: mono, fontSize: 13, color: K.ink }}>{fmtCount(s.n, lang)}</span>
+                <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink }}>{fmtCount(s.n, lang)}</span>
               </ChipButton>
             ))}
           </div>

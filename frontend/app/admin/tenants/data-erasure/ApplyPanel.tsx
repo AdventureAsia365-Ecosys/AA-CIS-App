@@ -8,7 +8,7 @@
 
 import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import { Button, K, mono, useT, Checkbox, Input } from "../../../_kit";
+import { Button, K, mono, useT, Checkbox, Input, SPACE, TYPE } from "../../../_kit";
 import {
   FINGERPRINT_CONFIRM_CHARS, applyBody, applyFormProblems, applyGate, jobSubject, suggestedSnapshotId,
   totalsSentence, type ApplyForm, type ErasureJob, type ErasureSettings,
@@ -71,7 +71,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
           )}
         </Notice>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
           <Notice tone="danger">
             {t("aboutToErase")}{" "}
             <strong data-testid="erasure-apply-subject" style={{ overflowWrap: "anywhere" }}>{subjectName}</strong>.{" "}
@@ -79,7 +79,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
             <span style={{ fontFamily: mono }}>aws rds create-db-snapshot …</span>{t("applyRunsOnce")}
           </Notice>
           {gate.warnings.map((w) => <Notice key={w} tone="warning">{w}</Notice>)}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: SPACE.md }}>
             <label style={labelStyle}>
               {t("firstChars", FINGERPRINT_CONFIRM_CHARS)}
               <Input
@@ -120,7 +120,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
               <span style={hintStyle}>{t("approverHint")}</span>
             </label>
           </div>
-          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13, color: K.ink, lineHeight: 1.5 }}>
+          <label style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-start", fontSize: TYPE.small, color: K.ink, lineHeight: 1.5 }}>
             <Checkbox
               data-testid="erasure-apply-confirm"
              
@@ -134,7 +134,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
             </span>
           </label>
           {problems.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5, color: K.muted }}>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.muted }}>
               {problems.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}

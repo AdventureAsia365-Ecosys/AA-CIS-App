@@ -2,22 +2,22 @@
 // built on the kit (Forecast, DataForSEO runs, Jev). The other tabs of page.tsx are on the kit too since AA-1006.
 
 import type React from "react";
-import { K, RADIUS, sans, type Tone } from "../../_kit";
+import { K, RADIUS, sans, type Tone, SPACE, TYPE, space } from "../../_kit";
 
 export const panelStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "14px 16px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0, marginBottom: 20,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, marginBottom: space(5),
 };
 
-export const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 
 export const numStyle: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 
 export function PanelTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap",
+    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md, flexWrap: "wrap",
                   marginBottom: 10 }}>
-      <h2 style={{ fontSize: 14, fontWeight: 600, margin: 0, color: K.ink }}>{children}</h2>
+      <h2 style={{ fontSize: TYPE.body, fontWeight: 600, margin: 0, color: K.ink }}>{children}</h2>
       {aside}
     </div>
   );
@@ -27,16 +27,16 @@ export function Stat({ label, value, sub, tone }: { label: string; value: string
   const colour = tone === "danger" ? K.danger : tone === "warning" ? K.amber : tone === "success" ? K.success : K.ink;
   return (
     <div style={{ ...panelStyle, marginBottom: 0, padding: "10px 12px", display: "flex", flexDirection: "column",
-                  gap: 2 }}>
-      <span style={{ fontSize: 12, color: K.muted }}>{label}</span>
+                  gap: SPACE["2xs"] }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</span>
       <span style={{ ...numStyle, fontSize: 18, fontWeight: 600, color: colour }}>{value}</span>
-      {sub && <span style={{ fontSize: 11.5, color: K.muted2 }}>{sub}</span>}
+      {sub && <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{sub}</span>}
     </div>
   );
 }
 
 export const statGrid: React.CSSProperties = {
-  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 12, marginBottom: 16,
+  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.md, marginBottom: SPACE.lg,
 };
 
 export function usd(n: number | null | undefined, digits = 2): string {

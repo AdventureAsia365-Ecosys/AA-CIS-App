@@ -18,7 +18,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Plus, Trash2, Wallet } from "lucide-react";
 import {
   ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
-  Section, SegmentedControl, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef,
+  Section, SegmentedControl, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   CREDIT_API, creditEntryBody, thresholdValue, usd, type CreditConnection, type CreditEntry, type CreditEntryKind,
@@ -31,7 +31,7 @@ const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
 
 export const CREDIT_KEY = ["ai-gateway", "credit"] as const;
 
-const small = { fontSize: 12, color: K.muted2, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted2, lineHeight: 1.5 } as const;
 
 function useRefresh() {
   const qc = useQueryClient();
@@ -81,7 +81,7 @@ function ThresholdForm({ c }: { c: CreditConnection }) {
     mut.mutate(value);
   }
   return (
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
+    <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "flex-end" }}>
       <Field label={t("threshold")} style={{ flex: "0 1 240px" }} hint={hint}>
         <Input type="number" min={0} step="0.01" value={text} inputMode="decimal" placeholder={t("noAlert")}
           onChange={(e) => setText(e.target.value)} disabled={mut.isPending} style={{ fontFamily: mono }}
@@ -90,7 +90,7 @@ function ThresholdForm({ c }: { c: CreditConnection }) {
       <Button variant="secondary" disabled={mut.isPending || !changed || loosens} onClick={save}>
         {mut.isPending ? <Spinner size={12} /> : null}{t("saveThreshold")}
       </Button>
-      {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
     </div>
   );
 }
@@ -126,7 +126,7 @@ function AddEntryForm({ c }: { c: CreditConnection }) {
       <SegmentedControl<CreditEntryKind> label={t("kindLabel")} value={kind} onChange={setKind} size="sm"
         testId={`credit-kind-${c.connection_key}`}
         options={[{ value: "opening_balance", label: t("kindOpening") }, { value: "topup", label: t("kindTopup") }]} />
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("date")} style={{ flex: "0 1 170px" }}>
           <DateField value={date} onChange={setDate} disabled={mut.isPending} aria-label={t("date")} />
         </Field>
@@ -144,7 +144,7 @@ function AddEntryForm({ c }: { c: CreditConnection }) {
           {mut.isPending ? t("saving") : t("add")}
         </Button>
       </div>
-      {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
     </div>
   );
 }
@@ -212,7 +212,7 @@ function ConnectionCredit({ c, canEdit, canThreshold }: {
     <Section title={`${c.label}${c.enabled ? "" : ` (${t("off")})`}`}>
       <div data-testid={`credit-connection-${c.connection_key}`}
         style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: SPACE.md }}>
           <KpiTile label={t("recorded")} value={usd(c.recorded_usd, 2)}
             hint={c.since ? t("since", formatDateTime(c.since)) : undefined} />
           <KpiTile label={t("spent")} value={usd(c.spent_usd)} hint={t("spentHint")} />
@@ -220,7 +220,7 @@ function ConnectionCredit({ c, canEdit, canThreshold }: {
             valueTone={c.below_threshold ? "danger" : undefined} />
         </div>
         {c.below_threshold && (
-          <span role="status" style={{ fontSize: 12, color: K.amber }}>
+          <span role="status" style={{ fontSize: TYPE.caption, color: K.amber }}>
             {t("belowThreshold", usd(c.low_balance_usd, 2))}
             {c.last_low_alert_at ? t("lastAlert", formatDateTime(c.last_low_alert_at)) : ""}
           </span>
@@ -278,15 +278,15 @@ export function ProviderCreditPanel() {
     retry: false,
   });
   const notDeployed = isError && error instanceof ApiError && [404, 501, 503].includes(error.status);
-  if (isLoading) return <div style={{ padding: 40, textAlign: "center" }}><Spinner /></div>;
+  if (isLoading) return <div style={{ padding: SPACE["3xl"], textAlign: "center" }}><Spinner /></div>;
   if (isError && !notDeployed) {
     return <ErrorState message={error instanceof Error ? error.message : t("loadError")} onRetry={() => refetch()} />;
   }
   const connections = data?.connections ?? [];
   return (
-    <div data-testid="ai-gateway-credit" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+    <div data-testid="ai-gateway-credit" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <p style={{ ...small, margin: 0 }}>{t("intro")}</p>
-      {notDeployed && <span role="status" style={{ fontSize: 12, color: K.muted2 }}>{t("notDeployed")}</span>}
+      {notDeployed && <span role="status" style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("notDeployed")}</span>}
       {access.readOnly && (
         <div role="status" style={small} data-testid="ai-gateway-credit-read-only">{t("readOnly")}</div>
       )}

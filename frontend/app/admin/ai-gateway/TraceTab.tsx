@@ -18,7 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   Badge, Checkbox, DataTable, DateText, K, LinkButton, Section, SegmentedControl, Select, Spinner, apiGet, mono,
-  useAdminIdentity, useT, type ColumnDef,
+  useAdminIdentity, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { usd } from "@/lib/aiGateway";
 import { can } from "@/lib/rbac";
@@ -32,8 +32,8 @@ import RouteAlertsCard from "./RouteAlertsCard";
 import RouteTraceDrawer from "./RouteTraceDrawer";
 import { RT, RT_OUTCOME, RT_RUNG, RT_WINDOW } from "./routeTrace.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const num = { fontFamily: mono, fontSize: 12.5, whiteSpace: "nowrap" } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const num = { fontFamily: mono, fontSize: TYPE.small, whiteSpace: "nowrap" } as const;
 
 function RungList({ s }: { s: StageRungs }) {
   const tr = useT(RT_RUNG);
@@ -41,7 +41,7 @@ function RungList({ s }: { s: StageRungs }) {
     <span style={{ display: "grid", gap: 3 }}>
       {s.rungs.map((r) => (
         <span key={`${r.rung}-${r.model}-${r.connection}`}
-          style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 12 }}>
+          style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption }}>
           <Badge tone={r.rung === "primary" ? "success" : r.rung === "fallback" ? "warning" : "neutral"} dot={false}>
             {tr(r.rung)}</Badge>
           <span style={{ fontFamily: mono, overflowWrap: "anywhere" }}>{rungLabel(r.model, r.connection)}</span>
@@ -97,8 +97,8 @@ export default function TraceTab({ target, onOpen }: {
   const rungCols = useMemo<ColumnDef<StageRungs, unknown>[]>(() => [
     { id: "stage", header: t("colStage"), accessorKey: "stage",
       cell: ({ row: { original: s } }) => (
-        <span style={{ display: "grid", gap: 2 }}>
-          <span style={{ fontFamily: mono, fontSize: 12.5, overflowWrap: "anywhere" }}>{s.stage}</span>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{s.stage}</span>
           {s.route.length > 0 && <span style={{ ...small, fontFamily: mono, overflowWrap: "anywhere" }}
             title={t("colRoute")}>{s.route.join(" → ")}</span>}
         </span>
@@ -124,7 +124,7 @@ export default function TraceTab({ target, onOpen }: {
     { id: "stage", header: t("colStage"), accessorFn: (r) => r.stage ?? "",
       cell: ({ row: { original: r } }) => (
         <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{ fontFamily: mono, fontSize: 12.5, overflowWrap: "anywhere" }}>{r.stage ?? "—"}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{r.stage ?? "—"}</span>
           {r.route_test && <Badge tone="info" dot={false}>{t("testBadge")}</Badge>}
         </span>
       ) },
@@ -133,7 +133,7 @@ export default function TraceTab({ target, onOpen }: {
     { id: "attempts", header: t("colAttempts"), accessorFn: (r) => r.attempts ?? 0, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{row.original.attempts ?? "—"}</span> },
     { id: "served", header: t("colServedBy"), accessorFn: (r) => r.served_model ?? "",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12, overflowWrap: "anywhere" }}>
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
         {rungLabel(r.served_model, r.served_connection)}</span> },
     { id: "cost", header: t("colCost"), accessorFn: (r) => r.cost_usd ?? 0, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{usd(row.original.cost_usd)}</span> },
@@ -154,7 +154,7 @@ export default function TraceTab({ target, onOpen }: {
     { id: "tour", header: t("colTour"), accessorFn: (r) => r.tour_name ?? "",
       cell: ({ row: { original: r } }) => (
         <a href={`/admin/master-content?tour=${encodeURIComponent(r.tour_id)}`} title={t("openTour")}
-          style={{ color: K.accentDeep, fontSize: 12.5, overflowWrap: "anywhere" }}>{r.tour_name ?? t("colTour")}</a>
+          style={{ color: K.accentDeep, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{r.tour_name ?? t("colTour")}</a>
       ) },
     { id: "version", header: t("colVersion"), accessorFn: (r) => r.version ?? 0, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{row.original.version ?? "—"}</span> },
@@ -168,9 +168,9 @@ export default function TraceTab({ target, onOpen }: {
       cell: ({ row }) => <span style={{ whiteSpace: "nowrap" }}>
         {row.original.at ? <DateText value={row.original.at} withTime /> : "—"}</span> },
     { id: "tenant", header: t("colTenant"), accessorFn: (r) => r.tenant_name ?? "",
-      cell: ({ row }) => <span style={{ fontSize: 12.5 }}>{row.original.tenant_name ?? "—"}</span> },
+      cell: ({ row }) => <span style={{ fontSize: TYPE.small }}>{row.original.tenant_name ?? "—"}</span> },
     { id: "tour", header: t("colTour"), accessorFn: (r) => r.tour_name ?? "",
-      cell: ({ row }) => <span style={{ fontSize: 12.5, overflowWrap: "anywhere" }}>{row.original.tour_name ?? "—"}
+      cell: ({ row }) => <span style={{ fontSize: TYPE.small, overflowWrap: "anywhere" }}>{row.original.tour_name ?? "—"}
       </span> },
     { id: "version", header: t("colVersion"), accessorFn: (r) => r.version ?? 0, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{row.original.version ?? "—"}</span> },
@@ -184,9 +184,9 @@ export default function TraceTab({ target, onOpen }: {
       cell: ({ row }) => <span style={{ whiteSpace: "nowrap" }}>
         {row.original.at ? <DateText value={row.original.at} withTime /> : "—"}</span> },
     { id: "tenant", header: t("colTenant"), accessorFn: (r) => r.tenant_name ?? "",
-      cell: ({ row }) => <span style={{ fontSize: 12.5 }}>{row.original.tenant_name ?? "—"}</span> },
+      cell: ({ row }) => <span style={{ fontSize: TYPE.small }}>{row.original.tenant_name ?? "—"}</span> },
     { id: "channel", header: t("colChannel"), accessorFn: (r) => r.channel ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.channel ?? "—"}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{row.original.channel ?? "—"}</span> },
     { id: "state", header: t("colStatus"), accessorFn: (r) => (r.held ? 1 : 0),
       cell: ({ row }) => <Badge tone={row.original.held ? "warning" : "info"} dot={false}>
         {row.original.held ? t("held") : t("marked")}</Badge> },
@@ -202,10 +202,10 @@ export default function TraceTab({ target, onOpen }: {
   const nothing = !!content && content.tours.length === 0
     && (!canTenant || (!!tenant && tenant.versions.length === 0 && tenant.pieces.length === 0));
   return (
-    <div data-testid="ai-gateway-trace-tab" style={{ display: "grid", gap: 16, minWidth: 0 }}>
+    <div data-testid="ai-gateway-trace-tab" style={{ display: "grid", gap: SPACE.lg, minWidth: 0 }}>
       <Section testId="route-rungs" title={t("rungsTitle")} description={t("rungsIntro")} actions={windowControl}>
         {rungsQ.isLoading && <Spinner />}
-        {rungsQ.isError && <div style={{ fontSize: 12.5, color: K.danger }}>{t("loadError")}</div>}
+        {rungsQ.isError && <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("loadError")}</div>}
         {rungsQ.data && (
           <DataTable tableId="route-rungs" data={rungsQ.data.stages} columns={rungCols} getRowId={(s) => s.stage}
             compact tableMinWidth={760} paginate={rungsQ.data.stages.length > 25} emptyTitle={t("rungsEmpty")} />
@@ -213,7 +213,7 @@ export default function TraceTab({ target, onOpen }: {
       </Section>
 
       <Section testId="route-requests" title={t("requestsTitle")} description={t("requestsIntro")}>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
           <Select value={stage} onChange={(e) => setStage(e.target.value)} aria-label={t("filterStage")}
             options={[{ value: "", label: t("allStages") }, ...stages.map((s) => ({ value: s, label: s }))]}
             style={{ maxWidth: "100%", minWidth: 0, width: 260 }} data-testid="route-stage-filter" />
@@ -221,7 +221,7 @@ export default function TraceTab({ target, onOpen }: {
             label={t("onlyFallbacks")} />
         </div>
         {reqQ.isLoading && <Spinner />}
-        {reqQ.isError && <div style={{ fontSize: 12.5, color: K.danger }}>{t("loadError")}</div>}
+        {reqQ.isError && <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("loadError")}</div>}
         {reqQ.data && (
           <DataTable tableId="route-requests" data={reqQ.data.requests} columns={reqCols}
             getRowId={(r) => r.trace_id} compact tableMinWidth={900} emptyTitle={t("requestsEmpty")} />
@@ -229,23 +229,23 @@ export default function TraceTab({ target, onOpen }: {
       </Section>
 
       <Section testId="route-fallback-content" title={t("contentTitle")} description={t("contentIntro")}
-        actions={canTenant ? <a href="/admin/tenant-qa/quality" style={{ color: K.accentDeep, fontSize: 12.5 }}>
+        actions={canTenant ? <a href="/admin/tenant-qa/quality" style={{ color: K.accentDeep, fontSize: TYPE.small }}>
           {t("openQuality")}</a> : undefined}>
         {(contentQ.isLoading || (canTenant && tenantQ.isLoading)) && <Spinner />}
         {(contentQ.isError || (canTenant && tenantQ.isError)) && (
-          <div style={{ fontSize: 12.5, color: K.danger }}>{t("loadError")}</div>
+          <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("loadError")}</div>
         )}
         {nothing && <div style={small}>{t("contentEmpty")}</div>}
         {content && content.tours.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentTours")}</div>
+          <div style={{ marginBottom: SPACE.md }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentTours")}</div>
             <DataTable tableId="route-fallback-tours" data={content.tours} columns={tourCols}
               getRowId={(r) => r.id} compact tableMinWidth={560} />
           </div>
         )}
         {tenant && tenant.versions.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
+          <div style={{ marginBottom: SPACE.md }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
               {t("contentTenantVersions")}</div>
             <DataTable tableId="route-fallback-versions" data={tenant.versions} columns={versionCols}
               getRowId={(r) => r.id} compact tableMinWidth={640} />
@@ -253,7 +253,7 @@ export default function TraceTab({ target, onOpen }: {
         )}
         {tenant && tenant.pieces.length > 0 && (
           <div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentPieces")}</div>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentPieces")}</div>
             <DataTable tableId="route-fallback-pieces" data={tenant.pieces} columns={pieceCols}
               getRowId={(r) => r.piece_id} compact tableMinWidth={560} />
           </div>

@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator } from "../../../_kit";
+import { K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, TYPE } from "../../../_kit";
 import { type TenantCost, pct, usd } from "./tenant360";
 import { Tenant360AiBudget } from "./Tenant360AiBudget";
 import { T360 } from "./tenant360.messages";
@@ -23,7 +23,7 @@ const tabular: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 const KIND_TONE: Record<string, "accent" | "info" | "neutral"> = { blog: "accent", social: "info", other: "neutral" };
 
 const channelColumns = (t: T): ColumnDef<ChannelRow, unknown>[] => [
-  { accessorKey: "channel", header: t("colChannel"), cell: c => <span style={{ fontFamily: mono, fontSize: 11.5 }}>{String(c.getValue())}</span> },
+  { accessorKey: "channel", header: t("colChannel"), cell: c => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(c.getValue())}</span> },
   { accessorKey: "kind", header: t("colKind"), cell: c => <Badge tone={KIND_TONE[String(c.getValue())] ?? "neutral"} dot={false}>{String(c.getValue())}</Badge> },
   { accessorKey: "pieces", header: t("colPieces"), cell: c => <span style={tabular}>{Number(c.getValue())}</span> },
   { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{usd(c.getValue() as number, 4)}</span> },
@@ -31,14 +31,14 @@ const channelColumns = (t: T): ColumnDef<ChannelRow, unknown>[] => [
 ];
 
 const stageColumns = (t: T): ColumnDef<StageRow, unknown>[] => [
-  { accessorKey: "stage", header: t("colStage"), cell: c => <span style={{ fontFamily: mono, fontSize: 11.5 }}>{String(c.getValue())}</span> },
+  { accessorKey: "stage", header: t("colStage"), cell: c => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(c.getValue())}</span> },
   { accessorKey: "calls", header: t("colCalls"), cell: c => <span style={tabular}>{Number(c.getValue()).toLocaleString()}</span> },
   { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{usd(c.getValue() as number, 4)}</span> },
   { accessorKey: "share", header: t("colShare"), cell: c => <span style={{ ...tabular, color: K.muted }}>{pct(c.getValue() as number | null)}</span> },
 ];
 
 function H({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
 }
 
 export function Tenant360Cost({ tenantId }: { tenantId: string }) {
@@ -54,7 +54,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
     if (!d) return [];
     return d.by_stage.map(st => ({ ...st, share: d.total_cost_usd > 0 ? st.cost_usd / d.total_cost_usd : null }));
   }, [q.data]);
-  if (q.isLoading) return <div style={{ fontSize: 12, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingCost")}</div>;
+  if (q.isLoading) return <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingCost")}</div>;
   if (q.isError || !q.data) return <ErrorState message={t("costLoadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />;
   const c = q.data;
   const mg = c.margin;
@@ -95,7 +95,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
         csvFilename={`tenant-${tenantId}-cost-by-stage.csv`}
         emptyTitle={t("noSpend")} emptyDescription={t("noSpendBody")} />
 
-      <div style={{ fontSize: 11, color: K.muted2, marginTop: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 10, lineHeight: 1.5 }}>
         {c.definition} {t("costFootnote", usd(c.unattributed_to_piece_usd, 4))}
       </div>
     </div>

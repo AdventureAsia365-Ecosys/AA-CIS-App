@@ -12,7 +12,7 @@
 // "Keep the current value"), so a merge never changes the tour's operator without a person's choice.
 
 import { useEffect, useState } from "react";
-import { K, Badge, DataTable, Input, Select, useT, type ColumnDef } from "../../_kit";
+import { K, Badge, DataTable, Input, Select, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
 import { D } from "../_components/tourDraft.messages";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 
@@ -67,10 +67,10 @@ export default function MergePanel({ stagingId, onChange }: {
     onChange({ resolutions: nextChoices, reason: r, ready: ok });
   }
 
-  if (error) return <div style={{ padding: "8px 16px", fontSize: 12, color: K.danger }}>{error}</div>;
-  if (!preview) return <div style={{ padding: "8px 16px", fontSize: 12, color: K.muted }}>{t("mergeLoading")}</div>;
+  if (error) return <div style={{ padding: `${SPACE.sm} ${SPACE.lg}`, fontSize: TYPE.caption, color: K.danger }}>{error}</div>;
+  if (!preview) return <div style={{ padding: `${SPACE.sm} ${SPACE.lg}`, fontSize: TYPE.caption, color: K.muted }}>{t("mergeLoading")}</div>;
   if (preview.open_draft) {
-    return <div style={{ padding: "8px 16px", fontSize: 12, color: K.danger }}>{t("mergeOpenDraft")}</div>;
+    return <div style={{ padding: `${SPACE.sm} ${SPACE.lg}`, fontSize: TYPE.caption, color: K.danger }}>{t("mergeOpenDraft")}</div>;
   }
   const readOnly = new Set(preview.read_only ?? []);
 
@@ -95,21 +95,21 @@ export default function MergePanel({ stagingId, onChange }: {
   ];
   return (
     <div style={{ padding: "10px 16px", borderTop: `1px solid ${K.line}` }}>
-      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted,
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted,
         marginBottom: 6 }}>{t("mergeTitle")}</div>
-      <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>{t("mergeIsDraft")}</div>
-      {readOnly.size > 0 && <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>{t("mergePriceKept")}</div>}
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergeIsDraft")}</div>
+      {readOnly.size > 0 && <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergePriceKept")}</div>}
       {preview.auto.length + preview.conflicts.length === 0 && (
-        <div style={{ fontSize: 12, color: K.muted }}>{t("mergeNone")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("mergeNone")}</div>
       )}
       {preview.auto.length > 0 && (
-        <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
           {t("mergeAuto", preview.auto.length)}: {preview.auto.map(a => a.field).join(", ")}
         </div>
       )}
       {preview.conflicts.length > 0 && (
         <>
-          <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>{t("mergeConflicts", preview.conflicts.length)}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergeConflicts", preview.conflicts.length)}</div>
           <DataTable<MergeItem>
             tableId="upload-merge-conflicts"
             data={preview.conflicts}
@@ -121,8 +121,8 @@ export default function MergePanel({ stagingId, onChange }: {
           />
         </>
       )}
-      <div style={{ marginTop: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: K.muted, marginBottom: 4 }}>{t("mergeReason")}</div>
+      <div style={{ marginTop: SPACE.sm }}>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{t("mergeReason")}</div>
         <Input value={reason} onChange={e => { setReason(e.target.value); emit(choices, e.target.value); }}
           maxLength={500} style={{ width: "100%" }}
           placeholder={t("reasonHint")} />

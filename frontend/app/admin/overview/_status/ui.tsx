@@ -3,7 +3,7 @@
 // frame with its own "as of" time, the grey "not measured yet" chip, level badges, chip filters and a sort picker.
 
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Badge, ChipButton, K, LinkButton, Section, Select, useFormat, useT, type Tone } from "../../../_kit";
+import { Badge, ChipButton, K, LinkButton, Section, Select, useFormat, useT, type Tone, SPACE, TYPE } from "../../../_kit";
 import { flipChip, isStale, levelTone, sectionDown, type Section as Sec } from "@/lib/opsStatus";
 import { STATUS } from "../status.messages";
 
@@ -13,8 +13,8 @@ export function useST() {
 export type ST = ReturnType<typeof useST>;
 export type SKey = Parameters<ST>[0];
 
-export const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-export const rowWrap = { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" } as const;
+export const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+export const rowWrap = { display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" } as const;
 export const num = { fontVariantNumeric: "tabular-nums" } as const;
 
 /** AA-1141: the page's freshness rule (cis.ops.status_stale_factor) and the clock of the last answer, so every card
@@ -44,7 +44,7 @@ export function Card({ title, testId, asOf, actions, children, stale, refreshS }
   );
   return (
     <Section title={title} actions={head} testId={testId}
-      style={{ minWidth: 0, opacity: old ? 0.7 : 1 }} bodyStyle={{ display: "grid", gap: 12, minWidth: 0 }}>
+      style={{ minWidth: 0, opacity: old ? 0.7 : 1 }} bodyStyle={{ display: "grid", gap: SPACE.md, minWidth: 0 }}>
       {children}
     </Section>
   );
@@ -93,7 +93,7 @@ export function LevelGlyph({ level }: { level: string | null | undefined }) {
   if (tone !== "danger" && tone !== "warning") return null;
   const word = tone === "danger" ? t("lvCrit") : t("lvWarn");
   return (
-    <span role="img" aria-label={word} title={word} style={{ marginRight: 4, fontSize: "0.85em" }}>
+    <span role="img" aria-label={word} title={word} style={{ marginRight: SPACE.xs, fontSize: "0.85em" }}>
       {tone === "danger" ? "✖" : "▲"}
     </span>
   );
@@ -158,7 +158,7 @@ export function ClampText({ text, lines = 3, label, testId }: {
   const clamp = open ? {} : { display: "-webkit-box", WebkitLineClamp: lines, WebkitBoxOrient: "vertical" as const,
     overflow: "hidden" };
   return (
-    <span style={{ display: "grid", gap: 2, minWidth: 0 }} data-testid={testId}>
+    <span style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }} data-testid={testId}>
       {label && <span style={{ ...small, fontStyle: "italic" }}>{label}</span>}
       <span ref={ref} style={{ ...small, overflowWrap: "anywhere", ...clamp }}>{text}</span>
       {(cut || open) && (

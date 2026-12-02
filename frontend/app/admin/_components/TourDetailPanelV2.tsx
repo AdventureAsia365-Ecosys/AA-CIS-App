@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { X, ChevronRight } from "lucide-react";
 import {
   K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
-  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef,
+  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space,
 } from "../../_kit";
 import { tourTraceHref } from "@/lib/aiGateway";
 import { M } from "./tour.messages";
@@ -60,7 +60,7 @@ function commaToArray(text: string): string[] {
 }
 
 function FieldHint({ text }: { text?: string }) {
-  return text ? <div style={{ fontSize: 11, color: K.muted, marginTop: 3 }}>{text}</div> : null;
+  return text ? <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{text}</div> : null;
 }
 
 /** AA-1146: the fields of the source tour the role changed and may write (price_raw only with reference_price.write). */
@@ -97,8 +97,8 @@ function HandMadeNote({ tourId, detail, text, open }: {
 }) {
   if (detail?.raw?.entry_origin !== "manual") return null;
   return (
-    <div data-testid="hand-made-note" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 12px",
-      marginBottom: 12, fontSize: 13, background: K.panel, color: K.ink }}>
+    <div data-testid="hand-made-note" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
+      marginBottom: SPACE.md, fontSize: TYPE.small, background: K.panel, color: K.ink }}>
       {text}{" "}
       <Link href={`${CW_PAGE}/${tourId}`} style={{ color: K.accentDeep, fontWeight: 600 }}>{open}</Link>
     </div>
@@ -108,9 +108,9 @@ function HandMadeNote({ tourId, detail, text, open }: {
 function RawSaveBar({ canEdit, saving, onSave, labels }: {
   canEdit: boolean; saving: boolean; onSave: () => void; labels: { saving: string; saveAll: string; readOnly: string };
 }) {
-  if (!canEdit) return <div style={{ fontSize: 12, color: K.muted, marginTop: 8 }}>{labels.readOnly}</div>;
+  if (!canEdit) return <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.sm }}>{labels.readOnly}</div>;
   return (
-    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: SPACE.sm }}>
       <Button variant="primary" onClick={onSave} disabled={saving}>{saving ? labels.saving : labels.saveAll}</Button>
     </div>
   );
@@ -165,7 +165,7 @@ function EditableField({ label, initialValue, onSave, onChange, rows, charLimit,
   const inputStyle: React.CSSProperties = {
     width: "100%", padding: "7px 11px", borderRadius: 7,
     border: `1px solid ${state === "error" ? K.danger : K.line}`,
-    background: K.card, fontSize: 13, color: K.ink, fontFamily: sans,
+    background: K.card, fontSize: TYPE.small, color: K.ink, fontFamily: sans,
     boxSizing: "border-box",
     resize: rows ? "vertical" : "none",
     outline: "none",
@@ -177,14 +177,14 @@ function EditableField({ label, initialValue, onSave, onChange, rows, charLimit,
 
   return (
     <div style={{ marginBottom: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-        <span style={{ fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: SPACE.xs }}>
+        <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.1em" }}>
           {label}
         </span>
-        <span style={{ fontSize: 11, color: statusColor }}>{statusText}</span>
+        <span style={{ fontSize: TYPE.caption, color: statusColor }}>{statusText}</span>
       </div>
       {charLimit && (
-        <div style={{ fontSize: 11, textAlign: "right", marginBottom: 3, color: value.length > charLimit * 0.9 ? K.amber : K.muted2 }}>
+        <div style={{ fontSize: TYPE.caption, textAlign: "right", marginBottom: 3, color: value.length > charLimit * 0.9 ? K.amber : K.muted2 }}>
           {value.length}/{charLimit}
         </div>
       )}
@@ -299,14 +299,14 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
   ], [t]);
 
   if (loading) {
-    return <div style={{ textAlign: "center", padding: 40, color: K.muted }}>{t("loadingSeo")}</div>;
+    return <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted }}>{t("loadingSeo")}</div>;
   }
   if (error) {
-    return <div style={{ textAlign: "center", padding: 40, color: K.danger }}>{t("seoFailed")}</div>;
+    return <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.danger }}>{t("seoFailed")}</div>;
   }
   if (!data || !data.has_data) {
     return (
-      <div style={{ textAlign: "center", padding: 48, color: K.muted, fontSize: 13 }}>
+      <div style={{ textAlign: "center", padding: SPACE["4xl"], color: K.muted, fontSize: TYPE.small }}>
         {t("noSeoData")}
       </div>
     );
@@ -316,8 +316,8 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
     <div>
       {/* Header — seed + buyer market + fetched_at */}
       <div style={{
-        display: "flex", gap: 16, flexWrap: "wrap", padding: "10px 14px",
-        background: K.bg, borderRadius: 8, marginBottom: 18, fontSize: 12, color: K.muted,
+        display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: "10px 14px",
+        background: K.bg, borderRadius: 8, marginBottom: 18, fontSize: TYPE.caption, color: K.muted,
       }}>
         <span>{t("seed")}: <strong style={{ color: K.ink }}>{data.seed || "—"}</strong></span>
         <span>
@@ -331,7 +331,7 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
       </div>
 
       {sorted.length === 0 ? (
-        <div style={{ textAlign: "center", padding: 40, color: K.muted, fontSize: 13 }}>
+        <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted, fontSize: TYPE.small }}>
           {t("noIdeas")}
         </div>
       ) : (
@@ -502,25 +502,25 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
     { id: "version", header: t("hVersion"), accessorFn: (h) => h.version_num, cell: ({ row: { original: h } }) => {
       const isActive = selectedVersion?.version_num === h.version_num;
       return (
-        <span style={{ fontSize: 12, padding: "2px 8px", borderRadius: 10, background: isActive ? K.accent : K.accentTint, color: isActive ? KX.onAccent : K.accentDeep, fontWeight: 600 }}>
+        <span style={{ fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, background: isActive ? K.accent : K.accentTint, color: isActive ? KX.onAccent : K.accentDeep, fontWeight: 600 }}>
           v{h.version_num}
         </span>
       );
     } },
     { id: "model", header: t("hModel"), accessorFn: (h) => modelShort(h.model_editorial),
-      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{String(getValue())}</span> },
+      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{String(getValue())}</span> },
     // AA-318: the prompt version (sha256[:8], AA-289) as a mono pill; a change between rows is the regression signal.
     { id: "prompt", header: t("hPrompt"), accessorFn: (h) => h.prompt_version ?? "", cell: ({ row: { original: h } }) => (
       h.prompt_version ? (
-        <span style={{ fontFamily: mono, fontSize: 10.5, padding: "1px 6px", borderRadius: 8, background: K.line2, color: K.ink2 }} title={`prompt_version ${h.prompt_version}`}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, padding: "1px 6px", borderRadius: 8, background: K.line2, color: K.ink2 }} title={`prompt_version ${h.prompt_version}`}>
           {h.prompt_version}
         </span>
       ) : <span style={{ color: K.muted2 }}>—</span>
     ) },
     { id: "brandV", header: t("hBrandV"), enableSorting: false, cell: ({ row: { original: h } }) => (
       h.brand_rules_version != null
-        ? <span style={{ padding: "1px 6px", borderRadius: 8, background: K.accentTint, color: K.accentDeep, fontWeight: 600, fontSize: 10 }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
-        : <span style={{ fontSize: 11, color: K.muted2 }}>—</span>
+        ? <span style={{ padding: "1px 6px", borderRadius: 8, background: K.accentTint, color: K.accentDeep, fontWeight: 600, fontSize: TYPE.caption }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
+        : <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>—</span>
     ) },
     { id: "overall", header: t("hOverall"), accessorFn: (h) => h.score_overall ?? undefined, sortUndefined: "last", cell: ({ row: { original: h } }) => (
       <span style={{ fontWeight: 700, color: scoreColor(h.score_overall, bands) }}>{h.score_overall != null ? h.score_overall.toFixed(1) : "—"}</span>
@@ -535,7 +535,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
       <span style={{ color: K.accentDeep }}>{h.cost_usd != null ? `$${h.cost_usd.toFixed(4)}` : "—"}</span>
     ) },
     { id: "date", header: t("hDate"), accessorFn: (h) => h.created_at ?? "", cell: ({ row: { original: h } }) => (
-      <span style={{ color: K.muted2, fontSize: 12 }}>{rel(h.created_at)}</span>
+      <span style={{ color: K.muted2, fontSize: TYPE.caption }}>{rel(h.created_at)}</span>
     ) },
     { id: "actions", header: "", enableSorting: false, meta: { hideLabelOnCard: true }, cell: ({ row: { original: h } }) => {
       const isActive = selectedVersion?.version_num === h.version_num;
@@ -575,9 +575,9 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
         fontFamily: sans,
       }}>
         {/* Header */}
-        <div style={{ padding: "16px 24px 0", borderBottom: `1px solid ${K.line}`, flexShrink: 0 }}>
+        <div style={{ padding: `${SPACE.lg} ${SPACE.xl} 0`, borderBottom: `1px solid ${K.line}`, flexShrink: 0 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
-            <div style={{ flex: 1, paddingRight: 12 }}>
+            <div style={{ flex: 1, paddingRight: SPACE.md }}>
               {/* Badges */}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
                 {raw?.country && <Badge tone="info">{raw.country}</Badge>}
@@ -597,7 +597,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 {gen?.aa_name || tourName}
               </div>
               {/* Meta */}
-              <div style={{ fontSize: 11, color: K.muted, display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
                 <span>{t("idShort", tourId.slice(0, 8))}</span>
                 {/* AA-804 UI part 3: every paid call of the tour (AI providers is admin only, so is the link). */}
                 {isAdmin && (
@@ -631,16 +631,16 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
         </div>
 
         {/* Body */}
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "20px 24px" }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: `${space(5)} ${SPACE.xl}` }}>
           {loading ? (
-            <div style={{ textAlign: "center", padding: 40, color: K.muted }}>{t("loading")}</div>
+            <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted }}>{t("loading")}</div>
           ) : !detail ? (
-            <div style={{ textAlign: "center", padding: 40, color: K.danger }}>{t("detailFailed")}</div>
+            <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.danger }}>{t("detailFailed")}</div>
           ) : tab === "original" ? (
             <div>
               <TourFactDraft tourId={tourId} />
               <HandMadeNote tourId={tourId} detail={detail} text={t("handMadeNote")} open={t("handMadeOpen")} />
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 24px" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: `0 ${SPACE.xl}` }}>
                 <EditableField label={t("fTourName")} initialValue={raw?.src_name || ""} onSave={v => saveRaw("src_name", v)} onChange={v => setRawDraft(d => ({ ...d, src_name: v }))} readOnly={!canEditRaw} />
                 <EditableField label={t("fCountry")} initialValue={raw?.country || ""} onSave={v => saveRaw("country", v)} onChange={v => setRawDraft(d => ({ ...d, country: v }))} readOnly={!canEditRaw} />
                 <EditableField label={t("fDuration")} initialValue={raw?.duration || ""} onSave={v => saveRaw("duration", v)} onChange={v => setRawDraft(d => ({ ...d, duration: v }))} readOnly={!canEditRaw} />
@@ -671,8 +671,8 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
               <div>
                 {/* Info bar */}
                 <div style={{
-                  display: "flex", gap: 16, flexWrap: "wrap", padding: "10px 14px",
-                  background: K.bg, borderRadius: 8, marginBottom: 20, fontSize: 12, color: K.muted,
+                  display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: "10px 14px",
+                  background: K.bg, borderRadius: 8, marginBottom: space(5), fontSize: TYPE.caption, color: K.muted,
                 }}>
                   <span>{t("model")}: <strong>{modelShort(gen.model_editorial)}</strong></span>
                   <span>{t("score")}: <strong style={{ color: scoreColor(gen.score_overall, bands) }}>{gen.score_overall?.toFixed(1) ?? "—"}</strong></span>
@@ -691,17 +691,17 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                     [t("sStructure"), gen.score_structure], [t("sQuality"), gen.score_quality],
                   ];
                   return (
-                    <div style={{ marginBottom: 20 }}>
-                      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: capped ? 8 : 0 }}>
+                    <div style={{ marginBottom: space(5) }}>
+                      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: capped ? SPACE.sm : 0 }}>
                         {rows.map(([label, sc]) => (
-                          <span key={label} style={{ fontSize: 12, color: K.muted }}>
+                          <span key={label} style={{ fontSize: TYPE.caption, color: K.muted }}>
                             {label}: <strong style={{ color: scoreColor(sc, bands) }}>{fmt(sc)}</strong>
                           </span>
                         ))}
                       </div>
                       {capped && <Badge tone="warning">{t("judgeCapped", fmt(vAvg))}</Badge>}
-                      <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${K.line}` }}>
-                        <div style={{ fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
+                      <div style={{ marginTop: SPACE.md, paddingTop: SPACE.md, borderTop: `1px solid ${K.line}` }}>
+                        <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
                           {t("brandJudge")}
                         </div>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -714,7 +714,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                               </Badge>
                             </>
                           ) : (
-                            <span style={{ fontSize: 12, color: K.muted2 }}>{t("notRun")}</span>
+                            <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("notRun")}</span>
                           )}
                           {gen.brand_audit_status && (
                             <Badge tone={gen.brand_audit_status === "pass" ? "success" : "warning"}>
@@ -723,7 +723,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                           )}
                         </div>
                         {gen.judge?.feedback && (
-                          <div style={{ fontSize: 12, color: K.body, lineHeight: 1.6, marginTop: 8 }}>
+                          <div style={{ fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, marginTop: SPACE.sm }}>
                             {gen.judge.feedback}
                           </div>
                         )}
@@ -732,7 +732,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                   );
                 })()}
                 {/* AA-1033: the generated fields below are AI-written and editable here. */}
-                <AiNotice style={{ marginBottom: 16 }} />
+                <AiNotice style={{ marginBottom: SPACE.lg }} />
                 {/* AA-1146: edits make a draft version (diff, checks, publish through the gate); the old inline
                     editor stays only until the database update of the versions is applied (503). */}
                 <TourDraftEditor tourId={tourId} fallback={<>
@@ -756,21 +756,21 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 />
                 </>} />
                 {/* AA-923 WM-32 — the human label of this rewrite (the T9 piece label criteria), admin only */}
-                <div style={{ marginTop: 20, paddingTop: 12, borderTop: `1px solid ${K.line}` }}>
-                  <div style={{ fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
+                <div style={{ marginTop: space(5), paddingTop: SPACE.md, borderTop: `1px solid ${K.line}` }}>
+                  <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
                     {t("labelSection")}
                   </div>
                   <SubjectLabelSection subjectType="a1_content" subjectId={gen.id} />
                 </div>
               </div>
             ) : (
-              <div style={{ textAlign: "center", padding: 40, color: K.muted }}>{t("noRewrite")}</div>
+              <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted }}>{t("noRewrite")}</div>
             )
           ) : tab === "history" ? (
             loadingHistory ? (
-              <div style={{ textAlign: "center", padding: 40, color: K.muted }}>{t("loadingHistory")}</div>
+              <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted }}>{t("loadingHistory")}</div>
             ) : history.length === 0 ? (
-              <div style={{ textAlign: "center", padding: 40, color: K.muted, fontSize: 13 }}>{t("noRewrites")}</div>
+              <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted, fontSize: TYPE.small }}>{t("noRewrites")}</div>
             ) : (
               <div>
                 <DataTable<HistoryRow>
@@ -786,12 +786,12 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
 
                 {/* Version content preview */}
                 {loadingVersion && (
-                  <div style={{ marginTop: 16, padding: 20, textAlign: "center", color: K.muted, fontSize: 13 }}>{t("loadingVersion")}</div>
+                  <div style={{ marginTop: SPACE.lg, padding: space(5), textAlign: "center", color: K.muted, fontSize: TYPE.small }}>{t("loadingVersion")}</div>
                 )}
                 {selectedVersion && !loadingVersion && (
-                  <div style={{ marginTop: 20, padding: "16px 20px", background: K.bg, borderRadius: 8, border: `1px solid ${K.line}` }}>
+                  <div style={{ marginTop: space(5), padding: `${SPACE.lg} ${space(5)}`, background: K.bg, borderRadius: 8, border: `1px solid ${K.line}` }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                         v{selectedVersion.version_num} — {modelShort(selectedVersion.model_id)}
                         {selectedVersion.quality_score != null && (
                           <span style={{ marginLeft: 10, color: scoreColor(selectedVersion.quality_score, bands) }}>
@@ -811,15 +811,15 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                       { label: t("fSeoTitle"),   val: selectedVersion.seo_title },
                       { label: t("fSeoMeta"),    val: selectedVersion.seo_meta },
                     ].map(({ label, val }) => val ? (
-                      <div key={label} style={{ marginBottom: 12 }}>
-                        <div style={{ fontSize: 10, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{label}</div>
-                        <div style={{ fontSize: 13, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{val}</div>
+                      <div key={label} style={{ marginBottom: SPACE.md }}>
+                        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{label}</div>
+                        <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{val}</div>
                       </div>
                     ) : null)}
                     {selectedVersion.aa_highlights.length > 0 && (
-                      <div style={{ marginBottom: 12 }}>
-                        <div style={{ fontSize: 10, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{t("highlights")}</div>
-                        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: K.body }}>
+                      <div style={{ marginBottom: SPACE.md }}>
+                        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("highlights")}</div>
+                        <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.body }}>
                           {selectedVersion.aa_highlights.map((h, i) => <li key={i}>{h}</li>)}
                         </ul>
                       </div>
@@ -833,35 +833,35 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
           ) : (
             /* Published tab */
             pub ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
                 <div>
-                  <div style={{ fontSize: 11, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>{t("publishedName")}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>{t("publishedName")}</div>
                   <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink }}>{pub.aa_name}</div>
                 </div>
                 {pub.aa_subtitle && (
                   <div>
-                    <div style={{ fontSize: 11, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>{t("fSubtitle")}</div>
-                    <div style={{ fontSize: 14, fontStyle: "italic", color: K.body }}>{pub.aa_subtitle}</div>
+                    <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>{t("fSubtitle")}</div>
+                    <div style={{ fontSize: TYPE.body, fontStyle: "italic", color: K.body }}>{pub.aa_subtitle}</div>
                   </div>
                 )}
                 <div>
-                  <div style={{ fontSize: 11, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>{t("qualityScore")}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>{t("qualityScore")}</div>
                   <div style={{ fontFamily: mono, fontSize: 26, fontWeight: 700, color: scoreColor(pub.quality_score, bands) }}>
                     {pub.quality_score?.toFixed(1) ?? "—"}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>{t("publishedAt")}</div>
-                  <div style={{ fontSize: 13, color: K.body }}>{rel(pub.published_at)}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>{t("publishedAt")}</div>
+                  <div style={{ fontSize: TYPE.small, color: K.body }}>{rel(pub.published_at)}</div>
                 </div>
-                <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: 16 }}>
+                <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: SPACE.lg }}>
                   <a
                     href={`/admin/s1-rewrite?tour_id=${tourId}`}
                     style={{
                       display: "inline-flex", alignItems: "center", gap: 6,
                       padding: "9px 18px", borderRadius: 8,
                       background: K.accent, border: `1px solid ${K.accent}`,
-                      fontSize: 13, fontWeight: 600, color: KX.onAccent, textDecoration: "none",
+                      fontSize: TYPE.small, fontWeight: 600, color: KX.onAccent, textDecoration: "none",
                     }}
                   >
                     {t("rerun")} <ChevronRight size={13} />
@@ -869,7 +869,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 </div>
               </div>
             ) : (
-              <div style={{ textAlign: "center", padding: 40, color: K.muted }}>{t("notPublished")}</div>
+              <div style={{ textAlign: "center", padding: SPACE["3xl"], color: K.muted }}>{t("notPublished")}</div>
             )
           )}
         </div>

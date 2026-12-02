@@ -10,7 +10,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, Input, Textarea, mono, useCanWrite, useConfirm, useFormat, useT, useToast, type Translator,
+  K, Badge, Button, Input, Textarea, mono, useCanWrite, useConfirm, useFormat, useT, useToast, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { FIELD } from "../review/messages";
 import { D } from "./tourDraft.messages";
@@ -92,7 +92,7 @@ function checksKey(passed: boolean | null): "checksPassed" | "checksFailed" | "c
   return passed === false ? "checksFailed" : "checksPending";
 }
 
-const NOTE: React.CSSProperties = { fontSize: 12, color: K.muted, margin: "0 0 12px" };
+const NOTE: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.md}` };
 
 function Note({ show, text }: { show: boolean; text: string }) {
   return show ? <p style={NOTE}>{text}</p> : null;
@@ -105,7 +105,7 @@ function DraftHeader({ state, canUnlock, busy, onUnlock, t }: {
   const lock = state.lock;
   return (
     <>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", marginBottom: SPACE.md }}>
         <Badge tone="neutral">{state.live ? t("liveVersion", state.live.version_num) : t("noLive")}</Badge>
         {state.draft && <Badge tone="warning">{t("draftBanner", state.draft.version_num)}</Badge>}
         {lock && <Badge tone="accent">{t("locked")}</Badge>}
@@ -122,15 +122,15 @@ function FieldBox({ f, value, readOnly, onChange }: {
   const tf = useT(FIELD);
   const over = f.limit !== undefined && value.length > f.limit;
   return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 600, color: K.muted,
-        textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>
+    <div style={{ marginBottom: SPACE.md }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, fontWeight: 600, color: K.muted,
+        textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>
         <span>{tf(f.key)}</span>
         {f.limit && <span style={{ color: over ? K.danger : K.muted2 }}>{value.length}/{f.limit}</span>}
       </div>
       {f.rows ? (
         <Textarea value={value} rows={f.rows} readOnly={readOnly} onChange={e => onChange(e.target.value)}
-          style={{ width: "100%", fontFamily: f.list ? mono : undefined, fontSize: 13 }} />
+          style={{ width: "100%", fontFamily: f.list ? mono : undefined, fontSize: TYPE.small }} />
       ) : (
         <Input value={value} readOnly={readOnly} onChange={e => onChange(e.target.value)} style={{ width: "100%" }} />
       )}
@@ -147,7 +147,7 @@ function DraftActions({ draft, canEdit, canPublish, dirty, reasonReady, busy, on
   const idle = busy === "";
   const passed = draft?.checks_passed === true;
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
       {canEdit && (
         <Button variant="primary" onClick={on.save} disabled={!idle || !reasonReady || (!dirty && !!draft)}>
           {busy === "save" ? t("savingDraft") : t("saveDraft")}
@@ -181,14 +181,14 @@ function DraftOnlyActions({ canEdit, canPublish, idle, dirty, passed, publishing
 function DiffView({ diff, t }: { diff: DraftState["diff"]; t: T }) {
   const tf = useT(FIELD);
   return (
-    <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
-      <div style={{ fontSize: 11, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: "0.1em",
-        marginBottom: 8 }}>{t("diffTitle")}</div>
-      {diff.length === 0 && <div style={{ fontSize: 12, color: K.muted }}>{t("noChanges")}</div>}
+    <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: "0.1em",
+        marginBottom: SPACE.sm }}>{t("diffTitle")}</div>
+      {diff.length === 0 && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noChanges")}</div>}
       {diff.map(d => (
-        <div key={d.field} style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: K.muted, marginBottom: 4 }}>{tf(d.field as FieldKey)}</div>
-          <div style={{ fontSize: 13, lineHeight: 1.6, whiteSpace: "pre-wrap", color: K.body }}>
+        <div key={d.field} style={{ marginBottom: SPACE.md }}>
+          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{tf(d.field as FieldKey)}</div>
+          <div style={{ fontSize: TYPE.small, lineHeight: 1.6, whiteSpace: "pre-wrap", color: K.body }}>
             {d.ops.map((o, i) => <DiffOpSpan key={i} op={o} />)}
           </div>
         </div>
@@ -232,8 +232,8 @@ export default function TourDraftEditor({ tourId, fallback }: { tourId: string; 
   const t: T = useT(D);
   const { state, notReady, error, reload } = useDraftState(tourId, t);
   if (notReady) return <>{fallback}</>;
-  if (error) return <div style={{ padding: 24, color: K.danger }}>{error}</div>;
-  if (!state) return <div style={{ padding: 24, color: K.muted }}>{t("loading")}</div>;
+  if (error) return <div style={{ padding: SPACE.xl, color: K.danger }}>{error}</div>;
+  if (!state) return <div style={{ padding: SPACE.xl, color: K.muted }}>{t("loading")}</div>;
   return <DraftForm key={draftKey(state)} tourId={tourId} initial={state} reload={reload} t={t} />;
 }
 
@@ -309,8 +309,8 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
           onChange={v => setTexts(x => ({ ...x, [f.key]: v }))} />
       ))}
       {canEdit && (
-        <div style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, color: K.muted, marginBottom: 4 }}>{t("reason")}</div>
+        <div style={{ marginBottom: SPACE.md }}>
+          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{t("reason")}</div>
           <Input value={reason} onChange={e => setReason(e.target.value)} maxLength={500} style={{ width: "100%" }}
             placeholder={t("reasonHint")} />
         </div>
@@ -337,7 +337,7 @@ function DraftNotes({ state, canEdit, t }: { state: DraftState; canEdit: boolean
 function DraftChecks({ draft, diff, t }: { draft: Draft; diff: DraftState["diff"]; t: T }) {
   return (
     <>
-      <div style={{ fontSize: 12, marginBottom: 12, color: checksTone(draft.checks_passed) }}>
+      <div style={{ fontSize: TYPE.caption, marginBottom: SPACE.md, color: checksTone(draft.checks_passed) }}>
         {t(checksKey(draft.checks_passed))}
       </div>
       <DiffView diff={diff} t={t} />

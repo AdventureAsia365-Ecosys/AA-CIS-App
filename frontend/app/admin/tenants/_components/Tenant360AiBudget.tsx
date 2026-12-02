@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, ConfirmModal, DateText, Drawer, Field, Input, K, KpiTile, Select, Textarea, ToastProvider, apiGet,
-  apiSend, useAdminIdentity, useT, useToast,
+  apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE,
 } from "../../../_kit";
 import {
   actorLabel, isReadOnlyRefusal, pct, sameTenantDraft, tenantBudgetBody, tenantBudgetDraftOf, tenantBudgetPath, tenantBudgetTone, usd,
@@ -31,7 +31,7 @@ import { can, isTightenOnly } from "@/lib/rbac";
 import type { Translator } from "../../../_kit/core/i18n";
 import { T360_BUDGET } from "./tenant360Budget.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 const ERROR_KEY = {
   monthly: "err_monthly", alertPct: "err_alertPct", approvalPct: "err_approvalPct", order: "err_order",
@@ -123,13 +123,13 @@ function EditorFooter({ canRemove, busy, saving, blocked, onRemove, onSave, onCl
 }) {
   const t = useT(T360_BUDGET);
   return (
-    <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
       <span>
         {canRemove && (
           <Button variant="ghost" onClick={onRemove} disabled={busy} testId="tenant-ai-budget-remove">{t("remove")}</Button>
         )}
       </span>
-      <span style={{ display: "inline-flex", gap: 8 }}>
+      <span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
         <Button variant="primary" disabled={blocked} onClick={onSave}
           testId="tenant-ai-budget-save">{saving ? t("saving") : t("save")}</Button>
@@ -194,7 +194,7 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
           <Input inputMode="decimal" value={draft.monthly} placeholder={t("noAmount")} disabled={busy}
             onChange={(e) => set({ monthly: e.target.value })} data-testid="tenant-ai-budget-monthly" />
         </Field>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
           <Field label={t("fieldAlert")} error={err("alertPct")} hint={tight.hints.alert}>
             <Input inputMode="numeric" value={draft.alert_pct} disabled={busy}
               onChange={(e) => set({ alert_pct: e.target.value })} />
@@ -228,7 +228,7 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
 /** The problems under the fields, each as an alert line (empty ones are skipped). */
 function AlertLines({ lines }: { lines: (string | false | null | undefined)[] }) {
   return <>{lines.filter(Boolean).map((l) => (
-    <span key={String(l)} role="alert" style={{ fontSize: 12, color: K.danger }}>{l}</span>))}</>;
+    <span key={String(l)} role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{l}</span>))}</>;
 }
 
 /** The tile's hint: this month's spend against the budget in force (or none), "not ready" before the table exists. */
@@ -261,13 +261,13 @@ function AiBudgetTile({ tenantId }: { tenantId: string }) {
   const hint = q.error ? t("loadError") : tileHint(t, d, shown);
   return (
     <div data-testid="tenant360-ai-budget"
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12, minWidth: 0, marginBottom: 10 }}>
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.md, minWidth: 0, marginBottom: 10 }}>
       <div style={{ flex: "0 1 300px", minWidth: 0 }}>
         <KpiTile size="sm" label={t("tileLabel")} value={value} hint={hint}
           valueTone={shown && (shown.state === "approval" || shown.state === "alert" || shown.state === "over")
             ? "warning" : undefined} />
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
         {shown && shown.monthly_usd != null && (
           <Badge tone={tenantBudgetTone(shown.state)} dot={false} style={{ whiteSpace: "nowrap" }}>
             {t(STATE_KEY[shown.state] ?? "state_ok")}

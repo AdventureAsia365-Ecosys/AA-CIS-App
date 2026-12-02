@@ -27,7 +27,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wallet } from "lucide-react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
-  Select, apiGet, apiSend, mono, useT, useToast, type ColumnDef,
+  Select, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BUDGETS_API, CENTRAL_SCOPE_KINDS, actorLabel, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
@@ -52,10 +52,10 @@ import {
 
 export const BUDGETS_KEY = ["ai-gateway", "budgets"] as const;
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function Lines({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gap: 2, minWidth: 0 }}>{children}</div>;
+  return <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>{children}</div>;
 }
 
 function StateBadge({ state, tone }: { state: string; tone?: ReturnType<typeof budgetTone> }) {
@@ -138,7 +138,7 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
   return (
     <Drawer open onClose={onClose} title={row ? t("editTitle", name) : t("addTitle")} width={520}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} onClick={() => setConfirming(true)} testId="budget-save">
             {busy ? t("saving") : t("save")}
@@ -255,7 +255,7 @@ function ConnectionBudgetTable({ rows, loading }: { rows: ConnectionBudgetRow[];
         return (
           <Lines>
             <span style={{ fontWeight: 600, color: K.ink }}>{r.label}</span>
-            <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>
               {connectionName({ connection_key: r.connection_key, kind: r.kind ?? "", account_id: r.account_id },
                 dir, accountText)}
             </span>
@@ -307,7 +307,7 @@ function CoverageTable({ rows, loading }: { rows: CoverageRow[]; loading: boolea
         return (
           <Lines>
             <span style={{ fontWeight: 600, color: K.ink }}>{r.label ?? r.key}</span>
-            <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>
               {connectionName({ connection_key: r.key, kind: r.kind ?? "", account_id: r.account_id ?? null },
                 dir, accountText)}
             </span>
@@ -354,7 +354,7 @@ function TenantBudgetTable({ rows, loading }: { rows: TenantBudgetRow[]; loading
       cell: (c) => (
         <Lines>
           <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.tenant_name ?? "—"}</span>
-          <a href={tenantCostHref(c.row.original.tenant_id)} style={{ fontSize: 12, color: K.accentDeep }}>
+          <a href={tenantCostHref(c.row.original.tenant_id)} style={{ fontSize: TYPE.caption, color: K.accentDeep }}>
             {t("openTenant")}</a>
         </Lines>
       ) },
@@ -431,7 +431,7 @@ function scopeParts(scope: string): [CentralScopeKind, string | null] | null {
   return [k as CentralScopeKind, rest.length ? rest.join(":") : null];
 }
 
-const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 } as const;
+const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md } as const;
 
 function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
   row: CentralBudgetRow | null; existing: Set<string>; sites: readonly CallSiteRow[]; tightenOnly: boolean;
@@ -486,14 +486,14 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
   return (
     <Drawer open onClose={onClose} title={row ? tc("editTitle", row.scope) : tc("addTitle")} width={520}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
           <span>
             {row && !tightenOnly && (
               <Button variant="ghost" onClick={() => setConfirming("remove")} disabled={busy}
                 testId="central-remove">{tc("remove")}</Button>
             )}
           </span>
-          <span style={{ display: "flex", gap: 8 }}>
+          <span style={{ display: "flex", gap: SPACE.sm }}>
             <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
             <Button variant="primary" disabled={blocked} onClick={() => setConfirming("save")} testId="central-save">
               {save.isPending ? t("saving") : t("save")}
@@ -586,7 +586,7 @@ function CentralTable({ rows, loading, onEdit }: {
       cell: (c) => (
         <Lines>
           <span style={{ fontWeight: 600, color: K.ink }}>{label(c.row.original.scope_kind, c.row.original.target)}</span>
-          <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>{c.row.original.scope}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{c.row.original.scope}</span>
         </Lines>
       ) },
     { id: "per_run", header: t("colPerRun"), accessorFn: (r) => r.per_run_usd ?? -1, meta: { align: "right" },
@@ -658,7 +658,7 @@ function CallSiteTable({ rows, loading }: { rows: CallSiteRow[]; loading: boolea
       cell: (c) => c.row.original.caps.length === 0
         ? <Badge tone="warning" dot={false} style={{ whiteSpace: "nowrap" }}>{tc("noCentralCap")}</Badge>
         : (
-          <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
             {c.row.original.caps.map((cap) => {
               const parts = scopeParts(cap.scope);
               return (
@@ -725,10 +725,10 @@ export default function BudgetsTab({ onOpenConnections }: { onOpenConnections: (
     + (tiers?.connection ?? []).filter((c) => c.state === "alert" || c.state === "stopped").length;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}
       data-testid={data ? "ai-gateway-budgets-ready" : undefined}>
       <p style={{ ...small, margin: 0 }}>{t("intro")}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: SPACE.md }}>
         <KpiTile label={t("tileProviders")} value={data ? `${capped} / ${data.providers.length}` : undefined}
           hint={data ? t("tileProvidersHint", data.providers.length) : undefined} />
         <KpiTile label={t("tileConnections")}

@@ -4,7 +4,7 @@
 // the per-status job count for the last 30 days (from `counts`). Kinds with 0 jobs are still listed
 // so the registry is visible in full. Clicking a count filters the main list by (kind, status).
 
-import { DataTable, Eyebrow, K, LinkButton, StatusBadge, mono, useT, type ColumnDef } from "../../_kit";
+import { DataTable, Eyebrow, K, LinkButton, StatusBadge, mono, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
 import { JOBS } from "./messages";
 import { STATUSES, fmtSeconds, type Count, type Kind } from "./jobsShared";
 
@@ -23,7 +23,7 @@ export default function JobKinds({
   for (const c of counts) byKey.set(`${c.kind}:${c.status}`, (byKey.get(`${c.kind}:${c.status}`) ?? 0) + c.n);
   const totalFor = (kind: string) => STATUSES.reduce((a, s) => a + (byKey.get(`${kind}:${s}`) ?? 0), 0);
 
-  const num = (v: React.ReactNode, color?: string) => <span style={{ fontFamily: mono, fontSize: 12, color }}>{v}</span>;
+  const num = (v: React.ReactNode, color?: string) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color }}>{v}</span>;
   const columns: ColumnDef<Kind, unknown>[] = [
     { id: "kind", header: t("colKind"), accessorKey: "kind", cell: ({ row }) => num(row.original.kind, K.ink3) },
     { id: "concurrency", header: t("maxAtATime"), accessorKey: "concurrency", meta: { align: "right" },
@@ -49,9 +49,9 @@ export default function JobKinds({
   ];
 
   return (
-    <div style={{ marginTop: 16 }}>
+    <div style={{ marginTop: SPACE.lg }}>
       <Eyebrow>{t("tabKinds")}</Eyebrow>
-      <div style={{ fontSize: 12, color: K.muted, marginBottom: 8 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.sm }}>
         {t("kindsIntro", kinds.length)}
       </div>
       <DataTable<Kind>
@@ -64,9 +64,9 @@ export default function JobKinds({
         compact
         tableMinWidth={760}
       />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 8, fontSize: 11, color: K.muted }}>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.muted }}>
         {STATUSES.map(s => (
-          <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             <StatusBadge status={s} />
           </span>
         ))}

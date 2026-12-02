@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Eye } from "lucide-react";
-import { Button, Field, Input, K, Modal, Select, Textarea, useT } from "../../../_kit";
+import { Button, Field, Input, K, Modal, Select, Textarea, useT, SPACE, TYPE } from "../../../_kit";
 import {
   DEFAULT_MINUTES, MINUTE_CHOICES, REASON_MAX, TICKET_MAX, VIEW_AS_API, VIEW_AS_PAGE, VIEW_AS_QUERY_KEY, startProblem,
 } from "@/lib/viewAs";
@@ -71,8 +71,8 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
             </Button>
           </>
         }>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 13 }}>{t("startIntro")}</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro")}</p>
           <Field label={t("reasonLabel")} required hint={t("reasonHint")}
             error={touched && problem === "reason" ? t("err_reason") : undefined}>
             <Textarea value={reason} maxLength={REASON_MAX} rows={3} onChange={(e) => setReason(e.target.value)} />
@@ -85,7 +85,7 @@ export function ViewAsStart({ tenantId, tenantName }: { tenantId: string; tenant
             <Select value={String(minutes)} onChange={(e) => setMinutes(Number(e.target.value))}
               options={MINUTE_CHOICES.map((n) => ({ value: String(n), label: t("minutesOption", n) }))} />
           </Field>
-          {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: K.danger }}>{error}</p>}
+          {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </Modal>
     </>

@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Search, FileText, Users, ListChecks, CornerDownLeft } from "lucide-react";
-import { K, RADIUS, sans, serif, alpha } from "./core/tokens";
+import { K, RADIUS, sans, serif, alpha, SPACE, TYPE } from "./core/tokens";
 import { allEntries, followExternal, useNavLabel, type NavEntry } from "./adminNav";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
@@ -174,24 +174,24 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
             }}
           />
           <kbd style={{
-            fontSize: 11, color: K.muted, border: `1px solid ${K.line}`, borderRadius: 6,
+            fontSize: TYPE.caption, color: K.muted, border: `1px solid ${K.line}`, borderRadius: 6,
             padding: "2px 6px", background: K.bg,
           }}>Esc</kbd>
         </div>
 
         <div style={{ overflowY: "auto", padding: 6 }}>
           {debounced.length < 2 ? (
-            <div style={{ padding: "22px 14px", fontSize: 13, color: K.muted, textAlign: "center" }}>
+            <div style={{ padding: "22px 14px", fontSize: TYPE.small, color: K.muted, textAlign: "center" }}>
               {t("typeTwoChars")}
             </div>
           ) : flat.length === 0 ? (
-            <div style={{ padding: "22px 14px", fontSize: 13, color: K.muted, textAlign: "center" }}>
+            <div style={{ padding: "22px 14px", fontSize: TYPE.small, color: K.muted, textAlign: "center" }}>
               {t("noResults", debounced)}
             </div>
           ) : (
             groups.map((g) => (
-              <div key={g.title} style={{ marginBottom: 4 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted2, padding: "8px 10px 4px" }}>
+              <div key={g.title} style={{ marginBottom: SPACE.xs }}>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted2, padding: "8px 10px 4px" }}>
                   {g.title}
                 </div>
                 {g.rows.map((row) => {
@@ -217,11 +217,11 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
                           : <ListChecks size={16} />}
                       </span>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: 13.5, fontWeight: 500, color: K.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <span style={{ display: "block", fontSize: TYPE.body, fontWeight: 500, color: K.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {row.label}
                         </span>
                         {"sub" in row && row.sub && (
-                          <span style={{ display: "block", fontSize: 11.5, color: K.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {row.sub}
                           </span>
                         )}
@@ -235,7 +235,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div style={{ display: "flex", gap: 14, padding: "8px 14px", borderTop: `1px solid ${K.line}`, fontSize: 11, color: K.muted2 }}>
+        <div style={{ display: "flex", gap: 14, padding: "8px 14px", borderTop: `1px solid ${K.line}`, fontSize: TYPE.caption, color: K.muted2 }}>
           <span style={{ fontFamily: serif }}>{t("hintNavigate")}</span>
           <span>{t("hintOpen")}</span>
           <span>{t("hintClose")}</span>

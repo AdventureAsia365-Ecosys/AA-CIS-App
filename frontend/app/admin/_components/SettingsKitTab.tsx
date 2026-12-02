@@ -36,7 +36,7 @@ import {
   K,
   Section as KitSection,
   Button,
-  sans,
+  sans, SPACE, TYPE, space,
 } from "../../_kit";
 import { M } from "./SettingsKitTab.messages";
 import { DEMO_GUIDE } from "./kitDemoGuide";
@@ -82,7 +82,7 @@ function demoColumns(t: Translator<typeof M.en>): ColumnDef<DemoTour, unknown>[]
 // AA-919 — a static guide showing every GuideContent block; real guides live next to their page (guide.ts).
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <KitSection style={{ marginBottom: 20 }}>
+    <KitSection style={{ marginBottom: space(5) }}>
       <Eyebrow>{title}</Eyebrow>
       <div style={{ marginTop: 10 }}>{children}</div>
     </KitSection>
@@ -102,7 +102,7 @@ function ReactQueryDemo() {
   if (isLoading) return <SkeletonBar w={120} h={16} />;
   if (isError) return <ErrorState message={t("demoQueryFailed")} onRetry={() => refetch()} />;
   return (
-    <span style={{ fontSize: 13, color: K.ink }}>
+    <span style={{ fontSize: TYPE.small, color: K.ink }}>
       {t("rqResolved")}<strong>{data}</strong>{t("rqRows")}
     </span>
   );
@@ -123,7 +123,7 @@ function KitTabInner() {
   return (
     <div>
       <SkeletonStyle />
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: space(5) }}>
         <Tabs
           tabs={[
             { key: "primitives", label: t("tabPrimitives") },
@@ -148,7 +148,7 @@ function KitTabInner() {
       {tab === "primitives" && (
         <>
           <Section title={t("secBadges")}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
               {tones.map((tone) => (
                 <Badge key={tone} tone={tone}>{tone}</Badge>
               ))}
@@ -156,7 +156,7 @@ function KitTabInner() {
           </Section>
 
           <Section title={t("secStatus")}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
               {["queued", "running", "completed", "failed", "held", "approved", "rejected", "regenerating"].map((s) => (
                 <StatusBadge key={s} status={s} />
               ))}
@@ -168,7 +168,7 @@ function KitTabInner() {
           </Section>
 
           <Section title={t("secToasts")}>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: SPACE.sm }}>
               <KitBtn onClick={() => toast.success(t("toastSaved"))}>{t("success")}</KitBtn>
               <KitBtn onClick={() => toast.error(t("toastError"))}>{t("error")}</KitBtn>
               <KitBtn onClick={() => toast.info(t("toastInfo"))}>{t("info")}</KitBtn>
@@ -179,7 +179,7 @@ function KitTabInner() {
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <KitBtn onClick={() => setShowSkeleton((v) => !v)}>{t("toggle")}</KitBtn>
               {showSkeleton && (
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                   <SkeletonBar w="60%" />
                   <SkeletonBar w="40%" />
                   <SkeletonBar w="80%" />
@@ -201,7 +201,7 @@ function KitTabInner() {
           </Section>
 
           <Section title={t("secInfoTip")}>
-            <div style={{ fontSize: 13, color: K.body, fontFamily: sans }}>
+            <div style={{ fontSize: TYPE.small, color: K.body, fontFamily: sans }}>
               {t("toursThisWeek")}<b>12</b>
               <InfoTip
                 text={t("infoTipText")}
@@ -243,7 +243,7 @@ function KitTabInner() {
 
       {tab === "overlays" && (
         <Section title={t("secOverlays")}>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: SPACE.sm }}>
             <KitBtn onClick={() => setModal(true)}>{t("openModal")}</KitBtn>
             <KitBtn onClick={() => setConfirm(true)}>{t("confirmDestructive")}</KitBtn>
             <KitBtn onClick={() => setDrawer(true)}>{t("openDrawer")}</KitBtn>

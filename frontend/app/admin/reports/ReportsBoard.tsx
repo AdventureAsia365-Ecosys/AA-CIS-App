@@ -38,7 +38,7 @@ import {
   useToast,
   useUrlFilters,
   type ColumnDef,
-  type Translator,
+  type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { MarkdownView } from "../../_kit/MarkdownView";
 import { stripInternalRefs, stripInternalRefsText } from "@/lib/issueIds";
@@ -108,12 +108,12 @@ function Board() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
             <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
               <span style={{ fontFamily: mono, color: K.muted, marginRight: 6 }}>{r.id}</span>
               {shown(lang === "vi" ? r.name_vi : r.name_en)}
             </span>
-            <span style={{ fontSize: 11.5, color: K.muted }}>{shown(r.owner_role)}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.muted }}>{shown(r.owner_role)}</span>
           </span>
         );
       },
@@ -133,9 +133,9 @@ function Board() {
         const run = c.row.original.last_run;
         if (!run) return <span style={{ color: K.muted }}>{t("never")}</span>;
         return (
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             <Badge tone={RUN_TONE[run.status] ?? "neutral"}>{runLabel(t, run.status)}</Badge>
-            <span style={{ fontSize: 11.5, color: K.muted }}>{periodText(run.period_start, run.period_end)}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.muted }}>{periodText(run.period_start, run.period_end)}</span>
           </span>
         );
       },
@@ -168,8 +168,8 @@ function Board() {
       />
 
       <div data-testid="admin-reports-tiles" style={{
-        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12,
-        marginBottom: 16,
+        display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md,
+        marginBottom: SPACE.lg,
       }}>
         <KpiTile size="sm" label={t("tileReports")} value={data ? data.registry.reports : undefined} />
         <KpiTile size="sm" label={t("tileGenerated")}
@@ -211,7 +211,7 @@ function Board() {
         tableMinWidth={960}
       />
       {data && (
-        <div style={{ fontSize: 12, color: K.muted, marginTop: 10 }}>{formatDateTime(data.generated_at)}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 10 }}>{formatDateTime(data.generated_at)}</div>
       )}
 
       {open && <ReportDrawer key={open.id} report={open} onClose={() => setOpen(null)} onQueued={refresh} />}
@@ -231,9 +231,9 @@ function GeneratedOnly({ label }: { label: string }) {
 
 // ── the drawer ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-const labelStyle: React.CSSProperties = { fontSize: 11.5, fontWeight: 600, color: K.muted, textTransform: "uppercase",
+const labelStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase",
   letterSpacing: 0.3, margin: "16px 0 6px" };
-const textStyle: React.CSSProperties = { fontSize: 13, color: K.ink, lineHeight: 1.5, overflowWrap: "anywhere" };
+const textStyle: React.CSSProperties = { fontSize: TYPE.small, color: K.ink, lineHeight: 1.5, overflowWrap: "anywhere" };
 
 /** The drawer's Generate now. AA-1215: ops.write AND a session that may change data (a view-as, read-only role or
  *  Dev E2E session gets the kit read-only line; the API refuses the run anyway); a reader role gets "admin only". */
@@ -249,7 +249,7 @@ function GenerateAction({ busy, onGenerate }: { busy: boolean; onGenerate: () =>
     );
   }
   if (readOnly) return <ReadOnlyNote testId="report-generate-read-only" />;
-  return <span style={{ fontSize: 12.5, color: K.muted }}>{t("adminOnly")}</span>;
+  return <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("adminOnly")}</span>;
 }
 
 function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClose: () => void; onQueued: () => void }) {
@@ -286,7 +286,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
       cell: (c) => (
         <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
           <Badge tone={RUN_TONE[c.row.original.status] ?? "neutral"}>{runLabel(t, c.row.original.status)}</Badge>
-          {c.row.original.id === selectedId && <span style={{ color: K.accentDeep, fontSize: 11.5 }}>●</span>}
+          {c.row.original.id === selectedId && <span style={{ color: K.accentDeep, fontSize: TYPE.caption }}>●</span>}
         </span>
       ),
     },
@@ -316,9 +316,9 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
 
   return (
     <Drawer open onClose={onClose} width={760}
-      title={<span><span style={{ fontFamily: mono, color: K.muted, marginRight: 8 }}>{report.id}</span>
+      title={<span><span style={{ fontFamily: mono, color: K.muted, marginRight: SPACE.sm }}>{report.id}</span>
         {shown(lang === "vi" ? report.name_vi : report.name_en)}</span>}
-      footer={report.runnable ? <GenerateAction busy={busy} onGenerate={() => void generate()} /> : <span style={{ fontSize: 12.5, color: K.muted }}>
+      footer={report.runnable ? <GenerateAction busy={busy} onGenerate={() => void generate()} /> : <span style={{ fontSize: TYPE.small, color: K.muted }}>
         {report.due.state === "retired" ? t("retiredNote", report.retired_on ?? "—") : t("notGeneratedHere")}
       </span>}>
       <div data-testid="admin-report-drawer">
@@ -332,7 +332,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
             <div style={labelStyle}>{t("decision")}</div>
             <div style={textStyle}>{shown(detail.decision)}</div>
             <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
-              margin: "12px 0 0", fontSize: 13 }}>
+              margin: `${SPACE.md} 0 0`, fontSize: TYPE.small }}>
               <dt style={{ color: K.muted }}>{t("owner")}</dt><dd style={{ margin: 0 }}>{shown(detail.owner_role)}</dd>
               <dt style={{ color: K.muted }}>{t("audience")}</dt><dd style={{ margin: 0 }}>{shown(detail.audience)}</dd>
               <dt style={{ color: K.muted }}>{t("cadence")}</dt><dd style={{ margin: 0 }}>{shown(detail.cadence)}</dd>
@@ -341,13 +341,13 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               </>)}
             </dl>
             {/* AA-1220: how the report is made (delivery channel, template file) is an engineering note: collapsed */}
-            <details style={{ marginTop: 10, fontSize: 13 }} data-testid="admin-report-how-made">
+            <details style={{ marginTop: 10, fontSize: TYPE.small }} data-testid="admin-report-how-made">
               <summary style={{ cursor: "pointer", color: K.muted }}>{t("howMade")}</summary>
               <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
-                margin: "8px 0 0" }}>
+                margin: `${SPACE.sm} 0 0` }}>
                 <dt style={{ color: K.muted }}>{t("channel")}</dt><dd style={{ margin: 0 }}>{shown(detail.channel)}</dd>
                 <dt style={{ color: K.muted }}>{t("template")}</dt>
-                <dd style={{ margin: 0, fontFamily: detail.template ? mono : undefined, fontSize: 12 }}>
+                <dd style={{ margin: 0, fontFamily: detail.template ? mono : undefined, fontSize: TYPE.caption }}>
                   {detail.template ?? t("noTemplate")}
                 </dd>
               </dl>
@@ -357,18 +357,18 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               {detail.sections.map((s) => <li key={s}>{shown(s)}</li>)}
             </ul>
             <div style={labelStyle}>{t("kpis")}</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               {detail.kpi_details.map((k) => (
                 <div key={k.id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px" }}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span style={{ fontFamily: mono, fontSize: 12, color: K.muted }}>{k.id}</span>
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{shown(k.name)}</span>
+                  <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{k.id}</span>
+                    <span style={{ fontWeight: 600, fontSize: TYPE.small }}>{shown(k.name)}</span>
                     <Badge tone={k.snapshotted ? "success" : "neutral"}>
                       {k.snapshotted ? t("measuredDaily") : t("notMeasured")}
                     </Badge>
                   </div>
-                  <div style={{ ...textStyle, fontSize: 12.5, marginTop: 4 }}>{shown(k.definition)}</div>
-                  <div style={{ fontSize: 12, color: K.muted, marginTop: 4 }}>
+                  <div style={{ ...textStyle, fontSize: TYPE.small, marginTop: SPACE.xs }}>{shown(k.definition)}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>
                     {t("threshold")}: {shown(k.threshold)}
                     {k.sources.length > 0 && <> · {t("sources")}: <span style={{ fontFamily: mono }}>{k.sources.join(", ")}</span></>}
                   </div>
@@ -402,14 +402,14 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
           <div data-testid="admin-report-output">
             <div style={labelStyle}>{t("outputOf", periodText(run.data.period_start, run.data.period_end))}</div>
             {run.data.error && (
-              <div style={{ color: K.danger, fontSize: 12.5, marginBottom: 8, overflowWrap: "anywhere" }}>
+              <div style={{ color: K.danger, fontSize: TYPE.small, marginBottom: SPACE.sm, overflowWrap: "anywhere" }}>
                 {t("runError")}: {run.data.error}
               </div>
             )}
             {run.data.markdown ? (
               <MarkdownView markdown={run.data.markdown} transformText={runText} resolveHref={() => ({ kind: "text" })}
                 slugForLine={() => undefined} />
-            ) : !run.data.error && <div style={{ color: K.muted, fontSize: 13 }}>{t("noOutput")}</div>}
+            ) : !run.data.error && <div style={{ color: K.muted, fontSize: TYPE.small }}>{t("noOutput")}</div>}
           </div>
         )}
       </div>

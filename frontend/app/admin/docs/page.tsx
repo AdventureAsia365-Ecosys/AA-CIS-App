@@ -54,7 +54,7 @@ import {
   useMediaQuery,
   useT,
   useAdminIdentity,
-  IconButton, Input, Select,
+  IconButton, Input, Select, SPACE, TYPE,
 } from "../../_kit";
 import { feedbackAllowed } from "@/lib/docsFeedback";
 import { DocHeader } from "./DocHeader";
@@ -143,7 +143,7 @@ function LangSwitch({ choice, onLang }: { choice: LangChoice; onLang: (l: DocLan
   const t = useT(M);
   const langName = useT(DOC_LANG_MESSAGES);
   return (
-    <div role="group" aria-label={t("pageLanguage")} style={{ display: "inline-flex", gap: 4 }} data-testid="docs-lang-switch">
+    <div role="group" aria-label={t("pageLanguage")} style={{ display: "inline-flex", gap: SPACE.xs }} data-testid="docs-lang-switch">
       {DOC_LANGS.map((l) => {
         const has = choice.available.includes(l);
         const active = choice.lang === l;
@@ -265,11 +265,11 @@ function Reader({
   return (
     <article style={{ minWidth: 0 }} lang={choice.lang}>
       {(choice.available.length > 1 || choice.missing) && (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8,
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm,
                       marginBottom: 10 }} lang={uiLang}>
           <LangSwitch choice={choice} onLang={onLang} />
           {choice.missing && (
-            <span style={{ fontSize: 12, color: K.muted }} data-testid="docs-lang-missing">
+            <span style={{ fontSize: TYPE.caption, color: K.muted }} data-testid="docs-lang-missing">
               {t("missingLang", langName(lang), langName(choice.lang))}
             </span>
           )}
@@ -297,12 +297,12 @@ function Reader({
               paddingTop: 14,
               borderTop: `1px solid ${K.line}`,
               display: "grid",
-              gap: 12,
+              gap: SPACE.md,
             }}
           >
             <DocFeedback key={`${repo}/${pagePath}`} repo={repo} path={pagePath} lang={choice.lang}
                          show={canFeedback} />
-            <div style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
               {t("source")} {data.source.repo ?? p.repo}@<span style={{ fontFamily: mono }}>{shortSha(data.source.sha) || t("unknown")}</span>
               {data.generated_at ? t("publishedAt", formatDateTime(data.generated_at)) : ""}{t("readOnlyFooter")}
             </div>
@@ -524,7 +524,7 @@ function DocsReaderPage() {
     : t("descEmpty");
 
   const filters = (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: 12, borderBottom: `1px solid ${K.line}` }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, padding: SPACE.md, borderBottom: `1px solid ${K.line}` }}>
       <div style={{ position: "relative", flex: "1 1 100%", minWidth: 0 }}>
         <Search
           size={14}
@@ -614,7 +614,7 @@ function DocsReaderPage() {
         title={t("title")}
         description={description}
         actions={
-          <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8 }}>
+          <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.sm }}>
             <FeedbackToggle show={isAdmin} active={feedbackView} onToggle={view.toggleFeedback} />
             <Button variant="ghost" size="sm" onClick={() => reload.mutate()} disabled={busy} ariaLabel={t("reloadAria")}>
               {busy ? <Spinner size={13} /> : <RefreshCw size={13} />} {t("reload")}
@@ -624,7 +624,7 @@ function DocsReaderPage() {
       />
 
       {isLoading ? (
-        <Card style={{ padding: 16 }}>
+        <Card style={{ padding: SPACE.lg }}>
           <TableSkeleton rows={8} cols={2} />
         </Card>
       ) : notPublished ? (

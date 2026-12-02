@@ -17,7 +17,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, ConfirmModal, DataTable, K, Switch, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef,
+  Badge, ConfirmModal, DataTable, K, Switch, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { blockedReasonText, priceSourceText } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
@@ -83,16 +83,16 @@ export function CatalogTable() {
         return (
           <div style={{ minWidth: 170 }}>
             <div style={{ fontWeight: 600, color: K.ink }}>{r.label}</div>
-            <div style={{ fontFamily: mono, fontSize: 11.5, color: K.muted2 }}>{r.model_key}</div>
+            <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{r.model_key}</div>
           </div>
         );
       },
     },
     { id: "vendor", accessorFn: (r) => `${r.vendor} ${r.provider}`, header: t("colVendorProvider"),
       cell: (c) => (
-        <div style={{ display: "grid", gap: 2 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span style={{ color: K.body }}>{c.row.original.vendor}</span>
-          <span style={{ fontSize: 12, color: K.muted }}>{c.row.original.provider}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{c.row.original.provider}</span>
         </div>
       ) },
     {
@@ -102,7 +102,7 @@ export function CatalogTable() {
       cell: (c) => {
         const accts = accountsOf(c.row.original);
         return (
-          <span style={{ fontFamily: mono, fontSize: 12, color: K.muted }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>
             {accts.length ? accts.map((a) => accountName(a, awsAccounts, accountText)).join(", ") : "—"}
           </span>
         );
@@ -124,7 +124,7 @@ export function CatalogTable() {
       accessorKey: "price_source",
       header: t("colSource"),
       cell: (c) => (
-        <span style={{ color: K.muted, fontSize: 12, display: "block", minWidth: 160, maxWidth: 260 }}>
+        <span style={{ color: K.muted, fontSize: TYPE.caption, display: "block", minWidth: 160, maxWidth: 260 }}>
           {priceSourceText(c.row.original.price_source, t("builtInPrices")) ?? "—"}
         </span>
       ),
@@ -138,7 +138,7 @@ export function CatalogTable() {
         // switching on without a price is disabled in the UI (the API 422s on it too).
         const canToggle = r.enabled || hasPrice;
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }} onClick={(e) => e.stopPropagation()}>
             <Switch
               checked={r.enabled}
               label={t("toggle", r.model_key)}
@@ -148,11 +148,11 @@ export function CatalogTable() {
                 ? setPending({ row: r, enabled: next })
                 : toggleMut.mutate({ model_key: r.model_key, enabled: next }))}
             />
-            <span style={{ fontSize: 12, color: r.enabled ? K.ink : K.muted }}>
+            <span style={{ fontSize: TYPE.caption, color: r.enabled ? K.ink : K.muted }}>
               {r.enabled ? t("onTitle") : t("offTitle")}
             </span>
             {!r.enabled && !hasPrice && (
-              <span title={t("needsPriceTitle")} style={{ fontSize: 11, color: K.muted2 }}>{t("needsPrice")}</span>
+              <span title={t("needsPriceTitle")} style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("needsPrice")}</span>
             )}
           </div>
         );
@@ -167,9 +167,9 @@ export function CatalogTable() {
         const why = blockedReasonText(r.blocked_reason);
         return why
           ? (
-            <div style={{ display: "grid", gap: 4, justifyItems: "start", minWidth: 150, maxWidth: 240 }}>
+            <div style={{ display: "grid", gap: SPACE.xs, justifyItems: "start", minWidth: 150, maxWidth: 240 }}>
               <Badge tone="warning" dot={false} style={{ whiteSpace: "nowrap" }}>{t("blockedBadge")}</Badge>
-              <span style={{ fontSize: 12, color: K.muted, lineHeight: 1.4 }}>{why}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.4 }}>{why}</span>
             </div>
           )
           : <span style={{ color: K.muted2 }}>—</span>;
@@ -179,7 +179,7 @@ export function CatalogTable() {
       id: "updated",
       header: t("colUpdated"),
       cell: (c) => (
-        <span style={{ fontSize: 11.5, color: K.muted2, whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, whiteSpace: "nowrap" }}>
           {formatDateTime(c.row.original.updated_at)}
         </span>
       ),
@@ -207,7 +207,7 @@ export function CatalogTable() {
         confirmLabel={t("confirmChange")}
         body={pending ? (
           <div data-testid="catalog-switch-confirm">
-            <p style={{ fontSize: 12.5, color: K.muted, marginTop: 0 }}>
+            <p style={{ fontSize: TYPE.small, color: K.muted, marginTop: 0 }}>
               {t("catalogSwitchBody", (pending.row.gated_stages ?? []).join(", "))}
             </p>
             <ChangeEvidenceFields stage={`catalog-${pending.row.model_key}`} value={evidence} error={evidenceError}

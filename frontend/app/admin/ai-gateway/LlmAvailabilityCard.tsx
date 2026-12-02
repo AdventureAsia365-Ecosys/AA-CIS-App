@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge, DataTable, DateText, K, Section, Spinner, apiGet, mono, useT, type ColumnDef, type Translator,
+  Badge, DataTable, DateText, K, Section, Spinner, apiGet, mono, useT, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { MODELS } from "./models.messages";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -45,7 +45,7 @@ const CLASS_KEY: Record<FailureClass, "availClassAccessDenied" | "availClassQuot
   throttled: "availClassThrottled",
 };
 
-const num = { fontFamily: mono, fontSize: 12.5, color: K.ink } as const;
+const num = { fontFamily: mono, fontSize: TYPE.small, color: K.ink } as const;
 
 function providerColumns(t: T, dir: AwsAccounts | undefined, text: AccountText): ColumnDef<ProviderRow, unknown>[] {
   return [
@@ -74,7 +74,7 @@ function providerColumns(t: T, dir: AwsAccounts | undefined, text: AccountText):
     {
       accessorKey: "last_ok_at",
       header: t("availLastCall"),
-      cell: (c) => <DateText value={c.row.original.last_ok_at} withTime relative style={{ fontSize: 12.5 }} />,
+      cell: (c) => <DateText value={c.row.original.last_ok_at} withTime relative style={{ fontSize: TYPE.small }} />,
     },
   ];
 }
@@ -97,7 +97,7 @@ export function LlmAvailabilityCard() {
   if (isError || !data) {
     return (
       <Section title={t("availTitle")} testId="llm-availability">
-        <div style={{ fontSize: 12.5, color: K.danger }}>{t("availLoadError")}</div>
+        <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("availLoadError")}</div>
       </Section>
     );
   }
@@ -121,21 +121,21 @@ export function LlmAvailabilityCard() {
       description={t("availIntro", data.window_hours)}
       actions={<span data-testid="llm-availability-status" style={{ display: "inline-flex" }}>{statusBadge}</span>}
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, color: K.muted }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
+        <div style={{ fontSize: TYPE.small, color: K.muted }}>
           {t("availLastOk")}:{" "}
           {data.last_ok_at ? <DateText value={data.last_ok_at} withTime relative /> : t("availNever")}
         </div>
-        {openCircuits > 0 && <div style={{ fontSize: 12.5, color: K.amber }}>{t("availOpenNote", openCircuits)}</div>}
+        {openCircuits > 0 && <div style={{ fontSize: TYPE.small, color: K.amber }}>{t("availOpenNote", openCircuits)}</div>}
         {inv && (
-          <div style={{ fontSize: 12.5, color: inv.ok ? K.muted : K.amber }} data-testid="llm-invariant-summary">
+          <div style={{ fontSize: TYPE.small, color: inv.ok ? K.muted : K.amber }} data-testid="llm-invariant-summary">
             {t("invariantSummary",
               (inv.stages_checked ?? 0) - (inv.breaches ?? 0) - (inv.declared_degrade ?? 0), inv.stages_checked ?? 0)}
             {inv.declared_degrade ? ` ${t("invariantDegrade", inv.declared_degrade)}` : ""}
           </div>
         )}
         {skips.length > 0 && (
-          <div style={{ fontSize: 12.5, color: K.muted, minWidth: 0 }} data-testid="llm-invariant-role-skipped">
+          <div style={{ fontSize: TYPE.small, color: K.muted, minWidth: 0 }} data-testid="llm-invariant-role-skipped">
             {t("invariantRoleSkipped", skips.length)}{" "}
             {skips.map((s, i) => (
               <span key={s.stage} style={{ overflowWrap: "anywhere" }}>
@@ -148,8 +148,8 @@ export function LlmAvailabilityCard() {
 
         {data.cause && causeKey && (
           <div style={{
-            fontSize: 12.5, padding: "8px 10px", borderRadius: 8, border: `1px solid ${K.line}`,
-            background: K.panel, display: "flex", flexDirection: "column", gap: 4, minWidth: 0, color: K.body,
+            fontSize: TYPE.small, padding: "8px 10px", borderRadius: 8, border: `1px solid ${K.line}`,
+            background: K.panel, display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0, color: K.body,
           }}>
             <span>{t(causeKey)}</span>
             <span style={{ color: K.muted }}>
@@ -158,7 +158,7 @@ export function LlmAvailabilityCard() {
               {causeLink && <> · <a href={causeLink} style={{ color: K.accentDeep }}>{t("availOpenJob")}</a></>}
             </span>
             {data.cause.error && (
-              <code style={{ fontFamily: mono, fontSize: 11, color: K.muted, overflowWrap: "anywhere" }}>
+              <code style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
                 {data.cause.error}
               </code>
             )}
@@ -176,13 +176,13 @@ export function LlmAvailabilityCard() {
           emptyTitle={t("availNoCalls")}
         />
 
-        <div style={{ fontSize: 12, color: K.muted2, fontWeight: 600 }}>{t("availFailures")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2, fontWeight: 600 }}>{t("availFailures")}</div>
         {data.failures.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: K.muted }}>{t("availNoFailures")}</div>
+          <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("availNoFailures")}</div>
         ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
             {data.failures.map((f) => (
-              <span key={f.error_class} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <span key={f.error_class} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption }}>
                 <Badge tone={f.error_class === "throttled" ? "warning" : "danger"} dot={false}>
                   {t(CLASS_KEY[f.error_class])}
                 </Badge>

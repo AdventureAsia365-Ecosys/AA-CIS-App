@@ -9,7 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, ChipButton, Field, Input, K, apiGet, useT, type Translator } from "../../../_kit";
+import { Button, ChipButton, Field, Input, K, apiGet, useT, type Translator, TYPE } from "../../../_kit";
 import {
   addItems, exactPlace, isTypedPlace, placeKey, placesUrl, type CatalogPlace, type PlaceMarks,
   type PlacePickerOptions,
@@ -116,13 +116,13 @@ function Results({ q, results, places, down, typedOk, loading, t, onAdd }: {
   const have = new Set(places.map(placeKey));
   const offers = results.filter((r) => !have.has(placeKey(r.name)));
   const exact = exactPlace(q, results);
-  const note: React.CSSProperties = { fontSize: 12, color: K.muted, margin: 0 };
+  const note: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, margin: 0 };
   return (
     <div style={stack(6)} aria-live="polite">
       {down && <p style={note}>{t("placesDown")}</p>}
       {!down && offers.length > 0 && (
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ fontSize: 12, color: K.muted }}>{t("placeResults")}:</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("placeResults")}:</span>
           {offers.map((r) => (
             <ChipButton key={r.id} size="sm" selected={false} onClick={() => onAdd(r.name, "catalog")}>
               <Plus size={11} /> {r.name}{r.country_iso2 ? ` · ${r.country_iso2}` : ""}

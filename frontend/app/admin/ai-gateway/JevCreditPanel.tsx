@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Plus, Trash2, Wallet } from "lucide-react";
 import {
   ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
-  Section, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef,
+  Section, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { JEV_CREDIT } from "./jevCredit.messages";
 import { usePageAccess } from "./usePageAccess";
@@ -49,7 +49,7 @@ export const JEV_CREDIT_KEY = ["jev-credit"] as const;
 const usd = (v: number | null | undefined) =>
   v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const small = { fontSize: 12, color: K.muted2, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted2, lineHeight: 1.5 } as const;
 
 // ── AA-845: send the two Jev credit alerts as marked tests ─────────────────────────────────────────────────────────
 // POST /admin/decisions/jev-credit/check with a test threshold: one "[TEST]" low-credit bell + e-mail and one
@@ -124,7 +124,7 @@ function AddTopupForm() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}>
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("date")} style={{ flex: "0 1 170px" }}>
           <DateField value={date} onChange={setDate} disabled={mut.isPending} aria-label={t("date")} />
         </Field>
@@ -141,7 +141,7 @@ function AddTopupForm() {
           {mut.isPending ? t("saving") : t("addTopup")}
         </Button>
       </div>
-      {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
     </div>
   );
 }
@@ -178,7 +178,7 @@ function TopupsTable({ topups, canEdit }: { topups: Topup[]; canEdit: boolean })
       cell: (c) => <span style={{ color: K.muted }}>{c.row.original.note || "—"}</span> },
     { id: "added", header: t("colAddedBy"), accessorFn: (r) => r.created_at ?? "",
       cell: (c) => (
-        <div style={{ fontSize: 12, color: K.muted2 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>
           <div>{c.row.original.created_by || "—"}</div>
           {c.row.original.created_at && <div>{formatDateTime(c.row.original.created_at)}</div>}
         </div>
@@ -240,7 +240,7 @@ export function JevCreditPanel() {
   }), []);
   const view = data ?? (notDeployed ? empty : null);
 
-  if (isLoading) return <div style={{ padding: 40, textAlign: "center" }}><Spinner /></div>;
+  if (isLoading) return <div style={{ padding: SPACE["3xl"], textAlign: "center" }}><Spinner /></div>;
   if (isError && !notDeployed) {
     return (
       <ErrorState message={error instanceof Error ? error.message : t("loadJevError")} onRetry={() => refetch()} />
@@ -250,12 +250,12 @@ export function JevCreditPanel() {
 
   return (
     <div data-testid="ai-gateway-jev-credit"
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <p style={{ ...small, margin: 0 }}>
         {t("introA")} <b>{t("introB")}</b>
         {t("introC", view.low_threshold_usd != null ? ` (${usd(view.low_threshold_usd)})` : "")}
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: SPACE.md }}>
         <KpiTile label={t("totalToppedUp")} value={usd(view.total_topped_up_usd)}
           hint={view.first_topup_on ? t("since", view.first_topup_on) : undefined} />
         <KpiTile label={t("spentJev")} value={usd(view.spent_since_first_topup_usd)}
@@ -264,7 +264,7 @@ export function JevCreditPanel() {
           valueTone={view.below_low_threshold ? "danger" : undefined} />
       </div>
       {(view.below_low_threshold || view.last_exhausted_alert_at || notDeployed) && (
-        <div role="status" style={{ display: "grid", gap: 6, fontSize: 12, color: notDeployed ? K.muted2 : K.amber }}>
+        <div role="status" style={{ display: "grid", gap: 6, fontSize: TYPE.caption, color: notDeployed ? K.muted2 : K.amber }}>
           {view.below_low_threshold && (
             <span>
               {t("belowThreshold", usd(view.low_threshold_usd))}

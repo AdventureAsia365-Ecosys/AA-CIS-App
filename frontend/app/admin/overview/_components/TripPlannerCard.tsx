@@ -6,7 +6,7 @@
 // console. The link to Vercel Web Analytics left with the TripPlanner Vercel project (AA-1038: the site runs on ECS
 // behind CloudFront); the planner's own counters above are the traffic view.
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_TOOLTIP, K, useLang, useT } from "../../../_kit";
+import { CHART_TOOLTIP, K, useLang, useT, TYPE } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { ChangeLine, fmtDay, fmtInt, Kpi, OpsCard, UnavailableNote } from "./opsUi";
 import { SourceHint } from "./SourceHint";
@@ -60,7 +60,7 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
               );
             })}
           </div>
-          <div style={{ fontSize: 12, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
             {t("perDay14")}
             <SourceHint source={TP_SRC.chart} />
           </div>
@@ -71,7 +71,7 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
                 <XAxis dataKey="label" tick={{ fontSize: 10, fill: c.muted }} interval="preserveStartEnd" />
                 <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: c.muted }} />
                 <Tooltip {...CHART_TOOLTIP} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
                 <Bar dataKey="planner_session_started" name={t("plannersOpened")} fill={c.a} isAnimationActive={false} />
                 <Bar dataKey="trip_started" name={t("tripsStarted")} fill={c.b} isAnimationActive={false} />
                 <Bar dataKey="inquiry_sent" name={t("sentToAdvisor")} fill={c.g} isAnimationActive={false} />
@@ -79,7 +79,7 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
             </ResponsiveContainer>
           </div>
           {section.notes?.ai_search && (
-            <div style={{ fontSize: 11, color: K.muted, marginTop: 6 }}>{t("aiSearchesNote", section.notes.ai_search)}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 6 }}>{t("aiSearchesNote", section.notes.ai_search)}</div>
           )}
         </>
       )}

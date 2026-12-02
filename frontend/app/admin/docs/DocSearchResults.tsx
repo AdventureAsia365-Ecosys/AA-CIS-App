@@ -12,7 +12,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { ApiError, Badge, EmptyState, K, Spinner, apiGet, useT } from "../../_kit";
+import { ApiError, Badge, EmptyState, K, Spinner, apiGet, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { stripInternalRefs } from "@/lib/issueIds";
 import { DOC_NAV_MESSAGES } from "@/lib/docsReader.messages";
@@ -35,7 +35,7 @@ function useDocSearch(query: string, enabled: boolean) {
 
 function Snippet({ segments }: { segments: DocSearchResult["sections"][number]["snippet"] }) {
   return (
-    <span style={{ display: "block", fontSize: 12, color: K.ink2, lineHeight: 1.45, overflowWrap: "anywhere" }}>
+    <span style={{ display: "block", fontSize: TYPE.caption, color: K.ink2, lineHeight: 1.45, overflowWrap: "anywhere" }}>
       {segments.map((s, i) =>
         s.hit ? (
           <mark key={i} style={{ background: K.accentTint, color: K.ink, fontWeight: 600, padding: "0 1px" }}>{s.text}</mark>
@@ -61,7 +61,7 @@ export function DocSearchResults({
   const results = useMemo(() => rankByLanguage(data?.results ?? [], lang), [data, lang]);
   if (isLoading) {
     return (
-      <div role="status" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", fontSize: 12,
+      <div role="status" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: "12px 14px", fontSize: TYPE.caption,
                                   color: K.muted }}>
         <Spinner size={12} /> {t("searching")}
       </div>
@@ -77,23 +77,23 @@ export function DocSearchResults({
   };
   return (
     <div aria-label={t("searchResultsAria")} role="region" data-testid="docs-search-results">
-      <div style={{ padding: "6px 14px", fontSize: 12, color: K.muted }} role="status">
+      <div style={{ padding: "6px 14px", fontSize: TYPE.caption, color: K.muted }} role="status">
         {t("searchCount", data.results.length, data.total_pages)}
       </div>
       {results.map((r) => (
         <div key={`${r.repo}/${r.path}`} style={{ padding: "8px 14px", borderTop: `1px solid ${K.line}` }}
              data-testid="docs-search-hit">
           <a href={hitHref(r, "")} onClick={(e) => go(e, r.path, "")}
-             style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: K.ink,
+             style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 600, color: K.ink,
                       textDecoration: "none" }}>
             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{stripInternalRefs(r.title)}</span>
             {r.lang !== "en" && <Badge tone="neutral" dot={false}>{t("langBadge", r.lang)}</Badge>}
           </a>
-          {r.nav && <div style={{ fontSize: 11, color: K.muted, marginTop: 1 }}>{navLabel(r.nav)}</div>}
+          {r.nav && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 1 }}>{navLabel(r.nav)}</div>}
           {sectionsWithText(r.sections).map((s, i) => (
             <a key={`${s.slug}-${i}`} href={hitHref(r, s.slug)} onClick={(e) => go(e, r.path, s.slug)}
                style={{ display: "block", marginTop: 5, textDecoration: "none" }}>
-              <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: K.accentDeep }}>
+              <span style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
                 {s.slug ? stripInternalRefs(s.heading) : t("topOfPage")}
               </span>
               <Snippet segments={s.snippet} />
@@ -127,7 +127,7 @@ export function SearchFallbackNote({ show }: { show: boolean }) {
   const t = useT(M);
   if (!show) return null;
   return (
-    <div role="status" style={{ fontSize: 11, color: K.muted, marginTop: 4 }} data-testid="docs-search-fallback">
+    <div role="status" style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }} data-testid="docs-search-fallback">
       {t("searchFallback")}
     </div>
   );

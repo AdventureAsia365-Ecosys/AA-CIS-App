@@ -15,7 +15,7 @@
 
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Modal, useT, Spinner } from "../../_kit";
+import { K, Button, Modal, useT, Spinner, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { startRegenerate } from "./reviewApi";
 import { WritingReasonChips } from "../_components/WritingReasonChips";
@@ -95,20 +95,20 @@ export function RegenerateModal({
         </>
       }
     >
-      <p style={{ fontSize: 13, color: K.body, lineHeight: 1.6, margin: "0 0 8px" }}>
+      <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.sm}` }}>
         {t("costBefore")}<strong>{t("fullPipeline")}</strong>{t("costAfter")}
       </p>
-      <p style={{ fontSize: 12, color: K.muted, lineHeight: 1.6, margin: "0 0 8px" }}>
+      <p style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.6, margin: `0 0 ${SPACE.sm}` }}>
         {t("regenExplain")}
       </p>
-      <p data-testid="regen-route-note" style={{ fontSize: 12, color: K.muted, lineHeight: 1.6, margin: "0 0 14px" }}>
+      <p data-testid="regen-route-note" style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.6, margin: "0 0 14px" }}>
         {t("regenRouteNote")}
       </p>
 
       {bulk ? (
-        <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 12, color: K.body, maxHeight: 160, overflow: "auto" }}>
+        <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: TYPE.caption, color: K.body, maxHeight: 160, overflow: "auto" }}>
           {items.map((it) => (
-            <li key={it.id} style={{ marginBottom: 2 }}>
+            <li key={it.id} style={{ marginBottom: SPACE["2xs"] }}>
               {it.name}
             </li>
           ))}
@@ -123,10 +123,10 @@ export function RegenerateModal({
       {error && (
         <div
           style={{
-            fontSize: 12,
-            padding: "8px 12px",
+            fontSize: TYPE.caption,
+            padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: 6,
-            marginTop: 12,
+            marginTop: SPACE.md,
             background: K.dangerSoft,
             color: K.danger,
           }}

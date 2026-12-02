@@ -31,7 +31,7 @@ import {
   K, serif, mono, sans, Section, Eyebrow, Badge, LoadingScreen,
   DataTable, type ColumnDef,
   type Tone,
-  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useCanWrite, useConfirm,
+  ButtonGroup, ChipButton, Pressable, useAdminIdentity, useCanWrite, useConfirm, SPACE, TYPE, space,
 } from "../../_kit";
 import { legacyTenantLinkTarget, tenant360Href } from "@/lib/adminIa";
 import { tenantDirectoryControls, type TenantDirectoryControls } from "@/lib/tenantDirectory";
@@ -69,7 +69,7 @@ function StatPill({ n, label, color }: { n: number; label: string; color: string
   return (
     <span title={label} style={{
       display: "inline-flex", alignItems: "center", gap: 3,
-      fontSize: 11, fontWeight: n > 0 ? 600 : 400,
+      fontSize: TYPE.caption, fontWeight: n > 0 ? 600 : 400,
       color: n > 0 ? color : K.muted2,
     }}>
       <span style={{ width: 6, height: 6, borderRadius: "50%", background: n > 0 ? color : K.line, flexShrink: 0 }} />
@@ -88,26 +88,26 @@ function LifecycleBar({ lc }: { lc: Lifecycle }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
       {/* Source row */}
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ fontSize: 10, color: K.muted2, width: 42, flexShrink: 0 }}>{t("source")}</span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, width: 42, flexShrink: 0 }}>{t("source")}</span>
+        <div style={{ display: "flex", gap: SPACE.sm }}>
           <StatPill n={lc.source_active}     label={t("active")}     color={K.success} />
           <StatPill n={lc.source_superseded} label={t("superseded")} color={K.accentDeep} />
           <StatPill n={lc.source_trashed}    label={t("trashed")}    color={K.danger} />
         </div>
         {sourceTotal > 0 && (
-          <span style={{ fontSize: 10, color: K.muted2, marginLeft: "auto" }}>{t("total", sourceTotal)}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{t("total", sourceTotal)}</span>
         )}
       </div>
       {/* Master row */}
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ fontSize: 10, color: K.muted2, width: 42, flexShrink: 0 }}>{t("master")}</span>
-        <div style={{ display: "flex", gap: 8 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, width: 42, flexShrink: 0 }}>{t("master")}</span>
+        <div style={{ display: "flex", gap: SPACE.sm }}>
           <StatPill n={lc.master_active}   label={t("active")}   color={K.success} />
           <StatPill n={lc.master_inactive} label={t("inactive")} color={K.muted} />
           <StatPill n={lc.master_trashed}  label={t("trashed")}  color={K.danger} />
         </div>
         {masterTotal > 0 && (
-          <span style={{ fontSize: 10, color: K.muted2, marginLeft: "auto" }}>{t("total", masterTotal)}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{t("total", masterTotal)}</span>
         )}
       </div>
     </div>
@@ -127,12 +127,12 @@ function TenantNoticeModal({ notice, onClose }: { notice: TenantNotice; onClose:
       testId="tenant-notice-modal"
       footer={<Button variant="primary" onClick={onClose}>{t("done")}</Button>}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, fontFamily: serif, fontSize: 17,
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.sm, fontFamily: serif, fontSize: 17,
         fontWeight: 600, color: K.success }}>
         <CheckCircle size={20} color={K.success} />
         {notice.title}
       </div>
-      <p style={{ fontSize: 13, color: K.muted, margin: 0 }}>
+      <p style={{ fontSize: TYPE.small, color: K.muted, margin: 0 }}>
         <strong style={{ color: K.ink }}>{notice.tenant_name}</strong> {notice.note}
       </p>
       {notice.outcome && <OutcomeList rows={notice.outcome} />}
@@ -179,15 +179,15 @@ function OffboardModal({ tenant, onClose, onDone }: {
           </Button>
         </>
       }>
-      <p style={{ margin: "0 0 12px", fontSize: 13, color: K.muted }}>
+      <p style={{ margin: `0 0 ${SPACE.md}`, fontSize: TYPE.small, color: K.muted }}>
         {t("offboardBody")}
       </p>
-      <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("reasonLabel")}</label>
+      <label style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("reasonLabel")}</label>
       <Textarea value={reason} onChange={e => setReason(e.target.value)} rows={3}
         style={{ width: "100%", boxSizing: "border-box", padding: 10, borderRadius: 8, border: `1px solid ${K.line}`,
-          background: K.bg, color: K.ink, fontSize: 13, fontFamily: "inherit", resize: "vertical" }} />
+          background: K.bg, color: K.ink, fontSize: TYPE.small, fontFamily: "inherit", resize: "vertical" }} />
       {error && (
-        <div style={{ marginTop: 10, fontSize: 12, color: K.danger, display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 10, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: 6 }}>
           <AlertCircle size={13} /> {error}
         </div>
       )}
@@ -226,15 +226,15 @@ function RestoreModal({ tenant, onClose, onDone }: {
           </Button>
         </>
       }>
-      <p style={{ margin: "0 0 8px", fontSize: 13, color: K.muted }}>
+      <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>
         {t("restoreBody")}
       </p>
-      <ul style={{ margin: "0 0 4px", paddingLeft: 18, fontSize: 13, color: K.muted }}>
+      <ul style={{ margin: `0 0 ${SPACE.xs}`, paddingLeft: 18, fontSize: TYPE.small, color: K.muted }}>
         <li>{t("restoreSignIn")}</li>
         <li>{t("restoreJobsA")} <strong style={{ color: K.ink }}>{t("restoreJobsB")}</strong>{t("restoreJobsC")}</li>
       </ul>
       {error && (
-        <div style={{ marginTop: 10, fontSize: 12, color: K.danger, display: "flex", alignItems: "center", gap: 6 }}>
+        <div style={{ marginTop: 10, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: 6 }}>
           <AlertCircle size={13} /> {error}
         </div>
       )}
@@ -310,7 +310,7 @@ function TenantStatusToggle({ tenant, onChanged, canToggle }: {
         <Badge tone={chip.tone} dot={false}>{toggling ? "…" : t(chip.label)}</Badge>
       </Pressable>
       {rowError && (
-        <div style={{ marginTop: 6, fontSize: 11.5, color: K.danger, display: "flex", alignItems: "center", gap: 4 }}>
+        <div style={{ marginTop: 6, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.xs }}>
           <AlertCircle size={12} /> {rowError}
         </div>
       )}
@@ -369,11 +369,11 @@ function TenantsTable({ tenants, onChanged, onRestored, onOpen, controls }: {
   const columns: ColumnDef<Tenant, unknown>[] = [
     { id: "tenant", header: t("colTenant"), accessorKey: "name", cell: ({ row: { original: x } }) => (
       <div>
-        <div style={{ fontWeight: 600, color: K.ink, fontSize: 13 }}>{x.name}</div>
+        <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small }}>{x.name}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" }}>
-          <code style={{ fontSize: 10.5, color: K.muted, fontFamily: mono }}>{x.slug}</code>
+          <code style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{x.slug}</code>
           {x.country && (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: K.muted2 }}>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: TYPE.caption, color: K.muted2 }}>
               <Globe size={10} />
               {x.country}
             </span>
@@ -384,7 +384,7 @@ function TenantsTable({ tenants, onChanged, onRestored, onOpen, controls }: {
     { id: "plan", header: t("plan"), accessorKey: "plan_tier", cell: ({ row: { original: x } }) => (
       <div>
         <Badge tone={PLAN_BADGE[x.plan_tier] ?? "neutral"}>{x.plan_tier}</Badge>
-        <div style={{ fontSize: 10.5, color: K.muted2, marginTop: 4 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs }}>
           {x.posts_per_week != null ? t("postsPerWeek", x.posts_per_week) : "—"}
         </div>
       </div>
@@ -394,12 +394,12 @@ function TenantsTable({ tenants, onChanged, onRestored, onOpen, controls }: {
     { id: "sourceActive", header: t("colSourceActive"), accessorFn: (x) => tenantLifecycle(x).source_active, meta: { align: "right" },
       cell: ({ row: { original: x } }) => (
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{t("activeCount", tenantLifecycle(x).source_active)}</div>
-          <div style={{ fontSize: 11, color: K.success }}>{t("calls", x.this_month.api_calls_used.toLocaleString())}</div>
+          <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("activeCount", tenantLifecycle(x).source_active)}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.success }}>{t("calls", x.this_month.api_calls_used.toLocaleString())}</div>
         </div>
       ) },
     { id: "quota", header: t("colQuota"), accessorFn: (x) => x.this_month.quota_tours_pct, meta: { align: "right" },
-      cell: ({ row: { original: x } }) => <span style={{ fontSize: 12, color: K.muted }}>{t("tourQuota", x.this_month.quota_tours_pct)}</span> },
+      cell: ({ row: { original: x } }) => <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tourQuota", x.this_month.quota_tours_pct)}</span> },
     { id: "status", header: t("colStatus"), accessorFn: (x) => tenantStatus(x),
       cell: ({ row: { original: x } }) => (
         <TenantStatusToggle tenant={x} onChanged={onChanged} canToggle={controls.statusToggle} />
@@ -533,7 +533,7 @@ function TenantsPageInner() {
           />
 
           {error && (
-            <div style={{ marginBottom: 16, padding: "10px 14px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, fontSize: 13, color: K.danger, display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ marginBottom: SPACE.lg, padding: "10px 14px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, fontSize: TYPE.small, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.sm }}>
               <AlertCircle size={14} /> {error}
             </div>
           )}
@@ -542,7 +542,7 @@ function TenantsPageInner() {
               visibility for the Tier 3 decision (add the market? worth the DFS spend?) — no
               action here, just the queue. */}
           {showUnmapped && unmappedMarkets.length > 0 && (
-            <div style={{ marginBottom: 16, padding: "10px 14px", background: K.amberSoft, border: `1px solid ${K.amber}`, borderRadius: 8, fontSize: 13, color: K.ink, display: "flex", alignItems: "flex-start", gap: 8 }}>
+            <div style={{ marginBottom: SPACE.lg, padding: "10px 14px", background: K.amberSoft, border: `1px solid ${K.amber}`, borderRadius: 8, fontSize: TYPE.small, color: K.ink, display: "flex", alignItems: "flex-start", gap: SPACE.sm }}>
               <Globe size={14} style={{ marginTop: 1, flexShrink: 0, color: K.amber }} />
               <span>
                 {unmappedMarkets.map((u, i) => (
@@ -556,7 +556,7 @@ function TenantsPageInner() {
           )}
 
           {/* Summary cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 14, marginBottom: 20 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 14, marginBottom: space(5) }}>
             {[
               { label: tr("statusActive"),     value: String(totalActive),               color: K.success },
               { label: tr("statusSuspended"),  value: String(countBy("suspended")),      color: K.amber },
@@ -571,7 +571,7 @@ function TenantsPageInner() {
           </div>
 
           {/* AA-797 — status filter */}
-          <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 6, marginBottom: SPACE.md, flexWrap: "wrap" }}>
             {(["all", "active", "suspended", "offboarded"] as StatusFilter[]).map(f => {
               const on = statusFilter === f;
               const n = f === "all" ? tenants.length : countBy(f);
@@ -587,7 +587,7 @@ function TenantsPageInner() {
           <TenantActivity />
 
           {/* Table */}
-          <Section padded={false} style={{ overflow: "hidden" }} bodyStyle={{ padding: loading ? 0 : 12 }}>
+          <Section padded={false} style={{ overflow: "hidden" }} bodyStyle={{ padding: loading ? 0 : SPACE.md }}>
             {loading ? <LoadingScreen message={tr("loadingTenants")} /> : (
               <TenantsTable tenants={shown} onChanged={() => load(true)} onRestored={restored}
                 onOpen={openTenant} controls={controls} />

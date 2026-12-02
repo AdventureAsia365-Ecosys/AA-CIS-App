@@ -15,7 +15,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import {
-  K, Badge, Button, ChipButton, ConfirmModal, IconButton, Input, Select, Switch, alpha, apiSend, mono, useT, useToast,
+  K, Badge, Button, ChipButton, ConfirmModal, IconButton, Input, Select, Switch, alpha, apiSend, mono, useT, useToast, SPACE, TYPE,
 } from "../../_kit";
 import { MODELS } from "./models.messages";
 import {
@@ -172,7 +172,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 12,
+        gap: SPACE.md,
         padding: "12px 14px",
         margin: "10px 0 0",
         minWidth: 0,
@@ -183,8 +183,8 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
     >
       {/* At-a-glance state line */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-        <span style={{ fontSize: 11.5, fontWeight: 600, color: K.ink2 }}>{t("routeEditor")}</span>
-        <span data-testid={`llm-shadow-state-${row.stage}`} style={{ fontSize: 11.5, color: K.muted }}>
+        <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink2 }}>{t("routeEditor")}</span>
+        <span data-testid={`llm-shadow-state-${row.stage}`} style={{ fontSize: TYPE.caption, color: K.muted }}>
           {effShadow ? (
             <>
               {t("shadowLabel")} <b style={{ color: K.ink2 }}>{shadowLabel}</b> · {effSample}%
@@ -193,7 +193,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
             <>{t("shadowLabel")} <b style={{ color: K.ink2 }}>{t("off")}</b></>
           )}
         </span>
-        <span data-testid={`llm-scope-${row.stage}`} title={t("scopeHint")} style={{ fontSize: 11.5, color: K.muted }}>
+        <span data-testid={`llm-scope-${row.stage}`} title={t("scopeHint")} style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("dataScope")}{" "}
           <b style={{ color: K.ink2 }}>
             {!row.allowed_scopes
@@ -207,13 +207,13 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
 
       {/* Fallback chain */}
       <div>
-        <div style={{ fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
           {t("fallbackChain")}
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <span style={{
-            display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 999,
-            fontSize: 11.5, border: `1px solid ${K.line}`, background: K.line2, color: K.ink2,
+            display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: "3px 9px", borderRadius: 999,
+            fontSize: TYPE.caption, border: `1px solid ${K.line}`, background: K.line2, color: K.ink2,
           }}>
             <b>{label(row.model_id)}</b>
             <span style={{ color: K.muted2 }}>{t("primary")}</span>
@@ -223,8 +223,8 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
               key={id}
               data-testid={`llm-fallback-chip-${row.stage}-${id}`}
               style={{
-                display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 6px 3px 9px",
-                borderRadius: 999, fontSize: 11.5, border: `1px solid ${K.line}`, background: K.card, color: K.ink2,
+                display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: "3px 6px 3px 9px",
+                borderRadius: 999, fontSize: TYPE.caption, border: `1px solid ${K.line}`, background: K.card, color: K.ink2,
               }}
             >
               <span aria-hidden style={{ color: K.muted2 }}>→</span>
@@ -244,11 +244,11 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
             </span>
           ))}
           {fallbacks.length === 0 && (
-            <span style={{ fontSize: 11.5, color: K.muted2 }}>{t("noFallbacks")}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noFallbacks")}</span>
           )}
         </div>
         {(addable.length > 0 || disabledOpts.length > 0) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: SPACE.sm }}>
             <Plus size={12} style={{ color: K.muted2 }} />
             <Select
               size="sm"
@@ -274,7 +274,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
       {/* Shadow A/B */}
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+          <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             {t("shadowAb")}
           </span>
           <Switch
@@ -284,10 +284,10 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
             testId={`llm-shadow-switch-${row.stage}`}
             disabled={mut.isPending || shadowOpts.length === 0}
           />
-          <span style={{ fontSize: 11.5, fontWeight: 600, color: shadowOn ? K.accentDeep : K.muted }}>
+          <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: shadowOn ? K.accentDeep : K.muted }}>
             {shadowOn ? t("on") : t("offUpper")}
           </span>
-          <span style={{ fontSize: 11, color: K.muted2 }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
             {t("shadowHint")}
           </span>
         </div>
@@ -308,7 +308,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
               ]}
             />
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <label style={{ fontSize: 11.5, color: K.muted }} htmlFor={`sample-${row.stage}`}>{t("samplePct")}</label>
+              <label style={{ fontSize: TYPE.caption, color: K.muted }} htmlFor={`sample-${row.stage}`}>{t("samplePct")}</label>
               <Input
                 size="sm"
                 id={`sample-${row.stage}`}
@@ -327,7 +327,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
                 style={{ width: 76 }}
               />
             </div>
-            <div style={{ display: "flex", gap: 4 }}>
+            <div style={{ display: "flex", gap: SPACE.xs }}>
               {SAMPLE_QUICK.map((p) => (
                 <ChipButton key={p} size="sm" selected={samplePct === p} onClick={() => setSamplePct(p)}
                   disabled={mut.isPending}>
@@ -352,12 +352,12 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
           </>
         )}
         {disabledOpts.length > 0 && (
-          <span style={{ fontSize: 11, color: K.muted2 }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
             {t("unavailable", disabledOpts.length)}
           </span>
         )}
         {error && (
-          <span data-testid={`llm-route-error-${row.stage}`} style={{ fontSize: 11.5, color: K.danger }}>
+          <span data-testid={`llm-route-error-${row.stage}`} style={{ fontSize: TYPE.caption, color: K.danger }}>
             {error}
           </span>
         )}
@@ -373,13 +373,13 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
         title={t("changeRouteTitle", row.stage)}
         confirmLabel={t("confirmChange")}
         body={
-          <div style={{ fontSize: 13, color: K.body }}>
+          <div style={{ fontSize: TYPE.small, color: K.body }}>
             <p style={{ marginTop: 0 }}>
               {t("changeRouteA")} <b style={{ fontFamily: mono }}>{row.stage}</b> {t("changeRouteB")}
             </p>
-            <div style={{ fontSize: 12.5, color: K.ink2 }}>
+            <div style={{ fontSize: TYPE.small, color: K.ink2 }}>
               <div>{t("fallbacksLine", fallbacks.length ? fallbacks.map(label).join(" → ") : t("nonePrimaryOnly"))}</div>
-              <div style={{ marginTop: 4 }}>
+              <div style={{ marginTop: SPACE.xs }}>
                 {t("shadowLabel")} {effShadow ? <>{shadowLabel} · {effSample}%</> : t("off")}
                 {effShadow && (
                   <span style={{ color: K.amber }}>{t("secondCall", effSample)}</span>

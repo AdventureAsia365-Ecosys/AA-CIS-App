@@ -5,7 +5,7 @@
 // GET /api/admin/dfs-usage/runs (field `incidents`). AA-994: labels in the UI language; the incident text stays as sent.
 
 import type React from "react";
-import { Badge, K, RADIUS, mono, useFormat, useT } from "../../_kit";
+import { Badge, K, RADIUS, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
 import { Stat, int, noteStyle, numStyle, statGrid, usd } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 
@@ -42,8 +42,8 @@ const cardStyle: React.CSSProperties = {
   border: `1px solid ${K.dangerBorder}`, background: K.dangerTint, borderRadius: RADIUS.md, padding: "12px 14px",
   marginBottom: 14, minWidth: 0,
 };
-const termStyle: React.CSSProperties = { fontSize: 11.5, fontWeight: 600, color: K.ink3, margin: "10px 0 2px" };
-const textStyle: React.CSSProperties = { fontSize: 13, color: K.ink, lineHeight: 1.5, margin: 0 };
+const termStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, margin: "10px 0 2px" };
+const textStyle: React.CSSProperties = { fontSize: TYPE.small, color: K.ink, lineHeight: 1.5, margin: 0 };
 
 function Field({ term, children }: { term: string; children: React.ReactNode }) {
   return (
@@ -63,11 +63,11 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
     : llm.stages.map((s) => s.stage).join(", ");
   return (
     <section style={cardStyle} data-testid="cost-ops-incident" aria-label={t("incidentAria", incident.title)}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
         <Badge tone="danger">{t("recordedIncident")}</Badge>
-        <strong style={{ fontSize: 14, color: K.ink }}>{incident.title}</strong>
+        <strong style={{ fontSize: TYPE.body, color: K.ink }}>{incident.title}</strong>
       </div>
-      <div style={{ ...noteStyle, marginTop: 4 }}>
+      <div style={{ ...noteStyle, marginTop: SPACE.xs }}>
         {formatDateTime(incident.started_at)} → {formatDateTime(incident.ended_at)}
       </div>
       <div style={{ ...statGrid, marginTop: 10 }}>
@@ -94,7 +94,7 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
       <Field term={t("cause")}>{incident.cause}</Field>
       {incident.since_fixed.length > 0 && (
         <Field term={t("changedSince")}>
-          <ul style={{ margin: "2px 0 0", paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE["2xs"]} 0 0`, paddingLeft: 18 }}>
             {incident.since_fixed.map((f) => <li key={f}>{f}</li>)}
           </ul>
         </Field>

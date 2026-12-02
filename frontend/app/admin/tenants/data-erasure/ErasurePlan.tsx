@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator,
+  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   jobMode, jobSubject, isVerifyRun,
@@ -20,14 +20,14 @@ function rowColumns(withVia: boolean, t: T): ColumnDef<PlanRow, unknown>[] {
     {
       accessorKey: "table",
       header: t("colTable"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12.5, color: K.ink, overflowWrap: "anywhere" }}>{c.row.original.table}</span>,
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{c.row.original.table}</span>,
     },
     { accessorKey: "action", header: t("colAction"), cell: (c) => <ActionBadge action={c.row.original.action} /> },
     {
       accessorKey: "rows",
       header: t("colRows"),
       cell: (c) => (
-        <span style={{ fontFamily: mono, fontSize: 13, color: c.row.original.rows ? K.ink : K.muted }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.small, color: c.row.original.rows ? K.ink : K.muted }}>
           {c.row.original.rows.toLocaleString("en-US")}
         </span>
       ),
@@ -37,10 +37,10 @@ function rowColumns(withVia: boolean, t: T): ColumnDef<PlanRow, unknown>[] {
       accessorFn: (r) => r.reason ?? "",
       header: t("colWhy"),
       cell: (c) => (
-        <div style={{ fontSize: 12.5, color: K.body, maxWidth: 420 }}>
+        <div style={{ fontSize: TYPE.small, color: K.body, maxWidth: 420 }}>
           {c.row.original.reason}
           {withVia && c.row.original.via?.length ? (
-            <div style={{ color: K.muted, fontFamily: mono, fontSize: 11.5, marginTop: 2, overflowWrap: "anywhere" }}>
+            <div style={{ color: K.muted, fontFamily: mono, fontSize: TYPE.caption, marginTop: SPACE["2xs"], overflowWrap: "anywhere" }}>
               {t("via", c.row.original.via.join(", "))}
             </div>
           ) : null}
@@ -53,11 +53,11 @@ function rowColumns(withVia: boolean, t: T): ColumnDef<PlanRow, unknown>[] {
 
 function BlockerList({ items, tone }: { items: Blocker[]; tone: "danger" | "info" }) {
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: K.body }}>
+    <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.small, color: K.body }}>
       {items.map((b, i) => (
         <li key={`${b.kind}-${b.table}-${i}`} style={{ overflowWrap: "anywhere" }}>
           <Badge tone={tone === "danger" ? "danger" : "neutral"} dot={false}>{b.kind}</Badge>{" "}
-          <span style={{ fontFamily: mono, fontSize: 12.5 }}>{b.table}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{b.table}</span>
           {b.rows !== null && <span style={{ fontFamily: mono }}> · {b.rows}</span>} — {b.detail}
         </li>
       ))}
@@ -72,15 +72,15 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
     return [...m.entries()];
   }, [items]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       {byOwner.map(([owner, list]) => (
         <div key={owner}>
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: K.ink, marginBottom: 4 }}>{owner}</div>
-          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink, marginBottom: SPACE.xs }}>{owner}</div>
+          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             {list.map((it, i) => (
-              <li key={i} style={{ fontSize: 13, color: K.body, overflowWrap: "anywhere" }}>
+              <li key={i} style={{ fontSize: TYPE.small, color: K.body, overflowWrap: "anywhere" }}>
                 {it.item}
-                {it.how && <div style={{ fontSize: 12, color: K.muted }}>{it.how}</div>}
+                {it.how && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{it.how}</div>}
               </li>
             ))}
           </ul>
@@ -92,8 +92,8 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
 
 function Sub({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: 16, minWidth: 0 }}>
-      <h3 style={{ margin: "0 0 8px", fontSize: 13, fontWeight: 700, color: K.ink }}>{title}</h3>
+    <div style={{ marginTop: SPACE.lg, minWidth: 0 }}>
+      <h3 style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, fontWeight: 700, color: K.ink }}>{title}</h3>
       {children}
     </div>
   );
@@ -106,14 +106,14 @@ function OutsideDb({ job }: { job: ErasureJob }) {
   const secrets = r.secrets ?? [];
   const refs = r.s3_refs ?? [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13, color: K.body }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: TYPE.small, color: K.body }}>
       <div>
         <strong style={{ color: K.ink }}>{t("s3Prefixes")}</strong>
         {s3.length === 0 ? <div style={{ color: K.muted }}>{t("noneListed")}</div> : (
-          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
             {s3.map((p) => (
               <li key={p.prefix} style={{ overflowWrap: "anywhere" }}>
-                <span style={{ fontFamily: mono, fontSize: 12.5 }}>{p.prefix}</span> —{" "}
+                <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{p.prefix}</span> —{" "}
                 {p.error ? <span style={{ color: K.danger }}>{t("notChecked", p.error)}</span>
                   : t("objects", p.objects ?? 0)}
               </li>
@@ -124,10 +124,10 @@ function OutsideDb({ job }: { job: ErasureJob }) {
       <div>
         <strong style={{ color: K.ink }}>{t("secrets")}</strong>
         {secrets.length === 0 ? <div style={{ color: K.muted }}>{t("noneListed")}</div> : (
-          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
             {secrets.map((s) => (
               <li key={s.name} style={{ overflowWrap: "anywhere" }}>
-                <span style={{ fontFamily: mono, fontSize: 12.5 }}>{s.name}</span> —{" "}
+                <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{s.name}</span> —{" "}
                 {s.error ? <span style={{ color: K.danger }}>{t("notChecked", s.error)}</span>
                   : s.exists ? t("exists") : t("absent")}
               </li>
@@ -138,15 +138,15 @@ function OutsideDb({ job }: { job: ErasureJob }) {
       <div>
         <strong style={{ color: K.ink }}>{t("s3Keys")}</strong>
         {refs.length === 0 ? <div style={{ color: K.muted }}>{t("noS3Columns")}</div> : (
-          <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
             {refs.map((ref) => (
               <li key={ref.column} style={{ overflowWrap: "anywhere" }}>
-                <span style={{ fontFamily: mono, fontSize: 12.5 }}>{ref.column}</span> —{" "}
+                <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{ref.column}</span> —{" "}
                 {ref.error ? <span style={{ color: K.danger }}>{t("notReadable", ref.error)}</span> : (
                   <>
                     {t("rowsOutside", ref.rows ?? 0, ref.outside_prefixes ?? 0)}
                     {ref.outside_keys?.length ? (
-                      <div style={{ fontFamily: mono, fontSize: 11.5, color: K.muted }}>
+                      <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>
                         {t("copyBefore", ref.outside_keys.join(", "))}
                       </div>
                     ) : null}
@@ -173,7 +173,7 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
 
   const header = (
     <Facts items={[
-      { label: t("factJob"), value: <span style={{ fontFamily: mono, fontSize: 12.5 }}>{job.id}</span> },
+      { label: t("factJob"), value: <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{job.id}</span> },
       {
         label: t("factStatus"),
         value: <StatusBadge status={job.status} label={job.status === "running" && progress?.phase ? t("runningPhase", progress.phase) : undefined} />,
@@ -191,7 +191,7 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
     return (
       <Section title={mode === "apply" ? t("modeApply") : "DRY RUN"} testId="erasure-plan">
         {header}
-        <p style={{ fontSize: 13, color: K.muted, marginBottom: 0 }}>
+        <p style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 0 }}>
           {job.status === "queued" ? t("waitingWorker")
             : job.status === "running" ? (mode === "apply" ? t("applying") : t("counting"))
               : job.error ? t("endedError") : t("endedNoResult")}
@@ -211,11 +211,11 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
         : <Badge tone="success">{t("noBlockers")}</Badge>}
     >
       {header}
-      {job.error && <div style={{ marginTop: 12 }}><Notice tone="danger">{job.error}</Notice></div>}
-      {r.redacted && <div style={{ marginTop: 12 }}><Notice tone="info">{t("redacted")}</Notice></div>}
+      {job.error && <div style={{ marginTop: SPACE.md }}><Notice tone="danger">{job.error}</Notice></div>}
+      {r.redacted && <div style={{ marginTop: SPACE.md }}><Notice tone="info">{t("redacted")}</Notice></div>}
 
       {subject === "tenant" && mode === "dry_run" && (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: SPACE.md }}>
           <Facts items={[
             {
               label: t("factTenantState"),
@@ -261,12 +261,12 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
       )}
       {(r.unregistered ?? []).length > 0 && (
         <Sub title={t("unregisteredBlock")}>
-          <div style={{ fontFamily: mono, fontSize: 12.5, color: K.danger, overflowWrap: "anywhere" }}>{r.unregistered!.join(", ")}</div>
+          <div style={{ fontFamily: mono, fontSize: TYPE.small, color: K.danger, overflowWrap: "anywhere" }}>{r.unregistered!.join(", ")}</div>
         </Sub>
       )}
       {(r.missing_tables ?? []).length > 0 && (
         <Sub title={t("inventoryMissing")}>
-          <div style={{ fontFamily: mono, fontSize: 12.5, color: K.muted, overflowWrap: "anywhere" }}>{r.missing_tables!.join(", ")}</div>
+          <div style={{ fontFamily: mono, fontSize: TYPE.small, color: K.muted, overflowWrap: "anywhere" }}>{r.missing_tables!.join(", ")}</div>
         </Sub>
       )}
 
@@ -290,14 +290,14 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
 
       {subject === "traveller" && (r.manual ?? []).length > 0 && (
         <Sub title={t("manualTitle")}>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: K.body }}>
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.body }}>
             {r.manual!.map((m) => <li key={m.table}><span style={{ fontFamily: mono }}>{m.table}</span> — {t("manualRows", m.rows)} {m.reason}</li>)}
           </ul>
         </Sub>
       )}
       {subject === "traveller" && (r.skipped_tables ?? []).length > 0 && (
         <Sub title={t("skippedTitle")}>
-          <div style={{ fontFamily: mono, fontSize: 12.5, color: K.muted, overflowWrap: "anywhere" }}>{r.skipped_tables!.join(", ")}</div>
+          <div style={{ fontFamily: mono, fontSize: TYPE.small, color: K.muted, overflowWrap: "anywhere" }}>{r.skipped_tables!.join(", ")}</div>
         </Sub>
       )}
 
@@ -313,7 +313,7 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
             {showOrder ? t("hide") : t("showOrder", r.delete_order!.length)}
           </Button>
           {showOrder && (
-            <ol style={{ margin: "8px 0 0", paddingLeft: 22, fontFamily: mono, fontSize: 12, color: K.body }}>
+            <ol style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: 22, fontFamily: mono, fontSize: TYPE.caption, color: K.body }}>
               {(r.null_first ?? []).map((c) => <li key={`nf-${c}`}>{t("nullFirst", c)}</li>)}
               {r.delete_order!.map((t) => <li key={t}>{t}</li>)}
             </ol>

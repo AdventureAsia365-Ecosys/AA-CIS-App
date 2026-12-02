@@ -14,7 +14,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
   Badge, Button, DataTable, DateText, ErrorState, FilterBar, K, KpiTile, LatencyStrip, LinkButton, apiGet, mono,
-  useT, useUrlFilters, type ColumnDef, type FilterSelect,
+  useT, useUrlFilters, type ColumnDef, type FilterSelect, SPACE, TYPE,
 } from "../../_kit";
 import {
   CALL_APPS, CALL_DRILL_KEYS, CALL_PARAM, CALL_PROVIDERS, CALL_SOURCES, CALL_STATUSES, budgetProviderLabel,
@@ -29,7 +29,7 @@ import { OUTCOME, SOURCE } from "./messages";
 import { useErrorClassText } from "./useErrorClassText";
 import { stageShown } from "@/lib/issueIds";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const PAGE = 100;
 
 function short(id: string): string {
@@ -92,22 +92,22 @@ export default function CallsTab({ onTrace, onRoute }: {
         return <span>{a && a in APP.en ? ta(a as keyof typeof APP.en) : (a ?? "—")}</span>;
       } },
     { id: "stage", header: t("colStage"), accessorFn: (r) => r.stage ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }} title={row.original.stage ?? undefined}>
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }} title={row.original.stage ?? undefined}>
         {row.original.stage ? stageShown(row.original.stage) : "—"}</span> },
     { id: "what", header: t("colWhat"), accessorFn: (r) => r.what ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.what ?? "—"}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{row.original.what ?? "—"}</span> },
     { id: "model", header: t("colModel"), accessorFn: (r) => r.model ?? r.provider ?? "",
       cell: ({ row: { original: e } }) => {
         const who = e.account ? accountName(e.account, dir, accountText) : "";
         return (
-          <span style={{ fontFamily: mono, fontSize: 12 }}>{e.model ?? e.provider ?? "—"}{who ? ` · ${who}` : ""}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{e.model ?? e.provider ?? "—"}{who ? ` · ${who}` : ""}</span>
         );
       } },
     { id: "outcome", header: t("colOutcome"), accessorFn: (r) => r.outcome ?? "",
       cell: ({ row: { original: e } }) => {
         const known = e.outcome != null && e.outcome in OUTCOME.en;
         return (
-          <span style={{ display: "grid", gap: 2, justifyItems: "start" }}>
+          <span style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "start" }}>
             <Badge tone={e.expected_refusal ? "neutral" : callTone(e.outcome)} dot={false}>
               {known ? tout(e.outcome as keyof typeof OUTCOME.en) : (e.outcome ?? "—")}
             </Badge>
@@ -166,7 +166,7 @@ export default function CallsTab({ onTrace, onRoute }: {
         testId="ai-gateway-calls-filters" />
       {CALL_DRILL_KEYS.some((k) => filters[k]) && (
         // AA-1045: the usage explorer's drill-down (a cell's range and dimensions), cleared in one click
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}
           data-testid="ai-gateway-calls-drill">
           <span style={small}>{t("drillTitle")}</span>
           {filters.since && filters.until && (
@@ -215,7 +215,7 @@ export default function CallsTab({ onTrace, onRoute }: {
           </div>
           {rows.length > 0 && (
             <div>
-              <div style={{ ...small, marginBottom: 4 }}>{t("latencyTitle")}</div>
+              <div style={{ ...small, marginBottom: SPACE.xs }}>{t("latencyTitle")}</div>
               <LatencyStrip testId="ai-gateway-calls-latency"
                 points={[...rows].reverse().map((r) => ({ ms: r.latency_ms, tone: (r.status === "refused"
                   || r.status === "error") && !r.expected_refusal ? "danger" : "info" }))} />

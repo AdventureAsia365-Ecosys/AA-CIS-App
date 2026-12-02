@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, K, LinkButton, Section, TONE, useFormat, type Tone } from "../../../_kit";
+import { Badge, K, LinkButton, Section, TONE, useFormat, type Tone, SPACE, TYPE } from "../../../_kit";
 import { stripInternalRefs } from "@/lib/issueIds";
 import {
   APP_LABEL, ITEM_STATES, SEVERITIES, countBy, filterAttention, levelTone, parseSort, severityRank, sortRows,
@@ -62,7 +62,7 @@ function ItemRow({ item, range, rules, canAck }: {
   const { formatDateTime } = useFormat();
   return (
     <div role="listitem" data-testid={`status-att-${item.id}`}
-      style={{ display: "grid", gap: 4, padding: "10px 12px", border: `1px solid ${K.line}`, borderRadius: 8,
+      style={{ display: "grid", gap: SPACE.xs, padding: "10px 12px", border: `1px solid ${K.line}`, borderRadius: 8,
         background: K.card, minWidth: 0 }}>
       <div style={rowWrap}>
         <Badge tone={levelTone(item.severity) as Tone}>{item.severity.toUpperCase()}</Badge>
@@ -150,10 +150,10 @@ export function VerdictCard({ verdict, view, setView, rules, canAck = false, tra
   const sev = countBy(scoped, (i) => i.severity);
   const st = countBy(scoped, (i) => i.status);
   return (
-    <Section testId="status-verdict" bodyStyle={{ display: "grid", gap: 12 }}>
+    <Section testId="status-verdict" bodyStyle={{ display: "grid", gap: SPACE.md }}>
       <div style={{ ...rowWrap, justifyContent: "space-between" }}>
         <span data-testid="status-verdict-title" role="status" aria-live="polite" aria-atomic="true"
-          style={{ fontSize: 20, fontWeight: 700, color: TONE[h.tone].fg }}>{h.text}</span>
+          style={{ fontSize: TYPE.h2, fontWeight: 700, color: TONE[h.tone].fg }}>{h.text}</span>
         <Chips v={verdict} t={t} />
       </div>
       {verdict.attention.length > 0 && (
@@ -173,7 +173,7 @@ export function VerdictCard({ verdict, view, setView, rules, canAck = false, tra
                   label: t("sortSince") }, { col: "app", label: t("sortApp") }])} />
             </span>
           </div>
-          <div role="list" style={{ display: "grid", gap: 8 }} data-testid="status-attention">
+          <div role="list" style={{ display: "grid", gap: SPACE.sm }} data-testid="status-attention">
             {rows.map((i) => <ItemRow key={i.id} item={i} range={view.range} rules={rules} canAck={canAck} />)}
             {rows.length === 0 && <span style={small}>{t("noAttention")}</span>}
           </div>

@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, Checkbox, DataTable, Field, Input, K, KpiTile, Modal, PageFrame, PageHeader, Select, ToastProvider,
-  apiGet, apiSend, useCanWrite, useT, useToast, type ColumnDef,
+  apiGet, apiSend, useCanWrite, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   CW_API, CW_PAGE, tourHref, unlinkedUrl, type Options, type Supplier, type UnlinkedRow,
@@ -83,8 +83,8 @@ function useColumns(writer: boolean, onLink: (r: UnlinkedRow) => void, t: Tr) {
 
 function Kpis({ data, t }: { data: Report | undefined; t: Tr }) {
   return (
-    <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 200px), 1fr))",
-      marginBottom: 16 }}>
+    <div style={{ display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 200px), 1fr))",
+      marginBottom: SPACE.lg }}>
       <KpiTile label={t("kpiUnlinked")} value={data?.unlinked} valueTone={data?.unlinked ? "warning" : undefined} />
       <KpiTile label={t("kpiSuggested")} value={data?.with_suggestion} />
       <KpiTile label={t("kpiLinked")} value={data?.linked} />
@@ -96,7 +96,7 @@ function FilterControls({ filters, onChange, countries, t }: {
   filters: Filters; onChange: (f: Partial<Filters>) => void; countries: Options["countries"]; t: Tr;
 }) {
   return (
-    <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
       <Input value={filters.q} placeholder={t("search")} aria-label={t("search")} size="sm"
         onChange={(e) => onChange({ q: e.target.value })} />
       <Select value={filters.country} size="sm" aria-label={t("colCountry")}
@@ -162,7 +162,7 @@ function SupplierLinks() {
         description={t("linksDescription")}
         actions={<ApplyAction available={d.available} onOpen={() => setApplyOpen(true)} t={t} />} />
       <Kpis data={d.data} t={t} />
-      {d.down && <p role="status" style={{ color: K.amberDeep, fontSize: 13 }}>{t("suppliersDown")}</p>}
+      {d.down && <p role="status" style={{ color: K.amberDeep, fontSize: TYPE.small }}>{t("suppliersDown")}</p>}
       <DataTable<UnlinkedRow>
         tableId="content-workspace-supplier-links" data={d.rows} columns={columns}
         getRowId={(r) => r.tour_id} loading={d.report.isLoading} onRetry={refresh}
@@ -277,7 +277,7 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
       </>
     }>
       <div style={{ display: "grid", gap: 10 }}>
-        <p style={{ margin: 0, fontSize: 13 }}>{t("applyIntro", bulkMax)}</p>
+        <p style={{ margin: 0, fontSize: TYPE.small }}>{t("applyIntro", bulkMax)}</p>
         <Field label={t("linkReason")}>
           <Input value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setChecked(false); }}
             style={{ width: "100%" }} />

@@ -13,7 +13,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Badge, DataTable, ErrorState, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useT,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   ROLES_PATH, canViewAsRow, cisCapabilityColumns, matchesFilter, matrixRows, rowsForApp, type MatrixRow, type RoleApp,
@@ -22,7 +22,7 @@ import {
 import { ROLES } from "./messages";
 import { RoleViewStart } from "./RoleViewStart";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
 
 type RT = ReturnType<typeof useRolesT>;
 function useRolesT() {
@@ -37,7 +37,7 @@ function Permissions({ row, t }: { row: MatrixRow; t: RT }) {
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 6px" }}>
       {row.capabilities.map((c) => (
-        <code key={c} style={{ fontFamily: mono, fontSize: 11.5, color: K.ink3, background: K.line2, borderRadius: 4,
+        <code key={c} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.line2, borderRadius: 4,
           padding: "1px 5px" }}>{c}</code>
       ))}
     </div>
@@ -47,7 +47,7 @@ function Permissions({ row, t }: { row: MatrixRow; t: RT }) {
 function KindBadges({ row, t }: { row: MatrixRow; t: RT }) {
   const kind = row.kind === "custom" ? t("kindCustom") : row.kind === "group" ? t("kindGroup") : t("kindBuiltin");
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
       <Badge tone={row.kind === "custom" ? "info" : "neutral"} dot={false}>{kind}</Badge>
       {row.archived && <Badge tone="warning" dot={false}>{t("archived")}</Badge>}
     </div>
@@ -60,8 +60,8 @@ function AppTable({ app, rows, t, testId, canViewAs = false }: {
   const columns = useMemo<ColumnDef<MatrixRow, unknown>[]>(() => [
     { id: "role", header: t("colRole"), accessorFn: (r) => r.label,
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-          <span style={{ fontSize: 13, color: K.ink, fontWeight: 600 }}>{r.label}</span>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
+          <span style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600 }}>{r.label}</span>
           <span style={{ ...small, fontFamily: mono, wordBreak: "break-all" }}>{r.code}</span>
         </div>
       ) },
@@ -95,7 +95,7 @@ function CisMatrix({ rows, t }: { rows: MatrixRow[]; t: RT }) {
   const data = useMemo(() => caps.map((c) => ({ id: c })), [caps]);
   const columns = useMemo<ColumnDef<{ id: string }, unknown>[]>(() => [
     { id: "permission", header: t("colPermission"), accessorKey: "id",
-      cell: ({ row: { original: p } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{p.id}</span> },
+      cell: ({ row: { original: p } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{p.id}</span> },
     ...roles.map((r) => ({
       id: r.id, header: r.label, accessorFn: (p: { id: string }) => (r.capabilities ?? []).includes(p.id),
       cell: ({ row: { original: p } }: { row: { original: { id: string } } }) => (
@@ -163,7 +163,7 @@ export default function RolesMatrix() {
   return (
     <PageFrame>
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><ShieldCheck size={18} /> {t("title")}</span>}
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><ShieldCheck size={18} /> {t("title")}</span>}
         description={t("intro")}
       />
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>

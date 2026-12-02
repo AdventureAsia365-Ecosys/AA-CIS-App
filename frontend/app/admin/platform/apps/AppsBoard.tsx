@@ -40,7 +40,7 @@ import {
   useLang,
   useT,
   type Tone, PageFrame,
-  DataTable,
+  DataTable, SPACE, TYPE, space,
 } from "../../../_kit";
 import { APP_REGISTRY, PLATFORM_APP_IDS, isPlatformAppId, type PlatformAppId } from "@/lib/apps";
 import { APP_MESSAGES } from "@/lib/apps.messages";
@@ -112,7 +112,7 @@ export default function AppsBoard() {
       ) : (
         <>
           {refresh.isError && (
-            <div style={{ ...noteStyle, color: K.danger, marginBottom: 12 }}>
+            <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.md }}>
               {t("refreshFailed", (refresh.error as Error)?.message || t("unknownError"))}
             </div>
           )}
@@ -135,20 +135,20 @@ const gridStyle: React.CSSProperties = {
   display: "grid",
   // min(100%, 320px): one column on a phone, never wider than the screen (no 390px overflow).
   gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-  gap: 16,
+  gap: SPACE.lg,
   alignItems: "start",
 };
 
 const cardStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "14px 16px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: 12,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE.md,
 };
 
-const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 
 const linkStyle: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 4, color: K.accentDeep, fontWeight: 600,
-  textDecoration: "none", fontSize: 12.5, whiteSpace: "nowrap",
+  display: "inline-flex", alignItems: "center", gap: SPACE.xs, color: K.accentDeep, fontWeight: 600,
+  textDecoration: "none", fontSize: TYPE.small, whiteSpace: "nowrap",
 };
 
 function CardsSkeleton() {
@@ -201,7 +201,7 @@ function Fields({ children }: { children: React.ReactNode }) {
 function Field({ label, children, title }: { label: string; children: React.ReactNode; title?: string }) {
   return (
     <>
-      <dt style={{ color: K.muted, fontSize: 12.5 }} title={title}>{label}</dt>
+      <dt style={{ color: K.muted, fontSize: TYPE.small }} title={title}>{label}</dt>
       <dd style={{ margin: 0, minWidth: 0, overflowWrap: "anywhere", display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
         {children}
       </dd>
@@ -212,10 +212,10 @@ function Field({ label, children, title }: { label: string; children: React.Reac
 function Problems({ items }: { items: string[] }) {
   if (!items.length) return null;
   return (
-    <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+    <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {items.map((p) => (
-        <li key={p} style={{ display: "flex", gap: 6, alignItems: "flex-start", color: K.amber, fontSize: 12.5 }}>
-          <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: 2 }} /> <span>{p}</span>
+        <li key={p} style={{ display: "flex", gap: 6, alignItems: "flex-start", color: K.amber, fontSize: TYPE.small }}>
+          <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} /> <span>{p}</span>
         </li>
       ))}
     </ul>
@@ -234,12 +234,12 @@ function AppCardView({ card }: { card: AppCard }) {
   const st = { ...APP_STATUS_LABEL[code], label: status(code) };
   return (
     <section data-testid={`platform-app-${card.id}`} style={cardStyle}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         <span style={{ fontWeight: 600, fontSize: 15 }}>{card.label}</span>
         <Badge tone={st.tone}>{st.label}</Badge>
       </div>
       {card.overall && (
-        <div data-testid={`platform-app-${card.id}-health`} style={{ fontSize: 12.5, color: K.body, lineHeight: 1.45 }}>
+        <div data-testid={`platform-app-${card.id}-health`} style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.45 }}>
           {card.overall.reason}
           {card.overall.basis.length > 0 && (
             <span style={{ color: K.muted }}> · {basisText(card.overall.basis, BASIS_MESSAGES[lang])}</span>
@@ -282,14 +282,14 @@ function CisBody({ card }: { card: CisCard }) {
         <Field label={t("apiCommit")} title={t("apiCommitTitle")}>
           <ShaLink appId="cis" sha={card.api.git_sha} commitUrl={card.api.commit_url} />
           {card.api.task_revision != null && (
-            <span style={{ color: K.muted, fontSize: 12 }}>{t("taskRev", card.api.task_revision)}</span>
+            <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("taskRev", card.api.task_revision)}</span>
           )}
         </Field>
         <Field label={t("workers")} title={t("workersTitle")}>
           <Badge tone={parity.tone} dot={false} style={{ cursor: "help" }}>
             <span title={parity.title}>{parity.label}</span>
           </Badge>
-          <span style={{ color: K.muted, fontSize: 12 }}>
+          <span style={{ color: K.muted, fontSize: TYPE.caption }}>
             {card.workers === null ? t("unreadable") : t("live", workers.length)}
           </span>
         </Field>
@@ -300,7 +300,7 @@ function CisBody({ card }: { card: CisCard }) {
             <>
               <Badge tone="success" dot={false}>{t("safeToDeploy")}</Badge>
               {gateDetail && (
-                <span style={{ color: K.muted, fontSize: 12 }} title={t("releasedTitle")}>
+                <span style={{ color: K.muted, fontSize: TYPE.caption }} title={t("releasedTitle")}>
                   {t("released", gateDetail)}
                 </span>
               )}
@@ -308,7 +308,7 @@ function CisBody({ card }: { card: CisCard }) {
           ) : (
             <>
               <Badge tone="warning" dot={false}>{t("deployWaits")}</Badge>
-              <span style={{ color: K.muted, fontSize: 12 }}>
+              <span style={{ color: K.muted, fontSize: TYPE.caption }}>
                 {gateReasons || t("activeJobs", gate.active)}
               </span>
             </>
@@ -316,7 +316,7 @@ function CisBody({ card }: { card: CisCard }) {
         </Field>
         <Field label={t("schema")} title={t("schemaTitle")}>
           <span style={{ fontFamily: mono }}>{card.schema.version ?? "—"}</span>
-          <span style={{ color: K.muted, fontSize: 12 }}>{t("needs", card.schema.required ?? "—")}</span>
+          <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("needs", card.schema.required ?? "—")}</span>
           {card.schema.status && card.schema.status !== "ok" && (
             <Badge tone="danger" dot={false}>{card.schema.status.replace(/_/g, " ")}</Badge>
           )}
@@ -326,7 +326,7 @@ function CisBody({ card }: { card: CisCard }) {
         <ul data-testid="platform-cis-workers" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
           {workers.map((w) => (
             <li key={w.worker_id} style={{
-              display: "flex", flexWrap: "wrap", gap: "4px 10px", alignItems: "center", fontSize: 12,
+              display: "flex", flexWrap: "wrap", gap: "4px 10px", alignItems: "center", fontSize: TYPE.caption,
               padding: "6px 8px", borderRadius: RADIUS.md, background: K.bg, minWidth: 0,
             }}>
               {/* S243 — the full worker id (host:pid:suffix) wraps instead of being cut off. */}
@@ -377,7 +377,7 @@ function TrafficLine({ traffic }: { traffic: AppTraffic | null }) {
   const src = traffic.kind === "lambda" ? "Lambda" : "API Gateway";
   return (
     <div data-testid="platform-app-traffic" style={{
-      display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: 12, color: K.muted, padding: "6px 8px",
+      display: "flex", flexWrap: "wrap", gap: `${SPACE["2xs"]} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted, padding: "6px 8px",
       borderRadius: RADIUS.md, background: K.bg, minWidth: 0,
     }} title={t("trafficTitle", src, (traffic.resources ?? []).join(" + "), traffic.window_hours ?? 24)}>
       <span style={{ color: K.body, fontWeight: 600 }}>{t("lastHours", traffic.window_hours ?? 24)}</span>
@@ -423,7 +423,7 @@ function BookingBody({ card, name: nameIn, base = "/booking" }: { card: BookingC
           <Badge tone={httpTone(card.ready?.http_status, card.ready?.status)} dot={false}>
             {card.ready?.http_status ?? "—"} {card.ready?.status ?? ""}
           </Badge>
-          {card.ready?.db && <span style={{ color: K.muted, fontSize: 12 }}>{t("db", card.ready.db)}</span>}
+          {card.ready?.db && <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("db", card.ready.db)}</span>}
         </Field>
         <Field label={t("schema")} title={t("newestMigration", name)}>
           <span style={{ fontFamily: mono }}>{card.ready?.schema_version ?? "—"}</span>
@@ -458,7 +458,7 @@ function CrmJobs() {
   const data = jobs.data;
   return (
     <div data-testid="platform-app-crm-jobs" style={{ display: "grid", gap: 6 }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: K.muted, letterSpacing: "0.06em", textTransform: "uppercase" }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         {t("crmJobs")}
       </div>
       {jobs.isLoading && <SkeletonBar w="60%" />}
@@ -520,11 +520,11 @@ function TripPlannerBody({ card }: { card: TripPlannerCard }) {
           </div>
         </div>
       ) : (
-        <div data-testid="platform-tp-spend" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 12.5, color: K.muted }}>{t("spendToday")}</span>
+        <div data-testid="platform-tp-spend" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm, flexWrap: "wrap" }}>
+            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("spendToday")}</span>
             <span style={{ fontSize: 18, fontWeight: 600 }}>{usd(s.cost_usd)}</span>
-            <span style={{ fontSize: 12.5, color: K.muted }}>{t("ofCap", usd(s.cap_usd))}</span>
+            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("ofCap", usd(s.cap_usd))}</span>
             <Badge tone={(LEVEL[s.level] ?? LEVEL.ok).tone} dot={false}>
               {s.pct_of_cap == null ? "—" : `${s.pct_of_cap} %`}
             </Badge>
@@ -561,16 +561,16 @@ function FrontendsRow() {
   const t = useT(APPS);
   const adminLabel = useAdminLabel();
   return (
-    <section data-testid="platform-frontends" style={{ ...cardStyle, marginTop: 16, gap: 8 }}>
-      <div style={{ fontWeight: 600, fontSize: 14 }}>{t("frontends")}</div>
+    <section data-testid="platform-frontends" style={{ ...cardStyle, marginTop: SPACE.lg, gap: SPACE.sm }}>
+      <div style={{ fontWeight: 600, fontSize: TYPE.body }}>{t("frontends")}</div>
       <div style={noteStyle}>{t("frontendsNote")}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 20px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.sm} ${space(5)}` }}>
         {PLATFORM_APP_IDS.map((id) => {
           const app = APP_REGISTRY[id];
           return (
-            <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span key={id} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
               <ExtLink href={app.adminUrl}>{adminLabel(id)}</ExtLink>
-              <span style={{ fontSize: 12, color: K.muted }}>{t("noVersion")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noVersion")}</span>
             </span>
           );
         })}

@@ -5,7 +5,7 @@
 // Used by Content Quality (Pieces table + piece drawer) and the atom-curation Slate tab.
 // Never import this from a tenant (portal) page: seed and mismatch data are admin-only.
 
-import { Badge, K, translator, useLang, useT, type Lang } from "../../_kit";
+import { Badge, K, translator, useLang, useT, type Lang, SPACE, TYPE } from "../../_kit";
 import { M, SEED_MATCH, SEED_SKIP } from "./SeedLine.messages";
 
 export interface SeedInfo {
@@ -54,11 +54,11 @@ export function SeedLine({ seed, showSegment = false }: { seed: SeedInfo | null 
   const kind = seed.subject_kind === "route" ? "route" : "segment";
   const skipText = (r: string) => skip(r as keyof typeof SEED_SKIP.en);
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, fontSize: 11, color: K.muted, marginTop: 2 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0, fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>
       {showSegment && seed.segment_label && (
         <span style={line} title={seed.segment_label}>{t("kindLabel", kind, seed.segment_label)}</span>
       )}
-      <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, minWidth: 0 }} title={seedTitle(seed, lang)}>
+      <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.xs, minWidth: 0 }} title={seedTitle(seed, lang)}>
         {seed.place || seed.country ? (
           <span style={{ ...line, color: seed.mismatch ? K.ink3 : K.muted }}>
             {t("seedPlace", seed.place || "—", seed.country || t("countryUnknown"))}

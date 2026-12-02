@@ -15,7 +15,7 @@ import {
   Button, Tabs, PageFrame, PageHeader, apiGet, useAdminIdentity, useFormat, useT, Badge, Eyebrow, K, LoadingScreen,
   Section, Spinner, alpha, mono, sans,
   Input, Textarea,
-  IconButton,
+  IconButton, SPACE, TYPE,
 } from "../../_kit";
 import { RETIRED_SETTINGS_TABS, retiredTabTarget } from "@/lib/aiGateway";
 import { can, staffErrorMessage, type Capability } from "@/lib/rbac";
@@ -63,18 +63,18 @@ function thresholdSettingHref(key: string | null | undefined): string {
 function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) {
   const t = useT(SETTINGS);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       <Section>
         <Eyebrow>{t("brandThreshold")}</Eyebrow>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm }}>
           <span style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: 36, fontWeight: 600, color: K.ink, letterSpacing: "-0.03em" }}>
             {gates.brand_audit_threshold.toFixed(1)}
           </span>
-          <span style={{ fontSize: 14, color: K.muted }}>/&nbsp;10</span>
+          <span style={{ fontSize: TYPE.body, color: K.muted }}>/&nbsp;10</span>
           {/* S280: a registry setting since S279 L2 (it said "hardcoded"): changed on Platform › Settings. */}
           <Badge tone="info" dot={false}>{t("settingBadge")}</Badge>
         </div>
-        <p style={{ fontSize: 12, color: K.muted2, marginTop: 8, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm, fontFamily: sans }}>
           {t("thresholdHelp")}{" "}
           <a href={thresholdSettingHref(gates.brand_audit_threshold_setting)}
             style={{ color: K.accentDeep, fontWeight: 600 }} data-testid="settings-threshold-link">
@@ -85,13 +85,13 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
       <Section>
         <Eyebrow>{t("dedupKey")}</Eyebrow>
         <code style={{
-          display: "block", fontFamily: mono, fontSize: 12,
+          display: "block", fontFamily: mono, fontSize: TYPE.caption,
           background: K.bg, padding: "10px 14px", borderRadius: 8,
           color: K.body, border: `1px solid ${K.line}`, wordBreak: "break-all",
         }}>
           {gates.dedup_key}
         </code>
-        <p style={{ fontSize: 12, color: K.muted2, marginTop: 8, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm, fontFamily: sans }}>
           {t("dedupHelp")}
         </p>
       </Section>
@@ -104,18 +104,18 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
               <div style={{
                 padding: "6px 14px", borderRadius: 20,
                 background: alpha(K.accent, 8), color: K.accentDeep,
-                fontSize: 12, fontWeight: 600, fontFamily: mono,
+                fontSize: TYPE.caption, fontWeight: 600, fontFamily: mono,
                 border: `1px solid ${alpha(K.accent, 19)}`,
               }}>
                 {step}
               </div>
               {i < gates.pipeline_flow.length - 1 && (
-                <div style={{ padding: "0 6px", color: K.muted2, fontSize: 16 }}>→</div>
+                <div style={{ padding: "0 6px", color: K.muted2, fontSize: TYPE.h3 }}>→</div>
               )}
             </div>
           ))}
         </div>
-        <p style={{ fontSize: 12, color: K.muted2, marginTop: 10, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 10, fontFamily: sans }}>
           {t("flowHelp")}
         </p>
       </Section>
@@ -187,7 +187,7 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
   if (!seo) {
     return (
       <Section>
-        <div style={{ padding: 24, textAlign: "center", color: K.muted }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted }}>
           {t("noSeo")}
         </div>
       </Section>
@@ -195,16 +195,16 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       <Section>
         <Eyebrow>{t("seoProvider")}</Eyebrow>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 14, fontWeight: 600, color: K.ink }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
+          <span style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>
             {seo.seo_provider === "dataforseo" ? "DataForSEO" : seo.seo_provider}
           </span>
           <Badge tone="neutral">{t("readOnly")}</Badge>
         </div>
-        <p style={{ fontSize: 12, color: K.muted2, marginTop: 6, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 6, fontFamily: sans }}>
           {t("seedKeyword")} <code style={{ fontFamily: mono }}>{t("seedPattern")}</code> {t("seedHelp")}
         </p>
       </Section>
@@ -217,7 +217,7 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
               display: "inline-flex", alignItems: "center", gap: 5,
               padding: "4px 10px", borderRadius: 999,
               background: alpha(K.accent, 7), color: K.accentDeep,
-              fontSize: 12, fontWeight: 500, fontFamily: mono,
+              fontSize: TYPE.caption, fontWeight: 500, fontFamily: mono,
             }}>
               {kw}
               {canEdit && (
@@ -229,10 +229,10 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
             </span>
           ))}
           {keywords.length === 0 && (
-            <span style={{ fontSize: 13, color: K.muted2 }}>{t("noKeywords")}</span>
+            <span style={{ fontSize: TYPE.small, color: K.muted2 }}>{t("noKeywords")}</span>
           )}
         </div>
-        {canEdit && <div style={{ display: "flex", gap: 8 }}>
+        {canEdit && <div style={{ display: "flex", gap: SPACE.sm }}>
           <Input
             value={kwInput}
             onChange={e => setKwInput(e.target.value)}
@@ -240,7 +240,7 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
             placeholder={t("addKeyword")}
             style={{
               flex: 1, padding: "7px 12px", borderRadius: 8,
-              border: `1px solid ${K.line}`, fontSize: 13,
+              border: `1px solid ${K.line}`, fontSize: TYPE.small,
               fontFamily: sans, outline: "none", color: K.body,
             }}
           />
@@ -259,34 +259,34 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
           rows={6}
           style={{
             width: "100%", padding: "10px 12px", borderRadius: 8,
-            border: `1px solid ${K.line}`, fontSize: 12,
+            border: `1px solid ${K.line}`, fontSize: TYPE.caption,
             fontFamily: mono, outline: "none", color: K.body,
             resize: "vertical", boxSizing: "border-box",
           }}
         />
       </Section>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
         {canEdit ? (
           <Button variant="primary" onClick={save} disabled={saving}>
             {saving ? <Spinner size={13} /> : <Save size={13} />}
             {saving ? t("saving") : t("saveSeo")}
           </Button>
         ) : (
-          <span data-testid="seo-read-only" style={{ fontSize: 12, color: K.muted }}>
+          <span data-testid="seo-read-only" style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("seoReadOnly")}
           </span>
         )}
         {saved && (
-          <span style={{ fontSize: 12, color: K.success, fontWeight: 600 }}>
+          <span style={{ fontSize: TYPE.caption, color: K.success, fontWeight: 600 }}>
             {t("saved")}
           </span>
         )}
         {error && (
-          <span style={{ fontSize: 12, color: K.danger }}>{error}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>
         )}
         {seo.updated_at && (
-          <span style={{ fontSize: 11, color: K.muted2, marginLeft: "auto" }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>
             {t("lastSaved", formatDateTime(seo.updated_at))}
           </span>
         )}
@@ -361,8 +361,8 @@ function SettingsPageInner() {
         {isLoading && <LoadingScreen message={t("loading")} />}
 
         {!isLoading && isError && (
-          <Section bodyStyle={{ textAlign: "center", padding: 40 }}>
-            <div style={{ color: K.danger, marginBottom: 12 }}>{t("loadError")}</div>
+          <Section bodyStyle={{ textAlign: "center", padding: SPACE["3xl"] }}>
+            <div style={{ color: K.danger, marginBottom: SPACE.md }}>{t("loadError")}</div>
             <Button variant="secondary" onClick={() => refetch()}>{t("retry")}</Button>
           </Section>
         )}
@@ -371,7 +371,7 @@ function SettingsPageInner() {
           <>
             {/* AA-601 — "content rendered" signal for the UI smoke: present only once the settings
                 payload has loaded, never on the LoadingScreen. */}
-            <div data-testid="admin-content-ready" style={{ marginBottom: 24 }}>
+            <div data-testid="admin-content-ready" style={{ marginBottom: SPACE.xl }}>
               <Tabs tabs={tabs} active={tab} onChange={setTab} />
             </div>
 

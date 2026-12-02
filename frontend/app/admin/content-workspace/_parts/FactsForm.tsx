@@ -10,7 +10,7 @@
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import {
-  Badge, Button, Checkbox, ChipButton, Field, Input, K, Section, Select, Textarea, useLang, useT, type Translator,
+  Badge, Button, Checkbox, ChipButton, Field, Input, K, Section, Select, Textarea, useLang, useT, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   MEALS, addItems, duplicateDay, emptyDay, moveDay, splitItems, supplierPrefill, supplierRecord, tourTypeChoices,
@@ -59,7 +59,7 @@ function supplierLabel(s: Supplier, t: T): string {
 /** The Booking supplier record of the chosen supplier (contract supply.supplier.v1: identity only), read-only. */
 function SupplierCard({ supplier, t }: { supplier: Supplier; t: T }) {
   const row = (label: string, value: React.ReactNode) => (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
       <span style={{ color: K.muted, minWidth: 90 }}>{label}</span><span style={{ color: K.ink }}>{value}</span>
     </div>
   );
@@ -70,8 +70,8 @@ function SupplierCard({ supplier, t }: { supplier: Supplier; t: T }) {
   const statusKey = `sup_${supplier.status}`;
   return (
     <div data-testid="cw-supplier-record" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px",
-      background: K.panel, fontSize: 12, display: "grid", gap: 4, minWidth: 0 }}>
-      <strong style={{ color: K.ink3, fontSize: 12 }}>{t("supplierRecord")}</strong>
+      background: K.panel, fontSize: TYPE.caption, display: "grid", gap: SPACE.xs, minWidth: 0 }}>
+      <strong style={{ color: K.ink3, fontSize: TYPE.caption }}>{t("supplierRecord")}</strong>
       {supplier.company_name && <span style={{ color: K.ink, overflowWrap: "anywhere" }}>{supplier.company_name}</span>}
       {supplier.code && row(t("supplierCode"), supplier.code)}
       {cats.length > 0 && row(t("supplierCategories"), cats.join(", "))}
@@ -97,7 +97,7 @@ function SupplierField({ value, onChange, suppliers, query, setQuery, readOnly, 
         )}
         <Select value={value} disabled={readOnly || down} placeholder={t("chooseSupplier")} options={options}
           onChange={(e) => onChange(e.target.value)} style={{ width: "100%" }} />
-        {note && <span role="status" style={{ fontSize: 12, color: K.ink3 }}>{note}</span>}
+        {note && <span role="status" style={{ fontSize: TYPE.caption, color: K.ink3 }}>{note}</span>}
         {record && <SupplierCard supplier={record} t={t} />}
       </div>
     </Field>
@@ -140,7 +140,7 @@ function Basics({ form, set, options, suppliers, supplierQuery, setSupplierQuery
   const days = form.days.length;
   const types = tourTypeChoices(options?.tour_types ?? [], form.tour_type, tourTypeLabel, lang);
   const grid2: React.CSSProperties = {
-    display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+    display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
   };
   return (
     <Section title={t("basics")} description={t("basicsDesc")} testId="cw-basics">
@@ -229,12 +229,12 @@ function DayCard({ n, day, last, readOnly, t, placeCtx, photoCtx, onChange, onMo
   onRemove: () => void;
 }) {
   return (
-    <div data-testid={`cw-day-${n}`} style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: 12,
+    <div data-testid={`cw-day-${n}`} style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md,
       background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <strong style={{ color: K.ink }}>{t("day", n)}</strong>
         {!readOnly && (
-          <span style={{ marginLeft: "auto", display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+          <span style={{ marginLeft: "auto", display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
             <Button size="sm" variant="ghost" disabled={n === 1} onClick={() => onMove(n - 2)} aria-label={t("moveUp")}>
               <ArrowUp size={13} />
             </Button>
@@ -310,7 +310,7 @@ function ItemList({ title, items, quick, readOnly, t, testId, onChange }: {
             </div>
             {offers.length > 0 && (
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <span style={{ fontSize: 12, color: K.muted }}>{t("quickPick")}:</span>
+                <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("quickPick")}:</span>
                 {offers.map((q) => (
                   <ChipButton key={q} size="sm" selected={false} onClick={() => onChange(addItems(items, [q]))}>
                     <Plus size={11} /> {q}

@@ -126,7 +126,10 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     `--aa-radius-*` (sm 6, md 8, lg 12, xl 16, 2xl 24, pill); `lib/kitScale.test.mjs` keeps them equal. Kit core
     components read `TYPE` for every font size. ESLint rules 12 `no-raw-font-size` and 13 `no-raw-spacing` (staged,
     `SCALE_RULES`) are on in CIS with the existing literals frozen in `eslint-suppressions.json` (only shrinks); the kit
-    gallery opens with the scale.
+    gallery opens with the scale. AA-1288: `frontend/scripts/kit-scale-codemod.mjs` rewrites reported literals into
+    `TYPE` / `SPACE` / `space()` (on-scale values pixel-identical, the audit's half-step and 12 px floor snaps for font
+    sizes, off-scale spacing left), run over the whole CIS admin and shell; then `npx eslint --prune-suppressions`.
+    `lib/kitScaleCodemod.test.mjs` pins it and keeps the CIS shell's raw counts from growing.
     **AA-994 button variants (S260):** `Buttons.tsx` — every kind of button, re-exported by `primitives.tsx` (so
     every barrel that does `export * from "./core/primitives"` has them): `Button` (now with a `dashed` variant and
     native / ARIA passthrough: `aria-*`, `data-*`, `role`, `id`, `testId` → `data-testid`, `className` for Tailwind

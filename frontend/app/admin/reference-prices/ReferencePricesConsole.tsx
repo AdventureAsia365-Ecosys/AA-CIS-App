@@ -34,7 +34,7 @@ import {
   type Translator,
   type Tone,
   Checkbox, Input, Select,
-  CurrencySelect, CurrencyNotEnabled, EnabledCurrenciesProvider, useEnabledCurrencies,
+  CurrencySelect, CurrencyNotEnabled, EnabledCurrenciesProvider, useEnabledCurrencies, SPACE, TYPE,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -148,9 +148,9 @@ export default function ReferencePricesConsole() {
       cell: (c) => {
         const i = c.row.original;
         return (
-          <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, maxWidth: 260 }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0, maxWidth: 260 }}>
             <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>{i.name || i.source_key}</span>
-            <span style={{ fontSize: 11.5, color: K.muted }}>
+            <span style={{ fontSize: TYPE.caption, color: K.muted }}>
               {[i.country, i.duration].filter(Boolean).join(" · ")}{!i.live && ` · ${t("notLive")}`}
             </span>
           </span>
@@ -163,8 +163,8 @@ export default function ReferencePricesConsole() {
         const i = c.row.original;
         return i.price_raw
           ? <span style={{ display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden",
-            overflowWrap: "anywhere", maxWidth: 260, fontSize: 12.5, color: K.ink3 }} title={i.price_raw}>{i.price_raw}</span>
-          : <span style={{ color: K.muted, fontSize: 12.5 }}>{t("noText")}</span>;
+            overflowWrap: "anywhere", maxWidth: 260, fontSize: TYPE.small, color: K.ink3 }} title={i.price_raw}>{i.price_raw}</span>
+          : <span style={{ color: K.muted, fontSize: TYPE.small }}>{t("noText")}</span>;
       },
     },
     {
@@ -188,9 +188,9 @@ export default function ReferencePricesConsole() {
     { key: "confirmed", label: t("kConfirmed"), hint: t("kConfirmedHint"), value: c.confirmed, tone: "success" },
   ];
 
-  const small = { minHeight: 32, padding: "5px 8px", fontSize: 12.5, width: "auto", maxWidth: "100%" } as const;
+  const small = { minHeight: 32, padding: "5px 8px", fontSize: TYPE.small, width: "auto", maxWidth: "100%" } as const;
   const filterBar = (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <Select aria-label={t("fStatus")} value={filters.status} style={small}
         onChange={(e) => setFilter({ status: e.target.value as RefFilter })}>
         {FILTERS.map((f) => <option key={f} value={f}>{t(`f_${f}` as "f_all")}</option>)}
@@ -202,7 +202,7 @@ export default function ReferencePricesConsole() {
       </Select>
       <Input type="search" aria-label={t("search")} placeholder={t("search")} value={filters.q} maxLength={200}
         onChange={(e) => setFilter({ q: e.target.value })} style={{ ...small, width: 240 }} />
-      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5, color: K.ink3 }}>
+      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
         <Checkbox checked={filters.liveOnly} onChange={(e) => setFilter({ liveOnly: e.target.checked })} />
         {t("liveOnly")}
       </label>
@@ -244,10 +244,10 @@ export default function ReferencePricesConsole() {
         }
       />
 
-      {!canWrite && <p style={{ margin: "0 0 12px", fontSize: 12.5, color: K.muted }}>{t("readOnly")}</p>}
+      {!canWrite && <p style={{ margin: `0 0 ${SPACE.md}`, fontSize: TYPE.small, color: K.muted }}>{t("readOnly")}</p>}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12,
-        marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md,
+        marginBottom: SPACE.lg }}>
         {kpis.map((k) => (
           <Pressable key={k.key} onClick={() => setFilter({ status: k.key })} aria-pressed={filters.status === k.key}
             testId={`refprice-kpi-${k.key}`}
@@ -303,14 +303,14 @@ function StatusCell({ item }: { item: RefItem }) {
   const reasons = s?.needs_review ? s.review_reasons : item.status === "suggested" || item.status === "missing"
     ? item.parse_reasons : [];
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start", maxWidth: 200 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start", maxWidth: 200 }}>
       <Badge tone={STATUS_TONE[item.status]}>{t(`s_${item.status}` as "s_missing")}</Badge>
-      {item.text_changed && <span style={{ fontSize: 11.5, color: K.amber }}>{t("textChanged")}</span>}
+      {item.text_changed && <span style={{ fontSize: TYPE.caption, color: K.amber }}>{t("textChanged")}</span>}
       {reasons.length > 0 && (
-        <span style={{ fontSize: 11.5, color: K.muted }}>{reasons.map((r) => reasonLabel(t, r)).join(", ")}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{reasons.map((r) => reasonLabel(t, r)).join(", ")}</span>
       )}
       {s?.reviewed_at && (
-        <span style={{ fontSize: 11.5, color: K.muted }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>
           {formatDate(s.reviewed_at)}{s.reviewed_by ? ` ${t("by", s.reviewed_by.replace(/^admin:/, ""))}` : ""}
         </span>
       )}
@@ -345,7 +345,7 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
     const s = item.saved;
     const sug = item.suggestion;
     return (
-      <span style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12.5 }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], fontSize: TYPE.small }}>
         <span style={{ color: K.ink, fontWeight: 600 }}>
           {s ? priceText(t, s.amount, s.currency, s.basis) : "—"}<CurrencyNotEnabled code={savedCurrency(item)} />
         </span>
@@ -375,7 +375,7 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
     onSaved();
   };
   const id = (s: string) => `refprice-${item.source_key}-${s}`;
-  const ctl = { minHeight: 30, padding: "4px 6px", fontSize: 12.5 } as const;
+  const ctl = { minHeight: 30, padding: "4px 6px", fontSize: TYPE.small } as const;
 
   return (
     <div onClick={stop} onKeyDown={stop} role="group" aria-label={`${t("colPrice")}: ${item.name ?? item.source_key}`}
@@ -411,17 +411,17 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
         onChange={(e) => set("note", e.target.value)} style={{ ...ctl, width: "100%" }} />
       <CurrencyNotEnabled code={savedCurrency(item)} style={{ marginLeft: 0, alignSelf: "flex-start" }} />
       {showsSuggestionText(item, enabled) && item.suggestion && (
-        <span style={{ fontSize: 11.5, color: K.muted }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("suggestion", priceText(t, item.suggestion.amount, item.suggestion.currency, item.suggestion.basis))}
         </span>
       )}
-      {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       <Modal open={confirmClear} onClose={() => { if (!busy) setConfirmClear(false); }} title={t("clearQ")}
         footer={<>
           <Button variant="ghost" size="sm" onClick={() => setConfirmClear(false)} disabled={busy}>{t("cancel")}</Button>
           <Button variant="danger" size="sm" onClick={() => void clear()} disabled={busy}>{t("clear")}</Button>
         </>}>
-        <p style={{ margin: 0, fontSize: 13, color: K.ink3 }}>{t("clearBody")}</p>
+        <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink3 }}>{t("clearBody")}</p>
       </Modal>
     </div>
   );
@@ -493,7 +493,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
           {busy === "apply" ? t("applying") : t("applyImport")}
         </Button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 13, color: K.ink3 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, fontSize: TYPE.small, color: K.ink3 }}>
         <p style={{ margin: 0, lineHeight: 1.5 }}>{t("importIntro")}</p>
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{t("chooseFile")}</span>
@@ -501,7 +501,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
             onChange={(e) => void pick(e.target.files?.[0])} disabled={!!busy} />
         </label>
         {result && (
-          <div role="status" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div role="status" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
             <strong style={{ color: K.ink }}>
               {t("importSummary", result.summary.rows, result.summary.changes, result.summary.errors)}
             </strong>
@@ -580,7 +580,7 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
           {busy ? t("saving") : t("parseApply")}
         </Button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13, color: K.ink3 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: TYPE.small, color: K.ink3 }}>
         <p style={{ margin: 0, lineHeight: 1.5 }}>{t("parseIntro")}</p>
         {plan.isLoading && <span>{t("loading")}</span>}
         {plan.error && <span role="alert" style={{ color: K.danger }}>{(plan.error as Error).message}</span>}
@@ -591,10 +591,10 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
             </strong>
             <ParseClosedNote count={p.currency_not_enabled} />
             {p.sample.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
                 <span style={{ fontWeight: 600, color: K.ink }}>{t("sample")}</span>
                 {p.sample.map((s) => (
-                  <span key={s.source_key} style={{ fontSize: 12.5, overflowWrap: "anywhere" }}>
+                  <span key={s.source_key} style={{ fontSize: TYPE.small, overflowWrap: "anywhere" }}>
                     {s.name || s.source_key}: “{s.price_raw}” → {priceText(t, s.amount, s.currency, s.basis)}
                     {s.reasons.length > 0 && ` (${s.reasons.map((r) => reasonLabel(t, r)).join(", ")})`}
                   </span>

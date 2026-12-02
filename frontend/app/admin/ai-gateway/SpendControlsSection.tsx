@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, Section, apiGet, apiSend, mono, useT, useToast,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { usd } from "@/lib/aiGateway";
 import {
@@ -34,7 +34,7 @@ import { BREAKER_STATE, SPEND_CONTROLS, VALUE_SOURCE } from "./spendControls.mes
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const TABLE_MIN_WIDTH = 760;
 
 function useSpendControls() {
@@ -72,9 +72,9 @@ export function RunCapCell({ scope, otherwise }: { scope: string; otherwise: Rea
   const setting = useRunCapSetting()(scope);
   if (!setting) return <>{otherwise}</>;
   return (
-    <div style={{ display: "grid", gap: 2, justifyItems: "end" }}>
+    <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
       <span style={{ fontFamily: mono }}>{settingValueText(setting.value, setting)}</span>
-      <Link href={setting.href} style={{ fontSize: 12 }} onClick={(e) => e.stopPropagation()}>
+      <Link href={setting.href} style={{ fontSize: TYPE.caption }} onClick={(e) => e.stopPropagation()}>
         {t("runCapFromSettings")}</Link>
     </div>
   );
@@ -113,7 +113,7 @@ function SettingsTable({ rows, loading }: { rows: SpendControlSetting[]; loading
   const columns = useMemo<ColumnDef<SpendControlSetting>[]>(() => [
     { accessorKey: "label", header: t("colSetting"), enableSorting: false,
       cell: (x) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
           <strong style={{ color: K.ink }}>{x.row.original.label}</strong>
           <span style={{ ...small, fontFamily: mono }}>{x.row.original.key}</span>
         </div>
@@ -139,7 +139,7 @@ function SettingsTable({ rows, loading }: { rows: SpendControlSetting[]; loading
       } },
     { id: "edit", header: "", enableSorting: false, meta: { align: "right" },
       cell: (x) => (
-        <Link href={x.row.original.href} style={{ fontSize: 13 }} data-testid={`spend-control-edit-${x.row.original.key}`}>
+        <Link href={x.row.original.href} style={{ fontSize: TYPE.small }} data-testid={`spend-control-edit-${x.row.original.key}`}>
           {t("edit")}</Link>
       ) },
   ], [t, ts]);
@@ -166,7 +166,7 @@ function BreakerTable({ apps, loading, canReset, onReset }: {
       cell: (x) => {
         const v = x.row.original;
         return (
-          <div style={{ display: "grid", gap: 2, minWidth: 0, justifyItems: "end" }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0, justifyItems: "end" }}>
             <span style={{ fontFamily: mono, color: K.ink }}>{usd(v.threshold_usd, 2)}</span>
             <span style={small}>{t("lineOf", String(v.multiple), usd(v.floor_usd, 2))}</span>
           </div>
@@ -231,10 +231,10 @@ function Notes({ data }: { data: SpendControlsResp | undefined }) {
   return (
     <>
       {data.missing.length > 0 && (
-        <div role="status" style={{ ...small, padding: "0 16px" }}>{t("missing", data.missing.length)}</div>
+        <div role="status" style={{ ...small, padding: `0 ${SPACE.lg}` }}>{t("missing", data.missing.length)}</div>
       )}
       {data.errors.length > 0 && (
-        <div role="status" style={{ ...small, padding: "0 16px", color: K.danger }}>{t("sourceErrors")}</div>
+        <div role="status" style={{ ...small, padding: `0 ${SPACE.lg}`, color: K.danger }}>{t("sourceErrors")}</div>
       )}
     </>
   );
@@ -248,8 +248,8 @@ function BreakerPart({ data, onReset }: { data: SpendControlsResp | undefined; o
   const canReset = (v: AnomalyVerdict) => mayReset(v, access.can("anomaly_reset"), access.tightenOnly);
   return (
     <>
-      <div style={{ padding: "4px 16px 0", display: "grid", gap: 4 }}>
-        <strong style={{ color: K.ink, fontSize: 14 }}>{t("breakerTitle")}</strong>
+      <div style={{ padding: `${SPACE.xs} ${SPACE.lg} 0`, display: "grid", gap: SPACE.xs }}>
+        <strong style={{ color: K.ink, fontSize: TYPE.body }}>{t("breakerTitle")}</strong>
         <span style={small}>{on ? t("breakerHelp", anomaly.mode) : t("breakerOff")}</span>
         {on && <span style={small}>{t("breakerEnforcedNote")}</span>}
         {access.tightenOnly && <span style={small}>{t("resetTighten")}</span>}
@@ -266,13 +266,13 @@ export default function SpendControlsSection() {
   const data = q.data;
   return (
     <Section title={t("title")} description={t("help")} padded={false} testId="ai-gateway-spend-controls"
-      actions={<Link href={data?.settings_href ?? SPEND_SETTINGS_HREF} style={{ fontSize: 13 }}>{t("editAll")}</Link>}>
+      actions={<Link href={data?.settings_href ?? SPEND_SETTINGS_HREF} style={{ fontSize: TYPE.small }}>{t("editAll")}</Link>}>
       {q.isError ? (
         <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => q.refetch()} />
       ) : (
-        <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+        <div style={{ display: "grid", gap: SPACE.md, minWidth: 0 }}>
           <SettingsTable rows={data?.settings ?? []} loading={!data} />
-          <div style={{ ...small, padding: "0 16px" }}>{t("runCapNote")}</div>
+          <div style={{ ...small, padding: `0 ${SPACE.lg}` }}>{t("runCapNote")}</div>
           <Notes data={data} />
           <BreakerPart data={data} onReset={reset.ask} />
         </div>

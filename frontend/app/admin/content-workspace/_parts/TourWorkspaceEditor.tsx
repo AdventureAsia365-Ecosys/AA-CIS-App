@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ApiError, Badge, Button, Field, Input, K, PageFrame, PageHeader, ReadOnlyNote, Section, Tabs, apiGet, apiSend,
-  useCanWrite, useFormat, useIsPhone, useReadOnly, useT, useToast, type Translator,
+  useCanWrite, useFormat, useIsPhone, useReadOnly, useT, useToast, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import TourDraftEditor from "../../_components/TourDraftEditor";
 import {
@@ -199,7 +199,7 @@ function HeaderStatus({ view, line, failed, onRetry }: {
   return (
     <span style={{ display: "inline-flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
       {view && <Badge tone={stateTone(view.state)}>{t(`state_${view.state}` as const)}</Badge>}
-      {line && <span data-testid="cw-save-status" style={{ fontSize: 12, color: K.muted }}>{line}</span>}
+      {line && <span data-testid="cw-save-status" style={{ fontSize: TYPE.caption, color: K.muted }}>{line}</span>}
       {failed && <Button size="sm" variant="ghost" onClick={onRetry}>{t("retry")}</Button>}
     </span>
   );
@@ -208,7 +208,7 @@ function HeaderStatus({ view, line, failed, onRetry }: {
 function Layout({ aside, children }: { aside: React.ReactNode; children: React.ReactNode }) {
   const phone = useIsPhone();
   return (
-    <div style={{ display: "grid", gap: 16, alignItems: "start",
+    <div style={{ display: "grid", gap: SPACE.lg, alignItems: "start",
       gridTemplateColumns: phone ? "minmax(0, 1fr)" : "minmax(0, 1fr) 300px" }}>
       <div style={{ minWidth: 0, ...stack(12) }}>{children}</div>
       <aside style={{ minWidth: 0, ...stack(12) }}>{aside}</aside>
@@ -219,7 +219,7 @@ function Layout({ aside, children }: { aside: React.ReactNode; children: React.R
 function Aside({ view, writer, dirty }: { view: TourView | null; writer: boolean; dirty: boolean }) {
   const t = useT(CW);
   if (!view) {
-    return <Section title={t("required")}><p style={{ margin: 0, fontSize: 13, color: K.muted }}>{t("createHint")}</p>
+    return <Section title={t("required")}><p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("createHint")}</p>
     </Section>;
   }
   return (
@@ -302,8 +302,8 @@ function EditorTabs({ tourId, title, form, set, readOnly, tourTypeLabel, view }:
 function Notices({ view, writer, status }: { view: TourView | null; writer: boolean; status: Status }) {
   const t = useT(CW);
   const sessionReadOnly = useReadOnly();
-  const box: React.CSSProperties = { border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 12px",
-    marginBottom: 12, fontSize: 13, background: K.panel, color: K.ink };
+  const box: React.CSSProperties = { border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
+    marginBottom: SPACE.md, fontSize: TYPE.small, background: K.panel, color: K.ink };
   return (
     <>
       {status === "stale" && (
@@ -327,13 +327,13 @@ function SaveBar({ tourId, view, readOnly, form, dirty, status, reason, setReaso
   if (readOnly) return null;
   if (!tourId) {
     return (
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <span data-testid="cw-create">
           <Button variant="primary" disabled={!form.name.trim() || status === "saving"} onClick={onCreate}>
             {status === "saving" ? t("creating") : t("create")}
           </Button>
         </span>
-        <span style={{ fontSize: 12, color: K.muted }}>{t("createHint")}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("createHint")}</span>
       </div>
     );
   }
@@ -355,7 +355,7 @@ function Wording({ tourId, twoPerson }: { tourId: string; twoPerson: boolean }) 
   const t = useT(CW);
   return (
     <Section title={t("tabWording")} description={t("wordingIntro")} testId="cw-wording">
-      {twoPerson && <p style={{ fontSize: 13, color: K.ink3, margin: "0 0 10px" }}>{t("twoPerson")}</p>}
+      {twoPerson && <p style={{ fontSize: TYPE.small, color: K.ink3, margin: "0 0 10px" }}>{t("twoPerson")}</p>}
       <TourDraftEditor tourId={tourId} fallback={<p style={{ color: K.muted }}>{t("loadError")}</p>} />
     </Section>
   );

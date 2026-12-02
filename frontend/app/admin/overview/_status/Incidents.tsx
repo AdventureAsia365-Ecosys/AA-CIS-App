@@ -11,7 +11,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, Field, Input, K, LinkButton, Modal, Select, Textarea, apiErrorMessage, apiGet,
-  apiSend, useFormat, useToast, type ColumnDef, type Tone,
+  apiSend, useFormat, useToast, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { levelTone, type AttentionItem, type StatusResp } from "@/lib/opsStatus";
 import {
@@ -81,7 +81,7 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
         <Button disabled={!titleOk(title) || busy} onClick={save} testId="status-incident-declare-save">
           {busy ? t("saving") : t("declareSave")}</Button>
       </span>}>
-      <div style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "grid", gap: SPACE.md }}>
         <Field label={t("fromAlert")}>
           <Select value={itemId} onChange={(e) => pick(e.target.value)} data-testid="status-incident-item"
             options={[...items.map((i) => ({ value: i.id, label: `${i.severity.toUpperCase()} · ${i.title}` })),
@@ -91,7 +91,7 @@ function DeclareDialog({ items, range, onClose }: { items: AttentionItem[]; rang
           <Input value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)}
             data-testid="status-incident-title" />
         </Field>
-        <span style={{ ...rowWrap, gap: 12 }}>
+        <span style={{ ...rowWrap, gap: SPACE.md }}>
           <Field label={t("fSev")}>
             <Select value={sev} onChange={(e) => setSev(e.target.value)} data-testid="status-incident-sev"
               options={SEVERITIES.map((s) => ({ value: s, label: s.toUpperCase() }))} />
@@ -155,7 +155,7 @@ function UpdateForm({ inc, onDone }: { inc: IncidentDetail; onDone: () => void }
   return (
     <div style={{ display: "grid", gap: 10, borderTop: `1px solid ${K.line}`, paddingTop: 10 }}>
       <b style={{ color: K.ink }}>{t("update")}</b>
-      <span style={{ ...rowWrap, gap: 12 }}>
+      <span style={{ ...rowWrap, gap: SPACE.md }}>
         <Field label={t("colStatus")}>
           <Select value={status} onChange={(e) => setStatus(e.target.value as IncidentStatus)}
             data-testid="status-incident-status" options={INCIDENT_STATUSES.map((s) => ({ value: s,
@@ -202,25 +202,25 @@ function IncidentDrawer({ id, canWrite, onClose }: { id: number; canWrite: boole
     <Drawer open onClose={onClose} width={560} testId="status-incident-drawer"
       title={inc ? t("incHeading", inc.incident_id, inc.title) : t("incTitle")}>
       {!inc ? <span style={small}>{res.isError ? t("loadFailed") : "…"}</span> : (
-        <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gap: SPACE.md }}>
           <span style={rowWrap}>
             <Badge tone={levelTone(inc.severity) as Tone}>{inc.severity.toUpperCase()}</Badge>
             <Badge tone={incidentTone(inc.status)}>{statusWord(inc.status, t)}</Badge>
             <span style={small}>{t("colOwner")}: {inc.owner_name ?? t("someone")}</span>
           </span>
-          {inc.summary && <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{inc.summary}</span>}
+          {inc.summary && <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{inc.summary}</span>}
           <span style={small}>{t("windowNote", inc.window.lookback_min)}</span>
           {inc.timeline.length === 0 ? <span style={small}>{t("noTimeline")}</span> : (
-            <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }} data-testid="status-incident-timeline">
+            <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }} data-testid="status-incident-timeline">
               {inc.timeline.map((r, i) => (
-                <li key={`${r.kind}-${i}`} style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>
+                <li key={`${r.kind}-${i}`} style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>
                   <span style={small}>{when(r.t)} · </span>{timelineText(r, t, when)}
                 </li>
               ))}
             </ol>)}
           <span style={{ ...rowWrap, borderTop: `1px solid ${K.line}`, paddingTop: 10 }}>
             <a href={inc.lessons_url} target="_blank" rel="noreferrer" style={{ color: K.accentDeep, fontWeight: 600,
-              fontSize: 13 }} data-testid="status-incident-lesson">{t("writeLesson")}</a>
+              fontSize: TYPE.small }} data-testid="status-incident-lesson">{t("writeLesson")}</a>
             <LinkButton size="sm" onClick={copy} testId="status-incident-copy-lesson">{t("copyDraft")}</LinkButton>
           </span>
           <span style={small}>{t("lessonHint")}</span>

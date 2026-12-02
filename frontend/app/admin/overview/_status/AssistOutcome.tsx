@@ -12,7 +12,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, K, WriteOnly, apiGet, apiSend, useFormat, useT,
+  Badge, Button, K, WriteOnly, apiGet, apiSend, useFormat, useT, SPACE, TYPE,
 } from "../../../_kit";
 import {
   FETCH_TIMEOUT_MS, RUNS_PATH, TRACK_PATH, assistRange, currentRun, expired, pendingChecks, runOfCard, runsPath,
@@ -47,7 +47,7 @@ function Checks({ run }: { run: AssistRun }) {
   const { formatDateTime } = useFormat();
   const pending = pendingChecks(run);
   return (
-    <div style={{ display: "grid", gap: 4 }} data-testid={`assist-run-${run.action}`}>
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid={`assist-run-${run.action}`}>
       <span style={small}>{t("doneAt", formatDateTime(run.recorded_at))}</span>
       {run.checks.map((c) => (
         <div key={c.after_min} style={rowWrap}>
@@ -79,7 +79,7 @@ function DoneButton({ card, itemId, range }: { card: ActionCard; itemId: string;
     },
   });
   return (
-    <div style={{ display: "grid", gap: 2 }}>
+    <div style={{ display: "grid", gap: SPACE["2xs"] }}>
       <div style={rowWrap}>
         <Button size="sm" variant="secondary" disabled={mark.isPending || expired(card, new Date())}
           onClick={() => mark.mutate()} testId={`assist-done-${card.action}`}>{t("markDone")}</Button>
@@ -140,7 +140,7 @@ export function TrackRecord() {
   return (
     <div data-testid="assist-track" style={{ ...rowWrap, padding: "6px 12px", border: `1px solid ${K.line}`,
       borderRadius: 8 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 }}>
+      <span style={{ fontSize: TYPE.caption, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 }}>
         {t("trackTitle")}</span>
       {d.checked > 0 && <Badge tone="info" dot={false}>{`${d.hits} / ${d.checked}`}</Badge>}
       <span style={small}>{d.text || t("trackNone")}</span>

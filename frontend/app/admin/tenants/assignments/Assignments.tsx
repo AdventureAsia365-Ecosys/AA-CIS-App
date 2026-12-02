@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Trash2, UserPlus } from "lucide-react";
 import {
   Badge, Button, ChipButton, DataTable, Drawer, ErrorState, Field, Input, K, PageHeader, Section, Select,
-  useCanWrite, useT, useToast, type ColumnDef, type Tone,
+  useCanWrite, useT, useToast, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import {
@@ -83,11 +83,11 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
   return (
     <Drawer open onClose={onClose} title={t("drawerTitle", tenant.name)} width={560}
       footer={<Button variant="secondary" onClick={onClose}>{t("close")}</Button>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <p style={{ margin: 0, fontSize: 13, color: K.body }}>{t("drawerIntro")}</p>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
+        <p style={{ margin: 0, fontSize: TYPE.small, color: K.body }}>{t("drawerIntro")}</p>
         <Section title={t("current")} padded={false}>
           {tenant.assignments.length === 0 ? (
-            <p style={{ margin: 0, padding: 14, fontSize: 13, color: K.muted }}>{t("nobody")}</p>
+            <p style={{ margin: 0, padding: 14, fontSize: TYPE.small, color: K.muted }}>{t("nobody")}</p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {tenant.assignments.map((a) => (
@@ -95,7 +95,7 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
                   borderTop: `1px solid ${K.line}`, flexWrap: "wrap" }}>
                   <Badge tone={a.kind === "owner" ? "accent" : "neutral"} dot={false}>{t(`kind_${a.kind}`)}</Badge>
                   <span style={{ fontWeight: 600, color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{staffLabel(a)}</span>
-                  <span style={{ fontSize: 12, color: K.muted }}>{t("roleOf", a.staff_role)}</span>
+                  <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("roleOf", a.staff_role)}</span>
                   {canAssign && (
                     <span style={{ marginLeft: "auto" }}>
                       <Button variant="ghost" size="sm" onClick={() => remove(a.admin_user_id)} disabled={busy !== null}>
@@ -111,7 +111,7 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
         {canAssign ? (
           <Section title={t("add")}>
             {addable.length === 0 && !staffQ.isLoading ? (
-              <p style={{ margin: 0, fontSize: 13, color: K.muted }}>{t("noStaff")}</p>
+              <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("noStaff")}</p>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: 10 }}>
                 <Field label={t("staffLabel")}>
@@ -133,7 +133,7 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
             )}
           </Section>
         ) : (
-          <p style={{ margin: 0, fontSize: 12, color: K.muted }}>{t("onlyAdmin")}</p>
+          <p style={{ margin: 0, fontSize: TYPE.caption, color: K.muted }}>{t("onlyAdmin")}</p>
         )}
       </div>
     </Drawer>
@@ -162,7 +162,7 @@ export default function Assignments() {
       cell: (c) => (
         <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.name}</span>
-          <span style={{ fontSize: 11, color: K.muted }}>{c.row.original.slug}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{c.row.original.slug}</span>
         </span>
       ),
     },
@@ -198,7 +198,7 @@ export default function Assignments() {
           </Button>
         }
       />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", marginBottom: SPACE.md }}>
         {(["all", "no_owner", "pool"] as AssignmentFilter[]).map((f) => (
           <ChipButton key={f} size="sm" selected={filter === f} onClick={() => setFilter(f)}>
             {f === "all" ? t("filterAll") : f === "no_owner" ? t("filterNoOwner") : t("filterPool")}

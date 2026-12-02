@@ -17,7 +17,7 @@ import { ChevronDown, ChevronRight, ExternalLink, RefreshCw } from "lucide-react
 import Link from "next/link";
 import {
   Button, EmptyState, ErrorState, K, KpiTile, PageFrame, PageHeader, Section, apiGet, relativeTime, sans,
-  useAdminIdentity, useFormat, useLang, useT,
+  useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE,
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
 import {
@@ -58,7 +58,7 @@ function HeaderActions({ fetching, onRefresh }: { fetching: boolean; onRefresh: 
   const t = useT(MY_WORK);
   const role = useAdminIdentity().role;
   return (
-    <span style={{ display: "inline-flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
       {can(role, "content.write") && (
         <a href={appPageUrl("booking", "/")} title={t("bookingLinkTitle")} data-testid="my-work-booking-link"
           style={bookingLink}>
@@ -96,7 +96,7 @@ function Bands({ data, tiles }: { data?: MyWorkSummary; tiles: ReturnType<typeof
   const now = Date.parse(data.generated_at);
   const { bands, empty } = splitBands(tiles);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <p data-testid="my-work-total" style={summaryLine}>
         {summary} {t("updated", formatDateTime(data.generated_at))}
       </p>
@@ -115,7 +115,7 @@ function Bands({ data, tiles }: { data?: MyWorkSummary; tiles: ReturnType<typeof
             {showEmpty ? <ChevronDown size={13} /> : <ChevronRight size={13} />} {t("emptyQueues", empty.length)}
           </Button>
           {showEmpty && (
-            <div style={{ ...grid, marginTop: 12 }}>
+            <div style={{ ...grid, marginTop: SPACE.md }}>
               {empty.map(({ tile, def }) => <Tile key={tile.key} tile={tile} def={def} now={now} />)}
             </div>
           )}
@@ -152,13 +152,13 @@ function Tile({ tile, def, now }: { tile: MyWorkTile; def: MyWorkTileDef; now: n
 }
 
 const grid: React.CSSProperties = {
-  display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", minWidth: 0,
+  display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 220px), 1fr))", minWidth: 0,
 };
 
-const summaryLine: React.CSSProperties = { margin: 0, fontSize: 13, color: K.muted, fontFamily: sans };
+const summaryLine: React.CSSProperties = { margin: 0, fontSize: TYPE.small, color: K.muted, fontFamily: sans };
 
 const bookingLink: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600,
+  display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
   color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
 };
 

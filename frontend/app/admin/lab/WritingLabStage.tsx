@@ -28,7 +28,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, EmptyState, ErrorState, K, KpiTile, PageFrame, PageHeader, Section, TableSkeleton, Tabs,
-  apiGet, mono, useFormat, useT, type ColumnDef,
+  apiGet, mono, useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   DEFAULT_STAGE, LAB_API, LAB_STAGES, LAB_TABS, WM_METRICS_API, countRows, evidenceSummary, gateTone, parseLabTab, pct,
@@ -65,10 +65,10 @@ function setParam(name: string, value: string | null): void {
 }
 
 const usd = (n: number | null | undefined) => (n == null ? "—" : `$${n.toFixed(n > 0 && n < 1 ? 4 : 2)}`);
-const code = (v: React.ReactNode) => <span style={{ fontFamily: mono, fontSize: 12 }}>{v ?? "—"}</span>;
-const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 };
+const code = (v: React.ReactNode) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{v ?? "—"}</span>;
+const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg };
 const tiles: React.CSSProperties = {
-  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: 12,
+  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))", gap: SPACE.md,
 };
 
 export default function WritingLabStage({ slug }: { slug: string }) {
@@ -100,14 +100,14 @@ export default function WritingLabStage({ slug }: { slug: string }) {
         breadcrumbs={[{ label: t("crumbGroup"), href: stageHref(DEFAULT_STAGE) }, { label: title }]}
         description={t("description")}
         actions={
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Button variant="secondary" size="sm" onClick={() => router.push("/admin/lab/writing-memory")}>
               {t("openWritingMemory")}</Button>
             <Button variant="ghost" size="sm" onClick={() => qc.invalidateQueries({ queryKey: ["writing-lab"] })}>
               <RefreshCw size={14} /> {t("refresh")}</Button>
           </div>
         } />
-      <div data-testid="lab-stage-bar" style={{ marginBottom: 12 }}>
+      <div data-testid="lab-stage-bar" style={{ marginBottom: SPACE.md }}>
         <Tabs tabs={stageTabs} active={stage?.slug ?? ""} ariaLabel={t("stageBar")}
           onChange={(k) => router.push(stageHref(k, tab))} />
       </div>
@@ -125,7 +125,7 @@ export default function WritingLabStage({ slug }: { slug: string }) {
             <ErrorState message={(view.error as Error).message || t("loadError")} onRetry={() => view.refetch()} />
           ) : view.data ? (
             <div data-testid="writing-lab-ready" style={grid}>
-              <div style={{ fontSize: 12, color: K.muted }}>{t("noText")}</div>
+              <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noText")}</div>
               {tab === "gate" && <Part status={view.data.sections.gate} t={t}>
                 {view.data.gate && <GateTab g={view.data.gate} t={t} />}</Part>}
               {tab === "samples" && <Part status={view.data.sections.samples} t={t}>
@@ -166,7 +166,7 @@ function ReleaseFacts({ r, t }: { r: Release; t: T }) {
   ];
   return (
     <dl style={{ display: "grid", gridTemplateColumns: "minmax(110px, auto) minmax(0, 1fr)", gap: "6px 14px", margin: 0,
-      fontSize: 13 }}>
+      fontSize: TYPE.small }}>
       {rows.map(([k, v]) => (
         <div key={k} style={{ display: "contents" }}>
           <dt style={{ color: K.muted }}>{k}</dt>
@@ -187,7 +187,7 @@ function GateTab({ g, t }: { g: NonNullable<LabStageView["gate"]>; t: T }) {
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 14 }}>
           <span data-testid="lab-gate-state"><Badge tone={gateTone(state.code)}>{t(`gate_${state.code}`)}</Badge></span>
           {state.reasons && state.reasons.length > 0 && (
-            <span style={{ fontSize: 12.5, color: K.muted }}>{t("reverifyBecause", state.reasons.join(", "))}</span>
+            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("reverifyBecause", state.reasons.join(", "))}</span>
           )}
         </div>
         <div style={tiles}>
@@ -209,14 +209,14 @@ function GateTab({ g, t }: { g: NonNullable<LabStageView["gate"]>; t: T }) {
             hint={t("rulesHint", g.rules.candidate ?? 0, g.rules.active ?? 0)} />
         </div>
       </Section>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: SPACE.lg }}>
         <Section title={t("liveTitle")}>
           {g.active_release ? <ReleaseFacts r={g.active_release} t={t} /> : (
-            <div style={{ fontSize: 13, color: K.muted }}>{t("noRelease")}</div>)}
+            <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noRelease")}</div>)}
         </Section>
         <Section title={t("latestTitle")}>
           {g.latest_release ? <ReleaseFacts r={g.latest_release} t={t} /> : (
-            <div style={{ fontSize: 13, color: K.muted }}>{t("noRelease")}</div>)}
+            <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noRelease")}</div>)}
         </Section>
       </div>
       <Section title={t("releasesTitle")} description={t("releasesHelp")} padded={false}>
@@ -238,28 +238,28 @@ function SamplesTab({ s, t }: { s: NonNullable<LabStageView["samples"]>; t: T })
         ? "info" : "neutral"}>{c.row.original.split}</Badge> },
     { accessorKey: "kind", header: t("colKind") },
     { id: "tiers", accessorFn: (i) => i.tiers.join(", "), header: t("colTiers"),
-      cell: (c) => <span style={{ fontSize: 12 }}>{c.row.original.tiers.join(", ") || "—"}</span> },
+      cell: (c) => <span style={{ fontSize: TYPE.caption }}>{c.row.original.tiers.join(", ") || "—"}</span> },
     { accessorKey: "channel", header: t("colChannel"), cell: (c) => code(c.row.original.channel) },
     { accessorKey: "label_verdict", header: t("colLabel"),
       cell: (c) => <Badge tone={verdictTone(c.row.original.label_verdict)}>{c.row.original.label_verdict}</Badge> },
     { accessorKey: "label_source", header: t("colSource"), cell: (c) => code(c.row.original.label_source) },
     { accessorKey: "created_at", header: t("colAdded"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDate(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDate(c.row.original.created_at)}</span> },
   ], [t, formatDate]);
   return (
     <Section title={t("samplesTitle")} description={t("samplesHelp")} testId="lab-samples">
-      <div style={{ ...tiles, marginBottom: 12 }}>
+      <div style={{ ...tiles, marginBottom: SPACE.md }}>
         <KpiTile label={t("kpiSamples")} value={s.total}
           hint={s.by_kind.synthetic ? t("kpiSynthetic", s.by_kind.synthetic) : undefined} />
         <KpiTile label={t("kpiTune")} value={s.by_split.tune ?? 0} />
         <KpiTile label={t("kpiHoldout")} value={s.by_split.holdout ?? 0} />
         <KpiTile label={t("kpiTrap")} value={s.by_split.trap ?? 0} />
       </div>
-      <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 10 }}>
         {s.golden_sets.length ? t("setsLine", s.golden_sets.map((g) => `${g.name} ${g.version} (${g.items})`).join(", "))
           : t("noSets")}
       </div>
-      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{t("newestItems", s.limit)}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, marginBottom: 6 }}>{t("newestItems", s.limit)}</div>
       <div style={grid}>
         <DataTable tableId="lab-samples" data={s.items} columns={cols} getRowId={(i) => i.item_id} compact
           tableMinWidth={860} emptyTitle={t("samplesEmpty")} />
@@ -293,7 +293,7 @@ function LabelsTab({ l, t }: { l: NonNullable<LabStageView["labels"]>; t: T }) {
   };
   const block = (title: string, id: string, c: Counts) => (
     <div key={id} style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink2, margin: "0 0 6px" }}>{title}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2, margin: "0 0 6px" }}>{title}</div>
       <CountTable id={id} counts={c} t={t} />
     </div>
   );
@@ -326,10 +326,10 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
   const { formatDateTime } = useFormat();
   const runCols = useMemo<ColumnDef<EvalRun, unknown>[]>(() => [
     { accessorKey: "created_at", header: t("colStarted"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDateTime(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDateTime(c.row.original.created_at)}</span> },
     { id: "run", accessorFn: (r) => `${r.pipeline} ${r.run_kind}`, header: t("colRun"),
       cell: (c) => <span>{code(c.row.original.run_kind)}{c.row.original.pipeline !== "writing_memory"
-        ? <span style={{ color: K.muted, fontSize: 11.5 }}> · {c.row.original.pipeline}</span> : null}</span> },
+        ? <span style={{ color: K.muted, fontSize: TYPE.caption }}> · {c.row.original.pipeline}</span> : null}</span> },
     { id: "verdict", accessorFn: (r) => r.verdict ?? "", header: t("colVerdict"),
       cell: (c) => { const r = c.row.original;
         return <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
@@ -344,19 +344,19 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
   ], [t, formatDateTime]);
   const shadowCols = useMemo<ColumnDef<ShadowRun, unknown>[]>(() => [
     { accessorKey: "started_at", header: t("colStarted"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDateTime(c.row.original.started_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDateTime(c.row.original.started_at)}</span> },
     { accessorKey: "items", header: t("colItems"), meta: { align: "right" } },
     { id: "pf", accessorFn: (r) => r.pass, header: t("colPassFail"),
       cell: (c) => { const r = c.row.original; return `${r.pass} / ${r.fail} / ${r.errors}`; } },
     { id: "cost", accessorFn: (r) => r.cost_usd, header: t("colCost"), meta: { align: "right" },
       cell: (c) => usd(c.row.original.cost_usd) },
     { accessorKey: "last_at", header: t("colLast"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDateTime(c.row.original.last_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDateTime(c.row.original.last_at)}</span> },
   ], [t, formatDateTime]);
   const modelCols = useMemo<ColumnDef<ModelShadow, unknown>[]>(() => [
     { accessorKey: "stage", header: t("colStage"), cell: (c) => code(c.row.original.stage) },
     { id: "models", accessorFn: (r) => `${r.primary_model} ${r.shadow_model}`, header: t("colModels"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 11.5, overflowWrap: "anywhere" }}>
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
         {c.row.original.primary_model} → {c.row.original.shadow_model}</span> },
     { accessorKey: "calls", header: t("colCalls"), meta: { align: "right" } },
     { accessorKey: "errors", header: t("colErrors"), meta: { align: "right" } },
@@ -400,11 +400,11 @@ function PromptsTab({ p, t }: { p: NonNullable<LabStageView["prompts"]>; t: T })
     { accessorKey: "sha_short", header: t("colHash"),
       cell: (c) => <span title={c.row.original.prompt_sha256}>{code(c.row.original.sha_short)}</span> },
     { accessorKey: "source_path", header: t("colPath"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 11.5, overflowWrap: "anywhere" }}>
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
         {c.row.original.source_path}</span> },
     { accessorKey: "created_by", header: t("colBy"), cell: (c) => code(c.row.original.created_by) },
     { accessorKey: "created_at", header: t("colAdded"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDate(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDate(c.row.original.created_at)}</span> },
   ], [t, formatDate]);
   return (
     <Section title={t("promptsTitle")} description={t("promptsHelp", p.stages.join(", "))} testId="lab-prompts">
@@ -441,7 +441,7 @@ function ReleasesTab({ writer, t }: { writer: LabWriter; t: T }) {
       cell: (c) => {
         const ev = evidenceSummary(c.row.original);
         return ev.length === 0 ? "—" : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
             {ev.map((e) => (
               <Badge key={e.slot} tone={e.finished ? verdictTone(e.verdict) : "neutral"} dot={false}>
                 {`${e.slot} ${e.finished ? e.verdict ?? "—" : "…"}`}</Badge>
@@ -452,13 +452,13 @@ function ReleasesTab({ writer, t }: { writer: LabWriter; t: T }) {
     { accessorKey: "reverify", header: t("colReverify"),
       cell: (c) => (c.row.original.reverify ? <Badge tone="warning" dot={false}>{t("reverifyYes")}</Badge> : "—") },
     { accessorKey: "activated_at", header: t("colActivated"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>
         {c.row.original.activated_at ? formatDate(c.row.original.activated_at) : "—"}</span> },
     { accessorKey: "retired_at", header: t("colRetired"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>
         {c.row.original.retired_at ? formatDate(c.row.original.retired_at) : "—"}</span> },
     { accessorKey: "created_at", header: t("fCreated"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDate(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDate(c.row.original.created_at)}</span> },
   ], [t, formatDate]);
   return (
     <Section title={t("relTitle")} description={t("relHelp")} testId="lab-releases-list" padded={false}
@@ -490,7 +490,7 @@ function MetricsTab({ writer, t }: { writer: LabWriter; t: T }) {
   const num = (v: number | null | undefined, digits = 1) => (v === null || v === undefined ? "—" : v.toFixed(digits));
   const cols = useMemo<ColumnDef<WriterWeek, unknown>[]>(() => [
     { accessorKey: "week_start", header: t("colWeek"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDate(c.row.original.week_start)}
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDate(c.row.original.week_start)}
         {c.row.original.trigger === "manual" ? <span style={{ color: K.muted }}> · {t("manual")}</span> : null}</span> },
     { id: "writes", header: t("colWrites"), cell: (c) => c.row.original.kpi?.writes ?? "—" },
     { id: "reflag", header: t("colReflag"), cell: (c) => pct(c.row.original.kpi?.reflag_rate) },
@@ -504,7 +504,7 @@ function MetricsTab({ writer, t }: { writer: LabWriter; t: T }) {
         const w = c.row.original;
         if (w.stops.length === 0 && w.actions.length === 0) return "—";
         return (
-          <div style={{ display: "grid", gap: 2, fontSize: 12 }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], fontSize: TYPE.caption }}>
             {w.stops.map((s) => <span key={`s${s.release_id}`} style={{ fontFamily: mono, overflowWrap: "anywhere" }}>
               {t("stopLine", s.release_no, s.stops.map((x) => x.code).join(", "))}</span>)}
             {w.actions.map((a, i) => <span key={`a${i}`} style={{ color: K.muted }}>

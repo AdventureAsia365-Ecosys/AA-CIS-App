@@ -19,7 +19,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, ErrorState, Field, Input, K, Select, TableSkeleton, apiGet, mono,
-  useFormat, useT, useToast, type ColumnDef,
+  useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
@@ -49,20 +49,20 @@ function NextDraft({ writer, owner }: { writer: string; owner: string }) {
   const q = useQuery({ queryKey: ["wm", "exemplar-selection", writer, owner], enabled: ready,
     queryFn: () => apiGet<ExemplarSelection>(`${WM_API}/exemplars/selection?writer=${writer}${ownerQuery(owner)}`) });
   return (
-    <section style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: 12, background: K.card }}
+    <section style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md, background: K.card }}
       data-testid="wm-next-draft">
-      <h2 style={{ fontSize: 14, margin: "0 0 4px" }}>{t("nextTitle")}</h2>
-      <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 8 }}>
+      <h2 style={{ fontSize: TYPE.body, margin: `0 0 ${SPACE.xs}` }}>{t("nextTitle")}</h2>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>
         {ready ? t("nextHelp", q.data?.per_channel ?? EXEMPLARS_PER_CHANNEL) : t("nextPick")}</div>
       {ready && (q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : q.isLoading ? <TableSkeleton rows={2} cols={2} />
-        : !q.data?.items.length ? <div style={{ fontSize: 12.5, color: K.muted }}>{t("nextEmpty")}</div>
-        : <div style={{ display: "grid", gap: 8 }}>
+        : !q.data?.items.length ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("nextEmpty")}</div>
+        : <div style={{ display: "grid", gap: SPACE.sm }}>
           {byChannel(q.data.items).map(([channel, items]) => (
             <div key={channel}>
-              <div style={{ fontSize: 11.5, color: K.muted, fontFamily: mono, marginBottom: 4 }}>{channel}</div>
+              <div style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono, marginBottom: SPACE.xs }}>{channel}</div>
               {items.map((e) => (
-                <div key={e.exemplar_id} style={{ fontSize: 12.5, lineHeight: 1.45, marginBottom: 4, minWidth: 0,
+                <div key={e.exemplar_id} style={{ fontSize: TYPE.small, lineHeight: 1.45, marginBottom: SPACE.xs, minWidth: 0,
                   overflowWrap: "anywhere" }}>
                   <strong>{e.position}.</strong> {e.masked_text}
                 </div>
@@ -105,27 +105,27 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
   return (
     <Drawer open={!!ex} onClose={close} width={560} title={ex ? t("drawerTitle", ex.writer, ex.channel) : ""}>
       {ex && (
-        <div style={{ display: "grid", gap: 12, fontSize: 13 }}>
+        <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={ex.scope === "platform" ? "purple" : "info"}>{ownerOf(ex)}</Badge>
             <Badge tone={exemplarTone(ex.status)} dot={false}>{status(ex.status)}</Badge>
             {ex.in_next_draft && <Badge tone="success" dot={false}>{t("inNextDraft")}</Badge>}
-            <span style={{ color: K.muted, fontSize: 12 }}>{t("words", ex.word_count)}</span>
+            <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("words", ex.word_count)}</span>
           </div>
           <div style={{ lineHeight: 1.55, overflowWrap: "anywhere", background: K.panel, borderRadius: 8,
             padding: 10 }}>{ex.masked_text}</div>
-          <div style={{ fontSize: 12, color: K.muted }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("source")}: {ex.source_table} <span style={{ fontFamily: mono }}>{short(ex.source_id)}</span>
             {" · "}{formatDateTime(ex.created_at)}
           </div>
           {ex.status_at && (
-            <div style={{ fontSize: 12, color: K.muted }}>
+            <div style={{ fontSize: TYPE.caption, color: K.muted }}>
               {t("lastChange")} ({formatDateTime(ex.status_at)}): {t("lastChangeBy", ex.status_by ?? "—",
                 ex.status_reason ?? "—")}
             </div>
           )}
           {canAdmin ? (
-            <div style={{ display: "grid", gap: 8 }}>
+            <div style={{ display: "grid", gap: SPACE.sm }}>
               <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
               </Field>
@@ -136,7 +136,7 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
                 ))}
               </div>
             </div>
-          ) : <div style={{ fontSize: 12, color: K.muted }}>{t("readOnly")}</div>}
+          ) : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("readOnly")}</div>}
         </div>
       )}
     </Drawer>
@@ -185,7 +185,7 @@ export default function ExemplarsTab() {
     { accessorKey: "channel", header: t("colChannel"),
       cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.channel}</span> },
     { id: "text", header: t("colExample"), enableSorting: false,
-      cell: (c) => <div style={{ fontSize: 12, lineHeight: 1.45, maxWidth: 520, overflowWrap: "anywhere" }}>
+      cell: (c) => <div style={{ fontSize: TYPE.caption, lineHeight: 1.45, maxWidth: 520, overflowWrap: "anywhere" }}>
         {c.row.original.masked_text.length > 220 ? `${c.row.original.masked_text.slice(0, 220)}…`
           : c.row.original.masked_text}</div> },
     { accessorKey: "status", header: t("colStatus"),
@@ -200,8 +200,8 @@ export default function ExemplarsTab() {
   // minmax(0, 1fr): an `auto` track grows to the exemplar table's min-content width once it has rows (S260 F3).
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontSize: 12.5, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
         {canAdmin && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <Button variant="ghost" onClick={() => refresh(true)} disabled={busy} title={t("refreshDryRunTitle")}>

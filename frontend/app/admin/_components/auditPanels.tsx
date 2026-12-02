@@ -13,7 +13,7 @@ import { AlertTriangle, ClipboardList, RotateCw } from "lucide-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
-import { Button, DataTable, Field, Input, K, Section } from "../../_kit";
+import { Button, DataTable, Field, Input, K, Section, SPACE, TYPE, space } from "../../_kit";
 
 export async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -24,10 +24,10 @@ export async function fetchJson<T>(url: string): Promise<T> {
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <Section>
-      <div style={{ textAlign: "center", padding: "40px 20px" }}>
+      <div style={{ textAlign: "center", padding: `${SPACE["3xl"]} ${space(5)}` }}>
         <ClipboardList size={30} color={K.accent} style={{ marginBottom: 10 }} />
         <div style={{ fontSize: 15, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{title}</div>
-        <div style={{ fontSize: 13, color: K.muted }}>{body}</div>
+        <div style={{ fontSize: TYPE.small, color: K.muted }}>{body}</div>
       </div>
     </Section>
   );
@@ -37,10 +37,10 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
   const t = useT(M);
   return (
     <Section style={{ borderColor: K.dangerBorder }}>
-      <div style={{ textAlign: "center", padding: "32px 20px" }}>
+      <div style={{ textAlign: "center", padding: `${SPACE["2xl"]} ${space(5)}` }}>
         <AlertTriangle size={26} color={K.danger} style={{ marginBottom: 10 }} />
-        <div style={{ fontSize: 14, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("panelFailed")}</div>
-        <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 14 }}>{message}</div>
+        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("panelFailed")}</div>
+        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 14 }}>{message}</div>
         <Button variant="secondary" size="sm" onClick={onRetry}><RotateCw size={13} /> {t("retry")}</Button>
       </div>
     </Section>
@@ -100,7 +100,7 @@ export function AuditTable<T>({ rows, columns, rowKey, sortable = false, tableId
 
   const filterCols = sortable ? columns.filter(c => c.filterValue) : [];
   const filters = filterCols.length > 0 ? (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "flex-end" }}>
       {filterCols.map(c => (
         <Field key={c.key} label={c.label} style={{ width: 160 }}>
           <Input

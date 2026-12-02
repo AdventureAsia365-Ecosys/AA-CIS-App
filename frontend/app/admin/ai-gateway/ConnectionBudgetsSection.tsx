@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Textarea, apiGet,
-  apiSend, mono, useT, useToast, type ColumnDef, type Translator,
+  apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { BUDGET_ROW_STATE, CONN_BUDGETS as M } from "./connectionBudgets.messages";
 import { usePageAccess } from "./usePageAccess";
@@ -27,7 +27,7 @@ import {
 
 export const CONNECTION_BUDGETS_KEY = ["ai-gateway", "connection-budgets"] as const;
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const amountStyle = { fontFamily: mono } as const;
 
 export function useConnectionBudgets() {
@@ -64,7 +64,7 @@ function ShareNote({ row, app }: { row: ConnectionBudgetRow; app: string }) {
 function ShareCell({ row, app }: { row: ConnectionBudgetRow; app: string }) {
   if (row.total == null) return <span style={small}>—</span>;
   return (
-    <div style={{ display: "grid", gap: 2, justifyItems: "end" }}>
+    <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
       <ShareAmount row={row} app={app} />
       <ShareNote row={row} app={app} />
     </div>
@@ -79,10 +79,10 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
   return useMemo<ColumnDef<ConnectionBudgetRow, unknown>[]>(() => [
     { id: "connection", header: t("colConnection"), accessorKey: "connection_key",
       cell: (c) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{ids(c.row.original.label)}</span>
           {/* AA-1220: the engineer's key line, with an account key read as the account ID */}
-          <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>{ids(c.row.original.connection_key)}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{ids(c.row.original.connection_key)}</span>
         </div>
       ) },
     { id: "total", header: t("colTotal"), meta: { align: "right" }, accessorFn: (r) => r.total?.usd ?? -1,
@@ -96,7 +96,7 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
         const r = c.row.original;
         const cap = r.total == null ? r.cis_cap_usd : r.cis_remainder_usd;
         return (
-          <div style={{ display: "grid", gap: 2, justifyItems: "end" }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
             <Amount value={cap} empty={t("notSet")} />
             {cap != null && <span style={small}>{t("poolSpent", usd(r.cis_pool_spent_usd, 2), usd(cap, 2))}</span>}
           </div>
@@ -155,7 +155,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
   return (
     <Drawer open onClose={onClose} title={t("editTitle", row.label)} width={520}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
           <Button variant="primary" disabled={!check.body || busy} onClick={() => setConfirming(true)}
             testId="conn-budget-save">{busy ? t("saving") : t("save")}</Button>
@@ -182,7 +182,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
           <Textarea value={draft.reason} rows={2} disabled={busy} onChange={(e) => set({ reason: e.target.value })}
             data-testid="conn-budget-reason" />
         </Field>
-        {apiError && <span data-testid="conn-budget-error" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span data-testid="conn-budget-error" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={t("confirmTitle", row.label)} body={t("confirmBody")} confirmLabel={t("save")} busy={busy}
@@ -203,7 +203,7 @@ function BudgetHistory({ row, onClose }: { row: ConnectionBudgetRow; onClose: ()
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : (
         <ol data-testid="conn-budget-history" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 10 }}>
           {(q.data?.versions ?? []).map((v) => (
-            <li key={`${v.app ?? "total"}-${v.version}`} style={{ display: "grid", gap: 2 }}>
+            <li key={`${v.app ?? "total"}-${v.version}`} style={{ display: "grid", gap: SPACE["2xs"] }}>
               <span style={{ fontWeight: 600, color: K.ink }}>
                 {v.app == null ? t("historyTotal") : appLabel(v.app)} · v{v.version} ·{" "}
                 {v.usd == null ? t("historyRemoved") : usd(v.usd, 2)}
@@ -237,7 +237,7 @@ function CrmSyncButton() {
 function Notices({ data, canEdit }: { data: ConnectionBudgetsResp | undefined; canEdit: boolean }) {
   const t = useT(M);
   const crmError = data?.crm?.copy_error;
-  const line = { ...small, padding: "8px 16px", margin: 0 } as const;
+  const line = { ...small, padding: `${SPACE.sm} ${SPACE.lg}`, margin: 0 } as const;
   return (
     <>
       {!canEdit && data && <p role="status" style={line}>{t("readOnly")}</p>}
@@ -305,7 +305,7 @@ export function ConnectionBudgetSummary({ connectionKey }: { connectionKey: stri
       <p style={{ ...small, margin: 0 }}>{t("drawerIntro")} <Link href={BUDGETS_TAB_HREF}>{t("drawerOpen")}</Link></p>
       {row && row.total == null && <p style={{ ...small, margin: 0 }}>{t("drawerNone")}</p>}
       {row && row.total != null && (
-        <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 12px", margin: 0, fontSize: 13 }}>
+        <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: `${SPACE["2xs"]} ${SPACE.md}`, margin: 0, fontSize: TYPE.small }}>
           <dt style={small}>{t("colTotal")}</dt><dd style={{ margin: 0 }}><Amount value={row.total.usd} empty="—" /></dd>
           {apps.map((app) => (
             <Pair key={app} label={t("colShare", appLabel(app))}

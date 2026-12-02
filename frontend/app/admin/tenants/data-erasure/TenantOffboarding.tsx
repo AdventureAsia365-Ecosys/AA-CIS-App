@@ -16,7 +16,7 @@ import { Ban, Play, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, DateText, ErrorState, Input, K, ReadOnlyNote, StatusBadge, TableSkeleton, apiGet, mono,
-  useCanWrite, useConfirm, useT, type ColumnDef,
+  useCanWrite, useConfirm, useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   APPS, ERASURE_REQUESTS_API, FINGERPRINT_PREFIX, WORKING_PHASES, approvalBlockers, decisionActions, notBefore,
@@ -62,7 +62,7 @@ function StepCell({ req, app, mode }: { req: SagaRequest; app: App; mode: StepMo
   const s = stepOf(req, app, mode);
   if (!s) return <span style={{ color: K.muted }}>—</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: TYPE.caption }}>
       <StatusBadge status={s.status === "ok" ? "succeeded" : s.status} label={s.status} />
       {s.plan_hash && <span style={{ fontFamily: mono }}>{t("planHash")} {shortHash(s.plan_hash)}</span>}
       {s.approved_plan_hash && <span style={{ fontFamily: mono }}>{t("approvedHash")} {shortHash(s.approved_plan_hash)}</span>}
@@ -119,9 +119,9 @@ function DetailActions({ req, busy, act }: { req: SagaRequest; busy: boolean; ac
 function DetailFacts({ req }: { req: SagaRequest }) {
   const t = useT(TO);
   const approval = req.approved_by ? [
-    { label: t("factApproved"), value: <span style={{ fontSize: 13 }}>{req.approved_by}</span> },
+    { label: t("factApproved"), value: <span style={{ fontSize: TYPE.small }}>{req.approved_by}</span> },
     { label: t("factExpires"), value: <DateText value={req.approval_expires_at} withTime /> },
-    { label: t("factSnapshot"), value: <span style={{ fontFamily: mono, fontSize: 13 }}>{req.snapshot_id}</span> },
+    { label: t("factSnapshot"), value: <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{req.snapshot_id}</span> },
   ] : [];
   const job = req.job ? [{ label: t("factJob"), value: <StatusBadge status={req.job.status} /> }] : [];
   return (
@@ -144,7 +144,7 @@ function BlockerList({ req }: { req: SagaRequest }) {
   const t = useT(TO);
   if (req.blockers.length === 0) return null;
   return (
-    <div style={{ marginTop: 12 }} data-testid="tenant-erasure-blockers">
+    <div style={{ marginTop: SPACE.md }} data-testid="tenant-erasure-blockers">
       <Notice tone="warning">
         <strong>{t("blockersTitle")}</strong>
         <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
@@ -174,9 +174,9 @@ function ApprovalForm({ req, closed, busy, act }: { req: SagaRequest; closed: st
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <Notice tone="danger">{t("approveLead")}</Notice>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: SPACE.md }}>
         <label style={labelStyle}>
           {t("fingerprintPrefix", FINGERPRINT_PREFIX)}
           <Input value={prefix} onChange={(e) => setPrefix(e.target.value)} maxLength={FINGERPRINT_PREFIX}
@@ -293,7 +293,7 @@ function RequestDetail({ id, onChanged }: { id: string; onChanged: () => void })
 
       {req.receipt && (
         <Section title={t("receiptTitle")} testId="tenant-erasure-receipt">
-          <pre style={{ margin: 0, fontSize: 12, fontFamily: mono, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          <pre style={{ margin: 0, fontSize: TYPE.caption, fontFamily: mono, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             {JSON.stringify(req.receipt, null, 2)}
           </pre>
         </Section>
@@ -308,8 +308,8 @@ function useRequestColumns(onOpen: (requestId: string) => void): ColumnDef<SagaR
     {
       id: "tenant", accessorFn: (r) => r.tenant_name ?? r.tenant_id, header: t("colTenant"),
       cell: (c) => (c.row.original.tenant_name
-        ? <TenantName id={c.row.original.tenant_id} style={{ fontSize: 12.5 }} />
-        : <span style={{ fontSize: 12.5, fontFamily: mono }}>{c.row.original.tenant_id.slice(0, 8)} · {t("tenantGone")}</span>),
+        ? <TenantName id={c.row.original.tenant_id} style={{ fontSize: TYPE.small }} />
+        : <span style={{ fontSize: TYPE.small, fontFamily: mono }}>{c.row.original.tenant_id.slice(0, 8)} · {t("tenantGone")}</span>),
     },
     {
       accessorKey: "mode", header: t("colMode"),
@@ -410,7 +410,7 @@ export default function TenantOffboarding({ active = true }: { active?: boolean 
 
   return (
     <div data-testid="tenant-offboarding-ready" style={{ minWidth: 0 }}>
-      <p style={{ margin: "0 0 14px", fontSize: 13, color: K.body, lineHeight: 1.55 }}>{t("intro")}</p>
+      <p style={{ margin: "0 0 14px", fontSize: TYPE.small, color: K.body, lineHeight: 1.55 }}>{t("intro")}</p>
       <SettingsSection s={list.data?.settings} onRefresh={refresh} />
 
       <Section title={t("requestsTitle")} testId="tenant-erasure-requests">

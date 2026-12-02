@@ -16,7 +16,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, History, Lock } from "lucide-react";
-import { Button, EmptyState, K, Pressable, mono, sans, useT } from "../../_kit";
+import { Button, EmptyState, K, Pressable, mono, sans, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { stripInternalRefs } from "@/lib/issueIds";
 import { DOC_NAV_MESSAGES, DOC_TYPE_MESSAGES } from "@/lib/docsReader.messages";
@@ -87,7 +87,7 @@ function DocRow({ item, selected, onSelect }: { item: NumberedDoc; selected: boo
       data-testid="docs-row"
       style={{
         display: "flex",
-        gap: 8,
+        gap: SPACE.sm,
         padding: "8px 14px 8px 11px",
         background: selected ? K.accentTint : "transparent",
         borderLeft: `3px solid ${selected ? K.accent : "transparent"}`,
@@ -97,17 +97,17 @@ function DocRow({ item, selected, onSelect }: { item: NumberedDoc; selected: boo
       }}
     >
       <span
-        style={{ fontFamily: mono, fontSize: 11, color: K.muted, minWidth: 30, paddingTop: 2, flexShrink: 0 }}
+        style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, minWidth: 30, paddingTop: SPACE["2xs"], flexShrink: 0 }}
         data-testid="docs-row-number"
       >
         {number}
       </span>
       <span style={{ display: "block", minWidth: 0, flex: 1 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, minWidth: 0 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 600, minWidth: 0 }}>
           {doc.access === "owner" && <Lock size={12} style={{ color: K.muted, flexShrink: 0 }} aria-label={t("ownerOnly")} />}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{stripInternalRefs(doc.title)}</span>
         </span>
-        <span style={{ display: "block", fontSize: 11, color: K.muted, fontFamily: mono, marginTop: 2, overflowWrap: "anywhere" }}>
+        <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted, fontFamily: mono, marginTop: SPACE["2xs"], overflowWrap: "anywhere" }}>
           {doc.id} · {typeLabel(doc.type)}
         </span>
       </span>
@@ -139,7 +139,7 @@ function GroupHeader({
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 8,
+        gap: SPACE.sm,
         padding: "10px 14px",
         borderTop: `1px solid ${K.line}`,
         fontFamily: sans,
@@ -152,16 +152,16 @@ function GroupHeader({
         aria-hidden="true"
         style={{ flexShrink: 0, color: K.muted, transform: open ? "rotate(90deg)" : "none", transition: "transform .15s" }}
       />
-      <span style={{ fontFamily: mono, fontSize: 12, color: K.muted, flexShrink: 0 }}>{group.number}</span>
+      <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, flexShrink: 0 }}>{group.number}</span>
       <span
         style={{
-          flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: 12, fontWeight: 700,
+          flex: 1, minWidth: 0, overflowWrap: "anywhere", fontSize: TYPE.caption, fontWeight: 700,
           letterSpacing: "0.04em", textTransform: "uppercase",
         }}
       >
         {label}
       </span>
-      <span style={{ fontSize: 11, color: K.muted, flexShrink: 0 }} data-testid="docs-group-count">{count}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, flexShrink: 0 }} data-testid="docs-group-count">{count}</span>
     </Pressable>
   );
 }
@@ -180,7 +180,7 @@ function DocGroup({
   return (
     <div data-testid="docs-group" data-section={group.section}>
       <GroupHeader group={group} total={total} open={open} controls={regionId} onToggle={onToggle} />
-      <div id={regionId} role="group" aria-label={group.section} hidden={!open} style={{ paddingBottom: 4 }}>
+      <div id={regionId} role="group" aria-label={group.section} hidden={!open} style={{ paddingBottom: SPACE.xs }}>
         {open &&
           group.pages.map((p) => (
             <DocRow
@@ -212,8 +212,8 @@ function ChangesLink({ pages, current, onOpen }: { pages: DocEntry[]; current: s
       aria-current={selected ? "page" : undefined}
       data-testid="docs-changes-link"
       style={{
-        display: "flex", alignItems: "center", gap: 8, padding: "8px 14px", borderTop: `1px solid ${K.line}`,
-        fontFamily: sans, fontSize: 13, fontWeight: 600, textDecoration: "none",
+        display: "flex", alignItems: "center", gap: SPACE.sm, padding: "8px 14px", borderTop: `1px solid ${K.line}`,
+        fontFamily: sans, fontSize: TYPE.small, fontWeight: 600, textDecoration: "none",
         color: selected ? K.ink : K.accentDeep, background: selected ? K.accentTint : "transparent",
       }}
     >
@@ -306,7 +306,7 @@ export function DocsList({
           // AA-1133 follow-up: while search hits show, the hits carry their own count; the page count and the fold
           // buttons speak of the groups, which are not shown then.
           display: searchPanel ? "none" : "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
-          gap: 8, padding: "8px 14px", fontSize: 12, color: K.muted,
+          gap: SPACE.sm, padding: "8px 14px", fontSize: TYPE.caption, color: K.muted,
         }}
       >
         <span>{t("countOf", shownCount, pages.length)}</span>
@@ -320,7 +320,7 @@ export function DocsList({
         </span>
       </div>
       <ChangesLink pages={pages} current={current} onOpen={onOpen} />
-      <nav aria-label={t("groupsAria")} style={{ maxHeight: isPhone ? "none" : "calc(100vh - 330px)", overflowY: "auto", paddingBottom: 8 }}>
+      <nav aria-label={t("groupsAria")} style={{ maxHeight: isPhone ? "none" : "calc(100vh - 330px)", overflowY: "auto", paddingBottom: SPACE.sm }}>
         {searchPanel ? (
           searchPanel
         ) : groups.length ? (

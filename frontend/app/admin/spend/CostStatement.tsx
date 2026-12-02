@@ -13,7 +13,7 @@ import { Download, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, EmptyState, ErrorState, Input, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, sans,
-  useFormat, useT, type ColumnDef,
+  useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { downloadFile, statusTone } from "@/lib/awsBills";
 import {
@@ -24,15 +24,15 @@ import { currentUtcMonth, usd } from "@/lib/platform";
 import { STATEMENT } from "./costStatement.messages";
 
 const STATUS_WORD = { estimated: "statusEstimated", final: "statusFinal", closed: "statusClosed" } as const;
-const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const panelStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0,
 };
 const num: React.CSSProperties = {
   display: "block", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
 };
-const titleStyle: React.CSSProperties = { fontWeight: 600, fontSize: 13.5, fontFamily: sans };
+const titleStyle: React.CSSProperties = { fontWeight: 600, fontSize: TYPE.body, fontFamily: sans };
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : "";
@@ -86,17 +86,17 @@ function Header({ month, thisMonth, onMonth }: { month: string; thisMonth: strin
   };
   return (
     <>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", justifyContent: "space-between",
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-start", justifyContent: "space-between",
         minWidth: 0 }}>
-        <div style={{ ...noteStyle, fontSize: 13, flex: "1 1 320px", minWidth: 0 }}>{t("intro")}</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: K.muted,
+        <div style={{ ...noteStyle, fontSize: TYPE.small, flex: "1 1 320px", minWidth: 0 }}>{t("intro")}</div>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted,
             fontFamily: sans }}>
             {t("month")}
             <Input type="month" value={month} max={thisMonth} aria-label={t("monthAria")}
               onChange={(e) => { if (validStatementMonth(e.target.value, thisMonth)) onMonth(e.target.value); }}
               style={{ padding: "5px 8px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card,
-                color: K.ink, fontSize: 13, fontFamily: sans, maxWidth: "100%", minWidth: 0 }} />
+                color: K.ink, fontSize: TYPE.small, fontFamily: sans, maxWidth: "100%", minWidth: 0 }} />
           </label>
           <Button variant="secondary" size="sm" onClick={() => download("csv")} disabled={busy !== null}>
             <Download size={13} /> {busy === "csv" ? t("downloading") : t("downloadCsv")}
@@ -123,7 +123,7 @@ function Body({ st }: { st: Statement }) {
       <Totals st={st} />
       <Missing st={st} />
       <LeftOut st={st} />
-      <section style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+      <section style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
         <div style={titleStyle}>{t("notIncludedTitle")}</div>
         {st.not_included.map((x) => <div key={x.key} style={noteStyle}><b>{x.name}</b>: {x.reason}</div>)}
       </section>
@@ -135,7 +135,7 @@ function Body({ st }: { st: Statement }) {
 
 function ItemCell({ r }: { r: StatementRow }) {
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{r.name}</span>
       {r.account_id && <span style={{ ...noteStyle, fontVariantNumeric: "tabular-nums" }}>{r.account_id}</span>}
       {r.detail && <span style={noteStyle}>{r.detail}</span>}
@@ -175,14 +175,14 @@ function Totals({ st }: { st: Statement }) {
   const t = useT(STATEMENT);
   return (
     <section aria-label={t("totals")} style={{ ...panelStyle, display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: "8px 16px" }}>
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: `${SPACE.sm} ${SPACE.lg}` }}>
       {BASES.map((b) => (
-        <div key={b} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <div key={b} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={noteStyle}>{st.basis_labels[b]}</span>
           <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{usd(st.totals.by_basis[b])}</span>
         </div>
       ))}
-      <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
         <span style={noteStyle}>{t("grandTotal")}</span>
         <span data-testid="cost-statement-grand-total" style={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
           title={st.totals.grand_total_exact}>{usd(st.totals.grand_total)}</span>
@@ -195,7 +195,7 @@ function Missing({ st }: { st: Statement }) {
   const t = useT(STATEMENT);
   if (st.missing_accounts.length === 0) return null;
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <section style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
       <div style={titleStyle}>{t("missingTitle")}</div>
       {st.missing_accounts.map((m) => (
         <div key={m.account_key} style={noteStyle}>
@@ -211,10 +211,10 @@ function LeftOut({ st }: { st: Statement }) {
   const t = useT(STATEMENT);
   if (st.left_out.length === 0) return null;
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <section style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
       <div style={titleStyle}>{t("leftOutTitle")}</div>
       {st.left_out.map((x) => (
-        <div key={x.key} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: 12 }}>
+        <div key={x.key} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
           <span><b>{x.name}</b> ({t("calls", x.calls)}): {x.reason}</span>
           <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{usd(x.amount_usd)}</span>
         </div>

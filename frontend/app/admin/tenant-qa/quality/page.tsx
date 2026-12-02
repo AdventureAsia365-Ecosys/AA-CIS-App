@@ -33,7 +33,7 @@ import {
   Badge, DataTable, PageHeader, StatusBadge, Tabs, ToastProvider, apiGet, useFormat, useT,
   type ColumnDef,
   PageFrame,
-  Input, Select,
+  Input, Select, SPACE, TYPE,
 } from "../../../_kit";
 import { GATE_LABEL_MESSAGES } from "@/lib/gateLabels.messages";
 import PieceDrawer from "./PieceDrawer";
@@ -87,19 +87,19 @@ function writeView(v: View) {
 }
 
 const inputStyle: React.CSSProperties = {
-  fontSize: 12, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
+  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
   maxWidth: "100%",
 };
 /** The filter row of a tab: wraps, and never wider than the table (390 px). */
 const filterRow: React.CSSProperties = {
-  display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0, maxWidth: "100%",
+  display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0, maxWidth: "100%",
 };
 
 function GateChips({ gates, tone }: { gates: string[]; tone: "danger" | "warning" }) {
   const { gateLabel } = useCqText();
   if (!gates.length) return <span style={{ color: K.muted }}>—</span>;
   return (
-    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
       {gates.map((g) => <span key={g} title={g}><Badge tone={tone} dot={false}>{gateLabel(g)}</Badge></span>)}
     </span>
   );
@@ -109,7 +109,7 @@ function GateChips({ gates, tone }: { gates: string[]; tone: "danger" | "warning
 function GateResults({ failed, flagged }: { failed: string[]; flagged: string[] }) {
   if (!failed.length && !flagged.length) return <span style={{ color: K.muted }}>—</span>;
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 260 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, maxWidth: 260 }}>
       {failed.length > 0 && <GateChips gates={failed} tone="danger" />}
       {flagged.length > 0 && <GateChips gates={flagged} tone="warning" />}
     </span>
@@ -166,9 +166,9 @@ function PiecesTab({ view, update, tenants }: { view: View; update: (p: Partial<
         const r = c.row.original;
         if (!r.label) return <span style={{ color: K.muted }}>—</span>;
         return (
-          <span style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <LabelBadge label={r.label} />
-            {(r.label_count ?? 0) > 1 && <span style={{ fontSize: 11, color: K.muted }}>×{r.label_count}</span>}
+            {(r.label_count ?? 0) > 1 && <span style={{ fontSize: TYPE.caption, color: K.muted }}>×{r.label_count}</span>}
           </span>
         );
       } } as ColumnDef<PieceRow, unknown>] : []),
@@ -289,7 +289,7 @@ function StatsTab({ gates, tenants, loading }: { gates: GateStat[]; tenants: Ten
   const t = useT(M);
   const { gateLabel } = useCqText();
   const gateCols = useMemo<ColumnDef<GateStat, unknown>[]>(() => [
-    { accessorKey: "gate", header: t("colGate"), cell: (c) => <span><b>{gateLabel(c.row.original.gate)}</b> <span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{c.row.original.gate}</span></span> },
+    { accessorKey: "gate", header: t("colGate"), cell: (c) => <span><b>{gateLabel(c.row.original.gate)}</b> <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{c.row.original.gate}</span></span> },
     { accessorKey: "channel", header: t("colChannel") },
     { accessorKey: "runs", header: t("colRuns") },
     { accessorKey: "failed", header: t("colFailed") },
@@ -307,7 +307,7 @@ function StatsTab({ gates, tenants, loading }: { gates: GateStat[]; tenants: Ten
   ], [t]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ fontSize: 12, color: K.muted }}>{t("statsNote")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("statsNote")}</div>
       <DataTable<GateStat> data={gates} columns={gateCols} tableId="admin-cq-gate-stats" getRowId={(r) => `${r.gate}-${r.channel}`}
                            loading={loading} enableCsv csvFilename="gate-stats" pageSize={50} emptyTitle={t("statsEmpty")} />
       <DataTable<TenantStat> data={tenants} columns={tenantCols} tableId="admin-cq-tenant-stats" getRowId={(r) => r.tenant_id}
@@ -342,7 +342,7 @@ function Page() {
         <SocialContentSubNav active="content_quality" />
         {/* width/maxWidth 100%: in the phone column layout (SocialContentSplit < 980px) a flex-start child would
             shrink-wrap to its widest row and overflow the page (UI smoke, 390px). */}
-        <div data-testid="content-quality-ready" style={{ flex: 1, minWidth: 0, width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div data-testid="content-quality-ready" style={{ flex: 1, minWidth: 0, width: "100%", maxWidth: "100%", display: "flex", flexDirection: "column", gap: SPACE.md }}>
           <Tabs tabs={tabs} active={view.tab} onChange={(k) => update({ ...EMPTY, tab: k as TabKey })} />
           {view.tab === "pieces" && <PiecesTab view={view} update={update} tenants={tenants} />}
           {view.tab === "versions" && <VersionsTab view={view} update={update} tenants={tenants} />}

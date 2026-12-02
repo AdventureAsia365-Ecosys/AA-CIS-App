@@ -35,7 +35,7 @@ import SocialContentSubNav, { SocialContentSplit } from "../../_components/Socia
 import { TenantSelect } from "../../_components/TenantSelect";
 import {
   PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Badge, K, Section, mono,
-  serif, Button, ChipButton, DataTable, Drawer, Input, type ColumnDef,
+  serif, Button, ChipButton, DataTable, Drawer, Input, type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
 import { STATS } from "./messages";
 import { fetchJson, EmptyState, ErrorState } from "../../_components/auditPanels";
@@ -172,13 +172,13 @@ function ReviewLogSection() {
     { id: "tenant", header: t("colTenant"), accessorFn: (r) => reviewSortValue(r, "tenant"), cell: ({ row: { original: r } }) => (
       <div>
         <div style={{ fontWeight: 600 }}>{r.tenant_name || "—"}</div>
-        <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: 10.5, color: K.muted2 }}>{r.tenant_slug || r.tenant_id.slice(0, 8)}</div>
+        <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{r.tenant_slug || r.tenant_id.slice(0, 8)}</div>
       </div>
     ) },
     { id: "failure", header: t("colFailure"), accessorFn: (r) => reviewSortValue(r, "failure"),
       cell: ({ row: { original: r } }) => r.failure_summary || "—" },
     { id: "checks", header: t("colChecks"), accessorFn: (r) => reviewSortValue(r, "checks"), cell: ({ row: { original: r } }) => (
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
         {(r.escalate_detail || []).map((item, i) => <Badge key={i} tone="neutral" style={tokenBadge}>{item.check_id}</Badge>)}
       </div>
     ) },
@@ -186,17 +186,17 @@ function ReviewLogSection() {
       <Badge tone={r.review_status === "pending" ? "warning" : "neutral"}>{r.review_status}</Badge>
     ) },
     { id: "created_at", header: t("colCreated"), accessorFn: (r) => reviewSortValue(r, "created_at"), sortDescFirst: true,
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{formatDateTime(r.created_at)}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{formatDateTime(r.created_at)}</span> },
   ], [t, formatDateTime]);
 
   return (
-    <Section style={{ marginBottom: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+    <Section style={{ marginBottom: SPACE.xl }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: SPACE.md, marginBottom: SPACE.lg }}>
         <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-          <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: "0 0 4px" }}>
+          <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: `0 0 ${SPACE.xs}` }}>
             {t("reviewTitle")}
           </h2>
-          <div style={{ fontSize: 12, color: K.muted }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("reviewIntro")}
           </div>
         </div>
@@ -206,7 +206,7 @@ function ReviewLogSection() {
       </div>
 
       {checkIdCounts.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: SPACE.lg }}>
           {checkIdCounts.map(([checkId, count]) => (
             <Badge key={checkId} tone={count > 1 ? "warning" : "neutral"} style={tokenBadge}>
               {checkId} × {count}
@@ -216,13 +216,13 @@ function ReviewLogSection() {
       )}
 
       {loading ? (
-        <div style={{ padding: 24, textAlign: "center", color: K.muted }}>{t("loading")}</div>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted }}>{t("loading")}</div>
       ) : error ? (
-        <div style={{ padding: 24, textAlign: "center", color: K.danger }}>{error}</div>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.danger }}>{error}</div>
       ) : rows.length === 0 ? (
         // AA-601 — deterministic "content rendered" signal for the UI smoke: appears only after the
         // review-log load resolves (never on the Loading… state), so a blank/broken page still fails.
-        <div data-testid="admin-content-ready" style={{ padding: 24, textAlign: "center", color: K.muted2 }}>{t("noEscalations")}</div>
+        <div data-testid="admin-content-ready" style={{ padding: SPACE.xl, textAlign: "center", color: K.muted2 }}>{t("noEscalations")}</div>
       ) : (
         <div data-testid="admin-content-ready">
           <DataTable<ReviewLogRow>
@@ -239,16 +239,16 @@ function ReviewLogSection() {
       )}
       <Drawer open={open != null} onClose={() => setOpen(null)} title={open?.tenant_name || open?.tenant_slug || "—"}>
         {open && (
-          <div style={{ background: K.bg, borderRadius: 8, padding: 12, fontFamily: mono, fontSize: 11, color: K.body }}>
+          <div style={{ background: K.bg, borderRadius: 8, padding: SPACE.md, fontFamily: mono, fontSize: TYPE.caption, color: K.body }}>
             <div style={{ marginBottom: 6, color: K.muted2 }}>
               tour_id: {open.tour_id} · version_id: {open.tenant_tour_version_id}
             </div>
             {(open.escalate_detail || []).map((item, i) => (
-              <div key={i} style={{ marginBottom: 4 }}>
+              <div key={i} style={{ marginBottom: SPACE.xs }}>
                 <strong>{item.check_id}</strong>
                 {item.field && <> · {t("field")} {item.field}</>}
                 {item.description && <> — {item.description}</>}
-                {item.source_span && <div style={{ color: K.muted2, marginTop: 2 }}>“{item.source_span}”</div>}
+                {item.source_span && <div style={{ color: K.muted2, marginTop: SPACE["2xs"] }}>“{item.source_span}”</div>}
               </div>
             ))}
           </div>
@@ -277,26 +277,26 @@ function PlatformStatsSection() {
   );
 
   return (
-    <Section style={{ marginBottom: 24 }}>
-      <div style={{ marginBottom: 16 }}>
-        <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: "0 0 4px" }}>
+    <Section style={{ marginBottom: SPACE.xl }}>
+      <div style={{ marginBottom: SPACE.lg }}>
+        <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: `0 0 ${SPACE.xs}` }}>
           {t("aggTitle")}
         </h2>
-        <div style={{ fontSize: 12, color: K.muted }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("aggIntro")}{" "}
           <a href="/admin/tenant-qa/trace" style={{ color: K.ink }}>{t("contentTrace")}</a>.
         </div>
       </div>
 
       {loading ? (
-        <div style={{ padding: 24, textAlign: "center", color: K.muted }}>{t("loading")}</div>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted }}>{t("loading")}</div>
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : !stats ? (
         <EmptyState title={t("noStats")} body={t("nothingYet")} />
       ) : (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: space(5) }}>
             <StatTile label={t("totalPieces")} value={stats.total_pieces} />
             <StatTile label={t("published")} value={stats.published_count} />
             {stats.by_status.map(s => (
@@ -305,9 +305,9 @@ function PlatformStatsSection() {
           </div>
 
           <SectionLabel>{t("byChannel")}</SectionLabel>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 20 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: space(5) }}>
             {stats.by_channel.length === 0 ? (
-              <span style={{ fontSize: 12, color: K.muted2 }}>{t("noChannel")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noChannel")}</span>
             ) : stats.by_channel.map(c => (
               <Badge key={c.channel} tone="neutral" style={tokenBadge}>{c.channel} × {c.count}</Badge>
             ))}
@@ -315,19 +315,19 @@ function PlatformStatsSection() {
 
           <SectionLabel>{t("topGatesAll")}</SectionLabel>
           {stats.top_gate_failures.length === 0 ? (
-            <div style={{ fontSize: 12, color: K.muted2 }}>{t("noGateFailures")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noGateFailures")}</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {stats.top_gate_failures.map(g => (
                 <div key={g.gate} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div style={{ ...tokenText, width: 160, flexShrink: 0, fontSize: 12, fontFamily: mono, color: K.body }}>{g.gate}</div>
+                  <div style={{ ...tokenText, width: 160, flexShrink: 0, fontSize: TYPE.caption, fontFamily: mono, color: K.body }}>{g.gate}</div>
                   <div style={{ flex: 1, background: K.bg, borderRadius: 4, height: 14, overflow: "hidden" }}>
                     <div style={{
                       height: "100%", borderRadius: 4, background: K.danger,
                       width: `${Math.max(4, (g.fail_count / maxGateCount) * 100)}%`,
                     }} />
                   </div>
-                  <div style={{ width: 32, textAlign: "right", fontSize: 12, fontFamily: mono, color: K.muted }}>{g.fail_count}</div>
+                  <div style={{ width: 32, textAlign: "right", fontSize: TYPE.caption, fontFamily: mono, color: K.muted }}>{g.fail_count}</div>
                 </div>
               ))}
             </div>
@@ -341,7 +341,7 @@ function PlatformStatsSection() {
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
     <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, padding: "6px 12px", minWidth: 92 }}>
-      <div style={{ fontSize: 10, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
       <div style={{ fontFamily: mono, fontSize: 15, fontWeight: 600, color: K.ink }}>{value}</div>
     </div>
   );
@@ -350,8 +350,8 @@ function StatTile({ label, value }: { label: string; value: number }) {
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div style={{
-      fontSize: 11, fontWeight: 600, color: K.ink3, textTransform: "uppercase",
-      letterSpacing: "0.06em", marginBottom: 8,
+      fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, textTransform: "uppercase",
+      letterSpacing: "0.06em", marginBottom: SPACE.sm,
     }}>
       {children}
     </div>
@@ -415,7 +415,7 @@ function GateTelemetrySection() {
     { id: "tenant", header: t("colTenant"), accessorFn: (r) => telemetrySortValue(r, "tenant"), cell: ({ row: { original: r } }) => (
       <div>
         <div style={{ fontWeight: 600 }}>{r.tenant_name || "—"}</div>
-        <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: 10.5, color: K.muted2 }}>{r.tenant_id.slice(0, 8)}</div>
+        <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{r.tenant_id.slice(0, 8)}</div>
       </div>
     ) },
     { id: "channel", header: t("colChannel"), accessorFn: (r) => telemetrySortValue(r, "channel"),
@@ -430,29 +430,29 @@ function GateTelemetrySection() {
   ];
 
   return (
-    <Section style={{ marginBottom: 24 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16, gap: 12, flexWrap: "wrap" }}>
+    <Section style={{ marginBottom: SPACE.xl }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: SPACE.lg, gap: SPACE.md, flexWrap: "wrap" }}>
         <div>
-          <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: "0 0 4px" }}>
+          <h2 style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, margin: `0 0 ${SPACE.xs}` }}>
             {t("telemetryTitle")}
           </h2>
-          <div style={{ fontSize: 12, color: K.muted, maxWidth: 720 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, maxWidth: 720 }}>
             {t("telemetryIntro1")} <strong>{t("warn")}</strong> {t("warnMeans")}{" "}
             <strong>{t("held")}</strong> {t("heldMeans")}{" "}
             <strong>{t("retry")}</strong> {t("retryMeans")}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <Input
             type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
             aria-label={t("fromDate")}
-            size="sm" style={{ fontFamily: mono, fontSize: 12 }}
+            size="sm" style={{ fontFamily: mono, fontSize: TYPE.caption }}
           />
-          <span style={{ fontSize: 12, color: K.muted2 }}>→</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>→</span>
           <Input
             type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
             aria-label={t("toDate")}
-            size="sm" style={{ fontFamily: mono, fontSize: 12 }}
+            size="sm" style={{ fontFamily: mono, fontSize: TYPE.caption }}
           />
           {(dateFrom || dateTo) && (
             <Button size="sm" variant="ghost" onClick={() => { setDateFrom(""); setDateTo(""); }}>
@@ -463,7 +463,7 @@ function GateTelemetrySection() {
       </div>
 
       {channels.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: SPACE.lg }}>
           <FilterPill label={t("allChannels")} active={channelFilter === "all"} onClick={() => setChannelFilter("all")} />
           {channels.map(c => (
             <FilterPill key={c} label={c} active={channelFilter === c} onClick={() => setChannelFilter(c)} />
@@ -472,14 +472,14 @@ function GateTelemetrySection() {
       )}
 
       {loading ? (
-        <div style={{ padding: 24, textAlign: "center", color: K.muted }}>{t("loading")}</div>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted }}>{t("loading")}</div>
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : !data || data.by_tenant_channel.length === 0 ? (
         <EmptyState title={t("noTelemetry")} body={t("noPieces")} />
       ) : (
         <>
-          <div style={{ marginBottom: 24 }}>
+          <div style={{ marginBottom: SPACE.xl }}>
             <DataTable<GateTelemetryTenantChannel>
               tableId="a4-gate-telemetry"
               data={visibleRows}
@@ -493,13 +493,13 @@ function GateTelemetrySection() {
 
           <SectionLabel>{channelFilter !== "all" ? t("topGatesFor", channelFilter) : t("topGatesByChannel")}</SectionLabel>
           {visibleGates.length === 0 ? (
-            <div style={{ fontSize: 12, color: K.muted2 }}>{t("noGateFailuresWindow")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noGateFailuresWindow")}</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {visibleGates.map((g, i) => (
                 <div key={`${g.channel ?? ""}:${g.gate}:${i}`} style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div style={{ width: 90, flexShrink: 0, fontSize: 11, fontFamily: mono, color: K.muted2 }}>{g.channel || "—"}</div>
-                  <div style={{ ...tokenText, width: 150, flexShrink: 0, fontSize: 12, fontFamily: mono, color: K.body, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5 }}>
+                  <div style={{ width: 90, flexShrink: 0, fontSize: TYPE.caption, fontFamily: mono, color: K.muted2 }}>{g.channel || "—"}</div>
+                  <div style={{ ...tokenText, width: 150, flexShrink: 0, fontSize: TYPE.caption, fontFamily: mono, color: K.body, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 5 }}>
                     {g.gate}
                     {g.blocking
                       ? <Badge tone="danger">{t("block")}</Badge>
@@ -511,7 +511,7 @@ function GateTelemetrySection() {
                       width: `${Math.max(4, (g.fail_count / maxGateCount) * 100)}%`,
                     }} />
                   </div>
-                  <div style={{ width: 32, textAlign: "right", fontSize: 12, fontFamily: mono, color: K.muted }}>{g.fail_count}</div>
+                  <div style={{ width: 32, textAlign: "right", fontSize: TYPE.caption, fontFamily: mono, color: K.muted }}>{g.fail_count}</div>
                 </div>
               ))}
             </div>

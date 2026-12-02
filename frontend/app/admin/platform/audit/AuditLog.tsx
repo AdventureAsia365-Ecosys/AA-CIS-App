@@ -40,7 +40,7 @@ import {
   type ColumnDef,
   type Tone, PageFrame,
   Input, Select,
-  LinkButton,
+  LinkButton, SPACE, TYPE,
 } from "../../../_kit";
 import { BOOKING_AUDIT_LOG_URL } from "@/lib/apps";
 import { TenantName } from "../../_components/TenantSelect";
@@ -141,7 +141,7 @@ export default function AuditLog() {
     {
       accessorKey: "action",
       header: t("colAction"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.action ?? "—"}</span>,
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.action ?? "—"}</span>,
     },
     {
       id: "request",
@@ -159,7 +159,7 @@ export default function AuditLog() {
         return (
           <span title={r.resource_id ?? ""} style={{
             display: "inline-block", maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis",
-            whiteSpace: "nowrap", verticalAlign: "bottom", fontSize: 12,
+            whiteSpace: "nowrap", verticalAlign: "bottom", fontSize: TYPE.caption,
           }}>
             <span style={{ color: K.muted }}>{r.resource_type}</span>{r.resource_id ? ` ${r.resource_id}` : ""}
           </span>
@@ -171,7 +171,7 @@ export default function AuditLog() {
       header: t("colChain"),
       cell: (c) => c.row.original.chain_seq == null
         ? <span style={{ color: K.muted }} title={t("preChainTitle")}>{t("preChain")}</span>
-        : <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.chain_seq}</span>,
+        : <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.chain_seq}</span>,
     },
   ], [t, formatDateTime]);
 
@@ -210,7 +210,7 @@ export default function AuditLog() {
 
       <FilterForm draft={draft} setDraft={setDraft} onSubmit={apply} onReset={reset} />
 
-      <div style={{ fontSize: 12, color: K.muted, margin: "0 0 10px", fontFamily: sans, lineHeight: 1.5 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, margin: "0 0 10px", fontFamily: sans, lineHeight: 1.5 }}>
         {t("legacyA")} <Badge tone="warning" dot={false}>{t("legacy")}</Badge> {t("legacyNote")}
       </div>
 
@@ -239,8 +239,8 @@ export default function AuditLog() {
 
       {!list.isLoading && !list.isError && rows.length > 0 && (
         <div data-testid="platform-audit-more" style={{
-          display: "flex", justifyContent: "center", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 12,
-          fontSize: 12, color: K.muted, fontFamily: sans,
+          display: "flex", justifyContent: "center", alignItems: "center", gap: SPACE.md, flexWrap: "wrap", marginTop: SPACE.md,
+          fontSize: TYPE.caption, color: K.muted, fontFamily: sans,
         }}>
           <span>
             {t("showing", rows.length.toLocaleString("en-US"), rows.length)}
@@ -282,7 +282,7 @@ function ChainStatus({ verify, loading, error, onRetry, filtered }: {
     detail = (
       <>
         {error.message}{" "}
-        <LinkButton onClick={onRetry} style={{ fontSize: 12.5 }}>{t("retry")}</LinkButton>
+        <LinkButton onClick={onRetry} style={{ fontSize: TYPE.small }}>{t("retry")}</LinkButton>
       </>
     );
   } else if (verify) {
@@ -305,22 +305,22 @@ function ChainStatus({ verify, loading, error, onRetry, filtered }: {
   return (
     <section data-testid="platform-audit-chain" style={{
       background: K.card, border: `1px solid ${tone === "danger" ? K.dangerBorder : K.line}`, borderRadius: RADIUS.lg,
-      padding: "10px 14px", marginBottom: 14, fontFamily: sans, fontSize: 13, color: K.ink,
-      display: "flex", flexDirection: "column", gap: 4,
+      padding: "10px 14px", marginBottom: 14, fontFamily: sans, fontSize: TYPE.small, color: K.ink,
+      display: "flex", flexDirection: "column", gap: SPACE.xs,
     }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         <span style={{ display: "inline-flex", color: tone === "danger" ? K.danger : tone === "success" ? K.success : K.muted }}>{icon}</span>
         <span style={{ fontWeight: 600 }}>{t("hashChain")}</span>
         <Badge tone={tone}>{label}</Badge>
         {verify?.verified_at && (
-          <span style={{ fontSize: 12, color: K.muted }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("checkedAt", formatDateTime(verify.verified_at))}{verify._cached ? t("cached") : ""}
           </span>
         )}
       </div>
-      {detail && <div style={{ fontSize: 12.5, color: tone === "danger" ? K.danger : K.body }}>{detail}</div>}
+      {detail && <div style={{ fontSize: TYPE.small, color: tone === "danger" ? K.danger : K.body }}>{detail}</div>}
       {verify && (
-        <div style={{ fontSize: 12, color: K.muted, lineHeight: 1.5 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 }}>
           {t("predate", verify.pre_chain_rows.toLocaleString("en-US"), verify.pre_chain_rows)}
           {verify.chain_boundary ? t("started", formatDateTime(verify.chain_boundary)) : ""}.
           {verify.unchained_after_genesis > 0 && t("unchained", verify.unchained_after_genesis)}
@@ -335,11 +335,11 @@ function ChainStatus({ verify, loading, error, onRetry, filtered }: {
 
 const inputStyle: React.CSSProperties = {
   padding: "7px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
-  fontSize: 13, fontFamily: sans, width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
+  fontSize: TYPE.small, fontFamily: sans, width: "100%", maxWidth: "100%", minWidth: 0, boxSizing: "border-box",
 };
 
 const labelStyle: React.CSSProperties = {
-  display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: K.muted, fontFamily: sans, minWidth: 0,
+  display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted, fontFamily: sans, minWidth: 0,
 };
 
 function FilterForm({ draft, setDraft, onSubmit, onReset }: {
@@ -353,7 +353,7 @@ function FilterForm({ draft, setDraft, onSubmit, onReset }: {
   return (
     <form data-testid="platform-audit-filters" onSubmit={onSubmit} style={{
       display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 10,
-      alignItems: "end", marginBottom: 12,
+      alignItems: "end", marginBottom: SPACE.md,
     }}>
       <label style={labelStyle}>
         {t("scope")}
@@ -385,7 +385,7 @@ function FilterForm({ draft, setDraft, onSubmit, onReset }: {
         {t("to")}
         <Input type="date" value={draft.until} onChange={(e) => set("until", e.target.value)} style={inputStyle} />
       </label>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         <Button type="submit" variant="primary" size="sm">{t("apply")}</Button>
         <Button variant="ghost" size="sm" onClick={onReset}>{t("reset")}</Button>
       </div>
@@ -399,14 +399,14 @@ function ActorCell({ r }: { r: AuditRow }) {
   const t = useT(AUDIT);
   const named = r.actor_name || r.actor_email;
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         <span style={{ fontWeight: 600, color: K.ink }} title={r.actor ?? undefined}>{actorLabel(r)}</span>
         {r.actor_type === "machine" && <Badge tone="info" dot={false}>{t("machine")}</Badge>}
         {isLegacyUnverified(r.details) && <Badge tone="warning" dot={false}>{t("legacy")}</Badge>}
       </span>
       {named && r.actor && (
-        <span title={r.actor} style={{ fontSize: 11.5, color: K.muted, fontFamily: mono, whiteSpace: "nowrap" }}>{shortActor(r.actor)}</span>
+        <span title={r.actor} style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono, whiteSpace: "nowrap" }}>{shortActor(r.actor)}</span>
       )}
     </span>
   );
@@ -417,9 +417,9 @@ function PhoneSummary({ r }: { r: AuditRow }) {
   const t = useT(AUDIT);
   const { formatDateTime } = useFormat();
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={{ fontFamily: mono, fontSize: 12.5 }}>{r.action ?? "—"}</span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: 12, fontWeight: 400, color: K.muted }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
+      <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{r.action ?? "—"}</span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>
         <span style={{ color: K.ink, fontWeight: 600 }}>{actorLabel(r)}</span>
         {r.actor_type === "machine" && <Badge tone="info" dot={false}>{t("machine")}</Badge>}
         {isLegacyUnverified(r.details) && <Badge tone="warning" dot={false}>{t("legacy")}</Badge>}
@@ -434,10 +434,10 @@ function RequestCell({ r }: { r: AuditRow }) {
   if (!r.http_method && !r.route) return <span style={{ color: K.muted }}>—</span>;
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
-      {r.http_method && <span style={{ fontFamily: mono, fontSize: 11.5, fontWeight: 600, color: K.ink2 }}>{r.http_method}</span>}
+      {r.http_method && <span style={{ fontFamily: mono, fontSize: TYPE.caption, fontWeight: 600, color: K.ink2 }}>{r.http_method}</span>}
       {r.route && (
         <span title={r.route} style={{
-          fontFamily: mono, fontSize: 11.5, color: K.body, maxWidth: 240, overflow: "hidden",
+          fontFamily: mono, fontSize: TYPE.caption, color: K.body, maxWidth: 240, overflow: "hidden",
           textOverflow: "ellipsis", whiteSpace: "nowrap",
         }}>{r.route}</span>
       )}
@@ -452,8 +452,8 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
   return (
     <Drawer open={!!row} onClose={onClose} title={row ? (row.action ?? t("auditRow")) : t("auditRow")}>
       {row && (
-        <div data-testid="platform-audit-detail" style={{ display: "flex", flexDirection: "column", gap: 16, fontFamily: sans }}>
-          <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "9px 16px", margin: 0, fontSize: 13 }}>
+        <div data-testid="platform-audit-detail" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans }}>
+          <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "9px 16px", margin: 0, fontSize: TYPE.small }}>
             <DField label={t("colWhen")} value={formatDateTime(row.created_at)} />
             <DField label={t("colWho")} value={<ActorCell r={row} />} />
             <DField label={t("fActor")} value={row.actor ? <code style={codeStyle}>{row.actor}</code> : "—"} />
@@ -464,17 +464,17 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
             <DField label={t("fStatus")} value={row.status ?? "—"} />
             <DField label={t("colResource")} value={row.resource_type ? `${row.resource_type}${row.resource_id ? ` · ${row.resource_id}` : ""}` : "—"} />
             <DField label={t("fTenant")} value={row.tenant_id ? (
-              <><TenantName id={row.tenant_id} /> <span style={{ fontFamily: mono, fontSize: 11.5, color: K.muted }}>{row.tenant_id}</span></>
+              <><TenantName id={row.tenant_id} /> <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{row.tenant_id}</span></>
             ) : "—"} />
             <DField label={t("colChain")} value={row.chain_seq ?? t("preChainLong")} />
             <DField label={t("fRowHash")} value={row.row_hash ? <code style={codeStyle}>{row.row_hash}</code> : "—"} />
             <DField label={t("fRowId")} value={<code style={codeStyle}>{row.id}</code>} />
           </dl>
           <div>
-            <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>{t("details")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("details")}</div>
             <pre style={{
               margin: 0, padding: "10px 12px", background: K.bg, border: `1px solid ${K.line}`, borderRadius: RADIUS.md,
-              fontFamily: mono, fontSize: 12, color: K.ink2, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+              fontFamily: mono, fontSize: TYPE.caption, color: K.ink2, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
               maxHeight: 360, overflowY: "auto",
             }}>
               {row.details == null ? "—" : JSON.stringify(row.details, null, 2)}
@@ -486,7 +486,7 @@ function AuditDrawer({ row, onClose }: { row: AuditRow | null; onClose: () => vo
   );
 }
 
-const codeStyle: React.CSSProperties = { fontFamily: mono, fontSize: 12, overflowWrap: "anywhere" };
+const codeStyle: React.CSSProperties = { fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" };
 
 function DField({ label, value }: { label: string; value: React.ReactNode }) {
   return (

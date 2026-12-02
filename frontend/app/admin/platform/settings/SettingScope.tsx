@@ -23,7 +23,7 @@
 // Every other key renders nothing here and keeps the form as before. Kit + TenantSelect only.
 
 import type { ReactNode } from "react";
-import { K, Badge, Field, LinkButton, Select, mono, useT } from "../../../_kit";
+import { K, Badge, Field, LinkButton, Select, mono, useT, SPACE, TYPE } from "../../../_kit";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
   agencyNames, agencyOptions, agencyScoped, boundsText, formatValue, scopeOptions, scopeTarget, scopeTenant,
@@ -34,7 +34,7 @@ import { PlatformSwitchWarning } from "./ScopeWarning";
 import { useCrmAgencies } from "./useCrmAgencies";
 import { useSettingWords } from "./useSettingWords";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 export function ScopeFields({ item, value, onChange }: {
   item: SettingItem; value: ScopeChoice; onChange: (c: ScopeChoice) => void;
@@ -44,7 +44,7 @@ export function ScopeFields({ item, value, onChange }: {
   if (!tenantScoped(item)) return null;
   const label = (s: SettingScope) => (s === "tenant" ? t("scopeTenant") : t("scopePlatform"));
   return (
-    <div style={{ display: "grid", gap: 8 }} data-testid="settings-scope">
+    <div style={{ display: "grid", gap: SPACE.sm }} data-testid="settings-scope">
       <Field label={t("appliesTo")} hint={t("scopeTenantHint")}>
         <Select value={value.kind} onChange={(e) => onChange({ kind: e.target.value as SettingScope, tenantId: "" })}
           options={scopeOptions(item).map((s) => ({ value: s, label: label(s) }))} data-testid="settings-scope-kind" />
@@ -68,7 +68,7 @@ function AgencyScopeFields({ item, value, onChange }: {
     state === "locked" ? t("agencyStateLocked") : state === "offboarding" ? t("agencyStateOffboarding") : state;
   const options = agencyOptions(agencies, stateText);
   return (
-    <div style={{ display: "grid", gap: 8 }} data-testid="settings-scope">
+    <div style={{ display: "grid", gap: SPACE.sm }} data-testid="settings-scope">
       <Field label={t("appliesTo")} hint={t("scopeAgencyHint")}>
         <Select value={value.kind} onChange={(e) => onChange({ kind: e.target.value as SettingScope, tenantId: "" })}
           options={scopeOptions(item).map((s) => ({ value: s, label: label(s) }))} data-testid="settings-scope-kind" />
@@ -146,11 +146,11 @@ function OwnValues({ item, onPick, nameOf, title, empty }: {
   const { words } = useSettingWords();
   const rows = item.tenant_overrides ?? [];
   return (
-    <div style={{ display: "grid", gap: 4 }} data-testid="settings-tenant-values">
-      <strong style={{ fontSize: 12 }}>{title}</strong>
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="settings-tenant-values">
+      <strong style={{ fontSize: TYPE.caption }}>{title}</strong>
       {rows.length === 0 && <span style={small}>{empty}</span>}
       {rows.map((o) => (
-        <span key={o.tenant_id} style={{ ...small, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <span key={o.tenant_id} style={{ ...small, display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <span title={o.tenant_id}>{nameOf(o.tenant_id)}</span>
           <strong style={{ fontFamily: mono, color: K.body }}>{formatValue(o.value, item, words)}</strong>
           <span>v{o.version}</span>
@@ -171,10 +171,10 @@ function OpenProposals({ item, onPick, nameOf, title }: {
   const rows = tenantProposals(item);
   if (rows.length === 0) return null;
   return (
-    <div style={{ display: "grid", gap: 4 }} data-testid="settings-tenant-proposals">
-      <strong style={{ fontSize: 12 }}>{title}</strong>
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="settings-tenant-proposals">
+      <strong style={{ fontSize: TYPE.caption }}>{title}</strong>
       {rows.map((p) => (
-        <span key={p.id} style={{ ...small, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <span key={p.id} style={{ ...small, display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <span title={p.tenant_id ?? ""}>{nameOf(p.tenant_id ?? "")}</span>
           <strong style={{ fontFamily: mono, color: K.body }}>{formatValue(p.value, item, words)}</strong>
           <span>v{p.version}</span>

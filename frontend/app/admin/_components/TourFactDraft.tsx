@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, DataTable, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef, type Translator,
+  K, Badge, Button, DataTable, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
@@ -32,7 +32,7 @@ function show(v: unknown): string {
   return s.length > 240 ? s.slice(0, 240) + "…" : s;
 }
 
-const NOTE = { fontSize: 12, color: K.muted, margin: "0 0 8px" } as const;
+const NOTE = { fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}` } as const;
 
 function FactNotes({ state, draft, t }: { state: FactState; draft: FactDraft; t: Translator<typeof D.en> }) {
   const changesPrice = draft.fields.some(f => f.field === "price_raw");
@@ -96,14 +96,14 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   };
   const publishOff = busy || draft.stale.length > 0 || (state.hand_made === true && draft.kind !== "workspace");
   return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "12px 16px", marginBottom: 16 }}>
+    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.lg }}>
       {confirmDialog}
-      <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
         marginBottom: 6 }}>{t("factTitle")}</div>
       <FactNotes state={state} draft={draft} t={t} />
       <DataTable<FactField> tableId="tour-fact-draft" data={draft.fields} columns={columns} getRowId={f => f.field}
         searchable={false} paginate={false} compact />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: 10 }}>
         {can(role, "content.publish") || can(role, "review.act") ? (
           <Button variant="primary" disabled={publishOff} onClick={() => act("POST", t("factPublished"))}>
             {t("factPublish")}

@@ -9,7 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Badge, Spinner, useT, type Tone, type Translator } from "../../_kit";
+import { K, Button, Badge, Spinner, useT, type Tone, type Translator, SPACE, TYPE } from "../../_kit";
 import { FIELD, M } from "./messages";
 import { fetchReviewClaims, labelReviewClaim, type ReviewClaim } from "./reviewApi";
 
@@ -61,13 +61,13 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
   return (
     <section
       aria-label={t("sourceCheck")}
-      style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: "12px 14px", marginBottom: 16 }}
+      style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: "12px 14px", marginBottom: SPACE.lg }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: 6 }}>
         <ShieldAlert size={14} color={K.ink} />
-        <strong style={{ fontSize: 13, color: K.ink }}>{t("sourceCheck")}</strong>
+        <strong style={{ fontSize: TYPE.small, color: K.ink }}>{t("sourceCheck")}</strong>
         {data && (
-          <span style={{ fontSize: 11.5, color: K.muted }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("checkedCount", data.with_verdict, claims.length, data.marked_unsupported)}
           </span>
         )}
@@ -78,27 +78,27 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
           </Button>
         )}
       </div>
-      <p style={{ fontSize: 11.5, color: K.muted, margin: "0 0 10px", lineHeight: 1.5 }}>
+      <p style={{ fontSize: TYPE.caption, color: K.muted, margin: "0 0 10px", lineHeight: 1.5 }}>
         {t("sourceHelp")}
       </p>
 
       {isLoading && (
-        <div style={{ fontSize: 12, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
           <Spinner size={12} color="currentColor" /> {t("loadingSentences")}
         </div>
       )}
       {isError && (
-        <div style={{ fontSize: 12, color: K.danger }}>
+        <div style={{ fontSize: TYPE.caption, color: K.danger }}>
           {error instanceof Error ? error.message : t("sourceLoadFailed")}
         </div>
       )}
       {data && ordered.length === 0 && (
-        <div style={{ fontSize: 12, color: K.muted }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>
           {claims.length === 0 ? t("noSentences") : t("allSupported")}
         </div>
       )}
 
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.sm }}>
         {ordered.map((c) => {
           const b = verdictBadge(c, t);
           const busy = label.isPending && label.variables?.subjectKey === c.subject_key;
@@ -118,14 +118,14 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
               }}
             >
               <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 4 }}>
-                  <span style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: SPACE.xs }}>
+                  <span style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>
                     {fieldName(c, t, fieldT)}
                   </span>
                   <Badge tone={b.tone}>{b.text}</Badge>
                   {c.marked_unsupported && <Badge tone="danger" dot={false}>{t("markedUnsupported")}</Badge>}
                 </div>
-                <div style={{ fontSize: 12.5, color: K.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>{c.sentence}</div>
+                <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>{c.sentence}</div>
               </div>
               {canLabel && (
                 <div style={{ flex: "0 0 auto" }}>
@@ -156,7 +156,7 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
         })}
       </ul>
       {label.isError && (
-        <div style={{ fontSize: 12, color: K.danger, marginTop: 8 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.danger, marginTop: SPACE.sm }}>
           {label.error instanceof Error ? label.error.message : t("labelFailed")}
         </div>
       )}

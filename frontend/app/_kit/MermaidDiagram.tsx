@@ -20,7 +20,7 @@
 // Mermaid keeps global config, so renders are serialised through one queue.
 
 import React from "react";
-import { K, RADIUS, mono, sans } from "./core/tokens";
+import { K, RADIUS, mono, sans, SPACE, TYPE } from "./core/tokens";
 import { useResolvedTheme } from "./useTheme";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
@@ -164,7 +164,7 @@ export function MermaidDiagram({ source }: { source: string }) {
           border: `1px dashed ${K.line}`,
           borderRadius: RADIUS.md,
           color: K.muted,
-          fontSize: 12,
+          fontSize: TYPE.caption,
           fontFamily: mono,
         }}
       >
@@ -179,7 +179,7 @@ export function MermaidDiagram({ source }: { source: string }) {
       aria-label={t("diagram")}
       style={{
         margin: "0.8em 0",
-        padding: 12,
+        padding: SPACE.md,
         border: `1px solid ${K.line}`,
         borderRadius: RADIUS.md,
         background: K.card,

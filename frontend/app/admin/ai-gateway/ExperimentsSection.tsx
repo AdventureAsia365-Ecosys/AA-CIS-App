@@ -8,24 +8,24 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge, DataTable, DateText, ErrorState, K, Section, apiGet, mono, useT, type ColumnDef,
+  Badge, DataTable, DateText, ErrorState, K, Section, apiGet, mono, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   EXPERIMENTS_API, usd, verdictTone, type EvalRunRow, type ExperimentsResp, type PromptVersionRow,
 } from "@/lib/aiGateway";
 import { EXPERIMENTS } from "./experiments.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function PromptVersions({ data, loading }: { data?: ExperimentsResp["prompt_versions"]; loading: boolean }) {
   const t = useT(EXPERIMENTS);
   const columns = useMemo<ColumnDef<PromptVersionRow, unknown>[]>(() => [
     { accessorKey: "stage", header: t("colStage"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{c.row.original.stage}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink }}>{c.row.original.stage}</span> },
     { accessorKey: "version", header: t("colVersion"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.version}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.version}</span> },
     { id: "sha", header: t("colFingerprint"), enableSorting: false,
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12, color: K.muted }}>{c.row.original.sha_short}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{c.row.original.sha_short}</span> },
     { id: "created", header: t("colRecorded"), accessorFn: (r) => r.created_at ?? "",
       cell: (c) => <DateText value={c.row.original.created_at} relative /> },
     { id: "notes", header: t("colNotes"), enableSorting: false,
@@ -47,15 +47,15 @@ function EvalRuns({ data, loading }: { data?: ExperimentsResp["eval_runs"]; load
   const columns = useMemo<ColumnDef<EvalRunRow, unknown>[]>(() => [
     { id: "run", header: t("colRun"), accessorFn: (r) => `${r.pipeline} ${r.run_kind}`,
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 140 }}>
-          <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{r.pipeline}</span>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 140 }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink }}>{r.pipeline}</span>
           <span style={small}>{r.run_kind}{r.writer ? ` · ${r.writer}` : ""}</span>
         </div>
       ) },
     { id: "compared", header: t("colCompared"), accessorFn: (r) => r.prompt_version,
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 120 }}>
-          <span style={{ fontFamily: mono, fontSize: 12 }}>{r.prompt_version}</span>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 120 }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.prompt_version}</span>
           {r.baseline_prompt_version && <span style={small}>{t("vsBaseline", r.baseline_prompt_version)}</span>}
         </div>
       ) },
@@ -75,7 +75,7 @@ function EvalRuns({ data, loading }: { data?: ExperimentsResp["eval_runs"]; load
         {r.gate_pass_count ?? "—"} / {r.gate_fail_count ?? "—"}</span> },
     { id: "verdict", header: t("colVerdict"), accessorFn: (r) => r.verdict ?? "",
       cell: ({ row: { original: r } }) => (
-        <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <Badge tone={verdictTone(r.verdict, r.regression_detected)} dot={false} style={{ whiteSpace: "nowrap" }}>
             {r.verdict ?? (r.finished_at ? "—" : t("running"))}
           </Badge>
@@ -111,13 +111,13 @@ export function ExperimentsSection() {
         <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => q.refetch()} />
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 18 }}>
-          <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{t("promptsTitle")}</div>
+          <div style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("promptsTitle")}</div>
             <div style={small}>{t("promptsHelp")}</div>
             <PromptVersions data={q.data?.prompt_versions} loading={q.isLoading} />
           </div>
-          <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{t("runsTitle")}</div>
+          <div style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("runsTitle")}</div>
             <div style={small}>{t("runsHelp", q.data?.eval_runs.limit ?? 50)}</div>
             <EvalRuns data={q.data?.eval_runs} loading={q.isLoading} />
           </div>

@@ -6,7 +6,7 @@
 
 import { AlertTriangle, Edit3, Save, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
-import { K, mono, sans, AiNotice, Button, useFormat, useT, Input, Textarea, Spinner, KX } from "../../_kit";
+import { K, mono, sans, AiNotice, Button, useFormat, useT, Input, Textarea, Spinner, KX, SPACE, TYPE } from "../../_kit";
 import { FIELD, M } from "./messages";
 import { ClaimChecks } from "./ClaimChecks";
 import { inMetaBand } from "@/lib/qualityThresholds";
@@ -42,7 +42,7 @@ function RevalidatePill({ state }: { state: boolean | null }) {
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
-        fontSize: 11,
+        fontSize: TYPE.caption,
         fontWeight: 600,
         padding: "3px 9px",
         borderRadius: 20,
@@ -59,10 +59,10 @@ function FieldLabel({ field, fails }: { field: string; fails?: { code: string; r
   const failed = !!fails?.length;
   const fieldName = useT(FIELD);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.xs, flexWrap: "wrap" }}>
       <span
         style={{
-          fontSize: 10,
+          fontSize: TYPE.caption,
           fontWeight: 700,
           textTransform: "uppercase",
           letterSpacing: "0.1em",
@@ -77,7 +77,7 @@ function FieldLabel({ field, fails }: { field: string; fails?: { code: string; r
             key={i}
             title={f.code}
             style={{
-              fontSize: 10,
+              fontSize: TYPE.caption,
               color: K.danger,
               background: K.dangerSoft,
               border: `1px solid ${K.dangerBorder}`,
@@ -97,7 +97,7 @@ function fieldBoxStyle(failed: boolean): React.CSSProperties {
     width: "100%",
     boxSizing: "border-box",
     fontFamily: sans,
-    fontSize: 13,
+    fontSize: TYPE.small,
     color: K.body,
     padding: "8px 10px",
     borderRadius: 6,
@@ -115,7 +115,7 @@ function ItineraryPreview({ text }: { text: string }) {
     <div
       style={{
         fontFamily: sans,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         color: K.body,
         lineHeight: 1.7,
         padding: "8px 10px",
@@ -237,10 +237,10 @@ export function ReviewEditor({
 
   return (
     <div style={{ borderTop: `1px solid ${K.line}`, padding: "18px 20px", background: K.bg }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
         <RevalidatePill state={item.revalidate_passed} />
         {item.human_edited && (
-          <span style={{ fontSize: 11, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             <Edit3 size={11} /> {t("editedLabel")}
             {item.edited_at ? ` · ${formatDateTime(item.edited_at)}` : ""}
             {item.reviewed_by ? ` · ${item.reviewed_by}` : ""}
@@ -248,7 +248,7 @@ export function ReviewEditor({
         )}
         <div style={{ flex: 1 }} />
         {readOnly ? (
-          <span style={{ fontSize: 11.5, color: K.muted }}>{t("viewOnly")}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("viewOnly")}</span>
         ) : (
           <>
             <Button variant="ghost" size="sm" disabled={saving || dirty.size === 0} onClick={save}>
@@ -265,8 +265,8 @@ export function ReviewEditor({
       {msg && (
         <div
           style={{
-            fontSize: 12,
-            padding: "8px 12px",
+            fontSize: TYPE.caption,
+            padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: 6,
             marginBottom: 14,
             background: msg.kind === "ok" ? K.successSoft : K.dangerSoft,
@@ -306,7 +306,7 @@ export function ReviewEditor({
                 const inBand = inMetaBand(n, seo);
                 if (!seo || inBand == null) return null;   // the band in force has not loaded yet
                 return (
-                  <div style={{ fontSize: 11, marginTop: 3, color: inBand ? K.success : K.danger, fontFamily: mono }}>
+                  <div style={{ fontSize: TYPE.caption, marginTop: 3, color: inBand ? K.success : K.danger, fontFamily: mono }}>
                     {t("metaBand", n, seo.meta.min, seo.meta.max)}
                   </div>
                 );
@@ -323,21 +323,21 @@ export function ReviewEditor({
               onChange={(e) => set(f, e.target.value)}
               rows={5}
               placeholder={t("onePerLine")}
-              style={{ ...fieldBoxStyle(!!fails[f]), fontFamily: mono, fontSize: 12 }}
+              style={{ ...fieldBoxStyle(!!fails[f]), fontFamily: mono, fontSize: TYPE.caption }}
             />
-            <div style={{ fontSize: 10, color: K.muted, marginTop: 3 }}>{t("onePerLine")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{t("onePerLine")}</div>
           </div>
         ))}
 
         <div style={{ gridColumn: "1 / -1" }}>
           <FieldLabel field="aa_itineraries" fails={fails.aa_itineraries} />
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: SPACE.md }}>
             <Textarea
               value={draft.aa_itineraries}
               readOnly={readOnly}
               onChange={(e) => set("aa_itineraries", e.target.value)}
               rows={14}
-              style={{ ...fieldBoxStyle(!!fails.aa_itineraries), fontFamily: mono, fontSize: 12 }}
+              style={{ ...fieldBoxStyle(!!fails.aa_itineraries), fontFamily: mono, fontSize: TYPE.caption }}
             />
             <ItineraryPreview text={draft.aa_itineraries} />
           </div>
@@ -349,7 +349,7 @@ export function ReviewEditor({
             style={{
               margin: 0,
               fontFamily: mono,
-              fontSize: 11,
+              fontSize: TYPE.caption,
               color: K.muted,
               padding: "8px 10px",
               borderRadius: 6,
@@ -360,7 +360,7 @@ export function ReviewEditor({
           >
             {JSON.stringify(item.raw.og_tags ?? {}, null, 2)}
           </pre>
-          <div style={{ fontSize: 10, color: K.muted, marginTop: 3 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>
             {t("ogReadOnly")}
           </div>
         </div>

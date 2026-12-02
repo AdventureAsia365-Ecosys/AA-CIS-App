@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, ConfirmModal, DateText, Drawer, ErrorState, Field, Input, K, Section, mono, useT, useToast,
+  Badge, Button, ConfirmModal, DateText, Drawer, ErrorState, Field, Input, K, Section, mono, useT, useToast, SPACE, TYPE,
 } from "../../../_kit";
 import { PlanApiError, sendJson } from "@/lib/tenantPlans";
 import {
@@ -23,8 +23,8 @@ import {
 } from "@/lib/tenantCustomDomain";
 import { T360_DOMAIN } from "./customDomain.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
-const code = { fontFamily: mono, fontSize: 12, color: K.ink, overflowWrap: "anywhere", minWidth: 0 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
+const code = { fontFamily: mono, fontSize: TYPE.caption, color: K.ink, overflowWrap: "anywhere", minWidth: 0 } as const;
 type Msg = keyof typeof T360_DOMAIN.en;
 
 function errKey(c: string): Msg | null {
@@ -61,7 +61,7 @@ function AddDomainDrawer({ tenantId, onClose }: { tenantId: string; onClose: () 
   return (
     <Drawer open onClose={onClose} width={520} title={t("addTitle")}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={save.isPending}>{t("cancel")}</Button>
           <span data-testid="tp-domain-save" style={{ display: "inline-flex" }}>
             <Button variant="primary" disabled={!host.trim() || save.isPending}
@@ -79,7 +79,7 @@ function AddDomainDrawer({ tenantId, onClose }: { tenantId: string; onClose: () 
             onChange={(e) => { setHost(e.target.value); setApiError(null); }} />
         </Field>
         {apiError && !apiError.field && (
-          <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError.text}</span>
+          <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError.text}</span>
         )}
       </div>
     </Drawer>
@@ -90,19 +90,19 @@ function DnsRecords({ d }: { d: CustomDomain }) {
   const t = useT(T360_DOMAIN);
   if (!d.dns_records.length) return <p style={small}>{t("recordsWaiting")}</p>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }} data-testid="tp-domain-records">
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }} data-testid="tp-domain-records">
       <span style={{ ...small, fontWeight: 600 }}>{t("records")}</span>
       {d.dns_records.map((r) => (
-        <div key={`${r.purpose}:${r.name}`} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0,
+        <div key={`${r.purpose}:${r.name}`} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0,
           padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6 }}>
           <span style={small}>{t(`purpose_${r.purpose}`)}</span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+          <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
             <span style={small}>{t("colType")}</span><span style={code}>{r.type}</span>
           </span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+          <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
             <span style={small}>{t("colName")}</span><span style={code}>{r.name}</span>
           </span>
-          <span style={{ display: "flex", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+          <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
             <span style={small}>{t("colValue")}</span><span style={code}>{r.value}</span>
           </span>
         </div>
@@ -138,7 +138,7 @@ function DomainHeader({ d }: { d: CustomDomain }) {
   const live = d.status === "active" && d.active_at;
   return (
     <>
-      <span style={{ ...code, fontSize: 13, fontWeight: 600 }}>{d.domain}</span>
+      <span style={{ ...code, fontSize: TYPE.small, fontWeight: 600 }}>{d.domain}</span>
       <Badge tone={statusTone(d.status)}>{t(`status_${d.status}`)}</Badge>
       {live && <span style={small}>{t("liveSince")} <DateText value={d.active_at as string} relative /></span>}
     </>
@@ -177,9 +177,9 @@ function DomainRow({ d, tenantId, canEdit }: { d: CustomDomain; tenantId: string
   const showRecords = d.status !== "active" && d.status !== "removing";
 
   return (
-    <div data-testid="tp-domain-row" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0,
-      paddingBottom: 12, borderBottom: `1px solid ${K.line}` }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+    <div data-testid="tp-domain-row" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0,
+      paddingBottom: SPACE.md, borderBottom: `1px solid ${K.line}` }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
         <DomainHeader d={d} />
         {canEdit && <DomainButtons d={d} actions={actions} onRemove={() => setConfirm(true)} />}
       </div>
@@ -198,7 +198,7 @@ function DomainRow({ d, tenantId, canEdit }: { d: CustomDomain; tenantId: string
 function DomainList({ data, tenantId, canEdit }: { data: DomainList; tenantId: string; canEdit: boolean }) {
   const t = useT(T360_DOMAIN);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
       {!data.available && <p style={{ ...small, color: K.amber }}>{t("unavailable")}</p>}
       {!data.has_tripplanner && <p style={small}>{t("noTripPlanner")}</p>}
       <p style={small}>{t("limit", data.max_domains)}</p>

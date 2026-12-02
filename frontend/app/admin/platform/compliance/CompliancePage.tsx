@@ -31,7 +31,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import {
   Badge, Button, CHART_TOOLTIP, DataTable, Drawer, EmptyState, ErrorState, Field, K, KpiTile, PageFrame, PageHeader,
   Section, Select, SkeletonStyle, Tabs, apiGet, apiSend, mono, useCanWrite, useFormat, useT, useToast, useUrlFilters,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
@@ -48,11 +48,11 @@ import { CalendarTab } from "./CalendarTab";
 import { CALENDAR } from "./calendar.messages";
 
 const KEY = ["platform-compliance"];
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
-const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 } as const;
+const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: SPACE.md } as const;
 const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 } as const;
-const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12 } as const;
+const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 
 function useCT() {
   return useT(COMPLIANCE);
@@ -71,13 +71,13 @@ function FrameworkCard({ score, weight, info, t }: { score: FrameworkScore; weig
   return (
     <Section title={score.title ?? frameworkName(score.framework, info)} testId={`compliance-card-${score.framework}`}
       description={(score.kind ? score.kind === "law" : isLegal(score.framework, info)) ? t("legalNote") : undefined}>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE.sm }}>
         <KpiTile size="sm" label={t("weighted")} value={fmtPct(score.weighted_pct)} info={t("weightedTip", weight)}
           hint={delta ?? t("noReference")} hintTone={delta?.startsWith("−") ? "warning" : "neutral"} />
         <KpiTile size="sm" label={t("strict")} value={fmtPct(score.strict_pct)} info={t("strictTip")}
           hint={`${t("reference")}: ${fmtPct(score.reference_pct)}`} />
       </div>
-      <p style={{ ...small, margin: "8px 0 0" }}>
+      <p style={{ ...small, margin: `${SPACE.sm} 0 0` }}>
         {t("counts", score.n_met, score.n_partial, score.n_gap, score.n_stale, score.n_unmapped)}
       </p>
     </Section>
@@ -101,7 +101,7 @@ function Trend({ data, t }: { data: OverviewResp; t: CT }) {
               <XAxis dataKey="date" tick={{ fontSize: 11, fill: c.axis }} />
               <YAxis domain={[0, 100]} width={36} tick={{ fontSize: 11, fill: c.axis }} />
               <Tooltip {...CHART_TOOLTIP} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
               {series.map((f, i) => (
                 <Line key={f.key} type="monotone" dataKey={f.key} name={f.name} stroke={c[`s${i % 6}`]} strokeWidth={1.6}
                   dot={false} connectNulls isAnimationActive={false} />
@@ -118,7 +118,7 @@ function Attention({ rows, t }: { rows: CheckView[]; t: CT }) {
   const { formatDateTime } = useFormat();
   const columns: ColumnDef<CheckView, unknown>[] = [
     { id: "check", header: t("colCheck"), accessorKey: "check_id",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.check_id}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.check_id}</span> },
     { id: "state", header: t("colState"), accessorKey: "state",
       cell: ({ row: { original: r } }) => <Badge tone={checkTone(r.state)}>{stateLabel(t, r.state)}</Badge> },
     { id: "reason", header: t("colReason"), cell: ({ row: { original: r } }) => <span style={small}>{r.reason}</span> },
@@ -161,10 +161,10 @@ function Collectors({ beats, ingest, t }: { beats: Heartbeat[]; ingest: IngestSt
   const sealed = Object.entries(ingest?.sealed ?? {});
   return (
     <Section title={t("heartbeat")} testId="compliance-heartbeat">
-      <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ display: "grid", gap: SPACE.sm }}>
         {beats.map((b) => (
-          <div key={b.source} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <span style={{ fontFamily: mono, fontSize: 12 }}>{b.source}</span>
+          <div key={b.source} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{b.source}</span>
             {b.scheduled === false
               ? <Badge tone={b.ok ? "success" : b.last_seen ? "warning" : "neutral"}>{t("heartbeatOnDemand",
                 b.heartbeat_hours)}</Badge>
@@ -177,7 +177,7 @@ function Collectors({ beats, ingest, t }: { beats: Heartbeat[]; ingest: IngestSt
         ))}
         {text && <p style={{ ...small, margin: 0 }}>{t("ingest")}: {text}
           {ingest?.dropped?.length ? ` ${t("dropped", ingest.dropped.length)}` : ""}</p>}
-        {sealed.length > 0 && <div style={{ display: "grid", gap: 4 }} data-testid="compliance-sealed">
+        {sealed.length > 0 && <div style={{ display: "grid", gap: SPACE.xs }} data-testid="compliance-sealed">
           <span style={{ ...small, fontWeight: 600 }}>{g("sealed")}</span>
           {sealed.map(([source, s]) => (
             <span key={source} style={{ ...small, display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -231,10 +231,10 @@ function Controls({ t }: { t: CT }) {
   const info = q.data?.framework_info;
   const columns: ColumnDef<ControlRow, unknown>[] = [
     { id: "id", header: t("colControl"), accessorKey: "control_id",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.control_id}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.control_id}</span> },
     { id: "title", header: t("colTitle"), accessorKey: "title" },
     { id: "state", header: t("colState"), accessorKey: "state",
-      cell: ({ row: { original: r } }) => <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      cell: ({ row: { original: r } }) => <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         <Badge tone={controlTone(r.state)}>{stateLabel(t, r.state)}</Badge>
         {r.exception && <span title={g("acceptedUntil", formatDate(r.exception.expires_on))}>
           <Badge tone="purple" dot={false}>{g("acceptedRisk")}</Badge></span>}</span> },
@@ -277,7 +277,7 @@ function ControlDrawer({ id, onClose, info, t }: { id: string | null; onClose: (
   const d = q.data;
   return (
     <Drawer open={!!id} onClose={onClose} width={640} testId="compliance-control-drawer"
-      title={<span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+      title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }}>
         <span style={{ fontFamily: mono }}>{id}</span>
         {d && <Badge tone={controlTone(d.state)}>{stateLabel(t, d.state)}</Badge>}</span>}>
       {q.error && <ErrorState message={(q.error as Error).message} onRetry={() => void q.refetch()} />}
@@ -285,14 +285,14 @@ function ControlDrawer({ id, onClose, info, t }: { id: string | null; onClose: (
         <div style={grid}>
           <div>
             <strong>{d.title}</strong>
-            {d.intent && <p style={{ ...small, margin: "4px 0 0" }}>{t("intent")}: {d.intent}</p>}
-            <p style={{ ...small, margin: "4px 0 0" }}>{d.domain} · {d.owner_role} · {d.frequency} · {d.test_type}</p>
+            {d.intent && <p style={{ ...small, margin: `${SPACE.xs} 0 0` }}>{t("intent")}: {d.intent}</p>}
+            <p style={{ ...small, margin: `${SPACE.xs} 0 0` }}>{d.domain} · {d.owner_role} · {d.frequency} · {d.test_type}</p>
             {d.exception && <p style={{ ...small, margin: "6px 0 0" }} data-testid="compliance-control-exception">
               <Badge tone="purple" dot={false}>{g("acceptedUntil", formatDate(d.exception.expires_on))}</Badge>{" "}
               #{d.exception.exception_id} {d.exception.title}</p>}
           </div>
           <Section title={t("requirements")}>
-            <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
+            <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
               {d.requirements.map((r) => (
                 <li key={`${r.framework}-${r.ref}`} style={small}>
                   <span style={{ fontFamily: mono }}>{frameworkName(r.framework, info)} {r.ref}</span>
@@ -304,18 +304,18 @@ function ControlDrawer({ id, onClose, info, t }: { id: string | null; onClose: (
           </Section>
           <Section title={t("checks")}>
             {!d.checks.length && <p style={small}>{t("noChecks")}</p>}
-            <div style={{ display: "grid", gap: 12 }}>
+            <div style={{ display: "grid", gap: SPACE.md }}>
               {d.checks.map((c) => (
                 <div key={c.check_id}>
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <span style={{ fontFamily: mono, fontSize: 12 }}>{c.check_id}</span>
+                  <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+                    <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.check_id}</span>
                     <Badge tone={checkTone(c.state)}>{stateLabel(t, c.state)}</Badge>
                     <span style={small}>{c.required ? t("required") : t("optional")}</span>
                     {c.expires_at && <span style={small}>{t("expires", formatDateTime(c.expires_at))}</span>}
                   </div>
-                  {c.reason && <p style={{ ...small, margin: "2px 0 0" }}>{c.reason}</p>}
-                  {!c.history.length ? <p style={{ ...small, margin: "2px 0 0" }}>{t("noHistory")}</p> : (
-                    <ul style={{ margin: "4px 0 0", paddingLeft: 18, display: "grid", gap: 2 }}>
+                  {c.reason && <p style={{ ...small, margin: `${SPACE["2xs"]} 0 0` }}>{c.reason}</p>}
+                  {!c.history.length ? <p style={{ ...small, margin: `${SPACE["2xs"]} 0 0` }}>{t("noHistory")}</p> : (
+                    <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
                       {c.history.map((h) => {
                         const href = safeLink(h.link);
                         return (
@@ -366,7 +366,7 @@ function RefreshResult({ state, error, t }: { state: IngestState | null; error: 
   const tone = error ? "error" : refreshCounts(state).tone;
   return (
     <div role="status" data-testid="compliance-refresh-result" data-tone={tone} style={{ ...small, display: "grid",
-      gap: 2, marginBottom: 10 }}>
+      gap: SPACE["2xs"], marginBottom: 10 }}>
       <span><Badge tone={tone === "ok" ? "success" : tone === "warning" ? "warning" : "danger"}>
         {error ? t("refreshFailed") : tone === "ok" ? t("refresh") : tone === "warning" ? t("refreshWarnings")
           : t("refreshProblems")}</Badge></span>
@@ -424,10 +424,10 @@ export default function CompliancePage() {
     <PageFrame>
       <SkeletonStyle />
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
           <ClipboardCheck size={18} /> {t("title")} <Badge tone="warning">{t("devNumbers")}</Badge></span>}
         description={t("description")}
-        actions={<span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+        actions={<span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           <a href={SETTINGS_HREF} style={linkStyle}><SlidersHorizontal size={13} /> {t("settings")}</a>
           {canRefresh && (
             <span title={t("refreshHint")}>
@@ -439,7 +439,7 @@ export default function CompliancePage() {
       />
       <RefreshResult state={refresh.data?.ingest ?? null} error={refresh.error ? (refresh.error as Error).message : null}
         t={t} />
-      <div role="note" data-testid="compliance-banner" style={{ ...small, marginBottom: 14, display: "grid", gap: 4 }}>
+      <div role="note" data-testid="compliance-banner" style={{ ...small, marginBottom: 14, display: "grid", gap: SPACE.xs }}>
         <span><Badge tone="warning">{t("banner")}</Badge></span>
         <span>{t("bannerNote")}</span>
       </div>

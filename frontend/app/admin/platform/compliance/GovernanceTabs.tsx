@@ -15,7 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateField, ErrorState, Field, Input, K, Modal, Section, Select, Textarea,
-  WriteOnly, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef,
+  WriteOnly, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   EXCEPTIONS_PATH, REVIEWS_PATH, exceptionActions, exceptionTone, fmtPct, maxExpiry, riskTone, sortExceptions,
@@ -24,7 +24,7 @@ import {
 import { GOVERNANCE } from "./governance.messages";
 
 const KEY = ["platform-compliance"];
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
 
 function useGT() {
@@ -72,7 +72,7 @@ function ProposeModal({ open, onClose, maxDays, t }: { open: boolean; onClose: (
   return (
     <Modal open={open} onClose={send.isPending ? () => undefined : onClose} title={t("proposeTitle")} width={560}
       pinFooter testId="compliance-exception-form"
-      footer={<span style={{ display: "inline-flex", gap: 8 }}>
+      footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose} disabled={send.isPending}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => send.mutate()} disabled={!ready}
           testId="compliance-exception-submit">{t("submit")}</Button>
@@ -140,17 +140,17 @@ function exceptionColumns(t: GT, fmt: Fmt, view: ExceptionsView,
   const { formatDate, formatDateTime } = fmt;
   return [
     { id: "id", header: t("colId"), accessorKey: "exception_id",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.exception_id}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.exception_id}</span> },
     { id: "subject", header: t("colSubject"),
-      cell: ({ row: { original: r } }) => <span style={{ display: "grid", gap: 2 }}>
-        <span style={{ fontFamily: mono, fontSize: 12 }}>{r.subject_ref}</span>
+      cell: ({ row: { original: r } }) => <span style={{ display: "grid", gap: SPACE["2xs"] }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.subject_ref}</span>
         <span style={small}>{t(`kind_${r.subject_kind}`)}</span></span> },
     { id: "title", header: t("colTitle"), accessorKey: "title",
       cell: ({ row: { original: r } }) => <span title={r.reason}>{r.title}</span> },
     { id: "risk", header: t("colRisk"), accessorKey: "risk_level",
       cell: ({ row: { original: r } }) => <Badge tone={riskTone(r.risk_level)}>{t(`risk_${r.risk_level}`)}</Badge> },
     { id: "state", header: t("colState"), accessorKey: "state",
-      cell: ({ row: { original: r } }) => <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      cell: ({ row: { original: r } }) => <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         <Badge tone={exceptionTone(r.state)}>{t(`state_${r.state}`)}</Badge>
         {r.self_approved && <Badge tone="warning" dot={false}>{t("selfApproved")}</Badge>}</span> },
     { id: "expires", header: t("colExpires"), accessorKey: "expires_on",
@@ -195,7 +195,7 @@ function DecisionModal({ decision, onClose, t }: { decision: NonNullable<Decisio
 function ExceptionsSummary({ d, t }: { d: ExceptionsResp; t: GT }) {
   const c = d.counts;
   return (
-    <p style={{ ...small, margin: "0 0 8px" }}>
+    <p style={{ ...small, margin: `0 0 ${SPACE.sm}` }}>
       {d.two_person_approval ? t("selfApprovalOff") : t("selfApprovalOn")}{" "}
       {t("counts", c.proposed ?? 0, c.approved ?? 0, c.expired ?? 0)}</p>
   );
@@ -238,7 +238,7 @@ function scoresLine(r: ReviewRow): string {
 function reviewColumns(t: GT, fmt: Fmt): ColumnDef<ReviewRow, unknown>[] {
   return [
     { id: "period", header: t("colPeriod"), accessorKey: "period",
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{r.period.slice(0, 7)}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.period.slice(0, 7)}</span> },
     { id: "reviewer", header: t("colReviewer"), accessorKey: "reviewed_by",
       cell: ({ row: { original: r } }) => <span style={small}>{r.reviewed_by.replace(/^admin:/, "").slice(0, 8)}</span> },
     { id: "reviewed", header: t("colReviewed"), accessorKey: "reviewed_at",
@@ -265,7 +265,7 @@ function RecordReviewModal({ period, onClose, t }: { period: string; onClose: ()
   return (
     <Modal open onClose={record.isPending ? () => undefined : onClose} title={t("recordTitle")}
       width={560} pinFooter testId="compliance-review-form"
-      footer={<span style={{ display: "inline-flex", gap: 8 }}>
+      footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose} disabled={record.isPending}>{t("cancel")}</Button>
         <Button variant="primary" onClick={() => record.mutate()} testId="compliance-review-submit"
           disabled={notes.trim().length < 20 || record.isPending}>{t("recordReview")}</Button>
@@ -287,7 +287,7 @@ function RecordReviewModal({ period, onClose, t }: { period: string; onClose: ()
 function ReviewStatus({ d, t }: { d: ReviewsResp; t: GT }) {
   const month = d.current_period.slice(0, 7);
   return (
-    <p style={{ ...small, margin: "0 0 8px" }}>
+    <p style={{ ...small, margin: `0 0 ${SPACE.sm}` }}>
       <Badge tone={d.current_recorded ? "success" : "warning"}>
         {d.current_recorded ? t("currentRecorded", month) : t("currentMissing", month)}</Badge></p>
   );

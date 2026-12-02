@@ -8,7 +8,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
-import { DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef } from "../../_kit";
+import { DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
 import { aiGatewayHref } from "@/lib/aiGateway";
 import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
@@ -64,7 +64,7 @@ export default function JevPanel({ days }: { days: number }) {
   }, [summary.data]);
 
   const columns = useMemo<ColumnDef<StageRow, unknown>[]>(() => [
-    { accessorKey: "stage", header: t("colStage"), cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }} title={c.row.original.stage}>{stageShown(c.row.original.stage)}</span> },
+    { accessorKey: "stage", header: t("colStage"), cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }} title={c.row.original.stage}>{stageShown(c.row.original.stage)}</span> },
     {
       accessorKey: "billed_usd", header: t("colBilled"), meta: { align: "right" },
       cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{usd(c.row.original.billed_usd, 4)}</span>,
@@ -92,7 +92,7 @@ export default function JevPanel({ days }: { days: number }) {
       }>
         {t("jevTitle", d)}
       </PanelTitle>
-      {d !== days && <div style={{ ...noteStyle, marginBottom: 8 }}>{t("jevMax90")}</div>}
+      {d !== days && <div style={{ ...noteStyle, marginBottom: SPACE.sm }}>{t("jevMax90")}</div>}
       <div style={statGrid}>
         <Stat label={t("jevSpend")} value={summary.data ? usd(summary.data.total_cost_usd, 4) : "—"}
               sub={summary.data ? t("billedCalls", int(summary.data.total_calls)) : undefined} />
@@ -104,8 +104,8 @@ export default function JevPanel({ days }: { days: number }) {
         <Stat label={t("spentSinceTopup")} value={cr ? usd(cr.spent_since_first_topup_usd, 4) : "—"}
               sub={cr?.last_low_alert_at ? t("lastLowAlert", formatDateTime(cr.last_low_alert_at)) : undefined} />
       </div>
-      {credit.isError && <div style={{ ...noteStyle, color: K.danger, marginBottom: 8 }}>{t("creditLoadError")}</div>}
-      {summary.isLoading && <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
+      {credit.isError && <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.sm }}>{t("creditLoadError")}</div>}
+      {summary.isLoading && <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
       {summary.isError && (
         <ErrorState message={t("summaryLoadError", (summary.error as Error)?.message ?? "")}
                     onRetry={() => summary.refetch()} />

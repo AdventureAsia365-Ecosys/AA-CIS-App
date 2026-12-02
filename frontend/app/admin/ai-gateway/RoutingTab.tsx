@@ -24,7 +24,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import {
   Badge, Button, ConfirmModal, DataTable, EmptyState, ErrorState, K, LoadingScreen, Section, Select, Spinner, apiGet, apiSend,
-  mono, useFormat, useLocalized, useT, useToast, type ColumnDef,
+  mono, useFormat, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   accountRouteMatters, actorLabel, invariantByStage, stagesByDataClass, type Invariant, type InvariantStage,
@@ -54,7 +54,7 @@ interface LlmConfigResp {
   stages: StageConfigRow[];
 }
 
-const small = { fontSize: 12, color: K.muted2, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted2, lineHeight: 1.5 } as const;
 
 // ── Route line (read-only summary of chain + shadow) ───────────────────────────────────────────────────────────────
 function RouteLine({ route }: { route?: StageRoute }) {
@@ -69,7 +69,7 @@ function RouteLine({ route }: { route?: StageRoute }) {
   );
   return (
     <div data-testid="llm-route-line" style={{
-      width: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 11.5, color: K.muted2,
+      width: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted2,
     }}>
       <span>{t("route")}</span>
       {route.chain.map((i, n) => (
@@ -80,7 +80,7 @@ function RouteLine({ route }: { route?: StageRoute }) {
       ))}
       {route.shadow && (
         <>
-          <span style={{ marginLeft: 8 }}>{t("shadowCompare", route.shadow.sample_pct)}</span>
+          <span style={{ marginLeft: SPACE.sm }}>{t("shadowCompare", route.shadow.sample_pct)}</span>
           {chip(route.shadow.label, route.shadow.via, "shadow", "shadow")}
         </>
       )}
@@ -114,7 +114,7 @@ function DomainLine({ result }: { result: InvariantStage }) {
   const domainText = useDomainText();
   if (result.ok) return null;
   return (
-    <div style={{ fontSize: 11.5, color: K.amber, lineHeight: 1.5 }}>
+    <div style={{ fontSize: TYPE.caption, color: K.amber, lineHeight: 1.5 }}>
       {result.primary_domain ? t("domainBreachOne", domainText(result.primary_domain) ?? "") : t("domainBreachNone")}
     </div>
   );
@@ -192,12 +192,12 @@ function ModelRow({ row, showAccount, domain }: {
 
   return (
     <div data-testid={`llm-model-row-${row.stage}`} style={{
-      display: "flex", flexDirection: "column", gap: 8, padding: "12px 0", borderBottom: `1px solid ${K.line2}`,
+      display: "flex", flexDirection: "column", gap: SPACE.sm, padding: `${SPACE.md} 0`, borderBottom: `1px solid ${K.line2}`,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 200px" }}>
-          <div style={{ fontFamily: mono, fontSize: 12, color: K.ink, fontWeight: 600 }}>{row.stage}</div>
-          <div style={{ fontSize: 11.5, color: K.muted2 }}>
+          <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, fontWeight: 600 }}>{row.stage}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>
             {stageLabels[row.stage] ?? STAGE_LABELS[row.stage] ?? row.stage}
           </div>
         </div>
@@ -226,9 +226,9 @@ function ModelRow({ row, showAccount, domain }: {
             style={{ flex: "0 1 180px", minWidth: 0 }}
             options={row.account_route_options.map((o) => ({ value: o.value, label: o.label }))} />
         )}
-        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          {error && <span style={{ fontSize: 11.5, color: K.danger }}>{error}</span>}
-          <span style={{ fontSize: 11, color: K.muted2 }}>
+        <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
+          {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
+          <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
             {row.updated_at ? formatDateTime(row.updated_at) : "—"} ·{" "}
             {actorLabel(row, t("staffMember"), (ref) => t("staffLogin", ref)) ?? "—"}
           </span>
@@ -256,9 +256,9 @@ function ModelRow({ row, showAccount, domain }: {
         confirmLabel={t("confirmChange")}
         body={
           <div>
-            <p style={{ fontSize: 12.5, color: K.muted, marginTop: 0, marginBottom: 12 }}>{t("changeModelBody")}</p>
+            <p style={{ fontSize: TYPE.small, color: K.muted, marginTop: 0, marginBottom: SPACE.md }}>{t("changeModelBody")}</p>
             <div style={{
-              background: K.line2, borderRadius: 8, padding: "10px 12px", fontSize: 12.5, fontFamily: mono,
+              background: K.line2, borderRadius: 8, padding: "10px 12px", fontSize: TYPE.small, fontFamily: mono,
               color: K.ink2,
             }}>
               {modelLabel(row.model_id)}{row.account_route ? ` (${acctLabel(row.account_route)})` : ""}
@@ -357,7 +357,7 @@ export default function RoutingTab() {
   const byStage = Object.fromEntries(rows.map((r) => [r.stage, r]));
   return (
     <div data-testid="ai-gateway-routing-ready"
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <LlmAvailabilityCard />
       <StageCoverageCard />
       <p style={{ ...small, margin: 0 }}>
@@ -392,7 +392,7 @@ function DataClassCard({ rows }: { rows: StageConfigRow[] }) {
   const name = (s: string) => stageLabels[s] ?? s;
   const line = (label: string, note: string, stages: string[], testId: string) => (
     <div data-testid={testId} style={{ display: "grid", gap: 6 }}>
-      <div style={{ fontSize: 13, color: K.ink, fontWeight: 600 }}>
+      <div style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600 }}>
         {label} <span style={{ ...small, fontWeight: 400 }}>{note}</span>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

@@ -45,7 +45,7 @@ import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useNavLabel } from "./adminNav";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
-import { K, alpha, sans, serif } from "./core/tokens";
+import { K, alpha, sans, serif, SPACE, TYPE } from "./core/tokens";
 
 export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () => void; drawerOpen?: boolean }) {
   const router = useRouter();
@@ -103,7 +103,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
         width: collapsed ? 68 : 236, flexShrink: 0,
         background: "var(--aa-side-bg)", color: "var(--aa-side-text)",
         padding: "22px 14px 24px",
-        display: "flex", flexDirection: "column", gap: 24,
+        display: "flex", flexDirection: "column", gap: SPACE.xl,
         // AA-1131 (S283 UI audit): the brand and the Collapse toggle stay in view; only the nav and the app links
         // between them scroll (the whole aside used to scroll, so on a short screen Collapse sat below the fold).
         height: "100vh", overflow: "hidden",
@@ -111,7 +111,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
       }}
     >
       {/* Brand → the role's landing page (AA-1190: My work for most roles; a fixed Overview redirected the others) */}
-      <div style={{ paddingBottom: 16, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
+      <div style={{ paddingBottom: SPACE.lg, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
         <button
           onClick={() => go(landingPage(role))}
           data-testid="sidebar-logo"
@@ -126,10 +126,10 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
           <img src={LOGO_SRC} alt="Adventure Asia" width={38} height={24}
             style={{ width: 38, height: "auto", flexShrink: 0, display: "block" }} />
           <span className="aa-sidebar-label" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-            <span style={{ display: "block", fontFamily: serif, fontSize: 14, fontWeight: 500, color: "var(--aa-side-title)", letterSpacing: "-0.01em", lineHeight: 1.2 }}>
+            <span style={{ display: "block", fontFamily: serif, fontSize: TYPE.body, fontWeight: 500, color: "var(--aa-side-title)", letterSpacing: "-0.01em", lineHeight: 1.2 }}>
               Adventure Asia
             </span>
-            <span style={{ display: "block", fontSize: 9.5, textTransform: "uppercase" as const, letterSpacing: "0.18em", color: K.accent, fontWeight: 600, marginTop: 1 }}>
+            <span style={{ display: "block", fontSize: TYPE.caption, textTransform: "uppercase" as const, letterSpacing: "0.18em", color: K.accent, fontWeight: 600, marginTop: 1 }}>
               {t("adminSubtitle")}
             </span>
           </span>
@@ -140,7 +140,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
         flex: "1 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden",
         // A thin, dark-surface scrollbar (the page's global light track would be a white strip on the sidebar).
         scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.18) transparent",
-        display: "flex", flexDirection: "column", gap: 24,
+        display: "flex", flexDirection: "column", gap: SPACE.xl,
       }}>
         {/* Nav — AA-1039: the seven groups of lib/adminIa.ts */}
         <nav data-testid="admin-nav" style={{ flex: "1 0 auto", display: "flex", flexDirection: "column" }}>
@@ -172,7 +172,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
             display: "flex", alignItems: "center", gap: 10, width: "100%",
             padding: "8px 10px", borderRadius: 7, border: "none",
             background: "transparent", color: "var(--aa-side-text2)", cursor: "pointer",
-            fontSize: 12, fontFamily: sans,
+            fontSize: TYPE.caption, fontFamily: sans,
           }}
         >
           {collapsed ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
@@ -185,7 +185,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
 
 // AA-1199: the same title as the kit NavGroup header (12 px, light tracking, side-text2; side-text3 was 3.21:1 at 9.5 px).
 const groupTitleStyle: React.CSSProperties = {
-  fontSize: 12, textTransform: "uppercase", letterSpacing: "0.04em",
+  fontSize: TYPE.caption, textTransform: "uppercase", letterSpacing: "0.04em",
   color: K.sideText2, padding: "0 10px 8px", fontWeight: 600,
 };
 
@@ -260,7 +260,7 @@ function AppLinkItem({ app }: { app: AppLink }) {
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
         padding: "7px 10px", borderRadius: 7, textDecoration: "none",
-        color: "var(--aa-side-text2)", fontSize: 12.5, fontWeight: 500, fontFamily: sans,
+        color: "var(--aa-side-text2)", fontSize: TYPE.small, fontWeight: 500, fontFamily: sans,
       }}
     >
       <span style={{ flexShrink: 0, opacity: 0.75, display: "flex" }}>{APP_ICON[app.id]}</span>
@@ -294,7 +294,7 @@ function NavItem({ entry, active, badge, onClick }: {
         padding: "8px 10px", borderRadius: 7, border: "none",
         background: active ? alpha(accent, 9) : "transparent",
         color: active ? "var(--aa-on-solid)" : "var(--aa-side-text)",
-        fontSize: 13, fontWeight: 500, cursor: "pointer",
+        fontSize: TYPE.small, fontWeight: 500, cursor: "pointer",
         textAlign: "left" as const, fontFamily: sans, position: "relative",
         transition: "background .15s, color .15s",
       }}
@@ -325,7 +325,7 @@ function NavItem({ entry, active, badge, onClick }: {
       {badge != null && (
         <span className="aa-sidebar-badge-pill" style={{
           background: K.accent, color: "var(--aa-on-accent)",
-          borderRadius: 999, fontSize: 10, fontWeight: 700,
+          borderRadius: 999, fontSize: TYPE.caption, fontWeight: 700,
           minWidth: 18, height: 16, display: "grid", placeItems: "center",
           padding: "0 5px", flexShrink: 0,
         }}>{badge > 99 ? "99+" : badge}</span>

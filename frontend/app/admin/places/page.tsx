@@ -21,7 +21,7 @@ import {
   Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
   Section, mono,
   Select,
-  LinkButton, useConfirm,
+  LinkButton, useConfirm, SPACE, TYPE,
 } from "../../_kit";
 import { PL } from "./messages";
 import LinesTab from "./LinesTab";
@@ -71,13 +71,13 @@ const DEFAULT_ATTRIBUTION: Attribution = {
 };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: 13 };
+const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
 function Bar({ value, total, color = K.accent }: { value: number; total: number; color?: string }) {
   const p = pct(value, total);
   return (
     <div style={{ minWidth: 110 }}>
-      <div style={{ fontSize: 11.5, fontFamily: mono }}>{value}/{total} · {p}%</div>
+      <div style={{ fontSize: TYPE.caption, fontFamily: mono }}>{value}/{total} · {p}%</div>
       <div style={{ height: 5, background: K.line2, borderRadius: 3, overflow: "hidden", marginTop: 3 }}>
         <div style={{ width: `${p}%`, height: "100%", background: color }} />
       </div>
@@ -87,7 +87,7 @@ function Bar({ value, total, color = K.accent }: { value: number; total: number;
 
 function AttributionFooter({ a }: { a: Attribution }) {
   return (
-    <div style={{ marginTop: 24, fontSize: 11.5, color: K.muted, display: "flex", gap: 12, flexWrap: "wrap" }}>
+    <div style={{ marginTop: SPACE.xl, fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
       <a href={a.geoapify_url} target="_blank" rel="noreferrer" style={{ color: K.muted }}>{a.geoapify}</a>
       <a href={a.osm_url} target="_blank" rel="noreferrer" style={{ color: K.muted }}>{a.osm}</a>
     </div>
@@ -161,7 +161,7 @@ export default function PlacesPage() {
   const itemColumns = useMemo<ColumnDef<Item, unknown>[]>(() => [
     { id: "tour", header: t("tour"), accessorFn: it => it.title ?? it.tour_id,
       cell: ({ row }) => <>{row.original.title ?? row.original.tour_id}
-        <div style={{ fontSize: 11, color: K.muted, fontFamily: mono }}>{row.original.source_id.slice(0, 8)}</div></> },
+        <div style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{row.original.source_id.slice(0, 8)}</div></> },
     { accessorKey: "country", header: t("country"), cell: ({ row }) => row.original.country ?? "—" },
     { accessorKey: "check", header: t("check"), cell: ({ row }) => checkLabel(row.original.check) },
     { accessorKey: "reason", header: t("reason"),
@@ -173,7 +173,7 @@ export default function PlacesPage() {
     { id: "detail", header: t("detail"), accessorFn: it => it.detail ?? "",
       cell: ({ row }) => {
         const it = row.original;
-        return <span style={{ fontSize: 12, color: K.body }}>{it.detail ?? ""}
+        return <span style={{ fontSize: TYPE.caption, color: K.body }}>{it.detail ?? ""}
           {FIX_OF[it.reason] && (
             <div><LinkButton size="sm" weight="regular" disabled={!!busy}
                          onClick={() => runFix({ check: FIX_OF[it.reason], source_id: it.source_id, country: it.country, dry_run: true })}>
@@ -200,8 +200,8 @@ export default function PlacesPage() {
       />
 
       {error && (
-        <Section style={{ marginBottom: 16, borderColor: K.dangerBorder, background: K.dangerTint }}>
-          <span style={{ color: K.danger, fontSize: 13 }}>{error}</span>{" "}
+        <Section style={{ marginBottom: SPACE.lg, borderColor: K.dangerBorder, background: K.dangerTint }}>
+          <span style={{ color: K.danger, fontSize: TYPE.small }}>{error}</span>{" "}
           <LinkButton tone="muted" weight="regular" onClick={() => setError(null)}>{t("dismiss")}</LinkButton>
         </Section>
       )}
@@ -244,7 +244,7 @@ export default function PlacesPage() {
             ))}
           </div>
 
-          <Section style={{ marginBottom: 16 }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
             <Select aria-label={t("country")} value={country} onChange={e => { setCountry(e.target.value); setPage(1); }} style={selectStyle}>
               <option value="">{t("allCountries")}</option>
               {countries.map(c => <option key={c} value={c}>{c}</option>)}
@@ -257,7 +257,7 @@ export default function PlacesPage() {
               <option value="">{t("allReasons")}</option>
               {reasons.map(r => <option key={r} value={r}>{r}</option>)}
             </Select>
-            <span style={{ fontSize: 12.5, color: K.muted }}>{t("findings", validity.total)}</span>
+            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("findings", validity.total)}</span>
             {reason && FIX_OF[reason] && (
               <Button size="sm" disabled={!!busy}
                    onClick={() => runFix({ check: FIX_OF[reason], country: country || null, dry_run: true })}>
@@ -267,9 +267,9 @@ export default function PlacesPage() {
           </Section>
 
           {fix && (
-            <Section style={{ marginBottom: 16 }}>
+            <Section style={{ marginBottom: SPACE.lg }}>
               <Eyebrow>{fix.result.dry_run ? t("dryRun") : t("applied")} — {fix.result.check ?? t("undo")}</Eyebrow>
-              <div style={{ fontSize: 13, color: K.body, marginBottom: 8 }}>
+              <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.sm }}>
                 {fix.result.restored !== undefined
                   ? t("rowsRestored", fix.result.restored, fix.result.dry_run)
                   : t("placesChanged", fix.result.changes?.length ?? 0, fix.result.dry_run)}
@@ -277,17 +277,17 @@ export default function PlacesPage() {
                 {!!fix.result.skipped?.length && t("skipped", fix.result.skipped.length)}
               </div>
               {(fix.result.changes ?? []).slice(0, 20).map(c => (
-                <div key={c.destination_id} style={{ fontSize: 12.5, fontFamily: mono, color: K.body }}>
+                <div key={c.destination_id} style={{ fontSize: TYPE.small, fontFamily: mono, color: K.body }}>
                   {c.name}{c.keeper_name ? ` → ${c.keeper_name}` : ""}: {JSON.stringify(c.before)} → {JSON.stringify(c.after)}
                 </div>
               ))}
               {fix.result.cross_app_references && Object.keys(fix.result.cross_app_references).length > 0 && (
-                <div style={{ fontSize: 12, color: K.muted, marginTop: 8 }}>
+                <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.sm }}>
                   {t("otherApps")}{" "}
                   {Object.entries(fix.result.cross_app_references).map(([k, v]) => `${k}: ${v}`).join(" · ")}
                 </div>
               )}
-              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <div style={{ display: "flex", gap: SPACE.sm, marginTop: 10 }}>
                 {fix.result.dry_run && ((fix.result.changes?.length ?? 0) > 0 || (fix.result.restored ?? 0) > 0) && (
                   <Button variant="primary" size="sm" disabled={!!busy}
                        onClick={async () => {
@@ -314,10 +314,10 @@ export default function PlacesPage() {
                            emptyTitle={t("noFindings")} emptyDescription={t("noFindingsDesc")} />
 
           {validity.trend.length > 0 && (
-            <Section style={{ marginTop: 16 }}>
+            <Section style={{ marginTop: SPACE.lg }}>
               <Eyebrow>{t("lastBuilds")}</Eyebrow>
               {validity.trend.map(b => (
-                <div key={b.build_id} style={{ fontSize: 12.5, color: K.body, fontFamily: mono }}>
+                <div key={b.build_id} style={{ fontSize: TYPE.small, color: K.body, fontFamily: mono }}>
                   {formatDateTime(b.built_at)} {b.is_current ? t("current") : ""} ·{" "}
                   {b.validity ? t("flaggedOf", String(b.validity.tours_flagged ?? "?"), String(b.validity.tours ?? "?")) : t("noValidity")}
                 </div>

@@ -45,7 +45,7 @@ import {
   useT,
   useToast,
   type ColumnDef,
-  Checkbox, Input, Select,
+  Checkbox, Input, Select, SPACE, TYPE,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -172,7 +172,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
   return (
     <Drawer open onClose={onClose} width={640}
       title={
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
           {a.agency_name} <Badge tone={st.tone}>{st.label}</Badge>
           {a.is_synthetic && <Badge tone="purple" dot={false}>{t("synthetic")}</Badge>}
         </span>
@@ -222,9 +222,9 @@ function Loading() {
 function Tile({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "8px 10px", minWidth: 0 }}>
-      <div style={{ fontSize: 11.5, color: K.muted }}>{label}</div>
-      <div style={{ fontSize: 16, fontWeight: 700, color: K.ink, marginTop: 2 }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: K.muted, marginTop: 2 }}>{sub}</div>}
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
+      <div style={{ fontSize: TYPE.h3, fontWeight: 700, color: K.ink, marginTop: SPACE["2xs"] }}>{value}</div>
+      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
       {children}
     </div>
   );
@@ -247,7 +247,7 @@ function UsageSection({ q }: { q: Q<AgencyUsage> }) {
     <Section title={t("usage")} testId="crm-usage"
       aside={u ? <span style={noteStyle}>{t("period", u.period_start?.slice(0, 10) ?? "", u.period_end?.slice(0, 10) ?? "")}</span> : undefined}>
       {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : u ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))", gap: SPACE.sm }}>
           <Tile label={t("seats")} value={`${u.seats_used} / ${u.seats_allowed}`}>
             <Bar value={pct(u.seats_used, u.seats_allowed)} warn={u.seats_used >= u.seats_allowed} />
           </Tile>
@@ -259,7 +259,7 @@ function UsageSection({ q }: { q: Q<AgencyUsage> }) {
           <Tile label={t("failedJobs24")} value={<span style={{ color: u.failed_jobs_24h ? K.danger : K.ink }}>{u.failed_jobs_24h}</span>} />
           <Tile label={t("inboundMail")} value={u.inbound_mail_30d || "—"}
             sub={u.inbound_mail_30d ? undefined : t("notTracked")} />
-          <Tile label={t("lastActivity")} value={<span style={{ fontSize: 13 }}>{u.last_activity_at ? formatDateTime(u.last_activity_at) : t("none")}</span>} />
+          <Tile label={t("lastActivity")} value={<span style={{ fontSize: TYPE.small }}>{u.last_activity_at ? formatDateTime(u.last_activity_at) : t("none")}</span>} />
         </div>
       ) : null}
     </Section>
@@ -284,8 +284,8 @@ function AccessSection({ agency, canWrite, base, onDone }: { agency: TenantSumma
         {(agency.state === "offboarding" || agency.state === "offboarded") && t("isOffboarded")}
       </div>
       {lockedBy && (
-        <div data-testid="crm-lock-source" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div data-testid="crm-lock-source" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Badge tone="warning">{lockedBy.label}</Badge>
             {lockedBy.code && <span style={{ ...noteStyle, fontFamily: mono }}>{lockedBy.code}</span>}
           </span>
@@ -293,8 +293,8 @@ function AccessSection({ agency, canWrite, base, onDone }: { agency: TenantSumma
         </div>
       )}
       {locked && (
-        <div data-testid="crm-membership-feed" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 12.5, color: K.ink }}>
+        <div data-testid="crm-membership-feed" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", fontSize: TYPE.small, color: K.ink }}>
             {t("feedTitle")} <Badge tone={feed.tone}>{feed.label}</Badge>
             <span style={noteStyle}>{t("lastPull", feed.lastPull)}</span>
           </span>
@@ -400,7 +400,7 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
       <div style={noteStyle}>{t("firstOwnerNote")}</div>
       {blocked && <div style={{ ...noteStyle, color: K.ink3 }}>{blocked}</div>}
       {canWrite && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           <Button size="sm" variant="secondary" disabled={!!blocked} onClick={() => setOpen(true)}
             title={blocked ?? undefined}>{t("inviteFirst")}</Button>
           {canWithdraw && (
@@ -413,9 +413,9 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
       {last && (
         <div role="status" data-testid="crm-first-owner-result" style={{
           ...noteStyle, color: K.ink, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "8px 10px",
-          display: "grid", gap: 4,
+          display: "grid", gap: SPACE.xs,
         }}>
-          <strong style={{ fontSize: 12 }}>{t("resultTitle")}</strong>
+          <strong style={{ fontSize: TYPE.caption }}>{t("resultTitle")}</strong>
           <span>{t("resultCrm", last.crmExpires)}</span>
           {(studioOffered || last.studio) && (
             <span style={{ color: last.studio && last.studio.kind !== "sent" ? K.danger : K.ink }}>
@@ -445,8 +445,8 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
             onChange={(e) => setEmail(e.target.value)} style={fieldStyle} />
         </Field>
         {studioOffered && (
-          <div style={{ display: "grid", gap: 4 }}>
-            <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+          <div style={{ display: "grid", gap: SPACE.xs }}>
+            <label style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small }}>
               <Checkbox checked={alsoStudio} onChange={(e) => setAlsoStudio(e.target.checked)}
                 data-testid="crm-owner-also-studio" />
               {t("studioBox")}
@@ -533,7 +533,7 @@ function FeaturesSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlement
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 6 }}>
             {crm.features.map((f) => (
-              <label key={f.code} style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+              <label key={f.code} style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small }}>
                 <Checkbox checked={chosen.includes(f.code)} disabled={!editable}
                   onChange={() => toggle(f.code)} />
                 {f.label}
@@ -541,7 +541,7 @@ function FeaturesSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlement
             ))}
           </div>
           {editable && (
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: SPACE.sm }}>
               <Button size="sm" variant="secondary" disabled={!dirty} onClick={() => setOpen(true)}>{t("saveFeatures")}</Button>
               {dirty && <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>{t("undo")}</Button>}
             </div>
@@ -614,7 +614,7 @@ function DataRequestsSection({ q, canWrite, active, base, onDone }: {
           {rows.map((r) => {
             const s = crm.dataStatus(r.status);
             return (
-              <li key={r.request_id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+              <li key={r.request_id} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
                 <span style={{ color: K.ink }}>{crm.kindLabel(r.kind)}</span>
                 <Badge tone={s.tone}>{s.label}</Badge>
                 <span style={noteStyle}>{r.raised_at ? formatDateTime(r.raised_at) : ""}</span>
@@ -700,7 +700,7 @@ function RecoverySection({ q, canWrite, active, base, onDone }: {
             tableMinWidth={420}
           />
           {pending ? (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
               <Badge tone="warning">{t("recoveryPending")}</Badge>
               <span style={noteStyle}>{t("completeFrom", formatDateTime(pending.eligible_at))}</span>
               {canWrite && (
@@ -709,7 +709,7 @@ function RecoverySection({ q, canWrite, active, base, onDone }: {
               )}
             </div>
           ) : canWrite && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "flex-end" }}>
               <Button size="sm" variant="secondary" disabled={!active || candidates.length === 0}
                 title={candidates.length === 0 ? t("noCandidate") : undefined}
                 onClick={() => { setCandidate(candidates[0]?.member_id ?? ""); setOpenStart(true); }}>
@@ -775,7 +775,7 @@ function JobsSection({ q, canWrite, locked, base, onDone }: {
       ) : (
         <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
           {rows.map((j) => (
-            <li key={j.job_id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+            <li key={j.job_id} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
               <span style={{ fontFamily: mono }} title={j.job_id}>{shortId(j.job_id)}</span>
               <span style={{ color: K.ink }}>{j.kind}</span>
               <span style={noteStyle}>
@@ -796,7 +796,7 @@ function JobsSection({ q, canWrite, locked, base, onDone }: {
         onDone={() => { setRetry(null); onDone(t("requeued")); }}>
         {retry?.kind === "crm_offboard" ? (
           <div style={{ ...noteStyle, color: K.danger, display: "flex", gap: 6 }}>
-            <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+            <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
             {t("offboardWarn")}
           </div>
         ) : (

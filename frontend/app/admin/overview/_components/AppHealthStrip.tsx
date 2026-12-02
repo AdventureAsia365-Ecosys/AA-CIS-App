@@ -7,7 +7,7 @@
 // api/services/app_health.py, worst of the app's own health check and this traffic), with the same words.
 // AA-1127 C3: the Partner CRM tile (kind "probe") has no traffic numbers: its health check and alarms only.
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { CHART_TOOLTIP, K, useLang, useT } from "../../../_kit";
+import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { BOOKING_ADMIN_URL, TRIPPLANNER_URL } from "../../../../lib/apps";
 import { basisText } from "../../../../lib/platform";
@@ -41,7 +41,7 @@ function Sparkline({ app }: { app: AppHealth }) {
   const data = app.hourly.map((h) => ({ hour: hourLabel(h.hour), ok: Math.max(0, h.requests - h.errors), err: h.errors }));
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", fontSize: 11, color: K.muted, marginBottom: 2 }}>
+      <div style={{ display: "flex", alignItems: "center", fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE["2xs"] }}>
         {t("requestsPerHour")}
         <SourceHint source={HEALTH_SRC.hourly(app.app)} size={11} />
       </div>
@@ -69,15 +69,15 @@ function AlarmList({ alarms, app }: { alarms: AlarmBucket | null; app: AppHealth
   if (!alarms) return null;
   if (alarms.firing.length === 0) {
     return (
-      <div style={{ fontSize: 11, color: K.muted }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>
         {alarms.total > 0 ? t("checksWatching", alarms.total) : t("noChecks")}
         <SourceHint source={HEALTH_SRC.alarms(app)} size={11} />
       </div>
     );
   }
   return (
-    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12, color: K.danger }}>
-      <li style={{ listStyle: "none", marginLeft: -16, color: K.muted, fontSize: 11 }}>
+    <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.danger }}>
+      <li style={{ listStyle: "none", marginLeft: -16, color: K.muted, fontSize: TYPE.caption }}>
         {t("checksFiring", alarms.firing.length, alarms.total)}
         <SourceHint source={HEALTH_SRC.alarms(app)} size={11} />
       </li>
@@ -120,7 +120,7 @@ function TrafficNumbers({ app }: { app: AppHealth }) {
         />
       </div>
       <Sparkline app={app} />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", fontSize: 11, color: K.muted }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted }}>
         {app.client_errors != null && (
           <span>
             {t("rejected4xx")} {fmtInt(app.client_errors)}
@@ -157,14 +157,14 @@ function AppTile({ app }: { app: AppHealth }) {
         background: K.card,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600, color: K.ink }}>{app.label}</div>
-          <div style={{ fontSize: 11, color: K.muted }}>{t(WHAT[app.app])}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t(WHAT[app.app])}</div>
         </div>
         <AppStatusPill status={app.overall?.status} state={app.state} />
       </div>
-      <div style={{ fontSize: 12, color: K.body }}>
+      <div style={{ fontSize: TYPE.caption, color: K.body }}>
         {app.overall?.reason ?? app.state_reason}
         {app.partial && t("stillArriving")}
         {app.overall && app.overall.basis.length > 0 && (
@@ -172,14 +172,14 @@ function AppTile({ app }: { app: AppHealth }) {
         )}
       </div>
       {app.kind === "probe" ? (
-        <div data-testid={`ops-health-${app.app}-probe-only`} style={{ fontSize: 12, color: K.muted }}>
+        <div data-testid={`ops-health-${app.app}-probe-only`} style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("probeOnly")}
           <SourceHint source={HEALTH_SRC.probeOnly} size={11} />
         </div>
       ) : (
         <TrafficNumbers app={app} />
       )}
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 160px" }}>
           <AlarmList alarms={app.alarms} app={app.app} />
         </div>
@@ -188,7 +188,7 @@ function AppTile({ app }: { app: AppHealth }) {
             href={link.href}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ fontSize: 12, color: K.accentDeep, textDecoration: "none", fontWeight: 500, whiteSpace: "nowrap" }}
+            style={{ fontSize: TYPE.caption, color: K.accentDeep, textDecoration: "none", fontWeight: 500, whiteSpace: "nowrap" }}
           >
             {t(link.label)} ↗
           </a>
@@ -216,14 +216,14 @@ export function AppHealthStrip({ section }: { section: Section<HealthData> | und
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
-              gap: 12,
+              gap: SPACE.md,
             }}
           >
             {section.apps.map((a) => (
               <AppTile key={a.app} app={a} />
             ))}
           </div>
-          <div style={{ marginTop: 10, fontSize: 11, color: K.muted, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+          <div style={{ marginTop: 10, fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
             {section.shared_alarms && (
               <span data-testid="ops-health-shared">
                 {t("sharedServices")}{" "}
