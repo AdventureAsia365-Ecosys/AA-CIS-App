@@ -48,7 +48,7 @@ import structlog
 
 logger = structlog.get_logger()
 
-VOICE_MAX_WORDS = 1500
+VOICE_MAX_WORDS = 1500  # technical-constant: bounds the pure-Python O(n*m) word edit distance; gates nothing
 _WORD_RE = re.compile(r"[a-z0-9]+(?:'[a-z]+)?")
 RESULTS = ("carried_over", "not_measured", "lower", "not_lower")
 
