@@ -11,11 +11,11 @@
 //   POST /api/admin/reports/{id}/run              queue report_generate (EX-04, EX-06 today)
 //
 // No polling (S240): load on open + Refresh. Registry text can carry internal issue references: shown through
-// stripIssueIds(). Filters live in the URL (kit FilterBar).
+// stripInternalRefs() and account keys as account IDs (AA-1220). Filters live in the URL (kit FilterBar).
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, RefreshCw } from "lucide-react";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import {
   PageFrame,
   Badge,
@@ -41,7 +41,8 @@ import {
   type Translator,
 } from "../../_kit";
 import { MarkdownView } from "../../_kit/MarkdownView";
-import { stripIssueIds } from "@/lib/issueIds";
+import { stripInternalRefs, stripInternalRefsText } from "@/lib/issueIds";
+import { useAccountIds } from "../_components/useAwsAccounts";
 import {
   DUE_TONE,
   LIST_PATH,
@@ -84,6 +85,9 @@ export default function ReportsBoard() {
 function Board() {
   const t = useT(RM);
   const lang = useLang();
+  // AA-1220: registry text without issue IDs, session codes or Jira keys, and with account IDs for account keys
+  const ids = useAccountIds();
+  const shown = useCallback((text: string) => ids(stripInternalRefs(text)), [ids]);
   const { formatDate, formatDateTime } = useFormat();
   const qc = useQueryClient();
   const { get } = useUrlFilters();
@@ -107,9 +111,9 @@ function Board() {
           <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
             <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
               <span style={{ fontFamily: mono, color: K.muted, marginRight: 6 }}>{r.id}</span>
-              {stripIssueIds(lang === "vi" ? r.name_vi : r.name_en)}
+              {shown(lang === "vi" ? r.name_vi : r.name_en)}
             </span>
-            <span style={{ fontSize: 11.5, color: K.muted }}>{stripIssueIds(r.owner_role)}</span>
+            <span style={{ fontSize: 11.5, color: K.muted }}>{shown(r.owner_role)}</span>
           </span>
         );
       },
@@ -143,7 +147,7 @@ function Board() {
         return <Badge tone={DUE_TONE[s]}>{t(`due_${s}` as "due_ok")}</Badge>;
       },
     },
-  ], [t, lang]);
+  ], [t, lang, shown]);
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: LIST_KEY }); };
   const data = list.data;
@@ -251,6 +255,11 @@ function GenerateAction({ busy, onGenerate }: { busy: boolean; onGenerate: () =>
 function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClose: () => void; onQueued: () => void }) {
   const t = useT(RM);
   const lang = useLang();
+  // AA-1220: registry text without issue IDs, session codes or Jira keys, and with account IDs for account keys
+  const ids = useAccountIds();
+  const shown = useCallback((text: string) => ids(stripInternalRefs(text)), [ids]);
+  // the run output: the same, on its rendered words only (code and links as written)
+  const runText = useCallback((text: string) => ids(stripInternalRefsText(text)), [ids]);
   const toast = useToast();
   const qc = useQueryClient();
   const { formatDateTime } = useFormat();
@@ -308,7 +317,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
   return (
     <Drawer open onClose={onClose} width={760}
       title={<span><span style={{ fontFamily: mono, color: K.muted, marginRight: 8 }}>{report.id}</span>
-        {stripIssueIds(lang === "vi" ? report.name_vi : report.name_en)}</span>}
+        {shown(lang === "vi" ? report.name_vi : report.name_en)}</span>}
       footer={report.runnable ? <GenerateAction busy={busy} onGenerate={() => void generate()} /> : <span style={{ fontSize: 12.5, color: K.muted }}>
         {report.due.state === "retired" ? t("retiredNote", report.retired_on ?? "—") : t("notGeneratedHere")}
       </span>}>
@@ -321,24 +330,31 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
         {detail && (
           <>
             <div style={labelStyle}>{t("decision")}</div>
-            <div style={textStyle}>{stripIssueIds(detail.decision)}</div>
+            <div style={textStyle}>{shown(detail.decision)}</div>
             <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
               margin: "12px 0 0", fontSize: 13 }}>
-              <dt style={{ color: K.muted }}>{t("owner")}</dt><dd style={{ margin: 0 }}>{stripIssueIds(detail.owner_role)}</dd>
-              <dt style={{ color: K.muted }}>{t("audience")}</dt><dd style={{ margin: 0 }}>{stripIssueIds(detail.audience)}</dd>
-              <dt style={{ color: K.muted }}>{t("cadence")}</dt><dd style={{ margin: 0 }}>{stripIssueIds(detail.cadence)}</dd>
-              <dt style={{ color: K.muted }}>{t("channel")}</dt><dd style={{ margin: 0 }}>{stripIssueIds(detail.channel)}</dd>
-              <dt style={{ color: K.muted }}>{t("template")}</dt>
-              <dd style={{ margin: 0, fontFamily: detail.template ? mono : undefined, fontSize: 12 }}>
-                {detail.template ?? t("noTemplate")}
-              </dd>
+              <dt style={{ color: K.muted }}>{t("owner")}</dt><dd style={{ margin: 0 }}>{shown(detail.owner_role)}</dd>
+              <dt style={{ color: K.muted }}>{t("audience")}</dt><dd style={{ margin: 0 }}>{shown(detail.audience)}</dd>
+              <dt style={{ color: K.muted }}>{t("cadence")}</dt><dd style={{ margin: 0 }}>{shown(detail.cadence)}</dd>
               {detail.covered_to && (<>
                 <dt style={{ color: K.muted }}>{t("coveredTo")}</dt><dd style={{ margin: 0 }}>{detail.covered_to}</dd>
               </>)}
             </dl>
+            {/* AA-1220: how the report is made (delivery channel, template file) is an engineering note: collapsed */}
+            <details style={{ marginTop: 10, fontSize: 13 }} data-testid="admin-report-how-made">
+              <summary style={{ cursor: "pointer", color: K.muted }}>{t("howMade")}</summary>
+              <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
+                margin: "8px 0 0" }}>
+                <dt style={{ color: K.muted }}>{t("channel")}</dt><dd style={{ margin: 0 }}>{shown(detail.channel)}</dd>
+                <dt style={{ color: K.muted }}>{t("template")}</dt>
+                <dd style={{ margin: 0, fontFamily: detail.template ? mono : undefined, fontSize: 12 }}>
+                  {detail.template ?? t("noTemplate")}
+                </dd>
+              </dl>
+            </details>
             <div style={labelStyle}>{t("sections")}</div>
             <ul style={{ margin: 0, paddingLeft: 18, ...textStyle }}>
-              {detail.sections.map((s) => <li key={s}>{stripIssueIds(s)}</li>)}
+              {detail.sections.map((s) => <li key={s}>{shown(s)}</li>)}
             </ul>
             <div style={labelStyle}>{t("kpis")}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -346,14 +362,14 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
                 <div key={k.id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px" }}>
                   <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                     <span style={{ fontFamily: mono, fontSize: 12, color: K.muted }}>{k.id}</span>
-                    <span style={{ fontWeight: 600, fontSize: 13 }}>{stripIssueIds(k.name)}</span>
+                    <span style={{ fontWeight: 600, fontSize: 13 }}>{shown(k.name)}</span>
                     <Badge tone={k.snapshotted ? "success" : "neutral"}>
                       {k.snapshotted ? t("measuredDaily") : t("notMeasured")}
                     </Badge>
                   </div>
-                  <div style={{ ...textStyle, fontSize: 12.5, marginTop: 4 }}>{stripIssueIds(k.definition)}</div>
+                  <div style={{ ...textStyle, fontSize: 12.5, marginTop: 4 }}>{shown(k.definition)}</div>
                   <div style={{ fontSize: 12, color: K.muted, marginTop: 4 }}>
-                    {t("threshold")}: {stripIssueIds(k.threshold)}
+                    {t("threshold")}: {shown(k.threshold)}
                     {k.sources.length > 0 && <> · {t("sources")}: <span style={{ fontFamily: mono }}>{k.sources.join(", ")}</span></>}
                   </div>
                 </div>
@@ -391,7 +407,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               </div>
             )}
             {run.data.markdown ? (
-              <MarkdownView markdown={run.data.markdown} resolveHref={() => ({ kind: "text" })}
+              <MarkdownView markdown={run.data.markdown} transformText={runText} resolveHref={() => ({ kind: "text" })}
                 slugForLine={() => undefined} />
             ) : !run.data.error && <div style={{ color: K.muted, fontSize: 13 }}>{t("noOutput")}</div>}
           </div>

@@ -409,6 +409,24 @@ export function levelTone(level: string | null | undefined): ToneName {
 /** A section that did not answer, or answered "not measured": the page shows its reason, never a number. */
 /** The verdict headline: green "All systems normal" only when the API says ok AND no source is missing; a partial
  * answer (nothing open, a core source did not answer) is neutral, never green. */
+/** AA-1220: a synthetic Dev drill item (verdict item "drill-<id>"): a rehearsal, not a problem. */
+export const isDrillItem = (i: Pick<AttentionItem, "id">): boolean => i.id.startsWith("drill-");
+
+/** AA-1220 (S300 audit: drills stay out of the verdict count unless "Show drills" is on): the verdict as the page reads
+ *  it with the drill items left out: the list, the open count, the set-aside count and, when only drills were open,
+ *  the status the API gives with nothing open ("ok" with every source, "partial" when a source did not answer; the
+ *  API's finer "unknown" needs its list of main sources, so a page keeps the neutral "partial"). Pure. */
+export function verdictWithoutDrills(v: Verdict): Verdict {
+  const drills = v.attention.filter(isDrillItem);
+  if (drills.length === 0) return v;
+  const openDrills = drills.filter((i) => i.status === "open").length;
+  const open = Math.max(0, v.open - openDrills);
+  const setAside = v.set_aside === undefined ? undefined : Math.max(0, v.set_aside - (drills.length - openDrills));
+  let status = v.status;
+  if (status === "attention" && open === 0) status = v.unknown.length ? "partial" : "ok";
+  return { ...v, attention: v.attention.filter((i) => !isDrillItem(i)), open, set_aside: setAside, status };
+}
+
 export function verdictHeadline(v: Pick<Verdict, "status" | "unknown">):
   { key: "needYou" | "verdictUnknown" | "verdictPartial" | "allNormal"; tone: ToneName } {
   if (v.status === "attention") return { key: "needYou", tone: "danger" };

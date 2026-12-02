@@ -21,6 +21,8 @@ import {
 } from "@/lib/aiGateway";
 import { BATCHES } from "./batches.messages";
 import { usePageAccess } from "./usePageAccess";
+import { useAccountIds } from "../_components/useAwsAccounts";
+import { stageShown } from "@/lib/issueIds";
 
 const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
 const TABLE_MIN_WIDTH = 1080;
@@ -137,6 +139,7 @@ export default function BatchesTab() {
       : `${t("basisMeasured")} · ${t("worstCase", usd(r.worst_case_usd))}`;
   }, [t]);
 
+  const ids = useAccountIds();
   const columns = useMemo<ColumnDef<BatchRow, unknown>[]>(() => {
     const cols: ColumnDef<BatchRow, unknown>[] = [
       { id: "batch", header: t("colBatch"), accessorFn: (r) => r.consumer ?? "",
@@ -149,8 +152,8 @@ export default function BatchesTab() {
       { id: "where", header: t("colWhere"), accessorFn: (r) => r.model_key ?? "",
         cell: ({ row: { original: r } }) => (
           <div style={{ display: "grid", gap: 2, minWidth: 150 }}>
-            <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{r.model_key ?? "—"}</span>
-            <span style={small}>{[r.stage, r.connection_key].filter(Boolean).join(" · ") || "—"}</span>
+            <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{r.model_key ? ids(r.model_key) : "—"}</span>
+            <span style={small}>{ids([r.stage ? stageShown(r.stage) : null, r.connection_key].filter(Boolean).join(" · ")) || "—"}</span>
           </div>
         ) },
       { id: "phase", header: t("colPhase"), accessorFn: (r) => r.phase ?? r.job_status,
@@ -208,7 +211,7 @@ export default function BatchesTab() {
         ) : null) });
     }
     return cols;
-  }, [t, canSend, basisText]);
+  }, [t, canSend, basisText, ids]);
 
   const totals = q.data?.totals;
   const loading = q.isLoading;

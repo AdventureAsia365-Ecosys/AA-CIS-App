@@ -27,6 +27,7 @@ import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { APP, CALLS, WINDOW } from "./calls.messages";
 import { OUTCOME, SOURCE } from "./messages";
 import { useErrorClassText } from "./useErrorClassText";
+import { stageShown } from "@/lib/issueIds";
 
 const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
 const PAGE = 100;
@@ -91,7 +92,8 @@ export default function CallsTab({ onTrace, onRoute }: {
         return <span>{a && a in APP.en ? ta(a as keyof typeof APP.en) : (a ?? "—")}</span>;
       } },
     { id: "stage", header: t("colStage"), accessorFn: (r) => r.stage ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.stage ?? "—"}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }} title={row.original.stage ?? undefined}>
+        {row.original.stage ? stageShown(row.original.stage) : "—"}</span> },
     { id: "what", header: t("colWhat"), accessorFn: (r) => r.what ?? "",
       cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.what ?? "—"}</span> },
     { id: "model", header: t("colModel"), accessorFn: (r) => r.model ?? r.provider ?? "",

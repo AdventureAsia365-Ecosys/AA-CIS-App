@@ -13,7 +13,7 @@
 // (English by default); a page without a copy in it shows English with a note. Links in the page open /admin/docs
 // for a viewer who may read it (backend flag + the page rule of the role), anything else is plain text
 // (lib/aiGatewayGuide guideLink). Images (AA-1064): a bundle image the page links (doc.assets) loads through
-// GET /api/admin/ai-gateway/guide/asset (spend.read, lib/aiGatewayGuide guideImage); any other stays alt text. Issue references in the page are left out of the text shown (stripIssueIdsMarkdown).
+// GET /api/admin/ai-gateway/guide/asset (spend.read, lib/aiGatewayGuide guideImage); any other stays alt text. Issue references, session codes and Jira keys in the page are left out of the text shown (stripIssueIdsText on the rendered text only: links, images and code stay as written), and an internal account key reads as the account ID (AA-1220, useAccountIds), in the page and in the live tables.
 // Kit only (ADR 0016). testIds: ai-gateway-guide (the tab), ai-gateway-guide-doc, ai-gateway-guide-live-ready.
 
 import { useQuery } from "@tanstack/react-query";
@@ -27,13 +27,14 @@ import { MarkdownView, type MarkdownLink } from "../../_kit/MarkdownView";
 import { outline } from "@/lib/docsReader";
 import {
   GUIDE_API, GUIDE_QUERY_KEY, cellTone, coverageRows, docView, guideImage, guideLink, matrixRows, routeRows,
-  stripIssueIdsMarkdown, type CapRow, type CoverageRow, type GuideDoc, type GuideResp, type MatrixRow,
+  stripIssueIdsText, type CapRow, type CoverageRow, type GuideDoc, type GuideResp, type MatrixRow,
   type RegisterRow, type RouteRow,
 } from "@/lib/aiGatewayGuide";
 import { usd } from "@/lib/aiGateway";
 import { canSeePage } from "@/lib/rbac";
 import { GUIDE_SOURCES, GUIDE_TAB } from "./guideTab.messages";
 import { ACCESS } from "./messages";
+import { useAccountIds } from "../_components/useAwsAccounts";
 
 const small = { fontSize: 12, color: K.muted } as const;
 const code = { fontFamily: mono, fontSize: 12 } as const;
@@ -89,6 +90,11 @@ function isSource(source: string): source is (typeof GUIDE_SOURCES_KEYS)[number]
   return (GUIDE_SOURCES_KEYS as readonly string[]).includes(source);
 }
 
+/** The page's Markdown source and its repo path (empty when the page is not shown). */
+function pageSource(view: ReturnType<typeof docView>): { markdown: string; fromPath: string } {
+  return view.kind === "page" ? { markdown: view.markdown, fromPath: view.path } : { markdown: "", fromPath: "" };
+}
+
 function DocPart({ resp }: { resp: GuideResp }) {
   const t = useT(GUIDE_TAB);
   const lang = useLang();
@@ -98,11 +104,14 @@ function DocPart({ resp }: { resp: GuideResp }) {
   const view = docView(resp, lang);
   const doc = resp.doc && !resp.doc.missing ? (resp.doc as GuideDoc) : undefined;
   const canOpenDocs = canSeePage(role, "/admin/docs");
-  const markdown = useMemo(() => (view.kind === "page" ? stripIssueIdsMarkdown(view.markdown) : ""), [view]);
+  const ids = useAccountIds();
+  // AA-1220: the source goes to the renderer as written (links, images, code and heading slugs stay the source's, as
+  // in the Docs reader); only the words shown change.
+  const { markdown, fromPath } = pageSource(view);
+  const shownText = useCallback((text: string) => ids(stripIssueIdsText(text)), [ids]);
   const headings = useMemo(() => outline(markdown), [markdown]);
   const byLine = useMemo(() => new Map(headings.map((h) => [h.line, h.slug])), [headings]);
   const slugForLine = useCallback((line: number | undefined) => (line ? byLine.get(line) : undefined), [byLine]);
-  const fromPath = view.kind === "page" ? view.path : "";
   const resolveHref = useCallback((href: string | undefined): MarkdownLink => {
     const r = guideLink(href, fromPath, doc?.links, canOpenDocs);
     if (r.kind === "internal") return { kind: "internal", href: r.href, onNavigate: () => router.push(r.href) };
@@ -118,7 +127,7 @@ function DocPart({ resp }: { resp: GuideResp }) {
       <article lang={view.lang} style={{ minWidth: 0 }}>
         {view.fallback && <div style={{ ...small, marginBottom: 10 }}>{t("langFallback")}</div>}
         <MarkdownView markdown={markdown} resolveHref={resolveHref} slugForLine={slugForLine}
-          resolveImage={resolveImage} />
+          resolveImage={resolveImage} transformText={shownText} />
         {doc?.generated_at && (
           <div style={{ ...small, marginTop: 16 }}>{t("published", formatDateTime(doc.generated_at))}</div>
         )}
@@ -136,6 +145,7 @@ function DocPart({ resp }: { resp: GuideResp }) {
 
 function RoutesTable({ resp }: { resp: GuideResp }) {
   const t = useT(GUIDE_TAB);
+  const ids = useAccountIds();
   const routes = resp.live.routes;
   const rows = useMemo(() => routeRows(routes), [routes]);
   const columns = useMemo<ColumnDef<RouteRow, unknown>[]>(() => [
@@ -143,7 +153,7 @@ function RoutesTable({ resp }: { resp: GuideResp }) {
       cell: (c) => <span style={{ ...code, color: K.ink }}>{c.row.original.stage}</span> },
     { id: "role", header: t("colRole"), accessorKey: "role", cell: (c) => <span style={small}>{c.row.original.role}</span> },
     { id: "chain", header: t("colChain"), enableSorting: false,
-      cell: (c) => <span style={code}>{c.row.original.chain.join(" → ")}</span> },
+      cell: (c) => <span style={code}>{ids(c.row.original.chain.join(" → "))}</span> },
     { id: "first", header: t("colServesFirst"), accessorFn: (r) => r.first ?? "",
       cell: (c) => {
         const r = c.row.original;
@@ -151,14 +161,14 @@ function RoutesTable({ resp }: { resp: GuideResp }) {
         if (!r.first) return <Badge tone="danger">{t("noLiveModel")}</Badge>;
         return (
           <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={code}>{r.first}</span>
+            <span style={code}>{ids(r.first)}</span>
             {r.servedByFallback && <Badge tone="warning" dot={false}>{t("servedByFallback")}</Badge>}
           </span>
         );
       } },
     { id: "skipped", header: t("colSkipped"), enableSorting: false,
-      cell: (c) => <span style={small}>{c.row.original.skipped.join("; ") || "—"}</span> },
-  ], [t]);
+      cell: (c) => <span style={small}>{ids(c.row.original.skipped.join("; ")) || "—"}</span> },
+  ], [t, ids]);
   return (
     <Section title={t("routesTitle")} padded={false}
       description={routes ? t("routesHelp", routes.version, routes.order_mode) : undefined}>
@@ -172,6 +182,7 @@ function RoutesTable({ resp }: { resp: GuideResp }) {
 function MatrixTable({ resp }: { resp: GuideResp }) {
   const t = useT(GUIDE_TAB);
   const ta = useT(ACCESS);
+  const ids = useAccountIds();
   const matrix = resp.live.matrix;
   const { rows } = useMemo(() => matrixRows(matrix), [matrix]);
   const columns = useMemo<ColumnDef<MatrixRow, unknown>[]>(() => [
@@ -193,13 +204,13 @@ function MatrixTable({ resp }: { resp: GuideResp }) {
               "unconfigured"].includes(state) ? ta(state as "ok") : state);
             return (
               <Badge key={key} tone={TONE[tone]} dot={false}>
-                <span style={code}>{i + 1}. {key}</span>&nbsp;· {label}
+                <span style={code}>{i + 1}. {ids(key)}</span>&nbsp;· {label}
               </Badge>
             );
           })}
         </span>
       ) },
-  ], [t, ta]);
+  ], [t, ta, ids]);
   return (
     <Section title={t("matrixTitle")} description={t("matrixHelp")} padded={false}>
       <DataTable<MatrixRow> tableId="ai-gateway-guide-matrix" data={rows} columns={columns}
@@ -211,13 +222,14 @@ function MatrixTable({ resp }: { resp: GuideResp }) {
 
 function RegisterTable({ rows }: { rows: RegisterRow[] }) {
   const t = useT(GUIDE_TAB);
+  const ids = useAccountIds();
   const ta = useT(ACCESS);
   const columns = useMemo<ColumnDef<RegisterRow, unknown>[]>(() => [
     { id: "connection", header: t("colConnection"), accessorKey: "connection_key",
       cell: (c) => (
         <span style={{ display: "grid" }}>
-          <span style={{ ...code, color: K.ink }}>{c.row.original.connection_key}</span>
-          {c.row.original.label && <span style={small}>{c.row.original.label}</span>}
+          <span style={{ ...code, color: K.ink }}>{ids(c.row.original.connection_key)}</span>
+          {c.row.original.label && <span style={small}>{ids(c.row.original.label)}</span>}
         </span>
       ) },
     { id: "kind", header: t("colKind"), accessorKey: "kind", cell: (c) => <span style={small}>{c.row.original.kind}</span> },
@@ -235,7 +247,7 @@ function RegisterTable({ rows }: { rows: RegisterRow[] }) {
     { id: "deployments", header: t("colDeployments"), accessorKey: "deployments",
       cell: (c) => <span style={small}>{t("deploymentsOf", c.row.original.deployments_enabled,
                                           c.row.original.deployments)}</span> },
-  ], [t, ta]);
+  ], [t, ta, ids]);
   return (
     <Section title={t("registerTitle")} description={t("registerHelp")} padded={false}>
       <DataTable<RegisterRow> tableId="ai-gateway-guide-register" data={rows} columns={columns}
@@ -247,9 +259,10 @@ function RegisterTable({ rows }: { rows: RegisterRow[] }) {
 
 function CapsTable({ rows }: { rows: CapRow[] }) {
   const t = useT(GUIDE_TAB);
+  const ids = useAccountIds();
   const columns = useMemo<ColumnDef<CapRow, unknown>[]>(() => [
     { id: "connection", header: t("colConnection"), accessorKey: "connection_key",
-      cell: (c) => <span style={{ ...code, color: K.ink }}>{c.row.original.connection_key}</span> },
+      cell: (c) => <span style={{ ...code, color: K.ink }}>{ids(c.row.original.connection_key)}</span> },
     { id: "budget", header: t("colBudget"), accessorFn: (r) => r.monthly_budget_usd ?? -1, meta: { align: "right" },
       cell: (c) => <span style={code}>{c.row.original.monthly_budget_usd == null ? t("noBudget")
         : usd(c.row.original.monthly_budget_usd, 2)}</span> },
@@ -260,7 +273,7 @@ function CapsTable({ rows }: { rows: CapRow[] }) {
       cell: (c) => <span style={small}>{c.row.original.monthly_budget_usd == null ? "—"
         : `${c.row.original.hard_stop ? t("stopsAtCap") : t("alertOnly")} · ${c.row.original.alert_pct ?? "—"} %`}
       </span> },
-  ], [t]);
+  ], [t, ids]);
   return (
     <Section title={t("capsTitle")} description={t("capsHelp")} padded={false}>
       <DataTable<CapRow> tableId="ai-gateway-guide-caps" data={rows} columns={columns}
@@ -272,6 +285,7 @@ function CapsTable({ rows }: { rows: CapRow[] }) {
 
 function CoverageTable({ rows }: { rows: CoverageRow[] }) {
   const t = useT(GUIDE_TAB);
+  const ids = useAccountIds();
   const columns = useMemo<ColumnDef<CoverageRow, unknown>[]>(() => [
     { id: "stage", header: t("colStage"), accessorKey: "stage",
       cell: (c) => <span style={{ ...code, color: K.ink }}>{c.row.original.stage}</span> },
@@ -283,8 +297,8 @@ function CoverageTable({ rows }: { rows: CoverageRow[] }) {
         return <Badge tone="danger">{t("statusNone")}</Badge>;
       } },
     { id: "live", header: t("colLiveModel"), accessorFn: (r) => r.live ?? "",
-      cell: (c) => <span style={code}>{c.row.original.live ?? "—"}</span> },
-  ], [t]);
+      cell: (c) => <span style={code}>{c.row.original.live ? ids(c.row.original.live) : "—"}</span> },
+  ], [t, ids]);
   return (
     <Section title={t("coverageTitle")} description={t("coverageHelp")} padded={false}>
       <DataTable<CoverageRow> tableId="ai-gateway-guide-coverage" data={rows} columns={columns}

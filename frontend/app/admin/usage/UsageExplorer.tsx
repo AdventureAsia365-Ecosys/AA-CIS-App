@@ -30,6 +30,9 @@ import {
   type InvoiceRow, type InvoicesResp, type Metric, type OptionsResp, type SavedView,
 } from "@/lib/usageExplorer";
 import { DIM, GRAN, M, MET, RANGE } from "./messages";
+import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
+import { withAccountIds } from "@/lib/awsAccounts";
+import { stageShown } from "@/lib/issueIds";
 
 const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
 type ChartMetric = "requests" | "tokens" | "cost_usd";
@@ -114,10 +117,14 @@ function Explorer() {
   const filters = resp?.filters ?? {};
   const activeView = views.data?.views.find((v) => viewHref(v.query) === viewHref(q));
 
+  const accounts = useAwsAccounts();
+  const accountWords = useAccountText();
+  // AA-1220: a connection / model value never shows an internal account key; the account ID stands in.
   const dimText = (d: GroupKey, v: string | undefined) => {
     if (v == null || v === "" || v === NONE) return t("noneValue");
     if (d === "tenant") return tenantNames[v] ?? v.slice(0, 8);
-    return v;
+    if (d === "stage") return stageShown(v);
+    return withAccountIds(v, accounts, accountWords);
   };
 
   const drill = (row: Pick<ExplorerRow, "dims" | "bucket">) =>
@@ -159,7 +166,8 @@ function Explorer() {
       id: g, header: td(g), accessorFn: (r) => r.dims[g] ?? "",
       cell: ({ row }) => (
         <span style={{ fontFamily: g === "tenant" || g === "time" ? undefined : mono, fontSize: 12 }}
-          title={row.original.dims[g] || undefined}>
+          title={row.original.dims[g] ? withAccountIds(row.original.dims[g] as string, accounts, accountWords)
+            : undefined}>
           {dimText(g, row.original.dims[g])}
         </span>
       ),
@@ -182,7 +190,7 @@ function Explorer() {
         );
       } },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [groupKey, perUnit, resp, tenantNames, t, td, tm]);
+  ], [groupKey, perUnit, resp, tenantNames, t, td, tm, accounts, accountWords]);
 
   const exportCsv = () => {
     if (!resp) return;
@@ -392,7 +400,8 @@ function Explorer() {
                   {values.length === 0 && <span style={small}>{options.isLoading ? "…" : t("filtersNone")}</span>}
                   {values.map((v) => (
                     <ChipButton key={v} size="sm" role="checkbox" selected={chosen.includes(v)}
-                      onClick={() => set(`f_${d}`, toggleValue(q, d, v))} title={v}>
+                      onClick={() => set(`f_${d}`, toggleValue(q, d, v))}
+                      title={withAccountIds(v, accounts, accountWords)}>
                       {dimText(d, v)}
                     </ChipButton>
                   ))}
@@ -424,11 +433,14 @@ function InvoiceCard({ month, onMonth, data, loading, error }: {
   month: string; onMonth: (m: string) => void; data?: InvoicesResp; loading: boolean; error: string | null;
 }) {
   const t = useT(M);
+  const accounts = useAwsAccounts();
+  const accountWords = useAccountText();
   const columns = useMemo<ColumnDef<InvoiceRow, unknown>[]>(() => [
     { id: "provider", header: t("colProvider"), accessorKey: "provider",
       cell: ({ row }) => <Badge dot={false}>{row.original.provider}</Badge> },
-    { id: "account", header: t("colAccount"), accessorFn: (r) => r.account ?? "",
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{row.original.account ?? "—"}</span> },
+    { id: "account", header: t("colAccount"), accessorFn: (r) => withAccountIds(r.account ?? "", accounts, accountWords),
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>
+        {row.original.account ? withAccountIds(row.original.account, accounts, accountWords) : "—"}</span> },
     { id: "requests", header: t("colRequests"), accessorKey: "requests", meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtInt(row.original.requests)}</span> },
     { id: "ledger", header: t("colLedger"), accessorKey: "ledger_usd", meta: { align: "right" },
@@ -441,7 +453,7 @@ function InvoiceCard({ month, onMonth, data, loading, error }: {
       ) },
     { id: "invoice", header: t("colInvoice"), accessorFn: (r) => r.invoice_usd ?? -1, meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtUsd(row.original.invoice_usd)}</span> },
-  ], [t]);
+  ], [t, accounts, accountWords]);
   return (
     <Section title={t("invoiceTitle")} description={t("invoiceHint")} padded={false} testId="usage-explorer-invoices"
       actions={

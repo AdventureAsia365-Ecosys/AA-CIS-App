@@ -16,6 +16,8 @@
 //     (lib/markdownCallouts.ts, a remark plugin: the content stays ordinary Markdown).
 // AA-1133: a fenced code block shows its language (```bash -> "Bash") and a Copy button (the block's text, as
 // written); Mermaid blocks stay diagrams.
+// AA-1220: `transformText` changes the words shown (text nodes and image alt text, lib/markdownText) and never a link
+// target, an image source or code, so links keep resolving and a copied command is the one written.
 // Heading ids come from `slugForLine` (the page builds them from the same text as its table of contents), prefixed
 // with "doc-" so they never collide with ids of the shell.
 
@@ -30,6 +32,7 @@ import { CALLOUT_MESSAGES } from "@/lib/markdownCallouts.messages";
 import { useT } from "./core/useI18n";
 import { SHELL_MESSAGES } from "./shell.messages";
 import { codeLanguage } from "@/lib/docsReader";
+import { remarkTransformText, type TextTransform } from "@/lib/markdownText";
 
 export type MarkdownLink =
   | { kind: "internal"; href: string; onNavigate: () => void }
@@ -102,6 +105,7 @@ const CSS = `
 `;
 
 const REMARK_PLUGINS = [remarkGfm, remarkCallouts];
+type RemarkPlugins = React.ComponentProps<typeof ReactMarkdown>["remarkPlugins"];
 
 type Props = {
   markdown: string;
@@ -111,6 +115,8 @@ type Props = {
   slugForLine: (line: number | undefined) => string | undefined;
   /** AA-697: a same-origin URL for an image the page can show (an SVG of its docs bundle), or null for alt text. */
   resolveImage?: (src: string | undefined) => string | null;
+  /** AA-1220: how the page's words read (internal references out, account IDs in); links, images and code untouched. */
+  transformText?: TextTransform;
 };
 
 type HastNode = { type?: string; value?: string; tagName?: string; properties?: { className?: unknown };
@@ -180,8 +186,12 @@ export function scrollToHeading(slug: string): boolean {
   return true;
 }
 
-export function MarkdownView({ markdown, resolveHref, slugForLine, resolveImage }: Props) {
+export function MarkdownView({ markdown, resolveHref, slugForLine, resolveImage, transformText }: Props) {
   const t = useT(SHELL_MESSAGES);
+  const remarkPlugins = React.useMemo<RemarkPlugins>(
+    () => (transformText ? [...REMARK_PLUGINS, [remarkTransformText, transformText]] : REMARK_PLUGINS),
+    [transformText],
+  );
   const callout = useT(CALLOUT_MESSAGES);
   const components = React.useMemo<Components>(() => {
     const heading = (Tag: "h1" | "h2" | "h3" | "h4" | "h5" | "h6") =>
@@ -277,7 +287,7 @@ export function MarkdownView({ markdown, resolveHref, slugForLine, resolveImage 
   return (
     <div className="aa-md">
       <style>{CSS}</style>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} skipHtml components={components}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} skipHtml components={components}>
         {markdown}
       </ReactMarkdown>
     </div>

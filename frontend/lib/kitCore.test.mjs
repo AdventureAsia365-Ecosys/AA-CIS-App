@@ -564,6 +564,48 @@ test("AA-1200 copy check: a JSX sentence followed by an inline expression on the
   assert.equal(copyTextIssues("View.tsx", link).length, 1);
 });
 
+test("AA-1220 copy check: internal labels in a message file, each pattern", () => {
+  const k = (n) => "acc" + n;
+  const msgs = [
+    "export const M = {",
+    '  a: "Fixed in AA-1220 last week",',
+    '  b: "Stage adhoc_aa1200 ran",',
+    '  c: "As decided in S278",',
+    '  d: "See the epic PR-20 for the weekly report",',
+    '  e: "Comment on KAN-20",',
+    `  f: "Served by ${k(3)} Bedrock",`,
+    `  g: "gpt-6-luna@${k(1)}",`,
+    '  h: "Repo AA-Partner, bucket S3, PR #12, account, accent, CIS 370",',
+    "};",
+  ].join("\n");
+  const issues = copyTextIssues("page.messages.ts", msgs);
+  assert.deepEqual(issues.map(([line]) => line), [2, 3, 4, 5, 6, 7, 8]);
+  assert.match(issues[0][1], /issue ID/);
+  assert.match(issues[1][1], /issue ID/);
+  assert.match(issues[2][1], /session code/);
+  assert.match(issues[3][1], /Jira key/);
+  assert.match(issues[4][1], /Jira key/);
+  assert.match(issues[5][1], /account key/);
+  assert.match(issues[6][1], /account key/);
+  // A comment may name them (it is not copy).
+  assert.deepEqual(copyTextIssues("page.messages.ts", "// AA-1220 S301 PR-20\nexport const M = {};"), []);
+});
+
+test("AA-1220 copy check: an internal score label only fails tenant copy", () => {
+  const msgs = [
+    "export const M = {",
+    "  a: (n) => `Score ${n}`,",
+    '  b: "SCORE: {0}",',
+    '  c: "Your score: {score}% (pass mark {pct}%)",',
+    '  d: "Best score: {pct}%",',
+    "};",
+  ].join("\n");
+  assert.deepEqual(copyTextIssues("writer.messages.ts", msgs), []);
+  const tenant = copyTextIssues("writer.messages.ts", msgs, { tenant: true });
+  assert.deepEqual(tenant.map(([line]) => line), [2, 3]);
+  assert.match(tenant[0][1], /internal score/);
+});
+
 test("AA-1200 copy check: the CIS frontend has no copy problem", () => {
   assert.deepEqual(copyTextProblems(FRONTEND, { ignore: ["node_modules"] }), []);
 });

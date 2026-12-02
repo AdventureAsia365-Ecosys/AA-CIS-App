@@ -4,10 +4,12 @@
 // filters, sort and the resolved items of the range. The verdict and its rows come from the API (ops_status/verdict.py).
 
 import Link from "next/link";
-import { Badge, K, Section, TONE, useFormat, type Tone } from "../../../_kit";
+import { useState } from "react";
+import { Badge, K, LinkButton, Section, TONE, useFormat, type Tone } from "../../../_kit";
+import { stripInternalRefs } from "@/lib/issueIds";
 import {
   APP_LABEL, ITEM_STATES, SEVERITIES, countBy, filterAttention, levelTone, parseSort, severityRank, sortRows,
-  verdictHeadline, withSort, type AttentionItem, type Verdict as V, type View, type SetView,
+  verdictHeadline, verdictWithoutDrills, isDrillItem as isDrill, withSort, type AttentionItem, type Verdict as V, type View, type SetView,
 } from "@/lib/opsStatus";
 import { ChipFilter, ClampText, SortSelect, rowWrap, small, sortOptions, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
@@ -66,7 +68,7 @@ function ItemRow({ item, range, rules, canAck }: {
         <Badge tone={levelTone(item.severity) as Tone}>{item.severity.toUpperCase()}</Badge>
         <Badge tone="neutral" dot={false}>{w.app(item.app)}</Badge>
         <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}
-          data-testid={`status-att-${item.id}-title`}>{w.text(item.msg, item.title)}</span>
+          data-testid={`status-att-${item.id}-title`}>{stripInternalRefs(w.text(item.msg, item.title))}</span>
         {item.status !== "open" && <Badge tone="info" dot={false}>{stateLabel(item.status, t)}</Badge>}
         <span style={{ marginLeft: "auto", ...rowWrap }}>
           <AckControls item={item} rules={rules} range={range} canAck={canAck} />
@@ -116,12 +118,32 @@ function Chips({ v, t }: { v: V; t: ST }) {
   );
 }
 
+/** The items of the apps in view; a drill item only when drills are shown. */
+function inScope(items: AttentionItem[], view: View, drills: boolean): AttentionItem[] {
+  return items.filter((i) => (drills || !isDrill(i)) && filterAttention([i], { apps: view.apps, sev: [], st: [] }).length);
+}
+
+/** "N drill items hidden · Show drills" (or "Hide drills"); nothing when the verdict has no drill item. */
+function DrillToggle({ count, shown, onToggle }: { count: number; shown: boolean; onToggle: () => void }) {
+  const t = useST();
+  if (count === 0) return null;
+  return (
+    <span style={{ ...rowWrap, ...small }} data-testid="status-drills">
+      {!shown && t("drillsHidden", count)}
+      <LinkButton size="sm" onClick={onToggle}>{shown ? t("hideDrills") : t("showDrills")}</LinkButton>
+    </span>
+  );
+}
+
 export function VerdictCard({ verdict, view, setView, rules, canAck = false, trail = [] }: {
   verdict: V; view: View; setView: SetView; rules?: AckRules; canAck?: boolean; trail?: AckTrailRow[];
 }) {
   const t = useST();
-  const h = headline(verdict, t);
-  const scoped = verdict.attention.filter((i) => filterAttention([i], { apps: view.apps, sev: [], st: [] }).length);
+  // AA-1220: a synthetic Dev drill (verdict item "drill-<id>") is a rehearsal, not a problem: out of the list and out
+  // of the headline count until "Show drills"; the count says how many are hidden, so nothing disappears silently.
+  const [drills, setDrills] = useState(false);
+  const h = headline(drills ? verdict : verdictWithoutDrills(verdict), t);
+  const scoped = inScope(verdict.attention, view, drills);
   const shown = filterAttention(scoped, view);
   const sort = parseSort(view.sort.att, SORT_DEFAULT);
   const rows = sortRows(shown, sortValue(sort.col), sort.dir);
@@ -142,6 +164,8 @@ export function VerdictCard({ verdict, view, setView, rules, canAck = false, tra
             <ChipFilter label={t("status")} testId="status-st" value={view.st} onChange={(f) => setView((v) => ({ st: f(v.st) }))}
               options={ITEM_STATES.filter((s) => s === "open" || st[s]).map((s) => ({ value: s,
                 label: stateLabel(s, t), count: st[s] ?? 0 }))} />
+            <DrillToggle count={verdict.attention.filter(isDrill).length} shown={drills}
+              onToggle={() => setDrills((d) => !d)} />
             <span style={{ marginLeft: "auto" }}>
               <SortSelect label={t("sortBy")} value={`${sort.col}:${sort.dir}`}
                 onChange={(s) => setView((v) => ({ sort: withSort(v.sort, "att", s === SORT_DEFAULT ? "" : s) }))}

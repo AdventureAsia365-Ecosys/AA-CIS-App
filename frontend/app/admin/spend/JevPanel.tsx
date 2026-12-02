@@ -12,6 +12,7 @@ import { DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, t
 import { aiGatewayHref } from "@/lib/aiGateway";
 import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
+import { stageShown } from "@/lib/issueIds";
 
 interface StageCalls { stage: string; calls: number; cost_usd: number; tokens_in: number }
 interface StageVerdicts {
@@ -63,7 +64,7 @@ export default function JevPanel({ days }: { days: number }) {
   }, [summary.data]);
 
   const columns = useMemo<ColumnDef<StageRow, unknown>[]>(() => [
-    { accessorKey: "stage", header: t("colStage"), cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.stage}</span> },
+    { accessorKey: "stage", header: t("colStage"), cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }} title={c.row.original.stage}>{stageShown(c.row.original.stage)}</span> },
     {
       accessorKey: "billed_usd", header: t("colBilled"), meta: { align: "right" },
       cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{usd(c.row.original.billed_usd, 4)}</span>,

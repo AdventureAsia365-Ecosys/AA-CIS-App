@@ -4,7 +4,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiGet, useLang } from "../../_kit";
 import { AWS_ACCOUNT_MESSAGES } from "@/lib/awsAccounts.messages";
-import type { AccountText, AwsAccounts, AwsAccountsResp } from "@/lib/awsAccounts";
+import { useCallback } from "react";
+import { withAccountIds, type AccountText, type AwsAccounts, type AwsAccountsResp } from "@/lib/awsAccounts";
 
 export function useAwsAccounts(): AwsAccounts | undefined {
   const q = useQuery({
@@ -20,4 +21,12 @@ export function useAwsAccounts(): AwsAccounts | undefined {
 /** AA-994: the words accountName() / accountLabel() use, in the UI language (pass as their last argument). */
 export function useAccountText(): AccountText {
   return AWS_ACCOUNT_MESSAGES[useLang()];
+}
+
+/** AA-1220: a function that shows free text from elsewhere (a connection or deployment key, repo Markdown, a registry
+ *  row) with every internal account key replaced by the account ID (lib/awsAccounts withAccountIds). */
+export function useAccountIds(): (text: string) => string {
+  const dir = useAwsAccounts();
+  const words = useAccountText();
+  return useCallback((text: string) => withAccountIds(text, dir, words), [dir, words]);
 }

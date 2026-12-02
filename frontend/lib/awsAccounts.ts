@@ -110,3 +110,32 @@ export function withAccountNames(value: unknown, dir?: AwsAccounts | null, text:
   }
   return value;
 }
+
+/** An account key inside free text ("acc3 Bedrock", "gpt-6-luna@<key>", "bedrock:acc2", "acc2-usw2"). */
+const ACCOUNT_KEY_IN_TEXT = /(?<![A-Za-z0-9_])acc[0-9]+(?![0-9])/g;
+
+/** AA-1220: plain text from elsewhere (a registry field, a connection key, the words of a Markdown page: MarkdownView
+ *  applies it to text nodes only, never to a whole Markdown source, whose code and links must stay as written) with
+ *  every account key replaced by what accountName() shows: the account ID once the directory has loaded, "AWS account" before (never
+ *  a guess such as "Retired account" while the directory is unknown). */
+export function withAccountIds(text: string, dir?: AwsAccounts | null, words: AccountText = ACCOUNT_TEXT): string {
+  if (!text || !text.includes("acc")) return text;
+  return text.replace(ACCOUNT_KEY_IN_TEXT, (key) => (dir ? accountName(key, dir, words) || words.unresolved
+    : words.unresolved));
+}
+
+/** The providers a usage connection key ("bedrock:<account>", "openai", "anthropic") names, as product names. */
+const FAMILY_LABELS: Readonly<Record<string, string>> = {
+  bedrock: "Bedrock", openai: "OpenAI", anthropic: "Anthropic", azure_openai: "Azure OpenAI", cohere: "Cohere",
+  google: "Google", mapbox: "Mapbox", dataforseo: "DataForSEO",
+};
+
+/** AA-1220: how a page names a usage connection key of the status page ("bedrock:<account key>" or a family):
+ *  "Bedrock · <account ID>", "OpenAI". Never the account key. */
+export function connectionKeyLabel(key: string, dir?: AwsAccounts | null, words: AccountText = ACCOUNT_TEXT): string {
+  const i = key.indexOf(":");
+  const fam = i < 0 ? key : key.slice(0, i);
+  const famLabel = FAMILY_LABELS[fam] ?? fam;
+  if (i < 0) return withAccountIds(famLabel, dir, words);
+  return `${famLabel} · ${withAccountIds(key.slice(i + 1), dir, words)}`;
+}

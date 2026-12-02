@@ -109,44 +109,10 @@ export function docView(resp: Pick<GuideResp, "doc" | "doc_reason"> | undefined,
            fallback: lang !== "en" };
 }
 
-// An issue reference: "AA-1042", "AA-646/650", with its slice words ("AA-1025 H1a", "AA-1002 S4").
-const ISSUE = String.raw`AA-[0-9]+(?:\/[0-9]+)?(?:[ \t]+[A-Z][A-Za-z0-9.]*(?![A-Za-z0-9.]*[a-z]{3}))*`;
-const ISSUE_PAREN = new RegExp(String.raw`[ \t]*\([ \t]*${ISSUE}[ \t]*\)`, "g");
-const ISSUE_LIST_HEAD = new RegExp(String.raw`${ISSUE}[ \t]*,[ \t]*`, "g");
-const ISSUE_LIST_TAIL = new RegExp(String.raw`[ \t]*,[ \t]*${ISSUE}`, "g");
-const ISSUE_BARE = new RegExp(String.raw`(?<![A-Za-z0-9-])${ISSUE}`, "g");
-
-function stripProse(text: string): string {
-  if (!text.includes("AA-")) return text;
-  return text
-    .replace(ISSUE_PAREN, "")
-    .replace(ISSUE_LIST_HEAD, "")
-    .replace(ISSUE_LIST_TAIL, "")
-    .replace(ISSUE_BARE, "")
-    .replace(/\([ \t]*[,/;][ \t]*/g, "(")
-    .replace(/[ \t]*[,/;][ \t]*\)/g, ")")
-    .replace(/\([ \t]*\)/g, "")
-    .replace(/(\S)[ \t]{2,}/g, "$1 ")
-    .replace(/[ \t]+([,.;:)])/g, "$1");
-}
-
-/** The page text without internal issue references (no issue IDs in what a page shows; the docs keep them for
- *  engineers). Line by line so the Markdown structure stays: indentation, list markers and tables are kept, a fenced
- *  block and an inline code span are left as written. */
-export function stripIssueIdsMarkdown(markdown: string): string {
-  let fence: string | null = null;
-  return markdown.split("\n").map((line) => {
-    const f = /^\s*(```+|~~~+)/.exec(line);
-    if (f) {
-      if (fence === null) fence = f[1][0];
-      else if (f[1][0] === fence) fence = null;
-      return line;
-    }
-    if (fence !== null || !line.includes("AA-")) return line;
-    // odd parts are inline code spans: kept as written
-    return line.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : stripProse(part))).join("");
-  }).join("\n");
-}
+/** The words of the page without internal references (issue IDs, session codes, Jira keys): the one implementation
+ *  every page that renders repo Markdown uses, on the parsed page's text nodes only (MarkdownView transformText,
+ *  lib/markdownText), so links, images and code stay as written (AA-1220). */
+export { stripInternalRefsText as stripIssueIdsText } from "./issueIds.ts";
 
 /** How one link of the page renders (MarkdownView's MarkdownLink without the click handler): another published page
  *  opens the docs reader only when this viewer may read /admin/docs (backend flag AND the page rule of the viewer's

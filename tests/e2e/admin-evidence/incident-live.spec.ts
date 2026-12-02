@@ -5,7 +5,7 @@
 // the live check uses.
 //
 //   1. CIS sign-in by e-mail code (codes in inbound-admin/);
-//   2. /admin/overview > Incidents > Declare (UI): title "SYNTHETIC AA-1198 live check ...", SEV3, saved (201);
+//   2. /admin/overview > Incidents > Declare (UI): title "SYNTHETIC incident live check ..." (AA-1220: no issue ID in data a page shows), SEV3, saved (201);
 //   3. update through the API: status identified + a note, then monitoring (200 each);
 //   4. close through the UI drawer or the API: status resolved + a note (200);
 //   5. GET the incident: its timeline (declared, status changes, notes) and the lesson draft; drawer screenshots.
@@ -29,7 +29,7 @@ import { STAFF_AUTH_HOST, signInByEmailCode } from '../helpers/cognitoSignIn';
 const CIS = 'https://aa-cis.lumiguides.it.com';
 const SHOTS = 'tests/e2e/results/admin-evidence';
 const STAMP = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
-const TITLE = `SYNTHETIC AA-1198 live check incident ${STAMP}`;
+const TITLE = `SYNTHETIC incident live check ${STAMP}`;
 
 async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/incident-live-${name}.png`, fullPage: true });
@@ -107,7 +107,7 @@ async function declareUpdateClose(page: Page, report: Record<string, unknown>): 
     return r.status();
   };
   report.update_identified = await upd({ status: 'identified',
-    note: 'SYNTHETIC: cause identified for the AA-1198 live check (no real impact).' });
+    note: 'SYNTHETIC: cause identified for the incident live check (no real impact).' });
   report.update_monitoring = await upd({ status: 'monitoring', note: 'SYNTHETIC: watching for one tick.' });
 
   // 4. close
