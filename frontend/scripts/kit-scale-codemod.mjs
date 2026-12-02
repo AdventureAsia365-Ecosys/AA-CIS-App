@@ -60,79 +60,78 @@ export function fontExpr(px, snap = true) {
   return step ? `TYPE.${step}` : null;
 }
 
-/** How one value leaf converts: { text, names, change } for a raw literal, { keep: true } for a non-raw leaf, null when
- *  the leaf is raw but has no token. `kind` is "font" or "space". */
-function convertLeaf(node, kind, src, snap) {
-  if (node.type === "Literal" && typeof node.value === "number") {
-    if (node.value === 0) return { keep: true };
-    const px = node.value;
-    return leafFor(px, kind, snap);
-  }
-  if (node.type === "Literal" && typeof node.value === "string") {
-    const toks = node.value.trim().split(/\s+/);
-    if (!toks.some((t) => /\d/.test(t) && t !== "0")) return { keep: true };
-    if (kind === "font") {
-      if (toks.length !== 1) return null;
-      const px = tokenPx(toks[0]);
-      return px == null || px === 0 ? null : leafFor(px, kind, snap);
-    }
-    const parts = [];
-    const names = new Set();
-    let raw = false;
-    for (const t of toks) {
-      if (t === "auto") { parts.push("auto"); continue; }
-      const px = tokenPx(t);
-      if (px == null) return null;
-      if (px === 0) { parts.push("0"); continue; }
-      const expr = SPACE_EXPR[px];
-      if (!expr) return null;
-      raw = true;
-      names.add(expr.startsWith("space(") ? "space" : "SPACE");
-      parts.push(`\${${expr}}`);
-    }
-    if (!raw) return { keep: true };
-    const text = parts.length === 1 ? parts[0].slice(2, -1) : `\`${parts.join(" ")}\``;
-    return { text, names, change: `${node.value.trim()}` };
-  }
-  if (node.type === "ConditionalExpression") {
-    const a = convertLeaf(node.consequent, kind, src, snap);
-    const b = convertLeaf(node.alternate, kind, src, snap);
-    if (!a || !b) return null;
-    if (a.keep && b.keep) return { keep: true };
-    const t = (r, n) => (r.keep ? src.getText(n) : r.text);
-    return {
-      text: `${src.getText(node.test)} ? ${t(a, node.consequent)} : ${t(b, node.alternate)}`,
-      names: new Set([...(a.names ?? []), ...(b.names ?? [])]),
-      change: [a.change, b.change].filter(Boolean).join(", "),
-      parts: [a, b].filter((r) => !r.keep),
-    };
-  }
-  if (node.type === "LogicalExpression") {
-    const a = convertLeaf(node.left, kind, src, snap);
-    const b = convertLeaf(node.right, kind, src, snap);
-    if (!a || !b) return null;
-    if (a.keep && b.keep) return { keep: true };
-    const t = (r, n) => (r.keep ? src.getText(n) : r.text);
-    return {
-      text: `${t(a, node.left)} ${node.operator} ${t(b, node.right)}`,
-      names: new Set([...(a.names ?? []), ...(b.names ?? [])]),
-      change: [a.change, b.change].filter(Boolean).join(", "),
-      parts: [a, b].filter((r) => !r.keep),
-    };
-  }
-  // Identifiers, members, calls: not raw. Anything else that may hold a raw size (arithmetic, unary minus, template
-  // literals, `as` casts) is left for a hand edit.
-  if (["Identifier", "MemberExpression", "CallExpression", "ChainExpression"].includes(node.type)) return { keep: true };
-  return null;
+const KEEP = { keep: true };
+const nameOf = (expr) => (expr.startsWith("space(") ? "space" : "SPACE");
+
+/** The token for one raw size in px, or null: { text, names, px, to }. */
+function leafFor(px, kind, snap) {
+  const expr = kind === "font" ? fontExpr(px, snap) : SPACE_EXPR[px];
+  if (!expr) return null;
+  return { text: expr, names: new Set([kind === "font" ? "TYPE" : nameOf(expr)]), px, to: expr };
 }
 
-function leafFor(px, kind, snap) {
-  if (kind === "font") {
-    const expr = fontExpr(px, snap);
-    return expr ? { text: expr, names: new Set(["TYPE"]), change: `${px}`, px, to: expr } : null;
+/** One token of a spacing shorthand: its text in the new template ("auto", "0", "${SPACE.sm}"), or null. */
+function shorthandPart(tok, names) {
+  if (tok === "auto") return "auto";
+  const px = tokenPx(tok);
+  if (px === 0) return "0";
+  const expr = px == null ? undefined : SPACE_EXPR[px];
+  if (!expr) return null;
+  names.add(nameOf(expr));
+  return `\${${expr}}`;
+}
+
+/** A spacing string: "8px" -> SPACE.sm, "8px 12px" -> `${SPACE.sm} ${SPACE.md}`; null when a length is off the scale. */
+function convertSpacingString(toks) {
+  const names = new Set();
+  const parts = toks.map((t) => shorthandPart(t, names));
+  if (parts.includes(null)) return null;
+  if (!names.size) return KEEP;
+  return { text: parts.length === 1 ? parts[0].slice(2, -1) : `\`${parts.join(" ")}\``, names };
+}
+
+/** A string literal: a font size ("12.5px") or a spacing value / shorthand. Unitless number strings are not CSS
+ *  lengths (the browser drops them today), so they stay. */
+function convertString(value, kind, snap) {
+  const toks = value.trim().split(/\s+/);
+  if (!toks.some((t) => /\d/.test(t) && t !== "0")) return KEEP;
+  if (kind === "space") return convertSpacingString(toks);
+  const px = toks.length === 1 ? tokenPx(toks[0]) : null;
+  return px ? leafFor(px, kind, snap) : null;
+}
+
+/** Two branches (ternary, `||` / `??`): converted only when every raw branch has a token. `join` builds the text. */
+function convertPair(left, right, kind, src, snap, join) {
+  const a = convertLeaf(left, kind, src, snap);
+  const b = convertLeaf(right, kind, src, snap);
+  if (!a || !b) return null;
+  if (a.keep && b.keep) return KEEP;
+  const text = (r, n) => (r.keep ? src.getText(n) : r.text);
+  return {
+    text: join(text(a, left), text(b, right)),
+    names: new Set([...(a.names ?? []), ...(b.names ?? [])]),
+    parts: [a, b].filter((r) => !r.keep),
+  };
+}
+
+/** Node types that never hold a raw literal themselves (an identifier, TYPE.body, space(2)). */
+const NOT_RAW = new Set(["Identifier", "MemberExpression", "CallExpression", "ChainExpression"]);
+
+/** How a value converts: { text, names, ... } for a raw size with a token, KEEP for a value with no raw size, null
+ *  when it holds a raw size this codemod leaves (off the scale, arithmetic, unary minus, templates, casts). */
+function convertLeaf(node, kind, src, snap) {
+  if (node.type === "Literal") {
+    if (typeof node.value === "number") return node.value === 0 ? KEEP : leafFor(node.value, kind, snap);
+    return typeof node.value === "string" ? convertString(node.value, kind, snap) : null;
   }
-  const expr = SPACE_EXPR[px];
-  return expr ? { text: expr, names: new Set([expr.startsWith("space(") ? "space" : "SPACE"]), change: `${px}` } : null;
+  if (node.type === "ConditionalExpression") {
+    return convertPair(node.consequent, node.alternate, kind, src, snap,
+      (a, b) => `${src.getText(node.test)} ? ${a} : ${b}`);
+  }
+  if (node.type === "LogicalExpression") {
+    return convertPair(node.left, node.right, kind, src, snap, (a, b) => `${a} ${node.operator} ${b}`);
+  }
+  return NOT_RAW.has(node.type) ? KEEP : null;
 }
 
 /** The static key of an object property ("fontSize", "padding-top"); "" for a computed key. */
@@ -181,112 +180,136 @@ function shadowed(sourceCode, node, name) {
 /** Counters of the last run (module level: ESLint clones rule options, so an object passed there is not shared). */
 export const STATS = { files: new Set(), font: {}, space: 0, skippedFiles: [] };
 
-/** The fix-producing rule. Options: [{ snap, kitDir }] (kitDir: absolute path of app/_kit). */
+/** Where the token names come from for one file. Page code: the kit barrel (app/_kit), or core/tokens (which the
+ *  barrel re-exports) when the page imports only kit core modules, so a test that transpiles the page next to the core
+ *  alone keeps resolving it. Inside the kit itself (the CIS shell under app/_kit): always core/tokens, since a barrel
+ *  import from inside the kit is a cycle. */
+function importPlan(program, filename, kitDir) {
+  const fileDir = dirname(filename);
+  const tokensFile = resolve(kitDir, "core/tokens");
+  const inKit = !relative(kitDir, fileDir).startsWith("..");
+  const resolved = (v) => {
+    if (v === "@/app/_kit") return kitDir;
+    if (v.startsWith("@/")) return resolve(FRONTEND, v.slice(2));
+    return v.startsWith(".") ? resolve(fileDir, v) : null;
+  };
+  const sourceOf = (decl) => resolved(String(decl.source.value));
+  const isSource = (decl) => {
+    const r = sourceOf(decl);
+    return r === tokensFile || (!inKit && r === kitDir);
+  };
+  const imports = program.body.filter((s) => s.type === "ImportDeclaration");
+  const coreOnly = !imports.some((d) => sourceOf(d) === kitDir)
+    && imports.some((d) => (sourceOf(d) ?? "").startsWith(`${kitDir}/core/`));
+  const named = imports.filter((d) => d.importKind !== "type" && isSource(d)
+    && d.specifiers.some((x) => x.type === "ImportSpecifier"));
+  return {
+    imports,
+    isSource,
+    // Prefer the barrel import when the file has both.
+    existing: named.find((d) => sourceOf(d) !== tokensFile) ?? named[0],
+    target: inKit || coreOnly ? tokensFile : kitDir,
+    fileDir,
+  };
+}
+
+/** True when the module binds `name` to the kit's own export of that name (an import from the barrel or core/tokens). */
+function isKitImport(variable, name, plan) {
+  const def = variable.defs[0];
+  if (def?.type !== "ImportBinding" || def.parent.importKind === "type" || !plan.isSource(def.parent)) return false;
+  return def.node.type === "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) === name;
+}
+
+/** The names the file already imports from the kit, or null when the file binds one of them to something else. */
+function namesInScope(sc, needed, plan) {
+  const moduleScope = sc.scopeManager.globalScope.childScopes.find((s) => s.type === "module")
+    ?? sc.scopeManager.globalScope;
+  const have = new Set();
+  for (const name of needed) {
+    const v = moduleScope.set.get(name);
+    if (!v) continue;
+    if (!isKitImport(v, name, plan)) return null;
+    have.add(name);
+  }
+  return have;
+}
+
+/** The fix that brings `missing` into scope: added to the existing kit import, or a new import line. */
+function importFix(fixer, sc, program, plan, missing) {
+  if (plan.existing) {
+    const named = plan.existing.specifiers.filter((x) => x.type === "ImportSpecifier");
+    return fixer.insertTextAfter(named[named.length - 1], `, ${missing.join(", ")}`);
+  }
+  let rel = relative(plan.fileDir, plan.target).split("\\").join("/");
+  if (!rel.startsWith(".")) rel = `./${rel}`;
+  const line = `import { ${missing.join(", ")} } from "${rel}";`;
+  const last = plan.imports[plan.imports.length - 1];
+  if (last) return fixer.insertTextAfter(last, `\n${line}`);
+  const directives = program.body.filter((s) => s.type === "ExpressionStatement" && s.directive);
+  const d = directives[directives.length - 1];
+  return d ? fixer.insertTextAfter(d, `\n\n${line}`) : fixer.insertTextBefore(firstAnchor(sc, program), `${line}\n\n`);
+}
+
+/** Every converted leaf of a result (a ternary holds two). */
+const leavesOf = (r) => (r.parts ? r.parts.flatMap(leavesOf) : [r]);
+
+function count(stats, filename, converted) {
+  stats.files.add(relative(FRONTEND, filename));
+  for (const p of converted) {
+    for (const leaf of leavesOf(p.r)) {
+      if (p.kind !== "font") { stats.space += 1; continue; }
+      const key = `${leaf.px} -> ${leaf.to} (${FONT_STEPS[leaf.px] ? "same size" : "snap"})`;
+      stats.font[key] = (stats.font[key] ?? 0) + 1;
+    }
+  }
+}
+
+/** The values found in one file, rewritten at Program:exit (when the file's imports and scopes are known). */
+function finishFile(context, program, pending, opts, stats) {
+  const sc = context.sourceCode;
+  const where = relative(FRONTEND, context.filename);
+  const plan = importPlan(program, context.filename, opts.kitDir ?? resolve(FRONTEND, "app/_kit"));
+  const have = namesInScope(sc, new Set(pending.flatMap((p) => [...p.r.names])), plan);
+  if (!have) {
+    stats?.skippedFiles.push(`${where} (defines its own TYPE / SPACE / space)`);
+    return;
+  }
+  const safe = pending.filter((p) => ![...p.r.names].some((n) => shadowed(sc, p.node, n)));
+  if (safe.length < pending.length) stats?.skippedFiles.push(`${where} (shadowed name, ${pending.length - safe.length} values)`);
+  if (!safe.length) return;
+  const missing = [...new Set(safe.flatMap((p) => [...p.r.names]))].filter((n) => !have.has(n)).sort();
+  context.report({
+    node: program,
+    messageId: "m",
+    data: { what: "kit scale codemod" },
+    fix(fixer) {
+      const fixes = safe.map((p) => fixer.replaceText(p.node, p.r.text));
+      if (missing.length) fixes.push(importFix(fixer, sc, program, plan, missing));
+      return fixes;
+    },
+  });
+  if (stats) count(stats, context.filename, safe);
+}
+
+/** The fix-producing rule. Options: [{ snap, kitDir, stats }] (kitDir: absolute path of app/_kit; stats: false keeps
+ *  STATS untouched, for tests). */
 export const codemodRule = {
   meta: { type: "suggestion", fixable: "code", schema: false, messages: { m: "{{what}}" } },
   create(context) {
     const opts = context.options[0] ?? {};
     const snap = opts.snap !== false;
     const stats = opts.stats === false ? null : STATS;
-    const sc = context.sourceCode;
-    const filename = context.filename;
     const pending = [];
     return {
       Property(node) {
         const k = propKey(node);
         const kind = FONT_KEYS.has(k) ? "font" : SPACING_KEYS.has(k) ? "space" : null;
-        if (!kind || node.value.type === "ObjectExpression") return;
-        if (!inStyleContext(node)) return;
-        const r = convertLeaf(node.value, kind, sc, snap);
-        if (!r || r.keep) return;
-        pending.push({ node: node.value, kind, r });
+        if (!kind || !inStyleContext(node)) return;
+        const r = convertLeaf(node.value, kind, context.sourceCode, snap);
+        if (r && !r.keep) pending.push({ node: node.value, kind, r });
       },
       "Program:exit"(program) {
-        if (!pending.length) return;
-        const needed = new Set(pending.flatMap((p) => [...p.r.names]));
-        const kitDir = opts.kitDir ?? resolve(FRONTEND, "app/_kit");
-        const fileDir = dirname(filename);
-        // Where the names come from: the kit barrel (app/_kit) for page code, or core/tokens (which the barrel
-        // re-exports). Inside the kit itself (the CIS shell under app/_kit) always core/tokens: a barrel import from
-        // inside the kit is a cycle. A page that imports only kit core modules (no barrel) gets core/tokens too, so a
-        // test that transpiles the page next to the core alone keeps resolving it.
-        const tokensFile = resolve(kitDir, "core/tokens");
-        const inKit = !relative(kitDir, fileDir).startsWith("..");
-        const resolved = (v) => (v === "@/app/_kit" ? kitDir : v.startsWith("@/") ? resolve(FRONTEND, v.slice(2))
-          : v.startsWith(".") ? resolve(fileDir, v) : null);
-        const isBarrel = (srcValue) => {
-          const r = resolved(srcValue);
-          return r === tokensFile || (!inKit && r === kitDir);
-        };
-        const importsKit = (want) => program.body.some((s) => s.type === "ImportDeclaration" && want(resolved(String(s.source.value))));
-        const coreOnly = !importsKit((r) => r === kitDir) && importsKit((r) => r != null && r.startsWith(`${kitDir}/core/`));
-        const target = inKit || coreOnly ? tokensFile : kitDir;
-        const imports = program.body.filter((s) => s.type === "ImportDeclaration");
-        // Names already bound in the module: fine only when they are the barrel's own export.
-        const moduleScope = sc.scopeManager.globalScope.childScopes.find((s) => s.type === "module")
-          ?? sc.scopeManager.globalScope;
-        const have = new Set();
-        for (const name of needed) {
-          const v = moduleScope.set.get(name);
-          if (!v) continue;
-          const def = v.defs[0];
-          const ok = def?.type === "ImportBinding" && def.parent.importKind !== "type"
-            && isBarrel(String(def.parent.source.value))
-            && def.node.type === "ImportSpecifier" && (def.node.imported.name ?? def.node.imported.value) === name;
-          if (!ok) {
-            if (stats) stats.skippedFiles.push(`${relative(FRONTEND, filename)} (own ${name})`);
-            return;
-          }
-          have.add(name);
-        }
-        const safe = pending.filter((p) => ![...p.r.names].some((n) => shadowed(sc, p.node, n)));
-        if (stats && safe.length < pending.length) stats.skippedFiles.push(`${relative(FRONTEND, filename)} (shadowed name, ${pending.length - safe.length} values)`);
-        if (!safe.length) return;
-        const missing = [...new Set(safe.flatMap((p) => [...p.r.names]))].filter((n) => !have.has(n)).sort();
-        const candidates = imports.filter((s) => s.importKind !== "type" && isBarrel(String(s.source.value))
-          && s.specifiers.some((x) => x.type === "ImportSpecifier"));
-        // Prefer the barrel import when the file has both.
-        const barrel = candidates.find((s) => resolved(String(s.source.value)) !== tokensFile) ?? candidates[0];
-        context.report({
-          node: program,
-          messageId: "m",
-          data: { what: "kit scale codemod" },
-          fix(fixer) {
-            const fixes = safe.map((p) => fixer.replaceText(p.node, p.r.text));
-            if (missing.length) {
-              if (barrel) {
-                const named = barrel.specifiers.filter((x) => x.type === "ImportSpecifier");
-                fixes.push(fixer.insertTextAfter(named[named.length - 1], `, ${missing.join(", ")}`));
-              } else {
-                let rel = relative(fileDir, target).split("\\").join("/");
-                if (!rel.startsWith(".")) rel = `./${rel}`;
-                const line = `import { ${missing.join(", ")} } from "${rel}";`;
-                const last = imports[imports.length - 1];
-                if (last) fixes.push(fixer.insertTextAfter(last, `\n${line}`));
-                else {
-                  const directives = program.body.filter((s) => s.type === "ExpressionStatement" && s.directive);
-                  const d = directives[directives.length - 1];
-                  fixes.push(d ? fixer.insertTextAfter(d, `\n\n${line}`) : fixer.insertTextBefore(firstAnchor(sc, program), `${line}\n\n`));
-                }
-              }
-            }
-            return fixes;
-          },
-        });
-        if (stats) {
-          stats.files.add(relative(FRONTEND, filename));
-          for (const p of safe) {
-            const leaves = p.r.parts ?? [p.r];
-            for (const leaf of leaves) {
-              if (p.kind === "font") {
-                const key = FONT_STEPS[leaf.px] ? `${leaf.px} -> ${leaf.to} (same size)` : `${leaf.px} -> ${leaf.to} (snap)`;
-                stats.font[key] = (stats.font[key] ?? 0) + 1;
-              } else {
-                stats.space += 1;
-              }
-            }
-          }
-        }
+        if (pending.length) finishFile(context, program, pending, opts, stats);
       },
     };
   },
