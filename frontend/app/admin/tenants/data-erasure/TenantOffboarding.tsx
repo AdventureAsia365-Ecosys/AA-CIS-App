@@ -15,8 +15,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Play, RefreshCw, RotateCcw, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, DateText, ErrorState, Input, K, StatusBadge, TableSkeleton, apiGet, mono, useConfirm, useT,
-  type ColumnDef,
+  Badge, Button, DataTable, DateText, ErrorState, Input, K, ReadOnlyNote, StatusBadge, TableSkeleton, apiGet, mono,
+  useCanWrite, useConfirm, useT, type ColumnDef,
 } from "../../../_kit";
 import {
   APPS, ERASURE_REQUESTS_API, FINGERPRINT_PREFIX, WORKING_PHASES, approvalBlockers, decisionActions, notBefore,
@@ -73,28 +73,36 @@ function StepCell({ req, app, mode }: { req: SagaRequest; app: App; mode: StepMo
 }
 
 type Note = { tone: "success" | "danger"; text: string } | null;
+
+// AA-1215: the saga writes need tenant.write and a session that may change data. Drill, Run now and Stop are on the
+// Dev-only E2E write allow-list (the synthetic-tenant drill, api/core/e2e_staff.py E2E_ERASURE_DRILL_WRITES), so the
+// E2E identity keeps them; a view-as session or a read-only role does not. New round and Approve are never allow-listed.
+const useDrillWrites = () => useCanWrite("tenant.write", { e2eAllowlisted: true });
+const useSagaWrites = () => useCanWrite("tenant.write");
 type Act = (path: string, body: Record<string, unknown>, done: string) => Promise<void>;
 
 function DetailActions({ req, busy, act }: { req: SagaRequest; busy: boolean; act: Act }) {
   const t = useT(TO);
   const can = decisionActions(req);
+  const drill = useDrillWrites();
+  const write = useSagaWrites();
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   return (
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
       {confirmDialog}
-      {WORKING_PHASES.includes(req.phase) && (
+      {drill && WORKING_PHASES.includes(req.phase) && (
         <Button size="sm" variant="secondary" disabled={busy}
           onClick={() => void act("/advance", {}, t("runQueued"))}>
           <Play size={13} /> {t("runNow")}
         </Button>
       )}
-      {can.newRound && (
+      {write && can.newRound && (
         <Button size="sm" variant="ghost" disabled={busy}
           onClick={() => void act("/new-round", {}, t("newRoundDone"))}>
           <RotateCcw size={13} /> {t("newRound")}
         </Button>
       )}
-      {can.stop && (
+      {drill && can.stop && (
         <Button size="sm" variant="danger" disabled={busy} testId="tenant-erasure-stop"
           onClick={async () => {
             const ok = await confirm({ title: t("stopConfirm"), object: <TenantName id={req.tenant_id} />,
@@ -156,6 +164,7 @@ function ApprovalForm({ req, closed, busy, act }: { req: SagaRequest; closed: st
   const [prefix, setPrefix] = useState("");
   const [snapshot, setSnapshot] = useState("");
   const canApprove = closed.length === 0 && prefixMatches(req.combined_fingerprint, prefix) && snapshot.trim() !== "";
+  const write = useSagaWrites();
   if (closed.length > 0) {
     return (
       <Notice tone="warning">
@@ -183,11 +192,13 @@ function ApprovalForm({ req, closed, busy, act }: { req: SagaRequest; closed: st
       </div>
       <span style={hintStyle}>{t("cognitoNote")}</span>
       <div>
-        <Button variant="danger" disabled={!canApprove || busy}
-          onClick={() => void act("/approve", { fingerprint: req.combined_fingerprint, snapshot_id: snapshot.trim() },
-            t("approved"))}>
-          {t("approve")}
-        </Button>
+        {write ? (
+          <Button variant="danger" disabled={!canApprove || busy}
+            onClick={() => void act("/approve", { fingerprint: req.combined_fingerprint, snapshot_id: snapshot.trim() },
+              t("approved"))}>
+            {t("approve")}
+          </Button>
+        ) : <ReadOnlyNote testId="tenant-erasure-approve-read-only" />}
       </div>
     </div>
   );
@@ -342,6 +353,7 @@ function SettingsSection({ s, onRefresh }: { s: SagaList["settings"] | undefined
 
 function DrillSection({ onStarted }: { onStarted: (requestId: string | undefined) => void }) {
   const t = useT(TO);
+  const drill = useDrillWrites();
   const [drillTenant, setDrillTenant] = useState("");
   const [drillNote, setDrillNote] = useState<Note>(null);
   const startDrill = async () => {
@@ -354,6 +366,7 @@ function DrillSection({ onStarted }: { onStarted: (requestId: string | undefined
     setDrillNote({ tone: "success", text: t("drillStarted") });
     onStarted(((out.data.request ?? {}) as { request_id?: string }).request_id);
   };
+  if (!drill) return null;
   return (
     <Section title={t("drillTitle")} testId="tenant-erasure-drill">
       <p style={{ ...hintStyle, margin: "0 0 10px" }}>{t("drillHelp")}</p>

@@ -30,7 +30,7 @@ import { useMemo } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Badge, Button, CHART_TOOLTIP, DataTable, Drawer, EmptyState, ErrorState, Field, K, KpiTile, PageFrame, PageHeader,
-  Section, Select, SkeletonStyle, Tabs, apiGet, apiSend, mono, useFormat, useT, useToast, useUrlFilters,
+  Section, Select, SkeletonStyle, Tabs, apiGet, apiSend, mono, useCanWrite, useFormat, useT, useToast, useUrlFilters,
   type ColumnDef,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
@@ -406,6 +406,8 @@ export default function CompliancePage() {
   const { get, setMany } = useUrlFilters();
   const toast = useToast();
   const tab = tabOf(get("tab"));
+  // AA-1215: "Refresh evidence" is a POST (compliance.write): not offered to a read-only session or a reader role.
+  const canRefresh = useCanWrite("compliance.write");
   const refresh = useMutation({
     mutationFn: () => apiSend<{ ingest: IngestState }>(REFRESH_PATH, { method: "POST" }),
     onSuccess: (res) => {
@@ -427,10 +429,12 @@ export default function CompliancePage() {
         description={t("description")}
         actions={<span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
           <a href={SETTINGS_HREF} style={linkStyle}><SlidersHorizontal size={13} /> {t("settings")}</a>
-          <span title={t("refreshHint")}>
-            <Button size="sm" variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}
-              testId="compliance-refresh"><RefreshCw size={13} /> {t("refresh")}</Button>
-          </span>
+          {canRefresh && (
+            <span title={t("refreshHint")}>
+              <Button size="sm" variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}
+                testId="compliance-refresh"><RefreshCw size={13} /> {t("refresh")}</Button>
+            </span>
+          )}
         </span>}
       />
       <RefreshResult state={refresh.data?.ingest ?? null} error={refresh.error ? (refresh.error as Error).message : null}

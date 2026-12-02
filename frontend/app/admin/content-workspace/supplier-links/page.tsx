@@ -13,9 +13,8 @@ import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, Checkbox, DataTable, Field, Input, K, KpiTile, Modal, PageFrame, PageHeader, Select, ToastProvider,
-  apiGet, apiSend, useAdminIdentity, useT, useToast, type ColumnDef,
+  apiGet, apiSend, useCanWrite, useT, useToast, type ColumnDef,
 } from "../../../_kit";
-import { can } from "@/lib/rbac";
 import {
   CW_API, CW_PAGE, tourHref, unlinkedUrl, type Options, type Supplier, type UnlinkedRow,
 } from "@/lib/contentWorkspace";
@@ -132,8 +131,8 @@ function useLinksData(filters: Filters, page: { index: number; size: number }) {
 }
 
 function ApplyAction({ available, onOpen, t }: { available: boolean; onOpen: () => void; t: Tr }) {
-  const { role } = useAdminIdentity();
-  if (!can(role, "content.publish")) return null;
+  const allowed = useCanWrite("content.publish");   // AA-1215: and not a read-only session
+  if (!allowed) return null;
   return (
     <Button variant="secondary" size="sm" onClick={onOpen} disabled={!available}>
       <Wand2 size={13} /> {t("applyButton")}
@@ -145,14 +144,13 @@ function SupplierLinks() {
   const t = useT(CW);
   const qc = useQueryClient();
   const toast = useToast();
-  const { role } = useAdminIdentity();
   const [filters, setFilters] = useState<Filters>({ country: "", q: "", onlySuggested: false });
   const [page, setPage] = useState({ index: 0, size: 50 });
   const [linking, setLinking] = useState<UnlinkedRow[] | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const d = useLinksData(filters, page);
   const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: ["content-workspace-links"] }), [qc]);
-  const writer = can(role, "content.write");
+  const writer = useCanWrite("content.write");   // AA-1215: and not a read-only session
   const linkOne = useLinkOne(toast, refresh, t);
   const onLink = useCallback((r: UnlinkedRow) => void linkOne(r), [linkOne]);
   const columns = useColumns(writer, onLink, t);

@@ -31,7 +31,7 @@ import {
   apiGet,
   apiSend,
   mono,
-  useAdminIdentity,
+  ReadOnlyNote, useCanWrite, useReadOnly,
   useFormat,
   useLang,
   useT,
@@ -41,7 +41,6 @@ import {
   type Translator,
 } from "../../_kit";
 import { MarkdownView } from "../../_kit/MarkdownView";
-import { can } from "@/lib/rbac";
 import { stripIssueIds } from "@/lib/issueIds";
 import {
   DUE_TONE,
@@ -232,14 +231,29 @@ const labelStyle: React.CSSProperties = { fontSize: 11.5, fontWeight: 600, color
   letterSpacing: 0.3, margin: "16px 0 6px" };
 const textStyle: React.CSSProperties = { fontSize: 13, color: K.ink, lineHeight: 1.5, overflowWrap: "anywhere" };
 
+/** The drawer's Generate now. AA-1215: ops.write AND a session that may change data (a view-as, read-only role or
+ *  Dev E2E session gets the kit read-only line; the API refuses the run anyway); a reader role gets "admin only". */
+function GenerateAction({ busy, onGenerate }: { busy: boolean; onGenerate: () => void }) {
+  const t = useT(RM);
+  const canRun = useCanWrite("ops.write");
+  const readOnly = useReadOnly();
+  if (canRun) {
+    return (
+      <Button variant="primary" size="sm" onClick={onGenerate} disabled={busy}>
+        <Play size={13} /> {busy ? t("generating") : t("generateNow")}
+      </Button>
+    );
+  }
+  if (readOnly) return <ReadOnlyNote testId="report-generate-read-only" />;
+  return <span style={{ fontSize: 12.5, color: K.muted }}>{t("adminOnly")}</span>;
+}
+
 function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClose: () => void; onQueued: () => void }) {
   const t = useT(RM);
   const lang = useLang();
   const toast = useToast();
   const qc = useQueryClient();
   const { formatDateTime } = useFormat();
-  const role = useAdminIdentity().role;
-  const canRun = can(role, "ops.write");
   const [page, setPage] = useState(1);
   const [runId, setRunId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -295,13 +309,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
     <Drawer open onClose={onClose} width={760}
       title={<span><span style={{ fontFamily: mono, color: K.muted, marginRight: 8 }}>{report.id}</span>
         {stripIssueIds(lang === "vi" ? report.name_vi : report.name_en)}</span>}
-      footer={report.runnable ? (
-        canRun ? (
-          <Button variant="primary" size="sm" onClick={() => void generate()} disabled={busy}>
-            <Play size={13} /> {busy ? t("generating") : t("generateNow")}
-          </Button>
-        ) : <span style={{ fontSize: 12.5, color: K.muted }}>{t("adminOnly")}</span>
-      ) : <span style={{ fontSize: 12.5, color: K.muted }}>
+      footer={report.runnable ? <GenerateAction busy={busy} onGenerate={() => void generate()} /> : <span style={{ fontSize: 12.5, color: K.muted }}>
         {report.due.state === "retired" ? t("retiredNote", report.retired_on ?? "—") : t("notGeneratedHere")}
       </span>}>
       <div data-testid="admin-report-drawer">
