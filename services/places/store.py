@@ -69,6 +69,12 @@ async def live_tours(conn, country: Optional[str] = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+async def live_sources(conn) -> dict[str, Optional[str]]:
+    """AA-1263: source id -> tour country of every live tour (the same liveness rule; no itinerary text)."""
+    sql = "SELECT l.source_id, l.country FROM (" + _LIVE_SQL + ") l"
+    return {r["source_id"]: r["country"] for r in await _catalog_fetch(conn, sql)}
+
+
 async def live_tours_by_ids(conn, ids: list[str]) -> list[dict]:
     """AA-847: the live tours whose tour id or source id is in `ids` (uuid text); not-live ids simply match nothing."""
     if not ids:
