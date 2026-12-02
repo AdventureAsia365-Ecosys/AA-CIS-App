@@ -29,7 +29,7 @@
 // `data-kit-frame` marks the frame for the automated visual job (root ADR 0016 decision 9: a page without it fails).
 import type { CSSProperties, ReactNode } from "react";
 import { PageHeader } from "./primitives";
-import { K } from "./tokens";
+import { K, space } from "./tokens";
 
 type FrameProps = { children: ReactNode; style?: CSSProperties; testId?: string; className?: string };
 
@@ -70,7 +70,7 @@ export function PageFrame({
       style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", position: "relative", padding: "28px 36px 56px", ...style }}>
       {column ? (
         <div data-kit-frame-column="" style={{
-          display: "flex", flexDirection: "column", gap: 20, minWidth: 0, maxWidth, margin: "0 auto", width: "100%",
+          display: "flex", flexDirection: "column", gap: space(5), minWidth: 0, maxWidth, margin: "0 auto", width: "100%",
         }}>
           {title != null && (
             <PageHeader title={title} description={description} actions={actions} breadcrumbs={breadcrumbs}

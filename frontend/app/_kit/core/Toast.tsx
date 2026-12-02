@@ -23,7 +23,7 @@
 
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans } from "./tokens";
 import { undoableHandle, type UndoableOptions } from "./undoable";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
@@ -191,7 +191,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 border: `1px solid ${s.border}`,
                 borderLeft: `3px solid ${s.border}`,
                 boxShadow: "0 6px 20px rgba(0,0,0,0.10)",
-                fontSize: 13,
+                fontSize: TYPE.small,
                 color: K.body,
               }}
             >
@@ -211,7 +211,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                     cursor: "pointer",
                     padding: 0,
                     fontFamily: sans,
-                    fontSize: 13,
+                    fontSize: TYPE.small,
                     fontWeight: 600,
                     flexShrink: 0,
                     textDecoration: "underline",

@@ -16,7 +16,7 @@
 
 import { useId } from "react";
 import { ChevronRight } from "lucide-react";
-import { K, sans } from "./tokens";
+import { K, TYPE, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -66,7 +66,7 @@ export function NavGroupHeader({
       style={{
         display: "flex", alignItems: "center", gap: 6, width: "100%",
         padding: "0 10px 8px", border: "none", background: "transparent", cursor: "pointer",
-        fontFamily: sans, fontSize: 12, fontWeight: 600, letterSpacing: "0.04em",
+        fontFamily: sans, fontSize: TYPE.caption, fontWeight: 600, letterSpacing: "0.04em",
         textTransform: "uppercase", textAlign: "left", color,
         ...style,
       }}
@@ -80,8 +80,8 @@ export function NavGroupHeader({
           aria-label={badgeLabel ?? t("groupBadge", count)}
           style={{
             background: K.accent, color: "var(--aa-on-accent)", borderRadius: 999,
-            fontSize: 10, fontWeight: 700, letterSpacing: 0, minWidth: 16, height: 15,
-            display: "grid", placeItems: "center", padding: "0 4px", flexShrink: 0,
+            fontSize: TYPE.caption, fontWeight: 700, letterSpacing: 0, minWidth: 16, height: 16,
+            display: "grid", placeItems: "center", padding: `0 ${SPACE.xs}`, flexShrink: 0,
           }}
         >
           {navBadgeText(count)}

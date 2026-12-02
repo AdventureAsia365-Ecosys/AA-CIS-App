@@ -5,7 +5,7 @@
 // the nearest I18nProvider (core/useI18n.ts). Each option is labelled with its own endonym ("English",
 // "Tiếng Việt"), the usual convention, so it reads the same in either UI language.
 
-import { K, alpha, sans } from "./tokens";
+import { K, TYPE, alpha, sans, SPACE } from "./tokens";
 import { LANGS, LANG_LABEL, type Lang } from "./i18n";
 import { useLang, useSetLang, useT } from "./useI18n";
 import { KIT_MESSAGES } from "./kit.messages";
@@ -20,7 +20,7 @@ export function LangSwitch({ ariaLabel }: { ariaLabel?: string }) {
       aria-label={ariaLabel ?? t("language")}
       data-testid="lang-switch"
       style={{
-        display: "inline-flex", alignItems: "center", gap: 2, padding: 2, borderRadius: 8,
+        display: "inline-flex", alignItems: "center", gap: SPACE["2xs"], padding: SPACE["2xs"], borderRadius: 8,
         border: `1px solid ${K.line}`, background: K.bg, fontFamily: sans,
       }}
     >
@@ -38,7 +38,7 @@ export function LangSwitch({ ariaLabel }: { ariaLabel?: string }) {
             data-lang={l}
             style={{
               minWidth: 30, height: 26, padding: "0 6px", borderRadius: 6, border: "none",
-              cursor: active ? "default" : "pointer", fontSize: 11, fontWeight: 700, letterSpacing: 0.4,
+              cursor: active ? "default" : "pointer", fontSize: TYPE.caption, fontWeight: 700, letterSpacing: 0.4,
               fontFamily: sans,
               background: active ? alpha(K.accent, 16) : "transparent",
               color: active ? K.ink : K.muted,

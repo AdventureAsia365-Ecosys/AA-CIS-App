@@ -33,7 +33,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, Info, X } from "lucide-react";
 import { Button } from "./primitives";
 import { Field, Input, Textarea } from "./FormControls";
-import { K, RADIUS, sans, serif } from "./tokens";
+import { K, TYPE, RADIUS, sans, serif, SPACE, space } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -150,7 +150,7 @@ export function Modal({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 24,
+        padding: SPACE.xl,
         fontFamily: sans,
       }}
     >
@@ -181,12 +181,12 @@ export function Modal({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 12,
-              padding: "16px 20px",
+              gap: SPACE.md,
+              padding: `${SPACE.lg} ${space(5)}`,
               borderBottom: `1px solid ${K.line}`,
             }}
           >
-            <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 600, color: K.ink }}>
+            <div style={{ fontFamily: serif, fontSize: TYPE.h2, fontWeight: 600, color: K.ink }}>
               {title}
             </div>
             <button
@@ -209,7 +209,7 @@ export function Modal({
           ref={bodyRef}
           data-kit-modal="body"
           data-testid={bodyTestId}
-          style={{ padding: "18px 20px", fontSize: 14, color: K.body, lineHeight: 1.5, position: pinFooter ? "relative" : undefined }}
+          style={{ padding: "18px 20px", fontSize: TYPE.body, color: K.body, lineHeight: 1.5, position: pinFooter ? "relative" : undefined }}
         >
           {pinFooter ? <div>{children}</div> : children}
           {pinFooter && more && moreLabel && (
@@ -219,10 +219,10 @@ export function Modal({
               style={{
                 position: "sticky",
                 bottom: -18,
-                marginTop: 4,
+                marginTop: SPACE.xs,
                 padding: "18px 0 4px",
                 textAlign: "center",
-                fontSize: 12,
+                fontSize: TYPE.caption,
                 color: K.muted,
                 background: `linear-gradient(to bottom, transparent, ${K.card} 60%)`,
                 pointerEvents: "none",
@@ -242,7 +242,7 @@ export function Modal({
                 : {
                     display: "flex",
                     justifyContent: "flex-end",
-                    gap: 8,
+                    gap: SPACE.sm,
                     padding: "14px 20px",
                     borderTop: `1px solid ${K.line}`,
                     ...footerStyle,
@@ -341,7 +341,7 @@ export function ConfirmModal({
         </>
       }
     >
-      <div style={{ display: "flex", gap: 16, fontFamily: sans }}>
+      <div style={{ display: "flex", gap: SPACE.lg, fontFamily: sans }}>
         <span
           aria-hidden="true"
           style={{
@@ -351,13 +351,13 @@ export function ConfirmModal({
         >
           {isDanger ? <AlertTriangle size={20} /> : <Info size={20} />}
         </span>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, flex: 1 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0, flex: 1 }}>
           <ConfirmText title={title} object={object} objectLabel={objectLabel} body={body ?? message}
             consequence={consequence} danger={isDanger} />
           {reason && (
             <ConfirmField reason={reason} text={text} onText={setText} onEnter={blocked ? NO_CLOSE : submit} />
           )}
-          {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: K.danger }}>{error}</p>}
+          {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </div>
     </Modal>
@@ -393,18 +393,18 @@ function ConfirmText({ title, object, objectLabel, body, consequence, danger }: 
   const line: CSSProperties = { overflowWrap: "anywhere" };
   return (
     <div>
-      <h2 style={{ margin: 0, fontSize: 17, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
+      <h2 style={{ margin: 0, fontSize: TYPE.h2, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
       {object != null && (
-        <div data-kit-confirm="object" style={{ ...line, marginTop: 8, padding: "6px 10px", borderRadius: RADIUS.md,
-          background: K.panel, border: `1px solid ${K.line}`, fontSize: 14, color: K.ink, fontWeight: 600 }}>
+        <div data-kit-confirm="object" style={{ ...line, marginTop: SPACE.sm, padding: "6px 10px", borderRadius: RADIUS.md,
+          background: K.panel, border: `1px solid ${K.line}`, fontSize: TYPE.body, color: K.ink, fontWeight: 600 }}>
           {objectLabel && <span style={{ fontWeight: 400, color: K.muted, marginRight: 6 }}>{objectLabel}</span>}
           {object}
         </div>
       )}
-      {body != null && <div style={{ ...line, marginTop: 6, fontSize: 14, color: K.body }}>{body}</div>}
+      {body != null && <div style={{ ...line, marginTop: 6, fontSize: TYPE.body, color: K.body }}>{body}</div>}
       {consequence != null && (
         <p data-kit-confirm="consequence"
-          style={{ ...line, margin: "8px 0 0", fontSize: 13, lineHeight: 1.45, color: danger ? K.danger : K.muted }}>
+          style={{ ...line, margin: `${SPACE.sm} 0 0`, fontSize: TYPE.small, lineHeight: 1.45, color: danger ? K.danger : K.muted }}>
           {consequence}
         </p>
       )}

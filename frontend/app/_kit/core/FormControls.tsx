@@ -33,7 +33,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { Lock } from "lucide-react";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -72,8 +72,8 @@ export function controlStyle(size: ControlSize = "md"): CSSProperties {
     borderRadius: RADIUS.md,
     border: `1px solid ${K.line}`,
     background: K.card,
-    padding: "0 12px",
-    fontSize: size === "sm" ? 13 : 14,
+    padding: `0 ${SPACE.md}`,
+    fontSize: size === "sm" ? TYPE.small : TYPE.body,
     fontFamily: sans,
     color: K.ink,
     outline: "none",
@@ -148,14 +148,14 @@ export function Field({
       {...(isGroup ? { role: "group", "aria-labelledby": labelId, "aria-describedby": state.describedBy } : null)}
       style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, fontFamily: sans, ...style }}
     >
-      <span id={labelId} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 500, color: K.ink }}>
+      <span id={labelId} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 500, color: K.ink }}>
         {label}
         {required && <span aria-hidden="true" style={{ color: K.danger }}>*</span>}
         {locked && <Lock size={12} color={K.muted2} aria-label={t("locked")} />}
       </span>
       <FieldContext.Provider value={state}>{children}</FieldContext.Provider>
       {note ? (
-        <span id={noteId} style={{ fontSize: 12, color: hasError ? K.danger : K.muted, overflowWrap: "anywhere" }}>
+        <span id={noteId} style={{ fontSize: TYPE.caption, color: hasError ? K.danger : K.muted, overflowWrap: "anywhere" }}>
           {note}
         </span>
       ) : null}
@@ -214,7 +214,7 @@ export function Select({ size = "md", invalid, options, placeholder, children, s
         {...rest}
         {...aria}
         className={joinClass(CONTROL_CLASS, className)}
-        style={{ ...controlStyle(size), paddingRight: 8, cursor: rest.disabled ? undefined : "pointer", ...style }}
+        style={{ ...controlStyle(size), paddingRight: SPACE.sm, cursor: rest.disabled ? undefined : "pointer", ...style }}
       >
         {placeholder != null && <option value="">{placeholder}</option>}
         {options?.map((o) => (
@@ -244,7 +244,7 @@ export function Textarea({ invalid, rows = 3, style, className, ref, ...rest }: 
         {...aria}
         className={joinClass(CONTROL_CLASS, className)}
         style={{
-          ...controlStyle("md"), height: "auto", padding: "8px 12px", lineHeight: 1.5, resize: "vertical", ...style,
+          ...controlStyle("md"), height: "auto", padding: `${SPACE.sm} ${SPACE.md}`, lineHeight: 1.5, resize: "vertical", ...style,
         }}
       />
     </>
@@ -298,7 +298,7 @@ function Choice({
     <label
       className={joinClass("aa-kit-choice", className)}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0, fontSize: 14, fontFamily: sans, color: K.ink,
+        display: "inline-flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, fontSize: TYPE.body, fontFamily: sans, color: K.ink,
         cursor: rest.disabled ? "not-allowed" : "pointer", ...style,
       }}
     >
