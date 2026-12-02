@@ -1,2 +1,1714 @@
 {
+  "app/admin/_components/AdminLiveWriter.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/_components/BrandIdentityEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 19
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 38
+    }
+  },
+  "app/admin/_components/CompareModal.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 22
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 26
+    }
+  },
+  "app/admin/_components/FilterBar.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/_components/Pagination.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/_components/RetireTourDialog.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/_components/SeedLine.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/_components/SettingsKitTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/_components/SocialContentSubNav.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/_components/TenantSelect.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/_components/TourDetailPanelV2.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 40
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 69
+    }
+  },
+  "app/admin/_components/TourDraftEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/_components/TourFactDraft.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/_components/WritingReasonChips.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/_components/auditPanels.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/aa-content/AaContentConsole.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/aa-content/AaContentEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 15
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 26
+    }
+  },
+  "app/admin/ai-gateway/AiGateway.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/ai-gateway/AppProfilesCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/ai-gateway/BatchesTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/ai-gateway/BudgetsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/ai-gateway/CallsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/ai-gateway/CatalogTable.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/ai-gateway/ChangeEvidenceFields.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/ai-gateway/ConnectionBudgetsSection.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/ai-gateway/ConnectionsPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 15
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 26
+    }
+  },
+  "app/admin/ai-gateway/ExperimentsSection.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/ai-gateway/GuideTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/ai-gateway/JevCreditPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/ai-gateway/LlmAvailabilityCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 12
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/ai-gateway/ModelsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/ai-gateway/ProviderCreditPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/ai-gateway/ProvidersTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/ai-gateway/RouteAlertsCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/ai-gateway/RouteControlTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 20
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 38
+    }
+  },
+  "app/admin/ai-gateway/RouteTraceDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/ai-gateway/RoutingTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 15
+    }
+  },
+  "app/admin/ai-gateway/ShadowReport.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/ai-gateway/SpendControlsSection.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/ai-gateway/StageCoverageCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    }
+  },
+  "app/admin/ai-gateway/StageRouteEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 15
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/ai-gateway/TraceDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/ai-gateway/TraceTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 18
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/ai-gateway/capEditorParts.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    }
+  },
+  "app/admin/ai-gateway/tenantBudgetParts.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/ai-gateway/tightenHints.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    }
+  },
+  "app/admin/api-docs/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 14
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 20
+    }
+  },
+  "app/admin/atom-curation/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 43
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 69
+    }
+  },
+  "app/admin/content-workspace/_parts/FactsDraftPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/content-workspace/_parts/FactsForm.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/content-workspace/_parts/ImagePicker.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/content-workspace/_parts/ImpactPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/content-workspace/_parts/Panels.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 15
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/content-workspace/_parts/PlacePicker.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/content-workspace/_parts/TourWorkspaceEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/content-workspace/_parts/TripPlannerPreview.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/content-workspace/page.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/content-workspace/supplier-links/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/data-coverage/ContentPipeline.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/data-coverage/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 20
+    }
+  },
+  "app/admin/data-model/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 22
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 47
+    }
+  },
+  "app/admin/decisions/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 27
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 42
+    }
+  },
+  "app/admin/docs/DocFeedback.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/admin/docs/DocHeader.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 13
+    }
+  },
+  "app/admin/docs/DocHistory.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/docs/DocSearchResults.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/docs/DocToc.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/docs/DocsList.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/admin/docs/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/admin/facts/FactsConsole.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 17
+    }
+  },
+  "app/admin/jobs/JobDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/jobs/JobKinds.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/jobs/JobsTable.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/jobs/WorkerHealth.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/admin/jobs/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/lab/WritingLabStage.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 23
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 17
+    }
+  },
+  "app/admin/lab/eval-runs/EvalRuns.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 27
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 29
+    }
+  },
+  "app/admin/lab/writing-memory/ClaimLabelsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 35
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 40
+    }
+  },
+  "app/admin/lab/writing-memory/ExemplarsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 12
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 15
+    }
+  },
+  "app/admin/lab/writing-memory/MetricsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/lab/writing-memory/ReleasesTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 38
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 43
+    }
+  },
+  "app/admin/lab/writing-memory/WritingMemory.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 32
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 39
+    }
+  },
+  "app/admin/master-content/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 53
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 89
+    }
+  },
+  "app/admin/my-work/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/overview/_components/AlertList.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/overview/_components/AppHealthStrip.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/overview/_components/BookingFunnelCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/overview/_components/CostByAppCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/overview/_components/TripPlannerCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/overview/_components/opsUi.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/overview/_status/Ack.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/overview/_status/Agencies.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/overview/_status/Apps.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/overview/_status/Assist.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/overview/_status/AssistLookup.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/overview/_status/AssistOutcome.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/overview/_status/Capacity.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/overview/_status/Changes.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/overview/_status/External.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/overview/_status/Incidents.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/overview/_status/Panels.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/overview/_status/Services.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/overview/_status/Signals.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/overview/_status/Slo.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/overview/_status/Timeline.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/overview/_status/Toolbar.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/overview/_status/Verdict.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/overview/_status/ui.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/overview/page.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/photos/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 25
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 34
+    }
+  },
+  "app/admin/places/LinesTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 17
+    }
+  },
+  "app/admin/places/MergesTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 15
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/places/cards/PlaceCardFactsDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/places/cards/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/places/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/platform/alerts/AlertRecipients.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 20
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 26
+    }
+  },
+  "app/admin/platform/alerts/AlertsCatalogue.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/platform/alerts/page.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/platform/apps/AppsBoard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 21
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 27
+    }
+  },
+  "app/admin/platform/apps/TpStageCaps.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/platform/audit/AuditLog.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 22
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 22
+    }
+  },
+  "app/admin/platform/catalogue/ProductMap.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 43
+    }
+  },
+  "app/admin/platform/compliance/CalendarTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/platform/compliance/CompliancePage.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 30
+    }
+  },
+  "app/admin/platform/compliance/GovernanceTabs.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/platform/compliance/ObligationsTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/platform/delivery/ActivityTabs.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 20
+    }
+  },
+  "app/admin/platform/delivery/DeliveryPage.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/platform/delivery/RangeCharts.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/platform/infra/InfraLimits.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/platform/roles/RoleViewStart.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/platform/roles/RolesMatrix.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/platform/settings/ScopeWarning.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/platform/settings/SettingGuide.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/platform/settings/SettingHistory.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/platform/settings/SettingPropose.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/platform/settings/SettingScope.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/platform/settings/SettingsRegistry.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/platform/settings/SettingsTable.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/platform/staff/BusinessOwner.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/platform/staff/DirectoryHealth.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 13
+    }
+  },
+  "app/admin/platform/staff/EditorParts.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/platform/staff/PeoplePresets.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/admin/platform/staff/PresetEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/platform/staff/RoleEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/platform/staff/StaffDirectory.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 12
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 23
+    }
+  },
+  "app/admin/platform/staff/StaffManage.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 17
+    }
+  },
+  "app/admin/reference-prices/ReferencePricesConsole.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 17
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 17
+    }
+  },
+  "app/admin/reports/ReportsBoard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 17
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 22
+    }
+  },
+  "app/admin/review/ClaimChecks.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/review/ReasonActionModal.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/review/RegenerateModal.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/review/ReviewEditor.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 14
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 21
+    }
+  },
+  "app/admin/review/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 14
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/s1-rewrite/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 30
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 40
+    }
+  },
+  "app/admin/seo-intelligence/ResearchTab.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/seo-intelligence/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 18
+    }
+  },
+  "app/admin/settings/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 18
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 23
+    }
+  },
+  "app/admin/spend/AwsBillInvoice.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/spend/AwsBills.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/spend/CeFreshness.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/spend/CostByApp.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 19
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 36
+    }
+  },
+  "app/admin/spend/CostStatement.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/spend/DfsRunsPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/spend/ForecastPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/spend/IncidentCard.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/spend/JevPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/spend/costOpsUi.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/spend/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 50
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 83
+    }
+  },
+  "app/admin/supply-content/SupplyContentDetail.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 31
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 45
+    }
+  },
+  "app/admin/supply-content/SupplyContentList.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/tenant-qa/compliance/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/tenant-qa/quality/JudgeBreakdownPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 13
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/tenant-qa/quality/PieceDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 28
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 31
+    }
+  },
+  "app/admin/tenant-qa/quality/PieceLabel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 16
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 13
+    }
+  },
+  "app/admin/tenant-qa/quality/SentenceActions.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 19
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 30
+    }
+  },
+  "app/admin/tenant-qa/quality/Severity.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/admin/tenant-qa/quality/TourVersionDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 17
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 23
+    }
+  },
+  "app/admin/tenant-qa/quality/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/tenant-qa/review-log/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 24
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 38
+    }
+  },
+  "app/admin/tenant-qa/slate/SlateSection.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 16
+    }
+  },
+  "app/admin/tenant-qa/trace/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 24
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 38
+    }
+  },
+  "app/admin/tenants/TenantActivity.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/tenants/_components/CreateTenantModal.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/tenants/_components/Tenant360AddOnRequests.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/tenants/_components/Tenant360AiBudget.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/tenants/_components/Tenant360BookingBilling.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Commercial.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Cost.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/tenants/_components/Tenant360CustomDomain.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 13
+    }
+  },
+  "app/admin/tenants/_components/Tenant360LeadRoute.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 4
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Markets.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Members.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Quality.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 5
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Settings.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  },
+  "app/admin/tenants/_components/Tenant360Subscription.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/tenants/_components/Tenant360VoiceMemory.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/tenants/_components/Tenant360VoiceSummary.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/tenants/_components/TenantDetail.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 59
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 59
+    }
+  },
+  "app/admin/tenants/_components/ViewAsStart.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/tenants/agencies/AgenciesConsole.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/tenants/agencies/AgencyDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 11
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 27
+    }
+  },
+  "app/admin/tenants/agencies/consoleUi.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/tenants/assignments/Assignments.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  },
+  "app/admin/tenants/data-erasure/ApplyPanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 9
+    }
+  },
+  "app/admin/tenants/data-erasure/DataErasure.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 6
+    }
+  },
+  "app/admin/tenants/data-erasure/ErasurePlan.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 22
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 22
+    }
+  },
+  "app/admin/tenants/data-erasure/SubjectForm.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 7
+    }
+  },
+  "app/admin/tenants/data-erasure/TenantOffboarding.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 7
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/admin/tenants/data-erasure/erasureUi.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 9
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 13
+    }
+  },
+  "app/admin/tenants/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 25
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 36
+    }
+  },
+  "app/admin/tenants/plans/CommercialTerms.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 2
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/admin/tenants/plans/PlanDrawer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/admin/tenants/plans/PlansCatalogue.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 3
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 4
+    }
+  },
+  "app/admin/tenants/view-as/ViewAsPartner.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 8
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 10
+    }
+  },
+  "app/admin/upload/MergePanel.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 11
+    }
+  },
+  "app/admin/upload/page.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 71
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 115
+    }
+  },
+  "app/admin/usage/UsageExplorer.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 6
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/global-error.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/login/LoginForm.tsx": {
+    "aa-kit/no-raw-font-size": {
+      "count": 10
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 19
+    }
+  }
 }

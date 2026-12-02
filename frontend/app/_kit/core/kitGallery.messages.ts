@@ -2,7 +2,7 @@
 // app/_kit/core/kitGallery.messages.ts
 // AA-994 S4a — the demo text of the kit gallery (core/KitGallery.tsx), English and Vietnamese; S6a adds the form demo; the
 // button variants (core Buttons.tsx) add the buttons demo; AA-1008 the shell frame demo; AA-1131 the table and drawer demo;
-// AA-1217 the v2 confirm (object + consequence, useConfirm) and the toasts with Undo.
+// AA-1217 the v2 confirm (object + consequence, useConfirm) and the toasts with Undo; AA-1201 the type, spacing and radius scale.
 
 import { defineMessages } from "./i18n";
 
@@ -173,6 +173,11 @@ export const GALLERY_MESSAGES = defineMessages(
     drawerBody: "Detail of the row. Tab and Shift+Tab stay inside the drawer; Escape closes it.",
     drawerNote: "Note for the operator",
     drawerSave: "Save",
+    scaleTitle: "Type, spacing and radius scale",
+    scaleType: "Type",
+    scaleSpace: "Spacing",
+    scaleRadius: "Radius",
+    scaleSample: "Lantern Valley Walk, day 2",
   },
   {
     sectionTitle: "Section",
@@ -340,5 +345,10 @@ export const GALLERY_MESSAGES = defineMessages(
     drawerBody: "Chi tiết của dòng. Tab và Shift+Tab ở trong ngăn kéo; Escape để đóng.",
     drawerNote: "Ghi chú cho người điều hành",
     drawerSave: "Lưu",
+    scaleTitle: "Thang chữ, khoảng cách và bo góc",
+    scaleType: "Chữ",
+    scaleSpace: "Khoảng cách",
+    scaleRadius: "Bo góc",
+    scaleSample: "Lantern Valley Walk, ngày 2",
   },
 );

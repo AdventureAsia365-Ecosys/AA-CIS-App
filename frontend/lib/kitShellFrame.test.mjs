@@ -203,7 +203,7 @@ test("the kit PageHeader's h1 carries the tab title hooks; actions share one but
   const html = render(h(P.PageHeader, { title: "Bills", breadcrumbs: [{ label: "Money", href: "/m" }, { label: "Bills" }],
     actions: h(B.Button, { size: "sm", variant: "primary" }, "Export") }));
   assert.match(html, /<h1 data-kit-page-title="Bills" data-kit-page-section="Money"/);
-  assert.match(html, /padding:8px 16px;[^"]*font-size:13px/, "an sm button in the header is drawn at md");
+  assert.match(html, /padding:8px 16px;[^"]*font-size:var\(--aa-type-small\)/, "an sm button in the header is drawn at md");
   assert.ok(!/text-transform:uppercase/.test(html), "sentence case by default");
   const node = render(h(P.PageHeader, { title: h("span", null, "x"), documentTitle: "Tenant 360", section: "Tenants" }));
   assert.match(node, /<h1 data-kit-page-title="Tenant 360" data-kit-page-section="Tenants"/);

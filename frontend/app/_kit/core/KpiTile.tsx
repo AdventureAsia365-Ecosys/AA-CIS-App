@@ -11,7 +11,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { InfoTip, SkeletonBar, SkeletonStyle, TONE, type Tone } from "./primitives";
-import { K, RADIUS, sans, serif } from "./tokens";
+import { K, TYPE, RADIUS, sans, serif, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
@@ -71,12 +71,12 @@ export function KpiTile({
         ...style,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, minWidth: 0 }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, minWidth: 0 }}>
           <span
             title={label}
             style={{
-              fontSize: sm ? 12 : 13,
+              fontSize: sm ? TYPE.caption : TYPE.small,
               color: K.muted,
               overflow: "hidden",
               textOverflow: "ellipsis",
@@ -93,7 +93,7 @@ export function KpiTile({
       <div
         style={{
           fontFamily: serif,
-          fontSize: sm ? 20 : 28,
+          fontSize: sm ? TYPE.h2 : TYPE.metric,
           fontWeight: 600,
           lineHeight: 1,
           color: valueTone ? toneColour(valueTone) : K.ink,
@@ -113,7 +113,7 @@ export function KpiTile({
           value
         )}
       </div>
-      {hint != null && <div style={{ fontSize: 12, color: toneColour(hintTone) }}>{hint}</div>}
+      {hint != null && <div style={{ fontSize: TYPE.caption, color: toneColour(hintTone) }}>{hint}</div>}
     </div>
   );
 }

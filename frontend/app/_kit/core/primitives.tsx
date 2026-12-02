@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { K, RADIUS, sans, serif } from "./tokens";
+import { K, TYPE, RADIUS, sans, serif, SPACE, space } from "./tokens";
 import { ButtonSizeScope, ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
 import { enumLabel } from "./format";
@@ -34,12 +34,12 @@ import { useT } from "./useI18n";
 export function Breadcrumb({
   root,
   title,
-  fontSize = 13,
+  fontSize = TYPE.small,
   testId = "topbar-breadcrumb",
 }: {
   root: string;
   title: string;
-  fontSize?: number;
+  fontSize?: number | string;
   testId?: string;
 }) {
   return (
@@ -126,7 +126,7 @@ export function Badge({
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
-        fontSize: 11,
+        fontSize: TYPE.caption,
         fontWeight: 600,
         padding: "3px 9px",
         borderRadius: RADIUS.pill,
@@ -181,7 +181,7 @@ export function Eyebrow({
         margin: 0,
         marginBottom: 14,
         fontFamily: sans,
-        fontSize: 11,
+        fontSize: TYPE.caption,
         fontWeight: 600,
         textTransform: "uppercase",
         letterSpacing: "0.14em",
@@ -269,7 +269,7 @@ export function LoadingScreen({ message }: { message?: string }) {
       }}
     >
       <Spinner size={22} />
-      <span style={{ fontSize: 13, color: K.muted, fontFamily: sans }}>{message ?? t("loadingScreen")}</span>
+      <span style={{ fontSize: TYPE.small, color: K.muted, fontFamily: sans }}>{message ?? t("loadingScreen")}</span>
     </div>
   );
 }
@@ -317,7 +317,7 @@ export function TableSkeleton({ rows = 6, cols = 4 }: { rows?: number; cols?: nu
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <SkeletonStyle />
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} style={{ display: "flex", gap: 12 }}>
+        <div key={r} style={{ display: "flex", gap: SPACE.md }}>
           {Array.from({ length: cols }).map((_, c) => (
             <SkeletonBar key={c} w={c === 0 ? "40%" : "20%"} h={14} />
           ))}
@@ -350,16 +350,16 @@ export function EmptyState({
         alignItems: "center",
         justifyContent: "center",
         textAlign: "center",
-        padding: "48px 24px",
+        padding: `${SPACE["4xl"]} ${SPACE.xl}`,
         gap: 10,
         color: K.muted,
         fontFamily: sans,
       }}
     >
       <div style={{ color: K.muted2 }}>{icon ?? <ClipboardList size={30} />}</div>
-      <div style={{ fontSize: 15, fontWeight: 600, color: K.ink }}>{title}</div>
+      <div style={{ fontSize: TYPE.h3, fontWeight: 600, color: K.ink }}>{title}</div>
       {description && (
-        <div style={{ fontSize: 13, color: K.muted, maxWidth: 420 }}>{description}</div>
+        <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 420 }}>{description}</div>
       )}
       {action && <div style={{ marginTop: 6 }}>{action}</div>}
     </div>
@@ -383,13 +383,13 @@ export function ErrorState({
         alignItems: "center",
         justifyContent: "center",
         textAlign: "center",
-        padding: "40px 24px",
-        gap: 12,
+        padding: `${SPACE["3xl"]} ${SPACE.xl}`,
+        gap: SPACE.md,
         fontFamily: sans,
       }}
     >
       <AlertTriangle size={28} style={{ color: K.danger }} />
-      <div style={{ fontSize: 13, color: K.body, maxWidth: 440 }}>{message}</div>
+      <div style={{ fontSize: TYPE.small, color: K.body, maxWidth: 440 }}>{message}</div>
       {onRetry && (
         <button
           onClick={onRetry}
@@ -402,7 +402,7 @@ export function ErrorState({
             border: `1px solid ${K.line}`,
             background: K.card,
             color: K.ink3,
-            fontSize: 12,
+            fontSize: TYPE.caption,
             fontWeight: 600,
             cursor: "pointer",
             fontFamily: sans,
@@ -450,8 +450,8 @@ export function PageHeader({
           display: "flex",
           alignItems: "flex-start",
           justifyContent: "space-between",
-          gap: 16,
-          marginBottom: 20,
+          gap: SPACE.lg,
+          marginBottom: space(5),
           fontFamily: sans,
           // Wrap on narrow screens so the actions drop below the title instead of overlapping it
           // (AA-752: at 390px the title and the action buttons were colliding).
@@ -465,7 +465,7 @@ export function PageHeader({
             style={{
               margin: 0,
               fontFamily: serif,
-              fontSize: 24,
+              fontSize: TYPE.h1,
               fontWeight: 600,
               color: K.ink,
               letterSpacing: "-0.01em",
@@ -474,11 +474,11 @@ export function PageHeader({
             {title}
           </h1>
           {description && (
-            <div style={{ fontSize: 13, color: K.muted, marginTop: 6 }}>{description}</div>
+            <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: 6 }}>{description}</div>
           )}
         </div>
         {actions && (
-          <div className="aa-page-header-actions" style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="aa-page-header-actions" style={{ display: "flex", gap: SPACE.sm, flexShrink: 0, alignItems: "center", flexWrap: "wrap" }}>
             <ButtonSizeScope size="md">{actions}</ButtonSizeScope>
           </div>
         )}
@@ -668,7 +668,7 @@ export function Tabs({
                   borderRadius: 0,
                   background: "transparent",
                   color: on ? K.accentDeep : K.muted,
-                  fontSize: 13,
+                  fontSize: TYPE.small,
                   fontWeight: on ? 600 : 400,
                   fontFamily: sans,
                   whiteSpace: "nowrap",
@@ -679,7 +679,7 @@ export function Tabs({
               >
                 <span className="aa-kit-tab__label">
                   {t.label}
-                  {t.count != null && <span style={{ marginLeft: 4, fontSize: 12, color: K.muted2 }}>{t.count}</span>}
+                  {t.count != null && <span style={{ marginLeft: SPACE.xs, fontSize: TYPE.caption, color: K.muted2 }}>{t.count}</span>}
                 </span>
               </button>
             );
@@ -696,8 +696,8 @@ export function Tabs({
       data-testid={testId}
       style={{
         display: "flex",
-        gap: 4,
-        padding: 4,
+        gap: SPACE.xs,
+        padding: SPACE.xs,
         background: K.line2,
         borderRadius: RADIUS.md,
         width: "fit-content",
@@ -732,7 +732,7 @@ export function Tabs({
               border: "none",
               background: on ? K.card : "transparent",
               color: on ? K.ink : K.muted,
-              fontSize: 13,
+              fontSize: TYPE.small,
               fontWeight: on ? 600 : 400,
               cursor: t.disabled ? "not-allowed" : "pointer",
               fontFamily: sans,
@@ -800,7 +800,7 @@ export function ScrollX({
             alignItems: "center",
             gap: 6,
             marginTop: 6,
-            fontSize: 11,
+            fontSize: TYPE.caption,
             color: K.muted,
             fontFamily: sans,
           }}
@@ -1003,7 +1003,7 @@ export function InfoTip({
           background: K.ink,
           color: K.card,
           fontFamily: sans,
-          fontSize: 12,
+          fontSize: TYPE.caption,
           fontWeight: 400,
           lineHeight: 1.45,
           letterSpacing: "normal",

@@ -11,7 +11,7 @@
 // No hooks, no "use client": a server component may render it.
 
 import type { CSSProperties, ReactNode } from "react";
-import { K, RADIUS, sans } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE, space } from "./tokens";
 
 export function Section({
   title,
@@ -60,25 +60,25 @@ export function Section({
             flexWrap: "wrap",
             alignItems: "flex-start",
             justifyContent: "space-between",
-            gap: 12,
-            padding: "16px 20px",
+            gap: SPACE.md,
+            padding: `${SPACE.lg} ${space(5)}`,
             borderBottom: `1px solid ${K.line2}`,
           }}
         >
           <div style={{ minWidth: 0 }}>
             {title != null && (
-              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
+              <h2 style={{ margin: 0, fontSize: TYPE.h3, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h2>
             )}
             {description != null && (
-              <div style={{ marginTop: title != null ? 2 : 0, fontSize: 13, color: K.muted }}>{description}</div>
+              <div style={{ marginTop: title != null ? 2 : 0, fontSize: TYPE.small, color: K.muted }}>{description}</div>
             )}
           </div>
           {actions != null && (
-            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>{actions}</div>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>{actions}</div>
           )}
         </header>
       )}
-      <div style={{ minWidth: 0, ...(padded ? { padding: 20 } : {}), ...bodyStyle }}>{children}</div>
+      <div style={{ minWidth: 0, ...(padded ? { padding: space(5) } : {}), ...bodyStyle }}>{children}</div>
     </section>
   );
 }

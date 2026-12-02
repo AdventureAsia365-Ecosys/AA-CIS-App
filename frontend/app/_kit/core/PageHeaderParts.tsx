@@ -3,7 +3,7 @@
 // app/_kit/core/PageHeaderParts.tsx — parts of the kit PageHeader (primitives.tsx), kept apart for the size budget of
 // primitives.tsx (AA-1199): the breadcrumb row and the tab title hooks of the h1 (data-kit-page-title /
 // data-kit-page-section, read by the ShellFrame of an app that passes `appName`).
-import { K } from "./tokens";
+import { K, TYPE } from "./tokens";
 
 export type Crumb = { label: string; href?: string };
 
@@ -18,7 +18,7 @@ export function HeaderCrumbs({ items }: { items: Crumb[] }) {
       style={{
         display: "flex",
         gap: 6,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         color: K.muted2,
         marginBottom: 6,
         // S252 — a long last crumb (a tour title) wraps instead of widening the page.

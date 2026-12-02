@@ -12,7 +12,7 @@
 
 import type { CSSProperties } from "react";
 import { TONE, type Tone } from "./primitives";
-import { K, mono, sans } from "./tokens";
+import { K, TYPE, mono, sans, SPACE } from "./tokens";
 import { formatDuration } from "./TraceTimeline";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
@@ -66,9 +66,9 @@ export function LatencyStrip({
   const top = stats.max && stats.max > 0 ? stats.max : 1;
   return (
     <div data-testid={testId} data-kit-latency="" className={className}
-      style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, fontFamily: sans, ...style }}>
+      style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0, fontFamily: sans, ...style }}>
       <div role="img" aria-label={summary}
-        style={{ display: "flex", alignItems: "flex-end", gap: 2, height, minWidth: 0, overflow: "hidden",
+        style={{ display: "flex", alignItems: "flex-end", gap: SPACE["2xs"], height, minWidth: 0, overflow: "hidden",
           borderBottom: `1px solid ${K.line}` }}>
         {shown.map((p, i) => {
           const timed = p.ms != null && Number.isFinite(p.ms) && p.ms >= 0;
@@ -81,7 +81,7 @@ export function LatencyStrip({
           );
         })}
       </div>
-      <div aria-hidden style={{ fontFamily: mono, fontSize: 11.5, color: K.muted, fontVariantNumeric: "tabular-nums" }}>
+      <div aria-hidden style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, fontVariantNumeric: "tabular-nums" }}>
         {summary}
       </div>
     </div>

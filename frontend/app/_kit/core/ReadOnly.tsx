@@ -12,7 +12,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { KIT_MESSAGES } from "./kit.messages";
-import { K } from "./tokens";
+import { K, TYPE } from "./tokens";
 import { useT } from "./useI18n";
 
 const ReadOnlyContext = createContext(false);
@@ -37,7 +37,7 @@ export function ReadOnlyNote({ testId = "read-only-note" }: { testId?: string })
   const t = useT(KIT_MESSAGES);
   if (!useReadOnly()) return null;
   return (
-    <span data-testid={testId} role="note" style={{ fontSize: 12, color: K.muted }}>
+    <span data-testid={testId} role="note" style={{ fontSize: TYPE.caption, color: K.muted }}>
       {t("readOnlySession")}
     </span>
   );

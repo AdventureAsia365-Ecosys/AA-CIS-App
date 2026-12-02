@@ -153,9 +153,9 @@ test("LinkButton: a borderless text button in four tones, three sizes, truncatio
   assert.match(out, /border:none/);
   assert.match(out, /padding:0/);
   assert.match(out, /color:var\(--aa-accent-deep\)/);
-  assert.match(out, /font-size:13px/);
+  assert.match(out, /font-size:var\(--aa-type-small\)/);
   assert.match(out, /font-weight:600/);
-  assert.match(html(h(B.LinkButton, { tone: "danger", size: "sm" }, "Remove")), /color:var\(--aa-red\);font-size:12px/);
+  assert.match(html(h(B.LinkButton, { tone: "danger", size: "sm" }, "Remove")), /color:var\(--aa-red\);font-size:var\(--aa-type-caption\)/);
   assert.match(html(h(B.LinkButton, { tone: "muted" }, "x")), /aa-kit-link--muted/);
   assert.match(html(h(B.LinkButton, { tone: "inherit", size: "inherit" }, "Unblock")), /color:inherit;font-size:inherit/);
   assert.match(html(h(B.LinkButton, { weight: "regular" }, "a.pdf")), /font-weight:400/);
@@ -241,7 +241,7 @@ test("ChipButton: aria-pressed by default, aria-checked for role checkbox / radi
   assert.match(on, /aria-pressed="true"/);
   assert.match(on, /data-on=""/);
   assert.match(on, /border:1px solid var\(--aa-accent\)/);
-  assert.match(on, /font-size:12px/);
+  assert.match(on, /font-size:var\(--aa-type-caption\)/);
   const cat = html(h(B.ChipButton, { selected: false, role: "checkbox" }, "Hotel"));
   assert.match(cat, /role="checkbox"/);
   assert.match(cat, /aria-checked="false"/);
@@ -283,13 +283,13 @@ test("ListButton: option rows carry aria-selected, menu items do not; danger ton
   assert.doesNotMatch(item, /aria-selected/);
   assert.match(item, /data-tone="danger"/);
   assert.match(item, /color:var\(--aa-red\)/);
-  assert.match(html(h(B.ListButton, { density: "compact" }, "Clear status filter")), /padding:6px 8px.*font-size:12px/);
+  assert.match(html(h(B.ListButton, { density: "compact" }, "Clear status filter")), /padding:6px 8px.*font-size:var\(--aa-type-caption\)/);
 });
 
-test("Eyebrow: the SLabel look (11px, 600, uppercase, 0.14em, muted, 14px below), element, test id, on dark", () => {
+test("Eyebrow: the SLabel look (caption 12px, 600, uppercase, 0.14em, muted, 14px below), element, test id, on dark", () => {
   const label = html(h(P.Eyebrow, null, "Retry policy"));
   assert.match(label, /^<div style="[^"]*">Retry policy<\/div>$/);
-  for (const part of ["margin:0", "margin-bottom:14px", "font-size:11px", "font-weight:600", "text-transform:uppercase",
+  for (const part of ["margin:0", "margin-bottom:14px", "font-size:var(--aa-type-caption)", "font-weight:600", "text-transform:uppercase",
     "letter-spacing:0.14em", "color:var(--aa-muted)"]) {
     assert.ok(label.includes(part), `${part} in ${label}`);
   }
@@ -343,7 +343,7 @@ test("Tabs underline: a tablist with aria-selected, a disabled tab with its reas
   // reason); its look is unchanged.
   const track = html(h(P.Tabs, { tabs: [{ key: "a", label: "A" }, { key: "b", label: "B" },
     { key: "c", label: "C", disabled: true, title: "Later" }], active: "b", onChange: () => {}, ariaLabel: "Views" }));
-  assert.match(track, /^<div role="tablist" aria-label="Views" style="display:flex;gap:4px;padding:4px;background:var\(--aa-line2\)/);
+  assert.match(track, /^<div role="tablist" aria-label="Views" style="display:flex;gap:var\(--aa-space-1\);padding:var\(--aa-space-1\);background:var\(--aa-line2\)/);
   const tb = [...track.matchAll(/<button [^>]*>/g)].map((m) => m[0]);
   assert.equal(tb.length, 3);
   for (const b of tb) assert.match(b, /type="button" role="tab"/);

@@ -375,3 +375,15 @@ def test_pins_only_when_python_tests_run(repo: Path):
     (repo / "requirements.txt").unlink()  # no requirements.txt: nothing to compare
     p = _run(repo, "--integration", CIS_TEST_DB_PORT="55998", FAKE_FASTAPI="0.110.0")
     assert "!! [pins]" not in p.stdout
+
+
+def test_frontend_kit_lets_a_rule_switched_on_freeze_its_baseline_like_ci():
+    """AA-1201: CI's "Suppressions do not grow" passes ``--new-rules`` from ``scripts/kit-new-rules.mjs``, so a staged
+    kit rule this change switches on may freeze its existing violations once. The hook must ask the same script, or it
+    blocks a push that CI accepts (it did for the scale rules)."""
+    body = SCRIPT.read_text()
+    func = body[body.index("do_frontend_kit() {"):body.index("# do_frontend_lint:")]
+    assert 'node scripts/kit-new-rules.mjs "$BASE"' in func
+    assert 'supp+=(--new-rules "$new_rules")' in func
+    ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
+    assert "node scripts/kit-new-rules.mjs" in ci and "--new-rules" in ci

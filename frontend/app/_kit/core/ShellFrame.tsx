@@ -156,7 +156,7 @@ function drawerCss(bp: ShellBreakpoint): string {
 export const SHELL_CSS = `[data-kit-shell="sidebar"] { display: flex; flex: none; }
 [data-kit-shell="skip"] {
   position: fixed; top: 8px; left: 8px; z-index: 10002; padding: 8px 14px; border-radius: 999px;
-  background: var(--aa-card); color: var(--aa-ink); font-size: 14px; font-weight: 600; text-decoration: none;
+  background: var(--aa-card); color: var(--aa-ink); font-size: var(--aa-type-body); font-weight: 600; text-decoration: none;
   box-shadow: var(--aa-shadow-md); transform: translateY(-200%);
 }
 [data-kit-shell="skip"]:focus, [data-kit-shell="skip"]:focus-visible { transform: none; }

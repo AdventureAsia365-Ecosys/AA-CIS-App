@@ -13,7 +13,7 @@ import { useMemo } from "react";
 import { changeRows, type DiffCell, type DiffFormat, type DiffLabels } from "./changeDiff";
 import { CHANGE_DIFF_MESSAGES } from "./changeDiff.messages";
 import { formatDay } from "./format";
-import { K, formatDateTime } from "./tokens";
+import { K, TYPE, formatDateTime } from "./tokens";
 import { useLang, useT } from "./useI18n";
 
 export type { ChangeRow, DiffCell, DiffFormat, DiffLabels } from "./changeDiff";
@@ -58,9 +58,9 @@ export function ChangeDiff({ before, after, hide, ariaLabel, testId, fieldLabels
   const t = useT(CHANGE_DIFF_MESSAGES);
   const fmt = useDiffFormat();
   const { rows, unchanged } = changeRows(before, after, fmt, { fieldLabels, valueLabel, names, hide });
-  const head = { ...cellStyle, fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: K.muted, textAlign: "left" } as const;
+  const head = { ...cellStyle, fontSize: TYPE.caption, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: K.muted, textAlign: "left" } as const;
   return (
-    <div data-testid={testId} style={{ borderRadius: 8, background: K.panel, fontSize: 12 }}>
+    <div data-testid={testId} style={{ borderRadius: 8, background: K.panel, fontSize: TYPE.caption }}>
       {rows.length > 0 ? (
         // Its own horizontal scroll box, like every kit table (the fixed layout wraps long values, so it rarely scrolls).
         <div style={{ overflowX: "auto" }}>
