@@ -39,6 +39,8 @@ TP_SEED = {
     "tripplanner.prices.agency_stale_hours": 6,        # AA-1152 (CIS 476): hide an agency's price list older than this
     "tripplanner.search.min_similarity": 0.35,         # AA-1200 (CIS 511): planner search floor (0 = none)
     "tripplanner.search.min_similarity_vi": 0.3,       # AA-1200 (CIS 511): the Vietnamese planner's floor
+    "tripplanner.planner.days_min": 2,                 # AA-1223 (CIS 518): the planner's trip-length range
+    "tripplanner.planner.days_max": 30,
 }
 
 
