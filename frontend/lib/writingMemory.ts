@@ -202,7 +202,23 @@ export interface ReleaseRun {
     compared_with_pre?: number; stored_hashes?: number; stored_hash_match?: number; prompt_sha256?: string;
     git_sha?: string; source?: string; results?: Record<string, number>; reasons?: string[];
     kappa_pairs?: number; kappa_labels?: { pass: number; fail: number }; kappa_strata?: KappaStratum[];
-    kappa_strata_below?: string[] };
+    kappa_strata_below?: string[]; calibration_scope?: string; voice?: RunVoice };
+}
+
+/** AA-921 WM-27: a tenant release's R2 voice evidence (services/writing_memory/voice_eval.voice_summary): word edit
+ *  distance to the tenant's own hand edits (0 = same words, 1 = nothing in common), candidate vs control. */
+export interface RunVoice {
+  result: "carried_over" | "not_measured" | "lower" | "not_lower";
+  items?: number; paired?: number; lower?: number; higher?: number; same?: number;
+  candidate_mean?: number; control_mean?: number; carried_over?: number;
+}
+
+/** The tone of the voice line: copied examples or no gain are red, a lower distance green, nothing measured muted. */
+export function voiceTone(v: RunVoice | null | undefined): "success" | "danger" | "muted" {
+  if (!v) return "muted";
+  if (v.result === "lower") return "success";
+  if (v.result === "not_measured") return "muted";
+  return "danger";
 }
 
 /** "tier long_9d" for a stratum row; a tenant id is shortened (the drawer shows ids, never names here). */

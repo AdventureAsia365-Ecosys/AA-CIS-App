@@ -86,6 +86,11 @@ export const R = defineMessages(
       `${label}: ${kappa} (n ${n}, ${pass}/${fail})`,
     kappaTooFew: "too few to measure",
     kappaBelow: (list: string) => `Under 0.6 in a measurable stratum: ${list}`,
+    voiceLine: (cand: string, ctl: string, lower: number, paired: number) =>
+      `Voice: distance to the tenant's own edits ${cand} with this release vs ${ctl} without (${lower} of ${paired} closer)`,
+    voiceNotMeasured: "Voice: not measured (no item with a tenant edit was compared)",
+    voiceCarried: (n: number) => `${n} drafts copied a pinned example`,
+    voiceNoCopy: "no pinned example copied",
     prompt: "prompt",
     code: (sha: string) => ` · code ${sha}`,
     // post-activation check
@@ -251,6 +256,11 @@ export const R = defineMessages(
       `${label}: ${kappa} (n ${n}, ${pass}/${fail})`,
     kappaTooFew: "quá ít để đo",
     kappaBelow: (list: string) => `Dưới 0,6 ở nhóm đo được: ${list}`,
+    voiceLine: (cand: string, ctl: string, lower: number, paired: number) =>
+      `Giọng văn: khoảng cách tới bản tenant tự sửa ${cand} với bản phát hành này, ${ctl} khi không có (${lower}/${paired} gần hơn)`,
+    voiceNotMeasured: "Giọng văn: chưa đo (không có mục nào có bản tenant tự sửa được so sánh)",
+    voiceCarried: (n: number) => `${n} bản nháp chép ví dụ đã ghim`,
+    voiceNoCopy: "không chép ví dụ đã ghim",
     prompt: "prompt",
     code: (sha: string) => ` · mã nguồn ${sha}`,
     checkTitle: "Kiểm tra sau kích hoạt",

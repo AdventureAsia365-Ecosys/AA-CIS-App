@@ -190,6 +190,15 @@ refused at $0 when a planned control is missing or calibration cannot be measure
 (`--calibrate-only` always stops there); `--judge-model` / `--judge-connection` pin the judge (identity in
 `judge_version` and details; a run with two judge identities is invalid, `details.error = judge_model_mixed`); the
 per-item reservation comes from the ledger (median logged candidate cost x 1.3).
+AA-921 (S301): the judge calibration reads the writer's labelled frozen items of **every** owner
+(`details.calibration_scope = writer`); a tenant release still plans only its own tenant's items (one tenant holds 2 to 8
+labelled items per writer, so an owner-only calibration refused every tenant release at $0). A tenant release's run
+also measures its **voice** (WM-27, `services/writing_memory/voice_eval.py`): on each planned `post_edit` item (the
+frozen output is the tenant's own hand edit) the word edit distance of the candidate and of the control to that edit
+(the control is the stored control output, else one extra write with the control view, kept only as numbers in the
+candidate row's `details.voice`), and the count of candidates carrying a pinned example (`exemplar:<id>`); the run's
+`details.voice.result` is `lower`, `not_lower`, `carried_over` or `not_measured`, shown on the release's Eval card.
+Evidence only: it never changes the verdict.
 **Shadow** (WM-21, `services/writing_memory/shadow.py`, job `writing_memory_shadow`): the candidate on recent real
 inputs (20; T2 / Facebook 50; a social release for every channel 50 Facebook + 20 others; repair-hint-only <= 10; a
 tenant release + 2 inputs of another tenant; golden tours excluded), QA-trace and

@@ -30,9 +30,9 @@ import {
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
   EVIDENCE_NEEDED, RELEASE_STATUSES, WM_API, WRITERS, actorLabel, checkTone,
-  evidenceOk, evidenceWord, isUuid, monthStart, releaseActions, releaseTone, stratumLabel,
+  evidenceOk, evidenceWord, isUuid, monthStart, releaseActions, releaseTone, stratumLabel, voiceTone,
   type ActiveReleases, type ContentClass, type PostActivationReport, type Release, type ReleaseDetail, type ReleaseRun,
-  type ReleasesPage, type Writer, type WriterSwitch,
+  type ReleasesPage, type RunVoice, type Writer, type WriterSwitch,
 } from "@/lib/writingMemory";
 import { CHECK_CODE_MESSAGES, EVIDENCE_WORD_MESSAGES } from "@/lib/writingMemory.messages";
 import { CHECK_VERDICT, R, RELEASE_STATUS } from "./releases.messages";
@@ -256,8 +256,27 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
           {" · "}<span style={{ color: run.judge_counts ? K.success : K.danger }}>
             {t(run.judge_counts ? "kappaCounts" : "kappaNotCounts")}</span></div>)}
       {(s.kappa_strata ?? []).length > 1 && <KappaStrata s={s} />}
+      <VoiceLine v={s.voice} />
       {s.prompt_sha256 && <div style={{ color: K.muted }}>{t("prompt")} <span style={{ fontFamily: mono }}>
         {s.prompt_sha256.slice(0, 16)}</span>{s.git_sha ? t("code", s.git_sha.slice(0, 8)) : ""}</div>}
+    </div>
+  );
+}
+
+// AA-921 WM-27: a tenant release's voice evidence — distance to the tenant's own edits with and without the release,
+// and whether any draft copied a pinned example. Evidence only (the run's verdict does not depend on it).
+function VoiceLine({ v }: { v?: RunVoice }) {
+  const t = useT(R);
+  if (!v) return null;
+  const tone = voiceTone(v);
+  const color = tone === "success" ? K.success : tone === "danger" ? K.danger : K.muted;
+  const copied = v.carried_over ?? 0;
+  return (
+    <div style={{ color }}>
+      {v.paired && v.candidate_mean != null && v.control_mean != null
+        ? t("voiceLine", v.candidate_mean.toFixed(3), v.control_mean.toFixed(3), v.lower ?? 0, v.paired)
+        : t("voiceNotMeasured")}
+      {" · "}{copied > 0 ? t("voiceCarried", copied) : t("voiceNoCopy")}
     </div>
   );
 }
