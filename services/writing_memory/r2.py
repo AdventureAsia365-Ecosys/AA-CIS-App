@@ -61,8 +61,9 @@ refuses to spend writer money on a result that cannot count:
   - Refused at $0 (R2Refused, nothing stored) when the planned controls are not all found (planned = the non-trap
     planned items, minus the post_edit items when the control is a baseline import: those have no frozen row) or when
     calibration cannot be measured (no baseline, fewer labelled frozen items than the bar's min_pairs or fewer than its
-    min_per_label of a label: config.kappa_bar, settings since AA-921 S302). `require_calibrated` is the default: after the kappa block a judge that does not count stops the run
-    before any writer call (stop completed at phase `calibrate`, verdict informative, `details.calibration_gate`).
+    min_per_label of a label: config.kappa_bar, settings since AA-921 S302). `require_calibrated` is the default:
+    after the kappa block a judge that does not count stops the run before any writer call (stop completed at phase
+    `calibrate`, verdict informative, `details.calibration_gate`).
     `--allow-uncalibrated` keeps the old informative run; `--calibrate-only` always stops there (judge cost only).
   - The judge can be pinned (`--judge-model`, optional `--judge-connection`, eval_judge.judge_output model_key): the
     pin is in the run's prompt_version and every row's judge_version, the family rule checks the pinned model against
@@ -76,16 +77,8 @@ refuses to spend writer money on a result that cannot count:
 
 AA-921 WM-27 (S301): a tenant release's run also measures its voice, `details.voice` (voice_eval.VoiceProbe).
 
-AA-921 S302 (root ADR 0020 Note S302): the writing-memory R1 record. `--run-kind r1` is a `--calibrate-only` run of a
-pinned judge (`--judge-model` AND `--judge-connection`, no route, no fallback) on the writer's labelled golden items
-(writer-wide scope), with no release, no seeded fault, no side / fixed sample / claim instrument, logged under
-`writing_memory_eval`. It stops after the kappa block like any calibrate-only run and finishes `verdict pass` when the
-judge counts (`ec.judge_counts` on the bar in force: settings cis.writing_memory.judge_min_kappa / _pairs /
-_per_label, CIS 518), else `fail` (`details.r1.reason`: too_few_pairs | too_few_labels | kappa_below); a budget stop or
-an error stays `invalid`. `r1_gate` reads the newest passing r1 row per writer: it lifts the writing-memory freeze
-(mining, the preference-summary drafter, the first activation of a release with content) for that writer only. It is
-not the claim-instrument bar that lets a gate hold live content (ADR 0020 D7, services/ground_truth/r1.py). The bar
-the run used is in `details.calibration_bar` (an r2 run records it too).
+AA-921 S302: `--run-kind r1 --calibrate-only` with a pinned judge writes the writing-memory R1 record
+(judge_calibration.py).
 
 AA-1051 (Quality W5 code part, root ADR 0020): the frozen DEV / CAL / GATE split (CIS 400, shared.eval_golden_split,
 services/writer_proof/splits.py) and pre-registered runs.
@@ -108,8 +101,7 @@ CLI (inside the api/worker container; DRY RUN prints the plan and the estimate, 
          [--cap-usd 2] [--goal non_inferior] [--seed-fault qa_trace] [--stage adhoc_aa900]
          [--judge-model <catalog key> [--judge-connection <connection key>]] [--calibrate-only | --allow-uncalibrated]
          [--eval-split dev|cal|gate] [--sample-ids s-001,s-002] [--enqueue]
-`--run-kind r1 --calibrate-only` (with the pin) is the R1 record. `--enqueue` queues the job `writing_memory_r2` on
-the worker (the run itself is never done in an exec session: a long
+`--enqueue` queues the job `writing_memory_r2` on the worker (the run itself is never done in an exec session: a long
 paid run dies with the session, lessons S234).
 """
 from __future__ import annotations
@@ -131,6 +123,9 @@ import structlog
 
 from services.writing_memory import config as cfg
 from services.writing_memory import eval_checks as ec
+from services.writing_memory import judge_calibration as jc
+from services.writing_memory.judge_calibration import (  # noqa: F401 — re-exported: callers and tests use r2.<name>
+    calibration_items, calibration_ready, calibration_split)
 from services.writing_memory import voice_eval as ve
 from services.writing_memory.r2_w5 import (  # noqa: F401 — re-exported (AA-1051): callers and tests use r2.<name>
     ITEM_COST_SAMPLES_SQL, NULL_CONTROL_RANKS, PREREG_FULL_SAMPLE, _instrument_check, _instrument_version, _max_claims,
@@ -142,7 +137,7 @@ from shared.llm_client import family_rule
 logger = structlog.get_logger()
 
 GOLDEN_SET = "aa729"
-RUN_KINDS = ("r2", "reverify", "r1")     # r1: AA-921 S302, a calibrate-only run of a pinned judge (the R1 record)
+RUN_KINDS = ("r2", "reverify", jc.KIND)     # AA-921 S302: r1, the R1 record (judge_calibration.py)
 # Which stored row of a control run is an item's control text, by the run's kind (best first). The baseline import:
 # the frozen fixture text. Any other run (an r2 or a reverify that is a release's eval run): its candidate output, the
 # release's text. A null run's reverify control pairs on its regenerated controls only (r2_w5.NULL_CONTROL_RANKS).
@@ -261,26 +256,10 @@ class R2Config:
                 raise R2Refused(f"{what} must be a catalog / connection key")
         if self.judge_connection and not self.judge_model:
             raise R2Refused("judge_connection pins a connection of the pinned judge model: give judge_model too")
-        if self.calibrate_only and (self.seed_fault or self.run_kind not in ("r2", "r1")):
-            raise R2Refused("calibrate_only is an r2 or r1 run without a seeded fault (it writes nothing)")
-        if self.run_kind == "r1":
-            self._validate_r1()
+        why = jc.kind_problem(self)           # calibrate-only, and AA-921 S302: the r1 record
+        if why:
+            raise R2Refused(why)
         self._validate_w5()
-
-    def _validate_r1(self) -> None:
-        """AA-921 S302: an R1 record is the judge-only calibration of ONE pinned judge on the writer's labelled items."""
-        if not self.calibrate_only:
-            raise R2Refused("an r1 run is a calibrate-only run (judge cost only, no writer call): add calibrate_only")
-        if self.release_id:
-            raise R2Refused("an r1 run takes no release (it calibrates the judge, it is never a release's evidence)")
-        if not (self.judge_model and self.judge_connection):
-            raise R2Refused("an r1 run pins the judge to one model AND one connection (judge_model, "
-                            "judge_connection): the record says which judge was calibrated")
-        if self.log_stage != cfg.EVAL_STAGE:
-            raise R2Refused(f"an r1 run logs under {cfg.EVAL_STAGE}")
-        if self.eval_split or self.sample_ids or self.judge_instrument:
-            raise R2Refused("an r1 run calibrates on every labelled item of the writer: no eval_split, sample_ids or "
-                            "judge_instrument")
 
     def _validate_w5(self) -> None:
         """AA-1051: the split, the fixed sample and the pre-registration fields (and S283: the claim instrument)."""
@@ -387,15 +366,6 @@ def control_text(src: Optional[dict], item: dict) -> tuple[Optional[dict], bool]
     return item.get("control_output"), True
 
 
-def calibration_items(items: list[dict], instrument: Optional[str] = None) -> list[dict]:
-    """The items whose FROZEN output calibrates the judge: labelled pass / fail, not a trap, not human-edited
-    (post_edit), with a frozen output. None for a claim instrument (S283: its calibration is its AA-1048 record)."""
-    if instrument:
-        return []
-    return [it for it in items if not it.get("trap") and not it.get("post_edit")
-            and it.get("label_verdict") in ("pass", "fail") and it.get("control_output") is not None]
-
-
 def select_items(items: list[dict], *, eval_split: Optional[str], sample_ids: Optional[list[str]]
                  ) -> tuple[list[dict], list[str]]:
     """AA-1051: (the items a run may plan, problems). `eval_split` keeps the non-trap items of that side (each item
@@ -424,19 +394,6 @@ def select_items(items: list[dict], *, eval_split: Optional[str], sample_ids: Op
         want = set(sample_ids)
         pool = [it for it in pool if it.get("sample_id") in want]
     return pool, problems
-
-
-def calibration_split(calib: list[dict], planned: list[dict], eval_split: Optional[str]
-                      ) -> tuple[list[dict], set[str]]:
-    """AA-1051: (the items judged against their label, the ids whose pairs decide `judge_counts`). Without a side:
-    every calibration item, all counting (unchanged). With one: the CAL items count; the labelled planned items of the
-    asked side are judged too (for release 0 their control is the same call) and only reported (kappa per side)."""
-    if not eval_split:
-        return calib, {it["item_id"] for it in calib}
-    counting = [it for it in calib if it.get("eval_split") == "cal"]
-    planned_ids = {it["item_id"] for it in planned}
-    extra = [it for it in calib if it["item_id"] in planned_ids and it.get("eval_split") != "cal"]
-    return counting + extra, {it["item_id"] for it in counting}
 
 
 def _release_prompt(release: Optional[dict]) -> Optional[str]:
@@ -518,17 +475,6 @@ def control_plan(planned: list[dict], sources: dict[str, dict], *, control_kind:
     found = [it["item_id"] for it in need if control_text(sources.get(it["item_id"]), it)[0] is not None]
     return {"planned": len(need), "found": len(found),
             "missing": [it.get("sample_id") or it["item_id"] for it in need if it["item_id"] not in set(found)][:20]}
-
-
-def calibration_ready(calib: list[dict], frozen_src: dict, instrument: Optional[str] = None,
-                      bar: Optional[dict] = None) -> dict:
-    """Whether calibration can be measured at all ($0): the labelled frozen items with a baseline row, by label. A claim
-    instrument (AA-1051 S283) brings its AA-1048 record instead: no kappa block, never judge_counts (advisory)."""
-    ready = [it for it in calib if it["item_id"] in frozen_src]
-    labels = {v: sum(1 for it in ready if it["label_verdict"] == v) for v in ("pass", "fail")}
-    bar = ec.kappa_bar(bar)
-    ok = len(ready) >= bar["min_pairs"] and min(labels.values()) >= bar["min_per_label"]
-    return {"pairs": len(ready), "labels": labels, "possible": ok or bool(instrument), "instrument": instrument}
 
 
 def item_estimate(writer: str, samples: list[float], writes: int = 1) -> dict:
@@ -1048,8 +994,8 @@ async def _finish(store, out: Outcome, run_id, conf, stop_reason, stopped_phase,
         verdict = "fail"
     elif stop_reason in ("budget_cap", "error"):
         verdict = "invalid"
-    elif conf.run_kind == "r1":          # AA-921 S302: the R1 record passes only when the judge counts
-        verdict = "pass" if out.judge_counts and stopped_phase == "calibrate" else "fail"
+    elif conf.run_kind == jc.KIND:          # AA-921 S302: the R1 record passes only when the judge counts
+        verdict = jc.verdict(out.judge_counts, stopped_phase)
     elif not out.judge_counts or tune_result != "pass" or not plan["holdout"] or truncated or conf.seed_fault:
         verdict = "informative"          # a seeded-fault run is an operator check: never an attachable pass
     else:
@@ -1061,35 +1007,18 @@ async def _finish(store, out: Outcome, run_id, conf, stop_reason, stopped_phase,
     details.update({"counts": counters, "probe": ec.paired_stats(compared["probe"]),
                     "holdout": holdout_stats, "kappa_pairs": len(pairs), "stopped_phase": stopped_phase,
                     "truncated": truncated, "seconds": round(time.monotonic() - t0, 1)})
-    if conf.run_kind == "r1":
-        details["r1"] = r1_record(out, verdict, len(pairs), details)
+    if conf.run_kind == jc.KIND:
+        details["r1"] = jc.record(out.judge_kappa, verdict, len(pairs), details)
     out.verdict, out.stop_reason, out.stopped_phase, out.cost_usd = verdict, stop_reason, stopped_phase, cost
     out.counts = counters
     await store.finish_run(run_id, {
         "tour_count": counters["attempted"], "cost_usd": round(cost, 6),
-        "regression_detected": verdict == "fail" and conf.run_kind != "r1",     # an R1 fail is a judge, not a text
+        "regression_detected": verdict == "fail" and conf.run_kind != jc.KIND,
         "details": details, "stop_reason": stop_reason, "verdict": verdict,
         "judge_kappa": out.judge_kappa, "judge_counts": bool(out.judge_counts)})
     logger.info("aa919_r2_done", run_id=run_id, writer=conf.writer, verdict=verdict, stop_reason=stop_reason,
                 stopped_phase=stopped_phase, cost_usd=round(cost, 4), kappa=out.judge_kappa,
                 strata_below=details.get("kappa_strata_below"), attempted=counters["attempted"])
-
-
-def r1_record(out: Outcome, verdict: str, n_pairs: int, details: dict) -> dict:
-    """AA-921 S302: what an R1 row records about its calibration (`details.r1`): the verdict and why, the kappa, the
-    pairs and labels it was measured on, the bar in force, the pinned judge, the golden set version and the scope."""
-    labels = details.get("kappa_labels") or {"pass": 0, "fail": 0}
-    bar = details.get("calibration_bar")
-    reason = None
-    if verdict == "fail":
-        reason = ec.counts_problem(out.judge_kappa, n_pairs, labels, bar) or "not_calibrated"
-    elif verdict == "invalid":
-        reason = details.get("error") or "stopped"
-    return {"verdict": verdict, "reason": reason, "kappa": out.judge_kappa, "pairs": n_pairs, "labels": labels,
-            "bar": bar, "judge": {k: (details.get("judge") or {}).get(k) for k in ("model_key", "connection")},
-            "golden_set": details.get("golden_set"), "scope": details.get("calibration_scope"),
-            "strata_below": details.get("kappa_strata_below") or [],
-            "unlocks": "writing-memory freeze of this writer (mining, preference summaries, first activation)"}
 
 
 # ── Postgres store ─────────────────────────────────────────────────────────────────────────────────────────────────
