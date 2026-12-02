@@ -118,35 +118,75 @@ export function localizeText(text: string, fmt: DiffFormat, labels?: DiffLabels)
     .trimStart();
 }
 
+/** The kinds of stored value, each with its own formatter in VALUE_TEXT. */
+type ValueKind = "empty" | "boolean" | "number" | "string" | "list" | "object" | "other";
+type ValueText = (field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels) => DiffCell;
+
+const KIND_OF_TYPE: Readonly<Record<string, ValueKind>> = {
+  boolean: "boolean", number: "number", string: "string", object: "object",
+};
+
+function valueKind(value: unknown): ValueKind {
+  if (value === undefined || value === null || value === "") return "empty";
+  if (Array.isArray(value)) return "list";
+  return KIND_OF_TYPE[typeof value] ?? "other";
+}
+
+/** The name the app resolved for an id (keys are lower case; the id as written is tried too). */
+function resolvedName(id: string, labels?: DiffLabels): string | undefined {
+  const names = labels?.names;
+  return names?.[id.toLowerCase()] ?? names?.[id];
+}
+
+function idText(id: string, fmt: DiffFormat, labels?: DiffLabels): DiffCell {
+  const name = resolvedName(id, labels);
+  return { text: name ? localizeText(name, fmt, labels) : fmt.linked, title: id };
+}
+
+function stringText(field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels): DiffCell {
+  const s = value as string;
+  if (isUuid(s)) return idText(s, fmt, labels);
+  if (INSTANT_RE.test(s)) return { text: fmt.instant(s), title: s };
+  if (isIsoDay(s)) return { text: fmt.day(s) };
+  if (isEnumToken(s)) return { text: enumWords(field, s, labels), title: s };
+  return { text: localizeText(s, fmt, labels) };
+}
+
+/** The text of one item of a list or one value of a pair: a dash when it has none. */
+function itemText(field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels): string {
+  return diffValueText(field, value, fmt, labels).text || "—";
+}
+
+/** "+n" for the items past `max`, else nothing. */
+function overflow(count: number, max: number): string[] {
+  return count > max ? [`+${count - max}`] : [];
+}
+
+function listText(field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels): DiffCell {
+  const items = value as unknown[];
+  const parts = items.slice(0, MAX_LIST).map((v) => itemText(field, v, fmt, labels));
+  return { text: [...parts, ...overflow(items.length, MAX_LIST)].join(", ") };
+}
+
+function objectText(_field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels): DiffCell {
+  const entries = Object.entries(value as Record<string, unknown>);
+  const pairs = entries.slice(0, MAX_PAIRS).map(([k, v]) => `${fieldWords(k, labels)}: ${itemText(k, v, fmt, labels)}`);
+  return { text: [...pairs, ...overflow(entries.length, MAX_PAIRS)].join("; ") };
+}
+
+const VALUE_TEXT: Readonly<Record<ValueKind, ValueText>> = {
+  empty: () => ({ text: "" }),
+  boolean: (_field, value, fmt) => ({ text: value ? fmt.yes : fmt.no }),
+  number: (_field, value) => ({ text: String(value) }),
+  string: stringText,
+  list: listText,
+  object: objectText,
+  other: (_field, value) => ({ text: String(value) }),
+};
+
 /** One stored value as text (see the file header). `field` picks the enum labels. */
 export function diffValueText(field: string, value: unknown, fmt: DiffFormat, labels?: DiffLabels): DiffCell {
-  if (value === undefined || value === null || value === "") return { text: "" };
-  if (typeof value === "boolean") return { text: value ? fmt.yes : fmt.no };
-  if (typeof value === "number") return { text: String(value) };
-  if (typeof value === "string") {
-    if (isUuid(value)) {
-      const name = labels?.names?.[value.toLowerCase()] ?? labels?.names?.[value];
-      return { text: name ? localizeText(name, fmt, labels) : fmt.linked, title: value };
-    }
-    if (INSTANT_RE.test(value)) return { text: fmt.instant(value), title: value };
-    if (isIsoDay(value)) return { text: fmt.day(value) };
-    if (isEnumToken(value)) return { text: enumWords(field, value, labels), title: value };
-    return { text: localizeText(value, fmt, labels) };
-  }
-  if (Array.isArray(value)) {
-    const parts = value.slice(0, MAX_LIST).map((v) => diffValueText(field, v, fmt, labels).text || "—");
-    const more = value.length > MAX_LIST ? [`+${value.length - MAX_LIST}`] : [];
-    return { text: [...parts, ...more].join(", ") };
-  }
-  if (typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>);
-    const pairs = entries
-      .slice(0, MAX_PAIRS)
-      .map(([k, v]) => `${fieldWords(k, labels)}: ${diffValueText(k, v, fmt, labels).text || "—"}`);
-    if (entries.length > MAX_PAIRS) pairs.push(`+${entries.length - MAX_PAIRS}`);
-    return { text: pairs.join("; ") };
-  }
-  return { text: String(value) };
+  return VALUE_TEXT[valueKind(value)](field, value, fmt, labels);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -104,6 +104,22 @@ test("instants, days, booleans, lists and nested objects", () => {
   assert.equal(D.diffValueText("notes", "Call on 2026-12-04", FMT).text, "Call on day(2026-12-04)");
 });
 
+test("every value kind: empty sides, lists and pairs with gaps, long objects, other types", () => {
+  assert.deepEqual(D.diffValueText("x", undefined, FMT), { text: "" });
+  assert.deepEqual(D.diffValueText("x", "", FMT), { text: "" });
+  assert.equal(D.diffValueText("active", true, FMT).text, "Yes");
+  assert.equal(D.diffValueText("pax", 0, FMT).text, "0");
+  assert.equal(D.diffValueText("tags", [], FMT).text, "");
+  assert.equal(D.diffValueText("tags", ["Room 2", null, ""], FMT).text, "Room 2, —, —");
+  assert.equal(D.diffValueText("terms", {}, FMT).text, "");
+  assert.equal(D.diffValueText("terms", { note: null }, FMT).text, "Note: —");
+  const wide = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`k${i}`, i]));
+  assert.equal(D.diffValueText("terms", wide, FMT).text, "K0: 0; K1: 1; K2: 2; K3: 3; K4: 4; K5: 5; +2");
+  assert.equal(D.diffValueText("rows", [{ pax: 2 }, [1, 2]], FMT).text, "Pax: 2, 1, 2");
+  assert.equal(D.diffValueText("big", 12n, FMT).text, "12");
+  assert.deepEqual(D.diffValueText("status", "on_trip", FMT), { text: "On trip", title: "on_trip" });
+});
+
 test("an update lists the changed fields and counts the rest; a create lists its fields", () => {
   const upd = D.changeRows({ status: "active", pax: 2, note: null }, { status: "released", pax: 2, note: null }, FMT);
   assert.deepEqual(upd.rows.map((r) => [r.label, r.before.text, r.after.text, r.changed]), [["Status", "Active", "Released", true]]);
