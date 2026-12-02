@@ -66,6 +66,9 @@
     "LatencyStrip.tsx": {
       "sha256": "af487dedc10704c17e15aa53a9ab5a16253aa2e6e8fbba9f87e7fa383d22e4e9"
     },
+    "LoadError.tsx": {
+      "sha256": "a17ba5e6527fa85d50744003f81d399fc9abe6bcda817d03798035ae99c173ce"
+    },
     "Modal.tsx": {
       "sha256": "c7445292ac0f7e4cab2f324efaab7997af8dd74bd23fc42aa3a2a16a196bfc87"
     },
@@ -163,7 +166,7 @@
       "sha256": "44abb6d5201474cbbd8a7eb449d535829bc3c77af044362385156ea88310d583"
     },
     "kit.messages.ts": {
-      "sha256": "c621d9ca7266ea10189a81ad503e486a4400d6ee1fde1d92c297aa7ece54837e"
+      "sha256": "a9e391442532a634c75d0a594d8a13a00f5304ce57ed75ae588c993f553651ed"
     },
     "kitGallery.messages.ts": {
       "sha256": "aba2a461807a52aecef7ccb4bf6787f79cd84417c94f967ce283dec16b9f1837"
