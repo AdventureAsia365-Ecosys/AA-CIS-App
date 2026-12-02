@@ -109,7 +109,20 @@ def test_the_manifest_newest_t9_write_is_v14_with_its_migration_row():
     assert prompt_hash_of(entry["source_path"], entry["symbols"]) == entry["prompt_sha256"]
     v13 = next(e for e in load_manifest()["t9_write"] if e["version"] == "v13")
     assert v13["prompt_sha256"] != entry["prompt_sha256"] and v13["symbols"] == entry["symbols"]
-    sql = (ROOT / "api" / "migrations" / "519_aa1169_t9_write_v14.sql").read_text(encoding="utf-8")
+
+
+def test_the_v14_row_of_cis_519_carries_the_manifest_hash():
+    """MIG-4: CIS 519 ships in its own PR before this code. Until it is on main this branch has no 519 file and the
+    test skips; scripts/prompt_registry_check.py (test_aa900_prompt_registry_gate) still fails a manifest entry that no
+    migration inserts, so the skip never hides a missing row."""
+    import pytest
+
+    from shared.llm_client.prompt_registry import load_manifest, newest
+    path = ROOT / "api" / "migrations" / "519_aa1169_t9_write_v14.sql"
+    if not path.exists():
+        pytest.skip("CIS 519 is not on this branch yet (migration-only PR first)")
+    entry = newest(load_manifest(), "t9_write")
+    sql = path.read_text(encoding="utf-8")
     assert f"('t9_write', 'v14', '{entry['prompt_sha256']}', '{entry['source_path']}', 'migration-519')" in sql
 
 
