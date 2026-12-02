@@ -114,7 +114,9 @@ LOGGED_CALL_SITES: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("services/places/llm.py", "embed_texts"): _self("services/places/llm.py", "embed_texts"),
     # AA-1026 D5: the re-embed job's fill and probe write their own row right after embed() returns.
     ("services/embeddings/reembed.py", "fill"): _self("services/embeddings/reembed.py", "fill"),
-    ("services/places/embed_fill.py", "fill"): _self("services/places/embed_fill.py", "fill"),
+    # AA-1263: fill passes the embed function to _embed_page, which calls it and writes the row
+    ("services/places/embed_fill.py", "fill"): (("services/places/embed_fill.py", "_embed_page"),),
+    ("services/places/embed_fill.py", "_embed_page"): _self("services/places/embed_fill.py", "_embed_page"),
     ("services/embeddings/reembed.py", "probe"): _self("services/embeddings/reembed.py", "probe"),
     # AA-917: the writing-memory rule drafter; draft_rule writes the row (or the billed_unusable row) after the call.
     ("services/writing_memory/drafter.py", "_generate_sync"): (("services/writing_memory/drafter.py", "draft_rule"),),

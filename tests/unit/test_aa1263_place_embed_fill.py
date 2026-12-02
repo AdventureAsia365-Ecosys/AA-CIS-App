@@ -115,7 +115,8 @@ def env():
     rec = AsyncMock()
     with patch.object(ef, "_space", return_value=SPACE), \
          patch.object(ef.reembed, "price_in", return_value=0.12), \
-         patch.object(ef.store, "live_sources", AsyncMock(return_value=dict(LIVE))), \
+         patch.object(ef.store, "live_tours",
+                      AsyncMock(return_value=[{"source_id": k, "country": v} for k, v in LIVE.items()])), \
          patch.object(ef, "_provider", return_value="bedrock-native"), \
          patch.object(ef, "record_call_with_pool", rec):
         yield rec

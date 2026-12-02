@@ -129,7 +129,7 @@ def resolve_country(country: Optional[str]) -> tuple[Optional[str], Optional[str
 
 async def _live_ids(conn, canon: Optional[str]) -> tuple[list[str], list[str]]:
     """(every live source id, the live source ids whose tour country is ``canon``)."""
-    live = await store.live_sources(conn)
+    live = {t["source_id"]: t.get("country") for t in await store.live_tours(conn)}
     ids = sorted(live)
     in_country = [s for s in ids if canon is None or canonical_country(live[s]) == canon]
     return ids, in_country
@@ -203,6 +203,50 @@ def check_cap(cost_cap_usd: Any) -> float:
     return float(cost_cap_usd)
 
 
+async def _embed_page(pool, embed_fn, space, rows: list[dict], canon: Optional[str]):
+    """One gateway call for the page, its ledger row, then the space check (raised after the billed row)."""
+    resp = await asyncio.to_thread(embed_fn, EMBED_STAGE, [r["text"] for r in rows],
+                                   input_type=space.input_type("document"), dimensions=space.dimension, space=space)
+    await record_call_with_pool(
+        pool, stage=LEDGER_STAGE, role="embed", model=resp.model_used, tokens_in=resp.input_tokens,
+        tokens_out=0, cost_usd=resp.cost_usd,
+        quality_signal={"app": "cis", "issue": "AA-1263", "op": "place_embed_fill", "route_stage": EMBED_STAGE,
+                        "country": canon or "all", "texts": len(rows),
+                        "dimensions": len(resp.vectors[0]) if resp.vectors else None,
+                        "tokens_estimated": resp.tokens_estimated, **embedding_space.ledger_signal(resp)},
+        account=resp.account, fallback_used=resp.fallback_used, provider=_provider(resp.account),
+        **billed_fields(resp))
+    if getattr(resp, "space_key", None) != space.space_key or len(resp.vectors) != len(rows) \
+            or any(len(v) != space.dimension for v in resp.vectors):
+        raise FillRefused(f"embedding answer is not in {space.space_key} (space {resp.space_key!r}, "
+                          f"{len(resp.vectors)} vectors): nothing written for this page")
+    return resp
+
+
+async def _write_page(pool, rows: list[dict], vectors: list[list[float]]) -> tuple[int, int]:
+    """(written, skipped): a row filled meanwhile or rebuilt with another text keeps what it has."""
+    written = 0
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            for r, vec in zip(rows, vectors):
+                status = await conn.execute(UPDATE_SQL, vector_literal(vec), r["component_id"], r["text_hash"])
+                written += 1 if str(status).endswith(" 1") else 0
+    return written, len(rows) - written
+
+
+def _settings(batch_size: Optional[int], pace_seconds: Optional[float], space) -> tuple[int, float, float]:
+    """(page size, pace seconds, USD per 1M input tokens) or FillRefused."""
+    d = reembed.defaults_for(space)
+    page = int(batch_size or d["batch_size"])
+    if not 1 <= page <= 96:
+        raise FillRefused("batch_size must be 1..96")
+    pace = d["pace_seconds"] if pace_seconds is None else max(0.0, float(pace_seconds))
+    price = reembed.price_in(space)
+    if price is None:
+        raise FillRefused(f"{space.model_keys[0]} has no catalog price: the cost cap cannot be enforced")
+    return page, pace, price
+
+
 async def fill(pool, country: Optional[str] = None, *, cost_cap_usd: float, max_rows: Optional[int] = None,
                batch_size: Optional[int] = None, pace_seconds: Optional[float] = None,
                embed_fn: Optional[Callable] = None,
@@ -212,14 +256,7 @@ async def fill(pool, country: Optional[str] = None, *, cost_cap_usd: float, max_
     cap = check_cap(cost_cap_usd)
     canon, cn = resolve_country(country)
     space = _space()
-    d = reembed.defaults_for(space)
-    page = int(batch_size or d["batch_size"])
-    if not 1 <= page <= 96:
-        raise FillRefused("batch_size must be 1..96")
-    pace = d["pace_seconds"] if pace_seconds is None else max(0.0, float(pace_seconds))
-    price = reembed.price_in(space)
-    if price is None:
-        raise FillRefused(f"{space.model_keys[0]} has no catalog price: the cost cap cannot be enforced")
+    page, pace, price = _settings(batch_size, pace_seconds, space)
     if embed_fn is None:
         from shared.llm_client.embed import embed as embed_fn
     async with pool.acquire() as conn:
@@ -227,54 +264,28 @@ async def fill(pool, country: Optional[str] = None, *, cost_cap_usd: float, max_
 
     prior = max(0.0, float(already_spent or 0.0))
     spent, written, skipped, calls = 0.0, 0, 0, 0
-    last = _FIRST_KEY
-    stopped: Optional[str] = None
-    last_call = 0.0
+    last, stopped, last_call = _FIRST_KEY, None, 0.0
     while True:
-        done = written + skipped
-        if max_rows and done >= max_rows:
+        limit = page if not max_rows else min(page, max_rows - written - skipped)
+        if limit <= 0:
             stopped = "max_rows"
             break
-        limit = page if not max_rows else min(page, max_rows - done)
         async with pool.acquire() as conn:
             rows = [dict(r) for r in await conn.fetch(PAGE_SQL, ids, cn, canon, last, limit)]
         if not rows:
             break
         last = rows[-1]["component_id"]
-        est = reembed.estimate_usd(sum(len(r["text"]) for r in rows), price) or 0.0
-        if prior + spent + est > cap:
+        if prior + spent + (reembed.estimate_usd(sum(len(r["text"]) for r in rows), price) or 0.0) > cap:
             stopped = "cost_cap"
             break
-        wait = pace - (time.monotonic() - last_call)
-        if calls and wait > 0:
-            await sleep(wait)
+        if calls and pace - (time.monotonic() - last_call) > 0:
+            await sleep(pace - (time.monotonic() - last_call))
         last_call = time.monotonic()
-        resp = await asyncio.to_thread(embed_fn, EMBED_STAGE, [r["text"] for r in rows],
-                                       input_type=space.input_type("document"), dimensions=space.dimension,
-                                       space=space)
+        resp = await _embed_page(pool, embed_fn, space, rows, canon)
         calls += 1
         spent += float(resp.cost_usd or 0.0)
-        await record_call_with_pool(
-            pool, stage=LEDGER_STAGE, role="embed", model=resp.model_used, tokens_in=resp.input_tokens,
-            tokens_out=0, cost_usd=resp.cost_usd,
-            quality_signal={"app": "cis", "issue": "AA-1263", "op": "place_embed_fill", "route_stage": EMBED_STAGE,
-                            "country": canon or "all", "texts": len(rows),
-                            "dimensions": len(resp.vectors[0]) if resp.vectors else None,
-                            "tokens_estimated": resp.tokens_estimated, **embedding_space.ledger_signal(resp)},
-            account=resp.account, fallback_used=resp.fallback_used, provider=_provider(resp.account),
-            **billed_fields(resp))
-        if getattr(resp, "space_key", None) != space.space_key or len(resp.vectors) != len(rows) \
-                or any(len(v) != space.dimension for v in resp.vectors):
-            raise FillRefused(f"embedding answer is not in {space.space_key} (space {resp.space_key!r}, "
-                              f"{len(resp.vectors)} vectors): nothing written for this page")
-        async with pool.acquire() as conn:
-            async with conn.transaction():
-                for r, vec in zip(rows, resp.vectors):
-                    status = await conn.execute(UPDATE_SQL, vector_literal(vec), r["component_id"], r["text_hash"])
-                    if str(status).endswith(" 1"):
-                        written += 1
-                    else:
-                        skipped += 1
+        w, k = await _write_page(pool, rows, resp.vectors)
+        written, skipped = written + w, skipped + k
         if progress is not None:
             await progress(step="fill", country=canon or "all", written=written, skipped=skipped, calls=calls,
                            spent_usd=round(spent, 6), job_spent_usd=round(prior + spent, 6), last_key=last)
