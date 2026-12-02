@@ -238,10 +238,12 @@ def _blog_length_instructions() -> str:
 # aa921-r1-proposal.md section 5): six lines more and the place-word line widened (t9_write v14). r7 met both targets
 # (0/12 contract text, 0/12 clear promises) but every sample kept borderline items: place words lost in metas and
 # headings (things drawn to a lake, lunch "in" a town the seed has it "near"), day framing (a whole day on foot, a day
-# "ends in" read as an overnight, one moment the "anchor" of a shared day), whole-trip labels ("by bicycle", "safari
-# trip"), lines outside the article's day range, angle-brief / Status words in reader copy, SEO talk about the keyword
-# and family / group framing of the trip itself. The family-brand rule (ai_tells.FAMILY_RULE) is kept: its travellers
-# stay in the seed's own moments; only the trip, a day, a room or a meal is never framed as made for them.
+# that "begins at" or "starts at" a place, a day "ends in" read as an overnight, one moment the "anchor" of a shared
+# day; the r5 route-start line no longer says how a day begins, so it cannot be copied as a template), whole-trip
+# labels ("by bicycle", "safari trip"), lines outside the article's day range, angle-brief / Status words in reader
+# copy, SEO talk about the keyword and family / group framing of the trip itself. The family-brand rule
+# (ai_tells.FAMILY_RULE) is kept: its travellers stay in the seed's own moments; only the trip, a day, a room or a meal
+# is never framed as made for them.
 _BLOG_CLAIM_RULE = """
 
 CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the CONTENT SEED and FACTS alone):
@@ -278,11 +280,12 @@ CLAIM CHECK FOR THIS BLOG (required; an editor reads every sentence against the 
   a seed "near X", "outside X" or "on the way to X" stays near, outside or on the way (never "at X" or "in X"). Add
   no closeness between places ("nearby", "close by", "close to", "a short drive from", "on the shore of") and never
   draw a place, view, camp or meal closer to another place than its seed line puts it, unless a seed line states it.
-- The route starts at the first moment of the CONTENT SEED and a day begins with the first moment of that day: never
-  name a later stop, a city the seed reaches later or a place the seed does not give as the start.
+- The route starts at the first moment of the CONTENT SEED: never name a later stop, a city the seed reaches later
+  or a place the seed does not give as the start of the route or of a day.
 - Describe a day by what its seed lines list for it: never say a day is spent doing one of its moments ("a day on
-  foot", "a day among the temples"), that it ends somewhere or includes an overnight, unless that day's seed lines
-  say so, and never call one moment the anchor, centre or highlight of a day the seed shares between several.
+  foot", "a day among the temples"), that it begins, starts or ends somewhere ("the day begins at", "the day starts
+  at", "the day ends in") or includes an overnight, unless that day's seed lines say so, and never call one moment
+  the anchor, centre or highlight of a day the seed shares between several.
 - Never label the whole trip or the days this article covers by one mode or activity ("by bicycle", "on foot", "a
   safari trip", "a trekking holiday") unless every one of those days supports it; give a mode with the days whose
   seed lines name it.

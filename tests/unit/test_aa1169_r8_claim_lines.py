@@ -27,6 +27,8 @@ R8_LINES = {
     "place words in metas and headings": 'the title, the meta description and every "## " heading included',
     "things drawn to another place": "draw a place, view, camp or meal closer to another place",
     "day framing": "Describe a day by what its seed lines list for it",
+    "day begins / starts / ends": "that it begins, starts or ends somewhere",
+    "begin and start examples": '("the day begins at", "the day starts\n  at", "the day ends in")',
     "whole-trip labels": "Never label the whole trip or the days this article covers by one mode or activity",
     "day range": "Stay inside the days this article covers",
     "brief and Status words": "The angle brief's words and the seed's labels are planning notes, not reader copy",
@@ -71,6 +73,18 @@ def test_the_place_word_line_widened_not_duplicated():
     assert block.count("Keep each moment's own place words") == 1
     assert '"outside X"' in block and '"near X"' in block and '"on the way to X"' in block
     assert "never \"at X\" or \"in X\"" in block
+
+
+def test_the_route_start_line_bans_a_later_start_and_gives_no_day_template():
+    """Reviewer r8: the r5 line said "a day begins with the first moment of that day", which reads as a template for
+    "the day begins at <first moment>" (t9b-020, t9b-025 in r7). It now only bans naming a later start; the day-framing
+    line bans a day beginning, starting or ending somewhere unless that day's seed lines say so."""
+    block = t9._BLOG_CLAIM_RULE
+    route = next(ln for ln in block.split("\n- ") if ln.startswith("The route starts at the first moment"))
+    assert "a day begins with" not in route and "of the route or of a day" in route
+    day = next(ln for ln in block.split("\n- ") if ln.startswith("Describe a day by what its seed lines list"))
+    for word in ("begins", "starts", "ends somewhere", "overnight", "unless that day's seed lines say so"):
+        assert word in day, word
 
 
 def test_the_status_line_defers_to_the_offered_rule():
