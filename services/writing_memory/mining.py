@@ -366,7 +366,7 @@ def decide_run(trigger: str, *, runs_this_month: int, auto_runs_this_month: int,
     if trigger not in TRIGGERS:
         return f"unknown trigger {trigger!r}"
     if r1_writers is not None and r1_writers < 1:
-        return ("mining is frozen until the claim instrument is calibrated: no writer has a passing R1 run yet "
+        return ("mining is frozen until the writing-memory judge is calibrated: no writer has a passing R1 run yet "
                 "(ADR 0020 W0)")
     if trigger == "auto" and not auto_enabled:
         return f"automatic mining is off ({cfg.AUTO_MINE_ENV} is not set)"

@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -17422,6 +17422,114 @@
      "lower": "Yêu cầu bị quên được đóng sớm hơn, nhưng đại lý thêm bản ghi chậm sẽ phải được thử lại.",
      "when": "Giảm khi nhiều yêu cầu bị bỏ dở; giữ ở mức tối đa khi đại lý sửa DNS qua một bên thứ ba.",
      "example": "Với mặc định 72, địa chỉ xin lúc 09:00 thứ Hai sẽ thất bại lúc 09:00 thứ Năm nếu vẫn chưa có bản ghi."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.judge_min_kappa",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: judge agreement needed (kappa)",
+   "description": "How closely the writing-memory eval judge must agree with the human golden labels of a writer (Cohen's kappa) before its verdicts count: an evaluation run of a release only stops on or passes with a judge that counts, and the writer's calibration record that unfreezes learning (rule mining, voice summaries, the first activation of a release with content) passes only at this agreement. 0.6 is the floor. Read by services/writing_memory/config.py.",
+   "value_type": "numeric",
+   "unit": "kappa",
+   "min_value": 0.6,
+   "max_value": 0.95,
+   "allowed_values": null,
+   "default_value": 0.6,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The agreement (Cohen's kappa) between the evaluation judge and the human labels of a writer's golden items that the judge must reach before its verdicts count. A writer's calibration record passes only at this agreement, and only then can learning change what that writer produces.",
+     "raise": "Stricter: only a judge that agrees more closely with people counts. Fewer calibration records pass, so learning for a writer stays frozen longer and more evaluation runs end as information only.",
+     "lower": "Not under 0.6 (the floor). Lower values would let a judge that often disagrees with people approve or stop releases.",
+     "when": "Raise it when releases that passed evaluation are later found wrong by reviewers, or when the judge's misses show up in the per-group agreement report.",
+     "example": "With the default of 0.6: a judge measured at 0.58 on a writer's labelled items does not count and that writer stays frozen; at 0.64 it counts."
+    },
+    "vi": {
+     "what": "Mức đồng thuận (Cohen's kappa) giữa giám khảo đánh giá và nhãn của người trên các mẫu golden của một writer mà giám khảo phải đạt thì phán quyết mới được tính. Bản ghi hiệu chuẩn của writer chỉ đạt ở mức này, và chỉ khi đó việc học mới được thay đổi đầu ra của writer.",
+     "raise": "Chặt hơn: chỉ giám khảo đồng ý sát với người mới được tính. Ít bản ghi hiệu chuẩn đạt hơn, việc học của writer bị đóng băng lâu hơn và nhiều lượt đánh giá chỉ mang tính tham khảo.",
+     "lower": "Không dưới 0,6 (mức sàn). Giá trị thấp hơn sẽ để một giám khảo hay bất đồng với người duyệt hoặc chặn bản phát hành.",
+     "when": "Tăng khi bản phát hành đã qua đánh giá về sau bị người duyệt thấy sai, hoặc khi báo cáo đồng thuận theo nhóm cho thấy giám khảo bỏ sót.",
+     "example": "Với mặc định 0,6: giám khảo đo được 0,58 trên các mẫu có nhãn của writer thì không được tính và writer vẫn bị đóng băng; đo được 0,64 thì được tính."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.judge_min_kappa_pairs",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: labelled items to measure the judge on",
+   "description": "On how many of a writer's human-labelled golden items the eval judge's agreement must be measured before it can count; with fewer, an evaluation run is information only and a calibration record cannot pass (it is refused before any spend). 10 is the floor. Read by services/writing_memory/config.py.",
+   "value_type": "int",
+   "unit": "items",
+   "min_value": 10,
+   "max_value": 200,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The number of labelled golden items of a writer the judge is scored on when its agreement with people is measured. The agreement only counts when it was measured on at least this many items.",
+     "raise": "The agreement is measured on more items, so one item moves it less. A writer needs more labelled items in the golden set; until it has them its runs are refused before any spend.",
+     "lower": "Not under 10 (the floor). Fewer items let one or two disagreements decide whether the judge counts.",
+     "when": "Raise it once the golden set holds well over this many labelled items per writer and calibration results swing between runs.",
+     "example": "With the default of 10: a writer with 9 labelled items cannot get a calibration record; with 12 it can."
+    },
+    "vi": {
+     "what": "Số mẫu golden có nhãn của một writer dùng để chấm giám khảo khi đo mức đồng thuận với người. Mức đồng thuận chỉ được tính khi đo trên ít nhất chừng này mẫu.",
+     "raise": "Đo trên nhiều mẫu hơn nên một mẫu ít làm lệch kết quả hơn. Writer cần nhiều mẫu có nhãn hơn trong bộ golden; khi chưa đủ, lượt chạy bị từ chối trước khi tốn tiền.",
+     "lower": "Không dưới 10 (mức sàn). Ít mẫu hơn thì một hai lần bất đồng đã quyết định giám khảo có được tính hay không.",
+     "when": "Tăng khi bộ golden đã có nhiều hơn hẳn chừng này mẫu có nhãn cho mỗi writer và kết quả hiệu chuẩn dao động giữa các lượt.",
+     "example": "Với mặc định 10: writer có 9 mẫu có nhãn thì chưa có bản ghi hiệu chuẩn được; có 12 mẫu thì được."
+    }
+   }
+  },
+  {
+   "key": "cis.writing_memory.judge_min_kappa_per_label",
+   "app": "cis",
+   "area": "quality",
+   "label": "Writing memory: pass and fail labels needed among them",
+   "description": "How many pass labels AND how many fail labels the labelled items must hold when the eval judge's agreement is measured. Without a few fail labels the judge was never shown to find a failure (a judge that passes everything agrees perfectly with an all-pass set). 3 is the floor. Read by services/writing_memory/config.py.",
+   "value_type": "int",
+   "unit": "items",
+   "min_value": 3,
+   "max_value": 50,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The smallest number of pass labels and of fail labels among the labelled items the judge is measured on. Both kinds are needed: agreement on texts people passed says nothing about whether the judge catches texts people failed.",
+     "raise": "The judge must prove itself on more failing and more passing texts; a writer needs more labelled items of each kind before its calibration can pass.",
+     "lower": "Not under 3 (the floor). With one or two fail labels a single item decides whether the judge counts.",
+     "when": "Raise it when the golden set holds plenty of both kinds per writer and the judge's catch rate on failing texts varies between runs.",
+     "example": "With the default of 3: 12 labelled items with 10 pass and 2 fail labels cannot calibrate the judge; 9 pass and 3 fail can."
+    },
+    "vi": {
+     "what": "Số nhãn đạt và số nhãn không đạt tối thiểu trong các mẫu có nhãn dùng để đo giám khảo. Cần cả hai loại: đồng thuận trên các bài người cho đạt không nói được giám khảo có bắt được bài người đánh trượt hay không.",
+     "raise": "Giám khảo phải chứng minh trên nhiều bài trượt và nhiều bài đạt hơn; writer cần nhiều mẫu có nhãn mỗi loại hơn trước khi hiệu chuẩn có thể đạt.",
+     "lower": "Không dưới 3 (mức sàn). Chỉ một hai nhãn không đạt thì một mẫu duy nhất quyết định giám khảo có được tính hay không.",
+     "when": "Tăng khi bộ golden đã có nhiều mẫu cả hai loại cho mỗi writer và tỷ lệ bắt bài trượt của giám khảo dao động giữa các lượt.",
+     "example": "Với mặc định 3: 12 mẫu có nhãn gồm 10 đạt và 2 không đạt thì chưa hiệu chuẩn được; 9 đạt và 3 không đạt thì được."
     }
    }
   },

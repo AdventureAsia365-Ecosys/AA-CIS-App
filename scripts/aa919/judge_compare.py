@@ -217,8 +217,8 @@ async def main(argv=None) -> int:
         est = estimate(catalog, models, [p[3] for p in prompts], MAX_TOKENS)
         labels = ec.label_counts((it["label_verdict"], it["label_verdict"]) for it in items)
         plan = {"writer": a.writer, "golden_set": f"{gs['name']}@{gs['version']}", "pairs": len(items),
-                "labels": labels, "calibrated_possible": len(items) >= cfg.MIN_KAPPA_PAIRS
-                and min(labels.values()) >= cfg.MIN_KAPPA_PER_LABEL, "requested": requested, "models": models,
+                "labels": labels, "calibrated_possible": len(items) >= cfg.min_kappa_pairs()
+                and min(labels.values()) >= cfg.min_kappa_per_label(), "requested": requested, "models": models,
                 "refused": refused, "judge_version": judge_version(), "stage": STAGE, "estimate": est,
                 "strata": ec.strata_label_counts(items)}
         print(json.dumps(plan, indent=1, default=str), flush=True)

@@ -274,16 +274,38 @@ def label_counts(pairs: Iterable[tuple[str, str]]) -> dict[str, int]:
     return {"pass": p.count("pass"), "fail": p.count("fail")}
 
 
-def judge_counts(kappa: Optional[float], n_pairs: int, labels: Optional[dict[str, int]] = None) -> bool:
-    """The judge counts toward stops: kappa >= MIN_KAPPA on >= MIN_KAPPA_PAIRS pairs and, when the label counts are
-    given (the runner always gives them), >= MIN_KAPPA_PER_LABEL of each label. Without a few fail labels the judge was
-    never shown to find a failure (kappa is 1.0 for a constant judge on a constant label set), and with one or two a
-    single item moves kappa across the threshold (S255 lesson: check the recall of each class, not only kappa)."""
-    if kappa is None or n_pairs < cfg.MIN_KAPPA_PAIRS or kappa < cfg.MIN_KAPPA:
+def kappa_bar(bar: Optional[dict] = None) -> dict:
+    """`bar` when given (a run reads the bar once at its start), else the one in force (config.kappa_bar: the settings
+    cis.writing_memory.judge_min_kappa / judge_min_kappa_pairs / judge_min_kappa_per_label, AA-921 S302)."""
+    return bar if bar is not None else cfg.kappa_bar()
+
+
+def judge_counts(kappa: Optional[float], n_pairs: int, labels: Optional[dict[str, int]] = None,
+                 bar: Optional[dict] = None) -> bool:
+    """The judge counts toward stops: kappa >= min_kappa on >= min_pairs pairs and, when the label counts are given
+    (the runner always gives them), >= min_per_label of each label (`kappa_bar`). Without a few fail labels the judge
+    was never shown to find a failure (kappa is 1.0 for a constant judge on a constant label set), and with one or two
+    a single item moves kappa across the threshold (S255 lesson: check the recall of each class, not only kappa)."""
+    b = kappa_bar(bar)
+    if kappa is None or n_pairs < b["min_pairs"] or kappa < b["min_kappa"]:
         return False
-    if labels is not None and min(labels.get("pass", 0), labels.get("fail", 0)) < cfg.MIN_KAPPA_PER_LABEL:
+    if labels is not None and min(labels.get("pass", 0), labels.get("fail", 0)) < b["min_per_label"]:
         return False
     return True
+
+
+def counts_problem(kappa: Optional[float], n_pairs: int, labels: Optional[dict[str, int]] = None,
+                   bar: Optional[dict] = None) -> Optional[str]:
+    """Why `judge_counts` is False (`too_few_pairs`, `too_few_labels`, `kappa_below`), None when it is True. A
+    writing-memory R1 run records it as `details.r1.reason` (AA-921 S302)."""
+    b = kappa_bar(bar)
+    if n_pairs < b["min_pairs"]:
+        return "too_few_pairs"
+    if labels is not None and min(labels.get("pass", 0), labels.get("fail", 0)) < b["min_per_label"]:
+        return "too_few_labels"
+    if kappa is None or kappa < b["min_kappa"]:
+        return "kappa_below"
+    return None
 
 
 def kappa_max(pairs: Iterable[tuple[str, str]]) -> Optional[float]:
@@ -308,9 +330,9 @@ def kappa_max(pairs: Iterable[tuple[str, str]]) -> Optional[float]:
 # One overall kappa can hide a judge that agrees with the labels on one channel / tenant / tier and not on another
 # (Simpson). The strata are what the golden set itself defines on an item: its channel (T9 social), its owner (a tenant
 # id, or `platform`), its tiers (fact_dense, long_9d, ...; post_edit items never calibrate) and its split. Reported
-# with the overall row on every run; the gate itself is unchanged (judge_counts: overall kappa >= MIN_KAPPA on >=
-# MIN_KAPPA_PAIRS pairs with >= MIN_KAPPA_PER_LABEL of each label). A stratum is `measurable` when it meets the same
-# pair / label minimums, and `below` when it is measurable and its kappa is under MIN_KAPPA: the report names those.
+# with the overall row on every run; the gate itself is unchanged (judge_counts: overall kappa >= min_kappa on >=
+# min_pairs pairs with >= min_per_label of each label, `kappa_bar`). A stratum is `measurable` when it meets the same
+# pair / label minimums, and `below` when it is measurable and its kappa is under min_kappa: the report names those.
 
 STRATUM_DIMS = ("channel", "tenant", "tier", "split", "eval_split")   # eval_split: DEV / CAL / GATE (AA-1051)
 STRATA_MAX = 40                  # rows kept in a run's details (the overall row first): ids and counts only
@@ -336,19 +358,20 @@ def _recall(p: list[tuple[str, str]], label: str) -> Optional[float]:
     return round(sum(1 for a, b in p if a == label and b == label) / n, 3) if n else None
 
 
-def stratum_stats(pairs: Iterable[tuple[str, str]]) -> dict:
+def stratum_stats(pairs: Iterable[tuple[str, str]], bar: Optional[dict] = None) -> dict:
     """Agreement of one group of (label, judged) pairs: n, label counts, raw agreement, kappa (None unless both labels
     occur: a one-class group gives 1.0 to any judge that matches it and says nothing), kappa_max, the recall of each
     label class (lesson S248: check the pass recall, not only kappa), `measurable` and `below`."""
     p = [(a, b) for a, b in pairs if a in ("pass", "fail") and b in ("pass", "fail")]
+    bar = kappa_bar(bar)
     labels = label_counts(p)
     both = labels["pass"] > 0 and labels["fail"] > 0
     kappa = cohen_kappa(p) if both else None
-    measurable = len(p) >= cfg.MIN_KAPPA_PAIRS and min(labels.values()) >= cfg.MIN_KAPPA_PER_LABEL
+    measurable = len(p) >= bar["min_pairs"] and min(labels.values()) >= bar["min_per_label"]
     return {"n": len(p), "labels": labels, "agree": sum(1 for a, b in p if a == b), "kappa": kappa,
             "kappa_max": kappa_max(p) if both else None, "pass_recall": _recall(p, "pass"),
             "fail_recall": _recall(p, "fail"), "measurable": measurable,
-            "below": bool(measurable and kappa is not None and kappa < cfg.MIN_KAPPA)}
+            "below": bool(measurable and kappa is not None and kappa < bar["min_kappa"])}
 
 
 def _grouped(records: Iterable[dict]) -> tuple[list[dict], dict[tuple[str, str], list[dict]]]:
@@ -365,33 +388,35 @@ def _stratum_order(key: tuple[str, str]) -> tuple:
     return (STRATUM_DIMS.index(dim) if dim in STRATUM_DIMS else len(STRATUM_DIMS), dim, value)
 
 
-def kappa_by_stratum(records: Iterable[dict]) -> list[dict]:
+def kappa_by_stratum(records: Iterable[dict], bar: Optional[dict] = None) -> list[dict]:
     """Overall + per-stratum agreement. `records` = [{label, judge, strata: [(dim, value), ...]}] (one per
     calibration pair; `strata` from `item_strata`). Returns [{dim, value, **stratum_stats}], the overall row
     (dim = value = "all") first, then by dimension (STRATUM_DIMS order) and value, at most STRATA_MAX rows."""
     recs, groups = _grouped(records)
-    out = [{"dim": "all", "value": "all", **stratum_stats((r["label"], r["judge"]) for r in recs)}]
+    bar = kappa_bar(bar)
+    out = [{"dim": "all", "value": "all", **stratum_stats(((r["label"], r["judge"]) for r in recs), bar)}]
     for key in sorted(groups, key=_stratum_order):
         out.append({"dim": key[0], "value": key[1],
-                    **stratum_stats((r["label"], r["judge"]) for r in groups[key])})
+                    **stratum_stats(((r["label"], r["judge"]) for r in groups[key]), bar)})
     return out[:STRATA_MAX]
 
 
 def strata_below(rows: Iterable[dict]) -> list[str]:
-    """`dim:value` of every measurable stratum whose kappa is under MIN_KAPPA (the overall row excluded)."""
+    """`dim:value` of every measurable stratum whose kappa is under min_kappa (the overall row excluded)."""
     return [f"{r['dim']}:{r['value']}" for r in rows if r.get("below") and r.get("dim") != "all"]
 
 
-def strata_label_counts(items: Iterable[dict]) -> list[dict]:
+def strata_label_counts(items: Iterable[dict], bar: Optional[dict] = None) -> list[dict]:
     """The DRY RUN view of the calibration items per stratum (no judge yet): [{dim, value, n, labels,
     measurable_possible}], overall first. Shows which strata can ever be measured with the current golden set."""
     recs, groups = _grouped({"label": it.get("label_verdict"), "strata": item_strata(it)} for it in items)
+    bar = kappa_bar(bar)
 
     def row(dim, value, rs):
         labels = {v: sum(1 for r in rs if r["label"] == v) for v in ("pass", "fail")}
         n = labels["pass"] + labels["fail"]
         return {"dim": dim, "value": value, "n": n, "labels": labels,
-                "measurable_possible": n >= cfg.MIN_KAPPA_PAIRS and min(labels.values()) >= cfg.MIN_KAPPA_PER_LABEL}
+                "measurable_possible": n >= bar["min_pairs"] and min(labels.values()) >= bar["min_per_label"]}
     return ([row("all", "all", recs)] + [row(k[0], k[1], groups[k]) for k in sorted(groups, key=_stratum_order)]
             )[:STRATA_MAX]
 

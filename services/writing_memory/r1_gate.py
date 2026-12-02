@@ -1,8 +1,12 @@
 """AA-900 W0 (root ADR 0020; S271 critic fix F4 "freeze writing-memory mining until R1 exists") — the R1 freeze.
 
-R1 is the judge-only calibration of the claim instrument (the Writing Lab ladder R0 / R1 / R2: README of the S271
-writing-quality audit). Until a writer has a passing R1 record, nothing new may change what that writer produces on
-the strength of the current, uncalibrated judge:
+R1 is the judge-only calibration of the writing-memory eval judge (the Writing Lab ladder R0 / R1 / R2: README of the
+S271 writing-quality audit; defined by root ADR 0020 Note S302, AA-921): a calibrate-only run of the R2 runner with the
+judge pinned to one model and one connection, on the writer's labelled golden items, that passes when the judge counts
+(kappa and label minimums: settings cis.writing_memory.judge_min_kappa / _pairs / _per_label). It is written by
+`python -m services.writing_memory.r2 --run-kind r1 --calibrate-only ...` (r2.py). It is NOT the claim-instrument bar
+of ADR 0020 D7 (services/ground_truth/r1.py), which decides whether a gate may hold live content. Until a writer has a
+passing R1 record, nothing new may change what that writer produces on the strength of an uncalibrated judge:
 
   mining          the paid `writing_memory_mine` run (and the preference-summary drafter on the same stage) refuses
                   at $0 (`mining.decide_run`, the run's first check); a run only drafts for writers with a record;
@@ -62,7 +66,7 @@ async def records(conn, writers: Iterable[str] = WRITERS) -> Optional[dict[str, 
 
 
 def detail(writer: str, what: str) -> str:
-    return (f"{what} is frozen until the claim instrument is calibrated: {writer} has no passing R1 run yet "
+    return (f"{what} is frozen until the writing-memory judge is calibrated: {writer} has no passing R1 run yet "
             f"(ADR 0020 W0). Rollback, the memory switch and empty releases still work.")
 
 
