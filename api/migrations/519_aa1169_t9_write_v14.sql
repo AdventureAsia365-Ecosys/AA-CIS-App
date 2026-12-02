@@ -53,7 +53,7 @@ END $$;
 -- ── 1. the prompt version row ────────────────────────────────────────────────────────────────────────────────────
 
 INSERT INTO shared.prompt_version (stage, version, prompt_sha256, source_path, created_by) VALUES
-    ('t9_write', 'v14', '7ca7e1e8b8c8082b3efef45442b88598ba1a3224a39040f928f759c02e07f95b', 'services/acp_content_writing/prompts.py', 'migration-519')
+    ('t9_write', 'v14', '61603023676e498a55746b7b2ea8d8c439369dbaf91d16f6861330fe2a3b1d91', 'services/acp_content_writing/prompts.py', 'migration-519')
 ON CONFLICT (stage, version) DO NOTHING;
 
 -- ── 2. guard: the prompt row ─────────────────────────────────────────────────────────────────────────────────────
@@ -63,7 +63,7 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM shared.prompt_version
          WHERE stage = 't9_write' AND version = 'v14'
-           AND prompt_sha256 = '7ca7e1e8b8c8082b3efef45442b88598ba1a3224a39040f928f759c02e07f95b'
+           AND prompt_sha256 = '61603023676e498a55746b7b2ea8d8c439369dbaf91d16f6861330fe2a3b1d91'
            AND source_path = 'services/acp_content_writing/prompts.py'
     ) THEN
         RAISE EXCEPTION 'migration 519: t9_write v14 is registered with another hash or path, or missing (a version '

@@ -16,7 +16,7 @@ from shared.llm_client import prompt_registry  # noqa: E402
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATIONS = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations")
 M519 = os.path.join(MIGRATIONS, "519_aa1169_t9_write_v14.sql")
-ROW_519 = ("t9_write", "v14", "7ca7e1e8b8c8082b3efef45442b88598ba1a3224a39040f928f759c02e07f95b",
+ROW_519 = ("t9_write", "v14", "61603023676e498a55746b7b2ea8d8c439369dbaf91d16f6861330fe2a3b1d91",
            "services/acp_content_writing/prompts.py")
 
 
