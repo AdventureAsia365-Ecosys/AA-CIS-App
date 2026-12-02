@@ -400,7 +400,6 @@ SUB_FLOOR_CEILINGS = {
     "services/acp_shared/place_cards.py:DRAFT_MAX_TOKENS": "place card draft",
     "services/acp_shared/place_cards.py:CHECK_MAX_TOKENS": "place card check verdict",
     "services/content_generation/s1_writer_v2.py:META_MAX_TOKENS": "S1 meta fields",
-    "services/jobs/llm_contract_smoke_job.py:364": "contract smoke, short draft",
     "services/places/days.py:MAX_TOKENS": "place day split",
     "services/places/dedupe.py:MAX_TOKENS": "place dedupe yes/no",
     "services/places/locate.py:MAX_TOKENS": "place locate",
