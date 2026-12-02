@@ -24,7 +24,8 @@ const css = readFileSync(join(CORE, "tokens.css"), "utf8");
 
 /** The raw value of a custom property in tokens.css (first definition), or undefined. */
 function cssVar(name) {
-  const m = css.match(new RegExp(`(?:^|[\\s;])${name.replace(/[-]/g, "\\-")}\\s*:\\s*([^;]+);`));
+  const escaped = name.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&");
+  const m = css.match(new RegExp(`(?:^|[\\s;])${escaped}\\s*:\\s*([^;]+);`));
   return m ? m[1].trim() : undefined;
 }
 /** px of a CSS length ("0.875rem" -> 14, "8px" -> 8, "0" -> 0). */
