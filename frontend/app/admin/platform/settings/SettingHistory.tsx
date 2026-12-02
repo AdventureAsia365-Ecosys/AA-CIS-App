@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, DateText, ErrorState, Field, K, Modal, Textarea, mono, useT, useToast, type ColumnDef,
-  type Tone,
+  type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import {
   decisionBody, decisionPath, effectiveShown, formatValue, historyPath, historyTenant, isScheduled, type HistoryResp,
@@ -25,7 +25,7 @@ import { HistoryScope } from "./SettingScope";
 import { getJson, post } from "./settingsApi";
 import { useSettingWords } from "./useSettingWords";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 type StatusLabel = "statusProposed" | "statusApproved" | "statusRejected" | "statusSuperseded" | "statusScheduled";
 const STATUS: Record<SettingRow["status"], { tone: Tone; label: StatusLabel }> = {
   proposed: { tone: "info", label: "statusProposed" },
@@ -47,15 +47,15 @@ function useHistoryColumns(item: SettingItem): ColumnDef<SettingRow, unknown>[] 
     { id: "version", header: t("colVersion"), accessorKey: "version", meta: { align: "right" } },
     { id: "status", header: t("colStatus"), accessorKey: "status",
       cell: ({ row: { original: r } }) => (
-        <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <StatusPill row={r} />
           {r.self_approved && <Badge tone="warning" dot={false}>{t("selfApproved")}</Badge>}
         </span>
       ) },
     { id: "was", header: t("colWas"), accessorFn: (r) => formatValue(r.previous_value, item, words),
-      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{String(getValue())}</span> },
+      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(getValue())}</span> },
     { id: "now", header: t("colNow"), accessorFn: (r) => formatValue(r.value, item, words),
-      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{String(getValue())}</span> },
+      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(getValue())}</span> },
     { id: "effective", header: t("colEffective"), accessorFn: (r) => effectiveShown(r) ?? "",
       cell: ({ row: { original: r } }) => {
         const at = effectiveShown(r);
@@ -138,7 +138,7 @@ export function HistoryModal({ item, canApprove, onClose, onDone }: {
         {deciding && <DecisionButtons busy={busy} note={note} onDecide={(approve) => void decide(approve)} />}
         <Button variant="secondary" onClick={onClose}>{t("close")}</Button>
       </>}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <div style={small}>{t("keyLabel")}: <span style={{ fontFamily: mono }}>{item.key}</span>
           {item.env_override && <> · {t("envLabel", item.env_override)}</>}</div>
         <HistoryScope item={item} tenant={tenant} onTenant={setTenant} />

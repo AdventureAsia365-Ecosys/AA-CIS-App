@@ -5,7 +5,7 @@
 // The view lives in the URL (lib/opsStatus.ts parseView / viewParams), so a copied link opens the same view.
 
 import { useState, type ReactNode } from "react";
-import { Button, Input, K, SegmentedControl, Switch, useFormat } from "../../../_kit";
+import { Button, Input, K, SegmentedControl, Switch, useFormat, SPACE } from "../../../_kit";
 import {
   APP_LABEL, RANGE_KEYS, STATUS_APPS, customProblem, isoToLocal, localToIso, type RangeInfo, type RangeKey,
   type View, type SetView,
@@ -34,7 +34,7 @@ function CustomRange({ view, historyDays, onApply, onCancel }: {
   // before the first answer the history setting is unknown: the server checks the range (422 bad_range)
   const problem = customProblem(localToIso(from), localToIso(to), historyDays ?? Infinity, now);
   return (
-    <div role="group" aria-label={t("rcustom")} style={{ ...rowWrap, padding: "8px 0" }} data-testid="status-custom">
+    <div role="group" aria-label={t("rcustom")} style={{ ...rowWrap, padding: `${SPACE.sm} 0` }} data-testid="status-custom">
       <label style={{ ...rowWrap, gap: 6 }}><span style={small}>{t("from")}</span>
         <Input size="sm" type="datetime-local" step={60} value={from} onChange={(e) => setFrom(e.target.value)}
           style={{ width: 200 }} /></label>
@@ -88,7 +88,7 @@ export function Toolbar({ view, setView, range, historyDays, dirty, onReset, app
   const apps = STATUS_APPS.map((a) => ({ value: a, label: APP_LABEL[a] }));
   return (
     <div data-testid="status-toolbar" role="region" aria-label={t("timeRange")}
-      style={{ position: "sticky", top: 0, zIndex: 5, background: K.bg, padding: "8px 0", display: "grid", gap: 8,
+      style={{ position: "sticky", top: 0, zIndex: 5, background: K.bg, padding: `${SPACE.sm} 0`, display: "grid", gap: SPACE.sm,
         borderBottom: `1px solid ${K.line}` }}>
       <div style={rowWrap}>
         <SegmentedControl<RangeKey> label={t("timeRange")} size="sm" testId="status-range"

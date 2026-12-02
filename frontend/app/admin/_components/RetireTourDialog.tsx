@@ -12,7 +12,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ConfirmModal, K, apiGet, ApiError, useT } from "../../_kit";
+import { ConfirmModal, K, apiGet, ApiError, useT, SPACE, TYPE } from "../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { M } from "./RetireTourDialog.messages";
@@ -56,11 +56,11 @@ const TITLE: Record<RetireAction, "titleRetire" | "titleTrash"> = {
 
 function Row({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "4px 0",
+    <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, padding: `${SPACE.xs} 0`,
                   borderBottom: `1px solid ${K.line}` }}>
       <span style={{ color: K.body }}>
         {label}
-        {note && <span style={{ display: "block", fontSize: 11, color: K.muted }}>{note}</span>}
+        {note && <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted }}>{note}</span>}
       </span>
       <span style={{ fontWeight: 600, color: K.ink, whiteSpace: "nowrap" }}>{value}</span>
     </div>
@@ -156,7 +156,7 @@ export function RetireTourDialog({
       body={
         <>
           {body}
-          {error && <div style={{ color: K.danger, marginTop: 10, fontSize: 13 }}>{error}</div>}
+          {error && <div style={{ color: K.danger, marginTop: 10, fontSize: TYPE.small }}>{error}</div>}
         </>
       }
     />

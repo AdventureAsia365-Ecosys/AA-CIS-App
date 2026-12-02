@@ -27,7 +27,7 @@ import {
   useFormat,
   useT,
   type ColumnDef, PageFrame,
-  Select,
+  Select, SPACE, TYPE,
 } from "../../_kit";
 import {
   CONTENT_STATUSES,
@@ -94,11 +94,11 @@ export default function SupplyContentList() {
     {
       accessorKey: "title", header: t("colHotel"),
       cell: (c) => (
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
             {c.row.original.title || <span style={{ color: K.muted }}>{t("noName")}</span>}
           </span>
-          <span style={{ fontSize: 11.5, color: K.muted, overflowWrap: "anywhere" }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
             {st.type[c.row.original.entity_type]}{c.row.original.service_type ? ` · ${c.row.original.service_type}` : ""}
           </span>
         </span>
@@ -176,7 +176,7 @@ function FilterBar({ filters, counts, onChange }: {
   const t = useT(SC);
   const st = useSupplyText();
   return (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <Select aria-label={t("contentStatus")} value={filters.status}
         onChange={(e) => onChange("status", e.target.value as ContentStatus | "")} style={selectStyle}>
         <option value="">{t("anyStatus")}</option>
@@ -198,7 +198,7 @@ function FilterBar({ filters, counts, onChange }: {
 }
 
 const selectStyle: React.CSSProperties = {
-  minHeight: 32, padding: "5px 8px", fontSize: 12.5, borderRadius: 8, border: `1px solid ${K.line}`,
+  minHeight: 32, padding: "5px 8px", fontSize: TYPE.small, borderRadius: 8, border: `1px solid ${K.line}`,
   background: K.card, color: K.body, maxWidth: "100%", minWidth: 0,
 };
 
@@ -233,14 +233,14 @@ function FeedBoard({ feed, error }: { feed?: FeedStatus; error: string | null })
 }
 
 const boardStyle: React.CSSProperties = {
-  display: "flex", flexWrap: "wrap", gap: "8px 22px", fontSize: 12.5, color: K.body, background: K.card,
-  border: `1px solid ${K.line}`, borderRadius: 10, padding: "10px 14px", marginBottom: 16,
+  display: "flex", flexWrap: "wrap", gap: "8px 22px", fontSize: TYPE.small, color: K.body, background: K.card,
+  border: `1px solid ${K.line}`, borderRadius: 10, padding: "10px 14px", marginBottom: SPACE.lg,
 };
 
 function Item({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <span style={{ display: "inline-flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted }}>{label}</span>
+    <span style={{ display: "inline-flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
+      <span style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted }}>{label}</span>
       <span style={{ overflowWrap: "anywhere" }}>{children}</span>
     </span>
   );

@@ -29,7 +29,7 @@ import {
   Tabs, PageFrame, Checkbox,
   useT,
   type Translator,
-  useAdminIdentity,
+  useAdminIdentity, SPACE, TYPE, space,
 } from "../../_kit";
 import { canSeePage } from "@/lib/rbac";
 import { SEO } from "./messages";
@@ -103,13 +103,13 @@ function Stat({ label, value, sub, color = K.ink }: {
 }) {
   return (
     <div style={{ background: K.bg, border: `1px solid ${K.line}`, borderRadius: 10, padding: "12px 14px" }}>
-      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted2 }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: K.muted2 }}>
         {label}
       </div>
-      <div style={{ fontSize: 24, fontWeight: 600, color, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>
+      <div style={{ fontSize: TYPE.h1, fontWeight: 600, color, fontVariantNumeric: "tabular-nums", marginTop: 3 }}>
         {value}
       </div>
-      {sub && <div style={{ fontSize: 11, color: K.muted, marginTop: 2 }}>{sub}</div>}
+      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
     </div>
   );
 }
@@ -120,7 +120,7 @@ function OverviewTab({ d }: { d: SeoData["overview"] }) {
   const maxVol = Math.max(1, ...d.demand_by_market.map((m) => m.linked_volume ?? m.total_volume));
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: SPACE.md }}>
         <Stat label={t("seoCoverage")} value={`${d.coverage_pct}%`} sub={t("masters", d.seo_covered, d.total_tours)} color={K.accentDeep} />
         <Stat label={t("withVolume")} value={`${d.with_volume_pct}%`} sub={t("mastersCount", d.tours_with_volume)} color={K.success} />
         <Stat label={t("paaQuestions")} value={d.paa_total.toLocaleString()} />
@@ -130,7 +130,7 @@ function OverviewTab({ d }: { d: SeoData["overview"] }) {
         <Stat label={t("medianAge")} value={d.freshness.median_age_days != null ? t("days", d.freshness.median_age_days) : "—"} />
       </div>
       <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: "16px 18px" }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, marginBottom: 12 }}>{t("demandByMarket")}</div>
+        <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.md }}>{t("demandByMarket")}</div>
         <DataTable<DemandRow>
           tableId="seo-demand-by-market"
           data={d.demand_by_market}
@@ -190,12 +190,12 @@ function GapsTab({ gaps }: { gaps: GapRow[] }) {
   for (const g of gaps) (byCountry[g.country || t("unknownCountry")] ??= []).push(g);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ fontSize: 12, color: K.muted }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>
         {t("gapsIntro", gaps.length)}
       </div>
       {Object.entries(byCountry).map(([country, rows]) => (
         <div key={country} style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: "14px 16px" }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, marginBottom: 8 }}>
+          <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.sm }}>
             {country} <span style={{ color: K.muted2, fontWeight: 400 }}>· {rows.length}</span>
           </div>
           <DataTable<GapRow>
@@ -240,7 +240,7 @@ function DfsSpendLink() {
   if (!canSeePage(useAdminIdentity().role, "/admin/spend")) return null;
   return (
     <Link href={DFS_SPEND_HREF} data-testid="seo-dfs-spend-link"
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: K.accentDeep }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 600, color: K.accentDeep }}>
       <Wallet size={14} /> {t("dfsSpendLink")}
     </Link>
   );
@@ -278,7 +278,7 @@ function SeoIntelligencePage() {
             description={t("description")}
             actions={<DfsSpendLink />}
           />
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: space(5) }}>
             <Tabs tabs={[...TABS.map((x) => ({ key: x.key, label: t(x.label) })),
               { key: RESEARCH_TAB, label: tr("tabResearch") }]} active={tab} onChange={setTab} />
           </div>
@@ -294,7 +294,7 @@ function SeoIntelligencePage() {
               {tab === "overview" && <OverviewTab d={data.overview} />}
               {tab === "keywords" && (
                 <>
-                <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5, color: K.ink3, marginBottom: 10 }}>
+                <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.ink3, marginBottom: 10 }}>
                   <Checkbox checked={linkedOnly} onChange={(e) => setLinkedOnly(e.target.checked)} />
                   {t("linkedOnly")}
                 </label>
@@ -313,14 +313,14 @@ function SeoIntelligencePage() {
                 data.questions.length === 0 ? (
                   <EmptyState title={t("noPaaTitle")} description={t("noPaaBody")} />
                 ) : (
-                  <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: "8px 4px" }}>
+                  <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 12, padding: `${SPACE.sm} ${SPACE.xs}` }}>
                     {data.questions.map((q, i) => (
                       <div key={i} style={{
-                        display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,
+                        display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md,
                         padding: "9px 14px", borderBottom: i < data.questions.length - 1 ? `1px solid ${K.line2}` : "none",
                       }}>
-                        <span style={{ fontSize: 13, color: K.body }}>{q.question}</span>
-                        <span style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                        <span style={{ fontSize: TYPE.small, color: K.body }}>{q.question}</span>
+                        <span style={{ display: "flex", gap: SPACE.xs, flexShrink: 0 }}>
                           {q.markets.map((m) => <Badge key={m} tone="neutral" dot={false}>{m}</Badge>)}
                         </span>
                       </div>

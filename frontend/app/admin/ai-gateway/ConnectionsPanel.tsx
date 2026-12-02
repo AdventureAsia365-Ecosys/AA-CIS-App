@@ -24,7 +24,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, Field, Input, K, Select, Textarea, apiGet, apiSend, mono,
-  sans, useT, useToast, type ColumnDef, type Translator,
+  sans, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { CONNECTIONS } from "./connections.messages";
 import { ConnectionBudgetSummary } from "./ConnectionBudgetsSection";
@@ -49,8 +49,8 @@ const HEALTH_KEY: Record<HealthStatus, "healthOk" | "healthOpen" | "healthDegrad
 };
 const CIRCUIT_KEY = { closed: "circuitClosed", open: "circuitOpen", half_open: "circuitHalfOpen" } as const;
 
-const small = { fontSize: 12, color: K.muted } as const;
-const code = { fontFamily: mono, fontSize: 12, color: K.ink2, overflowWrap: "anywhere" } as const;
+const small = { fontSize: TYPE.caption, color: K.muted } as const;
+const code = { fontFamily: mono, fontSize: TYPE.caption, color: K.ink2, overflowWrap: "anywhere" } as const;
 
 function credentialText(c: Connection, t: T): string {
   switch (c.credential_source) {
@@ -127,7 +127,7 @@ function DeploymentsTable({ conn, health, t }: { conn: Connection; health?: Conn
       cell: (c) => (
         <div>
           <div style={{ ...code, color: K.ink }}>{c.row.original.model_key}</div>
-          <div style={{ ...code, color: K.muted2, fontSize: 11 }}>{c.row.original.wire_id}</div>
+          <div style={{ ...code, color: K.muted2, fontSize: TYPE.caption }}>{c.row.original.wire_id}</div>
         </div>
       ),
     },
@@ -135,7 +135,7 @@ function DeploymentsTable({ conn, health, t }: { conn: Connection; health?: Conn
       accessorKey: "priority",
       header: t("colPriority"),
       cell: (c) => (
-        <span style={{ fontFamily: mono, fontSize: 12 }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>
           {c.row.original.priority}{!c.row.original.enabled && <span style={{ color: K.muted2 }}> · {t("depOff")}</span>}
         </span>
       ),
@@ -175,7 +175,7 @@ function DeploymentsTable({ conn, health, t }: { conn: Connection; health?: Conn
         const h = modelHealth(health, c.row.original.model_key);
         if (!h?.last_error_at) return <span style={small}>—</span>;
         return (
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 260 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], maxWidth: 260 }}>
             <span style={{ ...small, color: K.danger }}>{errorText(h.last_error_class)}</span>
             <DateText value={h.last_error_at} relative style={small} />
             {h.last_error && <span style={{ ...small, overflowWrap: "anywhere" }} title={h.last_error}>
@@ -242,7 +242,7 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <p style={{ ...small, margin: 0 }}>{t("editIntro")}</p>
       <NoteLine text={tc.note} testId="conn-tighten-note" />
       {takesSecret(conn) && (
@@ -257,7 +257,7 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
                  style={{ fontFamily: mono }} data-testid="conn-field-base_url" />
         </Field>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
         {num("timeout_s", t("timeout"))}
         {num("max_retries", t("retries"))}
         {num("max_concurrency", t("concurrency"))}
@@ -276,7 +276,7 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
         </Field>
       )}
       {conn.cost_policy && takesUsageKey(conn) && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: SPACE.md }}>
           <Field label={t("usageSecret")} error={errorText("usage_secret_name")} hint={t("usageSecretHint")}>
             <Input value={form.usage_secret_name} onChange={set("usage_secret_name")} disabled={mut.isPending || locked}
                    spellCheck={false} autoComplete="off" style={{ fontFamily: mono }} data-testid="conn-field-usage_secret_name" />
@@ -292,11 +292,11 @@ function SettingsForm({ conn, name, t }: { conn: Connection; name: string; t: T 
         <Textarea value={form.notes} onChange={set("notes")} disabled={mut.isPending || locked} rows={2} />
       </Field>
       <AlertLine text={tc.worse} testId="conn-loosened" />
-      {apiError && <span data-testid="conn-save-error" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+      {apiError && <span data-testid="conn-save-error" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       {locked ? (
         <span role="status" data-testid="conn-save-read-only" style={small}>{t("readOnly")}</span>
       ) : (
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center" }}>
           <Button variant="primary" size="sm" disabled={!changed || hasErrors || tc.blocked} onClick={() => mut.mutate()}>
             {mut.isPending ? t("saving") : t("save")}
           </Button>
@@ -340,9 +340,9 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
 
   if (!choices.length) return <span style={small}>{t("noTestable")}</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <p style={{ ...small, margin: 0 }}>{t("testIntro")}</p>
-      <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-end", flexWrap: "wrap" }}>
         <Field label={t("testModel")} style={{ flex: "1 1 220px" }}>
           <Select value={model} onChange={(e) => setModel(e.target.value)} disabled={mut.isPending}
                   placeholder={t("testCheapest")} style={{ maxWidth: "100%", minWidth: 0 }}
@@ -356,13 +356,13 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
           </span>
         )}
       </div>
-      {error && <span style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {result && (
         <div data-testid="conn-test-result" style={{
-          display: "flex", flexDirection: "column", gap: 4, padding: "10px 12px", borderRadius: 8,
+          display: "flex", flexDirection: "column", gap: SPACE.xs, padding: "10px 12px", borderRadius: 8,
           border: `1px solid ${K.line}`, background: K.card,
         }}>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
             <Badge tone={result.ok ? (result.reply_usable ? "success" : "warning") : "danger"}>
               {result.ok ? (result.reply_usable ? t("testOk") : t("testUnusable")) : t("testFailed")}
             </Badge>
@@ -423,20 +423,20 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
     { id: "status", header: t("colStatus"), enableSorting: false, cell: (c) => <StatusBadge row={c.row.original} t={t} /> },
   ], [t]);
 
-  if (loadError) return <span style={{ fontSize: 12, color: K.danger }}>{loadError}</span>;
+  if (loadError) return <span style={{ fontSize: TYPE.caption, color: K.danger }}>{loadError}</span>;
   if (!cost) return <span style={small}>{ready ? t("reconcileNever") : t("costsNotReady")}</span>;
   const b = cost.budget;
   const last = cost.reconcile.last;
   const fact = (label: string, value: React.ReactNode) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 11, color: K.muted2, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</span>
-      <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{value}</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted2, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</span>
+      <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{value}</span>
     </div>
   );
   return (
-    <div data-testid="conn-costs" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div data-testid="conn-costs" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <p style={{ ...small, margin: 0 }}>{t("costsIntro")}</p>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
         {fact(t("colBudget"), <BudgetBadge budget={b} t={t} />)}
         {b && fact(t("monthSpent"), (
           <span style={code}>
@@ -446,7 +446,7 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
         ))}
         {fact(t("reconcileSource"), <span style={code}>{t(SOURCE_KEY[cost.reconcile.source] ?? "srcNone")}</span>)}
         {fact(t("reconcileLast"), last ? (
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             <StatusBadge row={last} t={t} />
             <span style={small}>{last.day}{last.checked_at && <> · <DateText value={last.checked_at} relative /></>}</span>
           </span>
@@ -467,7 +467,7 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
         />
       )}
       {tolerance && <span style={small}>{t("reconcileNote", usd(tolerance.usd), tolerance.pct)}</span>}
-      {error && <span style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+      {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {mayRun && (
         <div>
           <span data-testid="conn-reconcile-now">
@@ -486,25 +486,25 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
   cost?: ConnectionCost; costs?: CostsResp; costsError: string;
 }) {
   const fact = (label: string, value: React.ReactNode) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      <span style={{ fontSize: 11, color: K.muted2, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</span>
-      <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{value || "—"}</span>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted2, textTransform: "uppercase", letterSpacing: "0.06em" }}>{label}</span>
+      <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{value || "—"}</span>
     </div>
   );
   const section = (title: string, children: React.ReactNode) => (
-    <section style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 16, borderTop: `1px solid ${K.line}` }}>
-      <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h3>
+    <section style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: SPACE.lg, borderTop: `1px solid ${K.line}` }}>
+      <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h3>
       {children}
     </section>
   );
   return (
     <Drawer open onClose={onClose} title={t("drawerTitle", name)} width={640}>
-      <div data-testid="conn-drawer" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <div data-testid="conn-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <HealthBadge health={health} t={t} />
           <Badge tone={conn.enabled ? "success" : "neutral"} dot={false}>{conn.enabled ? t("on") : t("off")}</Badge>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
           {fact(t("fieldKey"), <span style={code}>{conn.kind === "bedrock" ? name : conn.connection_key}</span>)}
           {fact(t("fieldKind"), <span style={code}>{conn.kind} · {conn.auth_mode}</span>)}
           {fact(t("fieldScope"), <span style={code}>{conn.data_scope}</span>)}
@@ -514,7 +514,7 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
           {fact(t("fieldUpdated"), conn.updated_at ? <DateText value={conn.updated_at} withTime /> : null)}
         </div>
         {conn.policy_problems.length > 0 && (
-          <div style={{ padding: "8px 12px", borderRadius: 8, background: K.dangerSoft, color: K.danger, fontSize: 12 }}>
+          <div style={{ padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, background: K.dangerSoft, color: K.danger, fontSize: TYPE.caption }}>
             <strong>{t("problems")}:</strong> {conn.policy_problems.join("; ")}
           </div>
         )}
@@ -682,7 +682,7 @@ export function ConnectionsPanel() {
   }
   return (
     <div data-testid="llm-connections-tab" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
-      <p style={{ fontSize: 12, color: K.muted2, margin: 0 }}>{t("intro")}</p>
+      <p style={{ fontSize: TYPE.caption, color: K.muted2, margin: 0 }}>{t("intro")}</p>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
         <DataTable<Connection>
           data={rows}

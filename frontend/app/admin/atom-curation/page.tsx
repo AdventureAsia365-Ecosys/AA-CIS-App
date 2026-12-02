@@ -60,7 +60,7 @@ import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select,
   K, mono, sans, Section, Badge, LoadingScreen,
   type Tone,
-  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef,
+  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { AT } from "./messages";
@@ -78,7 +78,7 @@ const MARKET_NAMES: Record<string, "marketUS" | "marketUK" | "marketAU" | "marke
 function MarketLegend() {
   const t = useT(AT);
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 11, color: K.muted2, marginBottom: 10 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: TYPE.caption, color: K.muted2, marginBottom: 10 }}>
       {Object.entries(MARKET_NAMES).map(([code, name]) => (
         <span key={code}><strong style={{ color: K.muted }}>{code}</strong> = {t(name)}</span>
       ))}
@@ -135,13 +135,13 @@ const LIFECYCLE_COLOR: Record<string, Tone> = {
 };
 
 const selectStyle: React.CSSProperties = {
-  padding: "8px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
-  fontSize: 13, fontFamily: sans, color: K.body, cursor: "pointer",
+  padding: `${SPACE.sm} ${SPACE.md}`, background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
+  fontSize: TYPE.small, fontFamily: sans, color: K.body, cursor: "pointer",
 };
 
 const inputStyle: React.CSSProperties = {
   padding: "7px 10px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
-  fontSize: 12.5, fontFamily: sans, color: K.body, width: 140,
+  fontSize: TYPE.small, fontFamily: sans, color: K.body, width: 140,
 };
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -317,12 +317,12 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
               // AA-754 — no distinctiveness KPI here: the signal was removed end-to-end.
             ].map(([label, value, accent]) => (
               <Section bodyStyle={{ padding: "14px 16px" }} key={label as string}>
-                <div style={{ fontSize: 11.5, color: K.muted, marginBottom: 6 }}>{label}</div>
-                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: 24, fontWeight: 600, color: accent as string }}>{value}</div>
+                <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{label}</div>
+                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: TYPE.h1, fontWeight: 600, color: accent as string }}>{value}</div>
               </Section>
             ))}
           </div>
-          <div style={{ fontSize: 10.5, color: K.muted2, marginBottom: 14 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 14 }}>
             {selectedTourMeta
               ? t("forSelectedTour")
               : t("platformWide")}
@@ -332,11 +332,11 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
               fresh publish, AA-526) — this is the only way an OLDER Master Content tour ever
               gets atomized. */}
           {unatomizedTours.length > 0 && (
-            <Section style={{ marginBottom: 16, borderColor: K.accent }} bodyStyle={{ padding: "14px 16px" }}>
-              <div style={{ fontSize: 13, color: K.body, marginBottom: 10 }}>
+            <Section style={{ marginBottom: SPACE.lg, borderColor: K.accent }} bodyStyle={{ padding: "14px 16px" }}>
+              <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: 10 }}>
                 ⚠ <strong>{t("unatomizedCount", unatomizedTours.length)}</strong>{t("unatomizedBody", unatomizedTours.length)}
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
                 <Button
                   variant="secondary" size="sm"
                   disabled={atomizeTriggering || !!atomizeRunning || !selectedTour || !unatomizedTours.some(x => x.tour_id === selectedTour)}
@@ -351,10 +351,10 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 >
                   {t("atomizeAll", unatomizedTours.length)}
                 </Button>
-                {atomizeRunning && <span style={{ fontSize: 12, color: K.muted }}>{atomizeRunning}</span>}
+                {atomizeRunning && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{atomizeRunning}</span>}
                 {atomizeJobIds.length > 0 && (
                   <a href={atomizeJobIds.length === 1 ? `/admin/jobs?job=${atomizeJobIds[0]}` : "/admin/jobs?kind=a3_atomize"}
-                     style={{ fontSize: 12, color: K.accentDeep }}>
+                     style={{ fontSize: TYPE.caption, color: K.accentDeep }}>
                     {atomizeJobIds.length === 1 ? t("viewJob") : t("viewJobs", atomizeJobIds.length)}
                   </a>
                 )}
@@ -369,13 +369,13 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 viewport-relative maxHeight (was a fixed 640px, too small for 74+ tours) with its
                 own internal scroll for the list itself. */}
             <Section padded={false} style={{ overflow: "hidden", position: "sticky", top: 0 }}>
-              <div style={{ padding: "12px 16px", borderBottom: `1px solid ${K.line}`, fontSize: 12, fontWeight: 600, color: K.ink3, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <div style={{ padding: `${SPACE.md} ${SPACE.lg}`, borderBottom: `1px solid ${K.line}`, fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                 {t("toursHeader", summary?.by_tour.length ?? 0)}
               </div>
               <div style={{ maxHeight: "calc(100vh - 260px)", overflowY: "auto" }}>
                 <ListButton selected={selectedTour === null} aria-current={selectedTour === null ? "true" : undefined} onClick={() => onTourChange(null)} style={{
                   padding: "10px 16px", borderRadius: 0, borderBottom: `1px solid ${K.line2}`,
-                  fontSize: 12.5, fontWeight: selectedTour === null ? 700 : 500,
+                  fontSize: TYPE.small, fontWeight: selectedTour === null ? 700 : 500,
                 }}>
                   {t("allTours")}
                 </ListButton>
@@ -383,17 +383,17 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                   <ListButton selected={selectedTour === tr.tour_id} aria-current={selectedTour === tr.tour_id ? "true" : undefined} key={tr.tour_id} onClick={() => onTourChange(tr.tour_id)} style={{
                     display: "block", padding: "10px 16px", borderRadius: 0, borderBottom: `1px solid ${K.line2}`,
                   }}>
-                    <div style={{ fontSize: 12.5, fontWeight: selectedTour === tr.tour_id ? 700 : 500, color: K.ink, marginBottom: 3 }}>
+                    <div style={{ fontSize: TYPE.small, fontWeight: selectedTour === tr.tour_id ? 700 : 500, color: K.ink, marginBottom: 3 }}>
                       {tr.tour_name}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 11, color: K.muted }}>{t("atomsN", tr.atom_count)}</span>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("atomsN", tr.atom_count)}</span>
                       {tr.is_thin && <Badge tone="danger">{t("thin")}</Badge>}
                       {tr.unreviewed_count > 0 && <Badge tone="info">{t("newN", tr.unreviewed_count)}</Badge>}
                       {tr.lifecycle_stage !== "active" && <Badge tone={LIFECYCLE_COLOR[tr.lifecycle_stage]}>{tr.lifecycle_stage}</Badge>}
                       {tr.owner_scopes.map(s => <OwnerBadge key={s} scope={s} />)}
                     </div>
-                    <div style={{ fontSize: 10.5, color: K.muted2, marginTop: 3 }}>
+                    <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 3 }}>
                       {t("usedInContent", tr.used_atom_count, tr.atom_count)}
                     </div>
                   </ListButton>
@@ -417,7 +417,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                   <option value="phasing_out">{t("lifecyclePhasingOut")}</option>
                   <option value="retired">{t("lifecycleRetired")}</option>
                 </Select>
-                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: K.body, cursor: "pointer" }}>
+                <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, color: K.body, cursor: "pointer" }}>
                   <Checkbox checked={unreviewedOnly} onChange={e => setUnreviewedOnly(e.target.checked)} />
                   {t("unreviewedOnly")}
                 </label>
@@ -426,7 +426,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                   is "active" — this note is computed from the real, currently-loaded Tours list
                   (not hardcoded), so it disappears on its own the day a non-active tour exists. */}
               {(summary?.by_tour.length ?? 0) > 0 && (summary?.by_tour ?? []).every(x => x.lifecycle_stage === "active") && (
-                <div style={{ fontSize: 11, color: K.muted2, marginTop: -8, marginBottom: 14 }}>
+                <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: -8, marginBottom: 14 }}>
                   {t("allActive", summary?.by_tour.length ?? 0)}
                 </div>
               )}
@@ -435,7 +435,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                 atomsLoading ? <LoadingScreen message={t("loadingAtoms")} /> : atoms.length === 0 ? (
                 <EmptyState title={t("noAtoms")} body={t("noAtomsBody")} />
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                   {groupBySegment(atoms).map(row =>
                     row.kind === "atom" ? (
                       <AtomCard key={row.atom.atom_id} atom={row.atom} showTour={!selectedTour} onDelete={deleteAtom} />
@@ -455,7 +455,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
               )}
 
               {atoms.length < total && !atomsError && (
-                <div style={{ textAlign: "center", marginTop: 16 }}>
+                <div style={{ textAlign: "center", marginTop: SPACE.lg }}>
                   <Button variant="secondary" disabled={loadingMore} onClick={loadMore}>
                     {loadingMore ? t("loading") : t("loadMore", atoms.length, total)}
                   </Button>
@@ -507,20 +507,20 @@ function AtomCard({ atom, showTour, onDelete }: {
   const t = useT(AT);
   return (
     <Section bodyStyle={{ padding: "14px 18px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE.md }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {showTour && <div style={{ fontSize: 11, color: K.muted2, marginBottom: 4, fontFamily: mono }}>{atom.tour_name}</div>}
-          <div style={{ fontSize: 13.5, color: K.body, lineHeight: 1.5 }}>{atom.text}</div>
-          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+          {showTour && <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.xs, fontFamily: mono }}>{atom.tour_name}</div>}
+          <div style={{ fontSize: TYPE.body, color: K.body, lineHeight: 1.5 }}>{atom.text}</div>
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
             {atom.activity_type && <Badge tone="neutral">{atom.activity_type}</Badge>}
             {atom.unreviewed && <Badge tone="info">{t("new")}</Badge>}
             <OwnerBadge scope={atom.owner_scope} />
             {atom.lifecycle_stage !== "active" && <Badge tone={LIFECYCLE_COLOR[atom.lifecycle_stage]}>{atom.lifecycle_stage}</Badge>}
             {atom.recurrence != null && atom.recurrence > 0 && (
-              <span style={{ fontSize: 10.5, fontFamily: mono, color: K.muted }}>{t("itineraries", atom.recurrence)}</span>
+              <span style={{ fontSize: TYPE.caption, fontFamily: mono, color: K.muted }}>{t("itineraries", atom.recurrence)}</span>
             )}
             {/* AA-554 D.10 — tooltip explaining what "used" counts. */}
-            <span style={{ fontSize: 10.5, fontFamily: mono, color: atom.usage_count > 0 ? K.ink3 : K.muted2 }}
+            <span style={{ fontSize: TYPE.caption, fontFamily: mono, color: atom.usage_count > 0 ? K.ink3 : K.muted2 }}
               title={t("usedTitle")}>
               {atom.usage_count > 0 ? t("usedN", atom.usage_count) : t("notUsed")}
             </span>
@@ -544,26 +544,26 @@ function SegmentGroup({ place, action, atoms, score, routeHubName, showTour, col
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 10, overflow: "hidden" }}>
       <Pressable aria-expanded={!collapsed} onClick={onToggle} style={{
-        width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "10px 14px",
+        width: "100%", display: "flex", alignItems: "center", gap: SPACE.sm, padding: "10px 14px",
         background: K.accentTint, border: "none", cursor: "pointer", textAlign: "left", flexWrap: "wrap",
       }}>
         {collapsed ? <ChevronRight size={14} color={K.muted} /> : <ChevronDown size={14} color={K.muted} />}
         <Layers size={13} color={K.accent} />
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.body, fontFamily: sans }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body, fontFamily: sans }}>
           {place}{action ? ` — ${action}` : ""}
         </span>
         {score != null && (
-          <span style={{ fontFamily: mono, fontSize: 11, color: K.ink3, background: K.card, border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px" }} title={t("rankSumTitle")}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.card, border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px" }} title={t("rankSumTitle")}>
             {t("scoreN", fmtScore(score))}
           </span>
         )}
         {routeHubName && (
           <Badge tone="accent"><Milestone size={11} style={{ verticalAlign: -2, marginRight: 3 }} />{t("partOfRoute", routeHubName)}</Badge>
         )}
-        <span style={{ fontSize: 11.5, color: K.muted2, marginLeft: "auto" }}>{t("sameMoment", atoms.length)}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{t("sameMoment", atoms.length)}</span>
       </Pressable>
       {!collapsed && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: 8, background: K.card }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, padding: SPACE.sm, background: K.card }}>
           {atoms.map(atom => <AtomCard key={atom.atom_id} atom={atom} showTour={showTour} onDelete={onDelete} />)}
         </div>
       )}
@@ -615,7 +615,7 @@ function usePlatformFetch<T>(
 }
 
 const filterBarStyle: React.CSSProperties = {
-  display: "flex", gap: 8, marginBottom: 14, alignItems: "center", flexWrap: "wrap",
+  display: "flex", gap: SPACE.sm, marginBottom: 14, alignItems: "center", flexWrap: "wrap",
 };
 
 // AA-557 D.3/E.7/F.9 — live Playwright confirmed the previous sticky filter row (plain
@@ -627,7 +627,7 @@ const filterBarStyle: React.CSSProperties = {
 // the gap before the next card.
 const stickyFilterBarStyle: React.CSSProperties = {
   ...filterBarStyle, position: "sticky", top: 0, background: K.bg, zIndex: 5,
-  paddingTop: 8, paddingBottom: 14, marginBottom: 10,
+  paddingTop: SPACE.sm, paddingBottom: 14, marginBottom: 10,
   borderBottom: `1px solid ${K.line}`, boxShadow: KX.shadowSm,
 };
 
@@ -741,13 +741,13 @@ function SegmentSection({ tourId, market, focusRouteId, focusSegmentId, onClearF
             // On a phone the tour is the card title and every card shows its segment, route / hub and number.
             columns={phoneCardColumns<ColumnDef<SegmentLine, unknown>>([
               { id: "n", header: "#", enableSorting: false, cell: ({ row: { original: l } }) => phone || l.j === 0
-                ? <span style={{ fontFamily: mono, fontSize: 11, color: K.muted2 }}>{offset + l.i + 1}</span> : null },
+                ? <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{offset + l.i + 1}</span> : null },
               { id: "segment", header: t("colSegment"), enableSorting: false, cell: ({ row: { original: l } }) => phone || l.j === 0 ? (
                 <div>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: K.body }}>
+                  <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body }}>
                     {l.g.place}{l.g.action ? ` — ${l.g.action}` : ""}
                   </span>
-                  <div style={{ fontSize: 10.5, color: K.muted2, marginTop: 3 }}>{t("marketTourRows", l.g.rows.length)}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 3 }}>{t("marketTourRows", l.g.rows.length)}</div>
                 </div>
               ) : null },
               { id: "routeHub", header: t("colRouteHub"), enableSorting: false, cell: ({ row: { original: l } }) => !phone && l.j !== 0 ? null
@@ -803,7 +803,7 @@ function ScoreSection({ tourId, market, onNavigateToSegment }: {
       {/* AA-554 F.15 — formula explainer. Issue text said "see ADR-0014"; the repo's highest ADR
           is 0003 (docs/adr/0003-segment-score-route-hub-will-become-platform-wide.md, the actual
           doc covering this design) — pointing at a real doc instead of a nonexistent number. */}
-      <div style={{ fontSize: 12, color: K.muted, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10 }}>
         {t("scoreIntro")}{" "}
         <span
           title={t("totalRankTitle")}
@@ -914,12 +914,12 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
 
   return (
     <>
-      <div style={{ fontSize: 13, fontWeight: 600, color: K.body, marginBottom: 6 }}>{t("route")}</div>
-      <div style={{ fontSize: 11.5, color: K.muted2, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body, marginBottom: 6 }}>{t("route")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 10 }}>
         {t("routeIntro")}
       </div>
       {/* AA-557 F.11 — Nghiệp confirmed this reading directly; noted so admins don't need to ask. */}
-      <div style={{ fontSize: 11.5, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>
         {t("routeRow")}
       </div>
       {/* AA-557 F.9 — sticky filter row, now with a real visual edge. */}
@@ -929,7 +929,7 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
         <Input style={inputStyle} placeholder={t("searchRoute")} value={hubSearch} onChange={e => setHubSearch(e.target.value)} />
         {focusRouteId && <Button variant="ghost" size="sm" onClick={onClearFocus}>{t("clearFromSegment")}</Button>}
         {!tourId && (
-          <span style={{ fontSize: 11.5, color: K.muted2, fontStyle: "italic" }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, fontStyle: "italic" }}>
             {t("currentOnly")}
           </span>
         )}
@@ -992,8 +992,8 @@ function RouteHubSection({ tourId, market, focusRouteId, onClearFocus, onNavigat
         </>
       )}
 
-      <div style={{ fontSize: 13, fontWeight: 600, color: K.body, marginTop: 28, marginBottom: 6 }}>{t("hub")}</div>
-      <div style={{ fontSize: 11.5, color: K.muted2, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body, marginTop: 28, marginBottom: 6 }}>{t("hub")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 10 }}>
         {t("hubIntro")}
       </div>
       {hubFetch.error ? <ErrorState message={hubFetch.error} onRetry={hubFetch.reload} /> :
@@ -1033,24 +1033,24 @@ function RouteDayBreakdown({ routeId }: { routeId: string }) {
 
   return (
     <Section style={{ marginTop: -1, borderTop: "none" }} bodyStyle={{ borderTopLeftRadius: 0, borderTopRightRadius: 0, padding: "14px 18px" }}>
-      {loading ? <div style={{ fontSize: 12, color: K.muted2 }}>{t("loadingDays")}</div> :
-        error ? <div style={{ fontSize: 12, color: K.danger }}>{t("daysError", error)}</div> :
+      {loading ? <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("loadingDays")}</div> :
+        error ? <div style={{ fontSize: TYPE.caption, color: K.danger }}>{t("daysError", error)}</div> :
         (!data || !data.found || data.days.length === 0) ? (
-          <div style={{ fontSize: 12, color: K.muted2 }}>{t("noDays")}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noDays")}</div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
             {data.days.map((d, i) => (
               <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                 <div style={{
-                  flexShrink: 0, width: 62, fontSize: 11, fontFamily: mono, fontWeight: 600,
-                  color: K.accentDeep, background: K.accentTint, borderRadius: 6, padding: "4px 8px", textAlign: "center",
+                  flexShrink: 0, width: 62, fontSize: TYPE.caption, fontFamily: mono, fontWeight: 600,
+                  color: K.accentDeep, background: K.accentTint, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, textAlign: "center",
                 }}>
                   {t("dayN", d.day != null ? String(d.day) : "—")}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {d.segments.map(s => (
                     <span key={s.segment_id} style={{
-                      fontSize: 12, color: K.body, background: K.card, border: `1px solid ${K.line}`,
+                      fontSize: TYPE.caption, color: K.body, background: K.card, border: `1px solid ${K.line}`,
                       borderRadius: 6, padding: "3px 9px",
                     }}>
                       {s.canonical_place ?? "—"}{s.canonical_action ? ` — ${s.canonical_action}` : ""}
@@ -1073,9 +1073,9 @@ function PageFooter({ total, offset, pageSize, onOffset }: {
   const page = Math.floor(offset / pageSize) + 1;
   const pages = Math.ceil(total / pageSize);
   return (
-    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 12, marginTop: 16 }}>
+    <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: SPACE.md, marginTop: SPACE.lg }}>
       <Button variant="secondary" size="sm" disabled={offset === 0} onClick={() => onOffset(Math.max(0, offset - pageSize))}>{t("previous")}</Button>
-      <span style={{ fontSize: 12, color: K.muted, fontFamily: mono }}>{t("pageOf", page, pages, total)}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{t("pageOf", page, pages, total)}</span>
       <Button variant="secondary" size="sm" disabled={offset + pageSize >= total} onClick={() => onOffset(offset + pageSize)}>{t("next")}</Button>
     </div>
   );
@@ -1163,9 +1163,9 @@ function AtomCurationDashboard() {
               </>
             }
           />
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "flex-end", flexWrap: "wrap", gap: SPACE.md, marginBottom: SPACE.lg }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span style={{ fontSize: 12, color: K.muted }}>{t("tourLabel")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tourLabel")}</span>
               <Select
                 value={selectedTour ?? ""}
                 onChange={e => setSelectedTour(e.target.value || null)}
@@ -1183,7 +1183,7 @@ function AtomCurationDashboard() {
                   <option key={tr.tour_id} value={tr.tour_id}>{tr.tour_name}</option>
                 ))}
               </Select>
-              <span style={{ fontSize: 12, color: K.muted }}>{t("marketLabel")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("marketLabel")}</span>
               <Select value={selectedMarket} onChange={e => setSelectedMarket(e.target.value)} style={{ ...selectStyle, flex: "0 1 130px", width: "100%", minWidth: 0, maxWidth: "100%" }}>
                 <option value="">{t("allMarkets")}</option>
                 {MARKETS.map(m => <option key={m} value={m}>{m}</option>)}
@@ -1205,9 +1205,9 @@ function AtomCurationDashboard() {
               [t("statHubs"), stats?.hub_count],
             ] as [string, number | undefined][]).map(([label, value]) => (
               <div key={label} style={{
-                background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 12px",
+                background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
               }}>
-                <div style={{ fontSize: 10.5, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
+                <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
                 <div style={{ fontFamily: mono, fontSize: 17, fontWeight: 600, color: K.ink }}>
                   {statsLoading ? "…" : (value ?? "—")}
                 </div>

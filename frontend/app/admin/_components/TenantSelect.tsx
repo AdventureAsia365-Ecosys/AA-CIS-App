@@ -13,7 +13,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useId, useMemo, useState } from "react";
-import { Button, K, apiGet, useT, Input, Select } from "../../_kit";
+import { Button, K, apiGet, useT, Input, Select, SPACE, TYPE } from "../../_kit";
 import { M } from "./components.messages";
 import {
   TENANTS_API, TENANTS_QUERY_KEY, TENANT_SEARCH_MIN, filterTenants, tenantLabel, tenantOptionText,
@@ -103,7 +103,7 @@ export function TenantSelect({
   }, [offered, searchable, query, value, byId]);
 
   const labelEl = (
-    <label htmlFor={id} style={hideLabel ? srOnly : inline ? { fontSize: 12, color: K.muted } : undefined}>
+    <label htmlFor={id} style={hideLabel ? srOnly : inline ? { fontSize: TYPE.caption, color: K.muted } : undefined}>
       {label}{inline && !hideLabel ? ":" : ""}
       {required && <span aria-hidden="true" style={{ color: K.danger }}> *</span>}
     </label>
@@ -123,7 +123,7 @@ export function TenantSelect({
     </Select>
   );
   const loadError = error ? (
-    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: 12, color: K.danger }}>
+    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption, color: K.danger }}>
       {t("tenantListFailed", String(error))}
       <Button size="sm" variant="ghost" onClick={() => refetch()}>{t("retry")}</Button>
     </div>
@@ -137,14 +137,14 @@ export function TenantSelect({
     );
   }
   return (
-    <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
+    <div style={{ display: "grid", gap: SPACE.xs, minWidth: 0 }}>
       {labelEl}{search}{select}
       {loadError ?? (!isLoading && offered.length === 0 ? (
-        <div style={{ fontSize: 12, color: K.muted }}>{includeInactive || offer ? t("noTenantYet") : t("noActiveTenantYet")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{includeInactive || offer ? t("noTenantYet") : t("noActiveTenantYet")}</div>
       ) : searchable && query.trim() && shown.length === 0 ? (
-        <div style={{ fontSize: 12, color: K.muted }}>{t("noTenantMatches", query.trim())}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noTenantMatches", query.trim())}</div>
       ) : null)}
-      {hint && <div style={{ fontSize: 12, color: K.muted }}>{hint}</div>}
+      {hint && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</div>}
     </div>
   );
 }

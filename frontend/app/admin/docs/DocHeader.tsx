@@ -12,7 +12,7 @@
 // docs sync engine flags shows a "Needs review" badge, and the collapsible "Page history" list follows (DocHistory.tsx).
 
 import { ExternalLink, Lock } from "lucide-react";
-import { Badge, K, RADIUS, mono, useFormat, useT, type Tone } from "../../_kit";
+import { Badge, K, RADIUS, mono, useFormat, useT, type Tone, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { DocHistory, NeedsReviewBadge } from "./DocHistory";
 import { DOC_NAV_MESSAGES, DOC_TYPE_MESSAGES } from "@/lib/docsReader.messages";
@@ -36,7 +36,7 @@ function GithubLink({ href, label, testId }: { href: string; label: string; test
       rel="noopener noreferrer nofollow"
       title={t("githubTitle")}
       data-testid={testId}
-      style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: K.accentDeep,
+      style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.accentDeep,
                textDecoration: "none", whiteSpace: "nowrap" }}
     >
       {label} <ExternalLink size={11} aria-hidden="true" />
@@ -51,11 +51,11 @@ function KnownIssue({ note }: { note: string | null | undefined }) {
     <div
       role="note"
       data-testid="docs-known-issue"
-      style={{ margin: "0 0 12px", padding: "8px 12px", borderLeft: `3px solid ${K.amber}`, background: K.amberSoft,
-               borderRadius: RADIUS.sm, fontSize: 13, color: K.ink }}
+      style={{ margin: `0 0 ${SPACE.md}`, padding: `${SPACE.sm} ${SPACE.md}`, borderLeft: `3px solid ${K.amber}`, background: K.amberSoft,
+               borderRadius: RADIUS.sm, fontSize: TYPE.small, color: K.ink }}
     >
-      <strong style={{ display: "block", fontSize: 11, letterSpacing: "0.04em", textTransform: "uppercase",
-                       color: K.amber, marginBottom: 2 }}>
+      <strong style={{ display: "block", fontSize: TYPE.caption, letterSpacing: "0.04em", textTransform: "uppercase",
+                       color: K.amber, marginBottom: SPACE["2xs"] }}>
         {t("knownIssue")}
       </strong>
       {note}
@@ -68,7 +68,7 @@ function Breadcrumb({ page }: { page: DocEntry }) {
   const navLabel = useT(DOC_NAV_MESSAGES);
   const nav = navOf(page);
   return (
-    <nav aria-label={t("breadcrumbAria")} style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>
+    <nav aria-label={t("breadcrumbAria")} style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
       {t("title")}
       {nav ? <> › <span data-testid="docs-breadcrumb-group">{navLabel(nav)}</span></> : null}
     </nav>
@@ -110,7 +110,7 @@ function Facts({ page, markdown, hasVietnamese }: { page: DocEntry; markdown: st
     hasVietnamese && <span key="vi">{t("hasVietnamese")}</span>,
   ].filter(Boolean);
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, fontSize: 12, color: K.muted }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, fontSize: TYPE.caption, color: K.muted }}>
       {facts.flatMap((f, i) => (i ? [<span key={`s${i}`} aria-hidden="true" style={{ color: K.muted2 }}>·</span>, f] : [f]))}
     </span>
   );
@@ -120,7 +120,7 @@ function GithubLinks({ links }: { links: DocGithubLinks | null }) {
   const t = useT(M);
   if (!links) return null;
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 12 }} data-testid="docs-github-links">
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.md }} data-testid="docs-github-links">
       <GithubLink href={links.source} label={t("viewSource")} testId="docs-link-source" />
       <GithubLink href={links.history} label={t("viewHistory")} testId="docs-link-history" />
       {links.edit && <GithubLink href={links.edit} label={t("editPage")} testId="docs-link-edit" />}
@@ -154,8 +154,8 @@ export function DocHeader({
         <Badges page={page} />
         <Facts page={page} markdown={markdown} hasVietnamese={hasVietnamese} />
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontSize: 11, color: K.muted2, fontFamily: mono, overflowWrap: "anywhere" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, fontFamily: mono, overflowWrap: "anywhere" }}>
           {t("pageInfo", page.id, page.path)}
         </span>
         <GithubLinks links={links} />

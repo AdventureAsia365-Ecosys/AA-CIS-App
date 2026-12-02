@@ -40,7 +40,7 @@ import { PageFrame,
   Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, GuidePanel, K, PageHeader, StatusBadge, TableSkeleton,
   Tabs, apiGet, mono, useFormat, useLocalized, useT, useToast, type ColumnDef,
   Input, Select, Textarea,
-  LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity,
+  LinkButton, ReadOnlyNote, WriteOnly, useAdminIdentity, SPACE, TYPE, space,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -70,9 +70,9 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
   return (
     <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: "12px 14px",
       minWidth: "min(150px, 100%)", flex: "1 1 150px", overflowWrap: "anywhere" }}>
-      <div style={{ fontSize: 11.5, color: K.muted }}>{label}</div>
-      <div style={{ fontSize: 20, fontWeight: 600, color: K.ink, marginTop: 2 }}>{value}</div>
-      {hint && <div style={{ fontSize: 11.5, color: K.muted2, marginTop: 2 }}>{hint}</div>}
+      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
+      <div style={{ fontSize: TYPE.h2, fontWeight: 600, color: K.ink, marginTop: SPACE["2xs"] }}>{value}</div>
+      {hint && <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE["2xs"] }}>{hint}</div>}
     </div>
   );
 }
@@ -80,7 +80,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 function Pair({ ex }: { ex: Example }) {
   const t = useT(M);
   return (
-    <div style={{ fontSize: 12, lineHeight: 1.45, display: "grid", gap: 2 }}>
+    <div style={{ fontSize: TYPE.caption, lineHeight: 1.45, display: "grid", gap: SPACE["2xs"] }}>
       <div><span style={{ color: K.danger }}>{t("before")}</span> {ex.before || "—"}</div>
       {ex.after !== null && <div><span style={{ color: K.success }}>{t("after")}</span> {ex.after || t("cutText")}</div>}
       {ex.problem && <div style={{ color: K.muted }}>{t("gateProblem", ex.problem)}</div>}
@@ -93,7 +93,7 @@ function SummaryBar({ s }: { s: Summary }) {
   const fact = s.signals.fact_status || {};
   const trig = s.mine_trigger;
   return (
-    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: SPACE.lg }}>
       <Stat label={t("statSignals")} value={s.signals.total}
         hint={t("factCounts", String(fact.pass ?? 0), String(fact.grey ?? 0), String(fact.fail ?? 0),
           String(fact.pending ?? 0))} />
@@ -132,7 +132,7 @@ function SignalsTab() {
       cell: (c) => <span title={c.row.original.label}>{c.row.original.meaning}</span> },
     { id: "support", accessorFn: (c) => c.support.signals, header: t("colSupport"),
       cell: (c) => { const s = c.row.original.support;
-        return <span style={{ fontSize: 12 }}>{t("supportCounts", s.signals, s.pieces)}
+        return <span style={{ fontSize: TYPE.caption }}>{t("supportCounts", s.signals, s.pieces)}
           {s.tenants ? t("supportTenants", s.tenants) : ""}{s.reviewers ? t("supportReviewers", s.reviewers) : ""}
         </span>; } },
     { accessorKey: "basis", header: t("colBasis") },
@@ -154,12 +154,12 @@ function SignalsTab() {
     };
     return [
     { accessorKey: "created_at", header: t("colWhen"),
-      cell: (c) => <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ fontSize: TYPE.caption, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
     { id: "owner", accessorFn: (s) => wm.owner(s.scope, s.tenant_id), header: t("colScope") },
     { accessorKey: "writer", header: t("colWriter") },
     { id: "what", accessorFn: (s) => `${s.action} ${s.reason_code ?? s.gate ?? ""}`, header: t("colAction"),
       cell: (c) => { const s = c.row.original;
-        return <span style={{ fontSize: 12 }}>{s.action} · {s.actor_type}{s.reason_code ? ` · ${s.reason_code}` : ""}
+        return <span style={{ fontSize: TYPE.caption }}>{s.action} · {s.actor_type}{s.reason_code ? ` · ${s.reason_code}` : ""}
           {s.gate ? <span style={{ fontFamily: mono, color: K.muted }}> {s.gate}</span> : null}</span>; } },
     { id: "text", header: t("colBeforeAfter"), enableSorting: false,
       cell: (c) => <Pair ex={{ before: c.row.original.before_text ?? "", after: c.row.original.after_text,
@@ -167,12 +167,12 @@ function SignalsTab() {
     { accessorKey: "fact_status", header: t("colFacts"),
       cell: (c) => { const s = c.row.original;
         return (
-          <div style={{ display: "grid", gap: 4, justifyItems: "start" }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ display: "grid", gap: SPACE.xs, justifyItems: "start" }} onClick={(e) => e.stopPropagation()}>
             <Badge tone={factTone(s.fact_status)}>{factLabel(s.fact_status)}</Badge>
             {/* AA-1127 C3: the verdict buttons only for a session that may write. */}
             {s.fact_status === "grey" && (
               <WriteOnly>
-                <div style={{ display: "flex", gap: 4 }}>
+                <div style={{ display: "flex", gap: SPACE.xs }}>
                   <Button size="sm" onClick={() => setVerdict(s.signal_id, "pass")}>{t("markPass")}</Button>
                   <Button size="sm" variant="danger" onClick={() => setVerdict(s.signal_id, "fail")}>{t("markFail")}</Button>
                 </div>
@@ -185,10 +185,10 @@ function SignalsTab() {
 
   // minmax(0, 1fr), like ReleasesTab: an `auto` track would grow to the tables' min-content width and clip them.
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 20 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: space(5) }}>
       <section>
-        <h2 style={{ fontSize: 15, margin: "0 0 4px" }}>{t("clustersTitle")}</h2>
-        <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 8 }}>{t("clustersHelp")}</div>
+        <h2 style={{ fontSize: 15, margin: `0 0 ${SPACE.xs}` }}>{t("clustersTitle")}</h2>
+        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>{t("clustersHelp")}</div>
         {clusters.isLoading ? <TableSkeleton rows={4} cols={6} /> : clusters.error ? (
           <ErrorState message={(clusters.error as Error).message} onRetry={() => clusters.refetch()} />
         ) : (
@@ -199,14 +199,14 @@ function SignalsTab() {
         )}
       </section>
       <section>
-        <h2 style={{ fontSize: 15, margin: "0 0 8px" }}>{t("signalsTitle")}</h2>
+        <h2 style={{ fontSize: 15, margin: `0 0 ${SPACE.sm}` }}>{t("signalsTitle")}</h2>
         {signals.error ? <ErrorState message={(signals.error as Error).message} onRetry={() => signals.refetch()} /> : (
           <DataTable tableId="wm-signals" data={signals.data?.items ?? []} columns={signalCols}
             getRowId={(s) => s.signal_id} loading={signals.isLoading} tableMinWidth={900}
             emptyTitle={t("signalsEmpty")} emptyDescription={t("signalsEmptyDesc")}
             toolbarExtra={
               <Select value={fact} onChange={(e) => setFact(e.target.value)} aria-label={t("factStatusAria")}
-                style={{ fontSize: 12, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`,
+                style={{ fontSize: TYPE.caption, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`,
                   background: K.card, color: K.ink }}>
                 <option value="">{t("everyFactStatus")}</option>
                 {FACT_STATUSES.map((s) => <option key={s} value={s}>{factLabel(s)}</option>)}
@@ -223,7 +223,7 @@ function SignalsTab() {
 function LintBadges({ rule }: { rule: Rule }) {
   const lintLabel = useT(LINT_LABEL_MESSAGES);
   return (
-    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
       {LINT_CHECKS.map((k) => {
         const c = lintCheck(rule, k);
         if (!c) return null;
@@ -246,7 +246,7 @@ function R0Panel({ r0, fresh }: { r0: R0Result; fresh: boolean }) {
   const have = r0.recurrence.have;
   const b = r0.baseline;
   return (
-    <div style={{ display: "grid", gap: 4, fontSize: 12.5, lineHeight: 1.5 }}>
+    <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small, lineHeight: 1.5 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
         {r0.l0_applicable && <Badge tone={r0.l0_ok ? "success" : "danger"}>{r0.l0_ok ? t("l0Passed") : t("l0Failed")}</Badge>}
         <Badge tone={r0.r2_eligible ? "success" : "warning"}>{r0.r2_eligible ? t("recurs") : t("underK")}</Badge>
@@ -324,7 +324,7 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
     <Drawer open={!!ruleId} onClose={() => { setDraft(null); onClose(); }} width={620}
       title={rule ? `${rule.kind} · ${wm.owner(rule.scope, rule.tenant_id)} · ${rule.writer}` : t("rule")}>
       {q.isLoading || !rule ? <TableSkeleton rows={5} cols={2} /> : (
-        <div style={{ display: "grid", gap: 14, fontSize: 13 }}>
+        <div style={{ display: "grid", gap: 14, fontSize: TYPE.small }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <Badge tone={ruleTone(rule.status)}>{ruleStatus(rule.status)}</Badge>
             <Badge>{t("tokens", rule.token_estimate)}</Badge>
@@ -332,17 +332,17 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
             {rule.drafted_by && <Badge dot={false}>{rule.drafted_by}</Badge>}
           </div>
           {editing ? (
-            <div style={{ display: "grid", gap: 8 }}>
+            <div style={{ display: "grid", gap: SPACE.sm }}>
               <label>{t("ruleField")}
                 <Textarea value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} rows={3}
-                  style={{ width: "100%", fontSize: 13 }} /></label>
+                  style={{ width: "100%", fontSize: TYPE.small }} /></label>
               {rule.kind === "lexicon" && <label>{t("replacementField")}
                 <Input value={draft.replacement} onChange={(e) => setDraft({ ...draft, replacement: e.target.value })}
-                  style={{ width: "100%", fontSize: 13 }} /></label>}
+                  style={{ width: "100%", fontSize: TYPE.small }} /></label>}
               <label>{t("phrasesField")}
                 <Textarea value={draft.phrases} onChange={(e) => setDraft({ ...draft, phrases: e.target.value })}
-                  rows={3} style={{ width: "100%", fontSize: 13, fontFamily: mono }} /></label>
-              <div style={{ display: "flex", gap: 8 }}>
+                  rows={3} style={{ width: "100%", fontSize: TYPE.small, fontFamily: mono }} /></label>
+              <div style={{ display: "flex", gap: SPACE.sm }}>
                 <Button variant="primary" onClick={save}>{t("saveAndLint")}</Button>
                 <Button variant="ghost" onClick={() => setDraft(null)}>{t("cancel")}</Button>
               </div>
@@ -351,12 +351,12 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
             <div style={{ display: "grid", gap: 6 }}>
               <div style={{ fontSize: 15, color: K.ink }}>{rule.rule_text}
                 {rule.replacement && <> → <b>{rule.replacement}</b></>}</div>
-              <div style={{ color: K.muted, fontFamily: mono, fontSize: 12 }}>{t("matches", rule.match_phrases.join(" · "))}</div>
+              <div style={{ color: K.muted, fontFamily: mono, fontSize: TYPE.caption }}>{t("matches", rule.match_phrases.join(" · "))}</div>
               <LintBadges rule={rule} />
               {rule.rejected_reason && <div style={{ color: K.danger }}>{t("rejectedBecause", rule.rejected_reason)}</div>}
             </div>
           )}
-          <div style={{ color: K.muted, fontSize: 12.5 }}>
+          <div style={{ color: K.muted, fontSize: TYPE.small }}>
             {t("supportRule", rule.support_signals, rule.support_pieces)}
             {rule.support_tenants ? t("supportRuleTenants", rule.support_tenants) : ""}
             {rule.support_reviewers ? t("supportRuleReviewers", rule.support_reviewers) : ""} · {t("cluster")}{" "}
@@ -365,20 +365,20 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
           {/* AA-1127 C3: edit / reject / R0 replay / activate / roll back only for a session that may write. */}
           <WriteOnly>
             {rule.status === "candidate" && !editing && (
-              <div style={{ display: "grid", gap: 8, borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
+              <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
                 <Button onClick={() => setDraft({ text: rule.rule_text, replacement: rule.replacement ?? "",
                   phrases: rule.match_phrases.join("\n") })}>{t("edit")}</Button>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", gap: SPACE.sm }}>
                   <Input placeholder={t("whyReject")} value={reason} onChange={(e) => setReason(e.target.value)}
-                    style={{ flex: 1, fontSize: 13 }} aria-label={t("rejectAria")} />
+                    style={{ flex: 1, fontSize: TYPE.small }} aria-label={t("rejectAria")} />
                   <Button variant="danger" disabled={reason.trim().length < 3} onClick={reject}>{t("reject")}</Button>
                 </div>
               </div>
             )}
           </WriteOnly>
-          <div style={{ display: "grid", gap: 8, borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <h3 style={{ fontSize: 13, margin: 0 }}>{t("r0Replay")}</h3>
+          <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+              <h3 style={{ fontSize: TYPE.small, margin: 0 }}>{t("r0Replay")}</h3>
               <WriteOnly>
                 <Button variant="ghost" onClick={() => act("r0")} title={t("runR0Title")}>{t("runR0")}</Button>
                 {rule.kind === "lexicon" && L0_WRITERS.includes(rule.writer) && rule.status !== "active" && (
@@ -388,15 +388,15 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
               </WriteOnly>
             </div>
             {rule.l0_activation && rule.kind === "lexicon" && rule.status !== "active" && (
-              <div style={{ color: K.muted, fontSize: 12 }}>{t("notActivatable", rule.l0_activation.detail)}</div>)}
+              <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("notActivatable", rule.l0_activation.detail)}</div>)}
             {r0Of(rule) ? <R0Panel r0={r0Of(rule) as R0Result} fresh={rule.r0_fresh} />
-              : <div style={{ color: K.muted, fontSize: 12.5 }}>{t("noR0")}</div>}
-            <div style={{ color: K.muted2, fontSize: 11.5 }}>{t("r0Help")}</div>
+              : <div style={{ color: K.muted, fontSize: TYPE.small }}>{t("noR0")}</div>}
+            <div style={{ color: K.muted2, fontSize: TYPE.caption }}>{t("r0Help")}</div>
             {rule.status === "active" && (
               <WriteOnly>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", gap: SPACE.sm }}>
                   <Input placeholder={t("whyRollback")} value={reason} onChange={(e) => setReason(e.target.value)}
-                    style={{ flex: 1, fontSize: 13 }} aria-label={t("rollbackAria")} />
+                    style={{ flex: 1, fontSize: TYPE.small }} aria-label={t("rollbackAria")} />
                   <Button variant="danger" disabled={reason.trim().length < 3}
                     onClick={() => act("rollback", { reason })}>{t("rollBack")}</Button>
                 </div>
@@ -404,11 +404,11 @@ function RuleDrawer({ ruleId, onClose }: { ruleId: string | null; onClose: () =>
             )}
           </div>
           <div>
-            <h3 style={{ fontSize: 13, margin: "6px 0" }}>{t("provenance", rule.provenance.length)}</h3>
-            <div style={{ display: "grid", gap: 8 }}>
+            <h3 style={{ fontSize: TYPE.small, margin: "6px 0" }}>{t("provenance", rule.provenance.length)}</h3>
+            <div style={{ display: "grid", gap: SPACE.sm }}>
               {rule.provenance.map((s) => (
-                <div key={s.signal_id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 8 }}>
-                  <div style={{ fontSize: 11.5, color: K.muted, marginBottom: 4 }}>
+                <div key={s.signal_id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm }}>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>
                     {formatDateTime(s.created_at)} · {s.action} · {s.source_table}{" "}
                     <span style={{ fontFamily: mono }}>{s.source_id.slice(0, 8)}</span> ·{" "}
                     <Badge tone={factTone(s.fact_status)} dot={false}>{factLabel(s.fact_status)}</Badge>
@@ -435,7 +435,7 @@ function CandidatesTab() {
     queryFn: () => apiGet<RulesPage>(`${WM_API}/candidates?limit=200${status ? `&status=${status}` : ""}`) });
   const cols = useMemo<ColumnDef<Rule, unknown>[]>(() => [
     { accessorKey: "created_at", header: t("colDrafted"),
-      cell: (c) => <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ fontSize: TYPE.caption, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
     { id: "owner", accessorFn: (r) => wm.owner(r.scope, r.tenant_id), header: t("colScope"),
       cell: (c) => <Badge tone={c.row.original.scope === "platform" ? "purple" : "info"}>
         {wm.owner(c.row.original.scope, c.row.original.tenant_id)}</Badge> },
@@ -456,7 +456,7 @@ function CandidatesTab() {
           emptyTitle={t("rulesEmpty")} emptyDescription={t("rulesEmptyDesc")}
           toolbarExtra={
             <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("statusAria")}
-              style={{ fontSize: 12, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`,
+              style={{ fontSize: TYPE.caption, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`,
                 background: K.card, color: K.ink }}>
               <option value="">{t("everyStatus")}</option>
               {RULE_STATUSES.map((s) => <option key={s} value={s}>{ruleStatus(s)}</option>)}
@@ -559,20 +559,20 @@ export default function WritingMemory() {
         </>} />
       {loggedRead && (
         <div role="note" data-testid="wm-logged-read"
-          style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, fontSize: 13, color: K.ink,
+          style={{ marginBottom: SPACE.md, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, fontSize: TYPE.small, color: K.ink,
             background: K.amberSoft, border: `1px solid ${K.amber}` }}>
           {t("loggedReadNotice")}
         </div>
       )}
       <ConfirmModal open={confirmMine} onClose={() => setConfirmMine(false)} onConfirm={() => run("mine")}
         busy={busy === "mine"} title={t("mineConfirmTitle")} confirmLabel={t("mineRules")}
-        body={<div style={{ fontSize: 13, lineHeight: 1.5 }}>
-          <p style={{ margin: "0 0 8px" }}>{mine.body}</p>
+        body={<div style={{ fontSize: TYPE.small, lineHeight: 1.5 }}>
+          <p style={{ margin: `0 0 ${SPACE.sm}` }}>{mine.body}</p>
           <p style={{ margin: 0 }}>{t("spentLead")}<strong>{mine.spent}</strong>{mine.rest}</p>
         </div>} />
       {summary.data && <SummaryBar s={summary.data} />}
       {summary.data?.last_jobs && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14, fontSize: 12, color: K.muted }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: 14, fontSize: TYPE.caption, color: K.muted }}>
           {Object.entries(summary.data.last_jobs).map(([kind, j]) => (
             <span key={kind}>{kind}: <StatusBadge status={j.status} /> {formatDateTime(j.created_at)}</span>
           ))}

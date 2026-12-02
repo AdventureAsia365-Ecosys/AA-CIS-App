@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, DataTable, Drawer, Field, K, PageFrame, PageHeader, Select, Tabs, Textarea, apiGet, apiSend, mono,
-  useFormat, useT, type ColumnDef,
+  useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import SocialContentSubNav, { SocialContentSplit } from "../../_components/SocialContentSubNav";
 import { TenantSelect } from "../../_components/TenantSelect";
@@ -106,7 +106,7 @@ export default function TenantQaCompliancePage() {
       cell: ({ row: { original: r } }) => (
         <div>
           <div style={{ fontWeight: 600 }}>{r.tenant_name || "—"}</div>
-          <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: 10.5, color: K.muted2 }}>{r.tenant_id.slice(0, 8)}</div>
+          <div title={r.tenant_id} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{r.tenant_id.slice(0, 8)}</div>
         </div>
       ) },
     { id: "kind", header: t("colKind"), accessorFn: (r) => r.kind, cell: ({ row: { original: r } }) => (
@@ -117,17 +117,17 @@ export default function TenantQaCompliancePage() {
     { id: "piece", header: t("colPiece"), accessorFn: (r) => r.piece_title ?? "", cell: ({ row: { original: r } }) => (
       <div style={{ minWidth: 0 }}>
         <div>{r.piece_title || t("noTitle")}</div>
-        <div style={{ fontSize: 11, color: K.muted }}>{[r.channel, r.tour_name].filter(Boolean).join(" · ")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{[r.channel, r.tour_name].filter(Boolean).join(" · ")}</div>
       </div>
     ) },
     { id: "what", header: t("colWhat"), accessorFn: (r) => what(r), cell: ({ row: { original: r } }) => (
-      <span style={{ fontSize: 12 }}>{what(r)}</span>
+      <span style={{ fontSize: TYPE.caption }}>{what(r)}</span>
     ) },
     { id: "tenant_sees", header: t("colTenantSees"), accessorFn: (r) => r.tenant_message,
-      cell: ({ row: { original: r } }) => <span style={{ fontSize: 12, color: K.body }}>{r.tenant_message}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontSize: TYPE.caption, color: K.body }}>{r.tenant_message}</span> },
     { id: "created_at", header: t("colCreated"), accessorFn: (r) => (r.created_at ? Date.parse(r.created_at) : 0),
       sortDescFirst: true, cell: ({ row: { original: r } }) => (
-        <span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{formatDateTime(r.created_at)}</span>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{formatDateTime(r.created_at)}</span>
       ) },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t, formatDateTime, formatDate]);
@@ -147,7 +147,7 @@ export default function TenantQaCompliancePage() {
         <div style={{ flex: 1, minWidth: 0, width: "100%", maxWidth: "100%" }}>
           <Tabs variant="underline" tabs={tabs} active={state} onChange={(k) => setState(k as StateTab)}
                 ariaLabel={t("title")} />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, margin: "12px 0" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, margin: `${SPACE.md} 0` }}>
             <Select aria-label={t("colKind")} value={kind} onChange={(e) => setKind(e.target.value as "" | FlagKind)}
                     options={[
                       { value: "", label: t("allKinds") },
@@ -157,13 +157,13 @@ export default function TenantQaCompliancePage() {
             <TenantSelect inline includeInactive value={tenant} onChange={setTenant} placeholder={t("allTenants")} />
           </div>
           {q.isPending ? (
-            <div style={{ padding: 24, textAlign: "center", color: K.muted }}>{t("loading")}</div>
+            <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted }}>{t("loading")}</div>
           ) : q.isError ? (
-            <div data-testid="admin-content-ready" style={{ padding: 24, textAlign: "center", color: K.danger }}>
+            <div data-testid="admin-content-ready" style={{ padding: SPACE.xl, textAlign: "center", color: K.danger }}>
               {String(q.error).includes("503") ? t("unavailable") : String(q.error)}
             </div>
           ) : rows.length === 0 ? (
-            <div data-testid="admin-content-ready" style={{ padding: 24, textAlign: "center", color: K.muted2 }}>
+            <div data-testid="admin-content-ready" style={{ padding: SPACE.xl, textAlign: "center", color: K.muted2 }}>
               {t("empty")}
             </div>
           ) : (
@@ -184,10 +184,10 @@ export default function TenantQaCompliancePage() {
                 </Button>
               ) : undefined}>
         {open && (
-          <div style={{ display: "grid", gap: 12, fontSize: 13 }}>
+          <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
             <div>
               <strong>{t("drawerFindings")}</strong>
-              <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+              <ul style={{ margin: `${SPACE.xs} 0 0 ${SPACE.lg}`, padding: 0 }}>
                 {open.codes.map((c) => <li key={c}>{t(`code_${c}` as "code_no_aa_subject")}</li>)}
               </ul>
             </div>
@@ -201,13 +201,13 @@ export default function TenantQaCompliancePage() {
             {(open.detail.refused_links ?? []).length > 0 && (
               <div>
                 <strong>{t("drawerLinks")}</strong>
-                <ul style={{ margin: "4px 0 0 16px", padding: 0, fontFamily: mono, fontSize: 11 }}>
+                <ul style={{ margin: `${SPACE.xs} 0 0 ${SPACE.lg}`, padding: 0, fontFamily: mono, fontSize: TYPE.caption }}>
                   {(open.detail.refused_links ?? []).map((u) => <li key={u} style={{ overflowWrap: "anywhere" }}>{u}</li>)}
                 </ul>
               </div>
             )}
             {open.detail.draft_error && <div style={{ color: K.danger }}>{t("draftError", String(open.detail.draft_error))}</div>}
-            <div style={{ background: K.bg, borderRadius: 8, padding: 12 }}>{open.tenant_message}</div>
+            <div style={{ background: K.bg, borderRadius: 8, padding: SPACE.md }}>{open.tenant_message}</div>
             {open.kind === "subject_gate" && open.state === "open" && (
               <Field label={t("releaseReason")} hint={t("releaseHelp")}>
                 <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} />

@@ -16,7 +16,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat, useT, type Tone,
+  Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat, useT, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import {
   FETCH_TIMEOUT_MS, SIGNALS_PATH, analysePath, autoPath, callText, cardsPath, citedEvidence, confidenceTone, costText,
@@ -39,21 +39,21 @@ const CONF_KEY = {
   code: "confcode", measured: "confmeasured", history: "confhistory", not_enough_data: "confnot_enough_data",
 } as const;
 
-const label = { fontSize: 11, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 } as const;
-const code = { fontFamily: "monospace", fontSize: 12, overflowWrap: "anywhere" } as const;
+const label = { fontSize: TYPE.caption, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 } as const;
+const code = { fontFamily: "monospace", fontSize: TYPE.caption, overflowWrap: "anywhere" } as const;
 
 function Field({ name, children }: { name: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+    <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={label}>{name}</span>
-      <div style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{children}</div>
+      <div style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{children}</div>
     </div>
   );
 }
 
 function EvidenceLinks({ items }: { items: Evidence[] }) {
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 2 }}>
+    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
       {items.map((e) => (
         <li key={e.id} style={small}>
           <Link href={e.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{e.label}</Link>: {e.value}
@@ -66,7 +66,7 @@ function EvidenceLinks({ items }: { items: Evidence[] }) {
 function Predictions({ card }: { card: ActionCard }) {
   const t = useAT();
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
+    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
       {card.predictions.map((p, i) => (
         <li key={i}>
           <Badge tone={confidenceTone(p.confidence)} dot={false}>{t(CONF_KEY[p.confidence])}</Badge>{" "}
@@ -106,7 +106,7 @@ function CallInfo({ card }: { card: ActionCard }) {
     return (
       <Field name={t("copyOnly")}>
         {card.runbook && <Link href={card.runbook} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("runbook")}</Link>}
-        {card.copy_text && <div style={{ ...code, marginTop: 4 }} data-testid={`assist-copy-${card.action}`}>
+        {card.copy_text && <div style={{ ...code, marginTop: SPACE.xs }} data-testid={`assist-copy-${card.action}`}>
           {card.copy_text}</div>}
       </Field>
     );
@@ -130,7 +130,7 @@ function Card({ card, evidence, now, at }: { card: ActionCard; evidence: Evidenc
   const cost = card.cost.usd === null ? t("costUnknown") : `${card.cost.usd} USD`;
   return (
     <div data-testid={`assist-card-${card.action}`} role="listitem"
-      style={{ display: "grid", gap: 8, padding: 12, border: `1px solid ${K.line}`, borderRadius: 8, background: K.card,
+      style={{ display: "grid", gap: SPACE.sm, padding: SPACE.md, border: `1px solid ${K.line}`, borderRadius: 8, background: K.card,
         opacity: card.precondition_met ? 1 : 0.85, minWidth: 0 }}>
       <div style={rowWrap}>
         <Badge tone="neutral" dot={false}>{t("rank", card.rank)}</Badge>
@@ -142,7 +142,7 @@ function Card({ card, evidence, now, at }: { card: ActionCard; evidence: Evidenc
       <span style={small}>{card.risk.why.join(" ")}</span>
       {card.explanation && (
         <div data-testid={`assist-why-${card.action}`}
-          style={{ display: "grid", gap: 4, padding: 8, borderRadius: 6, background: K.accentSoft, minWidth: 0 }}>
+          style={{ display: "grid", gap: SPACE.xs, padding: SPACE.sm, borderRadius: 6, background: K.accentSoft, minWidth: 0 }}>
           <Field name={t("whyNow")}>{card.explanation.text}</Field>
           <EvidenceLinks items={explanationEvidence(card, evidence)} />
         </div>
@@ -171,11 +171,11 @@ function Summary({ answer }: { answer: AssistAnswer }) {
   const t = useAT();
   const ai = answer.ai_summary;
   return (
-    <div data-testid="assist-summary" style={{ display: "grid", gap: 8 }}>
+    <div data-testid="assist-summary" style={{ display: "grid", gap: SPACE.sm }}>
       <span style={{ fontWeight: 700, color: K.ink }}>{answer.summary.headline}</span>
       {ai?.owner_text && (
         <Field name={t("ownerAi")}><span data-testid="assist-owner-ai">{ai.owner_text}</span></Field>)}
-      {answer.summary.lines.slice(1).map((l, i) => <p key={i} style={{ margin: 0, fontSize: 13 }}>{l}</p>)}
+      {answer.summary.lines.slice(1).map((l, i) => <p key={i} style={{ margin: 0, fontSize: TYPE.small }}>{l}</p>)}
     </div>
   );
 }
@@ -286,7 +286,7 @@ function Body({ answer, running, depth, onAsk, onRefresh, at }: {
   const cards = ranked(answer.cards);
   if (answer.audience === "summary") return <Summary answer={answer} />;
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ display: "grid", gap: SPACE.md }}>
       <Notices answer={answer} stale={cards.some((c) => expired(c, now))} running={running} onRefresh={onRefresh} />
       {!answer.replay && <WriteOnly><AiButtons depth={depth} busy={running} onAsk={onAsk} /></WriteOnly>}
       <AiSummary answer={answer} />
@@ -404,7 +404,7 @@ export function AssistSignals({ attentionIds, range }: { attentionIds: string[];
     <div data-testid="assist-signals" style={{ display: "grid", gap: 6 }}>
       <span style={label}>{t("signalsTitle")}</span>
       {extra.map((s) => (
-        <div key={s.id} style={{ ...rowWrap, padding: "8px 12px", border: `1px dashed ${K.line}`, borderRadius: 8 }}
+        <div key={s.id} style={{ ...rowWrap, padding: `${SPACE.sm} ${SPACE.md}`, border: `1px dashed ${K.line}`, borderRadius: 8 }}
           data-testid={`assist-signal-${s.id}`}>
           <Badge tone={levelTone(s.severity) as Tone}>{s.severity.toUpperCase()}</Badge>
           <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>{s.title}</span>

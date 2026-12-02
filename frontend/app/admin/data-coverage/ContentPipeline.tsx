@@ -7,7 +7,7 @@
 // _components/sources.ts (AA-858 guard tests).
 
 import { useQuery } from "@tanstack/react-query";
-import { DataTable, ErrorState, K, KpiTile, Section, SkeletonBar, apiGet, useT } from "../../_kit";
+import { DataTable, ErrorState, K, KpiTile, Section, SkeletonBar, apiGet, useT, SPACE, TYPE } from "../../_kit";
 import { OVERVIEW } from "../overview/messages";
 import { hintColumn } from "../overview/_components/opsUi";
 import { useSources } from "../overview/_components/sources";
@@ -40,7 +40,7 @@ export function useOverviewContent() {
 
 function delta(n: number) {
   if (!n) return null;
-  return <span style={{ fontSize: 11, color: K.success, marginLeft: 6, fontWeight: 600 }}>+{n}/7d</span>;
+  return <span style={{ fontSize: TYPE.caption, color: K.success, marginLeft: 6, fontWeight: 600 }}>+{n}/7d</span>;
 }
 
 function Funnel({ rows }: { rows: FunnelRow[] }) {
@@ -74,7 +74,7 @@ function Counts({ intel }: { intel: OverviewContent["intelligence"] }) {
       info={source} />
   );
   return (
-    <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
+    <div style={{ display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
       {tile(t("atoms"), intel.atom_count, INTEL_SRC.atoms)}
       {tile(t("segments"), intel.segment_count, INTEL_SRC.segments)}
       {tile(t("routes"), intel.route_count, INTEL_SRC.routes)}

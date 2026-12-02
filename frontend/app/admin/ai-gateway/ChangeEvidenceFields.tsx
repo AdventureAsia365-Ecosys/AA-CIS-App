@@ -13,7 +13,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
-import { Field, Input, K, Textarea, apiGet, useT } from "../../_kit";
+import { Field, Input, K, Textarea, apiGet, useT, SPACE, TYPE } from "../../_kit";
 import { EXPERIMENTS_API, type ExperimentsResp } from "@/lib/aiGateway";
 import { qualifyingEvalRuns } from "@/lib/capTighten";
 import { isGatedStage } from "@/lib/editGate";
@@ -66,10 +66,10 @@ export function ChangeEvidenceFields({ stage, value, onChange, error }: {
   });
   const choices = qualifyingEvalRuns(runs.data?.eval_runs?.rows ?? []).slice(0, 20);
   return (
-    <div data-testid={`llm-evidence-${stage}`} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+    <div data-testid={`llm-evidence-${stage}`} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: SPACE.md }}>
       <div>
-        <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink2 }}>{t("evidenceTitle")}</div>
-        <div style={{ fontSize: 12, color: K.muted, lineHeight: 1.5 }}>{t("evidenceHint")}</div>
+        <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2 }}>{t("evidenceTitle")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 }}>{t("evidenceHint")}</div>
       </div>
       <Field label={t("evalRunId")}
         hint={<>

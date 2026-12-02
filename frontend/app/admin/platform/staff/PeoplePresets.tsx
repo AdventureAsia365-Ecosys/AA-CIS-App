@@ -9,7 +9,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { Button, ConfirmModal, K, RADIUS, apiGet, useT } from "../../../_kit";
+import { Button, ConfirmModal, K, RADIUS, apiGet, useT, SPACE, TYPE } from "../../../_kit";
 import {
   PRESETS_PATH, activePresets, currentPreset, planChanges, presetBlockedWhy, presetPlan, type PresetList,
   type StaffPreset,
@@ -51,10 +51,10 @@ export function PeoplePresets({ staff, role, isSelf, busy, crmAvailable, onApply
   const current = currentPreset(presets, held);
   return (
     <div role="group" aria-label={m("rolesTitle")} data-testid="staff-presets"
-      style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>{m("rolesTitle")}</span>
-        <span style={{ fontSize: 12, color: K.muted, lineHeight: 1.45 }}>
+      style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{m("rolesTitle")}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 }}>
           {loading ? m("presetsLoading") : available ? m("rolesNote") : m("presetsUnavailable")}
         </span>
       </span>
@@ -87,12 +87,12 @@ function PresetRow({ preset, current, busy, why, held, onApply }: {
       display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 12px",
       background: current ? K.successSoft : K.line2, borderRadius: RADIUS.sm,
     }}>
-      <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink3 }}>{preset.label}</span>
-        <span style={{ fontSize: 12, color: K.muted, lineHeight: 1.45 }}>{blocked ?? preset.description}</span>
+      <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{preset.label}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 }}>{blocked ?? preset.description}</span>
       </span>
       {current ? (
-        <span data-testid={`staff-preset-${preset.code}-current`} style={{ fontSize: 12.5, fontWeight: 600, color: K.success }}>
+        <span data-testid={`staff-preset-${preset.code}-current`} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.success }}>
           {m("presetCurrent")}
         </span>
       ) : (

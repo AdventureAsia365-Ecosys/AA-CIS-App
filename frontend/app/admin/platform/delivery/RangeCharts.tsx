@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Button, CHART_TOOLTIP, DataTable, DateField, K, Pressable, Section, SegmentedControl, Select, controlStyle, formatDay,
-  useFormat, useLang, useT, useUrlFilters, type ColumnDef,
+  useFormat, useLang, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { fmtHours, type DeliveryApp } from "@/lib/deliveryMetrics";
@@ -24,7 +24,7 @@ import {
 } from "@/lib/deliveryRange";
 import { RANGE } from "./range.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const row = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" } as const;
 // AA-1135 follow-up: the DORA trend series (lib/deliveryRange SERIES_VARS: six hues apart in both themes)
 const SERIES = SERIES_VARS;
@@ -184,7 +184,7 @@ function TrendChart({ rows, series, height = 220 }: {
           <XAxis dataKey="label" tick={{ fontSize: 10, fill: axis }} interval="preserveStartEnd" minTickGap={10} />
           <YAxis tick={{ fontSize: Y_AXIS.fontSize, fill: axis }} width={Y_AXIS.width} />
           <Tooltip {...CHART_TOOLTIP} />
-          {series.length > 1 && <Legend wrapperStyle={{ fontSize: 11 }} />}
+          {series.length > 1 && <Legend wrapperStyle={{ fontSize: TYPE.caption }} />}
           {series.map((s, i) => <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={colors[i]}
             strokeWidth={2} dot={{ r: 2 }} connectNulls isAnimationActive={false} />)}
         </LineChart>
@@ -223,7 +223,7 @@ export function TrendCompare({ apps }: { apps: DeliveryApp[] }) {
       actions={<SegmentedControl<TrendMetric> label={t("trendMetric")} size="sm" appearance="chips" value={metric}
         onChange={setMetric} testId="delivery-trend-metric"
         options={TREND_METRICS.map((m) => ({ value: m, label: t(`trend${m}` as RKey) }))} />}>
-      <div style={{ display: "grid", gap: 8 }} role="group" aria-label={`${t("secTrend")}: ${t(`trend${metric}` as RKey)}`}>
+      <div style={{ display: "grid", gap: SPACE.sm }} role="group" aria-label={`${t("secTrend")}: ${t(`trend${metric}` as RKey)}`}>
         <TrendChart rows={rows} series={series} />
         <TrendTable rows={rows} series={series} t={t} id="compare" />
       </div>
@@ -238,15 +238,15 @@ export function AppTrend({ app }: { app: DeliveryApp }) {
   const series = useMemo(() => TREND_METRICS.map((m) => ({ key: m, name: t(`trend${m}` as RKey) })), [t]);
   return (
     <Section title={t("secTrend")} description={t("secTrendDesc")} testId="delivery-app-trend">
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: SPACE.md }}>
         {series.map((s) => (
-          <div key={s.key} style={{ display: "grid", gap: 4, minWidth: 0 }}>
+          <div key={s.key} style={{ display: "grid", gap: SPACE.xs, minWidth: 0 }}>
             <span style={{ ...small, fontWeight: 600 }}>{s.name}</span>
             <TrendChart rows={rows} series={[s]} height={140} />
           </div>
         ))}
       </div>
-      <div style={{ marginTop: 8 }}><TrendTable rows={rows} series={series} t={t} id={app.id} /></div>
+      <div style={{ marginTop: SPACE.sm }}><TrendTable rows={rows} series={series} t={t} id={app.id} /></div>
     </Section>
   );
 }
@@ -255,7 +255,7 @@ export function AppTrend({ app }: { app: DeliveryApp }) {
 
 function FlowPointChip({ label }: { label: string }) {
   return <span style={{ display: "inline-flex", padding: "6px 10px", borderRadius: 999, border: `1px solid ${K.line}`,
-    background: K.card, fontSize: 12.5, fontWeight: 600, color: K.ink, whiteSpace: "nowrap" }}>{label}</span>;
+    background: K.card, fontSize: TYPE.small, fontWeight: 600, color: K.ink, whiteSpace: "nowrap" }}>{label}</span>;
 }
 
 /** Pull request opened → CI green → in the queue → merged → deployed → verified, median and p95 per step. */
@@ -271,16 +271,16 @@ export function FlowDiagram({ app, stepLabel }: { app: DeliveryApp; stepLabel: (
           {slow && <span style={{ ...small, color: K.ink2 }} data-testid="delivery-flow-summary">
             {t("flowSummary", stepLabel(slow.segment), fmtHours(slow.p50_h), fmtHours(slow.p95_h))}</span>}
           <ol aria-label={t("secFlow")} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex",
-            flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
             <li><FlowPointChip label={t(`point${FLOW_POINTS[0]}` as RKey)} /></li>
             {steps.map((s) => (
-              <li key={s.segment} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <li key={s.segment} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
                 <span data-testid={`delivery-flow-${s.segment}`} data-slowest={s.slowest || undefined}
                   style={{ display: "grid", gap: 3, minWidth: 128, padding: "6px 10px", borderRadius: 8,
                     border: `${s.slowest ? 2 : 1}px solid ${s.slowest ? K.amber : K.line2}`,
                     background: s.slowest ? K.amberSoft : "transparent" }}>
                   <span style={{ ...small, color: K.ink2 }}>→ {stepLabel(s.segment)}</span>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>
+                  <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>
                     {t("median")} {fmtHours(s.p50_h)} · p95 {fmtHours(s.p95_h)}</span>
                   <span style={small}>n {s.n}{s.slowest ? ` · ${t("slowest")}` : ""}</span>
                   <span aria-hidden style={{ height: 4, borderRadius: 2, background: K.line2, overflow: "hidden" }}>
@@ -398,7 +398,7 @@ export function ChurnTreemap({ win, dir, onPick }: {
                 overflow: "hidden", background: K.card, border: `1px solid ${K.line}`, textAlign: "left" }}>
                 <span aria-hidden style={{ position: "absolute", inset: 0, background: K.accent,
                   opacity: 0.12 + 0.5 * (r.item.churn / max) }} />
-                <span style={{ position: "relative", display: "block", padding: "3px 5px", fontSize: 11, color: K.ink,
+                <span style={{ position: "relative", display: "block", padding: "3px 5px", fontSize: TYPE.caption, color: K.ink,
                   overflowWrap: "anywhere", lineHeight: 1.25 }}>{r.item.path} <span style={{ color: K.muted }}>
                   {r.item.churn}</span></span>
               </span>

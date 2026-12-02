@@ -15,7 +15,7 @@ import { GitMerge, Play, Undo2 } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select,
-  LinkButton, useConfirm,
+  LinkButton, useConfirm, SPACE, TYPE,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -49,7 +49,7 @@ type Merge = {
 };
 type MergePage = { total: number; page: number; page_size: number; items: Merge[] };
 
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: 13 };
+const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 const STATUS_COLOR: Record<string, Tone> = {
   applied: "success", dry_run: "info", held_volume: "danger", rule_version_changed: "warning",
 };
@@ -121,21 +121,21 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
   const columns = useMemo<ColumnDef<Merge, unknown>[]>(() => [
     { id: "pair", header: t("mergedKeeper"), accessorFn: m => `${m.merged_name} → ${m.keeper_name}`,
       cell: ({ row }) => <>{row.original.merged_name} <span style={{ color: K.muted }}>→</span> {row.original.keeper_name}
-        <div style={{ fontSize: 11, color: K.muted, fontFamily: mono }}>{row.original.merged_id.slice(0, 8)} → {row.original.keeper_id.slice(0, 8)}</div></> },
+        <div style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{row.original.merged_id.slice(0, 8)} → {row.original.keeper_id.slice(0, 8)}</div></> },
     { accessorKey: "country", header: t("country") },
     { accessorKey: "decided_by", header: t("decidedBy"), cell: ({ row }) => <Badge tone={row.original.decided_by === "admin" ? "purple" : row.original.decided_by === "llm" ? "info" : "neutral"}>{row.original.decided_by}</Badge> },
     { id: "why", header: t("why"), accessorFn: m => m.reason ?? "",
-      cell: ({ row }) => <span style={{ fontSize: 12, fontFamily: mono }}>{row.original.reason ?? "—"}
+      cell: ({ row }) => <span style={{ fontSize: TYPE.caption, fontFamily: mono }}>{row.original.reason ?? "—"}
         {row.original.km != null && <span style={{ color: K.muted }}> · {row.original.km} km</span>}
         {row.original.score != null && <span style={{ color: K.muted }}> · {row.original.score}</span>}</span> },
     { id: "moved", header: t("rowsMoved"), accessorFn: m => Object.values(m.repointed_counts).reduce((a, b) => a + b, 0),
       meta: { align: "right" } },
-    { accessorKey: "created_at", header: t("when"), cell: ({ row }) => <span style={{ fontSize: 12 }}>{formatDateTime(row.original.created_at)}</span> },
+    { accessorKey: "created_at", header: t("when"), cell: ({ row }) => <span style={{ fontSize: TYPE.caption }}>{formatDateTime(row.original.created_at)}</span> },
     { id: "undo", header: "", accessorFn: m => m.undone_at ?? "",
       cell: ({ row }) => {
         const m = row.original;
-        if (m.undone_at) return <span style={{ fontSize: 12, color: K.muted }}>{t("undone", formatDateTime(m.undone_at), m.undo_reason ?? "")}</span>;
-        if (m.decided_by === "admin") return <span style={{ fontSize: 12, color: K.muted }}>{t("undoInValidity")}</span>;
+        if (m.undone_at) return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("undone", formatDateTime(m.undone_at), m.undo_reason ?? "")}</span>;
+        if (m.decided_by === "admin") return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("undoInValidity")}</span>;
         return <LinkButton size="sm" weight="regular" disabled={!!busy} onClick={() => runUndo(m, true)}><Undo2 size={12} /> {t("undoLink")}</LinkButton>;
       } },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runUndo only reads state setters and the loaders
@@ -158,28 +158,28 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
         <KpiTile label={t("mergesInLog")} value={log ? String(log.total) : "—"} hint={active === "true" ? t("active") : t("all")} />
       </div>
 
-      <Section style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      <Section style={{ marginBottom: SPACE.lg }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
           <Eyebrow>{t("countries")}</Eyebrow>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: SPACE.sm }}>
             <Button size="sm" disabled={!!busy} onClick={() => runNow("dry_run")}><Play size={12} /> {t("dryRunNow")}</Button>
             <Button size="sm" disabled={!!busy} onClick={() => runNow("apply")}><Play size={12} /> {t("runApply")}</Button>
           </div>
         </div>
-        <div style={{ fontSize: 12, color: K.muted, margin: "4px 0 10px" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, margin: "4px 0 10px" }}>
           {t("mergeHelp")}
         </div>
-        {countries.length === 0 && <div style={{ fontSize: 13, color: K.body }}>{t("noRun")}</div>}
+        {countries.length === 0 && <div style={{ fontSize: TYPE.small, color: K.body }}>{t("noRun")}</div>}
         {countries.map(c => {
           const r = run?.countries[c];
           const al = status.allow_list[c];
           return (
-            <div key={c} style={{ borderTop: `1px solid ${K.line2}`, padding: "10px 0", fontSize: 13, color: K.body }}>
+            <div key={c} style={{ borderTop: `1px solid ${K.line2}`, padding: "10px 0", fontSize: TYPE.small, color: K.body }}>
               <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                 <strong style={{ minWidth: 110 }}>{c}</strong>
                 <Badge tone={al ? (al.mode === "apply" ? "success" : "info") : "neutral"}>{al ? al.mode : "off"}</Badge>
                 {r?.status && <Badge tone={STATUS_COLOR[r.status] ?? "neutral"}>{r.status}</Badge>}
-                {r && <span style={{ fontFamily: mono, fontSize: 12 }}>
+                {r && <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>
                   {t("runLine", r.merges, r.band_pairs ?? 0, r.band_asked ?? 0, r.band_cached ?? 0, r.band_unasked ?? 0,
                     count(r.possible), count(r.conflicts), count(r.defects))}
                   {r.outside != null && t("outside", r.outside, String(r.breaker_limit))}
@@ -201,9 +201,9 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
               </div>
               {r && (r.conflicts_detail?.length ?? 0) > 0 && (
                 <details style={{ marginTop: 6 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 12, color: K.muted }}>{t("conflictsSummary", r.conflicts_detail!.length)}</summary>
+                  <summary style={{ cursor: "pointer", fontSize: TYPE.caption, color: K.muted }}>{t("conflictsSummary", r.conflicts_detail!.length)}</summary>
                   {r.conflicts_detail!.map(k => (
-                    <div key={`${k.keeper_id}-${k.destination_id}`} style={{ fontSize: 12, fontFamily: mono }}>
+                    <div key={`${k.keeper_id}-${k.destination_id}`} style={{ fontSize: TYPE.caption, fontFamily: mono }}>
                       {t("keptApart", k.destination_id.slice(0, 8), k.keeper_id.slice(0, 8))}
                       {k.clash && ` · ${k.clash.a.slice(0, 8)} vs ${k.clash.b.slice(0, 8)}: ${k.clash.reason}`}
                     </div>
@@ -212,9 +212,9 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
               )}
               {r && (r.merges_planned?.length ?? 0) > 0 && (
                 <details style={{ marginTop: 6 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 12, color: K.muted }}>{t("plannedSummary", r.merges_planned.length, (r.diff_hash ?? "").slice(0, 10))}</summary>
+                  <summary style={{ cursor: "pointer", fontSize: TYPE.caption, color: K.muted }}>{t("plannedSummary", r.merges_planned.length, (r.diff_hash ?? "").slice(0, 10))}</summary>
                   {r.merges_planned.map(m => (
-                    <div key={m.merged_id} style={{ fontSize: 12, fontFamily: mono }}>
+                    <div key={m.merged_id} style={{ fontSize: TYPE.caption, fontFamily: mono }}>
                       {m.merged_id.slice(0, 8)} → {m.keeper_id.slice(0, 8)} · {m.decided_by} · {m.reason}
                     </div>
                   ))}
@@ -226,13 +226,13 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
       </Section>
 
       {undo && (
-        <Section style={{ marginBottom: 16 }}>
+        <Section style={{ marginBottom: SPACE.lg }}>
           <Eyebrow>{t("undoDryRun")}</Eyebrow>
-          <div style={{ fontSize: 13, color: K.body, marginBottom: 8 }}>
+          <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.sm }}>
             {t("undoBody", `${undo.merge.merged_name} → ${undo.merge.keeper_name}`)}{" "}
             <span style={{ fontFamily: mono }}>{JSON.stringify(undo.result.would_restore ?? {})}</span>{t("undoTail")}
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "flex", gap: SPACE.sm }}>
             <Button variant="danger" size="sm" disabled={!!busy}
                  onClick={async () => {
                    const ok = await confirm({ title: t("confirmUndo"), objectLabel: t("mergeObject"),
@@ -245,7 +245,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
         </Section>
       )}
 
-      <Section style={{ marginBottom: 16 }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <Eyebrow>{t("mergeLog")}</Eyebrow>
         <Select aria-label={t("country")} value={country} onChange={e => { setCountry(e.target.value); setPage(1); }} style={selectStyle}>
           <option value="">{t("allCountries")}</option>

@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  ApiError, Badge, Drawer, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent,
+  ApiError, Badge, Drawer, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import { usd } from "@/lib/aiGateway";
 import {
@@ -20,11 +20,11 @@ import { RT, RT_OUTCOME } from "./routeTrace.messages";
 import { useErrorClassText } from "./useErrorClassText";
 import { stageShown } from "@/lib/issueIds";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: 12.5, padding: "3px 0", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: 10, fontSize: TYPE.small, padding: "3px 0", flexWrap: "wrap" }}>
       <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
       <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
     </div>
@@ -48,8 +48,8 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
       : a.status === SKIPPED_STATUS ? t("skippedAttempt") : undefined,
     tone: attemptTone(a.status),
     title: (
-      <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontFamily: mono, fontSize: 12 }}>{rungLabel(a.model, a.connection)}</span>
+      <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{rungLabel(a.model, a.connection)}</span>
         <Badge tone={attemptTone(a.status)} dot={false}>{a.status}</Badge>
       </span>
     ),
@@ -67,18 +67,18 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
   return (
     <Drawer open onClose={onClose} width={720}
       title={<span style={{ display: "inline-flex", gap: 10, alignItems: "center", minWidth: 0 }}>
-        {t("drawerTitle")}{data?.stage ? <span style={{ fontFamily: mono, fontSize: 13 }} title={data.stage}>{stageShown(data.stage)}</span> : null}
+        {t("drawerTitle")}{data?.stage ? <span style={{ fontFamily: mono, fontSize: TYPE.small }} title={data.stage}>{stageShown(data.stage)}</span> : null}
       </span>}>
       <div data-testid="route-trace-drawer" style={{ display: "grid", gap: 14 }}>
         {q.isLoading && <div style={small}>…</div>}
         {q.error && (
-          <div role="alert" style={{ fontSize: 12.5, color: notFound ? K.muted : K.danger }}>
+          <div role="alert" style={{ fontSize: TYPE.small, color: notFound ? K.muted : K.danger }}>
             {notFound ? t("drawerNotFound") : t("loadError")}</div>
         )}
         {data && (
           <>
             <div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+              <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: 6 }}>
                 <Badge tone={outcomeTone(data.outcome)}>{to(data.outcome)}</Badge>
                 {data.route_test && <Badge tone="info" dot={false}>{t("testBadge")}</Badge>}
               </div>

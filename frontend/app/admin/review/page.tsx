@@ -32,7 +32,7 @@ import {
   useLang,
   useT,
   Select,
-  IconButton,
+  IconButton, SPACE, TYPE, space,
 } from "../../_kit";
 import { M } from "./messages";
 import { can } from "@/lib/rbac";
@@ -65,7 +65,7 @@ import { usePassLine, useScoreBands } from "../_components/useQualityThresholds"
 
 // ── Reason chips (color-coded by failure nature) ──────────────────────────────
 function ReasonChips({ codes }: { codes: string[] }) {
-  if (!codes.length) return <span style={{ fontSize: 11, color: K.muted2 }}>—</span>;
+  if (!codes.length) return <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>—</span>;
   const shown = codes.slice(0, 3);
   const extra = codes.length - shown.length;
   return (
@@ -77,9 +77,9 @@ function ReasonChips({ codes }: { codes: string[] }) {
             key={i}
             title={c}
             style={{
-              fontSize: 10,
+              fontSize: TYPE.caption,
               fontWeight: 600,
-              padding: "2px 8px",
+              padding: `${SPACE["2xs"]} ${SPACE.sm}`,
               borderRadius: 20,
               background: s.bg,
               color: s.color,
@@ -91,7 +91,7 @@ function ReasonChips({ codes }: { codes: string[] }) {
           </span>
         );
       })}
-      {extra > 0 && <span style={{ fontSize: 10.5, color: K.muted }}>+{extra}</span>}
+      {extra > 0 && <span style={{ fontSize: TYPE.caption, color: K.muted }}>+{extra}</span>}
     </div>
   );
 }
@@ -102,7 +102,7 @@ const selectStyle: React.CSSProperties = {
   border: `1px solid ${K.line}`,
   borderRadius: 8,
   color: K.body,
-  fontSize: 13,
+  fontSize: TYPE.small,
   fontFamily: sans,
   cursor: "pointer",
   outline: "none",
@@ -257,7 +257,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         accessorKey: "name",
         header: t("colTour"),
         cell: (c) => (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: 180 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, maxWidth: 180 }}>
             <span
               title={c.row.original.name}
               style={{
@@ -288,7 +288,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
       {
         accessorKey: "created_at_ms",
         header: t("colWritten"),
-        cell: (c) => <span style={{ color: K.muted, fontSize: 12 }}>{c.row.original.date || "—"}</span>,
+        cell: (c) => <span style={{ color: K.muted, fontSize: TYPE.caption }}>{c.row.original.date || "—"}</span>,
       },
       {
         accessorKey: "score",
@@ -300,7 +300,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           // block reason in the next column reads as the headline.
           if (kind === "hard" || kind === "needs_human") {
             return (
-              <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }} title={t("scoreNotWhy")}>
+              <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }} title={t("scoreNotWhy")}>
                 {s.toFixed(1)}
               </span>
             );
@@ -308,7 +308,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const level = reviewLevel(s, bands);
           const col = level === "ok" ? K.success : level === "low" ? K.amber : level === "critical" ? K.danger : K.muted2;
           return (
-            <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 14, color: col }}>
+            <span style={{ fontFamily: mono, fontWeight: 700, fontSize: TYPE.body, color: col }}>
               {s.toFixed(1)}
             </span>
           );
@@ -323,7 +323,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const b = c.row.original.block;
           const pr = c.row.original.policyReview;
           return (
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start" }}>
               {pr && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}
                   title={`${t("policyEvidence", policyEvidenceText(pr))}. ${t("policyHint")}`}>
@@ -334,9 +334,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               {b && (
                 <span
                   style={{
-                    fontSize: 11.5,
+                    fontSize: TYPE.caption,
                     fontWeight: 700,
-                    padding: "2px 8px",
+                    padding: `${SPACE["2xs"]} ${SPACE.sm}`,
                     borderRadius: 6,
                     background: BLOCK_STYLE[b.kind].bg,
                     color: BLOCK_STYLE[b.kind].color,
@@ -350,7 +350,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <ReasonChips codes={c.row.original.codes} />
               {/* AA-728 — when Regenerate cannot fix this row, tell the reviewer what to do. */}
               {!c.row.original.retryable && c.row.original.hint && (
-                <span style={{ fontSize: 10.5, color: K.muted, lineHeight: 1.4, maxWidth: 360 }}>
+                <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.4, maxWidth: 360 }}>
                   {c.row.original.hint}
                 </span>
               )}
@@ -368,7 +368,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const ok = canApprove(item);
           const busy = item.regenerating;
           if (!canAct) {
-            return <span style={{ fontSize: 11.5, color: K.muted }}>{t("viewOnly")}</span>;
+            return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("viewOnly")}</span>;
           }
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }} onClick={(e) => e.stopPropagation()}>
@@ -444,7 +444,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             >
               {total}
             </div>
-            <div style={{ fontSize: 11, color: K.muted }}>
+            <div style={{ fontSize: TYPE.caption, color: K.muted }}>
               {filterStatus === "approved" ? t("statusApproved") : filterStatus === "rejected" ? t("statusRejected")
                 : filterStatus === "pending" ? t("statusPending") : t("total")}
             </div>
@@ -459,12 +459,12 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             display: "flex",
             alignItems: "center",
             gap: 10,
-            marginBottom: 16,
+            marginBottom: SPACE.lg,
             padding: "8px 14px",
             borderRadius: 8,
             background: K.accentTint,
             border: `1px solid ${K.accent}`,
-            fontSize: 12,
+            fontSize: TYPE.caption,
             color: K.ink,
           }}
         >
@@ -481,7 +481,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
 
       {/* Legend */}
       {!isLoading && filtered.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", columnGap: 16, rowGap: 6, alignItems: "center", marginBottom: 12, fontSize: 11, color: K.muted }}>
+        <div style={{ display: "flex", flexWrap: "wrap", columnGap: SPACE.lg, rowGap: 6, alignItems: "center", marginBottom: SPACE.md, fontSize: TYPE.caption, color: K.muted }}>
           <span style={{ fontWeight: 600 }}>{t("reasonColors")}</span>
           {(["red", "amber", "gray"] as const).map((sev) => (
             <span key={sev} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
@@ -535,7 +535,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         // the screen and were cut off by the scrolling <main>. The group may shrink (minWidth 0) so the
         // kit toolbar can put it on its own line, then the selects wrap inside it.
         toolbarExtra={
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
             <Select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} style={selectStyle}
               aria-label={t("filterStatusAria")}>
               <option value="pending">{t("statusPending")}</option>
@@ -640,8 +640,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
       )}
 
       {!isLoading && filtered.length === 0 && !isError && (
-        <div style={{ textAlign: "center", padding: "20px 0" }}>
-          <CheckCircle size={32} style={{ margin: "0 auto 8px", color: K.success, display: "block" }} />
+        <div style={{ textAlign: "center", padding: `${space(5)} 0` }}>
+          <CheckCircle size={32} style={{ margin: `0 auto ${SPACE.sm}`, color: K.success, display: "block" }} />
         </div>
       )}
     </PageFrame>

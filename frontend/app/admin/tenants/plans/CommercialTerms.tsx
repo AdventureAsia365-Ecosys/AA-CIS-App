@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, DataTable, ErrorState, K, Section, mono, useT, type ColumnDef } from "../../../_kit";
+import { Badge, DataTable, ErrorState, K, Section, mono, useT, type ColumnDef, SPACE, TYPE } from "../../../_kit";
 import {
   COMMERCIAL_TERMS_API, currencyEnabled, sendJson, termText, type CommercialTerm, type CommercialTermsResp,
   type PlanReview,
@@ -26,7 +26,7 @@ export function CommercialTerms() {
       cell: (c) => (
         <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <span style={{ color: K.ink }}>{c.row.original.label}</span>
-          <span style={{ fontSize: 11, color: K.muted, fontFamily: mono }}>{c.row.original.key}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{c.row.original.key}</span>
         </span>
       ),
     },
@@ -52,9 +52,9 @@ export function CommercialTerms() {
   if (q.error) return <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} />;
   return (
     <div data-testid="commercial-terms" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))",
-      gap: 16, marginBottom: 16 }}>
+      gap: SPACE.lg, marginBottom: SPACE.lg }}>
       <Section title={t("termsTitle")} description={t("termsHint")} padded={false}
-        actions={<Link href="/admin/platform/settings?app=cis&area=billing" style={{ fontSize: 13 }}>{t("termsLink")}</Link>}>
+        actions={<Link href="/admin/platform/settings?app=cis&area=billing" style={{ fontSize: TYPE.small }}>{t("termsLink")}</Link>}>
         <DataTable<CommercialTerm> tableId="commercial-terms" data={q.data?.terms ?? []} columns={termCols}
           getRowId={(r) => r.key} loading={q.isLoading} paginate={false} compact tableMinWidth={360}
           emptyTitle="—" />

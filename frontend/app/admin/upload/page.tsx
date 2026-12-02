@@ -9,7 +9,7 @@ import {
 import { Pagination } from "../_components/Pagination";
 import {
   Button, PageFrame, PageHeader, useFormat, useT, Input, Select, K, serif, sans, mono, Section, Eyebrow, Badge,
-  DataTable, IconButton, KX, LinkButton, useConfirm, useIsPhone, useToast, type ColumnDef,
+  DataTable, IconButton, KX, LinkButton, useConfirm, useIsPhone, useToast, type ColumnDef, SPACE, TYPE, space,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { phoneCardColumns } from "@/lib/tableSort";
@@ -158,7 +158,7 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
     <ol
       data-testid="upload-stepper"
       style={{
-        display: "flex", flexWrap: "wrap", alignItems: "center", rowGap: 8,
+        display: "flex", flexWrap: "wrap", alignItems: "center", rowGap: SPACE.sm,
         minWidth: 0, maxWidth: "100%", margin: "0 0 28px", padding: 0, listStyle: "none",
       }}
     >
@@ -175,7 +175,7 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
             style={{ display: "flex", alignItems: "center", minWidth: 0 }}
           >
             <div style={{
-              display: "flex", alignItems: "center", gap: 8, minWidth: 0,
+              display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0,
               padding: isPhone ? "7px 8px" : "7px 14px", borderRadius: 20,
               background: active ? K.accent : done ? K.successSoft : K.line2,
             }}>
@@ -183,12 +183,12 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
                 width: 20, height: 20, borderRadius: "50%", flexShrink: 0,
                 display: "flex", alignItems: "center", justifyContent: "center",
                 background: active ? KX.onSolid : done ? K.success : K.muted2,
-                color: active ? K.accentDeep : KX.onSolid, fontSize: 11, fontWeight: 700,
+                color: active ? K.accentDeep : KX.onSolid, fontSize: TYPE.caption, fontWeight: 700,
               }}>
                 {done ? "✓" : s.n}
               </div>
               {showLabel && (
-                <span style={{ fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", minWidth: 0,
+                <span style={{ fontSize: TYPE.caption, fontWeight: 600, whiteSpace: "nowrap", minWidth: 0,
                   color: active ? KX.onSolid : done ? K.success : K.muted }}>
                   {s.label}
                 </span>
@@ -207,11 +207,11 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
 // ─── TourRow (expandable) ─────────────────────────────────────────────────────
 
 const DL_LABEL: React.CSSProperties = {
-  fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-  letterSpacing: "0.12em", color: K.muted, marginBottom: 2,
+  fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
+  letterSpacing: "0.12em", color: K.muted, marginBottom: SPACE["2xs"],
 };
 const DL_VAL: React.CSSProperties = {
-  fontSize: 12, color: K.body, lineHeight: 1.6, marginBottom: 10,
+  fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, marginBottom: 10,
 };
 
 function DetailField({ label, value }: { label: string; value: string | null | undefined }) {
@@ -257,7 +257,7 @@ function ReadyToursTable({ tours, expanded, onToggle }: {
             <span style={{ fontWeight: 600, color: K.ink }}>
               {tour.src_name || "—"}
               {(tour.jev_notes ?? []).map(n => (
-                <span key={n} style={{ display: "block", fontSize: 11, fontWeight: 400, color: K.amber, marginTop: 2 }}>{n}</span>
+                <span key={n} style={{ display: "block", fontSize: TYPE.caption, fontWeight: 400, color: K.amber, marginTop: SPACE["2xs"] }}>{n}</span>
               ))}
             </span>
           ) },
@@ -269,7 +269,7 @@ function ReadyToursTable({ tours, expanded, onToggle }: {
           { id: "provider", header: t("colProvider"), enableSorting: false, cell: ({ row }) => text(row.original.tour.provider) },
           { id: "sku", header: t("colSku"), enableSorting: false, cell: ({ row }) => text(row.original.tour.sku) },
           { id: "status", header: t("colStatus"), enableSorting: false, cell: ({ row }) => (
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
               <Badge tone="success">{t("ready")}</Badge>
               {expanded === row.original.tour.tour_id
                 ? <ChevronUp size={13} style={{ color: K.muted2 }} />
@@ -292,8 +292,8 @@ function TourDetail({ tour }: { tour: TourPreview }) {
     : null;
   return (
     <div style={{ padding: "16px 20px 18px", background: K.bg, borderTop: `1px solid ${K.line}`, borderBottom: `1px solid ${K.line}` }}>
-      <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, marginBottom: 10 }}>{tour.src_name || "—"}</div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "0 32px" }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 10 }}>{tour.src_name || "—"}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE["2xl"]}` }}>
         <div>
           <DetailField label={t("fSubtitle")}    value={tour.src_subtitle} />
           <DetailField label={t("fSummary")}     value={tour.src_summary} />
@@ -321,9 +321,9 @@ function Toast({ msg, type }: { msg: string; type: "success" | "error" }) {
     <div style={{
       position: "fixed", bottom: 24, right: 24, zIndex: 999,
       background: type === "success" ? K.success : K.danger,
-      color: KX.onSolid, padding: "12px 20px", borderRadius: 8,
-      fontSize: 13, fontWeight: 500, boxShadow: KX.shadowMd,
-      display: "flex", alignItems: "center", gap: 8,
+      color: KX.onSolid, padding: `${SPACE.md} ${space(5)}`, borderRadius: 8,
+      fontSize: TYPE.small, fontWeight: 500, boxShadow: KX.shadowMd,
+      display: "flex", alignItems: "center", gap: SPACE.sm,
     }}>
       {type === "success" ? <CheckCircle size={14} /> : <XCircle size={14} />}
       {msg}
@@ -429,24 +429,24 @@ function ToursReadySection({ tours, loading, onRefresh }: {
   }
 
   return (
-    <Section padded={false} style={{ marginTop: 32 }}>
+    <Section padded={false} style={{ marginTop: SPACE["2xl"] }}>
       {confirmDialog}
       <div style={{
         padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontFamily: serif, fontSize: 16, fontWeight: 500, color: K.ink }}>
+          <span style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>
             {t("toursReady")}
           </span>
           {!loading && (
             <span style={{
-              fontSize: 12, background: K.accentTint, color: K.accentDeep,
+              fontSize: TYPE.caption, background: K.accentTint, color: K.accentDeep,
               padding: "2px 10px", borderRadius: 10, fontWeight: 700,
             }}>{filtered.length}</span>
           )}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
           <Button size="sm" variant={showTrashed ? "danger" : "ghost"} aria-pressed={showTrashed} onClick={toggleShowTrashed}>
             {showTrashed ? t("hideTrashed") : t("showTrashed")}
           </Button>
@@ -454,8 +454,8 @@ function ToursReadySection({ tours, loading, onRefresh }: {
             <RefreshCw size={14} />
           </IconButton>
           <a href="/admin/s1-rewrite" style={{
-            fontSize: 12, fontWeight: 600, color: K.accentDeep,
-            textDecoration: "none", display: "flex", alignItems: "center", gap: 4,
+            fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep,
+            textDecoration: "none", display: "flex", alignItems: "center", gap: SPACE.xs,
           }}>
             {t("goToS1")} <ArrowRight size={12} />
           </a>
@@ -466,12 +466,12 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       {!loading && localTours.length > 0 && (
         <div style={{ padding: "10px 20px", borderBottom: `1px solid ${K.line}`, display: "flex", gap: 10 }}>
           <Select value={filterCountry} onChange={e => handleCountry(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: 12, fontFamily: sans, background: K.card }}>
+            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
             <option value="">{t("allCountries")}</option>
             {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
           </Select>
           <Select value={filterFile} onChange={e => handleFile(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: 12, fontFamily: sans, background: K.card, maxWidth: 220 }}>
+            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card, maxWidth: 220 }}>
             <option value="">{t("allFiles")}</option>
             {uniqueFiles.map(f => <option key={f} value={f}>{stripUuidPrefix(f)}</option>)}
           </Select>
@@ -479,16 +479,16 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       )}
 
       {loading ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
-          <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: 8 }} />
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+          <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
         </div>
       ) : localTours.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noToursReady")}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noToursMatch")}
         </div>
       ) : (
@@ -504,11 +504,11 @@ function ToursReadySection({ tours, loading, onRefresh }: {
               columns={[
                 { id: "name", header: t("colTourName"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ fontWeight: 600, color: K.ink }}>{tr.src_name || "—"}</span> },
                 { id: "country", header: t("colCountry"), enableSorting: false, cell: ({ row: { original: tr } }) => tr.country || "—" },
-                { id: "file", header: t("colSourceFile"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: 12 }}>{tr.filename ? stripUuidPrefix(tr.filename) : "—"}</span> },
-                { id: "ingested", header: t("colIngestedAt"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: 12 }}>{relativeTime(tr.ingest_at)}</span> },
+                { id: "file", header: t("colSourceFile"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: TYPE.caption }}>{tr.filename ? stripUuidPrefix(tr.filename) : "—"}</span> },
+                { id: "ingested", header: t("colIngestedAt"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ color: K.muted, fontSize: TYPE.caption }}>{relativeTime(tr.ingest_at)}</span> },
                 { id: "action", header: t("colAction"), enableSorting: false, cell: ({ row: { original: tr } }) => <><a href={`/admin/s1-rewrite?tour_id=${tr.tour_id}`} style={{
-                          fontSize: 12, fontWeight: 600, color: K.accentDeep,
-                          textDecoration: "none", display: "flex", alignItems: "center", gap: 4,
+                          fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep,
+                          textDecoration: "none", display: "flex", alignItems: "center", gap: SPACE.xs,
                         }}>
                           {t("rewrite")} <ArrowRight size={11} />
                         </a></> },
@@ -525,7 +525,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
             />
           </TableInset>
           {filtered.length > READY_PAGE_SIZE && (
-            <div style={{ padding: "12px 20px", borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ padding: `${SPACE.md} ${space(5)}`, borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "flex-end" }}>
               <Pagination page={page} total={filtered.length} pageSize={READY_PAGE_SIZE} onPage={setPage} />
             </div>
           )}
@@ -535,18 +535,18 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       {/* Trashed tours section */}
       {showTrashed && (
         <div style={{ borderTop: `2px dashed ${K.dangerBorder}`, marginTop: 0 }}>
-          <div style={{ padding: "10px 20px", background: K.dangerTint, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ padding: "10px 20px", background: K.dangerTint, display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <Trash2 size={13} style={{ color: K.danger }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: K.danger }}>
+            <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.danger }}>
               {t("trashedTours")} {!trashedLoading && `(${trashedTours.length})`}
             </span>
           </div>
           {trashedLoading ? (
-            <div style={{ padding: 20, textAlign: "center", color: K.muted, fontSize: 13 }}>
+            <div style={{ padding: space(5), textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
               <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> {t("loading")}
             </div>
           ) : trashedTours.length === 0 ? (
-            <div style={{ padding: 20, textAlign: "center", color: K.muted, fontSize: 13 }}>{t("noTrashed")}</div>
+            <div style={{ padding: space(5), textAlign: "center", color: K.muted, fontSize: TYPE.small }}>{t("noTrashed")}</div>
           ) : (
             <TableInset>
               <DataTable<TourReadyItem>
@@ -612,12 +612,12 @@ function UploadHistorySection({ history, loading, onRefresh }: {
   function handleDate(v: string)     { setDateFilter(v);  setPage(1); }
 
   return (
-    <Section padded={false} style={{ marginTop: 20 }}>
+    <Section padded={false} style={{ marginTop: space(5) }}>
       <div style={{
         padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
-        <span style={{ fontFamily: serif, fontSize: 16, fontWeight: 500, color: K.ink }}>
+        <span style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>
           {t("uploadHistory")}
         </span>
         <IconButton variant="plain" size="sm" onClick={onRefresh} label={t("refresh")}>
@@ -629,7 +629,7 @@ function UploadHistorySection({ history, loading, onRefresh }: {
       {!loading && history.length > 0 && (
         <div style={{ padding: "10px 20px", borderBottom: `1px solid ${K.line}`, display: "flex", gap: 10, alignItems: "center" }}>
           <Select value={dateFilter} onChange={e => handleDate(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: 12, fontFamily: sans, background: K.card }}>
+            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
             <option value="all">{t("allTime")}</option>
             <option value="today">{t("today")}</option>
             <option value="week">{t("last7")}</option>
@@ -640,23 +640,23 @@ function UploadHistorySection({ history, loading, onRefresh }: {
               placeholder={t("searchFilename")}
               value={search}
               onChange={e => handleSearch(e.target.value)}
-              style={{ border: "none", outline: "none", fontSize: 12, fontFamily: sans, width: "100%", background: "transparent" }}
+              style={{ border: "none", outline: "none", fontSize: TYPE.caption, fontFamily: sans, width: "100%", background: "transparent" }}
             />
           </div>
         </div>
       )}
 
       {loading ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
-          <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: 8 }} />
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+          <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
         </div>
       ) : history.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noUploads")}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: 13 }}>
+        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noUploadsMatch")}
         </div>
       ) : (
@@ -681,18 +681,18 @@ function UploadHistorySection({ history, loading, onRefresh }: {
                           : (h.row_count ?? "—")}</> },
                 { id: "dropped", header: t("colDropped"), enableSorting: false, meta: { align: "right" }, cell: ({ row: { original: h } }) => <>{h.rows_dropped !== null && h.rows_dropped > 0
                           ? <Badge tone="danger">{t("droppedN", h.rows_dropped)}</Badge>
-                          : <span style={{ color: K.muted2, fontSize: 12 }}>
+                          : <span style={{ color: K.muted2, fontSize: TYPE.caption }}>
                               {h.rows_dropped === 0 ? "0" : "—"}
                             </span>}</> },
                 { id: "errors", header: t("colParseErrors"), enableSorting: false, meta: { align: "right" }, cell: ({ row: { original: h } }) => <>{h.parse_error_count > 0
                           ? <Badge tone="danger">{t("errorsN", h.parse_error_count)}</Badge>
-                          : <span style={{ color: K.muted2, fontSize: 12 }}>0</span>}</> },
-                { id: "uploaded", header: t("colUploadedAt"), enableSorting: false, meta: { align: "right" }, cell: ({ row: { original: h } }) => <span style={{ color: K.muted, fontSize: 12 }}>{relativeTime(h.parsed_at)}</span> },
+                          : <span style={{ color: K.muted2, fontSize: TYPE.caption }}>0</span>}</> },
+                { id: "uploaded", header: t("colUploadedAt"), enableSorting: false, meta: { align: "right" }, cell: ({ row: { original: h } }) => <span style={{ color: K.muted, fontSize: TYPE.caption }}>{relativeTime(h.parsed_at)}</span> },
                 { id: "batch", header: t("colBatchId"), enableSorting: false, meta: { align: "right" }, cell: ({ row: { original: h } }) => <>{h.batch_id ? (
                           <LinkButton tone="inherit" size="sm" weight="regular"
                             onClick={() => copyBatchId(h.batch_id!)}
                             title={t("copyBatch")}
-                            style={{ gap: 4, fontFamily: mono, fontSize: 11, color: copied === h.batch_id ? K.success : K.muted2 }}
+                            style={{ gap: SPACE.xs, fontFamily: mono, fontSize: TYPE.caption, color: copied === h.batch_id ? K.success : K.muted2 }}
                           >
                             {h.batch_id.slice(0, 8)}…
                             <Copy size={10} />
@@ -702,7 +702,7 @@ function UploadHistorySection({ history, loading, onRefresh }: {
             />
           </TableInset>
           {filtered.length > HISTORY_PAGE_SIZE && (
-            <div style={{ padding: "12px 20px", borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "flex-end" }}>
+            <div style={{ padding: `${SPACE.md} ${space(5)}`, borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "flex-end" }}>
               <Pagination page={page} total={filtered.length} pageSize={HISTORY_PAGE_SIZE} onPage={setPage} />
             </div>
           )}
@@ -730,8 +730,8 @@ function MatchNote({ item }: { item: StagingItem }) {
   if (!text) return null;
   return (
     <div style={{
-      padding: "8px 16px", background: K.dangerTint, borderBottom: `1px solid ${K.line}`,
-      fontSize: 12, color: K.danger, fontWeight: 600,
+      padding: `${SPACE.sm} ${SPACE.lg}`, background: K.dangerTint, borderBottom: `1px solid ${K.line}`,
+      fontSize: TYPE.caption, color: K.danger, fontWeight: 600,
     }}>
       {text}
     </div>
@@ -811,7 +811,7 @@ function DuplicateReviewStep({
   if (loading) {
     return (
       <Section>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: K.muted, fontSize: 13 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, color: K.muted, fontSize: TYPE.small }}>
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
           {t("loadingDups")}
         </div>
@@ -822,7 +822,7 @@ function DuplicateReviewStep({
   if (items.length === 0) {
     return (
       <Section>
-        <div style={{ color: K.success, fontSize: 14, fontWeight: 600, marginBottom: 16 }}>
+        <div style={{ color: K.success, fontSize: TYPE.body, fontWeight: 600, marginBottom: SPACE.lg }}>
           {t("noDups")}
         </div>
         <Button variant="secondary" onClick={onDone}>{t("backToUpload")}</Button>
@@ -833,18 +833,18 @@ function DuplicateReviewStep({
   const allDecided = items.every(it => submitted[it.staging_id]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       <Section>
         <Eyebrow>{t("dupTitle", items.length)}</Eyebrow>
-        <p style={{ fontSize: 12, color: K.muted, margin: "0 0 16px" }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.lg}` }}>
           {t("dupIntro")}
         </p>
 
         {error && (
-          <div style={{ color: K.danger, fontSize: 12, marginBottom: 12 }}>{error}</div>
+          <div style={{ color: K.danger, fontSize: TYPE.caption, marginBottom: SPACE.md }}>{error}</div>
         )}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           {items.map(item => (
             <div key={item.staging_id} style={{
               border: `1px solid ${submitted[item.staging_id] ? K.success : K.line}`,
@@ -856,7 +856,7 @@ function DuplicateReviewStep({
                 borderBottom: `1px solid ${K.line}`,
                 display: "flex", alignItems: "center", justifyContent: "space-between",
               }}>
-                <span style={{ fontWeight: 600, fontSize: 13, color: K.ink }}>
+                <span style={{ fontWeight: 600, fontSize: TYPE.small, color: K.ink }}>
                   {item.incoming.src_name || "—"}
                 </span>
                 {submitted[item.staging_id] && (
@@ -869,10 +869,10 @@ function DuplicateReviewStep({
               {/* Side-by-side */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
                 {/* Incoming */}
-                <div style={{ padding: "12px 16px", borderRight: `1px solid ${K.line}` }}>
+                <div style={{ padding: `${SPACE.md} ${SPACE.lg}`, borderRight: `1px solid ${K.line}` }}>
                   <div style={{
-                    fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-                    letterSpacing: "0.12em", color: K.accentDeep, marginBottom: 8,
+                    fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
+                    letterSpacing: "0.12em", color: K.accentDeep, marginBottom: SPACE.sm,
                   }}>
                     {t("incoming")}
                   </div>
@@ -889,19 +889,19 @@ function DuplicateReviewStep({
                   ].map(([label, value]) => (
                     value ? (
                       <div key={String(label)} style={{ marginBottom: 6 }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase",
+                        <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
                           letterSpacing: "0.1em", color: K.muted, marginBottom: 1 }}>{label}</div>
-                        <div style={{ fontSize: 12, color: K.body }}>{value}</div>
+                        <div style={{ fontSize: TYPE.caption, color: K.body }}>{value}</div>
                       </div>
                     ) : null
                   ))}
                 </div>
 
                 {/* Existing */}
-                <div style={{ padding: "12px 16px" }}>
+                <div style={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
                   <div style={{
-                    fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-                    letterSpacing: "0.12em", color: K.muted, marginBottom: 8,
+                    fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
+                    letterSpacing: "0.12em", color: K.muted, marginBottom: SPACE.sm,
                   }}>
                     {t("existing")}
                   </div>
@@ -920,9 +920,9 @@ function DuplicateReviewStep({
                   ].map(([label, value]) => (
                     value ? (
                       <div key={String(label)} style={{ marginBottom: 6 }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase",
+                        <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
                           letterSpacing: "0.1em", color: K.muted, marginBottom: 1 }}>{label}</div>
-                        <div style={{ fontSize: 12, color: K.body }}>{value}</div>
+                        <div style={{ fontSize: TYPE.caption, color: K.body }}>{value}</div>
                       </div>
                     ) : null
                   ))}
@@ -933,9 +933,9 @@ function DuplicateReviewStep({
               {!submitted[item.staging_id] && (
                 <div style={{
                   padding: "10px 16px", borderTop: `1px solid ${K.line}`,
-                  display: "flex", alignItems: "center", gap: 12,
+                  display: "flex", alignItems: "center", gap: SPACE.md,
                 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: K.muted, flexShrink: 0 }}>
+                  <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, flexShrink: 0 }}>
                     {t("decision")}
                   </span>
                   <Select
@@ -945,7 +945,7 @@ function DuplicateReviewStep({
                     }))}
                     style={{
                       padding: "5px 8px", borderRadius: 6,
-                      border: `1px solid ${K.line}`, fontSize: 12,
+                      border: `1px solid ${K.line}`, fontSize: TYPE.caption,
                       fontFamily: sans, background: K.card, flex: 1,
                     }}
                   >
@@ -963,7 +963,7 @@ function DuplicateReviewStep({
       </Section>
 
       {!allDecided && (
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: SPACE.md }}>
           <Button variant="secondary" onClick={onDone}>{t("skipLater")}</Button>
           <Button
             variant="primary"
@@ -971,7 +971,7 @@ function DuplicateReviewStep({
             onClick={confirmAll}
             style={{
               background: K.accent, border: `1px solid ${K.accent}`,
-              display: "flex", alignItems: "center", gap: 8,
+              display: "flex", alignItems: "center", gap: SPACE.sm,
               opacity: submitting ? 0.6 : 1,
             }}
           >
@@ -984,17 +984,17 @@ function DuplicateReviewStep({
 
       {allDecided && (
         <Section>
-          <div style={{ color: K.success, fontSize: 14, fontWeight: 600, marginBottom: 16,
-            display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ color: K.success, fontSize: TYPE.body, fontWeight: 600, marginBottom: SPACE.lg,
+            display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <CheckCircle size={16} /> {t("allApplied")}
           </div>
-          <div style={{ display: "flex", gap: 12 }}>
+          <div style={{ display: "flex", gap: SPACE.md }}>
             <Button variant="secondary" onClick={onDone}>{t("backToUpload")}</Button>
             <a href="/admin/s1-rewrite" style={{
-              display: "inline-flex", alignItems: "center", gap: 8,
+              display: "inline-flex", alignItems: "center", gap: SPACE.sm,
               padding: "9px 18px", borderRadius: 8,
               background: K.accent, border: `1px solid ${K.accent}`,
-              fontSize: 13, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
+              fontSize: TYPE.small, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
             }}>
               {t("goToS1")} <ArrowRight size={14} />
             </a>
@@ -1249,43 +1249,43 @@ function TourContentTab() {
               onClick={() => fileInputRef.current?.click()}
               style={{
                 border: `2px dashed ${dragging ? K.accent : K.line}`,
-                borderRadius: 10, padding: "32px 24px", textAlign: "center",
-                cursor: "pointer", transition: "all .15s", marginBottom: 16,
+                borderRadius: 10, padding: `${SPACE["2xl"]} ${SPACE.xl}`, textAlign: "center",
+                cursor: "pointer", transition: "all .15s", marginBottom: SPACE.lg,
                 background: dragging ? K.accentTint : K.bg,
               }}
             >
               <input ref={fileInputRef} type="file" accept=".xlsx" multiple style={{ display: "none" }}
                 onChange={e => { if (e.target.files) addFiles(Array.from(e.target.files)); }} />
               <Upload size={26} style={{ color: K.muted2, marginBottom: 10 }} />
-              <div style={{ fontSize: 14, fontWeight: 600, color: K.ink }}>
+              <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>
                 {t("dropHere")}
               </div>
-              <div style={{ fontSize: 12, color: K.muted2, marginTop: 4 }}>
+              <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs }}>
                 {t("supported")}
               </div>
             </div>
 
             {fileError && (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, color: K.danger, fontSize: 13, marginBottom: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, color: K.danger, fontSize: TYPE.small, marginBottom: SPACE.md }}>
                 <XCircle size={14} />{fileError}
               </div>
             )}
 
             {/* File list */}
             {fileStates.length > 0 && (
-              <div style={{ marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ marginBottom: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                 {fileStates.map(fs => (
                   <div key={fs.id} style={{
                     display: "flex", alignItems: "center", gap: 10,
-                    background: K.bg, borderRadius: 8, padding: "8px 12px",
+                    background: K.bg, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
                     border: `1px solid ${K.line}`,
                   }}>
                     <FileText size={14} style={{ color: K.muted2, flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, color: K.ink, flex: 1, minWidth: 0,
+                    <span style={{ fontSize: TYPE.small, color: K.ink, flex: 1, minWidth: 0,
                       overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {fs.file.name}
                     </span>
-                    <span style={{ fontSize: 11, color: K.muted2, flexShrink: 0 }}>
+                    <span style={{ fontSize: TYPE.caption, color: K.muted2, flexShrink: 0 }}>
                       {(fs.file.size / 1024).toFixed(0)} KB
                     </span>
                     <IconButton variant="plain" size="xs" onClick={() => removeFile(fs.id)} label={t("removeFile", fs.file.name)}>
@@ -1296,18 +1296,18 @@ function TourContentTab() {
               </div>
             )}
 
-            <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE.lg, marginBottom: space(5) }}>
               <div>
-                <label style={{ fontSize: 12, fontWeight: 600, color: K.muted, display: "block", marginBottom: 5 }}>
+                <label style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: 5 }}>
                   {t("maxTours")}
                 </label>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
                   <Input type="number" min={1} max={500} value={maxTours}
                     onChange={e => setMaxTours(Math.min(500, Math.max(1, Number(e.target.value))))}
                     style={{ width: 90, padding: "7px 10px", borderRadius: 7,
                       border: `1px solid ${K.line}`, background: K.card,
-                      fontSize: 13, color: K.ink, fontFamily: sans }} />
-                  <span style={{ fontSize: 11, color: K.muted2 }}>{t("minMax")}</span>
+                      fontSize: TYPE.small, color: K.ink, fontFamily: sans }} />
+                  <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("minMax")}</span>
                 </div>
               </div>
             </div>
@@ -1316,7 +1316,7 @@ function TourContentTab() {
               style={{
                 background: fileStates.length > 0 ? K.accent : K.muted,
                 border: `1px solid ${fileStates.length > 0 ? K.accent : K.muted}`,
-                display: "flex", alignItems: "center", gap: 8,
+                display: "flex", alignItems: "center", gap: SPACE.sm,
               }}>
               {t("uploadFiles")} <ArrowRight size={14} />
             </Button>
@@ -1331,7 +1331,7 @@ function TourContentTab() {
             <Eyebrow>{t("stepUpload")}</Eyebrow>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {fileStates.map(fs => (
-                <div key={fs.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div key={fs.id} style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
                   <div style={{
                     width: 22, height: 22, borderRadius: "50%", flexShrink: 0,
                     display: "flex", alignItems: "center", justifyContent: "center",
@@ -1344,19 +1344,19 @@ function TourContentTab() {
                         ? <XCircle size={12} style={{ color: KX.onSolid }} />
                         : <CheckCircle size={12} style={{ color: KX.onSolid }} />}
                   </div>
-                  <span style={{ fontSize: 13, flex: 1, minWidth: 0,
+                  <span style={{ fontSize: TYPE.small, flex: 1, minWidth: 0,
                     overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                     color: fs.status === "error" ? K.danger : K.body }}>
                     {fs.file.name}
                   </span>
-                  <span style={{ fontSize: 12, fontWeight: 500, color: fileStatusColor[fs.status], flexShrink: 0 }}>
+                  <span style={{ fontSize: TYPE.caption, fontWeight: 500, color: fileStatusColor[fs.status], flexShrink: 0 }}>
                     {fileStatusLabel[fs.status]}
                   </span>
                 </div>
               ))}
             </div>
             {allUploading && (
-              <div style={{ marginTop: 16, color: K.muted, fontSize: 12 }}>
+              <div style={{ marginTop: SPACE.lg, color: K.muted, fontSize: TYPE.caption }}>
                 {t("uploadingParallel")}
               </div>
             )}
@@ -1366,7 +1366,7 @@ function TourContentTab() {
 
       {/* ── Step 3: Parse & Review ── */}
       {step === 3 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           {/* Summary cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 14 }}>
             {[
@@ -1376,7 +1376,7 @@ function TourContentTab() {
             ].map(c => (
               <Section key={c.label}>
                 <Eyebrow>{c.label}</Eyebrow>
-                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: 28, fontWeight: 600,
+                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: TYPE.metric, fontWeight: 600,
                   color: c.color, letterSpacing: "-0.02em" }}>{c.value}</div>
               </Section>
             ))}
@@ -1397,7 +1397,7 @@ function TourContentTab() {
                 {fs.status === "error" || fs.status === "blocked-file"
                   ? <XCircle size={14} style={{ color: K.danger }} />
                   : <CheckCircle size={14} style={{ color: K.success }} />}
-                <span style={{ flex: 1, fontWeight: 600, fontSize: 14, color: K.ink }}>
+                <span style={{ flex: 1, fontWeight: 600, fontSize: TYPE.body, color: K.ink }}>
                   {fs.file.name}
                 </span>
                 {fs.status === "parsed" && (
@@ -1421,7 +1421,7 @@ function TourContentTab() {
                 <div style={{ padding: "0" }}>
                   {/* Error state */}
                   {(fs.status === "error" || fs.status === "blocked-file") && (
-                    <div style={{ padding: "16px 20px", color: K.danger, fontSize: 13 }}>
+                    <div style={{ padding: `${SPACE.lg} ${space(5)}`, color: K.danger, fontSize: TYPE.small }}>
                       {fs.parseError || fs.parseResult?.message || t("uploadFailed")}
                     </div>
                   )}
@@ -1429,7 +1429,7 @@ function TourContentTab() {
                   {/* Ready tours table */}
                   {fs.status === "parsed" && (fs.parseResult?.ready_count ?? 0) > 0 && (
                     <div>
-                      <div style={{ padding: "10px 20px 4px", fontSize: 11, fontWeight: 700,
+                      <div style={{ padding: "10px 20px 4px", fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted }}>
                         {t("readyTours")}
                       </div>
@@ -1446,7 +1446,7 @@ function TourContentTab() {
                   {/* Blocked tours table */}
                   {fs.status === "parsed" && (fs.parseResult?.blocked_count ?? 0) > 0 && (
                     <div>
-                      <div style={{ padding: "10px 20px 4px", fontSize: 11, fontWeight: 700,
+                      <div style={{ padding: "10px 20px 4px", fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase", letterSpacing: "0.12em", color: K.danger }}>
                         {t("blockedTours")}
                       </div>
@@ -1482,7 +1482,7 @@ function TourContentTab() {
                                      bt.reason === "thin_itinerary"    ? t("rThinItinerary") :
                                                                          t("rMissingFields")}
                                   </Badge></> },
-                            { id: "details", header: t("colDetails"), enableSorting: false, cell: ({ row: { original: bt } }) => <span style={{ fontSize: 12, color: K.muted }}>{bt.reason === "missing_fields"
+                            { id: "details", header: t("colDetails"), enableSorting: false, cell: ({ row: { original: bt } }) => <span style={{ fontSize: TYPE.caption, color: K.muted }}>{bt.reason === "missing_fields"
                                     ? (bt.missing_fields ?? []).join(", ")
                                     : bt.message || t("alreadyInCatalog")}</span> },
                           ]}
@@ -1496,7 +1496,7 @@ function TourContentTab() {
           ))}
 
           {/* Action buttons */}
-          <div style={{ display: "flex", gap: 12 }}>
+          <div style={{ display: "flex", gap: SPACE.md }}>
             <Button variant="secondary" onClick={reset}>{t("uploadAnother")}</Button>
             <Button
               variant="primary"
@@ -1505,7 +1505,7 @@ function TourContentTab() {
               style={{
                 background: hasFilesToCommit ? K.accent : K.muted,
                 border: `1px solid ${hasFilesToCommit ? K.accent : K.muted}`,
-                display: "flex", alignItems: "center", gap: 8,
+                display: "flex", alignItems: "center", gap: SPACE.sm,
                 opacity: hasFilesToCommit ? 1 : 0.5,
                 cursor: hasFilesToCommit ? "pointer" : "not-allowed",
               }}
@@ -1518,14 +1518,14 @@ function TourContentTab() {
 
       {/* ── Step 4: Commit ── */}
       {step === 4 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           <Section>
             <Eyebrow>{t("savingDb")}</Eyebrow>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
               {fileStates.filter(f => f.status !== "blocked-file").map(fs => {
                 const noNewTours = fs.status === "done" && fileHasNoNewTours(fs);
                 return (
-                <div key={fs.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div key={fs.id} style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
                   <div style={{
                     width: 22, height: 22, borderRadius: "50%", flexShrink: 0,
                     display: "flex", alignItems: "center", justifyContent: "center",
@@ -1540,8 +1540,8 @@ function TourContentTab() {
                           ? <AlertCircle size={12} style={{ color: KX.onSolid }} />
                           : <CheckCircle size={12} style={{ color: KX.onSolid }} />}
                   </div>
-                  <span style={{ fontSize: 13, flex: 1, color: K.body }}>{fs.file.name}</span>
-                  <span style={{ fontSize: 12, fontWeight: 600,
+                  <span style={{ fontSize: TYPE.small, flex: 1, color: K.body }}>{fs.file.name}</span>
+                  <span style={{ fontSize: TYPE.caption, fontWeight: 600,
                     color: fs.status === "done" && noNewTours ? K.accentDeep : fileStatusColor[fs.status] }}>
                     {fs.status === "done"
                       ? (() => {
@@ -1554,7 +1554,7 @@ function TourContentTab() {
                       : fileStatusLabel[fs.status]}
                   </span>
                   {fs.commitError && (
-                    <span style={{ fontSize: 11, color: K.danger }}>{fs.commitError}</span>
+                    <span style={{ fontSize: TYPE.caption, color: K.danger }}>{fs.commitError}</span>
                   )}
                 </div>
                 );
@@ -1562,32 +1562,32 @@ function TourContentTab() {
             </div>
 
             {allDone && dupBatchIds.length === 0 && allDoneFilesHaveNoNewTours && (
-              <div style={{ marginTop: 20 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8,
-                  color: K.accentDeep, fontSize: 14, fontWeight: 600, marginBottom: 16 }}>
+              <div style={{ marginTop: space(5) }}>
+                <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm,
+                  color: K.accentDeep, fontSize: TYPE.body, fontWeight: 600, marginBottom: SPACE.lg }}>
                   <AlertCircle size={16} />
                   {t("toastNoNew")}
                 </div>
-                <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ display: "flex", gap: SPACE.md }}>
                   <Button variant="secondary" onClick={reset}>{t("uploadMore")}</Button>
                 </div>
               </div>
             )}
 
             {allDone && dupBatchIds.length === 0 && !allDoneFilesHaveNoNewTours && (
-              <div style={{ marginTop: 20 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8,
-                  color: K.success, fontSize: 14, fontWeight: 600, marginBottom: 16 }}>
+              <div style={{ marginTop: space(5) }}>
+                <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm,
+                  color: K.success, fontSize: TYPE.body, fontWeight: 600, marginBottom: SPACE.lg }}>
                   <CheckCircle size={16} />
                   {t("doneReady")}
                 </div>
-                <div style={{ display: "flex", gap: 12 }}>
+                <div style={{ display: "flex", gap: SPACE.md }}>
                   <Button variant="secondary" onClick={reset}>{t("uploadMore")}</Button>
                   <a href="/admin/s1-rewrite" style={{
-                    display: "inline-flex", alignItems: "center", gap: 8,
+                    display: "inline-flex", alignItems: "center", gap: SPACE.sm,
                     padding: "9px 18px", borderRadius: 8,
                     background: K.accent, border: `1px solid ${K.accent}`,
-                    fontSize: 13, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
+                    fontSize: TYPE.small, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
                   }}>
                     {t("goToS1")} <ArrowRight size={14} />
                   </a>
@@ -1633,8 +1633,8 @@ export default function UploadPage() {
             title={t("title")}
             description={
               <>
-                <span style={{ display: "block", marginBottom: 4 }}>{t("subtitle")}</span>
-                <span style={{ display: "block", fontSize: 12, color: K.muted2 }}>
+                <span style={{ display: "block", marginBottom: SPACE.xs }}>{t("subtitle")}</span>
+                <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted2 }}>
                   {t("brandLead")}{" "}
                   <a href="/admin/settings?tab=brand" style={{ color: K.accentDeep, textDecoration: "none", fontWeight: 500 }}>
                     {t("brandLink")}

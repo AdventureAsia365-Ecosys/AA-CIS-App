@@ -6,7 +6,7 @@
 // sortable columns; the filter and the sort live in the URL.
 
 import Link from "next/link";
-import { Badge, DataTable, K, SegmentedControl, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, K, SegmentedControl, type ColumnDef, type Tone, SPACE } from "../../../_kit";
 import {
   RUNTIME_FILTERS, fmtPct, inApps, levelTone, runtimeMatches, shortSha, sortingParam, tableSorting,
   withSort, type RuntimeFilter, type RuntimeRow, type Section, type View, type SetView,
@@ -40,7 +40,7 @@ function stateCell(r: RuntimeRow, t: ST, w: StatusWords) {
   const label = r.state === "not_measured" ? t("notMeasured") : r.state.replace("_", " ");
   const reason = w.reason(r);
   return (
-    <span title={reason ?? undefined} style={{ display: "grid", gap: 2 }}>
+    <span title={reason ?? undefined} style={{ display: "grid", gap: SPACE["2xs"] }}>
       <Badge tone={levelTone(r.state) as Tone}>{label}</Badge>
       {reason && r.state !== "ok" && <span style={{ ...small, overflowWrap: "anywhere" }}>{reason}</span>}
     </span>

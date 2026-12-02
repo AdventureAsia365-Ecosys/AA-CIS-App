@@ -20,7 +20,7 @@ import {
   Badge, Button, CHART_TOOLTIP, ChipButton, DataTable, Drawer, ErrorState, Field, FilterBar, FilterField, Input,
   K, KpiTile, LinkButton, Modal, PageFrame, PageHeader, Section, SegmentedControl, Select, Switch, ToastProvider,
   apiGet, apiSend, downloadCsv, filterControlStyle, mono, toCsv, useT, useToast,
-  useUrlFilters, WriteOnly, type ColumnDef, type FilterSelect,
+  useUrlFilters, WriteOnly, type ColumnDef, type FilterSelect, SPACE, TYPE,
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import {
@@ -34,7 +34,7 @@ import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
 import { withAccountIds } from "@/lib/awsAccounts";
 import { stageShown } from "@/lib/issueIds";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 type ChartMetric = "requests" | "tokens" | "cost_usd";
 const SORTABLE = new Set<string>(METRICS);
 
@@ -165,7 +165,7 @@ function Explorer() {
     ...group.map((g): ColumnDef<ExplorerRow, unknown> => ({
       id: g, header: td(g), accessorFn: (r) => r.dims[g] ?? "",
       cell: ({ row }) => (
-        <span style={{ fontFamily: g === "tenant" || g === "time" ? undefined : mono, fontSize: 12 }}
+        <span style={{ fontFamily: g === "tenant" || g === "time" ? undefined : mono, fontSize: TYPE.caption }}
           title={row.original.dims[g] ? withAccountIds(row.original.dims[g] as string, accounts, accountWords)
             : undefined}>
           {dimText(g, row.original.dims[g])}
@@ -222,7 +222,7 @@ function Explorer() {
         breadcrumbs={[{ label: t("crumbGroup") }, { label: t("title") }]}
         description={t("description")}
         actions={
-          <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Button variant="ghost" onClick={() => void qc.invalidateQueries({ queryKey: ["usage-explorer"] })}>
               <RefreshCw size={14} /> {t("refresh")}</Button>
             <span data-testid="usage-explorer-csv" style={{ display: "inline-flex" }}>
@@ -238,7 +238,7 @@ function Explorer() {
           dateRange={range === "custom" ? { fromKey: "from", toKey: "to", label: t("customRange") } : undefined}
           extraKeys={["group", "sort", "dir", "per_unit", ...DIMENSIONS.map((d) => `f_${d}`)]}
           tools={
-            <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               <Select size="sm" aria-label={t("views")} value={activeView?.id ?? ""} style={{ width: 190 }}
                 placeholder={t("noView")}
                 options={(views.data?.views ?? []).map((v) => ({ value: v.id, label: v.name }))}
@@ -274,7 +274,7 @@ function Explorer() {
             <Button size="sm" variant="secondary" onClick={() => setFiltersOpen(true)}>
               <Filter size={13} /> {t("filters")}{activeFilters.length ? ` (${activeFilters.length})` : ""}</Button>
           </span>
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }} title={t("perUnitHint")}>
+          <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }} title={t("perUnitHint")}>
             <Switch checked={!!q.per_unit} label={t("perUnit")} onChange={(on) => set("per_unit", on ? "1" : null)} />
             <span style={small}>{t("perUnit")}</span>
           </span>
@@ -387,7 +387,7 @@ function Explorer() {
             <Button variant="primary" onClick={() => setFiltersOpen(false)}>{t("done")}</Button>
           </span>
         }>
-        <div style={{ display: "grid", gap: 16 }} data-testid="usage-explorer-filter-drawer">
+        <div style={{ display: "grid", gap: SPACE.lg }} data-testid="usage-explorer-filter-drawer">
           <div style={small}>{t("filtersHint")}</div>
           {options.isError && <ErrorState message={ApiError(options.error)} onRetry={() => void options.refetch()} />}
           {DIMENSIONS.map((d) => {
@@ -395,7 +395,7 @@ function Explorer() {
             const values = [...new Set([...(options.data?.values[d] ?? []), ...chosen])];
             return (
               <div key={d} style={{ display: "grid", gap: 6 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: K.ink3 }}>{td(d)}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3 }}>{td(d)}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={td(d)}>
                   {values.length === 0 && <span style={small}>{options.isLoading ? "…" : t("filtersNone")}</span>}
                   {values.map((v) => (
@@ -439,7 +439,7 @@ function InvoiceCard({ month, onMonth, data, loading, error }: {
     { id: "provider", header: t("colProvider"), accessorKey: "provider",
       cell: ({ row }) => <Badge dot={false}>{row.original.provider}</Badge> },
     { id: "account", header: t("colAccount"), accessorFn: (r) => withAccountIds(r.account ?? "", accounts, accountWords),
-      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: 12 }}>
+      cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>
         {row.original.account ? withAccountIds(row.original.account, accounts, accountWords) : "—"}</span> },
     { id: "requests", header: t("colRequests"), accessorKey: "requests", meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtInt(row.original.requests)}</span> },

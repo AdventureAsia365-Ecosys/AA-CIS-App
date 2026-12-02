@@ -33,7 +33,7 @@ import {
   useT,
   type Tone,
   Input,
-  IconButton, Pressable,
+  IconButton, Pressable, SPACE, TYPE,
 } from "../../_kit";
 import { M } from "./messages";
 import {
@@ -94,7 +94,7 @@ function Code({ children }: { children: React.ReactNode }) {
     <code
       style={{
         fontFamily: mono,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         color: K.ink,
         background: K.neutralBg,
         padding: "1px 6px",
@@ -111,7 +111,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: TYPE.caption,
         fontWeight: 700,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
@@ -143,7 +143,7 @@ function Row({ children }: { children: React.ReactNode }) {
 }
 
 function Muted({ children }: { children: React.ReactNode }) {
-  return <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>{children}</span>;
+  return <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{children}</span>;
 }
 
 function ParamRow({ p }: { p: ParamObj }) {
@@ -157,7 +157,7 @@ function ParamRow({ p }: { p: ParamObj }) {
       {p.required && <Badge tone="danger" dot={false}>{t("required")}</Badge>}
       {p.deprecated && <Badge tone="neutral" dot={false}>{t("deprecated")}</Badge>}
       {p.description && (
-        <div style={{ flexBasis: "100%", fontSize: 12, color: K.body, whiteSpace: "pre-wrap" }}>{p.description}</div>
+        <div style={{ flexBasis: "100%", fontSize: TYPE.caption, color: K.body, whiteSpace: "pre-wrap" }}>{p.description}</div>
       )}
     </Row>
   );
@@ -178,7 +178,7 @@ function SchemaFields({ spec, schema }: { spec: OpenApiSpec; schema: SchemaObj |
           <Muted>{schemaLabel(s)}</Muted>
           {required.has(name) && <Badge tone="danger" dot={false}>{t("required")}</Badge>}
           {s.description && (
-            <div style={{ flexBasis: "100%", fontSize: 12, color: K.body, whiteSpace: "pre-wrap" }}>{s.description}</div>
+            <div style={{ flexBasis: "100%", fontSize: TYPE.caption, color: K.body, whiteSpace: "pre-wrap" }}>{s.description}</div>
           )}
         </Row>
       ))}
@@ -189,12 +189,12 @@ function SchemaFields({ spec, schema }: { spec: OpenApiSpec; schema: SchemaObj |
 function OpDetails({ op, spec }: { op: Op; spec: OpenApiSpec }) {
   const t = useT(M);
   return (
-    <div style={{ padding: "4px 14px 14px", fontSize: 13, color: K.body, minWidth: 0 }}>
+    <div style={{ padding: "4px 14px 14px", fontSize: TYPE.small, color: K.body, minWidth: 0 }}>
       {op.description && (
         <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 6 }}>{op.description}</div>
       )}
       {op.operationId && (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ marginTop: SPACE.sm }}>
           <Muted>operationId </Muted>
           <Code>{op.operationId}</Code>
         </div>
@@ -213,7 +213,7 @@ function OpDetails({ op, spec }: { op: Op; spec: OpenApiSpec }) {
             ))}
             {op.body.required && <Badge tone="danger" dot={false}>{t("required")}</Badge>}
             {op.body.description && (
-              <div style={{ flexBasis: "100%", fontSize: 12, color: K.body }}>{op.body.description}</div>
+              <div style={{ flexBasis: "100%", fontSize: TYPE.caption, color: K.body }}>{op.body.description}</div>
             )}
           </Row>
           <SchemaFields spec={spec} schema={op.body.schema} />
@@ -227,7 +227,7 @@ function OpDetails({ op, spec }: { op: Op; spec: OpenApiSpec }) {
         op.responses.map((r) => (
           <Row key={r.code}>
             <Badge tone={responseTone(r.code)} dot={false} style={{ fontFamily: mono }}>{r.code}</Badge>
-            <span style={{ fontSize: 12, color: K.body }}>{r.description || "—"}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.body }}>{r.description || "—"}</span>
             {!isEmptySchema(r.schema) && <Code>{schemaLabel(r.schema)}</Code>}
           </Row>
         ))
@@ -277,7 +277,7 @@ function OpRow({
         <span
           style={{
             fontFamily: mono,
-            fontSize: 13,
+            fontSize: TYPE.small,
             fontWeight: 600,
             color: K.ink,
             textDecoration: op.deprecated ? "line-through" : "none",
@@ -291,7 +291,7 @@ function OpRow({
         {/* The strike-through alone is not announced and not self-explaining; say it in words too. */}
         {op.deprecated && <Badge tone="neutral" dot={false}>{t("deprecated")}</Badge>}
         {op.summary && (
-          <span style={{ fontSize: 12, color: K.muted, minWidth: 0, flex: "1 1 200px", overflowWrap: "anywhere" }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 0, flex: "1 1 200px", overflowWrap: "anywhere" }}>
             {op.summary}
           </span>
         )}
@@ -345,13 +345,13 @@ function GroupCard({
         <span style={{ display: "inline-flex", color: K.muted }}>
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </span>
-        <span style={{ fontSize: 14, fontWeight: 700, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>
+        <span style={{ fontSize: TYPE.body, fontWeight: 700, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>
           {group.tag}
         </span>
         <Badge tone="neutral" dot={false}>{group.ops.length}</Badge>
       </Pressable>
       {group.description && open && (
-        <div style={{ padding: "0 14px 10px", fontSize: 12, color: K.muted }}>{group.description}</div>
+        <div style={{ padding: "0 14px 10px", fontSize: TYPE.caption, color: K.muted }}>{group.description}</div>
       )}
       {open &&
         group.ops.map((op) => (
@@ -410,7 +410,7 @@ export default function ApiDocsPage() {
       />
 
       {isLoading ? (
-        <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: 16 }}>
+        <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: SPACE.lg }}>
           <TableSkeleton rows={8} cols={3} />
         </div>
       ) : error ? (
@@ -431,7 +431,7 @@ export default function ApiDocsPage() {
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
-              gap: 8,
+              gap: SPACE.sm,
               marginBottom: 14,
             }}
           >
@@ -439,10 +439,10 @@ export default function ApiDocsPage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
+                gap: SPACE.sm,
                 flex: "1 1 260px",
                 minWidth: 0,
-                padding: "8px 12px",
+                padding: `${SPACE.sm} ${SPACE.md}`,
                 background: K.card,
                 border: `1px solid ${K.line}`,
                 borderRadius: RADIUS.md,
@@ -466,7 +466,7 @@ export default function ApiDocsPage() {
                   outline: "none",
                   background: "transparent",
                   color: K.ink,
-                  fontSize: 13,
+                  fontSize: TYPE.small,
                   fontFamily: sans,
                 }}
               />
@@ -476,7 +476,7 @@ export default function ApiDocsPage() {
                 </IconButton>
               )}
             </label>
-            <span style={{ fontSize: 12, color: K.muted }}>
+            <span style={{ fontSize: TYPE.caption, color: K.muted }}>
               {searching ? t("shownOf", shown, ops.length) : t("groups", groups.length)}
             </span>
             {!searching && (

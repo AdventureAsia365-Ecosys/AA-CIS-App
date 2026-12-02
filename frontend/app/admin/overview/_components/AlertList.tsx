@@ -10,7 +10,7 @@
 // (TypeSafe) credit is running low: …") on its own full-width line; the event code, the entity and the date follow,
 // for the engineer on duty.
 import { alertMessage } from "@/lib/overviewAlerts";
-import { Badge, K, type Tone, useFormat, useIsPhone } from "../../../_kit";
+import { Badge, K, type Tone, useFormat, useIsPhone, SPACE, TYPE } from "../../../_kit";
 
 export interface OverviewAlert {
   event_type: string;
@@ -32,7 +32,7 @@ export function AlertList({ alerts }: { alerts: OverviewAlert[] }) {
   const { formatDateTime } = useFormat();
   const isPhone = useIsPhone();
   return (
-    <div data-testid="overview-alerts" style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+    <div data-testid="overview-alerts" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
       {alerts.map((a, i) => (
         <div
           key={i}
@@ -44,7 +44,7 @@ export function AlertList({ alerts }: { alerts: OverviewAlert[] }) {
             flexWrap: "wrap",
             gap: isPhone ? 4 : "6px 10px",
             minWidth: 0,
-            padding: "8px 12px",
+            padding: `${SPACE.sm} ${SPACE.md}`,
             background: K.bg,
             border: `1px solid ${K.line}`,
             borderRadius: 8,
@@ -52,7 +52,7 @@ export function AlertList({ alerts }: { alerts: OverviewAlert[] }) {
         >
           {alertMessage(a.payload) && (
             <span data-testid="overview-alert-message"
-              style={{ flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere", fontSize: 13, color: K.ink }}>
+              style={{ flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere", fontSize: TYPE.small, color: K.ink }}>
               {alertMessage(a.payload)}
             </span>
           )}
@@ -67,14 +67,14 @@ export function AlertList({ alerts }: { alerts: OverviewAlert[] }) {
               minWidth: 0,
               maxWidth: "100%",
               overflowWrap: "anywhere",
-              fontSize: 12,
+              fontSize: TYPE.caption,
               color: K.body,
             }}
           >
             {a.entity_type}
             {a.entity_id ? ` · ${a.entity_id}` : ""}
           </span>
-          <span style={{ marginLeft: isPhone ? 0 : "auto", fontSize: 11, color: K.muted2, whiteSpace: "nowrap" }}>
+          <span style={{ marginLeft: isPhone ? 0 : "auto", fontSize: TYPE.caption, color: K.muted2, whiteSpace: "nowrap" }}>
             {formatDateTime(a.created_at)}
           </span>
         </div>

@@ -17,7 +17,7 @@ import Link from "next/link";
 import { Puzzle, Layers, TrendingUp, GitBranch, FileStack, Radio, BarChart3, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
-import { K, ListButton, sans, useMediaQuery } from "../../_kit";
+import { K, ListButton, sans, useMediaQuery, SPACE, TYPE } from "../../_kit";
 
 export type SectionKey = "atomize" | "segment" | "score" | "route_hub";
 export type QaKey = "content_quality" | "content_trace" | "review_log" | "slate" | "compliance";
@@ -52,15 +52,15 @@ export default function SocialContentSubNav({ active, onSelectSection }: {
   const catalogue = isSection(active);
   const narrow = useMediaQuery(SPLIT_QUERY) || !catalogue;
   const itemStyle = (on: boolean): React.CSSProperties => ({
-    display: "flex", alignItems: "center", gap: 8, padding: "9px 12px", borderRadius: 7,
+    display: "flex", alignItems: "center", gap: SPACE.sm, padding: "9px 12px", borderRadius: 7,
     background: on ? K.accentTint : "transparent",
     color: on ? K.accentDeep : K.body, cursor: "pointer", fontFamily: sans,
-    fontSize: 12.5, fontWeight: on ? 700 : 500, textAlign: "left",
+    fontSize: TYPE.small, fontWeight: on ? 700 : 500, textAlign: "left",
     textDecoration: "none", whiteSpace: narrow ? "nowrap" : undefined, flexShrink: 0, width: narrow ? "auto" : undefined,
   });
   return (
     <nav data-testid="social-content-subnav" aria-label={t(catalogue ? "subNavLabel" : "subNavLabelQa")} style={{
-      width: narrow ? "100%" : 200, flexShrink: 0, display: "flex", flexDirection: narrow ? "row" : "column", gap: 2,
+      width: narrow ? "100%" : 200, flexShrink: 0, display: "flex", flexDirection: narrow ? "row" : "column", gap: SPACE["2xs"],
       background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: 6, boxSizing: "border-box",
       position: narrow ? "static" : "sticky", top: 0, overflowX: narrow ? "auto" : undefined,
     }}>

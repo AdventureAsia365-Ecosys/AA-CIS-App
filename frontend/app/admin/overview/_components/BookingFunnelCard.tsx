@@ -8,7 +8,7 @@
 // Data: booking.v_ops_funnel_daily + booking.v_ops_case_status (Booking's own aggregate views, no customer data);
 // the on-screen source texts (plain words) are in ./sources.ts.
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable, K, useLang, useT } from "../../../_kit";
+import { DataTable, K, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import { BOOKING_ADMIN_URL } from "../../../../lib/apps";
 import { SourceHint } from "./SourceHint";
 import { CASE_STATUS, OPS } from "./ops.messages";
@@ -71,12 +71,12 @@ function BookingBody({ data }: { data: BookingData }) {
         <div
           data-testid="ops-booking-attention"
           style={{
-            marginBottom: 12,
+            marginBottom: SPACE.md,
             padding: "10px 12px",
             borderRadius: 10,
             background: K.amberSoft,
             color: K.amber,
-            fontSize: 13,
+            fontSize: TYPE.small,
             fontWeight: 500,
           }}
         >
@@ -90,7 +90,7 @@ function BookingBody({ data }: { data: BookingData }) {
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))",
-          gap: 8,
+          gap: SPACE.sm,
           marginBottom: 14,
         }}
       >
@@ -107,19 +107,19 @@ function BookingBody({ data }: { data: BookingData }) {
                 padding: "10px 12px",
               }}
             >
-              <div style={{ fontSize: 11, fontWeight: 600, color: K.muted }}>
+              <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
                 {i + 1}. {t(s.label)}
                 <SourceHint source={BOOKING_SRC.steps[s.key]} />
               </div>
               <div style={{ fontSize: 22, fontWeight: 600, color: K.ink, fontVariantNumeric: "tabular-nums" }}>
                 {fmtInt(data.totals[s.key])}
               </div>
-              <div style={{ fontSize: 11, color: K.muted }}>{t("in8Weeks")}</div>
+              <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("in8Weeks")}</div>
             </div>
           );
         })}
       </div>
-      <div data-testid="ops-booking-count-note" style={{ fontSize: 11, color: K.muted, margin: "-6px 0 12px", lineHeight: 1.5 }}>
+      <div data-testid="ops-booking-count-note" style={{ fontSize: TYPE.caption, color: K.muted, margin: "-6px 0 12px", lineHeight: 1.5 }}>
         {t("countNote")}
       </div>
 
@@ -146,12 +146,12 @@ function BookingBody({ data }: { data: BookingData }) {
       </div>
 
       <div style={{ marginTop: 14 }}>
-        <div style={{ fontSize: 12, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
-          {t("openCasesNow")} <b style={{ color: K.ink, marginLeft: 4 }}>{fmtInt(data.open_cases)}</b>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
+          {t("openCasesNow")} <b style={{ color: K.ink, marginLeft: SPACE.xs }}>{fmtInt(data.open_cases)}</b>
           <SourceHint source={BOOKING_SRC.openCases} />
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} data-testid="ops-booking-status">
-          {openStatuses.length === 0 && <span style={{ fontSize: 12, color: K.muted }}>{t("noOpenCases")}</span>}
+          {openStatuses.length === 0 && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noOpenCases")}</span>}
           {openStatuses.map((s) => (
             <StatusChip key={s.status} label={statusLabel(s.status)} n={s.n} />
           ))}
@@ -173,7 +173,7 @@ function StatusChip({ label, n, muted }: { label: string; n: number; muted?: boo
         gap: 6,
         padding: "4px 10px",
         borderRadius: 999,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         border: `1px solid ${K.line}`,
         background: muted ? K.card : K.bg,
         color: muted ? K.muted : K.ink,

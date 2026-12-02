@@ -6,7 +6,7 @@
 // read-only Experiments section (ExperimentsSection: prompt versions, evaluation runs). The trial ladder of AA-900
 // (quick test, judge check, compare) joins this tab when it ships.
 
-import { K, Section, useT } from "../../_kit";
+import { K, Section, useT, SPACE, TYPE } from "../../_kit";
 import { CatalogTable } from "./CatalogTable";
 import { ExperimentsSection } from "./ExperimentsSection";
 import { MODELS } from "./models.messages";
@@ -16,8 +16,8 @@ export default function ModelsTab() {
   const t = useT(MODELS);
   return (
     <div data-testid="ai-gateway-models-ready"
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
-      <p style={{ fontSize: 12.5, color: K.muted, margin: 0 }}>{t("modelsIntro")}</p>
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
+      <p style={{ fontSize: TYPE.small, color: K.muted, margin: 0 }}>{t("modelsIntro")}</p>
       <Section title={t("catalogTitle")} description={<>{t("catalogIntro")} {t("pricesReadOnly")}</>}>
         <CatalogTable />
       </Section>

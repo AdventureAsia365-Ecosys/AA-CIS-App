@@ -29,7 +29,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, ErrorState, K, PageHeader, StatusBadge, TableSkeleton, Tabs, apiGet, mono, useCanWrite,
-  useFormat, useT, type ColumnDef,
+  useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   ERASURE_API, ERASURE_KIND, JOBS_API, detailMessage, isTerminal, isVerifyRun, jobHash, jobMode, jobSubject,
@@ -228,7 +228,7 @@ export default function DataErasure() {
     {
       accessorKey: "created_at",
       header: t("colStarted"),
-      cell: (c) => <span style={{ fontSize: 12.5, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span>,
+      cell: (c) => <span style={{ fontSize: TYPE.small, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span>,
     },
     {
       id: "subject",
@@ -237,8 +237,8 @@ export default function DataErasure() {
       cell: (c) => {
         const j = c.row.original;
         return jobSubject(j) === "tenant"
-          ? <TenantName id={jobTenant(j)} style={{ fontSize: 12.5 }} />
-          : <span style={{ fontSize: 12.5 }}>{t("traveller")}</span>;
+          ? <TenantName id={jobTenant(j)} style={{ fontSize: TYPE.small }} />
+          : <span style={{ fontSize: TYPE.small }}>{t("traveller")}</span>;
       },
     },
     {
@@ -260,7 +260,7 @@ export default function DataErasure() {
       cell: (c) => {
         const r = c.row.original.result;
         return (
-          <span style={{ fontSize: 12.5, color: K.body }}>
+          <span style={{ fontSize: TYPE.small, color: K.body }}>
             {r ? totalsSentence(r.totals, w) : "—"}
             {r?.blocked ? <> · <Badge tone="danger" dot={false}>{t("blockedWord")}</Badge></> : null}
             {jobMode(c.row.original) === "apply" && r?.verified !== undefined
@@ -274,12 +274,12 @@ export default function DataErasure() {
       id: "fingerprint",
       accessorFn: (j) => j.result?.fingerprint ?? "",
       header: t("colFingerprint"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.result?.fingerprint?.slice(0, 8) ?? "—"}</span>,
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.result?.fingerprint?.slice(0, 8) ?? "—"}</span>,
     },
     {
       accessorKey: "created_by",
       header: t("colBy"),
-      cell: (c) => <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }} title={c.row.original.created_by ?? undefined}>
+      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }} title={c.row.original.created_by ?? undefined}>
         {principalLabel(c.row.original.created_by, { kind: c.row.original.kind, scheduler: t("scheduler") })}</span>,
     },
     {
@@ -291,7 +291,7 @@ export default function DataErasure() {
           <Button size="sm" variant="secondary" onClick={() => openFromHistory(c.row.original)}>{t("open")}</Button>
           <a
             href={`/admin/jobs?job=${encodeURIComponent(c.row.original.id)}`}
-            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: K.accentDeep }}
+            style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.accentDeep }}
           >
             {t("job")} <ExternalLink size={11} />
           </a>
@@ -341,7 +341,7 @@ export default function DataErasure() {
         }
       />
 
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: SPACE.lg }}>
         <Tabs variant="underline" ariaLabel={t("title")} active={tab} onChange={pickTab} testId="data-erasure-tabs"
           tabs={[{ key: "subjects", label: to("tabSubjects") }, { key: "offboarding", label: to("tabOffboarding") }]} />
       </div>
@@ -366,7 +366,7 @@ export default function DataErasure() {
           { label: t("factTravellerScans"), value: s?.traveller_scans.length ?? "—" },
         ]} />
         {s?.apply_enabled && (
-          <div style={{ marginTop: 12 }}>
+          <div style={{ marginTop: SPACE.md }}>
             <Notice tone="warning">
               {t("applyOnWarning")}
             </Notice>
@@ -425,7 +425,7 @@ export default function DataErasure() {
             <ErasurePlan job={applyJob} tenantName={tenantName(jobTenant(applyJob))} />
             {isTerminal(applyJob.status) && (
               <Section title={t("sectionNext")} testId="erasure-next">
-                <p style={{ margin: "0 0 10px", fontSize: 13, color: K.body, lineHeight: 1.5 }}>
+                <p style={{ margin: "0 0 10px", fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
                   {applyJob.status === "succeeded"
                     ? t("nextSucceeded")
                     : t("nextFailed")}

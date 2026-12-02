@@ -34,7 +34,7 @@ import {
   useToast,
   type ColumnDef,
   type Translator,
-  Checkbox, Input, Select, Textarea, useConfirm,
+  Checkbox, Input, Select, Textarea, useConfirm, SPACE, TYPE,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -89,9 +89,9 @@ export default function FactsConsole() {
     {
       accessorKey: "title", header: t("colSubject"),
       cell: (c) => (
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>{c.row.original.title}</span>
-          <span style={{ fontSize: 11.5, color: K.muted }}>{c.row.original.country || t("anyCountry")}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{c.row.original.country || t("anyCountry")}</span>
         </span>
       ),
     },
@@ -126,17 +126,17 @@ export default function FactsConsole() {
   const filtered = !!(filters.kind || filters.q.trim() || !filters.includeExpired);
 
   const filterBar = (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <Select aria-label={t("colKind")} value={filters.kind}
         onChange={(e) => setFilters((f) => ({ ...f, kind: e.target.value as FactKind | "" }))}
-        style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: 12.5 }}>
+        style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }}>
         <option value="">{t("allKinds")}</option>
         {FACT_KINDS.map((k) => <option key={k} value={k}>{kindLabel(t, k)}</option>)}
       </Select>
       <Input type="search" aria-label={t("search")} placeholder={t("search")} value={filters.q} maxLength={200}
         onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
-        style={{ ...fieldStyle, width: 240, maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: 12.5 }} />
-      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5, color: K.ink3 }}>
+        style={{ ...fieldStyle, width: 240, maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }} />
+      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
         <Checkbox checked={filters.includeExpired}
           onChange={(e) => setFilters((f) => ({ ...f, includeExpired: e.target.checked }))} />
         {t("showExpired")}
@@ -224,7 +224,7 @@ function FactFormFields({ form, setForm, disabled, idPrefix }: {
         <Input id={id("country")} type="text" autoComplete="off" maxLength={MAX_COUNTRY} value={form.country}
           disabled={disabled} onChange={(e) => set("country", e.target.value)} style={fieldStyle} />
       </Field>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
           <Field label={t("statedOn")} htmlFor={id("stated")} hint={t("statedOnHint")}>
             <Input id={id("stated")} type="date" value={form.stated_on} disabled={disabled}
@@ -344,11 +344,11 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
     <>
       <Drawer open onClose={close} title={t("editTitle")} width={560}
         footer={canWrite ? (
-          <div style={{ display: "flex", gap: 8, justifyContent: "space-between", width: "100%", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", width: "100%", flexWrap: "wrap" }}>
             <Button variant="danger" onClick={() => setConfirmDelete(true)} disabled={busy}>
               <Trash2 size={13} /> {t("delete")}
             </Button>
-            <span style={{ display: "inline-flex", gap: 8 }}>
+            <span style={{ display: "inline-flex", gap: SPACE.sm }}>
               <Button variant="ghost" onClick={close} disabled={busy}>{t("cancel")}</Button>
               <Button variant="primary" onClick={() => void save()} disabled={busy || !dirty || !!problem}>
                 {busy ? t("saving") : t("save")}
@@ -356,9 +356,9 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
             </span>
           </div>
         ) : undefined}>
-        <div data-testid="admin-fact-drawer" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div data-testid="admin-fact-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
           {!canWrite && <div style={noteStyle}>{t("readOnly")}</div>}
-          <div style={{ ...noteStyle, display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ ...noteStyle, display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
             <span>{t("factId")}: <code>{fact.fact_id}</code></span>
             {fact.expired && <Badge tone="warning">{t("expired")}</Badge>}
             {fact.updated_by && <span>{t("lastBy")}: {fact.updated_by}</span>}
@@ -366,22 +366,22 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
           <FactFormFields form={form} setForm={setForm} disabled={!canWrite || busy} idPrefix="fact-edit" />
           {problem === "dates" && <div style={noteStyle}>{t("dates")}</div>}
           {error && <InlineError message={error} />}
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>{t("history")}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{t("history")}</div>
             {history.error ? <InlineError message={t("historyError")} />
               : (history.data?.history ?? []).length === 0
                 ? <div style={noteStyle}>{history.isLoading ? t("loading") : t("historyEmpty")}</div>
                 : (history.data?.history ?? []).map((h, i) => (
-                  <div key={`${h.created_at}-${i}`} style={{ fontSize: 12.5, color: K.ink, lineHeight: 1.5,
+                  <div key={`${h.created_at}-${i}`} style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5,
                     borderTop: `1px solid ${K.line}`, paddingTop: 6 }}>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
                       <Badge tone={h.action === "fact.deleted" ? "danger" : h.action === "fact.created" ? "success" : "info"}
                         dot={false}>{actLabel(h.action)}</Badge>
                       <span style={{ color: K.muted }}>{h.created_at ? formatDateTime(h.created_at) : ""}</span>
                       <span style={{ color: K.muted, overflowWrap: "anywhere" }}>{h.actor}</span>
                     </div>
                     {h.details?.changes && (
-                      <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
                         {Object.entries(h.details.changes).map(([field, [before, after]]) => (
                           <li key={field} style={{ overflowWrap: "anywhere" }}>
                             <strong>{field}</strong>: {String(before ?? "—")} → {String(after ?? "—")}

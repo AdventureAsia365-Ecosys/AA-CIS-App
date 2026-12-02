@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, type ReactNode } from "react";
 import {
   Badge, DataTable, ErrorState, K, Section, TableSkeleton, apiGet, mono, useAdminIdentity, useFormat, useLang, useT,
-  type ColumnDef, type Tone,
+  type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../_kit";
 import { MarkdownView, type MarkdownLink } from "../../_kit/MarkdownView";
 import { outline } from "@/lib/docsReader";
@@ -36,8 +36,8 @@ import { GUIDE_SOURCES, GUIDE_TAB } from "./guideTab.messages";
 import { ACCESS } from "./messages";
 import { useAccountIds } from "../_components/useAwsAccounts";
 
-const small = { fontSize: 12, color: K.muted } as const;
-const code = { fontFamily: mono, fontSize: 12 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted } as const;
+const code = { fontFamily: mono, fontSize: TYPE.caption } as const;
 
 const TONE: Record<ReturnType<typeof cellTone>, Tone> = {
   none: "neutral", off: "neutral", ok: "success", refused: "danger", unknown: "warning",
@@ -55,10 +55,10 @@ export default function GuideTab({ howToRead }: { howToRead: ReactNode }) {
   });
   const data = q.data;
   return (
-    <div data-testid="ai-gateway-guide" style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
+    <div data-testid="ai-gateway-guide" style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <Section title={t("howToRead")} description={t("howToReadHelp")}>
         <details>
-          <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: K.ink }}>{t("howToRead")}</summary>
+          <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("howToRead")}</summary>
           <div style={{ marginTop: 10 }}>{howToRead}</div>
         </details>
       </Section>
@@ -66,7 +66,7 @@ export default function GuideTab({ howToRead }: { howToRead: ReactNode }) {
       {q.error && <ErrorState message={t("couldNotLoad", (q.error as Error).message)} onRetry={() => q.refetch()} />}
       {data && <DocPart resp={data} />}
       {data && (
-        <div data-testid="ai-gateway-guide-live-ready" style={{ display: "grid", gap: 16,
+        <div data-testid="ai-gateway-guide-live-ready" style={{ display: "grid", gap: SPACE.lg,
                                                                gridTemplateColumns: "minmax(0, 1fr)" }}>
           <div style={small}>{t("liveHelp", formatDateTime(data.generated_at))}</div>
           {data.live.errors.map((e) => (
@@ -129,14 +129,14 @@ function DocPart({ resp }: { resp: GuideResp }) {
         <MarkdownView markdown={markdown} resolveHref={resolveHref} slugForLine={slugForLine}
           resolveImage={resolveImage} transformText={shownText} />
         {doc?.generated_at && (
-          <div style={{ ...small, marginTop: 16 }}>{t("published", formatDateTime(doc.generated_at))}</div>
+          <div style={{ ...small, marginTop: SPACE.lg }}>{t("published", formatDateTime(doc.generated_at))}</div>
         )}
       </article>
     );
   } else {
     const text = view.kind === "restricted" ? t("docRestricted")
       : view.reason === "unavailable" ? t("docUnavailable") : t("docMissing");
-    body = <div role="status" style={{ fontSize: 13, color: K.muted }}>{text}</div>;
+    body = <div role="status" style={{ fontSize: TYPE.small, color: K.muted }}>{text}</div>;
   }
   return (
     <Section title={t("docTitle")} description={t("docHelp")} testId="ai-gateway-guide-doc">{body}</Section>

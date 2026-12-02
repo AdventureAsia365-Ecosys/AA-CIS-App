@@ -37,7 +37,7 @@ import {
   useT,
   useToast,
   type ColumnDef, PageFrame,
-  Checkbox, Input, Radio, Select,
+  Checkbox, Input, Radio, Select, SPACE, TYPE,
 } from "../../../_kit";
 import {
   CRM_API,
@@ -103,7 +103,7 @@ export default function AgenciesConsole() {
     {
       accessorKey: "agency_name", header: t("colAgency"),
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.agency_name}</span>
         </span>
       ),
@@ -117,7 +117,7 @@ export default function AgenciesConsole() {
         return (
           <span title={by?.label} style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
             <Badge tone={s.tone}>{s.label}</Badge>
-            {by && <span data-testid="crm-row-lock-source" style={{ color: K.muted, fontSize: 12 }}>{by.short}</span>}
+            {by && <span data-testid="crm-row-lock-source" style={{ color: K.muted, fontSize: TYPE.caption }}>{by.short}</span>}
           </span>
         );
       },
@@ -165,13 +165,13 @@ export default function AgenciesConsole() {
       ) : (
         <>
           {consoleQ.data && !canWrite && (
-            <div data-testid="crm-console-readonly" style={{ ...noteStyle, marginBottom: 12 }}>
+            <div data-testid="crm-console-readonly" style={{ ...noteStyle, marginBottom: SPACE.md }}>
               {t("readOnly")}
             </div>
           )}
           {feed && (
             <div data-testid="crm-console-membership-feed" title={feed.detail}
-              style={{ ...noteStyle, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+              style={{ ...noteStyle, display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
               <span style={{ color: K.ink }}>{t("feedLine")}</span>
               <Badge tone={feed.tone}>{feed.label}</Badge>
               <span>{t("lastPull", feed.lastPull)}</span>
@@ -195,7 +195,7 @@ export default function AgenciesConsole() {
             tableMinWidth={720}
           />
           {agencies.hasNextPage && (
-            <div style={{ marginTop: 12 }}>
+            <div style={{ marginTop: SPACE.md }}>
               <Button variant="ghost" size="sm" onClick={() => void agencies.fetchNextPage()}
                 disabled={agencies.isFetchingNextPage}>
                 {agencies.isFetchingNextPage ? t("loading") : t("loadMore")}
@@ -298,7 +298,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
       }>
       <form data-testid="crm-create-agency" onSubmit={(e) => { e.preventDefault(); void submit(); }}
         style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div role="radiogroup" aria-label={t("sourceGroup")} style={{ display: "flex", gap: 16, flexWrap: "wrap", fontSize: 13 }}>
+        <div role="radiogroup" aria-label={t("sourceGroup")} style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap", fontSize: TYPE.small }}>
           <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
             <Radio name="crm-source" checked={source === "cis"}
               onChange={() => { setSource("cis"); setTenantId(""); setName(""); }} />
@@ -330,7 +330,7 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
             {LOCALES.map((l) => <option key={l} value={l}>{l}</option>)}
           </Select>
         </Field>
-        <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+        <label style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small }}>
           <Checkbox checked={isSynthetic} disabled={forceSynthetic}
             onChange={(e) => setSynthetic(e.target.checked)} />
           {t("syntheticBox")}

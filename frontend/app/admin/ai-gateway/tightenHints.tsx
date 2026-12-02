@@ -8,7 +8,7 @@
 // tightens. The API stays the authority (admin_ai_gateway._check_profile_tighten_only, llm_connections.
 // _refuse_loosening, a 403); these are hints. Kit only.
 
-import { K, useT } from "../../_kit";
+import { K, useT, TYPE } from "../../_kit";
 import { usd, type AppProfile } from "@/lib/aiGateway";
 import type { Connection, EditField } from "@/lib/llmConnections";
 import { DEFAULT_ALERT_PCT } from "@/lib/llmConnections";
@@ -19,7 +19,7 @@ import { PROFILES } from "./appProfiles.messages";
 import { CONNECTIONS } from "./connections.messages";
 import { usePageAccess } from "./usePageAccess";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 /** A muted note line (nothing when there is no text). */
 export function NoteLine({ text, testId }: { text: string | null; testId?: string }) {
@@ -30,7 +30,7 @@ export function NoteLine({ text, testId }: { text: string | null; testId?: strin
 /** An alert line (nothing when there is no text). */
 export function AlertLine({ text, testId }: { text: string | null; testId?: string }) {
   if (!text) return null;
-  return <span role="alert" data-testid={testId} style={{ fontSize: 12, color: K.danger }}>{text}</span>;
+  return <span role="alert" data-testid={testId} style={{ fontSize: TYPE.caption, color: K.danger }}>{text}</span>;
 }
 
 /** The fields of an app profile PATCH that a tighten-only role may not loosen (none for another role). */

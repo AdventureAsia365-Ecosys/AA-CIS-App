@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import {
   CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { CHART_TOOLTIP, Checkbox, DataTable, K, LinkButton, useLang, type ColumnDef } from "../../../_kit";
+import { CHART_TOOLTIP, Checkbox, DataTable, K, LinkButton, useLang, type ColumnDef, SPACE, TYPE } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
   CHANGE_TYPES, chartRows, fmtMs, fmtNum, fmtPct, flipChip, inApps, latest, onlyHidden, peak, queueSeries,
@@ -44,7 +44,7 @@ function Legend({ spec, hidden, onHidden }: { spec: ChartSpec; hidden: string[];
   return (
     <div style={rowWrap} role="group" aria-label={spec.title} data-testid={`status-legend-${spec.id}`}>
       {spec.series.map((s) => (
-        <span key={s.id} style={{ ...rowWrap, gap: 4 }}>
+        <span key={s.id} style={{ ...rowWrap, gap: SPACE.xs }}>
           <Checkbox checked={!hidden.includes(s.id)} onChange={() => onHidden((h) => toggleHidden(h, s.id))}
             label={s.label} />
           <LinkButton size="sm" tone="muted" onClick={() => onHidden((h) => onlyHidden(all, h, s.id))}
@@ -166,7 +166,7 @@ function Chart({ spec, rows, hidden, onHidden, sig, view, setView, c, spanS }: {
   const prev = view.compare ? shown.filter((s) => s.previous) : [];
   return (
     <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid={`status-chart-${spec.id}`}>
-      <div style={{ fontWeight: 600, color: K.ink, fontSize: 13 }}>{spec.title}</div>
+      <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small }}>{spec.title}</div>
       {spec.sub && <div style={small}>{spec.sub}</div>}
       <Legend spec={spec} hidden={hidden} onHidden={onHidden} />
       <div style={{ height: 200 }}>

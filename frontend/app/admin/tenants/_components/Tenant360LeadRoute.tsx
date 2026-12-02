@@ -12,7 +12,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, mono, useT, useToast,
+  Badge, Button, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, mono, useT, useToast, SPACE, TYPE,
 } from "../../../_kit";
 import { PlanApiError, sendJson } from "@/lib/tenantPlans";
 import {
@@ -21,7 +21,7 @@ import {
 } from "@/lib/tenantLeadRoute";
 import { T360_LEAD } from "./leadRoute.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
 type Msg = keyof typeof T360_LEAD.en;
 
 function errKey(code: string): Msg | null {
@@ -68,7 +68,7 @@ function LeadRouteDrawer({ data, onClose }: { data: LeadRouteResp; onClose: () =
   return (
     <Drawer open onClose={onClose} width={520} title={t("editTitle")}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={save.isPending}>{t("cancel")}</Button>
           <span data-testid="lead-route-save" style={{ display: "inline-flex" }}>
             <Button variant="primary" disabled={!changed || save.isPending}
@@ -95,7 +95,7 @@ function LeadRouteDrawer({ data, onClose }: { data: LeadRouteResp; onClose: () =
           <Input type="email" value={d.email} disabled={save.isPending} maxLength={254}
             onChange={(e) => set({ email: e.target.value })} data-testid="lead-route-email" />
         </Field>
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
     </Drawer>
   );
@@ -135,17 +135,17 @@ export function Tenant360LeadRoute({ tenantId, crmCore, canEdit }: {
       {q.error && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`}
         onRetry={() => void q.refetch()} />}
       {data && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
           {crmCore && <p style={{ ...small, color: K.amber }} data-testid="lead-route-crm-note">
             {t(crmNoteKey(data))}</p>}
           {!data.has_tripplanner && <p style={small}>{t("noTripPlanner")}</p>}
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13, minWidth: 0 }}>
+          <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small, minWidth: 0 }}>
             <span style={{ color: K.muted }}>{t("current")}</span>
             <Badge tone={data.lead_channel === "none" ? "neutral" : "success"} dot={false}>
               {t(`channel_${data.lead_channel}`)}
             </Badge>
             {target && (
-              <span style={{ fontFamily: mono, fontSize: 12, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>
+              <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, overflowWrap: "anywhere", minWidth: 0 }}>
                 {target}
               </span>
             )}

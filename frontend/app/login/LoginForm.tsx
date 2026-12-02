@@ -16,7 +16,7 @@ import { I18nProvider, useT } from "../_kit/core/useI18n";
 import type { Lang } from "../_kit/core/i18n";
 import { langStore } from "../_kit/i18n";
 import { M, LOGIN_ERRORS } from "./messages";
-import { Button, Input, K } from "../_kit";
+import { Button, Input, K, SPACE, TYPE, space } from "../_kit";
 
 interface LoginFormProps {
   legacyEnabled: boolean;
@@ -106,50 +106,50 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
 
   return (
     <div data-testid="login-page" style={{ minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", background:"var(--bg-primary)", fontFamily: FONT_SANS }}>
-      <div style={{ background:"var(--bg-card)", border:"1px solid var(--border)", borderRadius:16, padding:40, width:380 }}>
-        <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:32 }}>
+      <div style={{ background:"var(--bg-card)", border:"1px solid var(--border)", borderRadius:16, padding:SPACE["3xl"], width:380 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:SPACE.md, marginBottom:SPACE["2xl"] }}>
           {/* AA-605 — real Adventure Asia logo (was a gold "AA" tile). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_SRC} alt="Adventure Asia" width={52} height={33} style={{ width:52, height:"auto", display:"block" }} />
           <div>
             <div style={{ fontFamily: FONT_DISPLAY, fontWeight:600, color:"var(--text-primary)", fontSize:18 }}>{t("title")}</div>
-            <div style={{ fontSize:11, color: K.muted }}>{t("subtitle")}</div>
+            <div style={{ fontSize:TYPE.caption, color: K.muted }}>{t("subtitle")}</div>
           </div>
         </div>
 
         {/* AA-816: a plain link (full navigation) to the BFF route that starts auth code + PKCE. */}
         {cognitoAvailable ? (
           <a href="/api/auth/signin/cognito"
-            style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:8, width:"100%", padding:12, background:"var(--brand-gold)", border:"none", borderRadius:BTN_RADIUS, color: K.onAccent, fontSize:13, fontWeight:600, fontFamily: FONT_SANS, textDecoration:"none", cursor:"pointer" }}>
+            style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:SPACE.sm, width:"100%", padding:SPACE.md, background:"var(--brand-gold)", border:"none", borderRadius:BTN_RADIUS, color: K.onAccent, fontSize:TYPE.small, fontWeight:600, fontFamily: FONT_SANS, textDecoration:"none", cursor:"pointer" }}>
             <Mail size={14} /> {t("companySignIn")}
           </a>
         ) : (
           <div>
-            <Button variant="ghost" size="lg" disabled style={{ width:"100%", gap:8 }}>
+            <Button variant="ghost" size="lg" disabled style={{ width:"100%", gap:SPACE.sm }}>
               <Mail size={14} /> {t("companySignIn")}
             </Button>
-            <div style={{ fontSize:11, color: K.muted, marginTop:6, textAlign:"center" as const }}>
+            <div style={{ fontSize:TYPE.caption, color: K.muted, marginTop:6, textAlign:"center" as const }}>
               {t("companyOnlyHere")}
             </div>
           </div>
         )}
         {/* AA-816 (S242): say up front what happens next, so the hand-off to the sign-in page is expected. */}
         {cognitoAvailable && (
-          <div style={{ fontSize:11, color: K.muted, marginTop:8, textAlign:"center" as const, lineHeight:1.5 }}>
+          <div style={{ fontSize:TYPE.caption, color: K.muted, marginTop:SPACE.sm, textAlign:"center" as const, lineHeight:1.5 }}>
             {t("codeByEmail", signInHost)}
           </div>
         )}
-        {initialError && !error && <div role="alert" style={{ fontSize:12, color: K.danger, marginTop:10 }}>{t(initialError)}</div>}
+        {initialError && !error && <div role="alert" style={{ fontSize:TYPE.caption, color: K.danger, marginTop:10 }}>{t(initialError)}</div>}
 
         {legacyEnabled && (
           <>
             <div style={{ display:"flex", alignItems:"center", gap:10, margin:"22px 0 16px" }}>
               <div style={{ flex:1, height:1, background:"var(--border)" }} />
-              <div style={{ fontSize:11, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1 }}>{t("orUsername")}</div>
+              <div style={{ fontSize:TYPE.caption, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1 }}>{t("orUsername")}</div>
               <div style={{ flex:1, height:1, background:"var(--border)" }} />
             </div>
             <div style={{ marginBottom:14 }}>
-              <label style={{ fontSize:11, fontWeight:600, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1, display:"block", marginBottom:8 }}>{t("username")}</label>
+              <label style={{ fontSize:TYPE.caption, fontWeight:600, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1, display:"block", marginBottom:SPACE.sm }}>{t("username")}</label>
               <div style={{ position:"relative" }}>
                 <User size={13} style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color: K.muted }} />
                 <Input type="text" value={username} onChange={e => { setUsername(e.target.value); setError(""); }}
@@ -159,8 +159,8 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
               </div>
             </div>
 
-            <div style={{ marginBottom:20 }}>
-              <label style={{ fontSize:11, fontWeight:600, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1, display:"block", marginBottom:8 }}>{t("password")}</label>
+            <div style={{ marginBottom:space(5) }}>
+              <label style={{ fontSize:TYPE.caption, fontWeight:600, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1, display:"block", marginBottom:SPACE.sm }}>{t("password")}</label>
               <div style={{ position:"relative" }}>
                 <Lock size={13} style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color: K.muted }} />
                 <Input type="password" value={password} onChange={e => { setPassword(e.target.value); setError(""); }}
@@ -168,10 +168,10 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
                   onKeyDown={e => e.key === "Enter" && !loading && login()}
                   invalid={!!error} style={{ width:"100%", padding:"0 12px 0 34px" }} />
               </div>
-              {error && <div style={{ fontSize:12, color: K.danger, marginTop:6 }}>{error}</div>}
+              {error && <div style={{ fontSize:TYPE.caption, color: K.danger, marginTop:6 }}>{error}</div>}
             </div>
 
-            <Button variant="primary" size="lg" onClick={login} disabled={loading} style={{ width:"100%", padding:12 }}>
+            <Button variant="primary" size="lg" onClick={login} disabled={loading} style={{ width:"100%", padding:SPACE.md }}>
               {loading ? t("connecting") : t("login")}
             </Button>
           </>

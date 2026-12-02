@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
 import { Search, Bell, Sun, Moon, Monitor, Settings, LogOut, ChevronDown, Menu as MenuIcon } from "lucide-react";
-import { K, sans, serif, alpha } from "./core/tokens";
+import { K, sans, serif, alpha, SPACE, TYPE } from "./core/tokens";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { useThemeChoice } from "./useTheme";
 import type { ThemeChoice } from "./theme";
@@ -49,7 +49,7 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
       className="aa-topbar"
       style={{
         height: 60, flexShrink: 0, background: K.card, borderBottom: `1px solid ${K.line}`,
-        display: "flex", alignItems: "center", gap: 16, padding: "0 24px",
+        display: "flex", alignItems: "center", gap: SPACE.lg, padding: `0 ${SPACE.xl}`,
         position: "sticky", top: 0, zIndex: 20, fontFamily: sans, minWidth: 0,
       }}
     >
@@ -69,9 +69,9 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
 
       {/* Breadcrumb (truncates when space is tight). */}
       <div className="aa-topbar-crumb" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flexShrink: 1, overflow: "hidden" }}>
-        <span className="aa-topbar-crumb-root" style={{ fontSize: 13, color: K.muted2, flexShrink: 0 }}>{section}</span>
-        <span className="aa-topbar-crumb-root" style={{ fontSize: 13, color: K.muted2, flexShrink: 0 }}>/</span>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
+        <span className="aa-topbar-crumb-root" style={{ fontSize: TYPE.small, color: K.muted2, flexShrink: 0 }}>{section}</span>
+        <span className="aa-topbar-crumb-root" style={{ fontSize: TYPE.small, color: K.muted2, flexShrink: 0 }}>/</span>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
       </div>
 
       {/* Search trigger (full pill on desktop) */}
@@ -80,10 +80,10 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
         onClick={onOpenSearch}
         aria-label={t("openSearch")}
         style={{
-          display: "flex", alignItems: "center", gap: 8, maxWidth: 420, flex: 1,
+          display: "flex", alignItems: "center", gap: SPACE.sm, maxWidth: 420, flex: 1,
           minWidth: 0, margin: "0 auto", padding: "7px 12px", borderRadius: 999,
           border: `1px solid ${K.line}`, background: K.bg, color: K.muted,
-          cursor: "pointer", fontFamily: sans, fontSize: 13,
+          cursor: "pointer", fontFamily: sans, fontSize: TYPE.small,
         }}
       >
         <Search size={15} style={{ flexShrink: 0 }} />
@@ -91,7 +91,7 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
           {t("searchPlaceholder")}
         </span>
         <kbd style={{
-          fontSize: 11, color: K.muted, border: `1px solid ${K.line}`, borderRadius: 6,
+          fontSize: TYPE.caption, color: K.muted, border: `1px solid ${K.line}`, borderRadius: 6,
           padding: "1px 6px", background: K.card, flexShrink: 0,
         }}>{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
@@ -247,20 +247,20 @@ function Notifications() {
           boxShadow: "0 12px 32px rgba(0,0,0,0.18)", maxHeight: 360, overflowY: "auto",
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: `1px solid ${K.line}` }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: K.ink }}>{t("notifications")}</span>
+            <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t("notifications")}</span>
             {unread > 0 && canMarkRead && (
-              <button onClick={markAllRead} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11, color: K.accentDeep, fontWeight: 600 }}>
+              <button onClick={markAllRead} style={{ background: "none", border: "none", cursor: "pointer", fontSize: TYPE.caption, color: K.accentDeep, fontWeight: 600 }}>
                 {t("markAllRead")}
               </button>
             )}
           </div>
           {notifs.length === 0 ? (
-            <div style={{ padding: "18px 14px", fontSize: 12, color: K.muted, textAlign: "center" }}>{t("noNotifications")}</div>
+            <div style={{ padding: "18px 14px", fontSize: TYPE.caption, color: K.muted, textAlign: "center" }}>{t("noNotifications")}</div>
           ) : notifs.map((n) => (
             <div key={n.id} style={{ padding: "9px 14px", background: n.is_read ? "transparent" : alpha(K.accent, 8), borderBottom: `1px solid ${K.line2}` }}>
-              <div style={{ fontSize: 12, color: K.ink, fontWeight: n.is_read ? 400 : 600 }}>{n.title || n.event_type}</div>
-              {n.message && <div style={{ fontSize: 11, color: K.muted, marginTop: 2 }}>{n.message}</div>}
-              <div style={{ fontSize: 10, color: K.muted2, marginTop: 2 }}>{formatDateTime(n.created_at)}</div>
+              <div style={{ fontSize: TYPE.caption, color: K.ink, fontWeight: n.is_read ? 400 : 600 }}>{n.title || n.event_type}</div>
+              {n.message && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{n.message}</div>}
+              <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE["2xs"] }}>{formatDateTime(n.created_at)}</div>
             </div>
           ))}
         </div>
@@ -309,16 +309,16 @@ function AccountMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-label={t("accountMenu")}
         style={{
-          display: "flex", alignItems: "center", gap: 8, padding: "4px 8px 4px 4px",
+          display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.xs} ${SPACE.sm} ${SPACE.xs} ${SPACE.xs}`,
           borderRadius: 999, border: `1px solid ${K.line}`, background: K.card, cursor: "pointer",
           fontFamily: sans,
         }}
       >
         <span style={{
           width: 28, height: 28, borderRadius: "50%", background: K.accent,
-          display: "grid", placeItems: "center", color: "var(--aa-on-accent)", fontWeight: 700, fontSize: 12,
+          display: "grid", placeItems: "center", color: "var(--aa-on-accent)", fontWeight: 700, fontSize: TYPE.caption,
         }}>{userName.charAt(0).toUpperCase()}</span>
-        <span className="aa-topbar-account-name" style={{ fontSize: 13, fontWeight: 500, color: K.ink, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span className="aa-topbar-account-name" style={{ fontSize: TYPE.small, fontWeight: 500, color: K.ink, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {userName}
         </span>
         <ChevronDown size={14} style={{ color: K.muted2 }} />
@@ -330,8 +330,8 @@ function AccountMenu() {
           boxShadow: "0 12px 32px rgba(0,0,0,0.18)", overflow: "hidden",
         }}>
           <div style={{ padding: "10px 14px", borderBottom: `1px solid ${K.line}` }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, fontFamily: serif }}>{userName}</div>
-            <div style={{ fontSize: 11, color: K.muted }}>{isStaffRole(role) ? roleLabel(role) : roleName}</div>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, fontFamily: serif }}>{userName}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted }}>{isStaffRole(role) ? roleLabel(role) : roleName}</div>
           </div>
           <MenuRow icon={<Settings size={15} />} label={t("settings")} onClick={() => { setOpen(false); router.push("/admin/settings"); }} />
           <MenuRow icon={<LogOut size={15} />} label={t("signOut")} onClick={logout} />
@@ -348,7 +348,7 @@ function MenuRow({ icon, label, onClick }: { icon: React.ReactNode; label: strin
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "9px 14px",
         border: "none", background: "transparent", cursor: "pointer", color: K.ink3,
-        fontSize: 13, fontFamily: sans, textAlign: "left",
+        fontSize: TYPE.small, fontFamily: sans, textAlign: "left",
       }}
     >
       <span style={{ color: K.muted2, display: "flex" }}>{icon}</span>

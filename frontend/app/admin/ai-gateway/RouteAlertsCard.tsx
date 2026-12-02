@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Pencil, Play } from "lucide-react";
 import {
   Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
-  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, type Translator,
+  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { holdChangeNeedsEvidence } from "@/lib/editGate";
 import { isReadOnlyRefusal, usd } from "@/lib/aiGateway";
@@ -34,7 +34,7 @@ import {
 import { RT } from "./routeTrace.messages";
 import { usePageAccess } from "./usePageAccess";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const POLICY_KEY = [...ROUTE_KEY, "policy"] as const;
 
 type Row = StagePolicy & { isDefault: boolean };
@@ -71,7 +71,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
     <Drawer open onClose={onClose} width={520}
       title={row.isDefault ? t("editDefaultsTitle") : t("editTitle", row.stage)}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={bad != null || mut.isPending} testId="route-policy-save"
             onClick={() => {
@@ -85,7 +85,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
       }>
       <div data-testid="route-policy-editor" style={{ display: "grid", gap: 14 }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
-          gap: 12 }}>
+          gap: SPACE.md }}>
           <Field label={t("fieldPct")} hint={t("fieldPctHint")}
             error={bad === "fallback_alert_pct" ? t("errWhole", ...POLICY_LIMITS.pct) : undefined}>
             <Input inputMode="numeric" value={draft.fallback_alert_pct} disabled={mut.isPending}
@@ -126,7 +126,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
               onChange={(next) => { setEvidence(next); setApiError(""); }} />
           </div>
         )}
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
     </Drawer>
   );
@@ -157,7 +157,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
   return (
     <Drawer open onClose={onClose} width={560} title={t("testTitle")}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={!stage || !okCount || mut.isPending} onClick={() => mut.mutate()}
             testId="route-test-run">{mut.isPending ? t("testRunning") : t("testRun")}</Button>
@@ -166,7 +166,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
       <div data-testid="route-test" style={{ display: "grid", gap: 14 }}>
         <p style={{ ...small, margin: 0 }}>{t("testIntro")}</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
-          gap: 12 }}>
+          gap: SPACE.md }}>
           <Field label={t("testStage")}>
             <Select value={stage} onChange={(e) => setStage(e.target.value)} disabled={mut.isPending}
               options={stages.map((s) => ({ value: s, label: s }))} style={{ maxWidth: "100%", minWidth: 0 }}
@@ -179,15 +179,15 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
         </div>
         <Checkbox checked={refuse} onChange={(e) => setRefuse(e.target.checked)} disabled={mut.isPending}
           label={t("testRefuse")} />
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
         {res && (
           <div data-testid="route-test-result" style={{ display: "grid", gap: 6 }}>
-            <strong style={{ fontSize: 13, color: K.ink }}>
+            <strong style={{ fontSize: TYPE.small, color: K.ink }}>
               {t("testResult", res.requests.filter((r) => r.ok).length, res.requests.length,
                 res.cost_usd.toFixed(4))}</strong>
             {res.requests.map((r) => (
-              <div key={r.n} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap",
-                fontSize: 12.5 }}>
+              <div key={r.n} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap",
+                fontSize: TYPE.small }}>
                 <span style={{ fontFamily: mono, color: K.muted }}>#{r.n}</span>
                 {r.ok ? (
                   <>
@@ -303,7 +303,7 @@ export default function RouteAlertsCard({ onOpenRequest }: {
       { id: "stage", header: t("colStage"), accessorFn: (r) => r.stage,
         cell: ({ row: { original: r } }) => r.isDefault
           ? <strong style={{ color: K.ink }}>{t("defaultsRow")}</strong>
-          : <span style={{ fontFamily: mono, fontSize: 12.5, overflowWrap: "anywhere" }}>{r.stage}</span> },
+          : <span style={{ fontFamily: mono, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{r.stage}</span> },
       { id: "threshold", header: t("colThreshold"), enableSorting: false,
         cell: ({ row: { original: r } }) => valuesCells(t, r.effective).threshold },
       { id: "last", header: t("colLastRung"), enableSorting: false,
@@ -332,7 +332,7 @@ export default function RouteAlertsCard({ onOpenRequest }: {
   return (
     <Section testId="route-alerts" title={t("alertsTitle")} description={t("alertsIntro")}
       actions={(canEdit || canTest) && (
-        <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           {canTest && <Button variant="ghost" size="sm" onClick={() => setTesting(true)} testId="route-test-open">
             <FlaskConical size={14} /> {t("testOpen")}</Button>}
           {canTest && <Button variant="ghost" size="sm" disabled={run.isPending} onClick={() => run.mutate()}
@@ -340,8 +340,8 @@ export default function RouteAlertsCard({ onOpenRequest }: {
         </span>
       )}>
       {q.isLoading && <Spinner />}
-      {q.isError && <div style={{ fontSize: 12.5, color: K.danger }}>{t("loadError")}</div>}
-      {data && !data.ready && <div style={{ ...small, marginBottom: 8 }}>{t("alertsNotReady")}</div>}
+      {q.isError && <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("loadError")}</div>}
+      {data && !data.ready && <div style={{ ...small, marginBottom: SPACE.sm }}>{t("alertsNotReady")}</div>}
       {data && (
         <DataTable tableId="route-alerts" data={rows} columns={columns} getRowId={(r) => r.stage} compact
           tableMinWidth={820} paginate={rows.length > 25} />

@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, DataTable, Input, K, useFormat, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, Input, K, useFormat, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
   EVENT_KINDS, countBy, eventKind, filterEvents, inApps, levelTone, sortingParam, tableSorting, withSort,
   type Delivery, type EventRow, type PipelineRow, type RangeInfo, type Section, type SourceRow, type View,
@@ -31,11 +31,11 @@ function Lanes({ rows, range }: { rows: EventRow[]; range: RangeInfo }) {
   const span = Math.max(1, Date.parse(range.end) - a);
   const pos = (iso: string) => `${Math.min(100, Math.max(0, (100 * (Date.parse(iso) - a)) / span))}%`;
   return (
-    <div aria-hidden style={{ display: "grid", gap: 4 }} data-testid="status-lanes">
+    <div aria-hidden style={{ display: "grid", gap: SPACE.xs }} data-testid="status-lanes">
       {LANES.map((lane) => (
-        <div key={lane} style={{ display: "grid", gridTemplateColumns: "70px minmax(0, 1fr)", gap: 8,
+        <div key={lane} style={{ display: "grid", gridTemplateColumns: "70px minmax(0, 1fr)", gap: SPACE.sm,
           alignItems: "center" }}>
-          <span style={{ ...small, fontSize: 11 }}>{lane}</span>
+          <span style={{ ...small, fontSize: TYPE.caption }}>{lane}</span>
           <span style={{ position: "relative", height: 12, background: K.bg, borderRadius: 3 }}>
             {rows.filter((e) => e.lane === lane).map((e) => (
               <span key={e.id} title={w.text(e.msg, e.text)} style={{ position: "absolute", top: 2, height: 8, left: pos(e.t),
@@ -51,7 +51,7 @@ function Lanes({ rows, range }: { rows: EventRow[]; range: RangeInfo }) {
 
 function EventText({ e, w }: { e: EventRow; w: StatusWords }) {
   return (
-    <span style={{ display: "grid", gap: 2, overflowWrap: "anywhere", minWidth: 0 }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"], overflowWrap: "anywhere", minWidth: 0 }}>
       {w.text(e.msg, e.text)}
       {e.detail && <ClampText text={e.detail} lines={2}
         label={e.detail_source ? w.source(SOURCE_OF[e.kind] ?? "") : null} />}
@@ -135,13 +135,13 @@ export function DeliveryCard({ section }: { section: Section<Delivery> }) {
               {d.repos.length === 0 && <NotMeasured reason={d.repos_note} />}
               {d.repos.map((r) => <Badge key={r.id} tone={levelTone(r.main) as Tone}>{r.label}: {r.main}</Badge>)}
             </div>
-            <div style={{ fontWeight: 600, fontSize: 12, color: K.ink }}>{t("guards")}</div>
-            <div style={{ display: "grid", gap: 4 }} data-testid="status-guards">
+            <div style={{ fontWeight: 600, fontSize: TYPE.caption, color: K.ink }}>{t("guards")}</div>
+            <div style={{ display: "grid", gap: SPACE.xs }} data-testid="status-guards">
               {d.guards.map((g) => (
                 <span key={g.key} style={rowWrap}>
                   {g.state === "not_measured" ? <NotMeasured reason={null} />
                     : <Badge tone={levelTone(g.state) as Tone}>{g.state}</Badge>}
-                  <span style={{ fontSize: 13, color: K.ink }}>{g.label}</span>
+                  <span style={{ fontSize: TYPE.small, color: K.ink }}>{g.label}</span>
                   {g.detail && <span style={small}>{g.detail}</span>}
                 </span>
               ))}
@@ -184,7 +184,7 @@ function Pipelines({ rows }: { rows: PipelineRow[] }) {
   ];
   return (
     <div style={{ display: "grid", gap: 6 }} data-testid="status-pipelines">
-      <div style={{ fontWeight: 600, fontSize: 13, color: K.ink }}>{t("pipelinesTitle")}</div>
+      <div style={{ fontWeight: 600, fontSize: TYPE.small, color: K.ink }}>{t("pipelinesTitle")}</div>
       <span style={small}>{t("pipelinesNote")}</span>
       <DataTable<PipelineRow> tableId="status-pipelines" data={rows} columns={columns} getRowId={(r) => r.key}
         searchable={false} paginate={false} compact tableMinWidth={560} />

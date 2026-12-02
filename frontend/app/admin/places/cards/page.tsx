@@ -17,7 +17,7 @@ import {
   Badge, ConfirmModal, DataTable, PageHeader, ToastProvider, apiGet, apiSend, useT, useToast,
   type ColumnDef,
   PageFrame,
-  Checkbox, Input, Radio, Select,
+  Checkbox, Input, Radio, Select, SPACE, TYPE,
 } from "../../../_kit";
 import type { Catalog, Messages } from "../../../_kit/core/i18n";
 import PlaceCardFactsDrawer from "./PlaceCardFactsDrawer";
@@ -37,7 +37,7 @@ function writeView(v: View) {
 }
 
 const inputStyle: React.CSSProperties = {
-  fontSize: 12, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
+  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
 };
 
 const has = <T extends object>(o: T, k: string): k is Extract<keyof T, string> => Object.prototype.hasOwnProperty.call(o, k);
@@ -66,18 +66,18 @@ function DuplicateClusterRow({ cluster, onMerge, busy }: {
   const keepName = cluster.cards.find((c) => c.card_id === keep)?.display_name ?? "";
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "10px 12px", background: K.card }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
-        <b style={{ fontSize: 13 }}>{cluster.country}</b>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+        <b style={{ fontSize: TYPE.small }}>{cluster.country}</b>
         {cluster.reasons.map((r) => <Badge key={r} tone="warning" dot={false}>{reason(r)}</Badge>)}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
         {cluster.cards.map((c) => (
-          <div key={c.card_id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 12.5 }}>
-            <label style={{ display: "inline-flex", gap: 4, alignItems: "center", minWidth: 64 }}>
+          <div key={c.card_id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
+            <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", minWidth: 64 }}>
               <Radio name={`keep-${cluster.cards[0].card_id}`} checked={keep === c.card_id} onChange={() => setKeep(c.card_id)} aria-label={t("keepAria", c.display_name)} />
               {t("keep")}
             </label>
-            <label style={{ display: "inline-flex", gap: 4, alignItems: "center", minWidth: 70, color: keep === c.card_id ? K.muted2 : K.ink3 }}>
+            <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", minWidth: 70, color: keep === c.card_id ? K.muted2 : K.ink3 }}>
               <Checkbox disabled={keep === c.card_id} checked={keep !== c.card_id && merge.has(c.card_id)} onChange={() => toggle(c.card_id)} aria-label={t("mergeAria", c.display_name)} />
               {t("merge")}
             </label>
@@ -88,7 +88,7 @@ function DuplicateClusterRow({ cluster, onMerge, busy }: {
           </div>
         ))}
       </div>
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: SPACE.sm }}>
         <Button size="sm" disabled={busy || fromIds.length === 0} onClick={() => onMerge(keep, fromIds, keepName)}>
           {t("mergeInto", fromIds.length ? String(fromIds.length) : "", keepName)}
         </Button>
@@ -121,15 +121,15 @@ function DuplicatesPanel() {
   });
   const clusters = data?.data ?? [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <Button size="sm" variant="secondary" onClick={() => setOpen((o) => !o)}>
           {open ? t("hideDuplicates") : t("findDuplicates")}
         </Button>
-        {open && !isLoading && !error && <span style={{ fontSize: 12, color: K.muted }}>{t("candidateGroups", clusters.length)}</span>}
+        {open && !isLoading && !error && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("candidateGroups", clusters.length)}</span>}
       </div>
-      {open && isLoading && <span style={{ fontSize: 12, color: K.muted }}>{t("loading")}</span>}
-      {open && error && <span style={{ fontSize: 12, color: K.danger }}>{t("couldNotLoadDuplicates", String(error))}</span>}
+      {open && isLoading && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("loading")}</span>}
+      {open && error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{t("couldNotLoadDuplicates", String(error))}</span>}
       {open && clusters.map((c) => (
         <DuplicateClusterRow key={c.cards.map((x) => x.card_id).join(",")} cluster={c} busy={merge.isPending}
           onMerge={(keepId, fromIds, name) => setPending({ keepId, fromIds, name })} />
@@ -177,9 +177,9 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
   });
   const columns = useMemo<ColumnDef<PlaceCard, unknown>[]>(() => [
     { accessorKey: "display_name", header: t("colPlace"),
-      cell: (c) => { const p = c.row.original; return <div><b>{p.display_name}</b><div style={{ fontSize: 11.5, color: K.muted }}>{[p.locality, p.region, p.country].filter(Boolean).join(", ")}</div></div>; } },
+      cell: (c) => { const p = c.row.original; return <div><b>{p.display_name}</b><div style={{ fontSize: TYPE.caption, color: K.muted }}>{[p.locality, p.region, p.country].filter(Boolean).join(", ")}</div></div>; } },
     { id: "facts", header: t("colCheckedFacts"), enableSorting: false,
-      cell: (c) => <div style={{ fontSize: 12, maxWidth: 460 }}>{c.row.original.naming_note && <div style={{ color: K.muted, marginBottom: 2 }}>{c.row.original.naming_note}</div>}{c.row.original.facts.map((f, i) => <div key={i}>• {f.text} <span style={{ color: K.muted, fontSize: 11 }}>({f.kind || "what_it_is"})</span></div>)}</div> },
+      cell: (c) => <div style={{ fontSize: TYPE.caption, maxWidth: 460 }}>{c.row.original.naming_note && <div style={{ color: K.muted, marginBottom: SPACE["2xs"] }}>{c.row.original.naming_note}</div>}{c.row.original.facts.map((f, i) => <div key={i}>• {f.text} <span style={{ color: K.muted, fontSize: TYPE.caption }}>({f.kind || "what_it_is"})</span></div>)}</div> },
     { accessorKey: "atoms", header: t("colAtoms") },
     { accessorKey: "status", header: t("colStatus"),
       cell: (c) => <Badge tone={c.row.original.status === "verified" ? "success" : c.row.original.status === "rejected" ? "danger" : "neutral"} dot={false}>{statusOf(c.row.original.status)}</Badge> },
@@ -193,7 +193,7 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
       ) },
   ], [verdict, t, statusOf]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
     <DuplicatesPanel />
     <DataTable<PlaceCard>
       data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={(r) => r.card_id}
@@ -204,7 +204,7 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
       searchable={false}
       emptyTitle={t("cardsEmpty")} emptyDescription={t("cardsEmptyDesc")}
       toolbarExtra={
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <Input value={view.q} onChange={(e) => update({ q: e.target.value, page: 0 })} placeholder={t("searchPlaces")} aria-label={t("searchPlacesAria")} style={inputStyle} />
           <Select value={view.status} onChange={(e) => update({ status: e.target.value, page: 0 })} aria-label={t("cardStatusAria")} style={inputStyle}>
             <option value="">{t("allStatuses")}</option>
@@ -212,7 +212,7 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
           </Select>
           <Input value={tourId} onChange={(e) => setTourId(e.target.value)} placeholder="tour_id (uuid)" aria-label={t("tourIdAria")} style={{ ...inputStyle, fontFamily: mono, minWidth: 260 }} />
           <Button size="sm" disabled={!/^[0-9a-f-]{36}$/i.test(tourId.trim()) || build.isPending} onClick={() => build.mutate()}>{t("buildCards")}</Button>
-          <label style={{ display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12, color: K.ink3 }} title={t("retryMissesTitle")}>
+          <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.ink3 }} title={t("retryMissesTitle")}>
             <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)} aria-label={t("retryMissesAria")} />
             {t("retryMisses")}
           </label>

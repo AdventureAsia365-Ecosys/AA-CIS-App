@@ -36,7 +36,7 @@ import {
   useT,
   type ColumnDef,
   type Tone, PageFrame,
-  Checkbox, useCanWrite,
+  Checkbox, useCanWrite, SPACE, TYPE, space,
 } from "../../../_kit";
 import { canWriteStaff, type StaffViewer } from "@/lib/rbac";
 import { cisRoleOf } from "@/lib/rolesMatrix";
@@ -92,7 +92,7 @@ function BookingLink({ id, label }: { id: string; label?: string }) {
       onClick={(e) => e.stopPropagation()}
       title={t("bookingLinkTitle")}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600,
+        display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
         color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
       }}
     >
@@ -215,7 +215,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
           </>
         }
         actions={
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             {canWrite && (
               <Button variant="primary" size="sm" onClick={() => { setPageOutcome(null); setCreating(true); }}>
                 <UserPlus size={13} /> {t("addStaff")}
@@ -241,16 +241,16 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
       {/* Two totals, then one "Active by role" chip holding every role count, so the strip is at most
           two rows at 390px (S241 UI verify: five separate chips wrapped to three rows). */}
       {counts && (
-        <div data-testid="staff-counts" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+        <div data-testid="staff-counts" style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.lg }}>
           <CountChip label={t("accounts")} value={counts.total} />
           <CountChip label={t("active")} value={counts.active} />
           {Object.keys(counts.active_by_role).length > 0 && (
-            <div data-testid="staff-counts-by-role" style={{ ...chipStyle, flexWrap: "wrap", rowGap: 2 }}>
-              <span style={{ fontSize: 12, color: K.muted }}>{t("activeByRole")}</span>
+            <div data-testid="staff-counts-by-role" style={{ ...chipStyle, flexWrap: "wrap", rowGap: SPACE["2xs"] }}>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("activeByRole")}</span>
               {Object.entries(counts.active_by_role).map(([role, n]) => (
                 <span key={role} style={{ display: "inline-flex", alignItems: "baseline", gap: 5, whiteSpace: "nowrap" }}>
                   <span style={{ fontSize: 15, fontWeight: 600, color: K.ink }}>{n}</span>
-                  <span style={{ fontSize: 12, color: K.muted }}>{roleLabel(role).toLowerCase()}</span>
+                  <span style={{ fontSize: TYPE.caption, color: K.muted }}>{roleLabel(role).toLowerCase()}</span>
                 </span>
               ))}
             </div>
@@ -262,7 +262,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
 
       {disabledCount > 0 && (
         <label data-testid="staff-show-disabled"
-          style={{ display: "inline-flex", alignItems: "center", gap: 8, margin: "4px 0 10px", fontSize: 13, color: K.ink, cursor: "pointer", fontFamily: sans }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, margin: "4px 0 10px", fontSize: TYPE.small, color: K.ink, cursor: "pointer", fontFamily: sans }}>
           <Checkbox checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} />
           {t("showDisabled", disabledCount)}
         </label>
@@ -291,7 +291,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
       )}
 
       {/* AA-1155 T14 / T13: the people-role presets and the CIS custom roles, as data an owner edits (others read). */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 20, marginTop: 24 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: space(5), marginTop: SPACE.xl }}>
         <PresetEditor />
         <RoleEditor />
       </div>
@@ -303,7 +303,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
 }
 
 const chipStyle: React.CSSProperties = {
-  display: "flex", alignItems: "baseline", gap: 8, padding: "7px 12px", minWidth: 0,
+  display: "flex", alignItems: "baseline", gap: SPACE.sm, padding: "7px 12px", minWidth: 0,
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, fontFamily: sans,
 };
 
@@ -311,7 +311,7 @@ function CountChip({ label, value }: { label: string; value: number }) {
   return (
     <div style={chipStyle}>
       <span style={{ fontSize: 17, fontWeight: 600, color: K.ink }}>{value}</span>
-      <span style={{ fontSize: 12, color: K.muted }}>{label}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</span>
     </div>
   );
 }
@@ -331,12 +331,12 @@ function AccountMarks({ s }: { s: StaffAccount }) {
 function NameCell({ s }: { s: StaffAccount }) {
   const t = useT(STAFF);
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         <span style={{ fontWeight: 600, color: K.ink }}>{s.display_name || s.username}</span>
         <AccountMarks s={s} />
       </span>
-      <span style={{ fontSize: 12, color: K.muted }}>{s.email ?? t("noWorkEmail", s.username)}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{s.email ?? t("noWorkEmail", s.username)}</span>
     </span>
   );
 }
@@ -376,12 +376,12 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
       )}
       {s && (
         <div data-testid="staff-detail-ready" style={{ display: "flex", flexDirection: "column", gap: 18, fontFamily: sans }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <RoleBadge role={cisRoleOf(s)} />
             <ActiveBadge active={s.is_active} />
             <AccountMarks s={s} />
           </div>
-          <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "10px 18px", margin: 0, fontSize: 13 }}>
+          <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "10px 18px", margin: 0, fontSize: TYPE.small }}>
             <Field label={t("fName")} value={s.display_name || "—"} />
             <Field label={t("fWorkEmail")} value={s.email || t("noCompanySignIn")} />
             <Field label={t("fUsername")} value={s.username} />
@@ -410,7 +410,7 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
               staff={s} selfId={selfId} crmAvailable={crmAvailable}
               onOutcome={(o) => setOutcome({ id: s.id, outcome: o })} />
           ) : (
-            <div style={{ fontSize: 12.5, color: K.muted, lineHeight: 1.5 }}>
+            <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5 }}>
               {t("ownerOnly")}
             </div>
           )}
@@ -458,9 +458,9 @@ function AccountId({ id }: { id: string }) {
   };
 
   return (
-    <span style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flexWrap: "wrap", rowGap: 4 }}>
+    <span style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, flexWrap: "wrap", rowGap: SPACE.xs }}>
       <span ref={idRef} data-testid="staff-account-id" title={id} style={{
-        fontFamily: mono, fontSize: 11.5, color: K.ink2, whiteSpace: "nowrap", overflow: "hidden",
+        fontFamily: mono, fontSize: TYPE.caption, color: K.ink2, whiteSpace: "nowrap", overflow: "hidden",
         textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%", padding: "3px 7px", background: K.line2,
         borderRadius: RADIUS.sm, userSelect: "all",
       }}>
@@ -468,11 +468,11 @@ function AccountId({ id }: { id: string }) {
       </span>
       {/* 28×28 minimum hit area (the icon alone was ~22px tall). */}
       <Button variant="ghost" size="sm" onClick={copy} ariaLabel={t("copyAria")}
-        title={t("copyTitle")} style={{ flexShrink: 0, minWidth: 28, minHeight: 28, padding: "4px 8px" }}>
+        title={t("copyTitle")} style={{ flexShrink: 0, minWidth: 28, minHeight: 28, padding: `${SPACE.xs} ${SPACE.sm}` }}>
         {state === "copied" ? <Check size={12} /> : <Copy size={12} />}
       </Button>
       <span role="status" aria-live="polite" data-testid="staff-account-id-copy-status"
-        style={{ fontSize: 12, fontWeight: 500, color: state === "failed" ? K.danger : K.success }}>
+        style={{ fontSize: TYPE.caption, fontWeight: 500, color: state === "failed" ? K.danger : K.success }}>
         {state === "copied" && t("copied")}
         {state === "failed" && t("copyFailed")}
       </span>

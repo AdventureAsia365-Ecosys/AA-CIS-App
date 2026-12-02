@@ -11,7 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Button, DataTable, Drawer, StatusBadge, apiGet, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif,
+  Button, DataTable, Drawer, StatusBadge, apiGet, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
 } from "../../_kit";
 import { TenantName } from "../_components/TenantSelect";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -44,7 +44,7 @@ const tenantHref = (id: string) => tenant360Href(id);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 12, fontSize: 12.5, padding: "4px 0", borderBottom: `1px solid ${K.line2}` }}>
+    <div style={{ display: "flex", gap: SPACE.md, fontSize: TYPE.small, padding: `${SPACE.xs} 0`, borderBottom: `1px solid ${K.line2}` }}>
       <div style={{ width: 130, flexShrink: 0, color: K.muted }}>{label}</div>
       <div style={{ minWidth: 0, color: K.body, wordBreak: "break-word" }}>{children}</div>
     </div>
@@ -54,9 +54,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 function Json({ label, value }: { label: string; value: unknown }) {
   if (value == null || (typeof value === "object" && Object.keys(value as object).length === 0)) return null;
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: SPACE.md }}>
       <Eyebrow>{label}</Eyebrow>
-      <pre style={{ margin: 0, fontFamily: mono, fontSize: 11, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 6, padding: 10, maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+      <pre style={{ margin: 0, fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 6, padding: 10, maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
         {JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -91,7 +91,7 @@ function JevSection({ jev }: { jev: JevBlock }) {
   ], [t]);
   const capText = jev.cap_usd == null ? t("jevCapNone") : `${usd(jev.cap_usd, 2)}${jev.hard_stop === false ? t("jevCapAlert") : ""}`;
   return (
-    <div style={{ marginTop: 16 }} data-testid="job-drawer-jev">
+    <div style={{ marginTop: SPACE.lg }} data-testid="job-drawer-jev">
       <Eyebrow>{t("jevTitle")}</Eyebrow>
       <Row label={t("jevScope")}>{jev.scope === "all" ? t("jevScopeAll") : t("jevScopeChanged", est?.segments ?? null)}</Row>
       <Row label={t("jevEstimate")}>
@@ -108,7 +108,7 @@ function JevSection({ jev }: { jev: JevBlock }) {
         </Row>
       )}
       {rows.length > 0 && (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ marginTop: SPACE.sm }}>
           <Eyebrow>{t("jevByStage")}</Eyebrow>
           <DataTable<JevStageRow>
             data={rows} columns={columns} tableId="job-drawer-jev-stages"
@@ -218,20 +218,20 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
 
   return (
     <Drawer open onClose={onClose} title={header} footer={footer || undefined} width={760}>
-      {isError && <div style={{ fontSize: 12.5, color: K.danger, marginBottom: 10 }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
-      {!job ? <div style={{ fontSize: 12.5, color: K.muted }}>{t("loadingShort")}</div> : (
+      {isError && <div style={{ fontSize: TYPE.small, color: K.danger, marginBottom: 10 }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
+      {!job ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("loadingShort")}</div> : (
         <>
           {job.error && job.status !== "succeeded" && (
-            <div style={{ fontSize: 12.5, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: "8px 10px", marginBottom: 12, whiteSpace: "pre-wrap" }}>{job.error}</div>
+            <div style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: "8px 10px", marginBottom: SPACE.md, whiteSpace: "pre-wrap" }}>{job.error}</div>
           )}
           {isJevHeld(job) && (
-            <div style={{ fontSize: 12.5, color: K.body, marginBottom: 12 }}>{t("jevHeld")}</div>
+            <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.md }}>{t("jevHeld")}</div>
           )}
 
           {prog && (
             <div style={{ marginBottom: 14 }}>
               <Eyebrow>{t("progress")}</Eyebrow>
-              <div style={{ fontSize: 12.5, color: K.body, marginBottom: 4 }}>
+              <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.xs }}>
                 {prog.step || t("working")} · <span style={{ fontFamily: mono }}>{prog.done}/{prog.total}</span>
                 {job.status === "running" && eta && <span style={{ color: K.muted }}>{t("eta", eta)}</span>}
               </div>
@@ -259,9 +259,9 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           {job.status === "running" && <Row label={t("lease")}>{t("leaseUntil", job.locked_by ?? "—", fmtTime(job.locked_until))}</Row>}
           {job.status === "queued" && job.run_after && <Row label={t("runsAfter")}>{fmtTime(job.run_after)}</Row>}
 
-          <div style={{ marginTop: 16 }}>
+          <div style={{ marginTop: SPACE.lg }}>
             <Eyebrow>{t("cost")}</Eyebrow>
-            <div style={{ display: "flex", gap: 20, fontSize: 12.5, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: space(5), fontSize: TYPE.small, flexWrap: "wrap" }}>
               <div>{t("total")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(total)}</span></div>
               <div>{t("llm")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(llmCost)}</span> <span style={{ color: K.muted }}>{t("calls", llm?.totals.calls ?? 0)}</span></div>
               <div>{t("other")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(Math.max(0, total - llmCost))}</span></div>
@@ -274,14 +274,14 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           {jev && <JevSection jev={jev} />}
 
           {llm && llm.totals.calls > 0 && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: SPACE.lg }}>
               <Eyebrow>{t("llmByStage")}</Eyebrow>
               <DataTable<StageRow>
                 data={llm.by_stage} columns={stageColumns} tableId="job-drawer-llm-stages"
                 getRowId={s => `${s.stage}:${s.model}`} searchable={false} paginate={false} stickyHeader={false}
               />
 
-              <div style={{ marginTop: 12 }}>
+              <div style={{ marginTop: SPACE.md }}>
                 <Eyebrow>{t("recentCalls")}{llm.truncated ? t("latestOf", llm.calls.length, llm.totals.calls) : ""}</Eyebrow>
                 <DataTable<CallRow>
                   data={callRows} columns={callColumns} tableId="job-drawer-llm-calls"
@@ -292,7 +292,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           )}
 
           {links && (links.tour_versions.length > 0 || links.content_pieces.length > 0 || links.tour_id) && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: SPACE.lg }}>
               <Eyebrow>{t("wrote")}</Eyebrow>
               {links.tour_id && (
                 <Row label={t("tour")}>

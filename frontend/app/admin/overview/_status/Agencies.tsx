@@ -10,7 +10,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { DataTable, K, Select, apiGet, useFormat, useLang, useUrlFilters, type ColumnDef } from "../../../_kit";
+import { DataTable, K, Select, apiGet, useFormat, useLang, useUrlFilters, type ColumnDef, TYPE } from "../../../_kit";
 import { fmtNum, type View } from "@/lib/opsStatus";
 import { agencyLabel, tenantParam, tenantsQuery, type AgencyRef, type TenantsResp } from "@/lib/opsStatusP2";
 import { fmtUsd } from "@/lib/numberFormat";
@@ -29,7 +29,7 @@ function Ranking<T extends AgencyRef>({ title, rows, cols, testId, t }: {
 }) {
   return (
     <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid={testId}>
-      <b style={{ color: K.ink, fontSize: 13 }}>{title}</b>
+      <b style={{ color: K.ink, fontSize: TYPE.small }}>{title}</b>
       {rows.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
         <DataTable<T> tableId={testId} data={rows} columns={cols} getRowId={(r) => r.tenant_id} searchable={false}
           paginate={false} compact tableMinWidth={280} />)}
@@ -97,7 +97,7 @@ function ServerErrors({ a, t }: { a: Agency; t: PT }) {
   const pct = a.server_error_pct == null ? "—" : `${fmtNum(a.server_error_pct)} %`;
   return (
     <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid="status-agency-5xx">
-      <b style={{ color: K.ink, fontSize: 13 }}>{t("agServer")}</b>
+      <b style={{ color: K.ink, fontSize: TYPE.small }}>{t("agServer")}</b>
       <span style={small}>{t("agServerTotals", a.server_errors ?? 0, a.api_calls ?? 0, pct)}</span>
       {rows.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
         <DataTable<Endpoint> tableId="status-agency-5xx" data={rows} searchable={false} paginate={false} compact
@@ -137,13 +137,13 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
   return (
     <>
       {!a.known && <span style={small}>{t("agUnknown")}</span>}
-      <span style={{ fontSize: 13, color: K.ink }} data-testid="status-agency-totals">
+      <span style={{ fontSize: TYPE.small, color: K.ink }} data-testid="status-agency-totals">
         <b>{agencyLabel(a)}</b>{" · "}{t("agTotals", fmtUsd(a.cost_usd, lang), a.requests, a.ai_failed,
           a.jobs_failed)}
       </span>
       <div style={grid}>
         <div style={box}>
-          <b style={{ color: K.ink, fontSize: 13 }}>{t("agSpend")}</b>
+          <b style={{ color: K.ink, fontSize: TYPE.small }}>{t("agSpend")}</b>
           {a.by_stage.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
             <DataTable<Stage> tableId="status-agency-stage" data={a.by_stage} searchable={false} paginate={false}
               compact tableMinWidth={280} getRowId={(r) => `${r.app}:${r.stage ?? ""}`} columns={[
@@ -154,7 +154,7 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
               ]} />)}
         </div>
         <div style={box}>
-          <b style={{ color: K.ink, fontSize: 13 }}>{t("agErrors")}</b>
+          <b style={{ color: K.ink, fontSize: TYPE.small }}>{t("agErrors")}</b>
           {a.ai_errors.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
             <DataTable<Cls> tableId="status-agency-errors" data={a.ai_errors} searchable={false} paginate={false}
               compact tableMinWidth={240} getRowId={(r) => r.error_class} columns={[
@@ -163,7 +163,7 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
               ]} />)}
         </div>
         <div style={box}>
-          <b style={{ color: K.ink, fontSize: 13 }}>{t("agJobs")}</b>
+          <b style={{ color: K.ink, fontSize: TYPE.small }}>{t("agJobs")}</b>
           {a.failed_jobs.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
             <DataTable<Kind> tableId="status-agency-jobs" data={a.failed_jobs} searchable={false} paginate={false}
               compact tableMinWidth={260} getRowId={(r) => r.kind} columns={[

@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { Eye } from "lucide-react";
-import { Button, Field, K, Modal, Select, Textarea, useT } from "../../../_kit";
+import { Button, Field, K, Modal, Select, Textarea, useT, SPACE, TYPE } from "../../../_kit";
 import { STAFF_VIEW_AS } from "../../../_kit/staffViewAs.messages";
 import { DEFAULT_MINUTES, MINUTE_CHOICES, REASON_MAX, REASON_MIN } from "@/lib/viewAs";
 import { DEFAULT_ROLE_VIEW_REASON, STAFF_VIEW_AS_API } from "@/lib/staffViewAs";
@@ -61,8 +61,8 @@ export function RoleViewStart({ role, label }: { role: string; label: string }) 
             <Button variant="primary" onClick={start} disabled={busy}>{busy ? t("starting") : t("start")}</Button>
           </>
         }>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 13 }}>{t("startIntro")}</p>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+          <p style={{ margin: 0, fontSize: TYPE.small }}>{t("startIntro")}</p>
           <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
             <Textarea value={reason} maxLength={REASON_MAX} rows={2} onChange={(e) => setReason(e.target.value)} />
           </Field>
@@ -70,7 +70,7 @@ export function RoleViewStart({ role, label }: { role: string; label: string }) 
             <Select value={String(minutes)} onChange={(e) => setMinutes(Number(e.target.value))}
               options={MINUTE_CHOICES.map((n) => ({ value: String(n), label: t("minutesOption", n) }))} />
           </Field>
-          {error && <p role="alert" style={{ margin: 0, fontSize: 13, color: K.danger }}>{error}</p>}
+          {error && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{error}</p>}
         </div>
       </Modal>
     </>

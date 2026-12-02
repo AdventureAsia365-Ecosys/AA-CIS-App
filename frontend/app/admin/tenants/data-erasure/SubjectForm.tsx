@@ -8,7 +8,7 @@
 
 import { Play } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
-import { Button, K, ReadOnlyNote, Tabs, mono, useFormat, useT, Input } from "../../../_kit";
+import { Button, K, ReadOnlyNote, Tabs, mono, useFormat, useT, Input, SPACE, TYPE } from "../../../_kit";
 import {
   emailLooksValid, emailSha256, hoursSince, tenantIdProblem, type Subject, type TenantOption,
 } from "@/lib/dataErasure";
@@ -32,7 +32,7 @@ function RunDryRun({ canWrite, disabled, busy, onRun }: {
       <Button variant="primary" onClick={onRun} disabled={disabled}>
         <Play size={13} /> {busy ? t("starting") : t("runDry")}
       </Button>
-      <span style={{ fontSize: 12.5, color: K.muted }}>{t("readOnly")}</span>
+      <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("readOnly")}</span>
     </>
   );
 }
@@ -102,7 +102,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
 
   return (
     <Section title={t("subjectTitle")} testId="erasure-subject">
-      <div style={{ marginBottom: 12 }}>
+      <div style={{ marginBottom: SPACE.md }}>
         <Tabs
           tabs={[{ key: "tenant", label: t("tabTenant") }, { key: "traveller", label: t("tabTraveller") }]}
           active={subject}
@@ -110,7 +110,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
         />
       </div>
       {subject === "tenant" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: SPACE.md }}>
           {offboarded.length > 0 && (
             <TenantSelect label={t("offboardedTenant")} includeInactive offer={isOffboarded} optionText={optionText}
               extraOptions={otherOption} value={picked} onChange={setPicked} testId="erasure-tenant-select" />
@@ -134,7 +134,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
             </label>
           )}
           {pickedRow && days !== null && retentionDays !== undefined && (
-            <div style={{ fontSize: 12.5, color: K.body, alignSelf: "end" }}>
+            <div style={{ fontSize: TYPE.small, color: K.body, alignSelf: "end" }}>
               {t("offboardedAgo", Math.floor(days / 24), retentionDays)}
               {days / 24 < retentionDays ? t("retentionWaits") : t("retentionPassed")}
             </div>
@@ -160,7 +160,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
             </span>
           </label>
           {lastHash && (
-            <div style={{ fontSize: 12.5, color: K.muted }}>
+            <div style={{ fontSize: TYPE.small, color: K.muted }}>
               {t("lastHash")} <span style={{ fontFamily: mono }}>{lastHash.slice(0, 12)}…</span>
             </div>
           )}
@@ -169,7 +169,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
       {tenantsError && subject === "tenant" && (
         <div style={{ marginTop: 10 }}><Notice tone="warning">{t("tenantsNotLoaded", tenantsError)}</Notice></div>
       )}
-      {error && <div style={{ marginTop: 12 }}><Notice tone="danger" testId="erasure-run-error">{error}</Notice></div>}
+      {error && <div style={{ marginTop: SPACE.md }}><Notice tone="danger" testId="erasure-run-error">{error}</Notice></div>}
       <div style={{ marginTop: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <RunDryRun canWrite={canWrite} disabled={!canRun} busy={busy} onRun={run} />
       </div>

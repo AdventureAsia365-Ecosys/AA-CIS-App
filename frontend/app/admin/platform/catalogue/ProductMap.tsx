@@ -17,7 +17,7 @@ import { ArrowRight, BookOpen, ExternalLink, Map as MapIcon, RefreshCw, SlidersH
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, Drawer, LinkButton, EmptyState, ErrorState, FilterBar, KpiTile, PageFrame, PageHeader, Section,
-  SkeletonStyle, Tabs, apiGet, mono, useFormat, useLang, useT, useUrlFilters, K, type ColumnDef, type Tone,
+  SkeletonStyle, Tabs, apiGet, mono, useFormat, useLang, useT, useUrlFilters, K, type ColumnDef, type Tone, SPACE, TYPE, space,
 } from "../../../_kit";
 import {
   CATALOGUE_PATH, CONDITION_KINDS, EXTERNAL, STATUSES, conditionKinds, docHref, graphEdges, graphLayout, localName,
@@ -28,8 +28,8 @@ import {
 import { CATALOGUE } from "./messages";
 
 const KEY = ["product-catalogue"];
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const chipRow = { display: "flex", flexWrap: "wrap", gap: 4 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const chipRow = { display: "flex", flexWrap: "wrap", gap: SPACE.xs } as const;
 const STATUS_TONE: Record<CatalogueStatus, Tone> = { live: "success", beta: "info", planned: "neutral", retired: "danger" };
 const STATUS_LABEL = {
   live: "statuslive", beta: "statusbeta", planned: "statusplanned", retired: "statusretired",
@@ -52,7 +52,7 @@ function useCatalogueT() {
 type CT = ReturnType<typeof useCatalogueT>;
 
 function Code({ children, nowrap = false }: { children: React.ReactNode; nowrap?: boolean }) {
-  return <code style={{ fontFamily: mono, fontSize: 11.5, color: K.ink, overflowWrap: "anywhere",
+  return <code style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, overflowWrap: "anywhere",
     ...(nowrap ? { whiteSpace: "nowrap", flexShrink: 0 } : {}) }}>{children}</code>;
 }
 
@@ -72,7 +72,7 @@ function AppName({ id, data, short = false }: { id: string; data: CatalogueResp;
 
 function FromTo({ i, data }: { i: CatalogueIntegration; data: CatalogueResp }) {
   return (
-    <span style={{ ...small, display: "inline-flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+    <span style={{ ...small, display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
       <AppName id={i.producer} data={data} short /> <ArrowRight size={11} />
       {i.consumers.map((c, n) => <span key={c}><AppName id={c} data={data} short />{n < i.consumers.length - 1 && ","}</span>)}
     </span>
@@ -95,9 +95,9 @@ function ConditionDetail({ c, data }: { c: Conditions; data: CatalogueResp }) {
   const kinds = conditionKinds(c);
   if (!kinds.length && !c.note) return <span style={small}>{t("none")}</span>;
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gap: SPACE.sm }}>
       {kinds.map((k) => (
-        <div key={k} style={{ display: "grid", gap: 4 }}>
+        <div key={k} style={{ display: "grid", gap: SPACE.xs }}>
           <span style={{ ...small, fontWeight: 600 }}>{t(COND_LABEL[k])}</span>
           <span style={{ display: "grid", gap: 3 }}>
             {(c[k] as string[]).map((name) => {
@@ -120,10 +120,10 @@ function ConditionDetail({ c, data }: { c: Conditions; data: CatalogueResp }) {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gap: 4 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase",
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <span style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase",
         color: K.muted }}>{label}</span>
-      <div style={{ fontSize: 13, color: K.ink, lineHeight: 1.5 }}>{children}</div>
+      <div style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5 }}>{children}</div>
     </div>
   );
 }
@@ -133,7 +133,7 @@ function IdChip({ id, onClick }: { id: string; onClick?: () => void }) {
     ? <LinkButton size="sm" onClick={onClick} testId={`catalogue-open-${id}`}
       style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px", fontFamily: mono }}>{id}</LinkButton>
     : <span style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px", fontFamily: mono,
-      fontSize: 11.5, color: K.ink }}>{id}</span>;
+      fontSize: TYPE.caption, color: K.ink }}>{id}</span>;
 }
 
 // ── Apps ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -142,15 +142,15 @@ function AppsTab({ data, go }: { data: CatalogueResp; go: (tab: Tab, app: string
   const t = useCatalogueT();
   const lang = useLang();
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: SPACE.md }}>
       {data.apps.map((a) => (
         <Section key={a.id} testId={`catalogue-app-${a.id}`} title={localName(a, lang)}
           description={a.repo ? <Code>{a.repo}</Code> : undefined}
           bodyStyle={{ display: "grid", gap: 10 }}>
-          <div style={{ fontSize: 13, color: K.ink, lineHeight: 1.55 }}>{localSummary(a, lang)}</div>
+          <div style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.55 }}>{localSummary(a, lang)}</div>
           <div style={small}>{t("featuresOf", a.features ?? 0, a.live ?? 0)}
             {a.surface ? <> · {t("surfaceOf", a.surface)}</> : null}</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <Button size="sm" variant="secondary" onClick={() => go("features", a.id)}>{t("showFeatures")}</Button>
             <Button size="sm" variant="ghost" onClick={() => go("links", a.id)}>{t("showLinks")}</Button>
           </div>
@@ -169,10 +169,10 @@ function FeatureDrawer({ f, data, onClose, openFeature, openLink }: {
   const t = useCatalogueT();
   const lang = useLang();
   return (
-    <Drawer open onClose={onClose} width={560} title={<span style={{ display: "inline-flex", gap: 8, alignItems: "center",
+    <Drawer open onClose={onClose} width={560} title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center",
       flexWrap: "wrap" }}><Code>{f.id}</Code> {localName(f, lang)}</span>}>
-      <div style={{ display: "grid", gap: 16 }} data-testid="catalogue-feature-drawer">
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "grid", gap: SPACE.lg }} data-testid="catalogue-feature-drawer">
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <StatusBadge status={f.status} />
           <span style={small}><AppName id={f.app} data={data} /> · {t("module")} <Code nowrap>{f.module}</Code> ·{" "}
             {t("owner")} <Code nowrap>{f.owner}</Code></span>
@@ -182,7 +182,7 @@ function FeatureDrawer({ f, data, onClose, openFeature, openLink }: {
         <Field label={t("needs")}><ConditionDetail c={f.conditions} data={data} /></Field>
         {f.surface.length > 0 && (
           <Field label={t("surface")}>
-            <span style={{ display: "grid", gap: 2 }}>{f.surface.map((s) => <Code key={s}>{s}</Code>)}</span>
+            <span style={{ display: "grid", gap: SPACE["2xs"] }}>{f.surface.map((s) => <Code key={s}>{s}</Code>)}</span>
           </Field>
         )}
         {f.depends_on.length > 0 && (
@@ -197,9 +197,9 @@ function FeatureDrawer({ f, data, onClose, openFeature, openLink }: {
         )}
         {f.uat.length > 0 && (
           <Field label={t("uat")}>
-            <span style={{ display: "grid", gap: 4 }}>
+            <span style={{ display: "grid", gap: SPACE.xs }}>
               {f.uat.map((id) => (
-                <span key={id} style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
+                <span key={id} style={{ display: "flex", gap: SPACE.sm, alignItems: "baseline" }}>
                   <Code nowrap>{id}</Code><span style={small}>{data.scenarios[id]?.story ?? ""}</span>
                 </span>
               ))}
@@ -228,7 +228,7 @@ function FeaturesTab({ data, onOpen }: { data: CatalogueResp; onOpen: (id: strin
   const columns = useMemo<ColumnDef<CatalogueFeature, unknown>[]>(() => [
     { id: "feature", header: t("colFeature"), accessorFn: (f) => `${f.id} ${localName(f, lang)}`,
       cell: ({ row: { original: f } }) => (
-        <div style={{ display: "grid", gap: 2 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{localName(f, lang)}</span>
           <span style={small}><Code>{f.id}</Code> · {f.module}</span>
         </div>
@@ -242,11 +242,11 @@ function FeaturesTab({ data, onOpen }: { data: CatalogueResp; onOpen: (id: strin
     { id: "needs", header: t("colNeeds"), enableSorting: false,
       cell: ({ row: { original: f } }) => <ConditionChips c={f.conditions} /> },
     { id: "uat", header: t("colEvidence"), accessorFn: (f) => f.uat.length,
-      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: 12 }}>{String(getValue())}</span> },
+      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(getValue())}</span> },
   ], [t, lang, data]);
   const apps = data.apps.map((a) => ({ value: a.id, label: localName(a, lang) }));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <FilterBar testId="catalogue-feature-filters" search={{ placeholder: t("search") }} selects={[
         { key: "app", label: t("app"), allLabel: t("allApps"), options: apps, width: 200 },
         { key: "status", label: t("status"), allLabel: t("allStatuses"),
@@ -270,10 +270,10 @@ function LinkDrawer({ i, data, onClose, openFeature }: {
 }) {
   const t = useCatalogueT();
   return (
-    <Drawer open onClose={onClose} width={560} title={<span style={{ display: "inline-flex", gap: 8, alignItems: "center",
+    <Drawer open onClose={onClose} width={560} title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center",
       flexWrap: "wrap" }}><Code>{i.id}</Code> {i.name}</span>}>
-      <div style={{ display: "grid", gap: 16 }} data-testid="catalogue-link-drawer">
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "grid", gap: SPACE.lg }} data-testid="catalogue-link-drawer">
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           <StatusBadge status={i.status} />
           <Badge tone="purple" dot={false}>{t(KIND_LABEL[i.kind] ?? "kindm2m")}</Badge>
           {i.personal_data && <Badge tone="warning">{t("colPersonal")}</Badge>}
@@ -317,7 +317,7 @@ function LinksTab({ data, onOpen }: { data: CatalogueResp; onOpen: (id: string) 
   const columns = useMemo<ColumnDef<CatalogueIntegration, unknown>[]>(() => [
     { id: "link", header: t("colLink"), accessorFn: (i) => `${i.id} ${i.name}`,
       cell: ({ row: { original: i } }) => (
-        <div style={{ display: "grid", gap: 2 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{i.name}</span>
           <span style={small}><Code>{i.id}</Code></span>
         </div>
@@ -340,7 +340,7 @@ function LinksTab({ data, onOpen }: { data: CatalogueResp; onOpen: (id: string) 
   ], [t, data]);
   const apps = data.apps.map((a) => ({ value: a.id, label: localName(a, lang) }));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <FilterBar testId="catalogue-link-filters" search={{ placeholder: t("search") }} selects={[
         { key: "app", label: t("app"), allLabel: t("allApps"), options: apps, width: 200 },
         { key: "status", label: t("status"), allLabel: t("allStatuses"),
@@ -364,16 +364,16 @@ function JourneysTab({ data, openFeature, openLink }: {
   const lang = useLang();
   if (!data.journeys.length) return <EmptyState title={t("noRows")} />;
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ display: "grid", gap: SPACE.md }}>
       {data.journeys.map((j) => (
         <Section key={j.id} testId={`catalogue-journey-${j.id}`}
-          title={<span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}><Code nowrap>{j.id}</Code>
+          title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }}><Code nowrap>{j.id}</Code>
             {localName(j, lang)}</span>}
-          description={localSummary(j, lang)} bodyStyle={{ display: "grid", gap: 12 }}>
-          <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 10 }}>
+          description={localSummary(j, lang)} bodyStyle={{ display: "grid", gap: SPACE.md }}>
+          <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: 10 }}>
             {j.steps.map((s, n) => (
-              <li key={n} style={{ fontSize: 13, color: K.ink }}>
-                <div style={{ fontWeight: 600, marginBottom: 4 }}>{localName(s, lang)}</div>
+              <li key={n} style={{ fontSize: TYPE.small, color: K.ink }}>
+                <div style={{ fontWeight: 600, marginBottom: SPACE.xs }}>{localName(s, lang)}</div>
                 <span style={chipRow}>
                   {(s.features ?? []).map((id) => <IdChip key={id} id={id} onClick={() => openFeature(id)} />)}
                   {(s.integrations ?? []).map((id) => <IdChip key={id} id={id} onClick={() => openLink(id)} />)}
@@ -408,8 +408,8 @@ function GraphTab({ data }: { data: CatalogueResp }) {
   const label = (id: string) => (id === EXTERNAL ? t("external")
     : shortName(localName(data.apps.find((a) => a.id === id) ?? { name: id }, lang)));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
-      <Section bodyStyle={{ display: "grid", gap: 8 }} testId="catalogue-graph">
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
+      <Section bodyStyle={{ display: "grid", gap: SPACE.sm }} testId="catalogue-graph">
         <div style={small}>{t("graphNote")}</div>
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t("tabGraph")}
           style={{ width: "100%", height: "auto", maxHeight: 560 }}>
@@ -460,8 +460,8 @@ function GraphTab({ data }: { data: CatalogueResp }) {
       <Section title={t("graphTable")} padded={false}>
         <div style={{ display: "grid" }}>
           {edges.map((e) => (
-            <div key={`${e.from}-${e.to}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center",
-              padding: "8px 14px", borderTop: `1px solid ${K.line}`, fontSize: 13 }}>
+            <div key={`${e.from}-${e.to}`} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center",
+              padding: "8px 14px", borderTop: `1px solid ${K.line}`, fontSize: TYPE.small }}>
               <strong>{label(e.from)}</strong> <ArrowRight size={12} /> <strong>{label(e.to)}</strong>
               <span style={chipRow}>{e.ids.map((id) => <IdChip key={id} id={id} />)}</span>
             </div>
@@ -579,7 +579,7 @@ export default function ProductMap() {
     <PageFrame>
       <SkeletonStyle />
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><MapIcon size={18} /> {t("title")}</span>}
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><MapIcon size={18} /> {t("title")}</span>}
         description={<Description data={data} t={t} />}
         actions={<Button size="sm" variant="secondary" onClick={() => refresh.mutate()}
           disabled={busy} testId="catalogue-refresh">

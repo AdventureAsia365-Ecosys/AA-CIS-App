@@ -15,7 +15,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea, useT, useToast,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   PLANS_KEY, addOnDecisionPath, addOnRequestPath, addOnRequestsKey, addOnRequestsPath, approveBody, requestShown,
@@ -70,7 +70,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
     <Drawer open onClose={onClose} width={480}
       title={verb === "approve" ? t("approveTitle", product) : t("declineTitle", product)}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={run.isPending}>{t("close")}</Button>
           <Button variant={verb === "approve" ? "primary" : "danger"} disabled={!canSubmit || run.isPending}
             testId={`addon-request-${verb}-submit`} onClick={() => { setError(""); run.mutate(); }}>
@@ -81,7 +81,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
       <div data-testid="addon-request-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {row.note && (
           <Field label={t("colNote")}>
-            <p style={{ margin: 0, fontSize: 13, color: K.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {row.note}
             </p>
           </Field>
@@ -106,7 +106,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
           <Textarea rows={3} maxLength={500} value={text} disabled={run.isPending}
             onChange={(e) => setText(e.target.value)} />
         </Field>
-        {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+        {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       </div>
     </Drawer>
   );
@@ -154,7 +154,7 @@ export function Tenant360AddOnRequests({ tenantId, data, canDecide }: {
           );
         }
         return (
-          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, fontSize: 12 }}>
+          <span style={{ display: "flex", flexDirection: "column", minWidth: 0, fontSize: TYPE.caption }}>
             {r.plan_key && <span style={{ color: K.ink }}>{r.plan_key}</span>}
             {r.decision_note && <span style={{ color: K.muted, overflowWrap: "anywhere" }}>{r.decision_note}</span>}
             {r.decided_at && <span style={{ color: K.muted }}><DateText value={r.decided_at} /></span>}

@@ -16,7 +16,7 @@ import { useState } from "react";
 import { ReasonTag, WritingReasonChips } from "../../_components/WritingReasonChips";
 import { exemplarPath, preselect, toggledPref, type ExemplarPref, type ReasonCode } from "@/lib/writingReasons";
 import {
-  K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, Input, Textarea,
+  K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, Input, Textarea, SPACE, TYPE,
 } from "../../../_kit";
 import {
   fmtTime, usd,
@@ -103,18 +103,18 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
   };
 
   if (piece.flagged_sentences.length === 0) {
-    return <div style={{ fontSize: 12, color: K.muted }}>{t("noFlagged")}</div>;
+    return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noFlagged")}</div>;
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       {!canEdit && (
-        <div style={{ fontSize: 11.5, color: K.muted }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>
           {isAdmin ? t("cannotEditStatus", status(piece.status)) : t("onlyAdminCut")}
         </div>
       )}
       {canEdit && delivered && (
-        <div style={{ fontSize: 12, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
+        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
           {piece.published ? t("deliveredPublished") : t("deliveredExported")}
         </div>
       )}
@@ -131,15 +131,15 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
               ))}
             </div>
             <ProblemList problems={s.problems} />
-            <div style={{ fontSize: 12.5, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: "6px 8px", wordBreak: "break-word" }}>{s.sentence}</div>
+            <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: "6px 8px", wordBreak: "break-word" }}>{s.sentence}</div>
             {canEdit && (
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: SPACE.sm }}>
                 <WritingReasonChips value={reasonOf(s)} suggested={preselect(s.suggested_reason)} disabled={busy}
                                     onChange={(code) => setReasons((r) => ({ ...r, [s.key]: code }))} />
               </div>
             )}
             {canEdit && !open && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8, alignItems: "center" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: SPACE.sm, alignItems: "center" }}>
                 <span data-testid="cq-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => setCutting(s)}>{t("cut")}</Button></span>
                 <span data-testid="cq-rewrite">
                   <Button size="sm" variant="secondary" disabled={busy || !hasSource}
@@ -174,7 +174,7 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
         busy={apply.isPending}
         confirmLabel={t("cut")}
         body={
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small }}>
             <div style={{ background: K.dangerSoft, borderRadius: 6, padding: "6px 8px", color: K.ink }}>{cutting?.sentence}</div>
             {cutting && <div style={{ display: "flex", gap: 6, alignItems: "center", color: K.body }}>{t("reason")} <ReasonTag code={reasonOf(cutting)} /></div>}
             <div style={{ color: K.body }}>{t("cutBodyPiece")}</div>
@@ -190,11 +190,11 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
  *  the legacy gate that found it inside a merged entry. Shared with the T2 drawer. */
 export function ProblemList({ problems }: { problems: FlaggedSentence["problems"] }) {
   return (
-    <div style={{ fontSize: 12, color: K.body, marginBottom: 6, display: "flex", flexDirection: "column", gap: 3 }}>
+    <div style={{ fontSize: TYPE.caption, color: K.body, marginBottom: 6, display: "flex", flexDirection: "column", gap: 3 }}>
       {problems.map((p, i) => (
         <div key={i} data-testid="cq-problem" style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
           <SeverityBadge severity={markSeverity(p)} />
-          <span style={{ fontFamily: mono, fontSize: 10.5, color: K.muted }}>{p.gate}</span>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{p.gate}</span>
           <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{p.problem}</span>
           <SourceNote source={p.source && p.source !== p.gate ? p.source : null} />
         </div>
@@ -212,30 +212,30 @@ export function RewritePanel({ s, ed, busy, regenerating, onChange, onApply, onR
   const sug = ed.suggestion;
   const empty = !ed.draft.trim();
   return (
-    <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: K.muted }}>{t("before")}</div>
-      <div style={{ fontSize: 12.5, background: K.dangerSoft, color: K.ink, borderRadius: 6, padding: "6px 8px", textDecoration: "line-through", wordBreak: "break-word" }}>{s.sentence}</div>
-      <div style={{ fontSize: 11, fontWeight: 600, color: K.muted }}>
+    <div style={{ marginTop: SPACE.sm, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>{t("before")}</div>
+      <div style={{ fontSize: TYPE.small, background: K.dangerSoft, color: K.ink, borderRadius: 6, padding: "6px 8px", textDecoration: "line-through", wordBreak: "break-word" }}>{s.sentence}</div>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
         {t("after")}{sug ? t("suggestedBy", sug.model ?? t("theModel"), usd(sug.cost_usd)) : t("yourText")}
       </div>
       <Textarea
         aria-label={t("replacementAria")} value={ed.draft} rows={3} maxLength={3000}
         onChange={(e) => onChange({ draft: e.target.value })}
-        style={{ width: "100%", boxSizing: "border-box", fontSize: 12.5, lineHeight: 1.5, background: K.successSoft, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "6px 8px", fontFamily: "inherit", resize: "vertical" }}
+        style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.small, lineHeight: 1.5, background: K.successSoft, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "6px 8px", fontFamily: "inherit", resize: "vertical" }}
       />
       {/* AA-1033: the replacement is a model's suggestion the admin applies to the tenant's copy (T2 and T9 drawers). */}
       {sug && <AiNotice testId="cq-rewrite-ai-notice" />}
       {sug && !sug.replacement && (
-        <div style={{ fontSize: 12, color: K.body }}>{t("nothingLeft")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.body }}>{t("nothingLeft")}</div>
       )}
       {sug && sug.checks.length > 0 && ed.draft.trim() === sug.replacement.trim() && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           {sug.checks.map((c, i) => (
-            <div key={`${c.gate}-${i}`} style={{ fontSize: 12, color: K.ink }}>
+            <div key={`${c.gate}-${i}`} style={{ fontSize: TYPE.caption, color: K.ink }}>
               <Badge tone={c.blocking ? "danger" : "warning"} dot={false}>{gateLabel(c.gate)}</Badge> {c.violations.join(" | ")}
             </div>
           ))}
-          <div style={{ fontSize: 11.5, color: K.muted }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted }}>
             {sug.checks.some((c) => c.blocking)
               ? t("wouldRefuse")
               : t("warningsOnly")}
@@ -246,7 +246,7 @@ export function RewritePanel({ s, ed, busy, regenerating, onChange, onApply, onR
         <Input
           aria-label={t("noteAria")} placeholder={t("notePlaceholder")}
           value={ed.note} maxLength={200} onChange={(e) => onChange({ note: e.target.value })}
-          style={{ width: "100%", boxSizing: "border-box", fontSize: 12, background: K.card, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "5px 8px" }}
+          style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.caption, background: K.card, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "5px 8px" }}
         />
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -267,11 +267,11 @@ export function AdminEdits({ edits, owner }: { edits: AdminEdit[]; owner?: EditO
   const mode = useLookup(EDIT_MODE);
   const { sectionLabel } = useCqText();
   const { isAdmin } = useAdminIdentity();
-  if (edits.length === 0) return <div style={{ fontSize: 12, color: K.muted }}>{t("noAdminEdits")}</div>;
+  if (edits.length === 0) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noAdminEdits")}</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {edits.map((e, i) => (
-        <div key={`${e.created_at}-${i}`} data-testid="cq-admin-edit" style={{ fontSize: 12, borderBottom: `1px solid ${K.line}`, paddingBottom: 6 }}>
+        <div key={`${e.created_at}-${i}`} data-testid="cq-admin-edit" style={{ fontSize: TYPE.caption, borderBottom: `1px solid ${K.line}`, paddingBottom: 6 }}>
           <div style={{ color: K.muted, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
             <span>
               {fmtTime(e.created_at)} · {e.actor} · {e.details.mode ? mode(e.details.mode) : e.action}{e.details.gate ? ` · ${e.details.gate}` : ""}
@@ -311,7 +311,7 @@ function ExemplarToggles({ owner, signalId, value, canEdit }: {
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e), 8000),
   });
   if (!canEdit) {
-    return value ? <div style={{ marginTop: 4, fontSize: 11.5, color: K.muted }}>{exemplar(value)}</div> : null;
+    return value ? <div style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>{exemplar(value)}</div> : null;
   }
   return (
     <div data-testid="cq-exemplar" data-value={value ?? ""} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, alignItems: "center" }}>
@@ -337,7 +337,7 @@ export function TenantCopyNotice({ copy, what }: { copy?: TenantCopy | null; wha
   const rest = t("olderCopyBody", how, fmtTime(copy.delivered_at), copy.edits_after_delivery,
     what === "piece" ? t("whatPiece") : t("whatVersion"), copy.published_at ? t("untilRepublish") : t("untilExport"));
   return (
-    <div data-testid="cq-older-copy" style={{ fontSize: 12.5, background: K.amberSoft, borderRadius: 8, padding: "8px 10px", color: K.ink, marginBottom: 10 }}>
+    <div data-testid="cq-older-copy" style={{ fontSize: TYPE.small, background: K.amberSoft, borderRadius: 8, padding: "8px 10px", color: K.ink, marginBottom: 10 }}>
       <b>{t("olderCopy")}</b>{rest}
     </div>
   );

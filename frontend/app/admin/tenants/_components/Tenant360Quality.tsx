@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
-  K, mono, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, ChipButton,
+  K, mono, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, ChipButton, SPACE, TYPE,
 } from "../../../_kit";
 import { type TenantQuality, pct } from "./tenant360";
 import { T360 } from "./tenant360.messages";
@@ -25,7 +25,7 @@ function count(color: string) {
 }
 
 const gateColumns = (t: Translator<typeof T360.en>): ColumnDef<GateRow, unknown>[] => [
-  { accessorKey: "gate", header: t("colGate"), cell: c => <span style={{ fontFamily: mono, fontSize: 11.5 }}>{String(c.getValue())}</span> },
+  { accessorKey: "gate", header: t("colGate"), cell: c => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(c.getValue())}</span> },
   { accessorKey: "evaluated", header: t("colEvaluated"), cell: c => <span style={tabular}>{Number(c.getValue())}</span> },
   { accessorKey: "passed", header: t("colPassed"), cell: count(K.success) },
   { accessorKey: "pass_rate", header: t("colPassRate"), cell: c => <strong style={tabular}>{pct(c.getValue() as number | null)}</strong> },
@@ -35,7 +35,7 @@ const gateColumns = (t: Translator<typeof T360.en>): ColumnDef<GateRow, unknown>
 ];
 
 function H({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
 }
 
 export function Tenant360Quality({ tenantId, byChannel }: { tenantId: string; byChannel?: React.ReactNode }) {
@@ -48,15 +48,15 @@ export function Tenant360Quality({ tenantId, byChannel }: { tenantId: string; by
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 6, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
-        <span style={{ fontSize: 11.5, color: K.muted }}>{t("window")}</span>
+      <div style={{ display: "flex", gap: 6, marginBottom: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("window")}</span>
         {WINDOWS.map(d => (
           <ChipButton key={d} size="sm" selected={days === d} onClick={() => setDays(d)}>{t("days", d)}</ChipButton>
         ))}
       </div>
 
       {q.isLoading ? (
-        <div style={{ fontSize: 12, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingQuality")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingQuality")}</div>
       ) : q.isError || !q.data ? (
         <ErrorState message={t("qualityLoadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />
       ) : (
@@ -92,9 +92,9 @@ function QualityBody({ data }: { data: TenantQuality }) {
       {data.held_reasons.length > 0 && (
         <>
           <H>{t("heldReasons")}</H>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             {data.held_reasons.map(r => (
-              <div key={r.held_reason} style={{ display: "flex", gap: 12, padding: "5px 0", borderBottom: `1px solid ${K.line2}`, fontSize: 12 }}>
+              <div key={r.held_reason} style={{ display: "flex", gap: SPACE.md, padding: "5px 0", borderBottom: `1px solid ${K.line2}`, fontSize: TYPE.caption }}>
                 <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{r.held_reason}</span>
                 <span style={{ marginLeft: "auto", fontWeight: 700, color: K.amber }}>{r.count}</span>
               </div>

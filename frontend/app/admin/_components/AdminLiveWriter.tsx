@@ -9,7 +9,7 @@
 
 import { Check, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { K, sans, useT } from "../../_kit";
+import { K, sans, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./components.messages";
 
 type Step = { key: string; label: string; state: "pending" | "active" | "done" | "skipped" | "failed" };
@@ -109,11 +109,11 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
   const writing = !terminal && active;
 
   return (
-    <div style={{ fontFamily: sans, display: "flex", flexDirection: "column", gap: compact ? 12 : 16, minWidth: 0 }}>
+    <div style={{ fontFamily: sans, display: "flex", flexDirection: "column", gap: compact ? SPACE.md : SPACE.lg, minWidth: 0 }}>
       <style>{`@keyframes lw-caret{0%,100%{opacity:1}50%{opacity:0}} @keyframes spin{to{transform:rotate(360deg)}}`}</style>
 
-      <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.14em", color: K.muted }}>
+      <div aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.14em", color: K.muted }}>
           {title}
         </div>
         {steps.length === 0 ? (
@@ -122,7 +122,7 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
           steps.map((s) => <StepRow key={s.key} state={s.state} label={s.label} />)
         )}
         {snap?.status === "failed" && snap.message && (
-          <div style={{ fontSize: 12.5, color: K.danger, marginTop: 2 }}>{snap.message}</div>
+          <div style={{ fontSize: TYPE.small, color: K.danger, marginTop: SPACE["2xs"] }}>{snap.message}</div>
         )}
       </div>
 
@@ -146,7 +146,7 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
             return (
               <div key={s.key} style={{ minWidth: 0 }}>
                 {s.label && (
-                  <div style={{ fontSize: 10.5, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted2, marginBottom: 5 }}>
+                  <div style={{ fontSize: TYPE.caption, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted2, marginBottom: 5 }}>
                     {s.label}
                   </div>
                 )}
@@ -157,7 +157,7 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
                   {text}
                   {writing && s.key === lastKey && (
                     <span aria-hidden style={{
-                      display: "inline-block", width: 2, height: "1.05em", background: K.accent, marginLeft: 2,
+                      display: "inline-block", width: 2, height: "1.05em", background: K.accent, marginLeft: SPACE["2xs"],
                       verticalAlign: "text-bottom", animation: reduce ? "none" : "lw-caret 1s steps(1) infinite",
                     }} />
                   )}
@@ -178,7 +178,7 @@ function StepRow({ state, label }: { state: Step["state"]; label: string }) {
     state === "active" ? <Loader2 size={13} color={K.accent} style={{ animation: "spin 1s linear infinite" }} /> :
     <span style={{ width: 9, height: 9, borderRadius: "50%", border: `1.5px solid ${K.line}`, display: "block" }} />;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13, color: state === "pending" ? K.muted2 : K.ink, fontWeight: state === "active" ? 600 : 400 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: TYPE.small, color: state === "pending" ? K.muted2 : K.ink, fontWeight: state === "active" ? 600 : 400 }}>
       <span style={{ width: 16, height: 16, display: "grid", placeItems: "center", flexShrink: 0 }}>{icon}</span>
       {label}
     </div>

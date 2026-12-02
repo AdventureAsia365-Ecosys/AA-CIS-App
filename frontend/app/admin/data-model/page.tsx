@@ -39,7 +39,7 @@ import {
   PageFrame,
   type Tone,
   Input, Select,
-  IconButton, LinkButton, Pressable,
+  IconButton, LinkButton, Pressable, SPACE, TYPE,
 } from "../../_kit";
 import {
   changeOf,
@@ -96,12 +96,12 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: TYPE.caption,
         fontWeight: 700,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
         color: K.muted,
-        margin: "16px 0 8px",
+        margin: `${SPACE.lg} 0 ${SPACE.sm}`,
       }}
     >
       {children}
@@ -114,7 +114,7 @@ function Code({ children }: { children: React.ReactNode }) {
     <code
       style={{
         fontFamily: mono,
-        fontSize: 12,
+        fontSize: TYPE.caption,
         color: K.ink,
         background: K.neutralBg,
         padding: "1px 6px",
@@ -128,13 +128,13 @@ function Code({ children }: { children: React.ReactNode }) {
 }
 
 function Muted({ children }: { children: React.ReactNode }) {
-  return <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>{children}</span>;
+  return <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{children}</span>;
 }
 
 function SmallBadge({ tone, children, title }: { tone: Tone; children: React.ReactNode; title?: string }) {
   return (
     <span title={title} style={{ display: "inline-flex" }}>
-      <Badge tone={tone} dot={false} style={{ fontSize: 10, padding: "2px 7px" }}>
+      <Badge tone={tone} dot={false} style={{ fontSize: TYPE.caption, padding: "2px 7px" }}>
         {children}
       </Badge>
     </span>
@@ -158,7 +158,7 @@ function DiffSummary({
   const { formatDateTime } = useFormat();
   if (!diff) {
     return (
-      <Card style={{ padding: "12px 16px", marginBottom: 14 }}>
+      <Card style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: 14 }}>
         <Muted>{t("noPrevious")}</Muted>
       </Card>
     );
@@ -172,9 +172,9 @@ function DiffSummary({
     diff.edges_removed.length && t("fksRemoved", diff.edges_removed.length),
   ].filter(Boolean);
   return (
-    <Card style={{ padding: "12px 16px", marginBottom: 14 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: K.ink }}>{t("changedSince")}</span>
+    <Card style={{ padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: 14 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE.sm} ${SPACE.md}` }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink }}>{t("changedSince")}</span>
         <Muted>{previousAt ? t("previousModelAt", formatDateTime(previousAt)) : t("previousModel")}</Muted>
         <span style={{ flex: "1 1 auto" }} />
         {n > 0 && (
@@ -183,11 +183,11 @@ function DiffSummary({
           </Button>
         )}
       </div>
-      <div style={{ fontSize: 13, color: K.body, marginTop: 6 }}>
+      <div style={{ fontSize: TYPE.small, color: K.body, marginTop: 6 }}>
         {n === 0 ? t("noStructuralChange") : parts.join(" · ")}
       </div>
       {diff.tables_removed.length > 0 && (
-        <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{ marginTop: SPACE.sm, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <Muted>{t("removedLabel")}</Muted>
           {diff.tables_removed.map((id) => (
             <span key={id} style={{ textDecoration: "line-through" }}>
@@ -233,7 +233,7 @@ function TableRow({
       style={{
         display: "flex",
         flexDirection: "column",
-        gap: 4,
+        gap: SPACE.xs,
         width: "100%",
         padding: "9px 14px",
         background: selected ? K.accentTint : "transparent",
@@ -247,14 +247,14 @@ function TableRow({
       }}
     >
       <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 6px", minWidth: 0 }}>
-        <span style={{ fontFamily: mono, fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>{ref_.schema}.</span>
-        <span style={{ fontFamily: mono, fontSize: 13, fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{ref_.schema}.</span>
+        <span style={{ fontFamily: mono, fontSize: TYPE.small, fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
           {t.name}
         </span>
         {change && <SmallBadge tone={CHANGE_TONE[change]}>{tr(CHANGE_KEY[change])}</SmallBadge>}
         {t.kind && t.kind !== "table" && <SmallBadge tone="info">{t.kind}</SmallBadge>}
       </span>
-      <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", fontSize: 11, color: K.muted }}>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px", fontSize: TYPE.caption, color: K.muted }}>
         <span>{tr("colCount", t.columns.length)}</span>
         {t.foreign_keys.length > 0 && <span>{t.foreign_keys.length} FK</span>}
         {t.rls && <span>RLS{t.rls_forced ? tr("forced") : ""}</span>}
@@ -306,14 +306,14 @@ function EdgeChip({
       }}
     >
       <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, minWidth: 0 }}>
-        <span style={{ fontFamily: mono, fontSize: 12, fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
           {target}
         </span>
         {edge.cross_owner && <SmallBadge tone="purple">{t("otherApp")}</SmallBadge>}
         {!edge.cross_owner && edge.cross_schema && <SmallBadge tone="info">{t("otherSchema")}</SmallBadge>}
         {!edge.validated && <SmallBadge tone="warning">{t("notValid")}</SmallBadge>}
       </span>
-      <span style={{ fontFamily: mono, fontSize: 11, color: K.muted, overflowWrap: "anywhere" }}>{cols}</span>
+      <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{cols}</span>
     </Pressable>
   );
 }
@@ -334,7 +334,7 @@ function NeighbourMap({
   const n = useMemo(() => neighbours(model, id), [model, id]);
   const column = (title: string, icon: React.ReactNode, edges: ErdEdge[], direction: "out" | "in") => (
     <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: K.muted }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
         {icon} {title} ({edges.length})
       </div>
       {edges.length ? (
@@ -357,7 +357,7 @@ function NeighbourMap({
       style={{
         display: "grid",
         gridTemplateColumns: isPhone ? "minmax(0, 1fr)" : "minmax(0, 1fr) auto minmax(0, 1fr)",
-        gap: 12,
+        gap: SPACE.md,
         alignItems: "start",
       }}
     >
@@ -370,7 +370,7 @@ function NeighbourMap({
             border: `2px solid ${K.accent}`,
             borderRadius: RADIUS.md,
             fontFamily: mono,
-            fontSize: 12,
+            fontSize: TYPE.caption,
             fontWeight: 700,
             color: K.ink,
             maxWidth: 220,
@@ -407,24 +407,24 @@ function TableDetail({
   const td = diff?.tables_changed[ref_.id];
   return (
     <div style={{ fontFamily: sans, minWidth: 0 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
         <span style={{ fontFamily: mono, fontSize: 15, fontWeight: 700, color: K.ink, overflowWrap: "anywhere" }}>
           {ref_.id}
         </span>
         {change && <SmallBadge tone={CHANGE_TONE[change]}>{tr("sinceDump", tr(CHANGE_KEY[change]))}</SmallBadge>}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", marginTop: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.md}`, marginTop: 6 }}>
         <Muted>{tr("app", ref_.ownerApp)}</Muted>
         {t.owner_role && <Muted>{tr("owner", t.owner_role)}</Muted>}
         {t.kind && <Muted>{t.kind}</Muted>}
         <Muted>{t.rls ? tr("rlsOn", t.rls_forced) : tr("noRls")}</Muted>
         {t.is_partition && <Muted>{tr("partition")}</Muted>}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: SPACE.sm }}>
         <Muted>PK</Muted>
         {t.primary_key.length ? <Code>{colList(t.primary_key)}</Code> : <Muted>{tr("noneLower")}</Muted>}
         {t.unique_keys.map((u) => (
-          <span key={u.join(",")} style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+          <span key={u.join(",")} style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <Muted>UK</Muted>
             <Code>{colList(u)}</Code>
           </span>
@@ -434,15 +434,15 @@ function TableDetail({
       {td && (td.columns_removed?.length || td.fks_removed?.length || td.fks_added?.length || td.primary_key || td.rls) && (
         <div
           style={{
-            marginTop: 12,
-            padding: "8px 12px",
+            marginTop: SPACE.md,
+            padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: RADIUS.md,
             background: K.amberSoft,
-            fontSize: 12,
+            fontSize: TYPE.caption,
             color: K.body,
             display: "flex",
             flexDirection: "column",
-            gap: 4,
+            gap: SPACE.xs,
           }}
         >
           {td.columns_removed?.length ? <span>{tr("columnsRemoved", td.columns_removed.join(", "))}</span> : null}
@@ -471,7 +471,7 @@ function TableDetail({
                 display: "flex",
                 flexWrap: "wrap",
                 alignItems: "baseline",
-                gap: "4px 8px",
+                gap: `${SPACE.xs} ${SPACE.sm}`,
                 padding: "7px 10px",
                 borderTop: i ? `1px solid ${K.line2}` : "none",
                 minWidth: 0,
@@ -480,7 +480,7 @@ function TableDetail({
               <span
                 style={{
                   fontFamily: mono,
-                  fontSize: 12,
+                  fontSize: TYPE.caption,
                   fontWeight: c.pk ? 700 : 500,
                   color: K.ink,
                   overflowWrap: "anywhere",
@@ -489,7 +489,7 @@ function TableDetail({
               >
                 {c.name}
               </span>
-              <span style={{ fontFamily: mono, fontSize: 11, color: K.muted, overflowWrap: "anywhere" }}>{c.type}</span>
+              <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{c.type}</span>
               {c.not_null && <SmallBadge tone="neutral">{tr("notNull")}</SmallBadge>}
               {c.pk && <SmallBadge tone="accent">PK</SmallBadge>}
               {c.fk && <SmallBadge tone="info">FK</SmallBadge>}
@@ -506,7 +506,7 @@ function TableDetail({
                 </SmallBadge>
               )}
               {Array.isArray(ch) && (
-                <span style={{ flexBasis: "100%", fontSize: 11, color: K.muted, overflowWrap: "anywhere" }}>
+                <span style={{ flexBasis: "100%", fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
                   {ch.join(" · ")}
                 </span>
               )}
@@ -600,7 +600,7 @@ export default function DataModelPage() {
       />
 
       {isLoading ? (
-        <Card style={{ padding: 16 }}>
+        <Card style={{ padding: SPACE.lg }}>
           <TableSkeleton rows={8} cols={3} />
         </Card>
       ) : notPublished ? (
@@ -628,15 +628,15 @@ export default function DataModelPage() {
             onToggleChangedOnly={() => setChangedOnly((v) => !v)}
           />
 
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 14 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, marginBottom: 14 }}>
             <label
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
+                gap: SPACE.sm,
                 flex: "1 1 240px",
                 minWidth: 0,
-                padding: "8px 12px",
+                padding: `${SPACE.sm} ${SPACE.md}`,
                 background: K.card,
                 border: `1px solid ${K.line}`,
                 borderRadius: RADIUS.md,
@@ -659,7 +659,7 @@ export default function DataModelPage() {
                   outline: "none",
                   background: "transparent",
                   color: K.ink,
-                  fontSize: 13,
+                  fontSize: TYPE.small,
                   fontFamily: sans,
                 }}
               />
@@ -679,7 +679,7 @@ export default function DataModelPage() {
                 color: K.ink,
                 border: `1px solid ${K.line}`,
                 borderRadius: RADIUS.md,
-                fontSize: 13,
+                fontSize: TYPE.small,
                 fontFamily: sans,
                 maxWidth: "100%",
                 minWidth: 0,
@@ -719,15 +719,15 @@ export default function DataModelPage() {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 8,
+                  gap: SPACE.sm,
                   padding: "10px 14px",
-                  fontSize: 12,
+                  fontSize: TYPE.caption,
                   color: K.muted,
                 }}
               >
                 <span>{t("shownOf", shown.length, tableCount)}</span>
                 {neighboursOnly && selected && (
-                  <LinkButton size="sm" weight="regular" onClick={() => setNeighboursOnly(false)} style={{ gap: 4 }}>
+                  <LinkButton size="sm" weight="regular" onClick={() => setNeighboursOnly(false)} style={{ gap: SPACE.xs }}>
                     <ArrowLeft size={12} /> {t("allTables")}
                   </LinkButton>
                 )}
@@ -748,7 +748,7 @@ export default function DataModelPage() {
                   <EmptyState title={t("noMatchTitle")} description={t("noMatchBody")} />
                 )}
                 {shown.length > LIST_LIMIT && (
-                  <div style={{ padding: "10px 14px", fontSize: 12, color: K.muted }}>
+                  <div style={{ padding: "10px 14px", fontSize: TYPE.caption, color: K.muted }}>
                     {t("more", shown.length - LIST_LIMIT)}
                   </div>
                 )}

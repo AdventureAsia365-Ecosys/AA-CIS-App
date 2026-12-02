@@ -4,7 +4,7 @@
 // Ecosystem status card links straight to the Catalogue. Admin only (lib/rbac.ts PAGE_RULES /admin/platform; backend
 // ops.read / alerts.write).
 import { Suspense } from "react";
-import { PageFrame, Tabs, ToastProvider, useT, useUrlFilters } from "../../../_kit";
+import { PageFrame, Tabs, ToastProvider, useT, useUrlFilters, SPACE } from "../../../_kit";
 import AlertRecipients from "./AlertRecipients";
 import AlertsCatalogue from "./AlertsCatalogue";
 import { CATALOGUE } from "./catalogue.messages";
@@ -17,7 +17,7 @@ function AlertsTabs() {
   const tab: Tab = get("tab") === "recipients" ? "recipients" : "catalogue";
   return (
     <PageFrame>
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: SPACE.lg }}>
         <Tabs ariaLabel={t("pageTitle")} active={tab} testId="alerts-tabs" variant="underline"
           onChange={(next) => setMany({ tab: next === "catalogue" ? null : next, q: null, app: null, type: null,
             severity: null, state: null, edit: null, gaps: null })}

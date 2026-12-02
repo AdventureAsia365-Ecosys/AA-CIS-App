@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import {
-  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, useFormat, useLang, useT, Input, Select,
+  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, useFormat, useLang, useT, Input, Select, SPACE, TYPE,
 } from "../../_kit";
 import { JOBS } from "./messages";
 import {
@@ -85,7 +85,7 @@ export default function JobsTable(props: JobsTableProps) {
   const { formatDateTime: fmtTime } = useFormat();
 
   const inputStyle: React.CSSProperties = {
-    fontSize: 12, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6,
+    fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6,
     background: K.card, color: K.ink3, minWidth: 0,
   };
 
@@ -102,7 +102,7 @@ export default function JobsTable(props: JobsTableProps) {
         const slow = j.status === "running" && exp != null && secs != null && secs > exp;
         const rel = releases(j);
         return (
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
             <span style={{ fontFamily: mono, fontWeight: 600, color: K.ink }}>{j.kind}</span>
             {slow && <span title={t("expectedUnder", fmtSeconds(exp!))}><Badge tone="warning" dot={false}>{t("slow")}</Badge></span>}
             {rel > 0 && (j.status === "running" || j.status === "queued") && (
@@ -122,7 +122,7 @@ export default function JobsTable(props: JobsTableProps) {
         return (
           <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
             <StatusBadge status={j.status} />
-            {j.cancel_requested && j.status === "running" && <span style={{ fontSize: 11, color: K.muted }}>{t("cancelling")}</span>}
+            {j.cancel_requested && j.status === "running" && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("cancelling")}</span>}
           </span>
         );
       },
@@ -148,7 +148,7 @@ export default function JobsTable(props: JobsTableProps) {
         const eta = etas[j.id] ?? null;
         return (
           <div style={{ minWidth: 150 }}>
-            <div style={{ fontSize: 11.5, color: K.body }}>
+            <div style={{ fontSize: TYPE.caption, color: K.body }}>
               {p.step || phase} · <span style={{ fontFamily: mono }}>{p.done}/{p.total}</span>
               {j.status === "running" && eta && <span style={{ color: K.muted }}>{t("eta", eta)}</span>}
             </div>
@@ -198,7 +198,7 @@ export default function JobsTable(props: JobsTableProps) {
         const canRetry = j.status === "failed" || j.status === "stopped_budget" || j.status === "cancelled";
         if (!cancellable && !canRetry) return null;
         return (
-          <div style={{ display: "flex", gap: 8, whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ display: "flex", gap: SPACE.sm, whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
             {cancellable && <Button size="sm" variant="danger" disabled={busyId === j.id} onClick={() => onAct(j, "cancel")}>{t("cancel")}</Button>}
             {canRetry && <Button size="sm" disabled={busyId === j.id} onClick={() => onAct(j, "retry")}>{t("retry")}</Button>}
           </div>
@@ -254,7 +254,7 @@ export default function JobsTable(props: JobsTableProps) {
       emptyDescription={t("emptyDesc")}
       onRowClick={(j) => onRowClick(j.id)}
       toolbarExtra={
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           {/* Server-side search (id prefix / kind / created_by). In the fallback (no server total)
               the DataTable's own client search box is used instead (searchable above). */}
           {supportsServer && (
@@ -277,11 +277,11 @@ export default function JobsTable(props: JobsTableProps) {
           <datalist id="jobs-created-by">
             {createdByOptions.map(o => <option key={o} value={o} label={principalLabel(o, { scheduler: t("scheduler"), several: t("schedulerSeveral") })} />)}
           </datalist>
-          <label style={{ fontSize: 11, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             {t("since")}
             <Input type="date" value={since} onChange={e => onSinceChange(e.target.value)} aria-label={t("createdSince")} style={inputStyle} />
           </label>
-          <label style={{ fontSize: 11, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             {t("until")}
             <Input type="date" value={until} onChange={e => onUntilChange(e.target.value)} aria-label={t("createdUntil")} style={inputStyle} />
           </label>

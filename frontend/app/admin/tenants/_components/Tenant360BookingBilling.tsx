@@ -10,17 +10,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { Badge, DateText, ErrorState, K, KpiTile, Money, Section, Spinner, apiGet, sans, useT } from "../../../_kit";
+import { Badge, DateText, ErrorState, K, KpiTile, Money, Section, Spinner, apiGet, sans, useT, SPACE, TYPE } from "../../../_kit";
 import { bookingAgencyCommercialUrl, bookingAgencyInvoicesUrl } from "@/lib/apps";
 import {
   accountStatusTone, bookingBillingKey, bookingBillingPath, bookingStatusTone, overdueEntries, type BookingBillingResp,
 } from "@/lib/bookingBilling";
 import { T360_BOOKING } from "./bookingBilling.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
 
 const linkStyle = {
-  display: "inline-flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600,
+  display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
   color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
 } as const;
 
@@ -65,7 +65,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
     const overdue = overdueEntries(b?.overdue_amount);
     const reason = d.account.suspend_reason;
     body = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {!d.available && <p role="status" style={small} data-testid="t360-booking-unavailable">{t("unavailable")}</p>}
         {d.available && !b && <p style={small} data-testid="t360-booking-no-row">{t("noRow")}</p>}
         {b && (
@@ -75,7 +75,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
                 value={<Badge tone={bookingStatusTone(b.status)}>{statusLabel(b.status)}</Badge>} />
               <KpiTile size="sm" label={t("overdue")} testId="t360-booking-overdue"
                 value={overdue.length === 0 ? t("overdueNone") : (
-                  <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
                     {overdue.map(([code, amount]) => <Money key={code} amount={amount} currency={code} />)}
                   </span>
                 )}
@@ -93,7 +93,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
             </p>
           </>
         )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", alignItems: "center", fontSize: 12 }}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", alignItems: "center", fontSize: TYPE.caption }}
           data-testid="t360-booking-cis-side">
           <span style={{ color: K.muted }}>{t("cisSide")}</span>
           <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -105,7 +105,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
               </span>
             )}
           </span>
-          <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+          <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
             <span style={{ color: K.ink, fontWeight: 600 }}>{t("subscriptions")}</span>
             {d.subscriptions.length === 0 && <span style={{ color: K.muted }}>{t("noSubscriptions")}</span>}
             {d.subscriptions.map((s) => (
@@ -122,7 +122,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
 
   return (
     <Section title={t("title")} description={t("description")} actions={<OpenInBooking tenantId={tenantId} />}
-      testId="t360-booking-billing" style={{ marginBottom: 16 }}>
+      testId="t360-booking-billing" style={{ marginBottom: SPACE.lg }}>
       {body}
     </Section>
   );

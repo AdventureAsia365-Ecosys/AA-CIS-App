@@ -10,7 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Button, Field, Input, K, LinkButton, Modal, SegmentedControl, Textarea, apiErrorMessage, apiSend, useFormat,
-  useToast,
+  useToast, SPACE,
 } from "../../../_kit";
 import {
   isoToLocal, localToIso, muteProblem, reasonOk, snoozeHoursOf, snoozeOptions, snoozeRequest, type AckRules,
@@ -100,7 +100,7 @@ function AckDialog({ item, rules, range, onClose }: {
         <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
         <Button disabled={!ready} onClick={save} testId="status-ack-save">{busy ? t("ackSaving") : t("ackSave")}</Button>
       </span>}>
-      <div style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "grid", gap: SPACE.md }}>
         <SegmentedControl<Action> label={t("status")} size="sm" testId="status-ack-action" value={action}
           onChange={setAction} options={[{ value: "ack", label: t("ack") }, { value: "snooze", label: t("snooze") },
             { value: "mute", label: t("mute") }]} />
@@ -167,7 +167,7 @@ export function AckTrail({ rows }: { rows: { id: number; item_id: string; title:
   return (
     <details data-testid="status-ack-trail">
       <summary style={{ ...small, cursor: "pointer" }}>{t("ackTrail", rows.length)}</summary>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18, ...small, display: "grid", gap: 4 }}>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 18, ...small, display: "grid", gap: SPACE.xs }}>
         {rows.map((r) => (
           <li key={r.id} style={{ overflowWrap: "anywhere" }}>
             <b style={{ color: K.ink }}>{r.title ?? r.item_id}</b>{" · "}

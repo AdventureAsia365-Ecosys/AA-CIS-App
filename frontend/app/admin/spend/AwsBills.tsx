@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import {
   ApiError, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, K, RADIUS, SkeletonBar,
   SkeletonStyle, WriteOnly, apiGet, apiSend, downloadCsv, sans, useAdminIdentity, useFormat, useLang, useT,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, officialTotal, pdfFilename, sealNote,
@@ -33,10 +33,10 @@ const STATUS_WORD: Record<BillStatus, "statusEstimated" | "statusFinal" | "statu
 };
 type MoneyKey = "unblended_total" | "net_unblended_total" | "tax_total" | "credit_total" | "marketplace_total";
 
-const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const panelStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0,
 };
 const num: React.CSSProperties = {
   display: "block", textAlign: "right", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap",
@@ -90,11 +90,11 @@ function BillsHeader({ data }: { data: BillsResp | undefined }) {
   const waiting = (data?.accounts ?? []).filter(notReadYet);
   return (
     <>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", justifyContent: "space-between",
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-start", justifyContent: "space-between",
         minWidth: 0 }}>
-        <div style={{ ...noteStyle, fontSize: 13, flex: "1 1 320px", minWidth: 0 }}>
+        <div style={{ ...noteStyle, fontSize: TYPE.small, flex: "1 1 320px", minWidth: 0 }}>
           {t("intro")}
-          {data && <div style={{ marginTop: 4 }}>{t("settingsLine", data.settings.close_day,
+          {data && <div style={{ marginTop: SPACE.xs }}>{t("settingsLine", data.settings.close_day,
             data.settings.refresh_enabled)}</div>}
         </div>
         <WriteOnly>
@@ -138,7 +138,7 @@ function money(key: MoneyKey, header: string, strong = false): ColumnDef<BillRow
 
 function AccountCell({ r }: { r: BillRow }) {
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
       <span style={{ fontWeight: 600 }}>{r.label}</span>
       {r.account_id && <span style={{ ...noteStyle, ...tabular }}>{r.account_id}</span>}
     </span>
@@ -149,7 +149,7 @@ function MonthCell({ r }: { r: BillRow }) {
   const t = useT(BILLS);
   const lang = useLang();
   return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
       <span>{monthText(r.month, lang)}</span>
       {(r.revisions ?? 1) > 1 && <span style={noteStyle}>{t("revision", r.revision)}</span>}
     </span>
@@ -197,7 +197,7 @@ function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) =>
 function TotalCell({ r }: { r: BillRow }) {
   const t = useT(INVOICE);
   return (
-    <span style={{ ...num, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+    <span style={{ ...num, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE["2xs"] }}>
       <span style={{ fontWeight: 600 }}>{usd(officialTotal(r))}</span>
       {r.invoice && <span style={noteStyle} title={t("tableMarkTitle")}>{t("tableMark")}</span>}
       {!r.invoice && r.invoice_pending && <span style={{ ...noteStyle, color: K.amber }}>{t("pendingMark")}</span>}
@@ -299,7 +299,7 @@ function DrawerFooter({ b, csv, pdf, onClose }: {
   const t = useT(BILLS);
   const { role } = useAdminIdentity();
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
       <Button variant="secondary" size="sm" onClick={() => csv.download(b)} disabled={csv.busy}>
         <Download size={13} /> {csv.busy ? t("downloading") : t("downloadCsv")}
       </Button>
@@ -322,8 +322,8 @@ function BillDetailView({ b, csvError, pdfMismatch, onChanged }: {
   const ti = useT(INVOICE);
   const { role } = useAdminIdentity();
   return (
-    <div data-testid="aws-bill-detail" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+    <div data-testid="aws-bill-detail" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
         <StatusBadge status={b.status} />
         {b.account_id && <span style={{ ...noteStyle, ...tabular }}>{b.account_id}</span>}
         {b.revision > 1 && <span style={noteStyle}>{t("revision", b.revision)}</span>}
@@ -410,9 +410,9 @@ function Totals({ b }: { b: BillDetail }) {
   ];
   return (
     <section aria-label={t("totals")} style={{ ...panelStyle, display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: "8px 16px" }}>
+      gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: `${SPACE.sm} ${SPACE.lg}` }}>
       {items.map(([label, value, strong]) => (
-        <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <div key={label} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={noteStyle}>{label}</span>
           <span style={{ ...tabular, fontWeight: strong ? 700 : 500 }}>{usd(value)}</span>
         </div>
@@ -425,7 +425,7 @@ function Groups({ title, groups }: { title: string; groups: BillGroup[] }) {
   const t = useT(BILLS);
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-      <div style={{ fontWeight: 600, fontSize: 13.5, fontFamily: sans }}>{title}</div>
+      <div style={{ fontWeight: 600, fontSize: TYPE.body, fontFamily: sans }}>{title}</div>
       {groups.length === 0 ? <div style={noteStyle}>{t("noLines")}</div> : groups.map((g) => <Group key={g.key} g={g} />)}
     </section>
   );
@@ -433,13 +433,13 @@ function Groups({ title, groups }: { title: string; groups: BillGroup[] }) {
 
 function Group({ g }: { g: BillGroup }) {
   return (
-    <div style={{ ...panelStyle, padding: "8px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, minWidth: 0 }}>
+    <div style={{ ...panelStyle, padding: `${SPACE.sm} ${SPACE.md}`, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, minWidth: 0 }}>
         <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }}>{g.key}</span>
         <span style={{ ...tabular, fontWeight: 600 }} title={g.unblended_exact}>{usd(g.unblended)}</span>
       </div>
       {g.record_types.map((r) => (
-        <div key={r.record_type} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: 12 }}>
+        <div key={r.record_type} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
           <span>{r.record_type}</span>
           <span style={tabular} title={r.unblended_exact}>{usd(r.unblended)}</span>
         </div>

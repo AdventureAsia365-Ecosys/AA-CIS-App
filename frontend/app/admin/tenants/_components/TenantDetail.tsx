@@ -13,7 +13,7 @@ import {
   K, serif, mono, sans, Badge,
   DataTable, type ColumnDef,
   type Tone,
-  useAdminIdentity,
+  useAdminIdentity, SPACE, TYPE, space,
 } from "../../../_kit";
 import { can, isStaffRole } from "@/lib/rbac";
 import { Tenant360Settings } from "./Tenant360Settings";
@@ -94,7 +94,7 @@ function ToursTabContent({ tours, toursView, page, total, onPage }: {
   return (
     <>
       {isPublished && (
-        <div style={{ fontSize: 11, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>
           {tr("internalCatalog")}
         </div>
       )}
@@ -138,7 +138,7 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
   return (
     <>
       {pipelineNote && (
-        <div style={{ fontSize: 11, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>{pipelineNote}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10, fontStyle: "italic" }}>{pipelineNote}</div>
       )}
       <DataTable<PipelineRun>
         tableId="tenant-pipeline-runs"
@@ -150,13 +150,13 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
         emptyTitle={t("noRuns")}
         columns={[
           { id: "started", header: t("colStarted"), accessorKey: "started_at",
-            cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 11, color: K.muted }}>{fmtDT(r.started_at)}</span> },
+            cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{fmtDT(r.started_at)}</span> },
           { id: "tours", header: t("colTours"), accessorKey: "tours_processed", meta: { align: "right" } },
           { id: "passed", header: t("colPassed"), accessorKey: "tours_passed", meta: { align: "right" },
             cell: ({ row: { original: r } }) => <span style={{ color: K.success }}>{r.tours_passed}</span> },
           { id: "model", header: t("colModel"), accessorFn: (r) => r.llm_model ?? "", meta: { align: "right" },
             cell: ({ row: { original: r } }) => (
-              <span style={{ fontFamily: mono, fontSize: 10, color: K.muted2 }}>
+              <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>
                 {r.llm_model ? r.llm_model.replace(/us\.anthropic\./, "").replace(/-v1:0$/, "") : "—"}
               </span>
             ) },
@@ -176,7 +176,7 @@ function ApiTabContent({ usage }: { usage: TenantDetails["api_usage"] }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 6 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: 6 }}>
           <span style={{ color: K.muted }}>{t("apiQuota")}</span>
           <span style={{ fontWeight: 700, color: barColor }}>{usage.quota_used.toLocaleString()} / {usage.quota_total.toLocaleString()} ({pct}%)</span>
         </div>
@@ -187,7 +187,7 @@ function ApiTabContent({ usage }: { usage: TenantDetails["api_usage"] }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 10 }}>
         {([[t("totalCalls"), usage.total_calls.toLocaleString()], [t("rateLimit"), t("perMin", usage.rate_limit_per_min)], [t("quotaUsed"), `${pct}%`]] as [string, string][]).map(([l, v]) => (
           <div key={l} style={{ padding: "10px 14px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8 }}>
-            <div style={{ fontSize: 10, color: K.muted2, marginBottom: 3 }}>{l}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 3 }}>{l}</div>
             <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink }}>{v}</div>
           </div>
         ))}
@@ -203,14 +203,14 @@ function ApiTabContent({ usage }: { usage: TenantDetails["api_usage"] }) {
 // own comment on why the tenant-facing endpoint couldn't just be reused for this).
 const brandFieldStyle: React.CSSProperties = {
   width: "100%", padding: "9px 12px", background: K.card, border: `1px solid ${K.line}`,
-  borderRadius: 8, color: K.body, fontSize: 12.5, fontFamily: sans, outline: "none", boxSizing: "border-box",
+  borderRadius: 8, color: K.body, fontSize: TYPE.small, fontFamily: sans, outline: "none", boxSizing: "border-box",
 };
 function BrandField({ label, value, onChange, rows }: {
   label: string; value: string; onChange: (v: string) => void; rows?: number;
 }) {
   return (
     <div>
-      <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{label}</div>
       {rows ? (
         <Textarea value={value} onChange={e => onChange(e.target.value)} rows={rows} style={{ ...brandFieldStyle, resize: "vertical", lineHeight: 1.5 }} />
       ) : (
@@ -268,79 +268,79 @@ function BrandTabContent({ rules, tenantId }: { rules: TenantDetails["brand_rule
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ display: "flex", gap: 16, fontSize: 11, color: K.muted2 }}>
+          <div style={{ display: "flex", gap: SPACE.lg, fontSize: TYPE.caption, color: K.muted2 }}>
             <span>{tr("versions", rules.version_count)}</span>
             {rules.last_updated && <span>{tr("lastUpdated", fmtD(rules.last_updated))}</span>}
           </div>
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>{tr("edit")}</Button>
         </div>
-        {saved && <span style={{ fontSize: 12, color: K.success }}>{tr("saved")}</span>}
+        {saved && <span style={{ fontSize: TYPE.caption, color: K.success }}>{tr("saved")}</span>}
         {!hasAnyData ? (
-          <div style={{ padding: "20px 0", textAlign: "center", fontSize: 12, color: K.muted }}>{tr("noBrand")}</div>
+          <div style={{ padding: `${space(5)} 0`, textAlign: "center", fontSize: TYPE.caption, color: K.muted }}>{tr("noBrand")}</div>
         ) : (
           <>
-            {rules.brand_name && <div><span style={{ fontSize: 10, fontWeight: 700, color: K.muted }}>{tr("brandNameInline")} </span><span style={{ fontSize: 13, color: K.ink, fontWeight: 600 }}>{rules.brand_name}</span></div>}
-            {rules.brand_type && <div><span style={{ fontSize: 10, fontWeight: 700, color: K.muted }}>{tr("brandTypeInline")} </span><span style={{ fontSize: 12.5, color: K.body }}>{rules.brand_type}</span></div>}
+            {rules.brand_name && <div><span style={{ fontSize: TYPE.caption, fontWeight: 700, color: K.muted }}>{tr("brandNameInline")} </span><span style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600 }}>{rules.brand_name}</span></div>}
+            {rules.brand_type && <div><span style={{ fontSize: TYPE.caption, fontWeight: 700, color: K.muted }}>{tr("brandTypeInline")} </span><span style={{ fontSize: TYPE.small, color: K.body }}>{rules.brand_type}</span></div>}
             {rules.core_idea && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("coreIdea")}</div>
-                <div style={{ fontSize: 12.5, color: K.body }}>{rules.core_idea}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("coreIdea")}</div>
+                <div style={{ fontSize: TYPE.small, color: K.body }}>{rules.core_idea}</div>
               </div>
             )}
             {rules.target_markets.length > 0 && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("targetMarkets")}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("targetMarkets")}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {rules.target_markets.map((m, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.line2, color: K.body, borderRadius: 20 }}>{m}</span>)}
+                  {rules.target_markets.map((m, i) => <span key={i} style={{ fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.sm}`, background: K.line2, color: K.body, borderRadius: 20 }}>{m}</span>)}
                 </div>
               </div>
             )}
             {rules.customer_segment && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("customerSegment")}</div>
-                <div style={{ fontSize: 12.5, color: K.body }}>{rules.customer_segment}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("customerSegment")}</div>
+                <div style={{ fontSize: TYPE.small, color: K.body }}>{rules.customer_segment}</div>
               </div>
             )}
             {rules.customer_mindset && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("customerMindset")}</div>
-                <div style={{ fontSize: 12.5, color: K.body }}>{rules.customer_mindset}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("customerMindset")}</div>
+                <div style={{ fontSize: TYPE.small, color: K.body }}>{rules.customer_mindset}</div>
               </div>
             )}
             {rules.voice_examples.length > 0 && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("toneOfVoice")}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("toneOfVoice")}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.accentTint, color: K.accentDeep, borderRadius: 20 }}>{t}</span>)}
+                  {rules.voice_examples.map((t, i) => <span key={i} style={{ fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.sm}`, background: K.accentTint, color: K.accentDeep, borderRadius: 20 }}>{t}</span>)}
                 </div>
               </div>
             )}
             {rules.style_guide && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("writingStyle")}</div>
-                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: 12, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{rules.style_guide}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("writingStyle")}</div>
+                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{rules.style_guide}</div>
               </div>
             )}
             {rules.good_examples && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("goodExamples")}</div>
-                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: 12, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{rules.good_examples}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("goodExamples")}</div>
+                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{rules.good_examples}</div>
               </div>
             )}
             {rules.system_prompt && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("systemPrompt")}</div>
-                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: 12, color: K.body, fontFamily: mono, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("systemPrompt")}</div>
+                <div style={{ padding: "10px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, fontSize: TYPE.caption, color: K.body, fontFamily: mono, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
                   {rules.system_prompt.slice(0, 400)}{rules.system_prompt.length > 400 ? "…" : ""}
                 </div>
               </div>
             )}
             {rules.forbidden_words.length > 0 && (
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("forbiddenWords", rules.forbidden_words.length)}</div>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, marginBottom: 6 }}>{tr("forbiddenWords", rules.forbidden_words.length)}</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {rules.forbidden_words.map((w, i) => (
-                    <span key={i} style={{ fontSize: 11, padding: "2px 8px", background: K.dangerSoft, color: K.danger, borderRadius: 20, fontWeight: 600 }}>{w}</span>
+                    <span key={i} style={{ fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.sm}`, background: K.dangerSoft, color: K.danger, borderRadius: 20, fontWeight: 600 }}>{w}</span>
                   ))}
                 </div>
               </div>
@@ -366,7 +366,7 @@ function BrandTabContent({ rules, tenantId }: { rules: TenantDetails["brand_rule
       <BrandField label={tr("systemPrompt")} value={sp} onChange={setSp} rows={5} />
       <BrandField label={tr("forbiddenCsv")} value={fw} onChange={setFw} />
       {error && (
-        <div style={{ padding: "9px 12px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, fontSize: 12, color: K.danger }}>{error}</div>
+        <div style={{ padding: "9px 12px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, fontSize: TYPE.caption, color: K.danger }}>{error}</div>
       )}
       <div style={{ display: "flex", gap: 10 }}>
         <Button variant="primary" size="sm" disabled={saving} onClick={save}>
@@ -391,7 +391,7 @@ function ActivityTabContent({ items }: { items: RewriteActivityItem[] }) {
   const { formatDate: fmtD } = useFormat();
   return (
     <div>
-      <div style={{ fontSize: 11, color: K.muted2, marginBottom: 10 }}>{t("activityIntro")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 10 }}>{t("activityIntro")}</div>
       <DataTable<RewriteActivityItem>
         tableId="tenant-rewrite-activity"
         data={items}
@@ -443,20 +443,20 @@ function SocialContentTabContent({ tenantId }: { tenantId: string }) {
   const loading = q.isPending;
   const error = q.isError ? t("socialLoadError") : "";
 
-  if (loading) return <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{t("loading")}</div>;
-  if (error || !data) return <div style={{ padding: "12px 0", fontSize: 12, color: K.danger }}>{error || t("loadFailed")}</div>;
+  if (loading) return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{t("loading")}</div>;
+  if (error || !data) return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.danger }}>{error || t("loadFailed")}</div>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ display: "flex", gap: 14 }}>
         {([[t("piecesWritten"), data.pieces_written], [t("published"), data.pieces_published]] as [string, number][]).map(([l, v]) => (
           <div key={l} style={{ padding: "10px 14px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, minWidth: 140 }}>
-            <div style={{ fontSize: 10, color: K.muted2, marginBottom: 3 }}>{l}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 3 }}>{l}</div>
             <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink }}>{fmtCount(v, lang)}</div>
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 11.5, color: K.muted2, fontStyle: "italic" }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, fontStyle: "italic" }}>
         {t("socialNoteA")}{" "}
         <a href={`/admin/tenant-qa/trace?tenant=${encodeURIComponent(tenantId)}`} style={{ color: K.accentDeep }}
           data-testid="tenant-social-trace-link">{t("contentTrace")}</a> {t("socialNoteB")}
@@ -546,8 +546,8 @@ export function TenantDetail({ tenant, onChanged }: {
   const activity = detailQ.data?.activity ?? [];
   const loading = detailQ.isPending;
 
-  if (loading) return <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{tr("loading")}</div>;
-  if (!data)   return <div style={{ padding: "12px 0", fontSize: 12, color: K.danger }}>{tr("detailsLoadError")}</div>;
+  if (loading) return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{tr("loading")}</div>;
+  if (!data)   return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.danger }}>{tr("detailsLoadError")}</div>;
 
   const s = data.summary;
   const pipelineRuns = pipelineCount(data);
@@ -580,8 +580,8 @@ export function TenantDetail({ tenant, onChanged }: {
   const tab: DTab = TABS.some((x) => x.key === picked) ? picked : TABS[0].key;
 
   return (
-    <div style={{ background: K.bg, borderRadius: 10, padding: 16, border: `1px solid ${K.line}`, marginTop: 4 }}>
-      <div style={{ display: "flex", gap: 20, marginBottom: 14, flexWrap: "wrap" }}>
+    <div style={{ background: K.bg, borderRadius: 10, padding: SPACE.lg, border: `1px solid ${K.line}`, marginTop: SPACE.xs }}>
+      <div style={{ display: "flex", gap: space(5), marginBottom: 14, flexWrap: "wrap" }}>
         {([
           [tr("totalRewrites"), String(s.total_rewrites),              K.accent],
           [tr("llmCostAllTime"), s.total_llm_cost_usd == null ? "—" : fmtUsd(s.total_llm_cost_usd, lang), K.body],
@@ -598,7 +598,7 @@ export function TenantDetail({ tenant, onChanged }: {
           [tr("memberSince"), s.member_since,                       K.muted],
         ] as [string, string, string][]).map(([l, v, c]) => (
           <div key={l} style={{ minWidth: 80 }}>
-            <div style={{ fontSize: 10, color: K.muted2, marginBottom: 2 }}>{l}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE["2xs"] }}>{l}</div>
             <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 500, color: c }}>{v}</div>
           </div>
         ))}
@@ -654,14 +654,14 @@ function BillingTabContent({ tenantId }: { tenantId: string }) {
       .then(d => { setB(d); setState("ok"); })
       .catch(() => setState("error"));
   }, [tenantId]);
-  if (state === "loading") return <div style={{ fontSize: 12, color: K.muted }}>{t("loadingBilling")}</div>;
-  if (state === "error" || !b) return <div style={{ fontSize: 12, color: K.danger }}>{t("billingLoadError")}</div>;
+  if (state === "loading") return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("loadingBilling")}</div>;
+  if (state === "error" || !b) return <div style={{ fontSize: TYPE.caption, color: K.danger }}>{t("billingLoadError")}</div>;
   const num = (v: unknown) => (v == null ? 0 : Number(v));
   // AA-798 — no plan attached: show it, never an invented price/quota (and no "∞" for a null quota).
   const noPlan = b.plan_attached === false;
   const meter = (label: string, pct: number, used: number, quota: number | null) => (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+    <div style={{ marginBottom: SPACE.md }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
         <span style={{ color: K.ink, fontWeight: 600 }}>{label}</span>
         <span style={{ color: K.muted }}>{quota == null ? `${used} / —` : `${used} / ${quota >= 999999 ? t("unlimited") : quota} (${pct}%)`}</span>
       </div>
@@ -672,20 +672,20 @@ function BillingTabContent({ tenantId }: { tenantId: string }) {
   );
   return (
     <div>
-      <div style={{ display: "flex", gap: 24, marginBottom: 16, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.xl, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
         {[
           [t("plan"), noPlan ? t("noPlan") : String(b.plan_tier ?? "—")],
           [t("pricePerMo"), b.price_usd_monthly == null ? "—" : `$${num(b.price_usd_monthly).toFixed(2)}`],
           [t("llmCostMtd"), `$${num(b.llm_cost_usd).toFixed(2)}`],
           [t("overage"), b.overage_usd == null ? "—" : t("overageTours", `$${num(b.overage_usd).toFixed(2)}`, num(b.tours_overage))],
         ].map(([l, v]) => (
-          <div key={l}><div style={{ fontSize: 10, color: K.muted2 }}>{l}</div>
-            <div style={{ fontFamily: serif, fontSize: 16, color: K.body }}>{v}</div></div>
+          <div key={l}><div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{l}</div>
+            <div style={{ fontFamily: serif, fontSize: TYPE.h3, color: K.body }}>{v}</div></div>
         ))}
       </div>
       {meter(t("toursQuota"), num(b.quota_tours_pct), num(b.tours_rewritten), b.tours_quota_monthly == null ? null : num(b.tours_quota_monthly))}
       {meter(t("apiCallsQuota"), num(b.quota_calls_pct), num(b.api_calls_used), b.api_calls_quota_monthly == null ? null : num(b.api_calls_quota_monthly))}
-      <div style={{ fontSize: 11, color: K.muted2, marginTop: 6 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 6 }}>
         {t("billingNote")}
       </div>
     </div>
@@ -708,9 +708,9 @@ function ChannelGateTelemetry({ tenantId }: { tenantId: string }) {
       })
       .catch(() => setState("error"));
   }, [tenantId]);
-  if (state === "loading") return <div style={{ fontSize: 12, color: K.muted }}>{t("loadingQuality")}</div>;
-  if (state === "error") return <div style={{ fontSize: 12, color: K.danger }}>{t("telemetryLoadError")}</div>;
-  if (!rows || rows.length === 0) return <div style={{ fontSize: 12, color: K.muted }}>{t("noGateActivity")}</div>;
+  if (state === "loading") return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("loadingQuality")}</div>;
+  if (state === "error") return <div style={{ fontSize: TYPE.caption, color: K.danger }}>{t("telemetryLoadError")}</div>;
+  if (!rows || rows.length === 0) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noGateActivity")}</div>;
   return (
     <DataTable<Record<string, number | string> & { rowId: string }>
       tableId="tenant-gate-quality"
@@ -744,16 +744,16 @@ function AuditTabContent({ tenantId }: { tenantId: string }) {
       .then(d => { setRows(d.events ?? []); setState("ok"); })
       .catch(() => setState("error"));
   }, [tenantId]);
-  if (state === "loading") return <div style={{ fontSize: 12, color: K.muted }}>{t("loadingAudit")}</div>;
-  if (state === "error") return <div style={{ fontSize: 12, color: K.danger }}>{t("auditLoadError")}</div>;
-  if (!rows || rows.length === 0) return <div style={{ fontSize: 12, color: K.muted }}>{t("noAudit")}</div>;
+  if (state === "loading") return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("loadingAudit")}</div>;
+  if (state === "error") return <div style={{ fontSize: TYPE.caption, color: K.danger }}>{t("auditLoadError")}</div>;
+  if (!rows || rows.length === 0) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noAudit")}</div>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
       {rows.map((e, i) => (
-        <div key={i} style={{ display: "flex", gap: 12, padding: "6px 0", borderBottom: `1px solid ${K.line2}`, fontSize: 12 }}>
+        <div key={i} style={{ display: "flex", gap: SPACE.md, padding: "6px 0", borderBottom: `1px solid ${K.line2}`, fontSize: TYPE.caption }}>
           <span style={{ color: K.muted2, fontFamily: mono, whiteSpace: "nowrap" }}>{formatDateTime(e.created_at)}</span>
           <span style={{ fontWeight: 600, color: K.ink }}>{e.action}</span>
-          <span style={{ color: K.muted, marginLeft: "auto", fontFamily: mono, fontSize: 11 }}>{e.actor}</span>
+          <span style={{ color: K.muted, marginLeft: "auto", fontFamily: mono, fontSize: TYPE.caption }}>{e.actor}</span>
         </div>
       ))}
     </div>

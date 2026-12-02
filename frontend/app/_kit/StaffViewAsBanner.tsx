@@ -13,6 +13,7 @@ import { formatCountdown, secondsLeft } from "@/lib/viewAs";
 import { ROLES_PAGE, STAFF_VIEW_AS_API, STAFF_VIEW_DISPLAY_COOKIE, parseDisplayCookie, type StaffViewDisplay }
   from "@/lib/staffViewAs";
 import { STAFF_VIEW_AS } from "./staffViewAs.messages";
+import { SPACE, TYPE } from "./core/tokens";
 
 const POLL_MS = 60_000;
 
@@ -65,8 +66,8 @@ export function StaffViewAsBanner() {
   const left = secondsLeft(view.until, now);
   return (
     <div role="status" data-testid="staff-view-as-banner"
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 14px", padding: "8px 16px",
-        background: K.amberSoft, borderBottom: `1px solid ${K.line}`, color: K.ink, fontSize: 13 }}>
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 14px", padding: `${SPACE.sm} ${SPACE.lg}`,
+        background: K.amberSoft, borderBottom: `1px solid ${K.line}`, color: K.ink, fontSize: TYPE.small }}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
         <Eye size={14} /> {t("bannerTitle", view.label)}
       </span>

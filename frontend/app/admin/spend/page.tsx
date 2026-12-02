@@ -28,7 +28,7 @@ import JevPanel from "./JevPanel";
 import {
   Button, SegmentedControl, Tabs, PageFrame, PageHeader, useFormat, useT, Input, Select,
   K, serif, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile, CHART_TOOLTIP,
-  DataTable, KX, LinkButton, Modal, Pressable, WriteOnly, type ColumnDef, type Tone,
+  DataTable, KX, LinkButton, Modal, Pressable, WriteOnly, type ColumnDef, type Tone, SPACE, TYPE, space,
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -197,7 +197,7 @@ function tenantKey(b: { tenant_id: string | null; tenant_label: string }): strin
 
 const DAY_OPTIONS = [7, 30, 90];
 const DATE_INPUT: CSSProperties = {
-  fontSize: 12.5, padding: "4px 6px", borderRadius: 7, border: `1px solid ${K.line}`,
+  fontSize: TYPE.small, padding: "4px 6px", borderRadius: 7, border: `1px solid ${K.line}`,
   background: K.card, color: K.ink2, fontFamily: sans,
 };
 
@@ -222,7 +222,7 @@ function QualityCell({ b }: { b: Branch }) {
 function AcctDot({ account }: { account: string }) {
   const names = useAcctNames();
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: K.muted }}>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.caption, color: K.muted }}>
       <span style={{ width: 7, height: 7, borderRadius: "50%", background: ACCOUNT_COLOR[account] ?? K.muted, flexShrink: 0 }} />
       {names.short(account)}
     </span>
@@ -283,7 +283,7 @@ function TenantSpendTable({ branches, onFallbackClick }: {
   const rows = useMemo(() => buildTenantRows(branches, dir), [branches, dir]);
   const accountsPresent = useMemo(
     () => accountBuckets(dir).filter(a => branches.some(b => acctKey(b, dir) === a)), [branches, dir]);
-  if (rows.length === 0) return <div style={{ color: K.muted2, fontSize: 13, padding: "8px 0" }}>{t("noLlmInRange")}</div>;
+  if (rows.length === 0) return <div style={{ color: K.muted2, fontSize: TYPE.small, padding: `${SPACE.sm} 0` }}>{t("noLlmInRange")}</div>;
   return (
     <DataTable<TenantRow>
       tableId="cost-llm-by-tenant"
@@ -296,7 +296,7 @@ function TenantSpendTable({ branches, onFallbackClick }: {
         { id: "tenant", header: t("colTenant"), accessorKey: "label", cell: ({ row: { original: r } }) => (
           <span>
             <span style={{ fontWeight: 600, color: K.ink2 }}>{r.label}</span>
-            <span style={{ color: K.muted2, fontSize: 11, marginLeft: 6 }}>{t("models", r.models.size)}</span>
+            <span style={{ color: K.muted2, fontSize: TYPE.caption, marginLeft: 6 }}>{t("models", r.models.size)}</span>
           </span>
         ) },
         cc<TenantRow>("cost", t("colCost"), (r) => r.cost, (r) => fmtUsd(r.cost), { right: true, mono: true, weight: 600 }),
@@ -325,7 +325,7 @@ function TenantSpendTable({ branches, onFallbackClick }: {
 // C4 polish (N1, S262): on a phone every row wraps its middle (name, calls, $/1K) and keeps the cost on the right
 // (`minWidth: 0` + `flexShrink: 0`, never cut by the card's `overflow: hidden`); the indents shrink with the width.
 const TREE_MID = {
-  flex: "1 1 auto", minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 8, rowGap: 2,
+  flex: "1 1 auto", minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: SPACE.sm, rowGap: SPACE["2xs"],
 } as const;
 const TREE_COST = { flexShrink: 0, whiteSpace: "nowrap", marginLeft: "auto", fontFamily: mono } as const;
 
@@ -336,21 +336,21 @@ function StageLeaf({ b }: { b: Branch }) {
   const dir = useAwsAccounts();
   return (
     <div style={{
-      display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4,
+      display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: SPACE.xs,
       padding: "8px 0 8px min(60px, 8vw)", borderBottom: `1px solid ${K.line2}`,
     }}>
-      <span style={{ fontFamily: mono, fontSize: 12, color: K.ink, minWidth: "min(150px, 100%)", overflowWrap: "anywhere" }}>
+      <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, minWidth: "min(150px, 100%)", overflowWrap: "anywhere" }}>
         {b.stage}</span>
       <Badge tone={ROLE_COLOR[b.role] ?? "neutral"}>{b.role}</Badge>
       <AcctDot account={acctKey(b, dir)} />
-      <span style={{ fontSize: 12, color: K.muted2, minWidth: 110 }}>{b.tenant_label}</span>
-      <span style={{ fontSize: 12, color: K.muted, minWidth: 60 }}>{fmtInt(b.call_count)}</span>
-      <span style={{ fontSize: 12, color: K.ink2, minWidth: 84, fontFamily: mono, whiteSpace: "nowrap" }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted2, minWidth: 110 }}>{b.tenant_label}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 60 }}>{fmtInt(b.call_count)}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.ink2, minWidth: 84, fontFamily: mono, whiteSpace: "nowrap" }}>
         {fmtUsd(b.total_cost_usd)}</span>
-      <span style={{ fontSize: 12, minWidth: 120 }}><QualityCell b={b} /></span>
+      <span style={{ fontSize: TYPE.caption, minWidth: 120 }}><QualityCell b={b} /></span>
       {b.fallback_count > 0 && <Badge tone="warning">{t("fbBadge", Math.round(fbPct * 100))}</Badge>}
       {b.truncated_count > 0 && <Badge tone="danger">{t("truncBadge", b.truncated_count)}</Badge>}
-      <span style={{ fontSize: 11, color: K.muted2, marginLeft: "auto" }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>
         {formatDateTime(b.last_call_at)}
       </span>
     </div>
@@ -370,7 +370,7 @@ function SubNode({ label, sublabel, branches, indent, dotColor }: {
   return (
     <div>
       <Pressable aria-expanded={open} onClick={() => setOpen(o => !o)} style={{
-        display: "flex", alignItems: "center", gap: 8, width: "100%", minWidth: 0,
+        display: "flex", alignItems: "center", gap: SPACE.sm, width: "100%", minWidth: 0,
         padding: `8px 0 8px min(${indent}px, 4vw)`, background: "none", border: "none", cursor: "pointer",
         borderBottom: `1px solid ${K.line2}`, textAlign: "left",
       }}>
@@ -378,16 +378,16 @@ function SubNode({ label, sublabel, branches, indent, dotColor }: {
           : <ChevronRight size={14} color={K.muted} style={{ flexShrink: 0 }} />}
         {dotColor && <span style={{ width: 8, height: 8, borderRadius: "50%", background: dotColor, flexShrink: 0 }} />}
         <span style={TREE_MID}>
-          <span style={{ fontFamily: mono, fontSize: 12.5, color: K.ink2, fontWeight: 600, overflowWrap: "anywhere" }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink2, fontWeight: 600, overflowWrap: "anywhere" }}>
             {label}</span>
-          {sublabel && <span style={{ fontSize: 11, color: K.muted2 }}>{sublabel}</span>}
-          <span style={{ fontSize: 11.5, color: K.muted2, whiteSpace: "nowrap" }}>{t("calls", fmtInt(calls))}</span>
+          {sublabel && <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{sublabel}</span>}
+          <span style={{ fontSize: TYPE.caption, color: K.muted2, whiteSpace: "nowrap" }}>{t("calls", fmtInt(calls))}</span>
           {tok > 0 && (
-            <span style={{ fontSize: 11, color: K.muted2, fontFamily: mono, whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: TYPE.caption, color: K.muted2, fontFamily: mono, whiteSpace: "nowrap" }}>
               {t("perK", fmtUsd(perK))}</span>
           )}
         </span>
-        <span data-testid="cost-tree-node-cost" style={{ ...TREE_COST, fontSize: 11.5, color: K.ink3 }}>{fmtUsd(cost)}</span>
+        <span data-testid="cost-tree-node-cost" style={{ ...TREE_COST, fontSize: TYPE.caption, color: K.ink3 }}>{fmtUsd(cost)}</span>
       </Pressable>
       {open && branches.map((b, i) => <StageLeaf key={`${b.stage}-${b.tenant_label}-${b.account}-${i}`} b={b} />)}
     </div>
@@ -427,10 +427,10 @@ function TopGroup({ label, sublabel, dotColor, branches, groupBy }: {
         <span style={TREE_MID}>
           <span style={{ fontFamily: serif, fontSize: 14.5, color: K.ink, fontWeight: 500, overflowWrap: "anywhere" }}>
             {label}</span>
-          <span style={{ fontSize: 12, color: K.muted2 }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
             {t("groupSub", sublabel, fmtInt(calls), sub.size, groupBy === "account")}</span>
         </span>
-        <span data-testid="cost-tree-group-cost" style={{ ...TREE_COST, fontSize: 13, color: K.ink2, fontWeight: 600 }}>
+        <span data-testid="cost-tree-group-cost" style={{ ...TREE_COST, fontSize: TYPE.small, color: K.ink2, fontWeight: 600 }}>
           {fmtUsd(cost)}</span>
       </Pressable>
       {open && (
@@ -456,14 +456,14 @@ function Bar({ rows, total, colorOf }: {
   rows: { key: string; label: string; cost: number }[]; total: number; colorOf: (k: string) => string;
 }) {
   const t = useT(COST);
-  if (rows.length === 0) return <div style={{ color: K.muted2, fontSize: 13 }}>{t("noSpendYet")}</div>;
+  if (rows.length === 0) return <div style={{ color: K.muted2, fontSize: TYPE.small }}>{t("noSpendYet")}</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       {rows.map(r => {
         const w = total > 0 ? (r.cost / total) * 100 : 0;
         return (
           <div key={r.key}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
               <span style={{ color: K.ink2 }}>{r.label}</span>
               <span style={{ fontFamily: mono, color: K.ink3 }}>{fmtUsd(r.cost)} <span style={{ color: K.muted2 }}>({Math.round(w)}%)</span></span>
             </div>
@@ -507,8 +507,8 @@ function FallbackModal({ tenantId, tenantLabel, rangeQs, rangeLabel, onClose }: 
       width={920}
       title={
         <div>
-          <div style={{ fontFamily: serif, fontSize: 16, color: K.ink, fontWeight: 500 }}>{t("fallbackCalls")}</div>
-          <div style={{ fontSize: 11.5, color: K.muted2, fontWeight: 400 }}>
+          <div style={{ fontFamily: serif, fontSize: TYPE.h3, color: K.ink, fontWeight: 500 }}>{t("fallbackCalls")}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted2, fontWeight: 400 }}>
             {tenantLabel ? t("tenantIs", tenantLabel) : t("allTenants")} · {rangeLabel} · {t("fallbackSub")}
           </div>
         </div>
@@ -516,10 +516,10 @@ function FallbackModal({ tenantId, tenantLabel, rangeQs, rangeLabel, onClose }: 
       ariaLabel={t("fallbackCalls")}
       footer={<Button size="sm" variant="ghost" onClick={onClose}>{t("close")}</Button>}
     >
-      {err && <div style={{ color: K.danger, fontSize: 13, padding: 24 }}>{err}</div>}
+      {err && <div style={{ color: K.danger, fontSize: TYPE.small, padding: SPACE.xl }}>{err}</div>}
       {!err && calls == null && <LoadingScreen message={t("loadingFallback")} />}
       {!err && calls != null && calls.length === 0 && (
-        <div style={{ color: K.muted, fontSize: 13, padding: 32, textAlign: "center" }}>{t("noFallback")}</div>
+        <div style={{ color: K.muted, fontSize: TYPE.small, padding: SPACE["2xl"], textAlign: "center" }}>{t("noFallback")}</div>
       )}
       {!err && calls != null && calls.length > 0 && (
         <DataTable<CallRow>
@@ -837,10 +837,10 @@ function CostOperationsInner() {
                 <Button key={d} size="sm" variant={!custom && days === d ? "primary" : "secondary"}
                      onClick={() => { setCustom(null); setDays(d); }}>{t("days", d)}</Button>
               ))}
-              <span style={{ width: 1, height: 20, background: K.line, margin: "0 4px" }} />
+              <span style={{ width: 1, height: 20, background: K.line, margin: `0 ${SPACE.xs}` }} />
               <Input type="date" value={draftStart} onChange={e => setDraftStart(e.target.value)} aria-label={t("fromUtc")}
                      style={{ ...DATE_INPUT, borderColor: custom ? K.ink3 : K.line }} />
-              <span style={{ fontSize: 12, color: K.muted }}>→</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>→</span>
               <Input type="date" value={draftEnd} onChange={e => setDraftEnd(e.target.value)} aria-label={t("toUtc")}
                      style={{ ...DATE_INPUT, borderColor: custom ? K.ink3 : K.line }} />
               <Button size="sm" variant={custom ? "primary" : "secondary"} onClick={applyCustom}
@@ -850,22 +850,22 @@ function CostOperationsInner() {
         />
 
         {/* Filters — tenant + account, apply to every tab but By app (a month view of its own) */}
-        {!ownView && <Section style={{ marginBottom: 16 }} bodyStyle={{ padding: "12px 16px" }}>
+        {!ownView && <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
           {/* S262 C4 (live finding F1): every part may wrap and shrink, so the account chips never push the page
               sideways on a phone (the row measured 747 px at 390). */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center", minWidth: 0 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.lg, alignItems: "center", minWidth: 0 }}>
             <div style={{ display: "flex", gap: 6, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
               <Building2 size={14} color={K.muted} style={{ flexShrink: 0 }} />
-              <span style={{ fontSize: 12, color: K.muted, marginRight: 4 }}>{t("tenant")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted, marginRight: SPACE.xs }}>{t("tenant")}</span>
               <Select aria-label={t("tenant")} value={tenantFilter ?? ""} onChange={e => setTenantFilter(e.target.value || null)}
-                style={{ fontSize: 12.5, padding: "5px 8px", borderRadius: 7, border: `1px solid ${K.line}`, background: K.card, color: K.ink2, fontFamily: sans, cursor: "pointer", minWidth: 0, maxWidth: "100%" }}>
+                style={{ fontSize: TYPE.small, padding: "5px 8px", borderRadius: 7, border: `1px solid ${K.line}`, background: K.card, color: K.ink2, fontFamily: sans, cursor: "pointer", minWidth: 0, maxWidth: "100%" }}>
                 <option value="">{t("allTenants")}</option>
                 {tenantOptions.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
               </Select>
             </div>
             <div data-testid="cost-ops-account-filter"
               style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
-              <span style={{ fontSize: 12, color: K.muted, marginRight: 2 }}>{t("account")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted, marginRight: SPACE["2xs"] }}>{t("account")}</span>
               <Button size="sm" variant={acctFilter === null ? "primary" : "secondary"} onClick={() => setAcctFilter(null)}>{t("all")}</Button>
               {acctOptions.map(a => (
                 <Button key={a} size="sm" variant={acctFilter === a ? "primary" : "secondary"} onClick={() => setAcctFilter(a)}>{names.short(a)}</Button>
@@ -877,15 +877,15 @@ function CostOperationsInner() {
           </div>
         </Section>}
 
-        <div style={{ marginBottom: 20 }}>
+        <div style={{ marginBottom: space(5) }}>
           <Tabs tabs={tabs} active={tab} onChange={setTab} />
         </div>
 
         {/* AA-627 — low DFS balance banner (all tabs). The daily check writes the snapshot; this
             reflects the latest stored value, not a live call. */}
         {dfsBalance?.has_data && dfsBalance.below_threshold && (
-          <Section style={{ marginBottom: 16, background: K.dangerTint, border: `1px solid ${K.danger}` }} bodyStyle={{ padding: "12px 16px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, color: K.danger, fontSize: 13.5, fontWeight: 600 }}>
+          <Section style={{ marginBottom: SPACE.lg, background: K.dangerTint, border: `1px solid ${K.danger}` }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, color: K.danger, fontSize: TYPE.body, fontWeight: 600 }}>
               <AlertTriangle size={16} style={{ flexShrink: 0 }} />
               <span>
                 {t("dfsLowA", fmtUsd2(dfsBalance.balance_usd ?? 0), fmtUsd2(dfsBalance.threshold_usd))}
@@ -917,8 +917,8 @@ function CostOperationsInner() {
 
         {!selfLoading && loading && <LoadingScreen message={t("loadingSpend")} />}
         {!selfLoading && !loading && error && (
-          <Section bodyStyle={{ textAlign: "center", padding: 40 }}>
-            <div style={{ color: K.danger, marginBottom: 12 }}>{error}</div>
+          <Section bodyStyle={{ textAlign: "center", padding: SPACE["3xl"] }}>
+            <div style={{ color: K.danger, marginBottom: SPACE.md }}>{error}</div>
             <Button variant="secondary" onClick={() => load(rangeQs)}>{t("retry")}</Button>
           </Section>
         )}
@@ -930,17 +930,17 @@ function CostOperationsInner() {
               <>
                 {/* AA-665 C3 — this month's forecast vs budget (its own fetch; the date window does not apply). */}
                 <ForecastPanel />
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 14, marginBottom: 20 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 14, marginBottom: space(5) }}>
                   <KpiTile label={t("totalSpend")} value={fmtUsd2(totalSpend)} hint={t("totalSpendSub", rangeLabel, !!filterActive)} icon={<Wallet size={16} />} />
                   <KpiTile label={t("llmCost")} value={fmtUsd2(llmCost)} hint={t("callsTok", fmtInt(llmCalls), fmtInt(llmTokens))} icon={<Cpu size={16} />} />
                   <KpiTile label={t("dfsCostLong")} value={fmtUsd2(dfsCost)} hint={t("callsCache", fmtInt(dfsCalls), pct(dfsCacheRate))} hintTone="success" icon={<Search size={16} />} />
                   <KpiTile label={t("tenantsActive")} value={fmtInt(spendByTenant.length)} hint={t("fbTrunc", fmtInt(llmFallback), fmtInt(llmTruncated))} icon={<Building2 size={16} />} />
                 </div>
 
-                <Section style={{ marginBottom: 20 }}>
+                <Section style={{ marginBottom: space(5) }}>
                   <Eyebrow>{t("trend")}</Eyebrow>
                   {trend.length === 0 ? (
-                    <div style={{ color: K.muted2, fontSize: 13, padding: "30px 0", textAlign: "center" }}>{t("noSpendIn", rangeLabel)}</div>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small, padding: "30px 0", textAlign: "center" }}>{t("noSpendIn", rangeLabel)}</div>
                   ) : (
                     <ResponsiveContainer width="100%" height={240}>
                       <AreaChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
@@ -948,16 +948,16 @@ function CostOperationsInner() {
                         <XAxis dataKey="label" tick={{ fontSize: 11, fill: chart.muted }} stroke={chart.line} />
                         <YAxis tick={{ fontSize: 11, fill: chart.muted }} stroke={chart.line} tickFormatter={(v) => `$${v}`} />
                         <Tooltip {...CHART_TOOLTIP} formatter={(v) => fmtUsd(Number(v) || 0)} />
-                        <Legend wrapperStyle={{ fontSize: 12 }} />
+                        <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
                         <Area type="monotone" dataKey="llm" name="LLM" stackId="1" stroke={chart.gold} fill={chart.gold} fillOpacity={0.33} />
                         <Area type="monotone" dataKey="dfs" name="DataForSEO" stackId="1" stroke={chart.green} fill={chart.green} fillOpacity={0.33} />
                       </AreaChart>
                     </ResponsiveContainer>
                   )}
-                  <div style={{ fontSize: 11, color: K.muted2, marginTop: 6 }}>{t("trendNote")}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 6 }}>{t("trendNote")}</div>
                 </Section>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 20, marginBottom: 20 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: space(5), marginBottom: space(5) }}>
                   <Section>
                     <Eyebrow>{t("spendByTenant")}</Eyebrow>
                     <Bar rows={spendByTenant} total={spendByTenant.reduce((s, r) => s + r.cost, 0)} colorOf={() => K.accent} />
@@ -968,14 +968,14 @@ function CostOperationsInner() {
                   </Section>
                 </div>
 
-                <Section style={{ marginBottom: 20 }}>
+                <Section style={{ marginBottom: space(5) }}>
                   <Eyebrow>{t("topStages")}</Eyebrow>
                   {stageRanking.length === 0 ? (
-                    <div style={{ color: K.muted2, fontSize: 13 }}>{t("noLlmYet")}</div>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small }}>{t("noLlmYet")}</div>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                       {stageRanking.map(s => (
-                        <div key={s.stage} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+                        <div key={s.stage} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.small }}>
                           <span style={{ fontFamily: mono, color: K.ink2, minWidth: 160 }}>{s.stage}</span>
                           <span style={{ color: K.muted2 }}>{t("calls", fmtInt(s.calls))}</span>
                           <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{fmtUsd(s.cost)}</span>
@@ -987,7 +987,7 @@ function CostOperationsInner() {
 
                 <Section style={{ background: KX.sideBg, borderColor: KX.sidePanel }}>
                   <Eyebrow tone="onDark">{t("reconcile")}</Eyebrow>
-                  <div style={{ fontSize: 12.5, color: KX.onDark, opacity: 0.75, lineHeight: 1.6 }}>
+                  <div style={{ fontSize: TYPE.small, color: KX.onDark, opacity: 0.75, lineHeight: 1.6 }}>
                     {t("reconcileA")} <code style={{ fontFamily: mono }}>llm_call_log</code> + <code style={{ fontFamily: mono }}>dfs_call_log</code>{" "}
                     {t("reconcileB")}<b>{names.name(LLM_ACCOUNT)}</b>{t("reconcileC")}{names.name(MAIN_ACCOUNT)}{t("reconcileD")}
                   </div>
@@ -1001,24 +1001,24 @@ function CostOperationsInner() {
                 {/* AA-623 — AWS actual (Cost Explorer) vs estimated (token) reconciliation. Reads
                     the latest stored snapshot only (never a live CE call on page load — CE pricing
                     itself costs ~$0.01/request); "Refresh from AWS" triggers a fresh fetch on demand. */}
-                <Section style={{ marginBottom: 20 }}>
+                <Section style={{ marginBottom: space(5) }}>
                   <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10 }}>
                     <Eyebrow style={{ marginBottom: 0 }}>{t("awsVsEst")}</Eyebrow>
                     <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                      {ceCheckMsg && <span style={{ fontSize: 11.5, color: K.muted2 }}>{ceCheckMsg}</span>}
+                      {ceCheckMsg && <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{ceCheckMsg}</span>}
                       <WriteOnly>{/* AA-1127 C3: paid Cost Explorer call, hidden when read-only */}<Button size="sm"
                         variant="secondary" onClick={runCostExplorerCheck} disabled={ceChecking}>{ceChecking ? t("refreshing") : t("refreshAws")}</Button></WriteOnly>
                     </div>
                   </div>
 
                   {!costExplorer?.has_data ? (
-                    <div style={{ color: K.muted2, fontSize: 13, padding: "16px 0", textAlign: "center" }}>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small, padding: `${SPACE.lg} 0`, textAlign: "center" }}>
                       {t("noCeData", rangeLabel)}
                     </div>
                   ) : (
                     <>
                       {ceGap && (
-                        <div style={{ fontSize: 12, color: K.amber, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+                        <div style={{ fontSize: TYPE.caption, color: K.amber, marginBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
                           <AlertTriangle size={13} style={{ flexShrink: 0 }} /> {t("ceGap", ceGap)}
                         </div>
                       )}
@@ -1057,10 +1057,10 @@ function CostOperationsInner() {
                       />
                       {ceTopServices.length > 0 && (
                         <details style={{ marginTop: 10 }}>
-                          <summary style={{ fontSize: 12, color: K.muted, cursor: "pointer" }}>{t("topServices")}</summary>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
+                          <summary style={{ fontSize: TYPE.caption, color: K.muted, cursor: "pointer" }}>{t("topServices")}</summary>
+                          <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, marginTop: SPACE.sm }}>
                             {ceTopServices.map(s => (
-                              <div key={`${s.account_id}-${s.service}`} style={{ display: "flex", gap: 8, fontSize: 12 }}>
+                              <div key={`${s.account_id}-${s.service}`} style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.caption }}>
                                 <span style={{ color: K.muted2, minWidth: 44, fontFamily: mono }}>{ceName(s, names.name)}</span>
                                 <span style={{ color: s.is_bedrock ? K.accentDeep : K.ink2 }}>{s.service}</span>
                                 <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{fmtUsd2(s.amount_usd)}</span>
@@ -1069,7 +1069,7 @@ function CostOperationsInner() {
                           </div>
                         </details>
                       )}
-                      <div style={{ fontSize: 11, color: K.muted2, marginTop: 8 }}>
+                      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm }}>
                         {t("ceNoteA")}{names.name(MAIN_ACCOUNT)}{t("ceNoteB")}
                       </div>
                     </>
@@ -1100,14 +1100,14 @@ function CostOperationsInner() {
                   </div>
                 </Section>
 
-                <div style={{ display: "flex", gap: 6, marginBottom: 12, alignItems: "center" }}>
-                  <span style={{ fontSize: 12, color: K.muted }}>{t("groupBy")}</span>
+                <div style={{ display: "flex", gap: 6, marginBottom: SPACE.md, alignItems: "center" }}>
+                  <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("groupBy")}</span>
                   <Button size="sm" variant={groupBy === "tenant" ? "primary" : "secondary"} onClick={() => setGroupBy("tenant")}>{t("groupTenant")}</Button>
                   <Button size="sm" variant={groupBy === "account" ? "primary" : "secondary"} onClick={() => setGroupBy("account")}>{t("groupAccount")}</Button>
                 </div>
 
                 {llmTree.length === 0 ? (
-                  <Section bodyStyle={{ textAlign: "center", padding: 40 }}><div style={{ color: K.muted, fontSize: 13 }}>{t("noLlmFilter")}</div></Section>
+                  <Section bodyStyle={{ textAlign: "center", padding: SPACE["3xl"] }}><div style={{ color: K.muted, fontSize: TYPE.small }}>{t("noLlmFilter")}</div></Section>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                     {llmTree.map(([k, bs]) => {
@@ -1120,11 +1120,11 @@ function CostOperationsInner() {
                   </div>
                 )}
 
-                <Section style={{ marginTop: 20 }}>
+                <Section style={{ marginTop: space(5) }}>
                   <Eyebrow>{t("modelConfig")}</Eyebrow>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: "6px 24px" }}>
                     {(configs ?? []).map(c => (
-                      <div key={c.stage} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, padding: "5px 0", borderBottom: `1px solid ${K.line2}` }}>
+                      <div key={c.stage} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.small, padding: "5px 0", borderBottom: `1px solid ${K.line2}` }}>
                         <span style={{ fontFamily: mono, color: K.ink2, minWidth: 150 }}>{c.stage}</span>
                         <Badge tone={ROLE_COLOR[c.role] ?? "neutral"}>{c.role}</Badge>
                         <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{c.model_id}{c.account_route ? ` · ${names.name(c.account_route)}` : ""}</span>
@@ -1158,10 +1158,10 @@ function CostOperationsInner() {
                 {/* AA-665 C2 — DataForSEO spend by the job that made the calls (not tenant-filtered). */}
                 <DfsRunsPanel rangeQs={rangeQs} rangeLabel={rangeLabel} windowDays={windowSpanDays} />
 
-                <Section padded={false} style={{ overflow: "hidden", marginBottom: 20 }}>
+                <Section padded={false} style={{ overflow: "hidden", marginBottom: space(5) }}>
                   <div style={{ padding: "14px 18px" }}><Eyebrow style={{ marginBottom: 0 }}>{t("spendByTenant")}</Eyebrow></div>
                   {dfsByTenant.length === 0 ? (
-                    <div style={{ color: K.muted2, fontSize: 13, padding: "0 18px 24px" }}>{t("noDfsFilter")}</div>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small, padding: "0 18px 24px" }}>{t("noDfsFilter")}</div>
                   ) : (
                     <DataTable<(typeof dfsByTenant)[number] & { rowId: string }>
                       tableId="cost-dfs-by-tenant"
@@ -1186,10 +1186,10 @@ function CostOperationsInner() {
                   )}
                 </Section>
 
-                <Section padded={false} style={{ overflow: "hidden", marginBottom: 20 }}>
+                <Section padded={false} style={{ overflow: "hidden", marginBottom: space(5) }}>
                   <div style={{ padding: "14px 18px" }}><Eyebrow style={{ marginBottom: 0 }}>{t("spendByEndpoint")}</Eyebrow></div>
                   {dfsRows.length === 0 ? (
-                    <div style={{ color: K.muted2, fontSize: 13, padding: "0 18px 24px" }}>{t("noDfsFilter")}</div>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small, padding: "0 18px 24px" }}>{t("noDfsFilter")}</div>
                   ) : (
                     <DataTable<DfsBranch & { rowId: string }>
                       tableId="cost-dfs-by-endpoint"
@@ -1214,7 +1214,7 @@ function CostOperationsInner() {
                 <Section padded={false} style={{ overflow: "hidden" }}>
                   <div style={{ padding: "14px 18px" }}><Eyebrow style={{ marginBottom: 0 }}>{t("spendByMarket")}</Eyebrow></div>
                   {(countries?.length ?? 0) === 0 ? (
-                    <div style={{ color: K.muted2, fontSize: 13, padding: "0 18px 24px" }}>{t("noMarket")}</div>
+                    <div style={{ color: K.muted2, fontSize: TYPE.small, padding: "0 18px 24px" }}>{t("noMarket")}</div>
                   ) : (
                     <DataTable<DfsCountry & { rowId: string }>
                       tableId="cost-dfs-by-market"
@@ -1233,7 +1233,7 @@ function CostOperationsInner() {
                       ]}
                     />
                   )}
-                  <div style={{ fontSize: 11, color: K.muted2, padding: "0 18px 14px" }}>{t("marketNote")}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted2, padding: "0 18px 14px" }}>{t("marketNote")}</div>
                 </Section>
               </>
             )}

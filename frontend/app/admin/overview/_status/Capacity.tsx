@@ -6,7 +6,7 @@
 // said in words and a glyph, never by colour alone. Kit only.
 
 import Link from "next/link";
-import { Badge, DataTable, K, useFormat, useLang, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, K, useFormat, useLang, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
   fmtDays, fmtNum, inApps, levelTone, type Anomaly, type Forecast, type ForecastRow, type Section, type View,
 } from "@/lib/opsStatus";
@@ -47,7 +47,7 @@ function CacheLimit({ r, t }: { r: ForecastRow; t: ST }) {
     <span style={{ ...rowWrap, gap: 6 }}>
       <span style={small}>{t("fcCacheLimit", `${fmtNum(r.limit_gb ?? 0)} GB`)}</span>
       {r.as_of && (
-        <span data-testid="status-forecast-cache-asof" style={{ ...small, fontSize: 11, padding: "0 6px",
+        <span data-testid="status-forecast-cache-asof" style={{ ...small, fontSize: TYPE.caption, padding: "0 6px",
           borderRadius: 8, border: `1px solid ${K.line}`, color: r.stale ? K.muted : K.ink }}>
           {r.stale ? `${t("fcCacheStale")} · ` : ""}{t("fcCacheAsOf", formatDateTime(r.as_of))}
         </span>)}
@@ -121,9 +121,9 @@ export function AnomalyBanner({ section, view }: { section: Section<Anomaly> | u
         <LevelGlyph level="crit" />{t("anomalyTitle")}
         <Link href="/admin/ai-gateway" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>{t("lAi")}</Link>
       </span>
-      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 2 }}>
+      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
         {rows.map((r) => (
-          <li key={`${r.app}${r.route}${r.hour}`} style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>
+          <li key={`${r.app}${r.route}${r.hour}`} style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>
             {t("anomalyLine", w.app(r.app), r.route, usd(r.usd), formatDateTime(r.hour),
               r.times_median != null ? `${fmtNum(r.times_median)}×` : "", usd(r.median_usd_h))}
             {r.partial ? ` · ${t("anomalyPartial")}` : ""}

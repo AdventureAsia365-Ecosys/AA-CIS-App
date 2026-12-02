@@ -19,7 +19,7 @@ import { useMemo } from "react";
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Badge, Button, CHART_TOOLTIP, DataTable, EmptyState, ErrorState, K, KpiTile, Section, SegmentedControl,
-  apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef,
+  apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
@@ -33,8 +33,8 @@ import { Y_AXIS, parseRange, rangeQuery, sortCards, statusRank, withRange } from
 import { ACTIVITY } from "./activity.messages";
 import { ChurnTreemap, QueueCharts, SortPicker, WindowLabel, useCardSort, useRangeWhen } from "./RangeCharts";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
 const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 } as const;
 const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 14 } as const;
@@ -106,7 +106,7 @@ function QueueCard({ app, t, open }: { app: QueueApp; t: AT; open: (id: string) 
         <WindowLabel window={app.window} clipOnly testId={`queue-card-window-${app.id}`} /></span>}
       actions={<Button size="sm" variant="secondary" onClick={() => open(app.id)} testId={`queue-open-${app.id}`}>
         {t("details")}</Button>}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 140px), 1fr))", gap: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 140px), 1fr))", gap: SPACE.sm }}>
         {QUEUE_METRICS.map((m) => <QueueMetricTile key={m} app={app} m={m} t={t} />)}
         <KpiTile size="sm" label={t("entries")} value={fmtNum(q.entries)}
           hint={t("entriesHint", q.merged, q.ejected, q.removed)} />
@@ -130,7 +130,7 @@ function ThroughputChart({ app, t }: { app: QueueApp; t: AT }) {
             <XAxis dataKey="label" tick={{ fontSize: 10, fill: c.axis }} interval="preserveStartEnd" minTickGap={12} />
             <YAxis allowDecimals={false} tick={{ fontSize: Y_AXIS.fontSize, fill: c.axis }} width={Y_AXIS.width} />
             <Tooltip {...CHART_TOOLTIP} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
             {QUEUE_OUTCOMES.map((o) => <Bar key={o} dataKey={o} name={t(`outcome${o}` as Key)} stackId="q"
               fill={colors[o]} isAnimationActive={false} />)}
           </BarChart>
@@ -144,7 +144,7 @@ function ReasonsSection({ app, t }: { app: QueueApp; t: AT }) {
   const { formatDateTime } = useFormat();
   const columns = useMemo<ColumnDef<QueueReason, unknown>[]>(() => [
     { id: "reason", header: t("colReason"), accessorKey: "reason",
-      cell: ({ row: { original: r } }) => <span style={{ fontSize: 13 }}>{t(`reason${r.reason}` as Key)}</span> },
+      cell: ({ row: { original: r } }) => <span style={{ fontSize: TYPE.small }}>{t(`reason${r.reason}` as Key)}</span> },
     { id: "n", header: t("colCount"), accessorKey: "n" },
     { id: "wf", header: t("colWorkflows"), cell: ({ row: { original: r } }) => (
       <span style={small}>{Object.entries(r.workflows).map(([w, n]) => `${w} (${n})`).join(", ") || "—"}</span>) },
@@ -290,7 +290,7 @@ function Heatmap({ app, t, cell = 11 }: { app: GitApp; t: AT; cell?: number }) {
     <div style={{ overflowX: "auto", maxWidth: "100%" }}>
       <div role="img" aria-label={`${t("secHeatmap")}: ${app.name}`} data-testid={`git-heatmap-${app.id}`}
         style={{ display: "inline-grid", gridAutoFlow: "column", gridTemplateRows: `repeat(7, ${cell}px)`,
-          gridAutoColumns: `${cell}px`, gap: 2 }}>
+          gridAutoColumns: `${cell}px`, gap: SPACE["2xs"] }}>
         {weeks.flatMap((col, w) => col.map((d, i) => (
           <span key={`${w}-${i}`} title={d ? t("heatDay", d.date, d.n) : undefined}
             style={{ width: cell, height: cell, borderRadius: 2, position: "relative",
@@ -306,7 +306,7 @@ function Heatmap({ app, t, cell = 11 }: { app: GitApp; t: AT; cell?: number }) {
 
 function HeatLegend({ t }: { t: AT }) {
   return (
-    <span style={{ ...small, display: "inline-flex", gap: 4, alignItems: "center" }}>
+    <span style={{ ...small, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
       {t("less")}
       {HEAT_OPACITY.map((o, i) => (
         <span key={i} aria-hidden style={{ width: 10, height: 10, borderRadius: 2, position: "relative", background: K.line2 }}>
@@ -359,7 +359,7 @@ function KindChart({ apps, period, t }: { apps: GitApp[]; period: string; t: AT 
             <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: colors.axis }} />
             <YAxis type="category" dataKey="name" width={96} tick={{ fontSize: 11, fill: colors.axis }} />
             <Tooltip {...CHART_TOOLTIP} />
-            <Legend wrapperStyle={{ fontSize: 11 }} />
+            <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
             {COMMIT_KINDS.map((k) => <Bar key={k} dataKey={k} name={t(`kind${k}` as Key)} stackId="k" fill={colors[k]}
               isAnimationActive={false} />)}
           </BarChart>
@@ -374,7 +374,7 @@ function useChurnColumns(t: AT, withKinds: boolean): ColumnDef<ChurnRow, unknown
   return useMemo(() => {
     const cols: ColumnDef<ChurnRow, unknown>[] = [
       { id: "path", header: t("colPath"), accessorKey: "path",
-        cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: 12, overflowWrap: "anywhere" }}>
+        cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
           {r.path}</span> },
       { id: "churn", header: t("colChurn"), accessorKey: "churn" },
       { id: "add", header: t("colAdded"), accessorKey: "additions" },
@@ -441,7 +441,7 @@ function CommitGraph({ app, t }: { app: GitApp; t: AT }) {
     <Section title={t("secGraph")} description={t("secGraphDesc")} testId="git-graph">
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {nodes.map((c: GitNode, i) => (
-          <li key={c.sha} style={{ display: "grid", gridTemplateColumns: "18px minmax(0, 1fr)", gap: 8 }}>
+          <li key={c.sha} style={{ display: "grid", gridTemplateColumns: "18px minmax(0, 1fr)", gap: SPACE.sm }}>
             <span aria-hidden style={{ position: "relative", display: "block" }}>
               {i < nodes.length - 1 && <span style={{ position: "absolute", left: 8, top: 14, bottom: -2, width: 2,
                 background: K.line }} />}
@@ -449,9 +449,9 @@ function CommitGraph({ app, t }: { app: GitApp; t: AT }) {
                 borderRadius: c.parents.length > 1 ? 2 : 5, background: colors[c.kind ?? "human"] ?? K.muted,
                 border: `2px solid ${K.card}` }} />
             </span>
-            <span style={{ display: "grid", gap: 2, padding: "4px 0 10px", minWidth: 0 }}>
-              <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{c.title ?? "—"}</span>
-              <span style={{ ...small, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span style={{ display: "grid", gap: SPACE["2xs"], padding: "4px 0 10px", minWidth: 0 }}>
+              <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{c.title ?? "—"}</span>
+              <span style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
                 <Ext href={safeGithubUrl(c.url)}><span style={{ fontFamily: mono }}>{shortSha(c.sha)}</span></Ext>
                 {c.pr && <Ext href={safeGithubUrl(c.pr_url)}>#{c.pr}</Ext>}
                 <span>{t(`kind${c.kind ?? "human"}` as Key)}</span>
@@ -502,7 +502,7 @@ function PrefixSection({ win, t }: { win: GitWindow | undefined; t: AT }) {
   const prefixes = Object.entries(win?.merges_by_prefix ?? {});
   return (
     <Section title={t("secPrefixes")} testId="git-prefixes">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
         {prefixes.map(([p, n]) => <Badge key={p} tone="neutral" dot={false}>{p}: {n}</Badge>)}
         {!prefixes.length && <span style={small}>{t("noCommits")}</span>}
       </div>
@@ -526,7 +526,7 @@ function GitRepo({ app, period, t }: { app: GitApp; period: string; t: AT }) {
         {app.git.range.complete_since && <> · {t("historyFrom", app.git.range.complete_since)}</>}</span>}
       <GitTiles app={app} win={win} days={windowDays(app, period)} t={t} />
       <Section title={t("secHeatmap")} description={t("secHeatmapDesc")} testId="git-heatmap">
-        <div style={{ display: "grid", gap: 8 }}><Heatmap app={app} t={t} cell={13} /><HeatLegend t={t} />
+        <div style={{ display: "grid", gap: SPACE.sm }}><Heatmap app={app} t={t} cell={13} /><HeatLegend t={t} />
           <WeeklyChart app={app} t={t} /></div>
       </Section>
       <Section title={t("secKinds")} description={t("secKindsDesc")} testId="git-kinds">

@@ -38,7 +38,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Badge, Button, DateText, ErrorState, K, LoadingScreen, PageFrame, PageHeader, Section, Tabs, mono, useT, type ColumnDef,
-  type Tone,
+  type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { TenantCount } from "./SettingScope";
 import { SettingsTable } from "./SettingsTable";
@@ -57,7 +57,7 @@ import { ProposeModal } from "./SettingPropose";
 import { getJson, type RegistryError } from "./settingsApi";
 import { useSettingWords, type SettingWords } from "./useSettingWords";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const APP_LABEL: Record<SettingApp, "appCis" | "appTripplanner" | "appCrm" | "appBooking"> = {
   cis: "appCis", tripplanner: "appTripplanner", crm: "appCrm", booking: "appBooking",
 };
@@ -81,7 +81,7 @@ type ST = ReturnType<typeof useSettingsT>;
 function Badges({ item }: { item: SettingItem }) {
   const t = useSettingsT();
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs }}>
       {item.impact === "high" && <Badge tone="warning" dot={false}>{t("impactHigh")}</Badge>}
       {badgesOf(item).map((b) => <Badge key={b} tone={BADGE[b].tone} dot={false}>{t(BADGE[b].label)}</Badge>)}
     </span>
@@ -101,8 +101,8 @@ function ValueCell({ item }: { item: SettingItem }) {
   const { words } = useSettingWords();
   const next = scheduledOf(item)[0];
   return (
-    <div style={{ display: "grid", gap: 2 }}>
-      <strong style={{ fontFamily: mono, fontSize: 13, wordBreak: "break-word" }}>{formatValue(item.value, item, words)}</strong>
+    <div style={{ display: "grid", gap: SPACE["2xs"] }}>
+      <strong style={{ fontFamily: mono, fontSize: TYPE.small, wordBreak: "break-word" }}>{formatValue(item.value, item, words)}</strong>
       <span style={small}>{sourceText(item, t)}</span>
       {item.refused && <span style={{ ...small, color: K.danger }} data-testid={`settings-refused-${item.key}`}>
         {t("refusedWhy", item.refused)}</span>}
@@ -160,7 +160,7 @@ function useColumns(valueOf: ValueOf, words: SettingWords["words"], actions: (s:
     { id: "value", header: t("colValue"), accessorFn: (s) => formatValue(s.value, s, words),
       cell: ({ row: { original: s } }) => <ValueCell item={s} /> },
     { id: "default", header: t("colDefault"), accessorFn: (s) => formatValue(s.default_value, s, words),
-      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: 12, wordBreak: "break-word" }}>
+      cell: ({ getValue }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, wordBreak: "break-word" }}>
         {String(getValue())}</span> },
     { id: "bounds", header: t("colBounds"), accessorFn: (s) => boundsText(s, words),
       cell: ({ getValue }) => <span style={small}>{String(getValue()) || "—"}</span> },
@@ -265,7 +265,7 @@ function AppSettings({ app, initialArea, initialQuery, initialPending = false }:
 
   if (app === "booking") return <BookingLink />;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <RegistryState q={q} crmReadOnly={isAdmin && crmReadOnly} empty={items.length === 0} />
       <PendingOnlyNotice pending={pending} items={items} />
       <SettingsTable app={app} settings={pending.shown} initialArea={initialArea} initialQuery={initialQuery}
@@ -323,7 +323,7 @@ export default function SettingsRegistry() {
   return (
     <PageFrame>
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
           <SlidersHorizontal size={18} /> {t("title")}</span>}
         description={t("intro")}
       />

@@ -17,15 +17,15 @@ import Link from "next/link";
 import { useMemo } from "react";
 import {
   Badge, Button, DataTable, ErrorState, FilterBar, K, KpiTile, PageHeader, Section, TableSkeleton, apiGet,
-  mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone,
+  mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import {
   CATALOGUE_PATH, SOURCES, TYPES, appOptions, isFiring, matchesRow, staleSources, type CatalogueResp, type CatalogueRow,
 } from "@/lib/alertsCatalogue";
 import { CATALOGUE } from "./catalogue.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const linkStyle = { color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const linkStyle = { color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: SPACE.xs } as const;
 const KEY = ["platform-alerts-catalogue"];
 
 function useCatT() {
@@ -64,7 +64,7 @@ function Kpis({ data, t }: { data: CatalogueResp | undefined; t: CT }) {
   const s = data?.summary;
   if (!s) {
     return (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
         {(["kpiTotal", "kpiFiring", "kpiPage", "kpiGaps"] as const).map((k) => (
           <KpiTile key={k} label={t(k)} value={undefined} />
         ))}
@@ -72,7 +72,7 @@ function Kpis({ data, t }: { data: CatalogueResp | undefined; t: CT }) {
     );
   }
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
       <KpiTile label={t("kpiTotal")} value={s.total} testId="alerts-kpi-total" />
       <KpiTile label={t("kpiFiring")} value={s.firing} valueTone={s.firing > 0 ? "danger" : "success"}
         hint={t("kpiPageFiring", s.page_firing)} testId="alerts-kpi-firing" />
@@ -88,16 +88,16 @@ function Kpis({ data, t }: { data: CatalogueResp | undefined; t: CT }) {
 function Breakdown({ data, t }: { data: CatalogueResp; t: CT }) {
   const labels = new Map(data.rows.map((r) => [r.app ?? "unknown", r.app_label]));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: SPACE.md }}>
       <Section title={t("byTypeTitle")} testId="alerts-by-type">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
           {TYPES.filter((k) => (data.summary.by_type[k] ?? 0) > 0).map((k) => (
             <Badge key={k} tone="neutral" dot={false}>{t(`type_${k}` as "type_metric")}: {data.summary.by_type[k]}</Badge>
           ))}
         </div>
       </Section>
       <Section title={t("byAppTitle")} testId="alerts-by-app">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
           {Object.entries(data.summary.by_app).map(([app, n]) => (
             <Badge key={app} tone={(data.summary.firing_by_app[app] ?? 0) > 0 ? "danger" : "neutral"} dot={false}>
               {labels.get(app) ?? app}: {n}
@@ -115,11 +115,11 @@ function Sources({ data, t }: { data: CatalogueResp; t: CT }) {
   return (
     <Section title={t("sourcesTitle")} testId="alerts-sources">
       {stale.length > 0 && (
-        <p style={{ ...small, color: K.amber, margin: "0 0 8px" }} role="status">
+        <p style={{ ...small, color: K.amber, margin: `0 0 ${SPACE.sm}` }} role="status">
           {t("staleNotice", stale.map((s) => t(`source_${s}` as "source_aws")).join(", "))}
         </p>
       )}
-      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
+      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
         {SOURCES.map((s) => {
           const f = data.freshness[s];
           if (!f) return null;
@@ -133,7 +133,7 @@ function Sources({ data, t }: { data: CatalogueResp; t: CT }) {
           );
         })}
       </ul>
-      <p style={{ ...small, margin: "8px 0 0" }}>{t("thresholdHow")}</p>
+      <p style={{ ...small, margin: `${SPACE.sm} 0 0` }}>{t("thresholdHow")}</p>
     </Section>
   );
 }
@@ -149,8 +149,8 @@ function CatalogueTable({ data, t }: { data: CatalogueResp; t: CT }) {
   const columns = useMemo<ColumnDef<CatalogueRow, unknown>[]>(() => [
     { id: "alert", header: t("colAlert"), accessorFn: (r) => r.name,
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
-          <span style={{ fontFamily: mono, fontSize: 12.5, color: K.ink, wordBreak: "break-all" }}>{r.name}</span>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, wordBreak: "break-all" }}>{r.name}</span>
           {r.description && <span style={{ ...small, maxWidth: 380 }}>{r.description}</span>}
           <span style={small}>
             {r.component ? `${r.component} · ` : ""}{t("owner", r.owner_role)}
@@ -170,9 +170,9 @@ function CatalogueTable({ data, t }: { data: CatalogueResp; t: CT }) {
       ) },
     { id: "condition", header: t("colCondition"), accessorFn: (r) => r.condition ?? "",
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2, maxWidth: 360 }}>
-          <span style={{ fontSize: 12.5, color: K.ink, wordBreak: "break-word" }}>{r.condition ?? "—"}</span>
-          {r.threshold && <strong style={{ fontFamily: mono, fontSize: 12 }}>{r.threshold}</strong>}
+        <div style={{ display: "grid", gap: SPACE["2xs"], maxWidth: 360 }}>
+          <span style={{ fontSize: TYPE.small, color: K.ink, wordBreak: "break-word" }}>{r.condition ?? "—"}</span>
+          {r.threshold && <strong style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.threshold}</strong>}
         </div>
       ) },
     { id: "change", header: t("colChange"), accessorKey: "editable_via",
@@ -181,7 +181,7 @@ function CatalogueTable({ data, t }: { data: CatalogueResp; t: CT }) {
       cell: ({ row: { original: r } }) => <span style={small}>{r.channel.join(", ") || "—"}</span> },
     { id: "state", header: t("colState"), accessorFn: (r) => r.state ?? "",
       cell: ({ row: { original: r } }) => (
-        <div style={{ display: "grid", gap: 2 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"] }}>
           <Badge tone={stateTone(r)} dot={false}>{r.state === "not_live" ? t("notLive") : r.state ?? "—"}</Badge>
           {r.state_since && <span style={small}>{t("since")} {formatDateTime(r.state_since)}</span>}
           {r.last_alert_at && <span style={small}>{t("lastAlert")}: {formatDateTime(r.last_alert_at)}</span>}
@@ -192,7 +192,7 @@ function CatalogueTable({ data, t }: { data: CatalogueResp; t: CT }) {
         {r.coverage_gap ?? "—"}</span> },
   ], [t, formatDateTime]);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <FilterBar testId="alerts-catalogue-filters" search={{ placeholder: t("search") }} selects={[
         { key: "app", label: t("app"), allLabel: t("allApps"), options: appOptions(data.rows), width: 170 },
         { key: "type", label: t("type"), allLabel: t("allTypes"),
@@ -223,7 +223,7 @@ export default function AlertsCatalogue() {
     // The page (page.tsx) renders the one PageFrame and the tab strip above this header.
     <>
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><ListChecks size={18} />
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><ListChecks size={18} />
           {t("title")}</span>}
         description={t("intro")}
         actions={<Button size="sm" variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
@@ -242,7 +242,7 @@ export default function AlertsCatalogue() {
             <CatalogueTable data={data} t={t} />
             <Section title={t("gapsTitle")} description={t("gapsNote")} testId="alerts-gaps">
               <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
-                {data.gaps.map((g) => <li key={g.key} style={{ fontSize: 13, color: K.ink, lineHeight: 1.5 }}>
+                {data.gaps.map((g) => <li key={g.key} style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5 }}>
                   {g.text}</li>)}
               </ul>
             </Section>

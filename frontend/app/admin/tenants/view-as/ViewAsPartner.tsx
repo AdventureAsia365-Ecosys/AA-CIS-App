@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, LogOut } from "lucide-react";
 import {
   Badge, Button, DataTable, DateText, EmptyState, ErrorState, K, KpiTile, PageHeader, Section, Tabs, useT,
-  type ColumnDef,
+  type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   VIEW_AS_API, VIEW_AS_QUERY_KEY, formatCountdown, pickText, rowsOf, secondsLeft, viewAsReadUrl,
@@ -67,20 +67,20 @@ export function ViewAsBanner({ session, onEnded }: { session: ViewAsSession; onE
   };
   return (
     <div role="status" aria-live="polite" data-testid="view-as-banner"
-      style={{ position: "sticky", top: 0, zIndex: 5, marginBottom: 16, padding: "12px 16px", borderRadius: 10,
-        background: K.amberSoft, border: `2px solid ${K.amber}`, color: K.ink, display: "flex", gap: 12,
+      style={{ position: "sticky", top: 0, zIndex: 5, marginBottom: SPACE.lg, padding: `${SPACE.md} ${SPACE.lg}`, borderRadius: 10,
+        background: K.amberSoft, border: `2px solid ${K.amber}`, color: K.ink, display: "flex", gap: SPACE.md,
         alignItems: "flex-start", flexWrap: "wrap" }}>
-      <Eye size={18} style={{ color: K.amber, flexShrink: 0, marginTop: 2 }} />
-      <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 14 }}>{t("bannerTitle", session.tenant_name)}</strong>
+      <Eye size={18} style={{ color: K.amber, flexShrink: 0, marginTop: SPACE["2xs"] }} />
+      <div style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+          <strong style={{ fontSize: TYPE.body }}>{t("bannerTitle", session.tenant_name)}</strong>
           <Badge tone="warning">{t("title")}</Badge>
           <Countdown expiresAt={session.expires_at} onExpired={onEnded} />
         </div>
-        <span style={{ fontSize: 13, color: K.body }}>{t("bannerReadOnly")}</span>
-        {session.reason && <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>
+        <span style={{ fontSize: TYPE.small, color: K.body }}>{t("bannerReadOnly")}</span>
+        {session.reason && <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
           {t("bannerReason", session.reason)}</span>}
-        {session.ticket_ref && <span style={{ fontSize: 12, color: K.muted }}>{t("bannerTicket", session.ticket_ref)}</span>}
+        {session.ticket_ref && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("bannerTicket", session.ticket_ref)}</span>}
       </div>
       <Button variant="secondary" size="sm" onClick={end} disabled={ending} testId="view-as-end">
         <LogOut size={13} /> {ending ? t("ending") : t("endView")}
@@ -139,8 +139,8 @@ function Overview({ onEnded, allowed }: { onEnded: () => void; allowed: (path: s
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
       {showQuota && <Section title={t("quotaTitle")}>
-        {quota.error ? <span style={{ color: K.danger, fontSize: 13 }}>{t("loadError")}</span> : quota.data ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, color: K.body }}>
+        {quota.error ? <span style={{ color: K.danger, fontSize: TYPE.small }}>{t("loadError")}</span> : quota.data ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.small, color: K.body }}>
             <KpiTile label={t("planLabel")} value={quota.data.plan_tier} />
             <span>{t("quotaLine", quota.data.rewrites_used, quota.data.tours_per_month)}</span>
             <span style={{ color: K.muted }}>{t("quotaResets", quota.data.resets_at)}</span>
@@ -148,8 +148,8 @@ function Overview({ onEnded, allowed }: { onEnded: () => void; allowed: (path: s
         ) : null}
       </Section>}
       {showMarket && <Section title={t("marketplaceTitle")}>
-        {market.error ? <span style={{ color: K.danger, fontSize: 13 }}>{t("loadError")}</span> : market.data ? (
-          <span style={{ fontSize: 13, color: K.body }}>{t("marketplaceLine", rowsOf(market.data).length)}</span>
+        {market.error ? <span style={{ color: K.danger, fontSize: TYPE.small }}>{t("loadError")}</span> : market.data ? (
+          <span style={{ fontSize: TYPE.small, color: K.body }}>{t("marketplaceLine", rowsOf(market.data).length)}</span>
         ) : null}
       </Section>}
     </div>

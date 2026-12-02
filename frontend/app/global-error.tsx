@@ -2,6 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+import { SPACE } from "./_kit";
 
 export default function GlobalError({
   error,
@@ -17,7 +18,7 @@ export default function GlobalError({
   return (
     <html>
       <body>
-        <div style={{ padding: "2rem", fontFamily: "sans-serif" }}>
+        <div style={{ padding: SPACE["2xl"], fontFamily: "sans-serif" }}>
           <h2>Something went wrong</h2>
           <button onClick={() => reset()}>Try again</button>
         </div>

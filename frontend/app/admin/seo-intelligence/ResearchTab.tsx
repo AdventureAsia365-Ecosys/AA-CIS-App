@@ -23,7 +23,7 @@ import {
   LoadingScreen,
   Section,
   useT,
-  type Translator,
+  type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { marketRows, monthState, runScope, usd } from "@/lib/researchPanel";
 import { RESEARCH } from "./research.messages";
@@ -105,7 +105,7 @@ function KpiRow({ data }: { data: Status }) {
   const m = data.month;
   const p = data.pending;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
       <KpiTile label={t("autoTitle")} size="sm" testId="research-auto"
         value={data.auto.enabled ? t("autoOn") : t("autoOff")} valueTone={data.auto.enabled ? "success" : "neutral"}
         hint={t("autoHint", data.auto.window_start, data.auto.window_end, data.auto.dfs_queue)} />
@@ -164,7 +164,7 @@ function Actions({ running, refetch }: { running: boolean; refetch: () => Promis
   });
   return (
     <Section title={t("actionsTitle")}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-end" }}>
         <Field label={t("markets")}>
           <Input value={markets} onChange={(e) => setMarkets(e.target.value)} />
         </Field>
@@ -175,15 +175,15 @@ function Actions({ running, refetch }: { running: boolean; refetch: () => Promis
         <Button size="sm" variant="primary" testId="research-run" disabled={busy !== null || running}
           onClick={run}>{t("run")}</Button>
       </div>
-      <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: K.ink }}>{t("paaTitle")}</div>
-      <div style={{ fontSize: 12, color: K.muted, margin: "4px 0 8px" }}>{t("paaHint")}</div>
+      <div style={{ marginTop: 14, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("paaTitle")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 ${SPACE.sm}` }}>{t("paaHint")}</div>
       <div style={{ display: "flex", gap: 10 }}>
         <Button size="sm" testId="paa-preview" disabled={busy !== null} onClick={paaPreview}>{t("paaPreview")}</Button>
         <Button size="sm" variant="primary" testId="paa-run" disabled={busy !== null} onClick={paaRun}>
           {t("paaRun")}
         </Button>
       </div>
-      {note && <div style={{ marginTop: 10, fontSize: 13, color: K.body }} data-testid="research-note">{note}</div>}
+      {note && <div style={{ marginTop: 10, fontSize: TYPE.small, color: K.body }} data-testid="research-note">{note}</div>}
     </Section>
   );
 }
@@ -249,7 +249,7 @@ function Runs({ runs }: { runs: Run[] }) {
           { id: "created", header: t("created"), accessorKey: "created_at",
             cell: ({ row }) => row.original.created_at.slice(0, 16).replace("T", " ") },
           { id: "stop", header: t("stop"), accessorFn: (r) => r.stop_reason ?? r.error ?? t("never"),
-            cell: ({ getValue }) => <span style={{ fontSize: 12, color: K.muted }}>{String(getValue())}</span> },
+            cell: ({ getValue }) => <span style={{ fontSize: TYPE.caption, color: K.muted }}>{String(getValue())}</span> },
         ]} />
     </Section>
   );
@@ -276,14 +276,14 @@ function Notes({ data }: { data: Status }) {
   const t = useT(RESEARCH);
   return (
     <>
-      {Object.keys(data.errors ?? {}).length > 0 && <div style={{ fontSize: 12, color: K.amber }}>{t("partial")}</div>}
+      {Object.keys(data.errors ?? {}).length > 0 && <div style={{ fontSize: TYPE.caption, color: K.amber }}>{t("partial")}</div>}
       {monthState(data.month) === "over" && data.month && (
-        <div role="alert" data-testid="research-over-cap" style={{ fontSize: 13, color: K.danger, background: K.dangerSoft,
-          border: `1px solid ${K.danger}`, borderRadius: 8, padding: "8px 12px" }}>
+        <div role="alert" data-testid="research-over-cap" style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft,
+          border: `1px solid ${K.danger}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}` }}>
           {t("overCap", usd(data.month.spent_usd), usd(data.month.cap_usd))}
         </div>
       )}
-      <div style={{ fontSize: 12 }}>
+      <div style={{ fontSize: TYPE.caption }}>
         <Link href={SETTINGS_HREF} style={{ color: K.accentDeep }}>{t("settingsLink")}</Link>
         <span style={{ color: K.muted, marginLeft: 10 }}>{data.next?.reason ?? ""}</span>
       </div>

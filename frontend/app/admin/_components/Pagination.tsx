@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
-import { Button, IconButton, K, sans } from "../../_kit";
+import { Button, IconButton, K, sans, SPACE, TYPE } from "../../_kit";
 
 interface PaginationProps {
   page: number;
@@ -29,7 +29,7 @@ export function Pagination({ page, total, pageSize, onPage }: PaginationProps) {
   }
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4, fontFamily: sans }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, fontFamily: sans }}>
       <IconButton
         size="md"
         disabled={page === 1}
@@ -41,14 +41,14 @@ export function Pagination({ page, total, pageSize, onPage }: PaginationProps) {
       </IconButton>
       {pages.map((p, i) =>
         p === "…" ? (
-          <span key={`ellipsis-${i}`} style={{ fontSize: 12, color: K.muted2, padding: "0 4px" }}>…</span>
+          <span key={`ellipsis-${i}`} style={{ fontSize: TYPE.caption, color: K.muted2, padding: `0 ${SPACE.xs}` }}>…</span>
         ) : (
           <Button
             key={p}
             size="sm"
             variant={p === page ? "primary" : "ghost"}
             aria-current={p === page ? "page" : undefined}
-            style={{ minWidth: 32, height: 32, padding: "0 8px" }}
+            style={{ minWidth: 32, height: 32, padding: `0 ${SPACE.sm}` }}
             onClick={() => p !== page && onPage(p as number)}
           >
             {p}
@@ -64,7 +64,7 @@ export function Pagination({ page, total, pageSize, onPage }: PaginationProps) {
       >
         <ChevronRight size={13} />
       </IconButton>
-      <span style={{ fontSize: 11, color: K.muted, marginLeft: 6 }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: 6 }}>
         {t("rangeOf", ((page - 1) * pageSize) + 1, Math.min(page * pageSize, total), total)}
       </span>
     </div>

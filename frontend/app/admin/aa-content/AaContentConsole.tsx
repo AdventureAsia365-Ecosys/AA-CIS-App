@@ -29,7 +29,7 @@ import {
   useT,
   useToast,
   type ColumnDef, PageFrame,
-  Input, Select,
+  Input, Select, SPACE, TYPE,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -92,11 +92,11 @@ export default function AaContentConsole() {
     {
       accessorKey: "title", header: t("colTitle"),
       cell: (c) => (
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
             {c.row.original.title || <span style={{ color: K.muted }}>{t("noTitle")}</span>}
           </span>
-          <span style={{ fontSize: 11.5, color: K.muted, overflowWrap: "anywhere" }}>{c.row.original.group_key}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{c.row.original.group_key}</span>
         </span>
       ),
     },
@@ -134,7 +134,7 @@ export default function AaContentConsole() {
   const filtered = filters.kind || filters.locale || filters.status || filters.country;
 
   const filterBar = (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <FilterSelect label={t("colKind")} value={filters.kind} onChange={(v) => setFilter("kind", v as AaKind | "")}
         options={KINDS.map((k) => ({ value: k, label: tx.kind[k] }))} allLabel={t("allKinds")} />
       <FilterSelect label={t("colLanguage")} value={filters.locale} onChange={(v) => setFilter("locale", v as AaLocale | "")}
@@ -205,7 +205,7 @@ function FilterSelect({ label, value, onChange, options, allLabel }: {
 }) {
   return (
     <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minWidth: 0, minHeight: 32, padding: "5px 8px", fontSize: 12.5 }}>
+      style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minWidth: 0, minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }}>
       <option value="">{allLabel}</option>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </Select>

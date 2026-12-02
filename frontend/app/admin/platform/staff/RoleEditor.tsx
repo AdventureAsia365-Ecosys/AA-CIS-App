@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import {
-  Badge, Button, Checkbox, ConfirmModal, Field, Input, K, Modal, Section, Select, apiGet, mono, useT,
+  Badge, Button, Checkbox, ConfirmModal, Field, Input, K, Modal, Section, Select, apiGet, mono, useT, SPACE, TYPE,
 } from "../../../_kit";
 import {
   CIS_ROLE_EDITOR_PATH, CUSTOM_ROLE_CODE_RE, assignableByArea, cloneCapabilities, roleEditBody, roleFormOk,
@@ -113,7 +113,7 @@ function RoleRow({ role, view, canEdit, busy, onEdit, onArchive, onRestore }: {
   return (
     <EditorRow testId={`role-editor-row-${role.code}`} dim={role.archived}
       title={<>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink3 }}>{role.label}</span>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{role.label}</span>
         <Badge tone={role.archived ? "neutral" : "success"}>{role.archived ? t("archived") : t("active")}</Badge>
       </>}
       details={<>
@@ -244,12 +244,12 @@ function CapabilityChecks({ view, value, onChange }: {
     <Field as="div" label={t("capabilitiesTitle")} hint={t("capabilitiesHint")}>
       <div data-testid="role-editor-caps" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {assignableByArea(view).map(([area, names]) => (
-          <div key={area} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: K.muted, textTransform: "capitalize" }}>{area}</span>
+          <div key={area} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+            <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "capitalize" }}>{area}</span>
             <div style={CHOICE_ROW}>
               {names.map((c) => (
                 <Checkbox key={c} data-testid={`role-editor-cap-${c}`} label={<span style={{ fontFamily: mono }}>{c}</span>}
-                  checked={value.includes(c)} onChange={(e) => toggle(c, e.target.checked)} style={{ fontSize: 12.5 }} />
+                  checked={value.includes(c)} onChange={(e) => toggle(c, e.target.checked)} style={{ fontSize: TYPE.small }} />
               ))}
             </div>
           </div>

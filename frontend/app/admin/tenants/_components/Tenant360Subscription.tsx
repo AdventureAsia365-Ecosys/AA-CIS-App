@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea,
-  ToastProvider, mono, useT, useToast, type ColumnDef,
+  ToastProvider, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
@@ -41,7 +41,7 @@ import { Tenant360EndPilot } from "./Tenant360EndPilot";
 import { Tenant360CustomDomain } from "./Tenant360CustomDomain";
 import { Tenant360LeadRoute } from "./Tenant360LeadRoute";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
 
 function words(t: Translator<typeof T360_SUB.en>) {
   return { on: t("on"), noLimit: t("noLimit"), perMonth: (v: string) => t("perMonth", v),
@@ -63,7 +63,7 @@ function FeatureCell({ description, featureKey }: { description?: string; featur
   return (
     <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
       {description && <span style={{ color: K.ink, overflowWrap: "anywhere" }}>{description}</span>}
-      <span style={{ fontSize: 11, color: K.muted, fontFamily: mono, overflowWrap: "anywhere" }}>{featureKey}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono, overflowWrap: "anywhere" }}>{featureKey}</span>
     </span>
   );
 }
@@ -122,7 +122,7 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
   return (
     <Drawer open onClose={onClose} width={480} title={t("addOnTitle", data.tenant.name)}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={run.isPending}>{t("close")}</Button>
           <Button variant="primary" disabled={!planKey || seatsBad || ownerBad || run.isPending} testId="addon-save"
             onClick={() => { setError(""); run.mutate(); }}>
@@ -150,7 +150,7 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
           </Field>
         )}
         {askOwner && <OwnerEmailField value={ownerEmail} bad={ownerBad} disabled={run.isPending} onChange={setOwnerEmail} />}
-        {error && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>}
+        {error && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       </div>
     </Drawer>
   );
@@ -181,9 +181,9 @@ function OverrideFooter({ canRemove, canSave, busy, saving, removing, blocked, o
 }) {
   const t = useT(T360_SUB);
   return (
-    <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
       <span>{canRemove && <Button variant="ghost" disabled={busy} onClick={onRemove}>{t("remove")}</Button>}</span>
-      <span style={{ display: "inline-flex", gap: 8 }}>
+      <span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose} disabled={saving || removing}>{t("close")}</Button>
         {canSave && (
           <Button variant="primary" disabled={blocked || busy} testId="override-save" onClick={onSave}>
@@ -269,8 +269,8 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
           <Input type="date" value={d.expires} disabled={busy} onChange={(e) => set({ expires: e.target.value })} />
         </Field>
         {feature && feature.product !== "content" && feature.product !== "platform" && <p style={small}>{t("appliesNote")}</p>}
-        {!readOnly && shown && !FIELD_ERRORS.has(error) && <span style={{ fontSize: 12, color: K.muted }}>{shown}</span>}
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {!readOnly && shown && !FIELD_ERRORS.has(error) && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{shown}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
       {existing && (
         <ConfirmModal open={removing} onClose={() => setRemoving(false)} onConfirm={() => remove.mutate()}
@@ -328,7 +328,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
       cell: (c) => (
         <span style={{ display: "flex", flexDirection: "column" }}>
           <span style={{ color: K.ink }}>{c.row.original.plan_name}</span>
-          <span style={{ fontSize: 11, color: K.muted, fontFamily: mono }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>
             {c.row.original.plan_key}{c.row.original.plan_retired ? ` · ${t("planRetired")}` : ""}
           </span>
         </span>
@@ -380,7 +380,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
       accessorFn: (r) => r.granted_by_name ?? r.granted_by,
       cell: (c) => {
         const r = c.row.original;
-        return <span style={{ fontSize: 12 }} title={r.granted_by}>
+        return <span style={{ fontSize: TYPE.caption }} title={r.granted_by}>
           {actorLabel({ updated_by: r.granted_by, updated_by_kind: r.granted_by_kind, updated_by_name: r.granted_by_name },
             t("staffMember")) ?? "—"}
         </span>;
@@ -396,7 +396,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
       ) },
   ], [t, w, featuresQ.data]);
 
-  if (q.isPending) return <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{t("loading")}</div>;
+  if (q.isPending) return <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{t("loading")}</div>;
   if (q.error || !q.data) {
     return <ErrorState message={`${t("loadError")}: ${(q.error as Error | null)?.message ?? ""}`}
       onRetry={() => void q.refetch()} />;
@@ -407,7 +407,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
   return (
     <div data-testid={`tenant-subscription-${tenantId}`}
       style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
         <span style={{ color: K.muted }}>{t("account")}</span>
         <Badge tone={statusTone(acct.account_status)}>{acct.account_status}</Badge>
         <Badge tone={acct.in_service ? "success" : "danger"} dot={false}>

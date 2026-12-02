@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { K, mono, type ColumnDef, DataTable, SegmentedControl, apiGet, useT } from "../../_kit";
+import { K, mono, type ColumnDef, DataTable, SegmentedControl, apiGet, useT, SPACE, TYPE } from "../../_kit";
 import { HIDDEN_STAGES, type ShadowGroup } from "./llmShared";
 import { MODELS } from "./models.messages";
 
@@ -31,7 +31,7 @@ function RateWithSample({ value, sample }: { value: React.ReactNode; sample: num
   return (
     <div>
       <div style={{ fontFamily: mono, color: K.ink }}>{value}</div>
-      <div style={{ fontSize: 10.5, color: K.muted2 }}>n={sample.toLocaleString()}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>n={sample.toLocaleString()}</div>
     </div>
   );
 }
@@ -64,7 +64,7 @@ export function ShadowReport() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <div style={{ fontSize: 12, minWidth: 180 }}>
+          <div style={{ fontSize: TYPE.caption, minWidth: 180 }}>
             <div style={{ color: K.body }}>{r.primary_model}</div>
             <div style={{ color: K.muted }}>→ {r.shadow_model}</div>
           </div>
@@ -93,7 +93,7 @@ export function ShadowReport() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <div style={{ fontFamily: mono, fontSize: 12 }}>
+          <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>
             <div style={{ color: K.body }}>{usd(r.primary_cost_per_call)}</div>
             <div style={{ color: K.muted }}>{usd(r.shadow_cost_per_call)}</div>
           </div>
@@ -107,7 +107,7 @@ export function ShadowReport() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <span style={{ fontFamily: mono, fontSize: 12 }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>
             {ms(r.shadow_latency_p50_ms)} / {ms(r.shadow_latency_p95_ms)}
           </span>
         );
@@ -120,7 +120,7 @@ export function ShadowReport() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <span style={{ fontFamily: mono, fontSize: 12 }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>
             {dev(r.primary_repeat_score_stddev)} / {dev(r.shadow_repeat_score_stddev)}
           </span>
         );
@@ -133,7 +133,7 @@ export function ShadowReport() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <span style={{ fontFamily: mono, fontSize: 12, color: r.shadow_error > 0 ? K.danger : K.muted }}>
+          <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: r.shadow_error > 0 ? K.danger : K.muted }}>
             {r.unparsed.toLocaleString()} / {r.shadow_error.toLocaleString()}
           </span>
         );
@@ -143,8 +143,8 @@ export function ShadowReport() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, color: K.muted }}>{t("window")}</span>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("window")}</span>
         <SegmentedControl<string>
           label={t("window")}
           appearance="chips"

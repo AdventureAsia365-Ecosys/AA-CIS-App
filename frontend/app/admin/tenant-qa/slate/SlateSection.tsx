@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchJson, EmptyState, ErrorState, AuditTable, Col } from "../../_components/auditPanels";
-import { Badge, K, LoadingScreen, Section, Select, mono, sans, useFormat, useT, type Tone } from "../../../_kit";
+import { Badge, K, LoadingScreen, Section, Select, mono, sans, useFormat, useT, type Tone, SPACE, TYPE } from "../../../_kit";
 import { SeedLine, type SeedInfo } from "../../_components/SeedLine";
 import { TenantSelect } from "../../_components/TenantSelect";
 import { AT } from "../../atom-curation/messages";
@@ -18,8 +18,8 @@ function fmtScore(n: number | null | undefined): string {
 }
 
 const selectStyle: React.CSSProperties = {
-  padding: "8px 12px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
-  fontSize: 13, fontFamily: sans, color: K.body, cursor: "pointer",
+  padding: `${SPACE.sm} ${SPACE.md}`, background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
+  fontSize: TYPE.small, fontFamily: sans, color: K.body, cursor: "pointer",
 };
 
 interface SlateRow {
@@ -59,11 +59,11 @@ function SlateExplainerNote() {
   const t = useT(AT);
   return (
     <Section style={{ marginBottom: 14, background: K.card }} bodyStyle={{ padding: "14px 18px" }}>
-      <div style={{ fontSize: 13, color: K.body, lineHeight: 1.55, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.55, marginBottom: 10 }}>
         <strong>{t("whatIsSlate")}</strong> {t("slateIntro")}{" "}
         (<code style={{ fontFamily: mono }}>/portal/create/social</code>).
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: 11.5, color: K.muted }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: TYPE.caption, color: K.muted }}>
         <span><strong>proposed</strong> {t("legendProposed")}</span>
         <span><strong>picked</strong> {t("legendPicked")}</span>
         <span><strong>used</strong> {t("legendUsed")}</span>
@@ -119,7 +119,7 @@ export function SlateSection() {
       <TenantSelect inline value={selectedTenant ?? ""} onChange={id => setSelectedTenant(id || null)}
         placeholder={t("chooseTenant")} />
       {/* AA-1127 C3: the caption and the select stay together (one label element), and the select has a name. */}
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: K.muted }}>
+      <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted }}>
         {t("channel")}
         <Select value={selectedChannel} onChange={e => setSelectedChannel(e.target.value)} style={selectStyle}
           aria-label={t("channelAria")}>
@@ -146,7 +146,7 @@ export function SlateSection() {
           H.3 — CUT badge is NOT hidden (shows the real count). AA-556 removed the "coming soon"
           note that used to sit under it, now that the tenant-facing Cut button is real. */}
       <div style={{ display: "flex", gap: 14, marginBottom: 14, flexWrap: "wrap", alignItems: "flex-start",
-        position: "sticky", top: 0, background: K.bg, zIndex: 5, paddingTop: 4, paddingBottom: 10 }}>
+        position: "sticky", top: 0, background: K.bg, zIndex: 5, paddingTop: SPACE.xs, paddingBottom: 10 }}>
         {SLATE_STATE_ORDER.map(state => (
           <div key={state}>
             <span title={t(SLATE_STATE_TOOLTIP[state])} style={{ cursor: "help" }}>
@@ -157,7 +157,7 @@ export function SlateSection() {
       </div>
       {/* AA-554 H.25 — Score here is copied as-is from Segment's total_rank / Route's score at
           proposal time, never recomputed by Slate itself. */}
-      <div style={{ fontSize: 12, color: K.muted, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10 }}>
         {t("scoreCopied")}
       </div>
       {/* AA-557 G.13 — real table: sortable + per-column filter. */}
@@ -189,7 +189,7 @@ export function SlateSection() {
           key: "topic", label: t("colTopic"), render: r => (
             <div>
               <div style={{ fontWeight: 600, color: K.ink }}>{slateTopicTitle(r, untitled)}</div>
-              <div style={{ fontSize: 11, color: K.muted2, marginTop: 2 }}>
+              <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE["2xs"] }}>
                 {t("topicTour", r.tour_name || "—", r.segment_count != null ? t("topicSegments", r.segment_count) : "")}
               </div>
             </div>

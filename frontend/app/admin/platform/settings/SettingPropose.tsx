@@ -12,7 +12,7 @@
 // for the platform or for one agency (SettingScope AgencyScopeFields; the body names the agency: proposalBody).
 
 import { useState } from "react";
-import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast } from "../../../_kit";
+import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast, SPACE, TYPE } from "../../../_kit";
 import {
   boundsText, canApplyAtOnce, draftProblem, draftText, effectiveInPast, localMinute, openProposal,
   initialScope, proposalBody, proposalPath, scheduledOf, scopeReady, scopeTarget, scopeTenant, type ProposalDraft, type ScopeChoice,
@@ -24,7 +24,7 @@ import { ScopeCurrent, ScopeFields } from "./SettingScope";
 import { post } from "./settingsApi";
 import { useSettingWords } from "./useSettingWords";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 /** The value input of the change dialog, by value type. */
 function ValueInput({ item, text, onText }: { item: SettingItem; text: string; onText: (text: string) => void }) {
@@ -52,7 +52,7 @@ function ValueInput({ item, text, onText }: { item: SettingItem; text: string; o
     return (
       <Field label={label} hint={t("jsonHint")}>
         <Textarea rows={7} value={text} onChange={(e) => onText(e.target.value)}
-          style={{ fontFamily: mono, fontSize: 12 }} />
+          style={{ fontFamily: mono, fontSize: TYPE.caption }} />
       </Field>
     );
   }
@@ -146,7 +146,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
           {busy ? t("saving") : draft.apply ? t("proposeApply") : t("propose")}
         </Button>
       </>}>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10, background: K.bg }}>
           <GuideDetails item={item} testId="settings-propose-guide" valueOf={valueOf} />
         </div>

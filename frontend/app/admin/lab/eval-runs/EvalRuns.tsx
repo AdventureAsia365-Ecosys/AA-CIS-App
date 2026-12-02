@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, EmptyState, ErrorState, Field, Input, K, KpiTile, PageFrame, PageHeader, Section, Select,
-  TableSkeleton, Tabs, apiGet, mono, useFormat, useT, useToast, type ColumnDef,
+  TableSkeleton, Tabs, apiGet, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
@@ -36,18 +36,18 @@ import { ER } from "./messages";
 
 type T = Translator<typeof ER.en>;
 
-const code = (v: React.ReactNode) => <span style={{ fontFamily: mono, fontSize: 12 }}>{v ?? "—"}</span>;
-const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 };
+const code = (v: React.ReactNode) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{v ?? "—"}</span>;
+const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg };
 const tiles: React.CSSProperties = {
-  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 12,
+  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.md,
 };
 // Side by side on a wide screen (source | candidate | control), stacked on a phone.
 const sideBySide: React.CSSProperties = {
-  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 16,
+  display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: SPACE.lg,
   alignItems: "start",
 };
 const textBox: React.CSSProperties = {
-  whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 13, lineHeight: 1.55, color: K.body,
+  whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: TYPE.small, lineHeight: 1.55, color: K.body,
 };
 const PAGE_SIZE = 25;
 
@@ -120,7 +120,7 @@ function QueryError({ error, onRetry, t }: { error: unknown; onRetry: () => void
   return <ErrorState message={message} onRetry={onRetry} />;
 }
 
-const muted = (text: React.ReactNode) => <div style={{ fontSize: 13, color: K.muted }}>{text}</div>;
+const muted = (text: React.ReactNode) => <div style={{ fontSize: TYPE.small, color: K.muted }}>{text}</div>;
 const label = (text: React.ReactNode) => <span style={{ color: K.muted }}>{text}: </span>;
 const inline: React.CSSProperties = { display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" };
 
@@ -130,7 +130,7 @@ function RunsFilterBar({ filters, onChange, t }: { filters: RunFilters; onChange
   const [prereg, setPrereg] = useState(filters.prereg ?? "");
   const any = !!(filters.writer || filters.run_kind || filters.prereg);
   return (
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", padding: "12px 16px", alignItems: "flex-end" }}>
+    <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", padding: `${SPACE.md} ${SPACE.lg}`, alignItems: "flex-end" }}>
       <Field label={t("filterWriter")}>
         <Select value={filters.writer ?? ""} placeholder={t("anyWriter")}
           options={EVAL_WRITERS.map((w) => ({ value: w, label: w }))}
@@ -142,7 +142,7 @@ function RunsFilterBar({ filters, onChange, t }: { filters: RunFilters; onChange
           onChange={(e) => onChange({ ...filters, run_kind: e.target.value || undefined })} />
       </Field>
       <Field label={t("filterPrereg")} hint={t("filterPreregHint")}>
-        <form style={{ display: "flex", gap: 8 }}
+        <form style={{ display: "flex", gap: SPACE.sm }}
           onSubmit={(e) => { e.preventDefault(); onChange({ ...filters, prereg: prereg.trim() || undefined }); }}>
           <Input value={prereg} maxLength={64} onChange={(e) => setPrereg(e.target.value)}
             style={{ fontFamily: mono, minWidth: 0, width: 180 }} />
@@ -162,14 +162,14 @@ function preregCell(r: EvalRun): React.ReactNode {
 function runColumns(t: T, formatDateTime: (d: string) => string): ColumnDef<EvalRun, unknown>[] {
   return [
     { accessorKey: "created_at", header: t("colCreated"),
-      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: 12 }}>{formatDateTime(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDateTime(c.row.original.created_at)}</span> },
     { accessorKey: "prereg_id", header: t("colPrereg"), cell: (c) => preregCell(c.row.original) },
     { accessorKey: "writer", header: t("colWriter"), cell: (c) => code(c.row.original.writer) },
     { accessorKey: "run_kind", header: t("colKind"), cell: (c) => code(c.row.original.run_kind) },
     { accessorKey: "verdict", header: t("colVerdict"),
       cell: (c) => <Badge tone={runTone(c.row.original.verdict)}>{c.row.original.verdict ?? "—"}</Badge> },
     { id: "results", header: t("colResults"),
-      cell: (c) => <span style={{ fontSize: 12 }}>
+      cell: (c) => <span style={{ fontSize: TYPE.caption }}>
         {t("resultsLine", c.row.original.passes, c.row.original.fails, c.row.original.errors)}</span> },
     { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => code(usd(c.row.original.cost_usd)) },
     { accessorKey: "stop_reason", header: t("colStop"), cell: (c) => code(c.row.original.stop_reason) },
@@ -284,7 +284,7 @@ function RunPanel({ runId, t }: { runId: string; t: T }) {
   const v = q.data;
   return (
     <div style={grid} data-testid="eval-run-ready">
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", justifyContent: "space-between" }}>
         <Button size="sm" variant="ghost" onClick={() => router.push(EVAL_RUNS_PATH)}>
           <ArrowLeft size={14} /> {t("backToRuns")}</Button>
         <Button size="sm" variant="secondary" disabled={!!exporter.progress || !v.items.length}
@@ -313,7 +313,7 @@ function ArmCell({ item, which, t }: { item: RunItem; which: "candidate" | "cont
   return (
     <span style={inline}>
       <Badge tone={resultTone(r.verdict)}>{r.verdict}</Badge>
-      <span style={{ fontSize: 12, color: K.muted }}>{t("claimsCount", r.claims)}</span>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("claimsCount", r.claims)}</span>
       {r.hard_stop && <Badge tone="danger">{t("hardStop")}</Badge>}
     </span>
   );
@@ -332,9 +332,9 @@ function SourceCard({ v, t }: { v: ItemView; t: T }) {
       {v.source_text
         ? <div style={{ ...textBox, maxHeight: "75vh", overflowY: "auto" }}>{v.source_text}</div>
         : muted(t("noSource"))}
-      <details style={{ marginTop: 12 }}>
-        <summary style={{ cursor: "pointer", fontSize: 12.5, color: K.muted }}>{t("rawInput")}</summary>
-        <pre style={{ ...textBox, fontFamily: mono, fontSize: 11.5, maxHeight: 420, overflow: "auto" }}>
+      <details style={{ marginTop: SPACE.md }}>
+        <summary style={{ cursor: "pointer", fontSize: TYPE.small, color: K.muted }}>{t("rawInput")}</summary>
+        <pre style={{ ...textBox, fontFamily: mono, fontSize: TYPE.caption, maxHeight: 420, overflow: "auto" }}>
           {JSON.stringify(v.input, null, 2)}</pre>
       </details>
     </Section>
@@ -354,7 +354,7 @@ function ItemPanel({ runId, itemId, t }: { runId: string; itemId: string; t: T }
   const writer = v.item.channel ? `${v.item.writer} · ${v.item.channel}` : v.item.writer;
   return (
     <div style={grid} data-testid="eval-item-ready">
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", justifyContent: "space-between" }}>
         <Button size="sm" variant="ghost" onClick={() => router.push(evalRunHref(runId))}>
           <ArrowLeft size={14} /> {t("backToRun")}</Button>
         <Button size="sm" variant="secondary"
@@ -364,7 +364,7 @@ function ItemPanel({ runId, itemId, t }: { runId: string; itemId: string; t: T }
       <Section title={t("itemTitle", v.item.sample_id)}
         description={<span style={inline}>{code(writer)} · {itemLine(v.item)} · {t("labelTitle")}
           <Badge tone={resultTone(v.item.label_verdict)}>{v.item.label_verdict}</Badge></span>}>
-        <div style={{ fontSize: 12, color: K.muted }}>{t("reviewNote")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("reviewNote")}</div>
       </Section>
       <div style={sideBySide}>
         <SourceCard v={v} t={t} />
@@ -379,10 +379,10 @@ const markTone = (i: number) => MARK_TONE[i % MARK_TONE.length];
 
 function GateLine({ gate, t }: { gate: ItemResult["gate_replay"]; t: T }) {
   if (!gate) return null;
-  if (gate.error) return <div style={{ fontSize: 12.5 }}>{label(t("gateTitle"))}{t("gateError", gate.error)}</div>;
+  if (gate.error) return <div style={{ fontSize: TYPE.small }}>{label(t("gateTitle"))}{t("gateError", gate.error)}</div>;
   const blocking = gate.blocking ?? [];
   return (
-    <div style={{ fontSize: 12.5 }} title={t("gateHelp")}>
+    <div style={{ fontSize: TYPE.small }} title={t("gateHelp")}>
       {label(t("gateTitle"))}
       <span style={inline}>
         <Badge tone={gate.passed ? "success" : "danger"}>{gate.passed ? t("gatePassed") : t("gateFailed")}</Badge>
@@ -398,9 +398,9 @@ function GateLine({ gate, t }: { gate: ItemResult["gate_replay"]; t: T }) {
 function ShadowFindings({ findings, t }: { findings: string[]; t: T }) {
   if (findings.length === 0) return null;
   return (
-    <details style={{ marginTop: 4 }}>
+    <details style={{ marginTop: SPACE.xs }}>
       <summary>{t("gateShadow", findings.length)}</summary>
-      <ul style={{ margin: "4px 0 0 16px", padding: 0 }}>
+      <ul style={{ margin: `${SPACE.xs} 0 0 ${SPACE.lg}`, padding: 0 }}>
         {findings.map((f, i) => <li key={i}>{f}</li>)}
       </ul>
     </details>
@@ -410,15 +410,15 @@ function ShadowFindings({ findings, t }: { findings: string[]; t: T }) {
 function ClaimList({ claims, t }: { claims: ItemResult["claims"]; t: T }) {
   return (
     <div>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
         {t("claimsTitle", claims.length)}</div>
       {claims.length === 0 ? muted(t("noClaims")) : (
-        <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 6, fontSize: 13 }}>
+        <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: 6, fontSize: TYPE.small }}>
           {claims.map((c, i) => (
             <li key={i} data-testid="eval-claim">
               <span style={{ background: markTone(i), borderRadius: 4, padding: "0 3px" }}>{c.claim}</span>{" "}
               <Badge tone="warning">{c.policy_class}</Badge> {code(c.field)}
-              {c.why && <div style={{ fontSize: 12, color: K.muted }}>{t("claimWhy")}: {c.why}</div>}
+              {c.why && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("claimWhy")}: {c.why}</div>}
             </li>
           ))}
         </ol>
@@ -432,8 +432,8 @@ function MarkedText({ text, claims }: { text: string; claims: ItemResult["claims
     <div style={textBox}>
       {highlightSegments(text, claims).map((s, i) => s.claim == null ? <span key={i}>{s.text}</span> : (
         <mark key={i} title={`${s.claim + 1}. ${claims[s.claim].policy_class}`}
-          style={{ background: markTone(s.claim), color: "inherit", borderRadius: 3, padding: "0 2px" }}>
-          {s.text}<sup style={{ fontSize: 10, marginLeft: 2 }}>{s.claim + 1}</sup></mark>
+          style={{ background: markTone(s.claim), color: "inherit", borderRadius: 3, padding: `0 ${SPACE["2xs"]}` }}>
+          {s.text}<sup style={{ fontSize: TYPE.caption, marginLeft: SPACE["2xs"] }}>{s.claim + 1}</sup></mark>
       ))}
     </div>
   );
@@ -443,11 +443,11 @@ function OutputFields({ r, t }: { r: ItemResult; t: T }) {
   return (
     <div>
       {r.output_source === "scored" && (
-        <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>{t("scoredFrom")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("scoredFrom")}</div>
       )}
       {r.output_fields.length === 0 ? muted(t("noOutput")) : r.output_fields.map((f) => (
         <div key={f.field} style={{ marginBottom: 10 }}>
-          <div style={{ fontFamily: mono, fontSize: 11.5, color: K.muted2, marginBottom: 2 }}>{f.field}</div>
+          <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE["2xs"] }}>{f.field}</div>
           <MarkedText text={f.text} claims={r.claims} />
         </div>
       ))}
@@ -474,15 +474,15 @@ function ResultCard({ r, t }: { r: ItemResult; t: T }) {
       description={<ResultMeta r={r} t={t} />}
       actions={<Button size="sm" variant="ghost" onClick={() => setLineage((x) => !x)}>
         {lineage ? t("hideLineage") : t("showLineage")}</Button>}>
-      <div style={{ display: "grid", gap: 12 }}>
-        <div style={{ fontSize: 12.5 }}>{label(t("failureCodes"))}{codes}</div>
+      <div style={{ display: "grid", gap: SPACE.md }}>
+        <div style={{ fontSize: TYPE.small }}>{label(t("failureCodes"))}{codes}</div>
         <GateLine gate={r.gate_replay} t={t} />
         <ClaimList claims={r.claims} t={t} />
         <OutputFields r={r} t={t} />
         {Object.keys(r.checks).length > 0 && (
           <details>
-            <summary style={{ cursor: "pointer", fontSize: 12.5, color: K.muted }}>{t("checksTitle")}</summary>
-            <pre style={{ ...textBox, fontFamily: mono, fontSize: 11.5, maxHeight: 300, overflow: "auto" }}>
+            <summary style={{ cursor: "pointer", fontSize: TYPE.small, color: K.muted }}>{t("checksTitle")}</summary>
+            <pre style={{ ...textBox, fontFamily: mono, fontSize: TYPE.caption, maxHeight: 300, overflow: "auto" }}>
               {JSON.stringify(r.checks, null, 2)}</pre>
           </details>
         )}
@@ -504,8 +504,8 @@ function coverageColumns(fields: string[], t: T): ColumnDef<CoverageRow, unknown
       id: f, header: () => code(f),
       cell: (c) => {
         const v = c.row.original.fields[f];
-        return v == null ? <span style={{ fontSize: 12, color: K.muted }}>{t("notExpected")}</span>
-          : <span style={{ fontSize: 12.5 }}>{v.count} · {pct(v.share)}</span>;
+        return v == null ? <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("notExpected")}</span>
+          : <span style={{ fontSize: TYPE.small }}>{v.count} · {pct(v.share)}</span>;
       },
     })),
     { id: "floor", header: t("colFloor"), cell: (c) => pct(c.row.original.complete_share_floor) },
@@ -544,7 +544,7 @@ function IdForm({ fieldLabel, onShow, t, children }: {
   const [value, setValue] = useState("");
   const bad = value.trim() !== "" && !isUuid(value);
   return (
-    <form style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end" }}
+    <form style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "flex-end" }}
       onSubmit={(e) => { e.preventDefault(); if (isUuid(value)) onShow(value.trim()); }}>
       {children}
       <Field label={fieldLabel} error={bad ? t("invalidId") : undefined}>
@@ -626,18 +626,18 @@ function LineageView({ workflow, objectId, t }: { workflow: LineageWorkflow; obj
   const l = q.data;
   return (
     <div style={{ display: "grid", gap: 10 }} data-testid="lineage-view">
-      <div style={{ ...inline, fontSize: 12.5 }}>
+      <div style={{ ...inline, fontSize: TYPE.small }}>
         <Badge tone={l.complete ? "success" : "warning"}>{l.complete ? t("complete") : t("incomplete")}</Badge>
         {!l.complete && <span>{t("missingFields", l.missing.join(", "))}</span>}
       </div>
-      <dl style={{ display: "grid", gridTemplateColumns: "minmax(120px, max-content) minmax(0, 1fr)", gap: "4px 12px",
-        margin: 0, fontSize: 12.5 }}>
+      <dl style={{ display: "grid", gridTemplateColumns: "minmax(120px, max-content) minmax(0, 1fr)", gap: `${SPACE.xs} ${SPACE.md}`,
+        margin: 0, fontSize: TYPE.small }}>
         {lineageRows(l, t, formatDateTime).map(([k, v]) => [
           <dt key={`k-${k}`} style={{ color: K.muted }}>{k}</dt>,
           <dd key={`v-${k}`} style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd>,
         ])}
       </dl>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink }}>{t("callsTitle")}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("callsTitle")}</div>
       <CallsTable calls={l.calls} t={t} fmt={formatDateTime} />
     </div>
   );
@@ -669,12 +669,12 @@ function FanoutView({ tourId, t }: { tourId: string; t: T }) {
   if (!q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} t={t} />;
   const f = q.data;
   return (
-    <div style={{ display: "grid", gap: 12 }} data-testid="fanout-view">
+    <div style={{ display: "grid", gap: SPACE.md }} data-testid="fanout-view">
       <div style={tiles}>
         <KpiTile size="sm" label={t("openMarks")} value={f.open} />
         <KpiTile size="sm" label={t("clearedRecent")} value={f.cleared_recent} />
-        <KpiTile size="sm" label={t("byKind")} value={<span style={{ fontSize: 13 }}>{tally(f.by_object_kind)}</span>} />
-        <KpiTile size="sm" label={t("byReason")} value={<span style={{ fontSize: 13 }}>{tally(f.by_reason)}</span>} />
+        <KpiTile size="sm" label={t("byKind")} value={<span style={{ fontSize: TYPE.small }}>{tally(f.by_object_kind)}</span>} />
+        <KpiTile size="sm" label={t("byReason")} value={<span style={{ fontSize: TYPE.small }}>{tally(f.by_reason)}</span>} />
       </div>
       {f.marks.length === 0 ? <EmptyState title={t("noMarks")} /> : (
         <DataTable tableId="fanout-marks" data={f.marks} compact searchable={false} tableMinWidth={720}

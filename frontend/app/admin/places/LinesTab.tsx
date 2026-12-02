@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle2, Route, Waves } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select, Textarea,
-  LinkButton, useConfirm,
+  LinkButton, useConfirm, SPACE, TYPE,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -38,7 +38,7 @@ const STATUSES = ["missing", "pending", "ok", "approximate", "not_found", "faile
 const STATUS_COLOR: Record<string, Tone> = {
   ok: "success", manual: "info", approximate: "warning", pending: "neutral", missing: "danger", not_found: "danger", failed: "danger",
 };
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: 13 };
+const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
 export default function LinesTab({ countries, onError }: { countries: string[]; onError: (m: string) => void }) {
   const t = useT(PL);
@@ -117,11 +117,11 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
     { id: "osm", header: "OSM", accessorFn: it => it.osm_id ?? "",
       cell: ({ row }) => row.original.osm_id
         ? <a href={`https://www.openstreetmap.org/${row.original.osm_type}/${row.original.osm_id}`} target="_blank"
-             rel="noreferrer" style={{ fontFamily: mono, fontSize: 12 }}>{row.original.osm_type}/{row.original.osm_id}</a>
+             rel="noreferrer" style={{ fontFamily: mono, fontSize: TYPE.caption }}>{row.original.osm_type}/{row.original.osm_id}</a>
         : "—" },
     { accessorKey: "tour_days", header: t("tourDays"), meta: { align: "right" } },
     { id: "retry", header: t("triesNext"), accessorFn: it => it.next_retry_at ?? "",
-      cell: ({ row }) => <span style={{ fontSize: 12 }}>{row.original.tries ?? 0} · {formatDateTime(row.original.next_retry_at)}
+      cell: ({ row }) => <span style={{ fontSize: TYPE.caption }}>{row.original.tries ?? 0} · {formatDateTime(row.original.next_retry_at)}
         {row.original.last_error && <div style={{ color: K.muted }}>{row.original.last_error}</div>}</span> },
     { id: "act", header: "", accessorFn: () => "",
       cell: ({ row }) => {
@@ -158,7 +158,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
                   hintTone={data.enabled ? "success" : "warning"} hint={data.enabled_env} />
       </div>
 
-      <Section style={{ marginBottom: 16 }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <Select aria-label={t("country")} value={country} onChange={e => setCountry(e.target.value)} style={selectStyle}>
           <option value="">{t("allCountries")}</option>
           {countries.map(c => <option key={c} value={c}>{c}</option>)}
@@ -173,21 +173,21 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
       </Section>
 
       {backfill && (
-        <Section style={{ marginBottom: 16 }}>
+        <Section style={{ marginBottom: SPACE.lg }}>
           <Eyebrow>{t("backfillTitle", backfill.result.dry_run ? t("dryRun") : t("queued"), backfill.result.provider)}</Eyebrow>
-          <div style={{ fontSize: 13, color: K.body }}>
+          <div style={{ fontSize: TYPE.small, color: K.body }}>
             {t("estimate", backfill.result.estimate.names, backfill.result.estimate.geoapify_credits_max,
               backfill.result.estimate.overpass_queries_max, backfill.result.estimate.credits_used_today,
               backfill.result.estimate.daily_credit_limit)}
           </div>
-          <div style={{ fontSize: 12, color: K.muted, marginTop: 4 }}>{backfill.result.estimate.credits_note}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>{backfill.result.estimate.credits_note}</div>
           {!!backfill.result.would_refuse?.length && (
-            <div style={{ fontSize: 12.5, color: K.danger, marginTop: 6 }}>{t("refused", backfill.result.would_refuse.join("; "))}</div>
+            <div style={{ fontSize: TYPE.small, color: K.danger, marginTop: 6 }}>{t("refused", backfill.result.would_refuse.join("; "))}</div>
           )}
-          <div style={{ fontSize: 12, fontFamily: mono, color: K.body, marginTop: 6 }}>
+          <div style={{ fontSize: TYPE.caption, fontFamily: mono, color: K.body, marginTop: 6 }}>
             {backfill.result.items.slice(0, 20).map(i => `${i.name} (${i.status})`).join(" · ")}
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: 10 }}>
             {backfill.result.dry_run && !backfill.result.would_refuse?.length && backfill.result.items.length > 0 && (
               <Button variant="primary" size="sm" disabled={busy}
                    onClick={async () => {
@@ -204,15 +204,15 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
       )}
 
       {manual && (
-        <Section style={{ marginBottom: 16 }}>
+        <Section style={{ marginBottom: SPACE.lg }}>
           <Eyebrow>{t("manualTitle", manual.item.name, manual.item.country)}</Eyebrow>
-          <div style={{ fontSize: 12, color: K.muted, marginBottom: 6 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
             {t("manualHelp", manual.item.country)}
           </div>
           <Textarea aria-label="GeoJSON" value={manual.text} rows={6}
                     onChange={e => setManual({ ...manual, text: e.target.value })}
-                    style={{ width: "100%", fontFamily: mono, fontSize: 12, border: `1px solid ${K.line}`, borderRadius: 8, padding: 8 }} />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                    style={{ width: "100%", fontFamily: mono, fontSize: TYPE.caption, border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm }} />
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.sm }}>
             <Button variant="primary" size="sm" disabled={busy || !manual.text.trim()} onClick={saveManual}>{t("save")}</Button>
             <Button size="sm" onClick={() => setManual(null)}>{t("cancel")}</Button>
           </div>

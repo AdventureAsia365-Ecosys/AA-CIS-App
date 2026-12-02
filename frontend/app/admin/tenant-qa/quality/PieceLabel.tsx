@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   K, ApiError, Badge, Button, apiGet, apiSend, useAdminIdentity, useT, useToast, Input, Select, Textarea,
-  ChipButton,
+  ChipButton, SPACE, TYPE,
 } from "../../../_kit";
 import {
   fmtTime, subjectLabelPath,
@@ -41,7 +41,7 @@ export function LabelBadge({ label }: { label: PieceLabelValue }) {
 }
 
 const fieldStyle: React.CSSProperties = {
-  fontSize: 12, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink,
+  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink,
 };
 
 // The form's working copy. `label` is null until the admin picks a verdict: an unlabelled piece
@@ -101,14 +101,14 @@ function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }
                     testId={`cq-label-${l}`} onClick={() => setD((x) => ({ ...x, label: l }))}
                     style={{ borderRadius: 6, padding: "6px 8px", whiteSpace: "normal", display: "block", textAlign: "left" }}>
               {labelName(l)}
-              <span style={{ display: "block", fontSize: 10.5, fontWeight: 400, color: K.muted }}>{labelHint(l)}</span>
+              <span style={{ display: "block", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>{labelHint(l)}</span>
             </ChipButton>
           );
         })}
       </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
         {DEFECTS.map((k) => (
-          <label key={k} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 12, color: K.body }}>
+          <label key={k} style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.body }}>
             {defectName(k)}
             <Select value={d.defects[k] ?? ""} onChange={(e) => setDefect(k, e.target.value as DefectLevel | "")}
                     aria-label={t("defectsAria", defectName(k))} style={fieldStyle}>
@@ -117,7 +117,7 @@ function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }
             </Select>
           </label>
         ))}
-        <label style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 12, color: K.body }}>
+        <label style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.body }}>
           {t("minutesToFix")}
           <Input type="number" min={0} max={600} value={d.minutes_to_fix ?? ""} aria-label={t("minutesToFix")}
                  onChange={(e) => setD((x) => ({ ...x, minutes_to_fix: e.target.value === "" ? null : Math.max(0, Math.min(600, Math.round(Number(e.target.value)))) }))}
@@ -128,15 +128,15 @@ function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }
                 placeholder={t("reasonPlaceholder")}
                 onChange={(e) => setD((x) => ({ ...x, reason: e.target.value }))}
                 style={{ ...fieldStyle, width: "100%", resize: "vertical", boxSizing: "border-box", fontFamily: "inherit" }} />
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center" }}>
         <span data-testid="cq-label-save">
           <Button size="sm" variant="primary" disabled={save.isPending || !body}
                   onClick={() => { if (body) save.mutate(body); }}>
             {save.isPending ? t("saving") : mine ? t("updateLabel") : t("saveLabel")}
           </Button>
         </span>
-        {!body && <span data-testid="cq-label-pick-hint" style={{ fontSize: 11.5, color: K.muted }}>{t("pickVerdict")}</span>}
-        {mine && <span style={{ fontSize: 11.5, color: K.muted }}>{t("savedAt", fmtTime(mine.labelled_at))}</span>}
+        {!body && <span data-testid="cq-label-pick-hint" style={{ fontSize: TYPE.caption, color: K.muted }}>{t("pickVerdict")}</span>}
+        {mine && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("savedAt", fmtTime(mine.labelled_at))}</span>}
       </div>
     </div>
   );
@@ -146,11 +146,11 @@ function LabelList({ labels, empty }: { labels: Label[]; empty: string }) {
   const t = useT(D);
   const defectName = useLookup(DEFECT);
   const level = useLookup(DEFECT_LEVEL);
-  if (!labels.length) return <div style={{ fontSize: 12, color: K.muted }}>{empty}</div>;
+  if (!labels.length) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{empty}</div>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {labels.map((l) => (
-        <div key={l.labelled_by} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: K.body }}>
+        <div key={l.labelled_by} style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.caption, color: K.body }}>
           <LabelBadge label={l.label} />
           <span style={{ color: K.muted }}>{l.labelled_by.replace(/^admin:/, "")} · {fmtTime(l.labelled_at)}</span>
           {Object.entries(l.defects || {}).filter(([, v]) => v !== "none").map(([k, v]) => (
@@ -171,12 +171,12 @@ function LabelLoadState({ error }: { error: unknown }) {
   if (error) {
     const unavailable = error instanceof ApiError && error.status === 503;
     return (
-      <div data-testid="cq-label-unavailable" style={{ fontSize: 12, color: unavailable ? K.muted : K.danger }}>
+      <div data-testid="cq-label-unavailable" style={{ fontSize: TYPE.caption, color: unavailable ? K.muted : K.danger }}>
         {error instanceof Error ? error.message : String(error)}
       </div>
     );
   }
-  return <div style={{ fontSize: 12, color: K.muted }}>{t("loading")}</div>;
+  return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("loading")}</div>;
 }
 
 /** The form (or why there is none), the "edited after your label" note and the other labellers. */
@@ -186,15 +186,15 @@ function LabelBody({ target, data, form, emptyText }: {
   const t = useT(D);
   const others = data.labels.filter((l) => l.labelled_by !== data.mine?.labelled_by);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       {form ?? <LabelForm key={data.mine?.labelled_at ?? "new"} target={target} mine={data.mine} />}
       {data.mine?.text_changed_since_label && (
-        <div style={{ fontSize: 12, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
+        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
           {t("editedAfterLabel")}
         </div>
       )}
       <div>
-        <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 4, color: K.ink }}>{t("otherLabellers", others.length)}</div>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 600, marginBottom: SPACE.xs, color: K.ink }}>{t("otherLabellers", others.length)}</div>
         <LabelList labels={others} empty={emptyText} />
       </div>
     </div>
@@ -215,11 +215,11 @@ export function PieceLabelSection({ piece }: { piece: PieceDetail }) {
     enabled: isAdmin,
     retry: false,
   });
-  if (!isAdmin) return <div style={{ fontSize: 12, color: K.muted }}>{t("onlyAdminLabel")}</div>;
+  if (!isAdmin) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("onlyAdminLabel")}</div>;
   if (error || isLoading || !data) return <LabelLoadState error={error} />;
   const form = EDITABLE.includes(piece.status)
     ? null
-    : <div style={{ fontSize: 12, color: K.muted }}>{t("noFinalText", status(piece.status))}</div>;
+    : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noFinalText", status(piece.status))}</div>;
   return <LabelBody target={target} data={data} form={form} emptyText={t("noLabels")} />;
 }
 
@@ -236,11 +236,11 @@ export function SubjectLabelSection({ subjectType, subjectId }: { subjectType: L
     enabled: isAdmin,
     retry: false,
   });
-  if (!isAdmin) return <div style={{ fontSize: 12, color: K.muted }}>{t("onlyAdminTextLabel")}</div>;
+  if (!isAdmin) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("onlyAdminTextLabel")}</div>;
   if (error || isLoading || !data) return <LabelLoadState error={error} />;
   const form = data.labellable
     ? null
-    : <div style={{ fontSize: 12, color: K.muted }}>{t("noFinishedText", data.status)}</div>;
+    : <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noFinishedText", data.status)}</div>;
   return (
     <div data-testid={`cq-subject-label-${subjectType}`}>
       <LabelBody target={target} data={data} form={form} emptyText={t("noTextLabels")} />

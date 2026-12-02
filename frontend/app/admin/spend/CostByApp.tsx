@@ -46,7 +46,7 @@ import {
   useT,
   type ColumnDef,
   type Tone,
-  Input, LinkButton, WriteOnly,
+  Input, LinkButton, WriteOnly, SPACE, TYPE,
 } from "../../_kit";
 import { shownSum } from "@/lib/costWording";
 import { COST_WORDING } from "@/lib/costWording.messages";
@@ -116,14 +116,14 @@ export default function CostByApp({ onOpenSpend }: { onOpenSpend: () => void }) 
   return (
     <div data-testid="spend-by-app" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
       <SkeletonStyle />
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between",
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "center", justifyContent: "space-between",
         marginBottom: 14, minWidth: 0 }}>
-        <div style={{ ...noteStyle, fontSize: 13, flex: "1 1 320px", minWidth: 0 }}>
+        <div style={{ ...noteStyle, fontSize: TYPE.small, flex: "1 1 320px", minWidth: 0 }}>
           {t("description")}{" "}
           <LinkButton onClick={onOpenSpend}>{t("costOps")}</LinkButton>.
         </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: K.muted, fontFamily: sans }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted, fontFamily: sans }}>
               {t("month")}
               <Input
                 type="month"
@@ -133,7 +133,7 @@ export default function CostByApp({ onOpenSpend }: { onOpenSpend: () => void }) 
                 aria-label={t("monthAria")}
                 style={{
                   padding: "5px 8px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card,
-                  color: K.ink, fontSize: 13, fontFamily: sans, maxWidth: "100%", minWidth: 0,
+                  color: K.ink, fontSize: TYPE.small, fontFamily: sans, maxWidth: "100%", minWidth: 0,
                 }}
               />
             </label>
@@ -148,7 +148,7 @@ export default function CostByApp({ onOpenSpend }: { onOpenSpend: () => void }) 
       </div>
 
       {check.isError && (
-        <div style={{ ...noteStyle, color: K.danger, marginBottom: 12 }}>
+        <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.md }}>
           {t("refreshFailed", (check.error as Error)?.message || t("unknownError"))}
         </div>
       )}
@@ -159,7 +159,7 @@ export default function CostByApp({ onOpenSpend }: { onOpenSpend: () => void }) 
       ) : !data ? (
         <CostSkeleton />
       ) : (
-        <div data-testid="platform-cost-ready" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div data-testid="platform-cost-ready" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
           <Summary data={data} />
           <DataStatus data={data} />
           <CostTable data={data} />
@@ -173,11 +173,11 @@ export default function CostByApp({ onOpenSpend }: { onOpenSpend: () => void }) 
 
 // ── shared bits ─────────────────────────────────────────────────────────────────────────────
 
-const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 
 const panelStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0,
 };
 
 function CostSkeleton() {
@@ -196,7 +196,7 @@ function CheckOutcome({ r }: { r: CeCheckResp }) {
   const { formatDate } = useFormat();
   const errs = Object.entries(r.errors ?? {});
   return (
-    <div style={{ ...noteStyle, marginBottom: 12, color: errs.length ? K.amber : K.success }}>
+    <div style={{ ...noteStyle, marginBottom: SPACE.md, color: errs.length ? K.amber : K.success }}>
       {t("fetched", formatDate(r.period_start), formatDate(lastIncludedDay(r.period_end_exclusive)), r.row_count,
         r.app_tag_row_count ?? 0)}
       {errs.length > 0 && t("errors", errs.map(([k, v]) => `${k}: ${v}`).join("; "))}
@@ -208,13 +208,13 @@ function Stat({ label, value, title, testId, op, strong }: {
   label: string; value: string; title?: string; testId?: string; op?: string; strong?: boolean;
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0 }}>
       {op && <span aria-hidden style={{ fontSize: 18, fontWeight: 600, color: K.muted, width: 12, textAlign: "center" }}>{op}</span>}
       <div data-testid={testId} title={title} style={{
-        ...panelStyle, display: "flex", flexDirection: "column", gap: 2, padding: "9px 12px", flex: 1,
+        ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE["2xs"], padding: "9px 12px", flex: 1,
         background: strong ? K.bg : K.card,
       }}>
-        <span style={{ fontSize: 12, color: K.muted, display: "inline-flex", alignItems: "center", gap: 4 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
           {label} {title && <Info size={11} />}
         </span>
         <span data-testid={testId ? `${testId}-value` : undefined}
@@ -232,7 +232,7 @@ function Summary({ data }: { data: CostResp }) {
   const aws = data.aws.total_usd;
   const untaggedPct = aws ? Math.round((100 * data.aws.untagged_usd) / aws) : null;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <div data-testid="platform-cost-kpis" style={{
         display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 10,
       }}>
@@ -268,7 +268,7 @@ function DataStatus({ data }: { data: CostResp }) {
     refreshLine = <span style={{ color: K.amber }}>{t("stale", r.stale_reason ?? r.reason ?? "")} {r.skipped ? "" : t("useRefresh")}</span>;
   }
   return (
-    <div style={{ ...noteStyle, display: "flex", flexDirection: "column", gap: 2 }}>
+    <div style={{ ...noteStyle, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
       <CeFreshnessBadge f={data.ce_freshness} />
       {data.aws.has_data ? (
         <span>
@@ -318,7 +318,7 @@ function CostTable({ data }: { data: CostResp }) {
             </span>
             {r.hint && <span style={{ ...noteStyle, whiteSpace: "normal" }}>{r.hint}</span>}
             {hasBreakdown(r) && (
-              <span style={{ fontSize: 11.5, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: 3 }}>
+              <span style={{ fontSize: TYPE.caption, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: 3 }}>
                 {t("breakdown")} <ChevronRight size={11} />
               </span>
             )}
@@ -364,8 +364,8 @@ function CostTable({ data }: { data: CostResp }) {
   ], [t, cw]);
 
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ fontWeight: 600, fontSize: 14, fontFamily: sans }}>{t("byApp")}</div>
+    <section style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <div style={{ fontWeight: 600, fontSize: TYPE.body, fontFamily: sans }}>{t("byApp")}</div>
       <DataTable<CostRow>
         tableId="platform-cost"
         data={data.apps}
@@ -380,7 +380,7 @@ function CostTable({ data }: { data: CostResp }) {
         tableMinWidth={640}
       />
       <div data-testid="platform-cost-totals" style={{
-        ...panelStyle, display: "flex", flexWrap: "wrap", gap: "4px 18px", justifyContent: "flex-end", fontSize: 12.5,
+        ...panelStyle, display: "flex", flexWrap: "wrap", gap: "4px 18px", justifyContent: "flex-end", fontSize: TYPE.small,
       }}>
         <span><span style={{ color: K.muted }}>{cw("awsBill")}</span> <strong>{data.totals.aws_usd == null ? "—" : usd(shownSum(data.totals.aws_usd))}</strong></span>
         <span><span style={{ color: K.muted }}>+ {cw("aiOutside")}</span> <strong>{usd(shownSum(data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}</strong></span>
@@ -396,10 +396,10 @@ function CostTable({ data }: { data: CostResp }) {
 function Breakdown({ r }: { r: CostRow }) {
   const t = useT(COST);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 16 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: SPACE.lg }}>
       {r.services.length > 0 && (
         <div>
-          <div style={{ ...noteStyle, marginBottom: 4 }}>
+          <div style={{ ...noteStyle, marginBottom: SPACE.xs }}>
             {t("awsServices")}{r.aws_tags.length > 0 && r.aws_tags.some(Boolean) ? t("tag", r.aws_tags.filter(Boolean).join(", ")) : ""}
           </div>
           <ul style={listStyle}>
@@ -416,12 +416,12 @@ function Breakdown({ r }: { r: CostRow }) {
       )}
       {r.ai_by_source.length > 0 && (
         <div>
-          <div style={{ ...noteStyle, marginBottom: 4 }}>{t("aiBySource", r.ai_calls.toLocaleString("en-US"))}</div>
+          <div style={{ ...noteStyle, marginBottom: SPACE.xs }}>{t("aiBySource", r.ai_calls.toLocaleString("en-US"))}</div>
           <ul style={listStyle}>
             {r.ai_by_source.map((s, i) => (
               <li key={`${s.provider}-${s.account}-${i}`} style={lineStyle}>
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                  <span style={{ fontFamily: mono, fontSize: 12 }}>{s.provider ?? t("unknown")}</span>
+                  <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{s.provider ?? t("unknown")}</span>
                   {s.account_name && <span style={{ color: K.muted, fontFamily: mono }}> · {s.account_name}</span>}
                   <span style={{ color: K.muted }}>{t("calls", s.calls.toLocaleString("en-US"))}</span>
                   {s.billed_in_aws_acc2 && <span style={{ color: K.muted }} title={t("onBillTitle")}>{t("onBill")}</span>}
@@ -436,8 +436,8 @@ function Breakdown({ r }: { r: CostRow }) {
   );
 }
 
-const listStyle: React.CSSProperties = { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5 };
-const lineStyle: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 12px", alignItems: "baseline" };
+const listStyle: React.CSSProperties = { margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small };
+const lineStyle: React.CSSProperties = { display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: `${SPACE["2xs"]} ${SPACE.md}`, alignItems: "baseline" };
 
 // ── LLM spend by app ────────────────────────────────────────────────────────────────────────
 
@@ -450,18 +450,18 @@ function LlmByApp({ data, onOpenSpend }: { data: CostResp; onOpenSpend: () => vo
   const sats: SatelliteLine[] = data.llm_satellites.lines ?? [];
   return (
     <section data-testid="platform-cost-llm" style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ fontWeight: 600, fontSize: 14 }}>{t("aiByApp")}</div>
+      <div style={{ fontWeight: 600, fontSize: TYPE.body }}>{t("aiByApp")}</div>
       <div style={noteStyle}>{t("aiByAppNote")}</div>
       {rows.length === 0 ? (
         <div style={noteStyle}>{t("noLlm", monthLabel(data.month, lang))}</div>
       ) : (
-        <ul style={{ ...listStyle, gap: 8, fontSize: 13 }}>
+        <ul style={{ ...listStyle, gap: SPACE.sm, fontSize: TYPE.small }}>
           {rows.map((r) => (
-            <li key={r.app} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <li key={r.app} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
               <div style={lineStyle}>
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                   <span style={{ fontWeight: 600 }}>{r.label}</span>
-                  <span style={{ color: K.muted, fontSize: 12 }}>{t("calls", r.ai_calls.toLocaleString("en-US"))}</span>
+                  <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("calls", r.ai_calls.toLocaleString("en-US"))}</span>
                 </span>
                 <span style={{ ...num, fontWeight: 600 }}>{usd(r.ai_usd)}</span>
               </div>
@@ -473,12 +473,12 @@ function LlmByApp({ data, onOpenSpend }: { data: CostResp; onOpenSpend: () => vo
         </ul>
       )}
       {sats.length > 0 && (
-        <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: 10, display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ ...noteStyle, display: "inline-flex", alignItems: "center", gap: 4 }} title={data.sources.llm_satellites}>
+        <div style={{ borderTop: `1px solid ${K.line}`, paddingTop: 10, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+          <div style={{ ...noteStyle, display: "inline-flex", alignItems: "center", gap: SPACE.xs }} title={data.sources.llm_satellites}>
             {t("otherAccounts")} <Info size={11} />
           </div>
           {sats.map((s, i) => (
-            <div key={s.key ?? i} style={{ ...lineStyle, fontSize: 12.5 }}>
+            <div key={s.key ?? i} style={{ ...lineStyle, fontSize: TYPE.small }}>
               <span style={{ fontFamily: mono }}>{s.label ?? s.account_id ?? t("awsAccount")}</span>
               <span style={num}>
                 {t("satLine", s.ce_bedrock_usd == null ? t("notFetched") : usd(s.ce_bedrock_usd), usd(s.llm_log_estimate_usd))}
@@ -490,7 +490,7 @@ function LlmByApp({ data, onOpenSpend }: { data: CostResp; onOpenSpend: () => vo
           )}
         </div>
       )}
-      <span style={{ display: "inline-flex", fontSize: 12.5 }}>
+      <span style={{ display: "inline-flex", fontSize: TYPE.small }}>
         <LinkButton onClick={onOpenSpend}>{t("perProvider")} <ArrowRight size={11} /></LinkButton>
       </span>
     </section>
@@ -513,10 +513,10 @@ function DataSources({ sources }: { sources: Record<string, string> }) {
   return (
     <details data-testid="platform-cost-sources" style={{ ...noteStyle }}>
       <summary style={{ cursor: "pointer", fontWeight: 600 }}>{t("dataSources")}</summary>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: 2 }}>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
         {Object.entries(sources).map(([k, v]) => (
           <li key={k} style={{ overflowWrap: "anywhere" }}>
-            <strong>{SOURCE_LABEL[k] ?? k}</strong>: <span style={{ fontFamily: mono, fontSize: 11.5 }}>{v}</span>
+            <strong>{SOURCE_LABEL[k] ?? k}</strong>: <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{v}</span>
           </li>
         ))}
       </ul>

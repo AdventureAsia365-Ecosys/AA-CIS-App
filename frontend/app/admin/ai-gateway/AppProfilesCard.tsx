@@ -19,7 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import {
   ApiError, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select,
-  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef,
+  Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { budgetRuleOf, capRuleTone } from "@/lib/spendRules";
 import {
@@ -33,7 +33,7 @@ import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
 import { AlertLine, NoteLine, useProfileTighten } from "./tightenHints";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 // The table's own minimum width: below it the kit DataTable scrolls inside its card (never the page).
 const PROFILE_TABLE_MIN_WIDTH = 900;
 
@@ -86,7 +86,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
   return (
     <Drawer open onClose={onClose} title={t("editTitle", name)} width={520}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} onClick={() => setConfirming(true)} testId="app-profile-save">
             {mut.isPending ? t("saving") : t("save")}
@@ -107,7 +107,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
               onChange={(e) => set({ reason: e.target.value })} data-testid="app-profile-reason" />
           </Field>
         )}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
           <Field label={t("fieldBulk")} hint={tg.bulkHint}>
             <Select value={draft.bulk_paused ? "paused" : "running"} disabled={tg.bulkDisabled}
               onChange={(e) => set({ bulk_paused: e.target.value === "paused" })}
@@ -126,7 +126,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
         </Field>
         {body === "unchanged" && <span style={small}>{t("unchanged")}</span>}
         <AlertLine text={tg.worse} testId="app-profile-loosened" />
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={confirmTitle} body={confirmBody} confirmLabel={confirmLabel} busy={mut.isPending}
@@ -158,7 +158,7 @@ export default function AppProfilesCard() {
         cell: (x) => {
           const p = x.row.original;
           return (
-            <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+            <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
               <Badge tone={p.ai_enabled ? "success" : "danger"} style={{ whiteSpace: "nowrap", justifySelf: "start" }}>
                 {p.ai_enabled ? t("aiOn") : t("aiOff")}</Badge>
               {!p.ai_enabled && p.disabled_reason && <span style={small}>{p.disabled_reason}</span>}
@@ -178,7 +178,7 @@ export default function AppProfilesCard() {
           // What the budget does when reached under the app's spend rules (AA-1126).
           const rule = budgetRuleOf(p);
           return (
-            <div style={{ display: "grid", gap: 2, minWidth: 0 }}>
+            <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
               <span style={{ fontFamily: mono, color: K.ink }}>
                 {p.default_daily_budget_usd == null ? t("noBudget") : usd(p.default_daily_budget_usd, 2)}</span>
               {cap != null && <span style={small}>{t("centralCap", usd(cap, 2))}</span>}
@@ -218,7 +218,7 @@ export default function AppProfilesCard() {
         {q.isError && !notDeployed ? (
           <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => q.refetch()} />
         ) : notDeployed ? (
-          <div role="status" style={{ ...small, padding: "12px 16px" }}>{t("notDeployed")}</div>
+          <div role="status" style={{ ...small, padding: `${SPACE.md} ${SPACE.lg}` }}>{t("notDeployed")}</div>
         ) : (
           <DataTable<AppProfile>
             tableId="ai-gateway-app-profiles" data={q.data?.profiles ?? []} columns={columns}

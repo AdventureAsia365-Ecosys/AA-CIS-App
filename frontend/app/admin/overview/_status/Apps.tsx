@@ -5,7 +5,7 @@
 // it as their own count, S290), the change against the previous period when compare is on, the
 // deployed commit, readiness and the business activity of the range. A signal with no source says "not measured yet".
 
-import { Badge, K, RADIUS, SPACE, useFormat, type Tone } from "../../../_kit";
+import { Badge, K, RADIUS, SPACE, useFormat, type Tone, TYPE } from "../../../_kit";
 import {
   deltaPct, fmtMs, fmtPct, inApps, levelTone, previousRequests, shortSha, type AppTile, type Section, type Signals,
   type View,
@@ -15,7 +15,7 @@ import { Card, LevelGlyph, NotMeasured, WhenUp, levelColor, num, rowWrap, small,
 import { useWords } from "./words";
 
 // One metric: a label on one line (cut with an ellipsis, full text as its title) over a value that never wraps.
-const metricLabel = { fontSize: 10, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
+const metricLabel = { fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase",
   color: K.muted2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
 
 const metricGap = `${SPACE.sm} ${SPACE.md}`;
@@ -23,12 +23,12 @@ const metricPair = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 
 
 function Metric({ label, value, level, sub }: { label: string; value: string; level?: string; sub?: string }) {
   return (
-    <div style={{ minWidth: 0, display: "grid", gap: 2 }}>
+    <div style={{ minWidth: 0, display: "grid", gap: SPACE["2xs"] }}>
       <div style={metricLabel} title={label}>{label}</div>
-      <div style={{ ...num, fontSize: 16, fontWeight: 600, whiteSpace: "nowrap", color: levelColor(level) }}>
+      <div style={{ ...num, fontSize: TYPE.h3, fontWeight: 600, whiteSpace: "nowrap", color: levelColor(level) }}>
         <LevelGlyph level={level} />{value}
       </div>
-      {sub && <div style={{ ...small, fontSize: 11 }}>{sub}</div>}
+      {sub && <div style={{ ...small, fontSize: TYPE.caption }}>{sub}</div>}
     </div>
   );
 }
@@ -37,7 +37,7 @@ function Delta({ value }: { value: number | null }) {
   const t = useST();
   if (value == null) return null;
   const sign = value > 0 ? "+" : "";
-  return <span style={{ ...small, fontSize: 11 }} title={t("vsPrevious")}>{`${sign}${value} %`}</span>;
+  return <span style={{ ...small, fontSize: TYPE.caption }} title={t("vsPrevious")}>{`${sign}${value} %`}</span>;
 }
 
 function Traffic({ tile, sig, compare }: { tile: AppTile; sig: Signals; compare: boolean }) {
@@ -121,7 +121,7 @@ export function AppsCard({ section, sig, view }: { section: Section<AppTile[]>; 
     <Card title={t("appsTitle")} testId="status-apps-card" asOf={section.as_of} refreshS={section.refresh_s}>
       <WhenUp section={section}>
         {(tiles) => (
-          <div style={{ display: "grid", gap: 12,
+          <div style={{ display: "grid", gap: SPACE.md,
             gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
             {tiles.filter((x) => inApps(x.app, view.apps)).map((x) => (
               <Tile key={x.app} tile={x} sig={sig} compare={view.compare} />))}

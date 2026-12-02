@@ -15,7 +15,7 @@ import { can } from "@/lib/rbac";
 import { M } from "./BrandIdentityEditor.messages";
 import {
   Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea, useConfirm,
-  useAdminIdentity, useT,
+  useAdminIdentity, useT, SPACE, TYPE, space,
 } from "../../_kit";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -84,8 +84,8 @@ function TagsInput({ value, onChange, placeholder, readOnly }: {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
         {value.map(tag => (
           <span key={tag} style={{
-            display: "inline-flex", alignItems: "center", gap: 4,
-            padding: "2px 8px", borderRadius: 20, fontSize: 12,
+            display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+            padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 20, fontSize: TYPE.caption,
             background: K.accentTint, color: K.accentDeep, fontWeight: 600,
           }}>
             {tag}
@@ -107,7 +107,7 @@ function TagsInput({ value, onChange, placeholder, readOnly }: {
             placeholder={placeholder || t("typeAndEnter")}
             style={{
               flex: 1, padding: "7px 10px", border: `1px solid ${K.line}`,
-              borderRadius: 6, fontSize: 13, fontFamily: sans,
+              borderRadius: 6, fontSize: TYPE.small, fontFamily: sans,
               background: K.card, color: K.ink, outline: "none",
             }}
           />
@@ -123,7 +123,7 @@ function TagsInput({ value, onChange, placeholder, readOnly }: {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ marginBottom: 18 }}>
-      <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+      <label style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
         {label}
       </label>
       {children}
@@ -132,8 +132,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const inputStyle: React.CSSProperties = {
-  width: "100%", padding: "8px 12px", border: `1px solid ${K.line}`,
-  borderRadius: 6, fontSize: 13, fontFamily: sans,
+  width: "100%", padding: `${SPACE.sm} ${SPACE.md}`, border: `1px solid ${K.line}`,
+  borderRadius: 6, fontSize: TYPE.small, fontFamily: sans,
   background: K.card, color: K.ink, outline: "none", boxSizing: "border-box",
 };
 
@@ -547,8 +547,8 @@ export default function BrandIdentityEditor() {
           {/* Left panel — brand list */}
           <div style={{ width: 260, borderRight: `1px solid ${K.line}`, background: K.card, display: "flex", flexDirection: "column" }}>
             <div style={{ padding: "16px 16px 10px", borderBottom: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t("brands")}</span>
-              <div style={{ display: "flex", gap: 4 }}>
+              <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>{t("brands")}</span>
+              <div style={{ display: "flex", gap: SPACE.xs }}>
                 <IconButton variant="plain" size="sm" onClick={loadBrands} label={t("reload")}>
                   <RefreshCw size={13} />
                 </IconButton>
@@ -572,22 +572,22 @@ export default function BrandIdentityEditor() {
 
             <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
               {loading ? (
-                <div style={{ padding: 20, fontSize: 12, color: K.muted }}>{t("loading")}</div>
+                <div style={{ padding: space(5), fontSize: TYPE.caption, color: K.muted }}>{t("loading")}</div>
               ) : brands.length === 0 ? (
-                <div style={{ padding: 20, fontSize: 12, color: K.muted }}>{t("noBrands")}</div>
+                <div style={{ padding: space(5), fontSize: TYPE.caption, color: K.muted }}>{t("noBrands")}</div>
               ) : brands.map(b => (
                 <div
                   key={b.brand_name}
                   onClick={() => selectBrand(b.brand_name)}
                   style={{
-                    padding: "12px 16px", cursor: "pointer", borderBottom: `1px solid ${K.line}`,
+                    padding: `${SPACE.md} ${SPACE.lg}`, cursor: "pointer", borderBottom: `1px solid ${K.line}`,
                     background: selected === b.brand_name ? alpha(K.accent, 9) : "transparent",
                     borderLeft: selected === b.brand_name ? `3px solid ${K.accent}` : "3px solid transparent",
                     transition: "background .1s",
                   }}
                 >
-                  <div style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{b.brand_name}</div>
-                  <div style={{ fontSize: 11, color: K.muted, marginTop: 3, display: "flex", gap: 8 }}>
+                  <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{b.brand_name}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3, display: "flex", gap: SPACE.sm }}>
                     <span>v{b.version}</span>
                     {b.brand_type && <span>{b.brand_type}</span>}
                     {!b.is_active && <span style={{ color: K.danger }}>{t("inactive")}</span>}
@@ -600,15 +600,15 @@ export default function BrandIdentityEditor() {
           {/* Right panel — form */}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "28px 36px 56px" }}>
             {!isNew && !selected ? (
-              <div style={{ paddingTop: 60, textAlign: "center", color: K.muted, fontSize: 14 }}>
+              <div style={{ paddingTop: 60, textAlign: "center", color: K.muted, fontSize: TYPE.body }}>
                 {t("selectBefore")}<strong>{t("new")}</strong>{t("selectAfter")}
               </div>
             ) : (
               <>
                 {!canEdit && (
                   <div data-testid="brand-read-only" style={{
-                    marginBottom: 16, padding: "10px 16px", borderRadius: 8,
-                    background: K.accentTint, border: `1px solid ${K.line}`, fontSize: 13, color: K.body,
+                    marginBottom: SPACE.lg, padding: "10px 16px", borderRadius: 8,
+                    background: K.accentTint, border: `1px solid ${K.line}`, fontSize: TYPE.small, color: K.body,
                   }}>
                     {t("readOnlyRole")}
                   </div>
@@ -617,11 +617,11 @@ export default function BrandIdentityEditor() {
                 {/* Read-only banner when viewing old version */}
                 {viewingOld && (
                   <div style={{
-                    marginBottom: 16, padding: "10px 16px", borderRadius: 8,
+                    marginBottom: SPACE.lg, padding: "10px 16px", borderRadius: 8,
                     background: K.amberSoft, border: `1px solid ${KX.amberBorder}`,
                     display: "flex", justifyContent: "space-between", alignItems: "center",
                   }}>
-                    <span style={{ fontSize: 13, color: K.amber, fontWeight: 500 }}>
+                    <span style={{ fontSize: TYPE.small, color: K.amber, fontWeight: 500 }}>
                       {t("readOnlyVersion", viewingVersion ?? 0)}
                     </span>
                     <LinkButton tone="inherit" size="sm" onClick={exitVersionView}
@@ -631,17 +631,17 @@ export default function BrandIdentityEditor() {
                   </div>
                 )}
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: SPACE.xl }}>
                   <div>
-                    <div style={{ fontFamily: serif, fontSize: 24, fontWeight: 500, color: K.ink, letterSpacing: "-0.01em" }}>
+                    <div style={{ fontFamily: serif, fontSize: TYPE.h1, fontWeight: 500, color: K.ink, letterSpacing: "-0.01em" }}>
                       {isNew ? t("newBrand") : selected}
                     </div>
                     {!isNew && detail && (
-                      <div style={{ fontSize: 12, color: K.muted, marginTop: 4 }}>
+                      <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>
                         v{viewedEntry ? viewedEntry.version : detail.version} · {(viewedEntry ? viewedEntry.updated_at : detail.updated_at)?.slice(0, 10) || "—"}
                         {(viewedEntry ? viewedEntry.is_active : detail.is_active)
-                          ? <span style={{ color: K.success, marginLeft: 8 }}>{t("activeDot")}</span>
-                          : <span style={{ color: K.danger, marginLeft: 8 }}>{t("inactiveDot")}</span>}
+                          ? <span style={{ color: K.success, marginLeft: SPACE.sm }}>{t("activeDot")}</span>
+                          : <span style={{ color: K.danger, marginLeft: SPACE.sm }}>{t("inactiveDot")}</span>}
                       </div>
                     )}
                   </div>
@@ -652,8 +652,8 @@ export default function BrandIdentityEditor() {
                   )}
                 </div>
 
-                <Section style={{ marginBottom: 20 }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "0 24px" }}>
+                <Section style={{ marginBottom: space(5) }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE.xl}` }}>
                     <Field label={t("fBrandName")}>
                       <Input
                         value={form.brand_name}
@@ -694,7 +694,7 @@ export default function BrandIdentityEditor() {
                     />
                   </Field>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "0 24px" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE.xl}` }}>
                     <Field label={t("fSegment")}>
                       <Textarea
                         value={form.customer_segment}
@@ -769,7 +769,7 @@ export default function BrandIdentityEditor() {
                   </Field>
 
                   {!isReadOnly && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: SPACE.md, marginTop: SPACE.sm }}>
                       <Button
                         onClick={save}
                         disabled={saving || !canSave}
@@ -779,13 +779,13 @@ export default function BrandIdentityEditor() {
                         {saving ? t("saving") : isNew ? t("createBrand") : t("saveNewVersion")}
                       </Button>
                       {msg && (
-                        <span style={{ fontSize: 12, color: msg.ok ? K.success : K.danger }}>{msg.text}</span>
+                        <span style={{ fontSize: TYPE.caption, color: msg.ok ? K.success : K.danger }}>{msg.text}</span>
                       )}
                     </div>
                   )}
 
                   {viewingOld && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: SPACE.md, marginTop: SPACE.sm }}>
                       {canEdit && <Button
                         onClick={() => activateVersion(viewingVersion!)}
                         disabled={activating || detail?.history.find(h => h.version === viewingVersion)?.is_active}
@@ -796,7 +796,7 @@ export default function BrandIdentityEditor() {
                       </Button>}
                       <Button variant="secondary" onClick={exitVersionView}>{t("cancel")}</Button>
                       {msg && (
-                        <span style={{ fontSize: 12, color: msg.ok ? K.success : K.danger }}>{msg.text}</span>
+                        <span style={{ fontSize: TYPE.caption, color: msg.ok ? K.success : K.danger }}>{msg.text}</span>
                       )}
                     </div>
                   )}
@@ -810,19 +810,19 @@ export default function BrandIdentityEditor() {
                       aria-expanded={historyOpen}
                       style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
                     >
-                      <span style={{ fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase" as const, letterSpacing: "0.08em" }}>{t("history", detail.history.length)}</span>
+                      <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase" as const, letterSpacing: "0.08em" }}>{t("history", detail.history.length)}</span>
                       {historyOpen ? <ChevronUp size={14} color={K.muted} /> : <ChevronDown size={14} color={K.muted} />}
                     </Pressable>
                     {historyOpen && (
-                      <div style={{ marginTop: 12 }}>
+                      <div style={{ marginTop: SPACE.md }}>
                         {detail.history.map(v => (
                           <div key={v.version} style={{
                             display: "flex", justifyContent: "space-between", alignItems: "center",
-                            padding: "8px 0", borderBottom: `1px solid ${K.line}`,
+                            padding: `${SPACE.sm} 0`, borderBottom: `1px solid ${K.line}`,
                           }}>
                             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                              <span style={{ fontSize: 13, fontWeight: 500 }}>v{v.version}</span>
-                              <span style={{ fontSize: 11, color: K.muted }}>{v.updated_at?.slice(0, 10) || "—"}</span>
+                              <span style={{ fontSize: TYPE.small, fontWeight: 500 }}>v{v.version}</span>
+                              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{v.updated_at?.slice(0, 10) || "—"}</span>
                               {v.is_active && (
                                 <Badge tone="accent" dot={false}>{t("active")}</Badge>
                               )}

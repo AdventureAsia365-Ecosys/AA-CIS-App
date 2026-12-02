@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, Checkbox, ConfirmModal, Drawer, Field, Input, K, Select, Switch, Textarea, mono, useT, useToast,
+  Badge, Button, Checkbox, ConfirmModal, Drawer, Field, Input, K, Select, Switch, Textarea, mono, useT, useToast, SPACE, TYPE,
 } from "../../../_kit";
 import {
   DEFAULT_UNIT, PLANS_API, PLANS_KEY, PRICE_UNITS, PRODUCTS, TIERS, featuresFor, lockedLimitKeys, planBody, planDraftOf, sendJson,
@@ -16,8 +16,8 @@ import {
 } from "@/lib/tenantPlans";
 import { PLANS } from "./plans.messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
-const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 };
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
+const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md };
 
 // "limit", "enforcedRequired" and "limitRemoved" name their feature key: errText, below
 type KeyedError = "limit" | "enforcedRequired" | "limitRemoved";
@@ -102,13 +102,13 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
   return (
     <Drawer open onClose={onClose} width={600} title={plan ? t("editTitle", plan.plan_key) : t("createTitle")}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "space-between", flexWrap: "wrap" }}>
           <span>
             {plan && !noWrite && (
               <Button variant="ghost" onClick={() => setRetiring(true)} disabled={busy}>{t("retire")}</Button>
             )}
           </span>
-          <span style={{ display: "inline-flex", gap: 8 }}>
+          <span style={{ display: "inline-flex", gap: SPACE.sm }}>
             <Button variant="ghost" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
             {!noWrite && (
               <Button variant="primary" disabled={!body || busy} onClick={() => { setApiError(""); save.mutate(); }}>
@@ -174,7 +174,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <Switch checked={draft.is_public} disabled={lock} label={t("fieldPublic")}
             onChange={(v) => set({ is_public: v })} />
-          <span style={{ fontSize: 13, color: K.body }}>{t("fieldPublic")}</span>
+          <span style={{ fontSize: TYPE.small, color: K.body }}>{t("fieldPublic")}</span>
         </div>
         <Field label={t("fieldNotes")} error={err("notes")}>
           <Textarea rows={2} maxLength={1000} value={draft.notes} disabled={lock}
@@ -182,8 +182,8 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
         </Field>
 
         <div>
-          <div style={{ fontSize: 13, fontWeight: 600, color: K.ink }}>{t("featuresTitle")}</div>
-          <p style={{ ...small, marginBottom: 8 }}>{t("featuresHint")}</p>
+          <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("featuresTitle")}</div>
+          <p style={{ ...small, marginBottom: SPACE.sm }}>{t("featuresHint")}</p>
           {featureError && <p role="alert" style={{ ...small, color: K.danger }}>{featureError}</p>}
           <div data-testid="plan-features" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {features.map((f) => {
@@ -199,8 +199,8 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
                     onChange={(e) => toggle(f.feature_key, e.target.checked)}
                     label={
                       <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                        <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{f.description}</span>
-                        <span style={{ fontSize: 11, color: K.muted, fontFamily: mono,
+                        <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{f.description}</span>
+                        <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono,
                           overflowWrap: "anywhere" }}>{f.feature_key}</span>
                       </span>
                     } />
@@ -208,12 +208,12 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
                     // S280: the unit and the values it takes under the box ("USD a month · 0 or more…", "requests a
                     // minute · a whole number up to 10000") and the feature's description as the box's name, so "50"
                     // is never a guess between dollars, calls and seats.
-                    <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
                       <Input size="sm" inputMode="decimal" aria-label={`${f.description} (${unitText(f.unit, units)})`}
                         placeholder={t("limitPlaceholder")}
                         disabled={lock || !on} value={draft.features[f.feature_key] ?? ""} invalid={bad}
                         onChange={(e) => setDraft((d) => ({ ...d, features: { ...d.features, [f.feature_key]: e.target.value } }))} />
-                      <span style={{ fontSize: 11, color: K.muted }}>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted }}>
                         {unitText(f.unit, units)} · {limitRangeText(f, ranges)}</span>
                     </span>
                   ) : <span />}
@@ -222,7 +222,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
             })}
           </div>
         </div>
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{t("failed", apiError)}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{t("failed", apiError)}</span>}
       </div>
       {plan && (
         <ConfirmModal open={retiring} onClose={() => setRetiring(false)} onConfirm={(r) => retire.mutate(r)}
@@ -244,7 +244,7 @@ function PriceListFields({ draft, set, lock, err, plan, vnd }: {
   const priceSetAt = plan?.price_set_at;
   return (
     <div data-testid="plan-option-b">
-      <div style={{ fontSize: 13, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("optionBTitle")}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("optionBTitle")}</div>
       {priceSetAt && <p style={{ ...small, marginBottom: 6 }}>{t("priceSetAt", priceSetAt)}</p>}
       <div style={grid}>
         {vnd && (

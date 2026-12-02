@@ -18,7 +18,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import {
-  Badge, Button, K, RADIUS, ReadOnlyNote, apiGet, apiSend, sans, useCanWrite, useFormat, useT, type Tone,
+  Badge, Button, K, RADIUS, ReadOnlyNote, apiGet, apiSend, sans, useCanWrite, useFormat, useT, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import { HEALTH, HEALTH_KIND, HEALTH_REASON } from "./messages";
@@ -198,10 +198,10 @@ export default function DirectoryHealth() {
   return (
     <section data-testid="directory-health" style={{
       background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
-      marginBottom: 16, fontFamily: sans, fontSize: 13, color: K.ink,
+      marginBottom: SPACE.lg, fontFamily: sans, fontSize: TYPE.small, color: K.ink,
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 600, fontSize: 14 }}>{t("title")}</span>
+        <span style={{ fontWeight: 600, fontSize: TYPE.body }}>{t("title")}</span>
         <Badge tone={tone}>{label}</Badge>
         {readiness && (
           <Badge tone={readiness.ready ? "success" : "info"} dot={false}>
@@ -212,30 +212,30 @@ export default function DirectoryHealth() {
         <CheckNow running={running} onCheck={() => run.mutate()} t={t} />
       </div>
 
-      <div style={{ color: K.muted, fontSize: 12, marginTop: 6 }}>
+      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: 6 }}>
         {data?.latest
           ? `${t("lastCompared", formatDateTime(data.latest.finished_at))}${report?.trigger === "schedule" ? t("daily") : ""}${t("asOfThen")}`
           : t("comparesDaily")}
       </div>
 
       {health.isError && (
-        <div role="alert" style={{ color: K.danger, marginTop: 8 }}>
+        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm }}>
           {(health.error as Error)?.message || t("loadError")}
         </div>
       )}
       {run.isError && (
-        <div role="alert" style={{ color: K.danger, marginTop: 8 }}>
+        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm }}>
           {(run.error as Error)?.message || t("startError")}
         </div>
       )}
       {data?.last_failed && (
-        <div role="alert" style={{ color: K.danger, marginTop: 8, overflowWrap: "anywhere" }}>
+        <div role="alert" style={{ color: K.danger, marginTop: SPACE.sm, overflowWrap: "anywhere" }}>
           {t("lastFailed", formatDateTime(data.last_failed.finished_at), data.last_failed.error || t("unknownError"))}
         </div>
       )}
 
       {(report || readiness) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: 10 }}>
           {readiness && (
           <div data-testid="directory-readiness" style={{ lineHeight: 1.5 }}>
             <span style={{ fontWeight: 500 }}>{t("readiness")}</span>
@@ -267,7 +267,7 @@ export default function DirectoryHealth() {
             <div data-testid="directory-e2e-exceptions" style={{ lineHeight: 1.5 }}>
               <span style={{ fontWeight: 500 }}>{t("e2eTitle")}</span>
               <span style={{ color: K.muted }}>{t("e2eNote")}</span>
-              <ul style={{ margin: "4px 0 0", paddingLeft: 18, overflowWrap: "anywhere" }}>
+              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18, overflowWrap: "anywhere" }}>
                 {known.map((k) => (
                   <li key={k.email ?? k.username}>
                     <Badge tone="info" dot={false}>{k.clause}</Badge>{" "}

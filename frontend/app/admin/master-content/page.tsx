@@ -12,7 +12,7 @@ import {
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, type ColumnDef,
-  Tabs, ToastProvider, useToast, useConfirm,
+  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -185,12 +185,12 @@ function statusBadge(status: string, t: T) {
 
 function masterStatusBadge(ms: string, t: T) {
   if (ms === "trashed") return (
-    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.dangerSoft, color: K.danger, fontSize: 11, fontWeight: 700 }}>
+    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.dangerSoft, color: K.danger, fontSize: TYPE.caption, fontWeight: 700 }}>
       {t("trashedBadge")}
     </span>
   );
   if (ms === "inactive") return (
-    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.neutralBg, color: K.neutralFg, fontSize: 11, fontWeight: 600 }}>
+    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.neutralBg, color: K.neutralFg, fontSize: TYPE.caption, fontWeight: 600 }}>
       {t("inactiveBadge")}
     </span>
   );
@@ -203,11 +203,11 @@ const AUDIT_LOOK = { pass: ["successSoft", "success", "auditPass"], fixed: ["amb
 function BrandAuditBadge({ status, fixPassApplied, codes }: { status: string | null; fixPassApplied: boolean; codes?: string[] }) {
   const t = useT(M);
   const kind = brandAuditKind(status, fixPassApplied);
-  if (!kind) return <span style={{ color: K.muted2, fontSize: 11 }}>—</span>;
+  if (!kind) return <span style={{ color: K.muted2, fontSize: TYPE.caption }}>—</span>;
   const [bg, fg, word] = AUDIT_LOOK[kind];
   const coded = (kind === "fixed" || kind === "flagged") && !!codes?.length;
   return (
-    <span title={coded ? codes?.join(", ") : undefined} style={{ padding: "2px 7px", borderRadius: 10, background: K[bg], color: K[fg], fontSize: 11, fontWeight: 600, cursor: coded ? "help" : "default" }}>{t(word)}</span>
+    <span title={coded ? codes?.join(", ") : undefined} style={{ padding: "2px 7px", borderRadius: 10, background: K[bg], color: K[fg], fontSize: TYPE.caption, fontWeight: 600, cursor: coded ? "help" : "default" }}>{t(word)}</span>
   );
 }
 
@@ -219,12 +219,12 @@ function ScoreBar({ label, value, tooltip }: { label: string; value: number | nu
   const color = scoreColor(value, bands);
   return (
     <div style={{ marginBottom: 6 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: SPACE["2xs"] }}>
         <span
-          style={{ fontSize: 11, color: K.muted, cursor: tooltip ? "help" : undefined }}
+          style={{ fontSize: TYPE.caption, color: K.muted, cursor: tooltip ? "help" : undefined }}
           title={tooltip}
         >{label}</span>
-        <span style={{ fontSize: 11, fontWeight: 700, color, fontFamily: mono }}>
+        <span style={{ fontSize: TYPE.caption, fontWeight: 700, color, fontFamily: mono }}>
           {value != null ? value.toFixed(1) : "—"}
         </span>
       </div>
@@ -282,13 +282,13 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
 
   return (
     <div style={{ borderBottom: `1px solid ${K.line}` }}>
-      <div style={{ padding: "5px 20px", background: K.line2, fontSize: 10, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
+      <div style={{ padding: "5px 20px", background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
         DataForSEO <span style={{ textTransform: "none" as const, fontWeight: 400, color: K.muted2 }}>{t("sharedPerSeed")}</span>
       </div>
-      <div style={{ padding: "8px 20px", fontSize: 12 }}>
+      <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption }}>
         <div style={{ marginBottom: 6, color: K.muted }}>{t("seed")} <strong style={{ color: K.ink }}>{seed || "—"}</strong></div>
         {ideas.length > 0 && (
-          <div style={{ marginBottom: 8 }}>
+          <div style={{ marginBottom: SPACE.sm }}>
             {/* AA-1006: a kit DataTable on the panel's own sort (each sortable column needs an accessor to be clickable). */}
             <DataTable<KeywordIdea & { rowId: string }>
               tableId="master-dfs-ideas"
@@ -313,13 +313,13 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
         )}
         {paa.length > 0 && (
           <div style={{ marginBottom: 6 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.08em", color: K.muted, marginBottom: 2 }}>{t("peopleAlsoAsk")}</div>
+            <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.08em", color: K.muted, marginBottom: SPACE["2xs"] }}>{t("peopleAlsoAsk")}</div>
             {paa.map((q, i) => <div key={i} style={{ color: K.body, lineHeight: 1.5 }}>• {q}</div>)}
           </div>
         )}
         {related.length > 0 && (
           <div>
-            <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.08em", color: K.muted, marginBottom: 2 }}>{t("relatedKeywords")}</div>
+            <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.08em", color: K.muted, marginBottom: SPACE["2xs"] }}>{t("relatedKeywords")}</div>
             <div style={{ color: K.body, lineHeight: 1.6 }}>{related.join(", ")}</div>
           </div>
         )}
@@ -478,9 +478,9 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
   }
 
   function cellVal(panel: PanelState, key: keyof VersionDetail): React.ReactNode {
-    if (panel.loading) return <div style={{ padding: "10px 20px", fontSize: 12, color: K.muted2 }}>{t("loading")}</div>;
+    if (panel.loading) return <div style={{ padding: "10px 20px", fontSize: TYPE.caption, color: K.muted2 }}>{t("loading")}</div>;
     const v = panel.data;
-    if (!v) return <div style={{ padding: "10px 20px", fontSize: 12, color: K.muted2 }}>—</div>;
+    if (!v) return <div style={{ padding: "10px 20px", fontSize: TYPE.caption, color: K.muted2 }}>—</div>;
     const raw: unknown = v[key];
     let display: React.ReactNode;
 
@@ -492,17 +492,17 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
       );
     } else if (key === "seo_title") {
       const len = typeof raw === "string" ? raw.length : 0;
-      display = <><span>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: 10, color: K.muted2 }}>{t("chars", len)}</span>}</>;
+      display = <><span>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: K.muted2 }}>{t("chars", len)}</span>}</>;
     } else if (key === "seo_meta") {
       const len = typeof raw === "string" ? raw.length : 0;
       const over = len > 170;
-      display = <><span style={{ color: over ? K.danger : "inherit" }}>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: 10, color: over ? K.danger : K.muted2 }}>{t("chars", len)}{over ? " (>170)" : ""}</span>}</>;
+      display = <><span style={{ color: over ? K.danger : "inherit" }}>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: over ? K.danger : K.muted2 }}>{t("chars", len)}{over ? " (>170)" : ""}</span>}</>;
     } else {
       display = <span>{typeof raw === "string" ? raw : raw == null ? "—" : String(raw)}</span>;
     }
 
     return (
-      <div style={{ padding: "10px 20px", fontSize: 13, color: raw ? K.body : K.muted2, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+      <div style={{ padding: "10px 20px", fontSize: TYPE.small, color: raw ? K.body : K.muted2, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
         {display}
       </div>
     );
@@ -523,14 +523,14 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
         flexShrink: 0, background: K.card, zIndex: 10,
       }}>
         <div>
-          <div style={{ fontFamily: serif, fontSize: 16, fontWeight: 500, color: K.ink }}>
+          <div style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>
             {t("compareTitle", tourName)}
           </div>
-          <div style={{ fontSize: 12, color: K.muted, marginTop: 2 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>
             {t("compareHint", n)}
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center" }}>
           <Button size="sm" variant="ghost" onClick={() => exportComparison("xlsx")} disabled={exporting}>
             {exporting ? "…" : t("exportComparisonXlsx")}
           </Button>
@@ -549,7 +549,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
       </div>
 
       {error && (
-        <div style={{ padding: "8px 24px", background: K.dangerSoft, color: K.danger, fontSize: 12, flexShrink: 0 }}>
+        <div style={{ padding: `${SPACE.sm} ${SPACE.xl}`, background: K.dangerSoft, color: K.danger, fontSize: TYPE.caption, flexShrink: 0 }}>
           {error}
         </div>
       )}
@@ -567,13 +567,13 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
             }}>
               <div style={{ overflowY: "auto", flex: 1, minHeight: 0 }}>
                 {/* Sticky column header */}
-                <div style={{ padding: "12px 20px", background: panelBg, position: "sticky", top: 0, zIndex: 5, borderBottom: `1px solid ${K.line}` }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <div style={{ padding: `${SPACE.md} ${space(5)}`, background: panelBg, position: "sticky", top: 0, zIndex: 5, borderBottom: `1px solid ${K.line}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.sm }}>
                     <Select
                       value={panel.versionNum}
                       onChange={e => changePanel(idx, parseInt(e.target.value))}
                       style={{
-                        padding: "3px 8px", fontSize: 12, fontWeight: 700,
+                        padding: "3px 8px", fontSize: TYPE.caption, fontWeight: 700,
                         background: color, color: KX.onSolid,
                         border: "none", borderRadius: 10, cursor: "pointer",
                       }}
@@ -584,16 +584,16 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                       ))}
                     </Select>
                     {v && (
-                      <span style={{ fontSize: 12, color: K.muted }}>{modelLabel(v.model_id)}</span>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{modelLabel(v.model_id)}</span>
                     )}
                     {Number(panel.versionNum) > 0 && (
                       <Button size="sm" variant="ghost" onClick={() => exportVersionDocx(tourId, Number(panel.versionNum))}
-                        disabled={exporting} title={t("exportDocx")} style={{ padding: "2px 8px" }}>
+                        disabled={exporting} title={t("exportDocx")} style={{ padding: `${SPACE["2xs"]} ${SPACE.sm}` }}>
                         DOCX
                       </Button>
                     )}
                     {v?.created_at && (
-                      <span style={{ fontSize: 11, color: K.muted2, marginLeft: "auto" }}>{formatDate(v.created_at)}</span>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted2, marginLeft: "auto" }}>{formatDate(v.created_at)}</span>
                     )}
                     {n > 2 && (
                       <IconButton variant="plain" size="xs" onClick={() => removePanel(idx)} label={t("removePanel")}
@@ -605,27 +605,27 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
 
                   {/* Score bars */}
                   {v ? (
-                    <div style={{ padding: "8px 0", borderTop: `1px solid ${K.line}`, marginTop: 4 }}>
+                    <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs }}>
                       <ScoreBar label={t("overallGate")} value={v.quality_score} tooltip={t("overallGateTip")} />
                       <ScoreBar label={t("brand")} value={v.score_brand} />
                       <ScoreBar label={t("seo")} value={v.score_seo} />
                       <ScoreBar label={t("structure")} value={v.score_structure} />
                       <ScoreBar label={t("qualityValidate")} value={v.score_quality} tooltip={t("qualityValidateTip")} />
                       {/* AA-220 (G2): clarify gate vs sub-score so they're not read as the same metric */}
-                      <div style={{ fontSize: 10, color: K.muted2, lineHeight: 1.5, marginTop: 4 }}>
+                      <div style={{ fontSize: TYPE.caption, color: K.muted2, lineHeight: 1.5, marginTop: SPACE.xs }}>
                         {t("gateNote")}
                       </div>
                     </div>
                   ) : (
-                    <div style={{ fontSize: 12, color: K.muted2, padding: "8px 0" }}>
+                    <div style={{ fontSize: TYPE.caption, color: K.muted2, padding: `${SPACE.sm} 0` }}>
                       {panel.loading ? t("loading") : t("noData")}
                     </div>
                   )}
 
                   {/* Rewrite config */}
                   {v && (
-                    <div style={{ padding: "8px 0", borderTop: `1px solid ${K.line}`, marginTop: 4, fontSize: 11 }}>
-                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{t("rewriteConfig")}</div>
+                    <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
+                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("rewriteConfig")}</div>
                       <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 8px", color: K.body }}>
                         <span style={{ color: K.muted }}>{t("model")}</span>
                         <span style={{ fontFamily: mono }}>{modelLabel(v.model_id)}</span>
@@ -643,9 +643,9 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
 
                   {/* Brand Audit */}
                   {v && v.brand_audit_status && (
-                    <div style={{ padding: "8px 0", borderTop: `1px solid ${K.line}`, marginTop: 4, fontSize: 11 }}>
-                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{t("brandAudit")}</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
+                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("brandAudit")}</div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: SPACE.xs }}>
                         <BrandAuditBadge
                           status={v.brand_audit_status}
                           fixPassApplied={v.fix_pass_applied ?? false}
@@ -660,7 +660,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                         </div>
                       )}
                       {v.fix_pass_applied && v.fix_pass_fields && v.fix_pass_fields.length > 0 && (
-                        <div style={{ color: K.info, marginTop: 4 }}>
+                        <div style={{ color: K.info, marginTop: SPACE.xs }}>
                           {t("fixed", v.fix_pass_fields.join(", "))}
                         </div>
                       )}
@@ -669,9 +669,9 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
 
                   {/* AA-219: Judge (metadata.judge) */}
                   {v && v.judge && (
-                    <div style={{ padding: "8px 0", borderTop: `1px solid ${K.line}`, marginTop: 4, fontSize: 11 }}>
-                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{t("judge")}</div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 4 }}>
+                    <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
+                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("judge")}</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginBottom: SPACE.xs }}>
                         {v.judge.brand_fit != null && <Badge tone="accent">{t("judgeFit", v.judge.brand_fit.toFixed(1))}</Badge>}
                         {v.judge.distinct != null && <Badge tone="accent">{t("judgeDistinct", v.judge.distinct.toFixed(1))}</Badge>}
                         {v.judge.mission_present != null && (
@@ -687,10 +687,10 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
 
                   {/* AA-219: failure codes + revalidate */}
                   {v && (v.failure_codes.length > 0 || v.revalidate_ran) && (
-                    <div style={{ padding: "8px 0", borderTop: `1px solid ${K.line}`, marginTop: 4, fontSize: 11 }}>
-                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 4 }}>{t("validation")}</div>
+                    <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
+                      <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("validation")}</div>
                       {v.failure_codes.length > 0 && (
-                        <div style={{ color: K.danger, lineHeight: 1.6, marginBottom: 4 }}>
+                        <div style={{ color: K.danger, lineHeight: 1.6, marginBottom: SPACE.xs }}>
                           {v.failure_codes.map(c => <div key={c} style={{ fontFamily: mono }}>• {c}</div>)}
                         </div>
                       )}
@@ -708,10 +708,10 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                 {/* Keywords */}
                 {v && v.top_keywords.length > 0 && (
                   <div style={{ borderBottom: `1px solid ${K.line}` }}>
-                    <div style={{ padding: "5px 20px", background: K.line2, fontSize: 10, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
+                    <div style={{ padding: "5px 20px", background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
                       {t("keywords")}
                     </div>
-                    <div style={{ padding: "8px 20px", fontSize: 12, color: K.body }}>
+                    <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption, color: K.body }}>
                       {v.top_keywords.slice(0, 15).join(", ")}
                     </div>
                   </div>
@@ -735,7 +735,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                       <div style={{
                         padding: "5px 20px",
                         background: diff ? K.amberSoft : K.line2,
-                        fontSize: 10, fontWeight: 700,
+                        fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted,
                         display: "flex", alignItems: "center", gap: 6,
                       }}>
@@ -971,7 +971,7 @@ function MasterContentPageInner() {
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         {row.version_number != null
           ? <Badge tone="info">v{row.version_number}</Badge>
-          : <span style={{ color: K.muted2, fontSize: 12 }}>—</span>}
+          : <span style={{ color: K.muted2, fontSize: TYPE.caption }}>—</span>}
         {/* AA-626: this tour still has failed version(s) sitting in the review queue — link over so the admin can
             dismiss the stale ones. */}
         {(row.pending_review_count ?? 0) > 0 && row.tour_id && (
@@ -980,7 +980,7 @@ function MasterContentPageInner() {
             onClick={e => e.stopPropagation()}
             title={tr("failedPendingClick", row.pending_review_count ?? 0)}
             style={{
-              fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 20,
+              fontSize: TYPE.caption, fontWeight: 600, padding: "2px 7px", borderRadius: 20,
               background: K.amberSoft, color: KX.amberDeep, border: `1px solid ${KX.amberBorder}`,
               textDecoration: "none", whiteSpace: "nowrap",
             }}
@@ -991,7 +991,7 @@ function MasterContentPageInner() {
       </div>
     ) },
     { id: "status", header: tr("colStatus"), enableSorting: false, cell: ({ row: { original: row } }) => (
-      <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         {statusBadge(row.status, tr)}
         {masterStatusBadge(row.master_status, tr)}
       </span>
@@ -1203,7 +1203,7 @@ function MasterContentPageInner() {
           />
 
           {error && (
-            <div style={{ padding: "10px 14px", background: K.dangerSoft, color: K.danger, borderRadius: 7, fontSize: 13, marginBottom: 12 }}>
+            <div style={{ padding: "10px 14px", background: K.dangerSoft, color: K.danger, borderRadius: 7, fontSize: TYPE.small, marginBottom: SPACE.md }}>
               {error}
             </div>
           )}
@@ -1211,7 +1211,7 @@ function MasterContentPageInner() {
           {/* AA-718: stats are now filter-aware (match the table's current filter) + the cost is a
               labelled 30-day window reconciled with Spend, with the all-time figure as
               context. */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: SPACE.md }}>
             <KpiTile icon={<BarChart2 size={16} />}    label={t("toursFiltered")}
               value={String(summary?.catalog_total ?? serverTotal)}
               hint={anyFilterActive ? t("matchingFilters") : t("wholeCatalog")} />
@@ -1226,17 +1226,17 @@ function MasterContentPageInner() {
                 Content Library tab showed (GET /admin/metrics/library · score_distribution). */}
             <Section>
               <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <div style={{ padding: 8, borderRadius: 8, background: alpha(K.accent, 8), color: K.accentDeep }}>
+                <div style={{ padding: SPACE.sm, borderRadius: 8, background: alpha(K.accent, 8), color: K.accentDeep }}>
                   <BarChart2 size={16} />
                 </div>
-                <span style={{ fontSize: 12, color: K.muted }}>{t("scoreDistribution")}</span>
+                <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("scoreDistribution")}</span>
               </div>
               {scoreDistribution.length === 0 ? (
-                <div style={{ fontSize: 12, color: K.muted2 }}>{t("noDistribution")}</div>
+                <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noDistribution")}</div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   {scoreDistribution.map(b => (
-                    <div key={b.range} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11 }}>
+                    <div key={b.range} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.caption }}>
                       <span style={{ width: 34, color: K.muted2, fontFamily: mono, flexShrink: 0 }}>{b.range}</span>
                       <div style={{ flex: 1, minWidth: 0, height: 8, borderRadius: 4, background: K.line2 }}>
                         <div style={{
@@ -1277,37 +1277,37 @@ function MasterContentPageInner() {
           <div style={{
             position: "sticky", top: 0, zIndex: 5, background: K.card,
             padding: isPhone ? "10px 16px 8px" : "10px 36px 8px", borderBottom: `1px solid ${K.line}`,
-            display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexShrink: 0,
+            display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, flexShrink: 0,
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <Eyebrow style={{ margin: 0 }}>{t("rewrittenTours")}</Eyebrow>
-              <span style={{ fontSize: 12, color: K.muted2 }}>
+              <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
                 {/* AA-718: true server total, not the length of a capped page. */}
                 {t("toursCount", serverTotal, anyFilterActive)}
               </span>
             </div>
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               {/* Inline filters */}
               <Input
                 value={search}
                 onChange={e => handleSearch(e.target.value)}
                 placeholder={t("searchPlaceholder")}
                 aria-label={t("searchPlaceholder")}
-                style={{ padding: "5px 10px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: 12, fontFamily: sans, width: 180, background: K.card, color: K.ink, outline: "none" }}
+                style={{ padding: "5px 10px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, width: 180, background: K.card, color: K.ink, outline: "none" }}
               />
               <Select value={countryFilter} onChange={e => { setCountryFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: 12, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allCountries")}</option>
                 {countryOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <Select value={scoreFilter} onChange={e => { setScoreFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: 12, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allScores")}</option>
                 {scoreOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <Select value={versionFilter} onChange={e => { setVersionFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: 12, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allVersions")}</option>
                 {versionOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
@@ -1319,7 +1319,7 @@ function MasterContentPageInner() {
                 </Button>
               )}
               {selectedIds.size > 0 && (
-                <LinkButton tone="muted" weight="regular" onClick={() => setSelectedIds(new Set())} style={{ padding: "4px 8px" }}>
+                <LinkButton tone="muted" weight="regular" onClick={() => setSelectedIds(new Set())} style={{ padding: `${SPACE.xs} ${SPACE.sm}` }}>
                   {t("clearN", selectedIds.size)}
                 </LinkButton>
               )}
@@ -1342,7 +1342,7 @@ function MasterContentPageInner() {
           {/* Scrollable table area */}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             {filtered.length === 0 ? (
-              <div style={{ padding: 40, textAlign: "center" as const, color: K.muted, fontSize: 13 }}>
+              <div style={{ padding: SPACE["3xl"], textAlign: "center" as const, color: K.muted, fontSize: TYPE.small }}>
                 {search || countryFilter || scoreFilter || versionFilter
                   ? t("noMatch")
                   : t("noTours")}
@@ -1367,14 +1367,14 @@ function MasterContentPageInner() {
               </div>
             )}
             {serverTotal > 0 && (
-              <div style={{ padding: isPhone ? "12px 16px" : "12px 36px", borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ padding: isPhone ? "12px 16px" : "12px 36px", borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md, flexWrap: "wrap" }}>
                 {/* AA-739: choose rows per page; AA-718: paginate against the real server total. */}
-                <label style={{ fontSize: 12, color: K.muted, display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
                   {t("range", shown.from, shown.to, serverTotal)}
                   <Select
                     value={pageSize}
                     onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}
-                    style={{ padding: "4px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: 12, fontFamily: sans, background: K.card, color: K.ink }}
+                    style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}
                   >
                     {[20, 50, 100, 200].map(n => <option key={n} value={n}>{t("perPage", n)}</option>)}
                   </Select>
@@ -1416,13 +1416,13 @@ function MasterContentPageInner() {
           return (
             <div>
               {/* AA-687 — the background jobs for this tour (atomize, tenant rewrites). */}
-              <div style={{ padding: "0 0 10px", fontSize: 12 }}>
+              <div style={{ padding: "0 0 10px", fontSize: TYPE.caption }}>
                 <a href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accentDeep }}>{t("jobsLink")}</a>
               </div>
               {vLoading ? (
-                <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{t("loadingVersions")}</div>
+                <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{t("loadingVersions")}</div>
               ) : versions.length === 0 ? (
-                <div style={{ padding: "12px 0", fontSize: 12, color: K.muted }}>{t("noVersions")}</div>
+                <div style={{ padding: `${SPACE.md} 0`, fontSize: TYPE.caption, color: K.muted }}>{t("noVersions")}</div>
               ) : (
                 <>
                   <DataTable<TourVersion>
@@ -1445,14 +1445,14 @@ function MasterContentPageInner() {
                         ) },
                       { id: "version", header: t("vVersion"), accessorKey: "version_num", cell: ({ row: { original: v } }) => (
                         <span>
-                          <span style={{ padding: "2px 7px", borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accentDeep, fontSize: 11, fontWeight: 600 }}>
+                          <span style={{ padding: "2px 7px", borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accentDeep, fontSize: TYPE.caption, fontWeight: 600 }}>
                             v{v.version_num}
                           </span>
-                          {v.is_current && <span style={{ marginLeft: 6, fontSize: 10, color: K.accentDeep }}>{t("current")}</span>}
+                          {v.is_current && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: K.accentDeep }}>{t("current")}</span>}
                         </span>
                       ) },
                       { id: "model", header: t("vModel"), enableSorting: false,
-                        cell: ({ row: { original: v } }) => <span style={{ fontFamily: mono, fontSize: 11, color: K.muted2 }}>{modelLabel(v.model_id)}</span> },
+                        cell: ({ row: { original: v } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{modelLabel(v.model_id)}</span> },
                       { id: "overall", header: t("vOverall"), accessorFn: (v) => v.quality_score ?? -1,
                         cell: ({ row: { original: v } }) => <span style={{ fontWeight: 700, color: scoreColor(v.quality_score, bands) }}>{v.quality_score != null ? v.quality_score.toFixed(1) : "—"}</span> },
                       // AA-220 (H1): validate sub-scores + judge from the list endpoint.
@@ -1485,8 +1485,8 @@ function MasterContentPageInner() {
                     ], "version", isPhone)}
                   />
                   {vSel.size === 2 && (
-                    <div style={{ padding: "8px 0", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 12, color: K.muted }}>
+                    <div style={{ padding: `${SPACE.sm} 0`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: TYPE.caption, color: K.muted }}>
                         {t("selectedPair", `v${[...vSel].sort((a, b) => a - b).join(" vs v")}`)}
                       </span>
                       <Button size="sm" variant="secondary" onClick={() => {

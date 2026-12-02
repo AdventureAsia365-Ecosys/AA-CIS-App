@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, YAxis } from "recharts";
-import { Badge, DataTable, K, useLang, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, K, useLang, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
   fmtNum, fmtPct, headroom, inApps, levelTone, sortingParam, tableSorting, withSort, yTop, type Ai,
@@ -49,9 +49,9 @@ function FailingKinds({ jobs, t }: { jobs: Jobs; t: ST }) {
   const max = Math.max(1, ...kinds.map((k) => k.n));
   if (kinds.length === 0) return <span style={small}>{t("noFailing")}</span>;
   return (
-    <div style={{ display: "grid", gap: 4 }} data-testid="status-failing-kinds">
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="status-failing-kinds">
       {kinds.map((k) => (
-        <div key={k.kind} title={k.last_error ?? undefined} style={{ display: "grid", gap: 2 }}>
+        <div key={k.kind} title={k.last_error ?? undefined} style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span style={{ ...rowWrap, ...small }}><code>{k.kind}</code><span style={num}>{k.n}</span></span>
           <span style={{ height: 6, borderRadius: 3, background: K.line }}>
             <span style={{ display: "block", height: 6, borderRadius: 3, width: `${(100 * k.n) / max}%`,
@@ -82,7 +82,7 @@ export function JobsCard({ section, view, setView }: { section: Section<Jobs>; v
                   {jobs.deploy_gate.safe_to_deploy ? t("gateOpen")
                     : t("gateBlocked", jobs.deploy_gate.blocked_by.join(", "))}</Badge>}
             </div>
-            <div style={{ fontWeight: 600, fontSize: 12, color: K.ink }}>{t("topFailing")}</div>
+            <div style={{ fontWeight: 600, fontSize: TYPE.caption, color: K.ink }}>{t("topFailing")}</div>
             <FailingKinds jobs={jobs} t={t} />
           </>
         )}
@@ -141,9 +141,9 @@ function ResourceBox({ tile }: { tile: ResourceTile }) {
     ? t("whyRunning", String(tile.latest), String(tile.capacity)) : tile.note;
   return (
     <div data-testid={`status-res-${tile.id}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8,
-      padding: "10px 12px", display: "grid", gap: 4, minWidth: 0, background: K.card }}>
+      padding: "10px 12px", display: "grid", gap: SPACE.xs, minWidth: 0, background: K.card }}>
       <span style={{ ...rowWrap, justifyContent: "space-between" }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: K.ink }}>{w.tile(tile)}</span>
+        <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{w.tile(tile)}</span>
         <Badge tone={levelTone(tile.level) as Tone}>{tile.level === "none" ? t("notMeasured") : tile.level}</Badge>
       </span>
       {down ? <NotMeasured reason={null} /> : (
@@ -296,15 +296,15 @@ export function AiCard({ section, view, setView }: { section: Section<Ai>; view:
       actions={<Link href="/admin/ai-gateway" style={link}>{t("lAi")}</Link>}>
       <WhenUp section={section}>
         {(ai) => (
-          <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
-            <div style={{ display: "grid", gap: 8, alignContent: "start" }}>
-              <div style={{ fontWeight: 600, fontSize: 12, color: K.ink }}>{t("aiByApp")}</div>
+          <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+            <div style={{ display: "grid", gap: SPACE.sm, alignContent: "start" }}>
+              <div style={{ fontWeight: 600, fontSize: TYPE.caption, color: K.ink }}>{t("aiByApp")}</div>
               {ai.apps.filter((a) => inApps(a.app, view.apps)).map((a) => (
                 <CapBar key={a.app} a={a} near={ai.near_pct} t={t} lang={lang} />))}
               {ai.crm_note && <NotMeasured reason={`${w.app("crm")}: ${ai.crm_note}`} />}
             </div>
-            <div style={{ display: "grid", gap: 8, alignContent: "start", minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: 12, color: K.ink }}>{t("aiByConn")}</div>
+            <div style={{ display: "grid", gap: SPACE.sm, alignContent: "start", minWidth: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: TYPE.caption, color: K.ink }}>{t("aiByConn")}</div>
               <DataTable<AiConn> tableId="status-ai-conn" data={ai.connections} columns={connColumns(t, lang, accounts, accountWords)}
                 getRowId={(c) => c.key} searchable={false} paginate={false} compact
                 sorting={tableSorting(view.sort.conn)}

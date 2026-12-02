@@ -23,7 +23,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Badge, Button, CHART_TOOLTIP, DataTable, EmptyState, ErrorState, InfoTip, K, KpiTile, PageFrame, PageHeader, Section,
-  SkeletonStyle, Tabs, apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone,
+  SkeletonStyle, Tabs, apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
@@ -44,8 +44,8 @@ import { ACTIVITY } from "./activity.messages";
 import { DELIVERY } from "./messages";
 
 const KEY = ["platform-delivery"];
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
-const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: 4, alignItems: "center", fontSize: 12 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
+const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
 const CARD_METRICS: MetricKey[] = [...DORA_KEYS, "ci_p95"];
 
@@ -85,15 +85,15 @@ function MetricLine({ app, metric, t }: { app: DeliveryApp; metric: MetricKey; t
   const status = app.status?.[metric];
   const unit = metric === "deployment_frequency" ? ` ${t("perWeek")}` : "";
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: 8, alignItems: "center" }}
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto auto", gap: SPACE.sm, alignItems: "center" }}
       data-testid={`delivery-${app.id}-${metric}`}>
       {/* S282: the label wraps and the n note sits under the value, so a long note never pushes the value over the
           label (the Recovery p50 line overlapped on the CIS and Booking cards). */}
-      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12.5,
+      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: TYPE.small,
         color: K.ink2, minWidth: 0, overflowWrap: "anywhere" }}>
         <StatusDot status={status} /> {t(metric)} <InfoTip text={t(`tip${metric}` as Parameters<DT>[0])} />
       </span>
-      <span style={{ fontSize: 13, fontWeight: 600, color: K.ink, textAlign: "right", minWidth: 0 }}>
+      <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, textAlign: "right", minWidth: 0 }}>
         <span style={{ whiteSpace: "nowrap" }}>{doraValue(app, metric)}{unit}</span>
         <span style={{ ...small, fontWeight: 400, display: "block" }}>
           ({t("n", doraN(app, metric))}{status === "few" ? ` · ${t("few")}` : ""})
@@ -119,15 +119,15 @@ function AppCard({ app, t, open }: { app: DeliveryApp; t: DT; open: (id: string)
   const border = tone === "danger" ? K.danger : tone === "warning" ? K.amber : K.line;
   return (
     <Section testId={`delivery-card-${app.id}`} style={{ borderColor: border }}
-      title={<span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>{app.name}</span>}
+      title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }}>{app.name}</span>}
       description={<span style={small}><Ext href={repoUrl(app.repo)}>{app.repo}</Ext>
         {app.complete_since && <> · {t("historyFrom", app.complete_since)}</>}
         <WindowLabel window={app.window} clipOnly testId={`delivery-card-window-${app.id}`} /></span>}
       actions={<Button size="sm" variant="secondary" onClick={() => open(app.id)} testId={`delivery-open-${app.id}`}>
         {t("viewApp")}</Button>}>
-      <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ display: "grid", gap: SPACE.sm }}>
         {CARD_METRICS.map((m) => <MetricLine key={m} app={app} metric={m} t={t} />)}
-        <div style={{ paddingTop: 4 }}><MainBadge app={app} t={t} /></div>
+        <div style={{ paddingTop: SPACE.xs }}><MainBadge app={app} t={t} /></div>
       </div>
     </Section>
   );
@@ -174,7 +174,7 @@ function Timeline({ app, t }: { app: DeliveryApp; t: DT }) {
   const rows = [...app.deploys].reverse();
   if (!rows.length) return <span style={small}>{t("noDeploys")}</span>;
   return (
-    <div role="list" style={{ display: "flex", flexWrap: "wrap", gap: 4 }} data-testid="delivery-timeline">
+    <div role="list" style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }} data-testid="delivery-timeline">
       {rows.map((d) => {
         const bad = d.failed.length > 0 || d.outcome !== "success";
         const color = bad ? K.danger : d.rework.length ? K.amber : K.success;
@@ -257,7 +257,7 @@ function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
         </div>
       )}
       {has && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: SPACE.sm }}>
           {SEGMENTS.map((s, i) => {
             const stat = app.lead_time_segments.find((x) => x.segment === s);
             return <span key={s} style={{ ...small, display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -273,7 +273,7 @@ function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
 function useCiColumns(t: DT): ColumnDef<WorkflowRow, unknown>[] {
   return useMemo(() => [
     { id: "name", header: t("colWorkflow"), accessorKey: "name",
-      cell: ({ row: { original: w } }) => <span style={{ fontSize: 13 }}>{w.name}</span> },
+      cell: ({ row: { original: w } }) => <span style={{ fontSize: TYPE.small }}>{w.name}</span> },
     { id: "kind", header: t("colKind"), accessorKey: "kind",
       cell: ({ row: { original: w } }) => <span style={small}>{t(`kind${w.kind}` as Parameters<DT>[0])}</span> },
     { id: "runs", header: t("colRunsN"), accessorKey: "runs" },
@@ -497,7 +497,7 @@ export default function DeliveryPage() {
     <PageFrame>
       <SkeletonStyle />
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
           <GitBranch size={18} /> {t("title")} <Badge tone="warning">{t("devNumbers")}</Badge></span>}
         description={<Description data={data} t={t} />}
         actions={<HeaderActions t={t} busy={busy} onRefresh={() => refresh.mutate()} />}

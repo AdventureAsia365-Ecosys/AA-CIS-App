@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, XCircle } from "lucide-react";
 import {
   Badge, Button, Checkbox, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, KpiTile, Section,
-  Select, Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef,
+  Select, Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BATCHES_API, BATCHES_KEY, BATCH_DRAFT, batchCancelPath, batchPhaseTone, batchSendBody, isReadOnlyRefusal,
@@ -24,7 +24,7 @@ import { usePageAccess } from "./usePageAccess";
 import { useAccountIds } from "../_components/useAwsAccounts";
 import { stageShown } from "@/lib/issueIds";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const TABLE_MIN_WIDTH = 1080;
 
 function SendDrawer({ onClose }: { onClose: () => void }) {
@@ -57,7 +57,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
   return (
     <Drawer open onClose={onClose} title={t("sendTitle")} width={560}
       footer={
-        <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={onClose} disabled={mut.isPending}>{t("cancel")}</Button>
           <Button variant="primary" disabled={blocked} testId="batch-send-submit"
             onClick={() => (draft.dryRun ? mut.mutate() : setConfirming(true))}>
@@ -73,10 +73,10 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
             options={[{ value: "s1_attempt1", label: t("consumerS1") }, { value: "a3_atomize", label: t("consumerA3") }]} />
         </Field>
         <Field label={t("fieldTours")} hint={t("toursHint")} error={toursError} required>
-          <Textarea value={draft.tours} rows={5} disabled={mut.isPending} style={{ fontFamily: mono, fontSize: 12 }}
+          <Textarea value={draft.tours} rows={5} disabled={mut.isPending} style={{ fontFamily: mono, fontSize: TYPE.caption }}
             onChange={(e) => set({ tours: e.target.value })} data-testid="batch-send-tours" />
         </Field>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
           <Field label={t("fieldCap")} hint={t("capHint")} error={body === "cap" ? t("errCap") : undefined} required>
             <Input inputMode="decimal" value={draft.cap} disabled={mut.isPending} style={{ fontFamily: mono }}
               onChange={(e) => set({ cap: e.target.value })} data-testid="batch-send-cap" />
@@ -84,7 +84,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
           <Field label={t("fieldRunBatch")} hint={t("runBatchHint")}
             error={body === "run_batch" ? t("errRunBatch") : undefined}>
             <Input value={draft.runBatchId} disabled={mut.isPending || draft.consumer !== "s1_attempt1"}
-              style={{ fontFamily: mono, fontSize: 12 }} onChange={(e) => set({ runBatchId: e.target.value })} />
+              style={{ fontFamily: mono, fontSize: TYPE.caption }} onChange={(e) => set({ runBatchId: e.target.value })} />
           </Field>
         </div>
         <Checkbox checked={draft.dryRun} disabled={mut.isPending} label={t("dryRunLabel")}
@@ -93,7 +93,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
           <Checkbox checked={draft.drill} disabled={mut.isPending} label={t("drillLabel")}
             onChange={(e) => set({ drill: e.target.checked })} />
         )}
-        {apiError && <span role="alert" style={{ fontSize: 12, color: K.danger }}>{apiError}</span>}
+        {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
         title={t("confirmTitle")} body={t("confirmBody", tourCount, usd(Number(draft.cap), 2))}
@@ -144,21 +144,21 @@ export default function BatchesTab() {
     const cols: ColumnDef<BatchRow, unknown>[] = [
       { id: "batch", header: t("colBatch"), accessorFn: (r) => r.consumer ?? "",
         cell: ({ row: { original: r } }) => (
-          <div style={{ display: "grid", gap: 2, minWidth: 150 }}>
-            <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{r.consumer ?? "—"}</span>
+          <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 150 }}>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink }}>{r.consumer ?? "—"}</span>
             <span style={small}>{t("tours", r.tours)}{r.dry_run ? ` · ${t("dryRun")}` : ""}</span>
           </div>
         ) },
       { id: "where", header: t("colWhere"), accessorFn: (r) => r.model_key ?? "",
         cell: ({ row: { original: r } }) => (
-          <div style={{ display: "grid", gap: 2, minWidth: 150 }}>
-            <span style={{ fontFamily: mono, fontSize: 12, color: K.ink }}>{r.model_key ? ids(r.model_key) : "—"}</span>
+          <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 150 }}>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink }}>{r.model_key ? ids(r.model_key) : "—"}</span>
             <span style={small}>{ids([r.stage ? stageShown(r.stage) : null, r.connection_key].filter(Boolean).join(" · ")) || "—"}</span>
           </div>
         ) },
       { id: "phase", header: t("colPhase"), accessorFn: (r) => r.phase ?? r.job_status,
         cell: ({ row: { original: r } }) => (
-          <div style={{ display: "grid", gap: 2, minWidth: 130 }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 130 }}>
             <Badge tone={batchPhaseTone(r)} dot={false} style={{ whiteSpace: "nowrap", justifySelf: "start" }}>
               {r.phase ?? r.job_status}</Badge>
             {r.provider_status && <span style={small}>{r.provider_status}</span>}
@@ -174,14 +174,14 @@ export default function BatchesTab() {
         cell: (c) => <span style={small}>{outcomeText(c.row.original.outcomes)}</span> },
       { id: "cap", header: t("colCap"), accessorFn: (r) => r.estimate_usd ?? -1, meta: { align: "right" },
         cell: ({ row: { original: r } }) => (
-          <div style={{ display: "grid", gap: 2, justifyItems: "end" }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
             <span style={{ fontFamily: mono, whiteSpace: "nowrap" }}>{usd(r.estimate_usd)} / {usd(r.cap_usd)}</span>
             {r.estimate_basis && <span style={small}>{basisText(r)}</span>}
           </div>
         ) },
       { id: "spend", header: t("colSpend"), accessorFn: (r) => r.spend_usd, meta: { align: "right" },
         cell: ({ row: { original: r } }) => (
-          <div style={{ display: "grid", gap: 2, justifyItems: "end" }}>
+          <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
             <span style={{ fontFamily: mono, color: K.ink }}>{usd(r.spend_usd)}</span>
             {r.spend_usd > 0 && <span style={small}>{usd(r.standard_usd)} · −{usd(r.saved_usd)}</span>}
           </div>
@@ -192,7 +192,7 @@ export default function BatchesTab() {
           const text = h.kind === "s1_rewrite" ? t("handoffS1", h.seeded ?? 0, h.on_demand ?? 0)
             : h.kind === "a3_atomize" ? t("handoffA3", h.seeded_days ?? 0) : "—";
           return (
-            <div style={{ display: "grid", gap: 2, minWidth: 140 }}>
+            <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 140 }}>
               <span style={small}>{text}</span>
               {h.drill_withheld && h.drill_withheld.length > 0 && (
                 <Badge tone="info" dot={false} style={{ justifySelf: "start" }}>{t("drillWithheld")}</Badge>
@@ -216,12 +216,12 @@ export default function BatchesTab() {
   const totals = q.data?.totals;
   const loading = q.isLoading;
   return (
-    <div data-testid="ai-gateway-batches-ready" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
-      <p style={{ fontSize: 12.5, color: K.muted, margin: 0 }}>{t("intro")}</p>
+    <div data-testid="ai-gateway-batches-ready" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
+      <p style={{ fontSize: TYPE.small, color: K.muted, margin: 0 }}>{t("intro")}</p>
       {q.data?.lane_closed_reason && (
         <div role="status" style={{ ...small, color: K.danger }}>{t("laneOff", q.data.lane_closed_reason)}</div>
       )}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
         <KpiTile size="sm" label={t("totalSpend")} info={t("infoSpend")}
           value={loading ? undefined : usd(totals?.spend_usd ?? 0)} />
         <KpiTile size="sm" label={t("totalStandard")} info={t("infoStandard")}

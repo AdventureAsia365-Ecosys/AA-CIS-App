@@ -9,14 +9,14 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge, DataTable, K, Section, Spinner, apiGet, mono, useT, type ColumnDef, type Translator,
+  Badge, DataTable, K, Section, Spinner, apiGet, mono, useT, type ColumnDef, type Translator, TYPE,
 } from "../../_kit";
 import { MODELS } from "./models.messages";
 import { type CoverageStage, type LlmAvailability, coverageReasons, coverageRows } from "@/lib/llmAvailability";
 
 type T = Translator<typeof MODELS.en>;
 
-const num = { fontFamily: mono, fontSize: 12.5, color: K.ink } as const;
+const num = { fontFamily: mono, fontSize: TYPE.small, color: K.ink } as const;
 
 function columns(t: T): ColumnDef<CoverageStage, unknown>[] {
   return [
@@ -24,7 +24,7 @@ function columns(t: T): ColumnDef<CoverageStage, unknown>[] {
     {
       accessorKey: "role",
       header: t("coverageRole"),
-      cell: (c) => <span style={{ fontSize: 12.5, color: K.body }}>{c.row.original.role ?? "—"}</span>,
+      cell: (c) => <span style={{ fontSize: TYPE.small, color: K.body }}>{c.row.original.role ?? "—"}</span>,
     },
     {
       id: "live",
@@ -47,7 +47,7 @@ function columns(t: T): ColumnDef<CoverageStage, unknown>[] {
         const r = c.row.original;
         const reasons = r.status === "live" ? [] : coverageReasons(r);
         return (
-          <span style={{ fontSize: 12, color: K.muted, overflowWrap: "anywhere" }}>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>
             {reasons.length > 0 && <span style={{ fontFamily: mono }}>{reasons.join(" · ")}</span>}
             {reasons.length > 0 && (r.unproven ?? 0) > 0 && " · "}
             {(r.unproven ?? 0) > 0 && t("coverageUnproven", r.unproven ?? 0)}
@@ -75,14 +75,14 @@ export function StageCoverageCard() {
   if (isError || !data) {
     return (
       <Section title={t("coverageTitle")} testId="llm-stage-coverage">
-        <div style={{ fontSize: 12.5, color: K.danger }}>{t("availLoadError")}</div>
+        <div style={{ fontSize: TYPE.small, color: K.danger }}>{t("availLoadError")}</div>
       </Section>
     );
   }
   if (!report || report.ready === false) {
     return (
       <Section title={t("coverageTitle")} testId="llm-stage-coverage">
-        <div style={{ fontSize: 12.5, color: K.muted }}>{t("coverageNotReady")}</div>
+        <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("coverageNotReady")}</div>
       </Section>
     );
   }

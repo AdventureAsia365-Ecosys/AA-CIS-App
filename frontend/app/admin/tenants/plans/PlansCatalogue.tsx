@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useCanWrite, useT, type ColumnDef,
+  Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useCanWrite, useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   FEATURES_API, PLANS_API, PLANS_KEY, PRODUCTS, currencyEnabled, money, sendJson, type Feature, type Plan, type PlansResp,
@@ -44,7 +44,7 @@ export default function PlansCatalogue() {
       cell: (c) => (
         <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{c.row.original.name}</span>
-          <span style={{ fontSize: 11, color: K.muted, fontFamily: mono }}>{c.row.original.plan_key}</span>
+          <span style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: mono }}>{c.row.original.plan_key}</span>
         </span>
       ),
     },
@@ -58,7 +58,7 @@ export default function PlansCatalogue() {
           <span style={{ display: "flex", flexDirection: "column" }}>
             <span>{t("perUnit", p.price_usd_monthly, t(`unit_${p.price_unit}`))}</span>
             {vnd && p.price_vnd_monthly != null && (
-              <span style={{ fontSize: 11, color: K.muted }}>{money(p.price_vnd_monthly, "VND")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{money(p.price_vnd_monthly, "VND")}</span>
             )}
           </span>
         );
@@ -104,11 +104,11 @@ export default function PlansCatalogue() {
       />
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <Switch checked={showRetired} onChange={setShowRetired} label={t("showRetired")} />
-        <span style={{ fontSize: 13, color: K.body }}>{t("showRetired")}</span>
+        <span style={{ fontSize: TYPE.small, color: K.body }}>{t("showRetired")}</span>
       </div>
       <CommercialTerms />
       {error ? <ErrorState message={`${t("loadError")}: ${error}`} onRetry={refresh} /> : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
           {PRODUCTS.map((p) => (
             <Section key={p} title={t(`product_${p}`)} padded={false} testId={`plans-${p}`}>
               <DataTable<Plan>

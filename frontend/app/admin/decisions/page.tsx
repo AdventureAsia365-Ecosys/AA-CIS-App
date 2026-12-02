@@ -11,7 +11,7 @@ import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Input, Select,
   K, sans, mono, Section, Eyebrow, LoadingScreen, CHART_TOOLTIP,
   DataTable, Tabs, TONE, type Tone, type ColumnDef,
-  Badge, ConfirmModal, Field, apiSend, useAdminIdentity, useLang,
+  Badge, ConfirmModal, Field, apiSend, useAdminIdentity, useLang, SPACE, TYPE,
 } from "../../_kit";
 import { fmtCount, fmtUsd } from "@/lib/numberFormat";
 import { useChartColors } from "../../_kit/useTheme";
@@ -110,15 +110,15 @@ function ModePill({ m }: { m: Mode }) {
 function Kpi({ label, value, sub, color = K.ink }: { label: string; value: string; sub?: string; color?: string }) {
   return (
     <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: "14px 16px" }}>
-      <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>{label}</div>
-      <div style={{ fontSize: 26, fontWeight: 700, color, marginTop: 4, fontVariantNumeric: "tabular-nums" }}>{value}</div>
-      {sub && <div style={{ fontSize: 11.5, color: K.muted, marginTop: 2 }}>{sub}</div>}
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>{label}</div>
+      <div style={{ fontSize: 26, fontWeight: 700, color, marginTop: SPACE.xs, fontVariantNumeric: "tabular-nums" }}>{value}</div>
+      {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
     </div>
   );
 }
 
 const TABLE_BOX_HEIGHT = "62vh";
-const input: React.CSSProperties = { padding: "7px 9px", border: `1px solid ${K.line}`, borderRadius: 7, fontSize: 12.5, fontFamily: sans, background: K.card };
+const input: React.CSSProperties = { padding: "7px 9px", border: `1px solid ${K.line}`, borderRadius: 7, fontSize: TYPE.small, fontFamily: sans, background: K.card };
 
 /** The page's own sort as a kit DataTable controlled sort (the page sorts, or asks the server to). As the old sort
  * headers did: a click on the sorted column flips it, a click on another column sorts it descending first. */
@@ -143,14 +143,14 @@ function ZoneBar({ counts }: { counts: Record<Zone, number> }) {
   const t = useT(DEC);
   const lang = useLang();
   const total = ZONES.reduce((n, z) => n + counts[z], 0);
-  if (!total) return <span style={{ color: K.muted2, fontSize: 12 }}>{t("noVerdictsYet")}</span>;
+  if (!total) return <span style={{ color: K.muted2, fontSize: TYPE.caption }}>{t("noVerdictsYet")}</span>;
   return (
     <div>
       <div style={{ display: "flex", height: 12, borderRadius: 6, overflow: "hidden", background: K.line }}>
         {ZONES.map(z => counts[z] ? <div key={z} title={`${t(ZONE_META[z].label)}: ${fmtCount(counts[z], lang)}`}
           style={{ width: `${(counts[z] / total) * 100}%`, background: toneText(ZONE_META[z].tone) }} /> : null)}
       </div>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 6, fontSize: 12 }}>
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", marginTop: 6, fontSize: TYPE.caption }}>
         {ZONES.map(z => (
           <span key={z} style={{ display: "inline-flex", alignItems: "center", gap: 5 }} title={t(`${ZONE_META[z].label}Help`)}>
             <span style={{ width: 10, height: 10, borderRadius: 3, background: toneText(ZONE_META[z].tone) }} />
@@ -167,19 +167,19 @@ function Guide() {
   const t = useT(DEC);
   const term = (name: string, d: React.ReactNode) => (
     <div style={{ padding: "10px 0", borderTop: `1px solid ${K.line}` }}>
-      <div style={{ fontWeight: 700, color: K.ink, fontSize: 13 }}>{name}</div>
-      <div style={{ fontSize: 12.5, color: K.body, marginTop: 3, lineHeight: 1.55 }}>{d}</div>
+      <div style={{ fontWeight: 700, color: K.ink, fontSize: TYPE.small }}>{name}</div>
+      <div style={{ fontSize: TYPE.small, color: K.body, marginTop: 3, lineHeight: 1.55 }}>{d}</div>
     </div>
   );
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 16 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: SPACE.lg }}>
       <Section>
         <Eyebrow>{t("whatThisPageIs")}</Eyebrow>
-        <p style={{ fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+        <p style={{ fontSize: TYPE.small, lineHeight: 1.6, margin: 0 }}>
           <b>Jev</b> {t("g1a")} <i>{t("g1q")}</i> {t("g1b")} <b>{t("g1c")}</b>{t("g1d")} <b>{t("g1e")}</b>{t("g1f")}
         </p>
         <Eyebrow style={{ marginTop: 14 }}>{t("howAction")}</Eyebrow>
-        <ol style={{ fontSize: 12.5, lineHeight: 1.7, margin: 0, paddingLeft: 18 }}>
+        <ol style={{ fontSize: TYPE.small, lineHeight: 1.7, margin: 0, paddingLeft: 18 }}>
           <li>{t("li1")}</li>
           <li>{t("li2a")} <b>{t("li2b")}</b> {t("li2c")} <ZonePill z="accept" />{t("li2d")} <ZonePill z="reject" />{t("li2e")} <ZonePill z="grey" />.</li>
           <li>{t("li3a")} <ModePill m="enforce" /> {t("li3b")} {t("li3d")}</li>
@@ -194,7 +194,7 @@ function Guide() {
       </Section>
       <Section>
         <Eyebrow>{t("zonesTitle")}</Eyebrow>
-        {ZONES.map(z => <div key={z} style={{ padding: "6px 0" }}><ZonePill z={z} /> <span style={{ fontSize: 12.5 }}>{t(`${ZONE_META[z].label}Help`)}</span></div>)}
+        {ZONES.map(z => <div key={z} style={{ padding: "6px 0" }}><ZonePill z={z} /> <span style={{ fontSize: TYPE.small }}>{t(`${ZONE_META[z].label}Help`)}</span></div>)}
         {term(t("termFloors"), t("termFloorsHelp"))}
         {term(t("termCalibration"), t("termCalibrationHelp"))}
         {term(t("termVerdict"), t("termVerdictHelp"))}
@@ -246,7 +246,7 @@ function EditorFooter({ canEdit, saving, problem, problemText, err, onSave }: {
   onSave: () => void;
 }) {
   const t = useT(DEC);
-  const line = { width: "100%", fontSize: 12 } as const;
+  const line = { width: "100%", fontSize: TYPE.caption } as const;
   return (
     <>
       {canEdit
@@ -285,7 +285,7 @@ function QuestionEditor({ q, canEdit, onSaved }: { q: Question; canEdit: boolean
   };
   const ro = !canEdit || saving;
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.md, alignItems: "flex-start", flexWrap: "wrap" }}>
       <Field label={t("mode")}>
         <Select value={d.mode} onChange={e => d.setMode(e.target.value as Mode)} style={input} disabled={ro}>
           <option value="off">{t("modeOff")}</option><option value="shadow">{t("modeShadow")}</option><option value="enforce">{t("modeEnforce")}</option>
@@ -434,7 +434,7 @@ export default function DecisionsPage() {
           <Tabs
             variant="underline"
             ariaLabel={t("title")}
-            style={{ marginTop: 12 }}
+            style={{ marginTop: SPACE.md }}
             active={tab}
             onChange={(k) => setTab(k as Tab)}
             tabs={[
@@ -447,14 +447,14 @@ export default function DecisionsPage() {
         </PageFrameHeader>
 
         <PageFrameBody>
-          {error && <Section style={{ marginBottom: 16 }} bodyStyle={{ color: K.danger }}>{error}</Section>}
+          {error && <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ color: K.danger }}>{error}</Section>}
           {!data && !error && tab !== "guide" && <LoadingScreen message={t("loading")} />}
 
           {tab === "guide" && <Guide />}
 
           {data && tab === "overview" && (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 18 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.md, marginBottom: 18 }}>
                 <Kpi label={t("kpiCalls", data.days)} value={nf(data.total_calls)} sub={t("kpiCallsSub")} />
                 <Kpi label={t("kpiCost", data.days)} value={usd(data.total_cost_usd)} sub={t("kpiCostSub")} />
                 <Kpi label={t("kpiVerdicts")} value={nf(verdictTotal)} sub={t("kpiVerdictsSub", nf((data.stages ?? []).reduce((n, s) => n + (s.cached ?? 0), 0)))} />
@@ -472,7 +472,7 @@ export default function DecisionsPage() {
 
               <Section style={{ marginBottom: 18 }}>
                 <Eyebrow>{t("perDay")}</Eyebrow>
-                {(data.daily ?? []).length === 0 ? <div style={{ fontSize: 12.5, color: K.muted }}>{t("noVerdictsWindow")}</div> : (
+                {(data.daily ?? []).length === 0 ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noVerdictsWindow")}</div> : (
                   <div style={{ height: 240 }}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={data.daily ?? []}>
@@ -488,7 +488,7 @@ export default function DecisionsPage() {
               </Section>
 
               <Eyebrow>{t("byStage")}</Eyebrow>
-              <div style={{ marginBottom: 12 }}>
+              <div style={{ marginBottom: SPACE.md }}>
                 <DataTable<StageRow>
                   tableId="decisions-by-stage"
                   data={stageRows}
@@ -517,7 +517,7 @@ export default function DecisionsPage() {
                   ]}
                 />
               </div>
-              <div style={{ fontSize: 11.5, color: K.muted }}>
+              <div style={{ fontSize: TYPE.caption, color: K.muted }}>
                 {t("adhocA")} <span style={{ fontFamily: mono }}>adhoc_</span> {t("adhocB")}
               </div>
             </>
@@ -525,11 +525,11 @@ export default function DecisionsPage() {
 
           {data && tab === "questions" && (
             <>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: SPACE.md }}>
                 <Input value={qSearch} onChange={e => setQSearch(e.target.value)} placeholder={t("searchQuestion")} style={{ ...input, width: 220 }} />
                 <Select value={qStage} onChange={e => setQStage(e.target.value)} style={input}><option value="">{t("allStages")}</option>{stagesAll.map(s => <option key={s} value={s}>{s}</option>)}</Select>
                 <Select value={qMode} onChange={e => setQMode(e.target.value)} style={input}><option value="">{t("allModes")}</option><option value="off">{t("modeOff")}</option><option value="shadow">{t("modeShadow")}</option><option value="enforce">{t("modeEnforce")}</option></Select>
-                <span style={{ fontSize: 12, color: K.muted, alignSelf: "center" }}>{t("qShown", filteredQs.length, qs.length)}</span>
+                <span style={{ fontSize: TYPE.caption, color: K.muted, alignSelf: "center" }}>{t("qShown", filteredQs.length, qs.length)}</span>
               </div>
               <DataTable<Question>
                 tableId="decisions-questions"
@@ -571,37 +571,37 @@ export default function DecisionsPage() {
               />
               {openQ && (() => { const q = openQ; return (
                 <Section style={{ marginTop: 14, borderLeft: `4px solid ${K.accent}` }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
-                    <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 14 }}>{q.question_key}</span>
-                    <ModePill m={q.mode} /><span style={{ fontSize: 12, color: K.muted }}>{t("stage", q.stage)}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.md }}>
+                    <span style={{ fontFamily: mono, fontWeight: 700, fontSize: TYPE.body }}>{q.question_key}</span>
+                    <ModePill m={q.mode} /><span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("stage", q.stage)}</span>
                     <span style={{ flex: 1 }} /><Button size="sm" onClick={() => setOpen(null)}>{t("close")}</Button>
                   </div>
 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 18 }}>
                               <div>
                                 <Eyebrow>{t("questionAsked")}</Eyebrow>
-                                <div style={{ fontSize: 13.5, fontWeight: 600, color: K.ink }}>{q.instructions}</div>
-                                <div style={{ fontSize: 12, color: K.muted, marginTop: 4 }}>{KIND_HELP[q.kind] ? t(KIND_HELP[q.kind]) : null}</div>
+                                <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{q.instructions}</div>
+                                <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>{KIND_HELP[q.kind] ? t(KIND_HELP[q.kind]) : null}</div>
                                 {q.criteria != null && (
                                   <>
-                                    <Eyebrow style={{ marginTop: 12 }}>{q.kind === "noul" ? t("meaningYesNo") : t("options")}</Eyebrow>
-                                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12.5 }}>
+                                    <Eyebrow style={{ marginTop: SPACE.md }}>{q.kind === "noul" ? t("meaningYesNo") : t("options")}</Eyebrow>
+                                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small }}>
                                       {Object.entries(q.criteria as Record<string, unknown>).map(([k, v]) => <li key={k}><b>{k}</b>{v ? ` — ${String(v)}` : ""}</li>)}
                                     </ul>
                                   </>
                                 )}
                                 {/* AA-994: the seeded notes (migrations 181-211) open with their issue reference; it is taken out here. */}
-                                {q.notes && <div style={{ fontSize: 12, color: K.muted, marginTop: 10 }}>{stripIssueIds(q.notes)}</div>}
+                                {q.notes && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 10 }}>{stripIssueIds(q.notes)}</div>}
                               </div>
                               <div>
                                 <Eyebrow>{t("verdictsDays", data.days)}</Eyebrow>
                                 <ZoneBar counts={{ accept: q.accept, grey: q.grey, reject: q.reject, error: q.error, skipped: q.skipped }} />
-                                <div style={{ fontSize: 12, color: K.muted, marginTop: 10 }}>
+                                <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 10 }}>
                                   {t("floorsLine", q.threshold_version, q.calibration_ref ?? t("noCalibration"), when(q.first_used_at), when(q.updated_at), q.updated_by)}
                                 </div>
                                 <Button size="sm" style={{ marginTop: 10 }} onClick={() => { setVQuestion(q.question_key); setVPage(0); setTab("verdicts"); }}>{t("seeVerdicts")}</Button>
                               </div>
                             </div>
-                            <div style={{ marginTop: 16 }}><Eyebrow>{t("settings")}</Eyebrow><QuestionEditor q={q} canEdit={canEditQuestions} onSaved={() => { setOpen(null); loadSummary(); }} /></div>
+                            <div style={{ marginTop: SPACE.lg }}><Eyebrow>{t("settings")}</Eyebrow><QuestionEditor q={q} canEdit={canEditQuestions} onSaved={() => { setOpen(null); loadSummary(); }} /></div>
                                           </Section>
               ); })()}
             </>
@@ -609,7 +609,7 @@ export default function DecisionsPage() {
 
           {data && tab === "verdicts" && (
             <>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 12 }}>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: SPACE.md }}>
                 <Select value={vStage} onChange={e => resetPage(setVStage)(e.target.value)} style={input}><option value="">{t("allStages")}</option>{stagesAll.map(s => <option key={s} value={s}>{s}</option>)}</Select>
                 <Select value={vQuestion} onChange={e => resetPage(setVQuestion)(e.target.value)} style={input}><option value="">{t("allQuestions")}</option>{qs.map(q => <option key={q.question_key} value={q.question_key}>{q.question_key}</option>)}</Select>
                 <Select value={vZone} onChange={e => resetPage(setVZone)(e.target.value)} style={input}><option value="">{t("allZones")}</option>{ZONES.map(z => <option key={z} value={z}>{t(ZONE_META[z].label)}</option>)}</Select>
@@ -654,7 +654,7 @@ export default function DecisionsPage() {
                   ) : <span style={{ color: K.muted }}>—</span>), { title: t("colJobTitle"), style: () => ({ fontFamily: mono, whiteSpace: "nowrap" }) }),
                 ]}
               />
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, fontSize: 12.5 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, fontSize: TYPE.small }}>
                 <span style={{ color: K.muted }}>
                   {log.total ? t("range", vPage * PAGE + 1, Math.min((vPage + 1) * PAGE, log.total), nf(log.total)) : t("zeroVerdicts")}
                 </span>
@@ -666,7 +666,7 @@ export default function DecisionsPage() {
 
           {/* AA-1127 (S285, 390 px): the colour legend wraps (one row of 8 pills was 276 px wider than a phone). */}
           {tab !== "guide" && (
-            <div data-testid="decisions-legend" style={{ marginTop: 22, fontSize: 12, color: K.muted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+            <div data-testid="decisions-legend" style={{ marginTop: 22, fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
               <BookOpen size={13} /> {t("colours")} {ZONES.map(z => <ZonePill key={z} z={z} />)} {t("modes")} {(["off", "shadow", "enforce"] as Mode[]).map(m => <ModePill key={m} m={m} />)}
             </div>
           )}

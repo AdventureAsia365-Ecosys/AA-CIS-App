@@ -10,7 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ImageIcon, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
-  Button, Checkbox, Field, IconButton, Input, K, Pressable, Section, apiGet, useT, type Translator,
+  Button, Checkbox, Field, IconButton, Input, K, Pressable, Section, apiGet, useT, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   addPhoto, photoCaption, photoDistanceKm, photosUrl, type ImageOptions, type PhotoInfo,
@@ -65,7 +65,7 @@ function Picked({ id, ctx, readOnly, onRemove, t }: {
   const caption = photoCaption(photo, t("credit"));
   const gone = photo !== undefined && !photo.available;
   return (
-    <div data-testid="cw-photo" style={{ position: "relative", display: "grid", gap: 4, width: THUMB_H * 1.5 }}>
+    <div data-testid="cw-photo" style={{ position: "relative", display: "grid", gap: SPACE.xs, width: THUMB_H * 1.5 }}>
       <Thumb photo={photo} alt={caption || id} />
       {!readOnly && (
         <span style={{ position: "absolute", top: 4, right: 4 }}>
@@ -73,7 +73,7 @@ function Picked({ id, ctx, readOnly, onRemove, t }: {
             onClick={onRemove}><X size={12} /></IconButton>
         </span>
       )}
-      <span style={{ fontSize: 11, color: gone ? K.amberDeep : K.muted, overflowWrap: "anywhere" }}>
+      <span style={{ fontSize: TYPE.caption, color: gone ? K.amberDeep : K.muted, overflowWrap: "anywhere" }}>
         {gone ? t("photoUnavailable") : caption}
       </span>
     </div>
@@ -102,8 +102,8 @@ function LibraryGrid({ items, picked, onPick, t }: {
 }) {
   return (
     <>
-      <span style={{ fontSize: 12, color: K.muted }}>{t("libResults")}</span>
-      <div aria-live="polite" style={{ display: "grid", gap: 8,
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("libResults")}</span>
+      <div aria-live="polite" style={{ display: "grid", gap: SPACE.sm,
         gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB_H * 1.5}px, 1fr))` }}>
         {items.map((p) => {
           const km = photoDistanceKm(p);
@@ -111,9 +111,9 @@ function LibraryGrid({ items, picked, onPick, t }: {
           const already = picked.includes(p.id);
           return (
             <Pressable key={p.id} disabled={already} onClick={() => onPick(p)} aria-pressed={already}
-              aria-label={caption || p.id} style={{ display: "grid", gap: 4, opacity: already ? 0.5 : 1 }}>
+              aria-label={caption || p.id} style={{ display: "grid", gap: SPACE.xs, opacity: already ? 0.5 : 1 }}>
               <Thumb photo={p} alt={caption || p.id} />
-              <span style={{ fontSize: 11, color: K.ink3, overflowWrap: "anywhere" }}>
+              <span style={{ fontSize: TYPE.caption, color: K.ink3, overflowWrap: "anywhere" }}>
                 {already ? `${caption} (${t("libPicked")})` : caption}
               </span>
             </Pressable>
@@ -130,11 +130,11 @@ function Library({ ctx, places, picked, onPick, onClose, t }: {
   onClose: () => void; t: T;
 }) {
   const lib = useLibrary(ctx, places);
-  const note: React.CSSProperties = { fontSize: 12, color: K.muted, margin: 0 };
+  const note: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, margin: 0 };
   return (
     <div data-testid="cw-photo-library" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10,
       background: K.panel, ...stack(8) }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
         <Input value={lib.q} placeholder={t("libSearch")} aria-label={t("libSearch")} style={{ flex: 1, minWidth: 160 }}
           onChange={(e) => lib.setQ(e.target.value)} />
         {ctx.country && (
@@ -180,7 +180,7 @@ export function CoverImage({ value, onChange, readOnly, ctx, places }: {
           {value ? (
             <Picked id={value} ctx={ctx} readOnly={readOnly} onRemove={() => onChange("")} t={t} />
           ) : (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, color: K.muted }}>
+            <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.muted }}>
               <ImageIcon size={14} aria-hidden /> {t("coverNone")}
             </span>
           )}
@@ -212,7 +212,7 @@ export function DayPhotos({ photos, places, onChange, readOnly, ctx }: {
   return (
     <Field label={t("dayPhotos", photos.length, max)} as="div" hint={full ? t("dayPhotosFull", max) : undefined}>
       <div style={stack(8)}>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           {photos.map((id) => (
             <Picked key={id} id={id} ctx={ctx} readOnly={readOnly} t={t}
               onRemove={() => onChange(photos.filter((x) => x !== id))} />

@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef, type Tone,
+  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../_kit";
 import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
@@ -83,7 +83,7 @@ function JobCell({ jobId, job, fallback }: { jobId: string | null; job: JobView 
   return (
     <div style={{ minWidth: 0 }}>
       <div style={{ fontWeight: 600 }}>{job?.kind ?? t("jobGone")}</div>
-      <Link href={`/admin/jobs?job=${jobId}`} style={{ fontFamily: mono, fontSize: 11.5, color: K.accentDeep }}>
+      <Link href={`/admin/jobs?job=${jobId}`} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.accentDeep }}>
         {jobId.slice(0, 8)}
       </Link>
     </div>
@@ -127,7 +127,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
       cell: (c) => principalLabel(c.row.original.job?.created_by, { kind: c.row.original.job?.kind, scheduler: t("scheduler") }) },
     {
       id: "scope", header: t("colScope"),
-      cell: (c) => <span style={{ fontSize: 12, color: K.ink3 }}>{scopeText(c.row.original.job)}</span>,
+      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.ink3 }}>{scopeText(c.row.original.job)}</span>,
     },
     {
       id: "status", header: t("colStatus"),
@@ -158,7 +158,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
     },
     {
       id: "endpoints", header: t("colEndpoints"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 11.5 }}>{c.row.original.endpoints.join(", ")}</span>,
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.endpoints.join(", ")}</span>,
     },
     {
       id: "when", header: t("colCallsMade"),
@@ -179,17 +179,17 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
       cell: (c) => {
         const r = c.row.original;
         if (r.attribution === "ambiguous") {
-          return <span style={{ fontSize: 12, color: K.ink3 }}>{r.candidate_kinds.join(", ")}</span>;
+          return <span style={{ fontSize: TYPE.caption, color: K.ink3 }}>{r.candidate_kinds.join(", ")}</span>;
         }
         if (r.attribution === "incident") {
-          return <span style={{ fontSize: 12, color: K.ink }}>{r.incident_title ?? r.incident_id}</span>;
+          return <span style={{ fontSize: TYPE.caption, color: K.ink }}>{r.incident_title ?? r.incident_id}</span>;
         }
         return <JobCell jobId={r.job_id} job={r.job} fallback="—" />;
       },
     },
     {
       id: "scope", header: t("colScope"),
-      cell: (c) => <span style={{ fontSize: 12, color: K.ink3 }}>{scopeText(c.row.original.job)}</span>,
+      cell: (c) => <span style={{ fontSize: TYPE.caption, color: K.ink3 }}>{scopeText(c.row.original.job)}</span>,
     },
     {
       accessorKey: "dfs_cost_usd", header: "DataForSEO", meta: { align: "right" },
@@ -216,7 +216,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
       }>
         {t("runsTitle")}
       </PanelTitle>
-      {isLoading && <div style={{ display: "flex", flexDirection: "column", gap: 8 }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
+      {isLoading && <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}><SkeletonBar /><SkeletonBar w="80%" /></div>}
       {isError && <ErrorState message={t("runsLoadError", (error as Error)?.message ?? "")} onRetry={() => refetch()} />}
       {data && (
         <>
@@ -244,9 +244,9 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
           </div>
           {data.truncated && <div style={{ ...noteStyle, marginTop: 6 }}>{t("top200")}</div>}
           {inferOn && data.inferred && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: SPACE.lg }}>
               <PanelTitle>{t("matchedTitle")}</PanelTitle>
-              <div style={{ ...noteStyle, marginBottom: 8 }}>{t("matchedNote")}</div>
+              <div style={{ ...noteStyle, marginBottom: SPACE.sm }}>{t("matchedNote")}</div>
               <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
                 <DataTable<Inferred>
                   tableId="cost-ops-dfs-inferred"

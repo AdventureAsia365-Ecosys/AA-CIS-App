@@ -35,7 +35,7 @@ import { ExternalLink, Power, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, Section, Tabs, apiGet, apiSend, mono,
-  useT, useToast, type ColumnDef,
+  useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   ERROR_CLASSES, PROVIDERS_API, PROVIDER_VIEWS, RETRY_LLM_DENIED_API, STATS_WINDOWS, accessTone, circuitLine,
@@ -65,10 +65,10 @@ export const PROVIDERS_KEY = ["ai-gateway", "providers"] as const;
  *  its frame). 1160 cut the last column (Balance) by about 32 px. Narrower screens scroll inside the card. */
 export const PROVIDER_TABLE_MIN_WIDTH = 1080;
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.45 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 
 function Lines({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gap: 2, minWidth: 0 }}>{children}</div>;
+  return <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>{children}</div>;
 }
 
 /** A provider row with the registry facts the overview found for it (C4). */
@@ -90,7 +90,7 @@ function ProviderCell({ row }: { row: Row }) {
   return (
     <Lines>
       <span style={{ fontWeight: 600, color: K.ink }}>{row.label}</span>
-      {sub && <span style={{ fontFamily: mono, fontSize: 12, color: K.muted2 }}>{sub}</span>}
+      {sub && <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2 }}>{sub}</span>}
       <span style={small}>
         {row.data_scope === "aws_only" ? t("scopeAws") : row.data_scope === "vendor_direct" ? t("scopeVendor") : ""}
         {!row.enabled ? `${row.data_scope ? " · " : ""}${t("off")}` : ""}
@@ -99,13 +99,13 @@ function ProviderCell({ row }: { row: Row }) {
       {row.switch === "crm_settings" && <span style={small}>{t("crmSettings")}</span>}
       {row.usage_url && (
         <a href={row.usage_url} target="_blank" rel="noopener noreferrer" data-testid={`ai-gateway-usage-${row.key}`}
-          style={{ ...small, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          style={{ ...small, color: K.accentDeep, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
           {t("mapboxUsage")} <ExternalLink size={11} aria-hidden />
         </a>
       )}
       {warm && (
         <span data-testid={`ai-gateway-warm-${row.key}`} title={t(warm === "anthropic" ? "warmAnthropicHelp" : "warmOpenaiHelp")}
-          style={{ display: "inline-flex", marginTop: 2 }}>
+          style={{ display: "inline-flex", marginTop: SPACE["2xs"] }}>
           <Badge tone="purple" dot={false} style={{ whiteSpace: "nowrap" }}>
             {t(warm === "anthropic" ? "warmAnthropic" : "warmOpenai")}
           </Badge>
@@ -132,7 +132,7 @@ function StatusCell({ row, onSwitch, switching }: { row: Row; onSwitch?: (r: Row
         <span style={small}>{tr(row.status_reason as keyof typeof REASON.en)}</span>
       )}
       {access !== undefined && (
-        <span style={{ ...small, display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}
+        <span style={{ ...small, display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}
           data-testid={`ai-gateway-access-${row.key}`}>
           {t("accessLabel")}{" "}
           <Badge tone={accessTone(access)} dot={false} style={{ whiteSpace: "nowrap" }}>
@@ -142,7 +142,7 @@ function StatusCell({ row, onSwitch, switching }: { row: Row; onSwitch?: (r: Row
       )}
       {row.error && <span style={{ ...small, color: K.danger }}>{row.error}</span>}
       {onSwitch && providerSwitch(row) && (
-        <span data-testid={`ai-gateway-switch-${row.key}`} style={{ display: "inline-flex", marginTop: 4 }}>
+        <span data-testid={`ai-gateway-switch-${row.key}`} style={{ display: "inline-flex", marginTop: SPACE.xs }}>
           <Button size="sm" variant="secondary" disabled={switching} onClick={() => onSwitch(row)}
             ariaLabel={t("switchLabel", row.label)} title={t("switchLabel", row.label)}>
             <Power size={12} /> {row.enabled ? t("switchOff") : t("switchOn")}
@@ -407,9 +407,9 @@ function ProvidersOverview() {
 
   // minmax(0, 1fr): a DataTable with tableMinWidth must not widen the column (lessons: Frontend, S254).
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}
       data-testid={data ? "ai-gateway-ready" : undefined}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: SPACE.md }}>
         <KpiTile label={t("tileMonth")} value={data ? usd(data.totals.month_usd, 2) : undefined}
           hint={data ? monthHint(data.month_start.slice(0, 10), data.totals.llm_month_usd) : undefined} />
         <KpiTile label={t("tileToday")} value={data ? usd(data.totals.today_usd, 2) : undefined}
@@ -578,7 +578,7 @@ function RequeueRefusedJobs({ canRun }: { canRun: boolean }) {
           : nextFromPreview ? t("requeueNext") : t("requeueNothing")}
         error={error || null}
         body={preview && (
-          <div style={{ display: "grid", gap: 6, fontSize: 12.5, color: K.body }}>
+          <div style={{ display: "grid", gap: 6, fontSize: TYPE.small, color: K.body }}>
             <span>{t("requeueMatched", preview.matched, preview.since.slice(0, 10))}</span>
             <span><strong style={{ color: K.ink }}>{t("requeueEligible", preview.eligible)}</strong></span>
             {preview.held_count > 0 && <span>{t("requeueHeld", preview.held_count)}</span>}
@@ -605,7 +605,7 @@ const VIEW_LABEL = {
 export default function ProvidersTab({ view, onView }: { view: ProviderView; onView: (v: ProviderView) => void }) {
   const t = useT(M);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <Tabs variant="underline" ariaLabel={t("viewsLabel")} testId="ai-gateway-provider-views"
         tabs={PROVIDER_VIEWS.map((v) => ({ key: v, label: t(VIEW_LABEL[v]) }))}
         active={view} onChange={(k) => onView(k as ProviderView)} />

@@ -10,7 +10,7 @@
 // (or a general hint) as the hover text.
 
 import { ExternalLink } from "lucide-react";
-import { Badge, K, RADIUS, mono, useFormat, useT } from "../../_kit";
+import { Badge, K, RADIUS, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
 import { historyLinks, needsReview, pageHistory, type DocEntry, type DocHistoryItem } from "@/lib/docsReader";
 
@@ -36,9 +36,9 @@ function HistoryRow({ item, github }: { item: DocHistoryItem; github: string | n
   const { formatDate } = useFormat();
   const links = historyLinks(item, github);
   return (
-    <li data-testid="docs-history-item" style={{ display: "grid", gap: 2, padding: "6px 0", borderTop: `1px solid ${K.line}` }}>
-      <span style={{ fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{item.subject || t("historyNoSubject")}</span>
-      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 10, fontSize: 12, color: K.muted }}>
+    <li data-testid="docs-history-item" style={{ display: "grid", gap: SPACE["2xs"], padding: "6px 0", borderTop: `1px solid ${K.line}` }}>
+      <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{item.subject || t("historyNoSubject")}</span>
+      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 10, fontSize: TYPE.caption, color: K.muted }}>
         <span>{formatDate(item.date)}</span>
         {links.commit && item.sha && (
           <HistoryLink href={links.commit} label={t("historyCommit", item.sha.slice(0, 8))} testId="docs-history-commit" />
@@ -60,7 +60,7 @@ export function DocHistory({ page, github }: { page: DocEntry; github: string | 
       data-testid="docs-history"
       style={{ marginTop: 10, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "6px 12px" }}
     >
-      <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, color: K.ink }}>
+      <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>
         {t("pageHistory", items.length)}
       </summary>
       <ol aria-label={t("historyAria")} style={{ listStyle: "none", margin: "6px 0 0", padding: 0 }}>

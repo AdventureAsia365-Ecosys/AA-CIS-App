@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
-  type ColumnDef, type Translator,
+  type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   agreedStart, billingDetailsKey, billingDetailsPath, currencyEnabled, currencyOptions, money, quoteKey, quotePath,
@@ -22,13 +22,13 @@ import {
 } from "@/lib/tenantPlans";
 import { T360_COMMERCIAL } from "./commercial.messages";
 
-const small = { fontSize: 12, color: K.muted, margin: 0 } as const;
-const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 };
+const small = { fontSize: TYPE.caption, color: K.muted, margin: 0 } as const;
+const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md };
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Tenant360Commercial({ tenantId, canWrite }: { tenantId: string; canWrite: boolean }) {
   return (
-    <div data-testid="tenant360-commercial" style={{ display: "grid", gap: 16 }}>
+    <div data-testid="tenant360-commercial" style={{ display: "grid", gap: SPACE.lg }}>
       <Billing tenantId={tenantId} canWrite={canWrite} />
       <Quote tenantId={tenantId} />
     </div>
@@ -63,7 +63,7 @@ function Billing({ tenantId, canWrite }: { tenantId: string; canWrite: boolean }
             {value}</dd></div>
         ))}
       </dl>
-      <div style={{ marginTop: 14, fontSize: 13, fontWeight: 600, color: K.ink }}>{t("termsTitle")}</div>
+      <div style={{ marginTop: 14, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("termsTitle")}</div>
       <DataTable<QuoteSubscription> tableId={`tenant-terms-${tenantId}`} data={quoteQ.data?.subscriptions ?? []}
         columns={termCols} getRowId={(r) => r.product} paginate={false} compact tableMinWidth={560}
         emptyTitle={t("none")} onRowClick={canWrite ? (r) => setTerms(r) : undefined} />
@@ -134,11 +134,11 @@ function BillingDrawer({ tenantId, details, onClose }: { tenantId: string; detai
   );
   return (
     <Drawer open onClose={onClose} width={560} title={t("billingTitle")}
-      footer={<span style={{ display: "inline-flex", gap: 8 }}>
+      footer={<span style={{ display: "inline-flex", gap: SPACE.sm }}>
         <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
         <Button variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{t("save")}</Button>
       </span>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {text("legal_entity_name", t("fieldLegal"), 300)}
         {text("tax_id", t("fieldTaxId"), 64)}
         {text("billing_email", t("fieldEmail"), 254)}
@@ -182,12 +182,12 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
   });
   return (
     <Drawer open onClose={onClose} width={480} title={t("termsDrawerTitle", sub.plan_key)}
-      footer={<span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
+      footer={<span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         <Button variant="ghost" onClick={onClose}>{t("close")}</Button>
         <Button variant="secondary" disabled={send.isPending} onClick={() => send.mutate(true)}>{t("lock")}</Button>
         <Button variant="primary" disabled={send.isPending} onClick={() => send.mutate(false)}>{t("save")}</Button>
       </span>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <Field label={t("fieldInterval")}>
           <Select value={interval} onChange={(e) => setInterval_(e.target.value as "month" | "year")}
             options={[{ value: "month", label: t("interval_month") }, { value: "year", label: t("interval_year") }]} />
@@ -235,14 +235,14 @@ function Quote({ tenantId }: { tenantId: string }) {
       const tags = [r.trialing && t("trial"), r.agreed && t("agreed"), r.price_missing && t("priceMissing"), extra]
         .filter(Boolean).join(" · ");
       return <span>{r.name}{r.quantity > 1 ? ` × ${r.quantity}` : ""}
-        {tags && <span style={{ fontSize: 11, color: K.muted }}> ({tags})</span>}</span>;
+        {tags && <span style={{ fontSize: TYPE.caption, color: K.muted }}> ({tags})</span>}</span>;
     } },
     { id: "amount", header: t("colAmount"), cell: (x) => money(x.row.original.amount, c) },
     { id: "discount", header: t("colDiscount"), cell: (x) => Number(x.row.original.discount) > 0
       ? `− ${money(x.row.original.discount, c)}` : t("none") },
   ];
   const line = (label: string, value: string, strong = false) => (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: strong ? 600 : 400,
+    <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, fontWeight: strong ? 600 : 400,
       color: K.ink }}><span>{label}</span><span>{value}</span></div>
   );
   return (
@@ -251,7 +251,7 @@ function Quote({ tenantId }: { tenantId: string }) {
         getRowId={(r) => `${r.kind}:${r.plan_key}`} loading={q.isLoading} paginate={false} compact tableMinWidth={480}
         emptyTitle={t("none")} />
       {d && (
-        <div style={{ display: "grid", gap: 4, marginTop: 10, maxWidth: 420, marginLeft: "auto" }}>
+        <div style={{ display: "grid", gap: SPACE.xs, marginTop: 10, maxWidth: 420, marginLeft: "auto" }}>
           {line(t("subtotal"), money(d.subtotal, c))}
           {d.discount_kind && line(t(`discount_${d.discount_kind}`, d.discount_pct), `− ${money(d.discount, c)}`)}
           {d.pilot_free && <Badge tone="info">{t("pilotFree")}</Badge>}

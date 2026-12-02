@@ -4,7 +4,7 @@
 // quotas are not ops status). Same data as before (GET /api/admin/overview, the query Data coverage shares, ops.read):
 // shown only to a role that may read it, so a Tenants viewer without ops.read never fires a refused call.
 
-import { DataTable, K, KpiTile, Section, useAdminIdentity, useT } from "../../_kit";
+import { DataTable, K, KpiTile, Section, useAdminIdentity, useT, SPACE } from "../../_kit";
 import { can } from "@/lib/rbac";
 import { OVERVIEW } from "../overview/messages";
 import { hintColumn } from "../overview/_components/opsUi";
@@ -25,8 +25,8 @@ function Activity() {
   const tn = data.tenants;
   return (
     <Section title={t("tenants")} testId="tenants-activity" style={{ marginBottom: 18 }}
-      bodyStyle={{ display: "grid", gap: 12 }}>
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
+      bodyStyle={{ display: "grid", gap: SPACE.md }}>
+      <div style={{ display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
         <KpiTile size="sm" label={t("activeTenants")} value={tn.active_tenants} info={TENANT_SRC.active} />
         <KpiTile size="sm" label={t("rewrites7d")} value={tn.rewrites_7d} info={TENANT_SRC.rewrites} />
         <KpiTile size="sm" label={t("pieces7d")} value={tn.pieces_7d} info={TENANT_SRC.pieces} />

@@ -19,7 +19,7 @@ import { RefreshCw, UserPlus } from "lucide-react";
 import {
   ApiError, Badge, Button, Checkbox, ConfirmModal, DataTable, ErrorState, Field, Input, K, Modal, RowMenu, Select,
   Spinner,
-  ToastProvider, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef,
+  ToastProvider, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useMembersAccess } from "../../_components/useMembersAccess";
 import {
@@ -74,7 +74,7 @@ function MembersInner({ tenantId }: { tenantId: string }) {
       {
         accessorKey: "identity_fingerprint", header: t("colIdentity"),
         cell: (c) => (c.row.original.identity_fingerprint
-          ? <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.identity_fingerprint}</span>
+          ? <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.identity_fingerprint}</span>
           : <span style={{ color: K.muted }}>{t("notSignedIn")}</span>),
       },
       { accessorKey: "content_studio_role", header: t("colRole"), cell: (c) => roleLabel(c.row.original.content_studio_role) },
@@ -130,13 +130,13 @@ function MembersInner({ tenantId }: { tenantId: string }) {
 
   const d = dialog;
   return (
-    <section style={{ minWidth: 0, display: "grid", gap: 12 }} data-testid="tenant360-members">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+    <section style={{ minWidth: 0, display: "grid", gap: SPACE.md }} data-testid="tenant360-members">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE.md, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 320px" }}>
-          <div style={{ fontSize: 14, fontWeight: 700, color: K.ink }}>{t("title")}</div>
-          <div style={{ fontSize: 12.5, color: K.muted, marginTop: 4, lineHeight: 1.5 }}>{t("help")}</div>
+          <div style={{ fontSize: TYPE.body, fontWeight: 700, color: K.ink }}>{t("title")}</div>
+          <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: SPACE.xs, lineHeight: 1.5 }}>{t("help")}</div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           <Button size="sm" variant="ghost" onClick={reload} disabled={q.isFetching}>
             <RefreshCw size={13} /> {t("refresh")}
           </Button>
@@ -150,11 +150,11 @@ function MembersInner({ tenantId }: { tenantId: string }) {
         </div>
       </div>
       {perm.settled && !canWrite && (
-        <div style={{ fontSize: 12, color: K.muted }} data-testid="tenant360-members-read-only">{t("readOnly")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted }} data-testid="tenant360-members-read-only">{t("readOnly")}</div>
       )}
       {outcome && (
         <div role="status" data-testid="tenant360-members-outcome" style={{
-          padding: "9px 12px", borderRadius: 8, fontSize: 12.5, lineHeight: 1.5, color: K.ink,
+          padding: "9px 12px", borderRadius: 8, fontSize: TYPE.small, lineHeight: 1.5, color: K.ink,
           background: outcome.tone === "success" ? K.successSoft : K.amberSoft,
           border: `1px solid ${outcome.tone === "success" ? K.success : K.amber}`,
         }}>{outcome.text}</div>
@@ -162,7 +162,7 @@ function MembersInner({ tenantId }: { tenantId: string }) {
       {q.isError ? (
         <ErrorState message={t("loadError", errMessage(q.error))} onRetry={() => q.refetch()} />
       ) : q.isLoading ? (
-        <div style={{ fontSize: 12, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
           <Spinner size={12} /> {t("loading")}</div>
       ) : (
         <DataTable<TenantMember> tableId="tenant360-members" data={members} columns={columns}
@@ -246,12 +246,12 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
       </>}>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: "grid", gap: 14 }}>
         {member && (
-          <div style={{ fontSize: 12.5, color: K.muted, lineHeight: 1.5 }}>
+          <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5 }}>
             {toKept ? t("sendAgainKeptNote") : t("sendAgainNote")}
           </div>
         )}
         {member && sameAddress && newAddress && (
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
+          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: TYPE.small }}>
             <Checkbox id="tenant360-member-new-address" checked={!toKept} onChange={(e) => setToKept(!e.target.checked)}
               data-testid="tenant360-member-new-address" />
             {t("sendAgainNewAddress")}
@@ -276,7 +276,7 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
             {INVITE_LOCALES.map((l) => <option key={l} value={l}>{t(`lang_${l}`)}</option>)}
           </Select>
         </Field>
-        {error && <div role="alert" style={{ fontSize: 12.5, color: K.danger, overflowWrap: "anywhere" }}>{error}</div>}
+        {error && <div role="alert" style={{ fontSize: TYPE.small, color: K.danger, overflowWrap: "anywhere" }}>{error}</div>}
       </form>
     </Modal>
   );
@@ -317,9 +317,9 @@ function RoleDialog({ tenantId, member, lastOwner, roles, roleLabel, onClose, on
           </Select>
         </Field>
         {lastOwner && role !== "owner" && (
-          <div style={{ fontSize: 12.5, color: K.amber, lineHeight: 1.5 }}>{t("noOwnerWarn")}</div>
+          <div style={{ fontSize: TYPE.small, color: K.amber, lineHeight: 1.5 }}>{t("noOwnerWarn")}</div>
         )}
-        {error && <div role="alert" style={{ fontSize: 12.5, color: K.danger, overflowWrap: "anywhere" }}>{error}</div>}
+        {error && <div role="alert" style={{ fontSize: TYPE.small, color: K.danger, overflowWrap: "anywhere" }}>{error}</div>}
       </div>
     </Modal>
   );
@@ -346,7 +346,7 @@ function RemoveDialog({ tenantId, member, lastOwner, onClose, onDone }: {
   return (
     <ConfirmModal open onClose={onClose} onConfirm={() => void confirm()} destructive busy={busy} error={error}
       title={t("removeTitle")} confirmLabel={t("removeConfirm")} testId="tenant360-member-remove"
-      body={<div style={{ display: "grid", gap: 8 }}>
+      body={<div style={{ display: "grid", gap: SPACE.sm }}>
         <span>{t("removeBody")}</span>
         {lastOwner && <span style={{ color: K.danger }}>{t("lastOwnerWarn")}</span>}
       </div>} />

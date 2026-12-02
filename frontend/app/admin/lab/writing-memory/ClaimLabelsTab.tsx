@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge, Button, ButtonGroup, DataTable, Drawer, ErrorState, Field, Input, K, SegmentedControl, Select, TableSkeleton,
-  Textarea, apiGet, mono, useFormat, useLang, useT, useToast, type ColumnDef, type Translator,
+  Textarea, apiGet, mono, useFormat, useLang, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   ANSWERS, ANSWER_OF_LABEL, CLAIM_API, CLAIM_WRITERS, CLAIMS_PAGE, LABELS, REVIEW_PAGE, acceptable, acceptableCount,
@@ -36,9 +36,9 @@ const LABEL_KEY = { ok: "label_ok", violation: "label_violation", unsure: "label
 const SOURCE_KEY = { tech_lead: "src_tech_lead", prefilter: "src_prefilter", panel_agreed: "src_panel_agreed",
   none: "src_none" } as const;
 
-const box: React.CSSProperties = { background: K.bg, borderRadius: 8, padding: "10px 12px", display: "grid", gap: 4,
-  fontSize: 13, minWidth: 0, overflowWrap: "anywhere" };
-const eyebrow: React.CSSProperties = { fontSize: 11, fontWeight: 600, color: K.muted, textTransform: "uppercase",
+const box: React.CSSProperties = { background: K.bg, borderRadius: 8, padding: "10px 12px", display: "grid", gap: SPACE.xs,
+  fontSize: TYPE.small, minWidth: 0, overflowWrap: "anywhere" };
+const eyebrow: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase",
   letterSpacing: "0.04em" };
 
 function labelName(t: T, label: string): string {
@@ -50,19 +50,19 @@ function Sentence({ item, lang }: { item: ReviewItem; lang: "en" | "vi" }) {
   const ctx = item.context;
   const vi = lang === "vi" ? note(item.proposal?.notes, "claim", "vi") : "";
   return (
-    <div style={{ display: "grid", gap: 4 }}>
+    <div style={{ display: "grid", gap: SPACE.xs }}>
       <span style={eyebrow}>{t("sentence")}</span>
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, overflowWrap: "anywhere" }}>
+      <p style={{ margin: 0, fontSize: TYPE.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>
         {ctx?.before && <span style={{ color: K.muted }}>…{ctx.before.slice(-220)} </span>}
         <strong style={{ fontWeight: 600 }}>
           {splitMark(item.claim_text, item.proposal?.bad_part).map((p, i) => p.mark
-            ? <mark key={i} style={{ background: K.amberSoft, color: K.ink, borderRadius: 3, padding: "0 2px" }}>
+            ? <mark key={i} style={{ background: K.amberSoft, color: K.ink, borderRadius: 3, padding: `0 ${SPACE["2xs"]}` }}>
               {p.text}</mark>
             : <span key={i}>{p.text}</span>)}
         </strong>
         {ctx?.after && <span style={{ color: K.muted }}> {ctx.after.slice(0, 220)}…</span>}
       </p>
-      {vi && <p style={{ margin: 0, fontSize: 13, color: K.ink3 }}>{t("sentenceVi")}: {vi}</p>}
+      {vi && <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink3 }}>{t("sentenceVi")}: {vi}</p>}
     </div>
   );
 }
@@ -74,18 +74,18 @@ function FullSource({ itemId }: { itemId: string }) {
     queryFn: () => apiGet<ItemContext>(`${CLAIM_API}/review/${itemId}/context`) });
   return (
     <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary style={{ cursor: "pointer", color: K.muted, fontSize: 13 }}>{t("fullSource")}</summary>
-      {q.isLoading ? <div style={{ fontSize: 12.5, color: K.muted, marginTop: 6 }}>{t("loadingSource")}</div>
+      <summary style={{ cursor: "pointer", color: K.muted, fontSize: TYPE.small }}>{t("fullSource")}</summary>
+      {q.isLoading ? <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: 6 }}>{t("loadingSource")}</div>
         : q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : q.data && (q.data.found ? <SourceBody ctx={q.data} />
-          : <div style={{ fontSize: 12.5, color: K.muted, marginTop: 6 }}>{t("noContext")}</div>)}
+          : <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: 6 }}>{t("noContext")}</div>)}
     </details>
   );
 }
 
 const sourcePre: React.CSSProperties = { whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit",
-  fontSize: 12.5, background: K.bg, padding: "10px 12px", borderRadius: 8, maxHeight: 420, overflow: "auto",
-  margin: "8px 0 0" };
+  fontSize: TYPE.small, background: K.bg, padding: "10px 12px", borderRadius: 8, maxHeight: 420, overflow: "auto",
+  margin: `${SPACE.sm} 0 0` };
 const FAMILY_KEY = { golden: "kind_golden", live: "kind_live", t2: "kind_t2" } as const;
 
 // The full source with where it came from (golden item, stored post, the agency version's Master); for a T2 claim a
@@ -93,7 +93,7 @@ const FAMILY_KEY = { golden: "kind_golden", live: "kind_live", t2: "kind_t2" } a
 function SourceBody({ ctx }: { ctx: ItemContext }) {
   const t = useT(CL);
   const { family, changed } = sourceFamily(ctx.source_kind);
-  const hint: React.CSSProperties = { fontSize: 12.5, color: K.muted, margin: "6px 0 0" };
+  const hint: React.CSSProperties = { fontSize: TYPE.small, color: K.muted, margin: "6px 0 0" };
   return (
     <div>
       {family && <p style={hint}>{t(FAMILY_KEY[family])}{changed ? ` ${t("kindTextChanged")}` : ""}</p>}
@@ -101,8 +101,8 @@ function SourceBody({ ctx }: { ctx: ItemContext }) {
         borderRadius: 6 }}>{t("masterChanged")}</p>}
       <pre style={sourcePre}>{ctx.source_text}</pre>
       {ctx.raw_facts && (
-        <details style={{ marginTop: 8 }}>
-          <summary style={{ cursor: "pointer", color: K.muted, fontSize: 13 }}>{t("rawFacts")}</summary>
+        <details style={{ marginTop: SPACE.sm }}>
+          <summary style={{ cursor: "pointer", color: K.muted, fontSize: TYPE.small }}>{t("rawFacts")}</summary>
           {ctx.raw_facts_kind && <p style={hint}>{t(ctx.raw_facts_kind === "stored" ? "rawFacts_stored"
             : "rawFacts_rebuilt")}</p>}
           <pre style={sourcePre}>{ctx.raw_facts}</pre>
@@ -148,10 +148,10 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
         <Badge tone={item.human_label === "audit" ? "purple" : "warning"} dot={false}>
           {item.human_label === "audit" ? t("why_audit") : t("why_disputed")}</Badge>
         <Badge dot={false}>{item.split === "held_out" ? t("heldOut") : t("train")}</Badge>
-        <span style={{ fontSize: 12, color: K.muted }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("panelSaid", item.machine_verdict === "split" ? item.machine_verdict : labelName(t, item.machine_verdict))}
         </span>
-        <span style={{ fontSize: 11.5, color: K.muted2, fontFamily: mono }}>{item.item_id.slice(0, 8)}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted2, fontFamily: mono }}>{item.item_id.slice(0, 8)}</span>
       </div>
       <Sentence item={item} lang={lang} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 10 }}>
@@ -166,31 +166,31 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
           <span style={eyebrow}>{t("proposal")}{p?.confidence ? ` · ${t("confidence", p.confidence)}` : ""}</span>
           {p ? (
             <>
-              <strong style={{ fontSize: 14 }}>{labelName(t, p.label)}</strong>
+              <strong style={{ fontSize: TYPE.body }}>{labelName(t, p.label)}</strong>
               <span>{proposalReason(p, lang)}</span>
               {note(p.notes, "source_says", lang) && <span><em>{t("sourceSays")}:</em>{" "}
                 {note(p.notes, "source_says", lang)}</span>}
               {note(p.notes, "doubt", lang) && <span><em>{t("doubt")}:</em> {note(p.notes, "doubt", lang)}</span>}
-              <span style={{ fontSize: 11.5, color: K.muted }}>{t("proposalBy", p.run_id)}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("proposalBy", p.run_id)}</span>
             </>
           ) : <span style={{ color: K.muted }}>{t("noProposal")}</span>}
         </div>
       </div>
-      <div style={{ display: "grid", gap: 4 }}>
+      <div style={{ display: "grid", gap: SPACE.xs }}>
         <span style={eyebrow}>{t("lenses")}</span>
         {item.panel.map((l) => (
-          <div key={l.lens ?? "x"} style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 12.5,
+          <div key={l.lens ?? "x"} style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", fontSize: TYPE.small,
             alignItems: "baseline", minWidth: 0 }}>
             <span style={{ fontFamily: mono, minWidth: 64 }}>{l.lens}</span>
             <Badge tone={labelTone(l.label)} dot={false}>{labelName(t, l.label)}</Badge>
-            <span style={{ fontFamily: mono, color: K.muted, fontSize: 11.5 }}>{l.claim_class}</span>
+            <span style={{ fontFamily: mono, color: K.muted, fontSize: TYPE.caption }}>{l.claim_class}</span>
             <span style={{ flex: "1 1 260px", minWidth: 0, overflowWrap: "anywhere", color: K.ink3 }}>{l.reason}</span>
           </div>
         ))}
       </div>
       <FullSource itemId={item.item_id} />
       {open && decision && (
-        <div role="note" style={{ fontSize: 12.5, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
+        <div role="note" style={{ fontSize: TYPE.small, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
           {t("alreadyDecided", labelName(t, decision.label), deciderLabel(decision.by))}</div>
       )}
       {open ? (canAdmin ? (
@@ -201,9 +201,9 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
               {t(a)}{a === proposed ? ` ${t("proposed")}` : ""}</Button>
           ))}
         </ButtonGroup>
-      ) : <span style={{ fontSize: 12.5, color: K.muted }}>{t("readOnly")}</span>)
+      ) : <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("readOnly")}</span>)
         : (
-          <div style={{ fontSize: 12.5, color: K.success }}>
+          <div style={{ fontSize: TYPE.small, color: K.success }}>
             {saved ? t("saved", labelName(t, saved))
               : decision ? t("decided", labelName(t, decision.label), deciderLabel(decision.by),
                 decision.at ? formatDateTime(decision.at) : "—") : ""}
@@ -312,7 +312,7 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
     { value: "none", label: t("pNone"), count: counts.proposal.none ?? 0 },
   ] as const;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("fSet")}>
           <Select value={f.set} onChange={(e) => set("set", e.target.value)} size="sm">
@@ -335,10 +335,10 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
         onChange={(v) => set("proposal", v)} options={[...proposalOptions]} />
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center",
         borderBottom: `1px solid ${K.line}`, paddingBottom: 10 }}>
-        <span style={{ fontSize: 12.5, color: K.muted, fontFamily: mono }}>{t("progress", done, all)}</span>
+        <span style={{ fontSize: TYPE.small, color: K.muted, fontFamily: mono }}>{t("progress", done, all)}</span>
         {canAdmin && f.state !== "resolved" && (armedAt !== null ? (
-          <span role="alert" style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center",
-            fontSize: 13, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
+          <span role="alert" style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center",
+            fontSize: TYPE.small, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
             {t("acceptConfirm", toAccept)}
             <Button size="sm" variant="primary" onClick={acceptAll}>{t("acceptYes")}</Button>
             <Button size="sm" variant="ghost" onClick={() => setArmedAt(null)}>{t("acceptNo")}</Button>
@@ -347,22 +347,22 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
           <Button size="sm" variant="primary" disabled={!!bulk || toAccept === 0}
             onClick={() => setArmedAt(Date.now())}>{t("acceptAll", toAccept)}</Button>
         ))}
-        {bulk && <span style={{ fontSize: 12.5, color: K.muted }}>{bulk}</span>}
+        {bulk && <span style={{ fontSize: TYPE.small, color: K.muted }}>{bulk}</span>}
       </div>
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : q.isLoading ? <TableSkeleton rows={4} cols={3} />
-        : !q.data?.items.length ? <div style={{ fontSize: 13, color: K.muted }}>{t("empty")}</div>
+        : !q.data?.items.length ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("empty")}</div>
         : (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div style={{ display: "grid", gap: SPACE.md }}>
             {q.data.items.map((it) => (
               <ItemCard key={it.item_id} item={it} canAdmin={canAdmin} lang={lang} onAnswered={onAnswered} />
             ))}
           </div>
         )}
       {total > REVIEW_PAGE && (
-        <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", justifyContent: "center" }}>
           <Button size="sm" variant="ghost" disabled={offset === 0} onClick={() => go(-1)}>{t("prev")}</Button>
-          <span style={{ fontSize: 12.5, color: K.muted }}>
+          <span style={{ fontSize: TYPE.small, color: K.muted }}>
             {t("page", offset + 1, Math.min(offset + REVIEW_PAGE, total), total)}</span>
           <Button size="sm" variant="ghost" disabled={offset + REVIEW_PAGE >= total} onClick={() => go(1)}>
             {t("next")}</Button>
@@ -412,12 +412,12 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
         <Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>
           {t("saveRelabel")}</Button>) : undefined}>
       {entry && (
-        <div style={{ display: "grid", gap: 14, fontSize: 13 }}>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55, overflowWrap: "anywhere" }}>{entry.claim_text}</p>
+        <div style={{ display: "grid", gap: 14, fontSize: TYPE.small }}>
+          <p style={{ margin: 0, fontSize: TYPE.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>{entry.claim_text}</p>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <span style={eyebrow}>{t("finalLabel")}</span>
             <Badge tone={labelTone(entry.label)} dot={false}>{labelName(t, entry.label)}</Badge>
-            <span style={{ fontFamily: mono, fontSize: 11.5, color: K.muted }}>{entry.claim_class}</span>
+            <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{entry.claim_class}</span>
             <Badge dot={false}>{sourceName(entry.source)}</Badge>
             <Badge tone="info" dot={false}>{entry.writer}</Badge>
           </div>
@@ -426,10 +426,10 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
             <span>{deciderLabel(entry.decided_by)} · {entry.decided_at ? formatDateTime(entry.decided_at) : "—"}</span>
             {entry.why && <span style={{ color: K.ink3 }}>{entry.why}</span>}
           </div>
-          <div style={{ display: "grid", gap: 4 }}>
+          <div style={{ display: "grid", gap: SPACE.xs }}>
             <span style={eyebrow}>{t("lenses")}</span>
             {entry.panel.map((l) => (
-              <div key={l.lens ?? "x"} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "baseline" }}>
+              <div key={l.lens ?? "x"} style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "baseline" }}>
                 <span style={{ fontFamily: mono, minWidth: 64 }}>{l.lens}</span>
                 <Badge tone={labelTone(l.label)} dot={false}>{labelName(t, l.label)}</Badge>
                 <span style={{ flex: "1 1 240px", minWidth: 0, overflowWrap: "anywhere", color: K.ink3 }}>
@@ -441,11 +441,11 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
             <span style={eyebrow}>{t("history")}</span>
             {entry.history.length === 0 && <span style={{ color: K.muted }}>{sourceName(entry.source)}</span>}
             {entry.history.map((h) => (
-              <div key={h.id} style={{ display: "grid", gap: 2, borderLeft: `3px solid ${K.line}`, paddingLeft: 8 }}>
+              <div key={h.id} style={{ display: "grid", gap: SPACE["2xs"], borderLeft: `3px solid ${K.line}`, paddingLeft: SPACE.sm }}>
                 <span>
                   <strong>{h.kind === "relabel" ? t("histRelabel") : t("histTechLead")}</strong>{" "}
                   <Badge tone={labelTone(h.label)} dot={false}>{labelName(t, h.label)}</Badge>{" "}
-                  <span style={{ color: K.muted, fontSize: 12 }}>
+                  <span style={{ color: K.muted, fontSize: TYPE.caption }}>
                     {deciderLabel(h.by)} · {h.at ? formatDateTime(h.at) : "—"}</span>
                 </span>
                 {h.reason && <span style={{ color: K.ink3, overflowWrap: "anywhere" }}>{h.reason}</span>}
@@ -455,9 +455,9 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
           {canAdmin && (entry.source === "none" ? (
             <div style={{ color: K.muted }}>{t("relabelNone")}</div>
           ) : (
-            <div style={{ display: "grid", gap: 10, borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
+            <div style={{ display: "grid", gap: 10, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
               <strong>{t("relabel")}</strong>
-              <span style={{ color: K.muted, fontSize: 12.5 }}>{t("relabelHelp")}</span>
+              <span style={{ color: K.muted, fontSize: TYPE.small }}>{t("relabelHelp")}</span>
               <Field label={t("newLabel")}>
                 <Select value={label} onChange={(e) => setLabel(e.target.value as ClaimLabel)}>
                   {LABELS.map((l) => <option key={l} value={l}>{labelName(t, l)}</option>)}
@@ -514,14 +514,14 @@ function ClaimsBrowser({ set, canAdmin }: { set: SetSummary; canAdmin: boolean }
     { accessorKey: "source", header: t("colSource"),
       cell: (c) => <span>{sourceName(c.row.original.source)}
         {c.row.original.decided_by && c.row.original.source === "tech_lead" && (
-          <span style={{ color: K.muted, fontSize: 11.5 }}> · {deciderLabel(c.row.original.decided_by)}</span>)}
+          <span style={{ color: K.muted, fontSize: TYPE.caption }}> · {deciderLabel(c.row.original.decided_by)}</span>)}
       </span> },
     { accessorKey: "decided_at", header: t("colWhen"),
       cell: (c) => (c.row.original.decided_at ? formatDateTime(c.row.original.decided_at) : "—") },
     { accessorKey: "claim_class", header: t("colClass"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.claim_class}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.claim_class}</span> },
     { accessorKey: "writer", header: t("colWriter"),
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12 }}>{c.row.original.writer}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{c.row.original.writer}</span> },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
 
@@ -529,7 +529,7 @@ function ClaimsBrowser({ set, canAdmin }: { set: SetSummary; canAdmin: boolean }
   const current = entries.find((e) => e.claim_hash === open) ?? null;
   return (
     <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
-      <h2 style={{ fontSize: 14, margin: "6px 0 0" }}>{t("claimsTitle", setKey(set.set_id, set.set_version))}</h2>
+      <h2 style={{ fontSize: TYPE.body, margin: "6px 0 0" }}>{t("claimsTitle", setKey(set.set_id, set.set_version))}</h2>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("fSource")}>
           <Select size="sm" value={f.source} onChange={(e) => put("source", e.target.value as ClaimFilters["source"])}>
@@ -610,8 +610,8 @@ function SetsView({ canAdmin }: { canAdmin: boolean }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
-      <div style={{ fontSize: 12.5, color: K.muted, maxWidth: 760 }}>{t("setsHelp")}</div>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
+      <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("setsHelp")}</div>
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : (
         <DataTable tableId="wm-claim-sets" data={sets} columns={cols} getRowId={(s) => setKey(s.set_id, s.set_version)}
           loading={q.isLoading} paginate={false} compact tableMinWidth={1000} emptyTitle={t("setsEmpty")}
@@ -628,7 +628,7 @@ export default function ClaimLabelsTab() {
   const [view, setView] = useState<"review" | "sets">("review");
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }} data-testid="wm-claim-labels">
-      <div style={{ fontSize: 12.5, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
+      <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
       <SegmentedControl label={t("viewAria")} value={view} onChange={setView}
         options={[{ value: "review", label: t("viewReview") }, { value: "sets", label: t("viewSets") }]} />
       {view === "review" ? <ReviewView canAdmin={canAdmin} /> : <SetsView canAdmin={canAdmin} />}

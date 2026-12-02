@@ -39,7 +39,7 @@ import {
   useT,
   useToast,
   type ColumnDef,
-  Checkbox, Input, Select, useCanWrite,
+  Checkbox, Input, Select, useCanWrite, SPACE, TYPE,
 } from "../../../_kit";
 import { staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -118,10 +118,10 @@ function Notice({ tone, children }: { tone: "warning" | "info" | "danger"; child
       role={tone === "info" ? "status" : "alert"}
       style={{
         display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 14px", borderRadius: RADIUS.md,
-        background: bg, color, fontSize: 13, lineHeight: 1.5, fontFamily: sans, marginBottom: 14,
+        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: 14,
       }}
     >
-      <AlertTriangle size={16} style={{ flex: "none", marginTop: 2 }} />
+      <AlertTriangle size={16} style={{ flex: "none", marginTop: SPACE["2xs"] }} />
       <div style={{ color: K.ink, minWidth: 0 }}>{children}</div>
     </div>
   );
@@ -131,15 +131,15 @@ function LockedRow({ email, label, state }: { email: string; label: string; stat
   const t = useT(ALERTS);
   const lang = useLang();
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 0", borderTop: `1px solid ${K.line}` }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}` }}>
       <Lock size={14} style={{ color: K.muted, flex: "none" }} aria-label={t("locked")} />
-      <span style={{ fontFamily: mono, fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{email}</span>
+      <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{email}</span>
       {state !== undefined && (
         <Badge tone={state === "confirmed" ? "success" : state === "pending" ? "warning" : "danger"} dot={false}>
           {snsStateLabel(state, ALERT_WORDS_MESSAGES[lang])}
         </Badge>
       )}
-      <span style={{ fontSize: 12.5, color: K.muted }}>{label}</span>
+      <span style={{ fontSize: TYPE.small, color: K.muted }}>{label}</span>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function TopicChoice({ topics, value, onChange }: {
   const t = useT(ALERTS);
   if (!topics.includes("page")) return null;
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>
+    <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
       {t("topic")}
       <Select
         value={value}
@@ -240,12 +240,12 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
         </>
       }
     >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, fontFamily: sans }}>
-        <p style={{ margin: 0, fontSize: 13, color: K.body, lineHeight: 1.5 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, fontFamily: sans }}>
+        <p style={{ margin: 0, fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
           {t("awsSendsFrom")} <span style={{ fontFamily: mono }}>no-reply@sns.amazonaws.com</span>{t("awsSubject")}{" "}
           {limits ? t("used", active, limits.max_active) : ""}
         </p>
-        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
           {t("email")}
           <Input
             type="email"
@@ -259,21 +259,21 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
           />
         </label>
         {trimmed.length > 0 && !valid && (
-          <div style={{ fontSize: 12.5, color: K.danger }}>
+          <div style={{ fontSize: TYPE.small, color: K.danger }}>
             {t("badEmail")}
           </div>
         )}
         {suggestion && (
           <Notice tone="danger">
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               <span>
                 {t("didYouMean")} <strong style={{ fontFamily: mono }}>{suggestion}</strong>{t("typoNote")}
               </span>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
                 <Button variant="secondary" onClick={() => { setEmail(suggestion); setKeepTypo(false); }}>
                   {t("use", suggestion)}
                 </Button>
-                <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
+                <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: TYPE.small }}>
                   <Checkbox id="alert-keep-typo" checked={keepTypo} onChange={(e) => setKeepTypo(e.target.checked)} />
                   {t("keepTyped")}
                 </label>
@@ -286,7 +286,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
             {t("outside", "adventure.asia")}
           </Notice>
         )}
-        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
           {t("note")}
           <Input
             type="text"
@@ -308,7 +308,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
 
 const inputStyle: React.CSSProperties = {
   padding: "8px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
-  fontSize: 13, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
+  fontSize: TYPE.small, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
 /** Why the page offers no change (the header line), or null when it does or there is nothing to change. AA-1215: a
@@ -420,8 +420,8 @@ export default function AlertRecipients() {
       header: t("colEmail"),
       cell: (c) => (
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontFamily: mono, fontSize: 13, color: K.ink, overflowWrap: "anywhere" }}>{c.row.original.email}</div>
-          {c.row.original.note && <div style={{ fontSize: 12, color: K.muted }}>{c.row.original.note}</div>}
+          <div style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{c.row.original.email}</div>
+          {c.row.original.note && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{c.row.original.note}</div>}
         </div>
       ),
     },
@@ -435,7 +435,7 @@ export default function AlertRecipients() {
           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
             <Badge tone={statusTone(r)} dot={false}>{statusLabel(r, aw)}</Badge>
             {r.status === "pending" && (
-              <span style={{ fontSize: 11.5, color: K.muted, maxWidth: 240 }}>
+              <span style={{ fontSize: TYPE.caption, color: K.muted, maxWidth: 240 }}>
                 {t("pendingNote")}
               </span>
             )}
@@ -448,7 +448,7 @@ export default function AlertRecipients() {
       accessorFn: (r) => r.created_at ?? "",
       header: t("colAdded"),
       cell: (c) => (
-        <div style={{ fontSize: 12.5 }}>
+        <div style={{ fontSize: TYPE.small }}>
           <div>{c.row.original.created_at ? formatDateTime(c.row.original.created_at) : "—"}</div>
           <div style={{ color: K.muted }}>{c.row.original.created_by ?? ""}</div>
         </div>
@@ -493,7 +493,7 @@ export default function AlertRecipients() {
   ], [canWrite, now, blockedUntil, busy, t, aw, formatDateTime]);
 
   const historyColumns = useMemo<ColumnDef<AlertRecipient, unknown>[]>(() => [
-    { accessorKey: "email", header: t("colEmail"), cell: (c) => <span style={{ fontFamily: mono, fontSize: 12.5 }}>{c.row.original.email}</span> },
+    { accessorKey: "email", header: t("colEmail"), cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{c.row.original.email}</span> },
     { id: "status", accessorFn: (r) => r.removed_reason ?? "", header: t("colWhy"), cell: (c) => <Badge tone={statusTone(c.row.original)} dot={false}>{statusLabel(c.row.original, aw)}</Badge> },
     { id: "removed", accessorFn: (r) => r.removed_at ?? "", header: t("colWhen"), cell: (c) => (c.row.original.removed_at ? formatDateTime(c.row.original.removed_at) : "—") },
     { id: "by", accessorFn: (r) => r.removed_by ?? "", header: t("colBy"), cell: (c) => c.row.original.removed_by ?? "—" },
@@ -511,10 +511,10 @@ export default function AlertRecipients() {
     // AA-1171: the page (page.tsx) renders the one PageFrame and the tab strip above this tab's header.
     <>
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><BellRing size={18} /> {t("title")}</span>}
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><BellRing size={18} /> {t("title")}</span>}
         description={description}
         actions={
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             {canWrite && (
               <Button variant="primary" size="sm" onClick={() => setAdding(true)}
                 disabled={!data || data.limits.active >= data.limits.max_active || data.limits.adds_left_today <= 0}>
@@ -556,9 +556,9 @@ export default function AlertRecipients() {
           {pageError && <Notice tone="danger">{pageError}</Notice>}
 
           <Section
-            style={{ marginBottom: 16 }}
+            style={{ marginBottom: SPACE.lg }}
             title={data.topic_name ? t("recipientsTopic", data.topic_name) : t("recipients")}
-            actions={<span style={{ fontSize: 12.5, color: K.muted }}>{t("counts", data.limits.active, data.limits.max_active, data.limits.adds_left_today)}{data.reconciled_at ? t("checkedAt", formatDateTime(data.reconciled_at)) : ""}</span>}
+            actions={<span style={{ fontSize: TYPE.small, color: K.muted }}>{t("counts", data.limits.active, data.limits.max_active, data.limits.adds_left_today)}{data.reconciled_at ? t("checkedAt", formatDateTime(data.reconciled_at)) : ""}</span>}
           >
             {data.bootstrap && (
               <LockedRow email={data.bootstrap.email} state={data.bootstrap.state}
@@ -582,9 +582,9 @@ export default function AlertRecipients() {
           </Section>
 
           {(data.leaving ?? []).length > 0 && (
-            <details style={{ marginBottom: 16 }}>
+            <details style={{ marginBottom: SPACE.lg }}>
               <summary style={summaryStyle}>{t("leavingTitle", (data.leaving ?? []).length)}</summary>
-              <p style={{ fontSize: 12.5, color: K.muted, margin: "8px 0" }}>
+              <p style={{ fontSize: TYPE.small, color: K.muted, margin: `${SPACE.sm} 0` }}>
                 {t("leavingNote")}
               </p>
               {(data.leaving ?? []).map((u) => (
@@ -594,9 +594,9 @@ export default function AlertRecipients() {
           )}
 
           {data.unmanaged.length > 0 && (
-            <details style={{ marginBottom: 16 }}>
+            <details style={{ marginBottom: SPACE.lg }}>
               <summary style={summaryStyle}>{t("unmanagedTitle", data.unmanaged.length)}</summary>
-              <p style={{ fontSize: 12.5, color: K.muted, margin: "8px 0" }}>
+              <p style={{ fontSize: TYPE.small, color: K.muted, margin: `${SPACE.sm} 0` }}>
                 {t("unmanagedNote")}
               </p>
               {data.unmanaged.map((u) => (
@@ -608,7 +608,7 @@ export default function AlertRecipients() {
           {data.history.length > 0 && (
             <details>
               <summary style={summaryStyle}>{t("history", data.history.length)}</summary>
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: SPACE.sm }}>
                 <DataTable<AlertRecipient>
                   tableId="platform-alert-recipients-history"
                   data={data.history}
@@ -646,7 +646,7 @@ export default function AlertRecipients() {
         title={t("removeTitle")}
         confirmLabel={t("remove")}
         body={
-          <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, fontFamily: sans }}>
+          <p style={{ margin: 0, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans }}>
             {t("removeQ")} <strong style={{ fontFamily: mono }}>{removing?.email}</strong>{t("removeBody")}
           </p>
         }
@@ -656,5 +656,5 @@ export default function AlertRecipients() {
 }
 
 const summaryStyle: React.CSSProperties = {
-  cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: K.ink, fontFamily: sans, padding: "6px 0",
+  cursor: "pointer", fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans, padding: "6px 0",
 };

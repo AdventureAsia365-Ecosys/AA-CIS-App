@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   ApiError, Badge, Button, DataTable, K, Section, apiSend, useCanWrite, useConfirm, useT, useToast, type ColumnDef,
-  type Translator,
+  type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
   DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
@@ -21,7 +21,7 @@ import { CW } from "../messages";
 import { stack } from "./stack";
 
 type T = Translator<typeof CW.en>;
-const NOTE: React.CSSProperties = { margin: 0, fontSize: 13, color: K.ink3 };
+const NOTE: React.CSSProperties = { margin: 0, fontSize: TYPE.small, color: K.ink3 };
 
 /** The label of a diff line in the UI language. */
 function fieldLabel(f: DraftField, t: T): string {
@@ -95,7 +95,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
         {twoPerson && <p style={NOTE}>{t("fdTwoPerson")}</p>}
         <DataTable<DraftField> tableId="cw-facts-draft-diff" data={draft.fields} columns={columns}
           getRowId={(f) => `${f.field}-${f.day ?? 0}`} searchable={false} paginate={false} compact />
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           {acts.publish && (
             <Button variant="primary" disabled={busy} onClick={() => void run(true)}>{t("fdPublish")}</Button>
           )}

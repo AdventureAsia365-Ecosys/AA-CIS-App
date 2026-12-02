@@ -36,7 +36,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Mail, RefreshCw, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, Checkbox, Input, Select } from "../../../_kit";
+import { Button, ConfirmModal, Field, K, Modal, RADIUS, apiGet, sans, useT, Checkbox, Input, Select, SPACE, TYPE } from "../../../_kit";
 import {
   ROLES_PATH, cisRoleOf, customRoleLabel, customRoleOptions, type RolesCatalogue,
 } from "@/lib/rolesMatrix";
@@ -250,7 +250,7 @@ export function OutcomeBanner({ outcome, onRetried }: { outcome: Outcome; onRetr
   return (
     <div role="status" aria-live="polite" data-testid={`staff-outcome-${outcome.kind}`} style={{
       display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", borderRadius: RADIUS.md,
-      background: tone.bg, color: tone.fg, fontSize: 13, lineHeight: 1.45, fontFamily: sans,
+      background: tone.bg, color: tone.fg, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans,
     }}>
       <span style={{ flexShrink: 0, marginTop: 1 }}>{tone.icon}</span>
       <span style={{ flex: 1, minWidth: 0, color: K.ink }}>
@@ -269,16 +269,16 @@ export function OutcomeBanner({ outcome, onRetried }: { outcome: Outcome; onRetr
 // ── Form bits ────────────────────────────────────────────────────────────────────────────────────
 
 const fieldStyle: React.CSSProperties = {
-  fontSize: 13.5, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
+  fontSize: TYPE.body, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
 function Label({ text, htmlFor, hint, children }: { text: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>{text}</label>
+      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{text}</label>
       {children}
-      {hint && <span style={{ fontSize: 12, color: K.muted }}>{hint}</span>}
+      {hint && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span>}
     </div>
   );
 }
@@ -349,7 +349,7 @@ function CrmRolesField({ idPrefix, value, onChange, disabled }: {
         {CRM_ROLES.map((r) => (
           <Checkbox key={r} id={`${idPrefix}-crm-${r}`} data-testid={`${idPrefix}-crm-${r}`} label={crm(r)}
             checked={value.includes(r)} disabled={disabled} onChange={(e) => toggle(r, e.target.checked)}
-            style={{ fontSize: 13.5 }} />
+            style={{ fontSize: TYPE.body }} />
         ))}
       </div>
     </Field>
@@ -442,9 +442,9 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
         <label htmlFor="staff-create-invite" style={{ display: "flex", gap: 9, alignItems: "flex-start", cursor: "pointer" }}>
           <Checkbox id="staff-create-invite" checked={sendInvite} data-testid="staff-create-invite"
             onChange={(e) => setSendInvite(e.target.checked)} style={{ marginTop: 3, accentColor: K.accent }} />
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: K.ink3 }}>{m("sendInvite")}</span>
-            <span style={{ fontSize: 12, color: K.muted, lineHeight: 1.45 }}>{m("sendInviteNote")}</span>
+          <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
+            <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{m("sendInvite")}</span>
+            <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 }}>{m("sendInviteNote")}</span>
           </span>
         </label>
         {error && <OutcomeBanner outcome={{ kind: "error", message: error }} onRetried={() => {}} />}
@@ -555,7 +555,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
       display: "flex", flexDirection: "column", gap: 14, padding: 14, border: `1px solid ${K.line}`,
       borderRadius: RADIUS.lg, background: K.card, fontFamily: sans,
     }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: K.ink }}>{m("manageAccess")}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink }}>{m("manageAccess")}</div>
       {!staff.email && (
         <Note>{m("noEmail")}</Note>
       )}
@@ -573,7 +573,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
       </div>
       {showAll && (
         <div data-testid="staff-all-roles" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
             <Label text={m("cisRole")} htmlFor={`staff-role-${staff.id}`}
               hint={isSelf ? m("ownRole") : undefined}>
               <CisRoleSelect id={`staff-role-${staff.id}`} value={role} onChange={setRole} disabled={isSelf} />
@@ -589,7 +589,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
               {busy === "roles" ? m("saving") : m("saveRoles")}
             </Button>
           </div>
-          <div style={{ fontSize: 12, color: K.muted, lineHeight: 1.5 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 }}>
             {m("eachChange")}
             {roleChanged && m("cisChange", roleLabel(savedRole), roleLabel(role))}
             {bookingChanged && m("bookingChange", bookingRoleLabel(staff.booking_role), bookingRoleLabel(booking || null))}
@@ -599,7 +599,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
       )}
       <BusinessOwnerControl staff={staff} busy={busy} onRun={(ok, body) => run("business-owner", "PUT",
         `${base}/business-owner`, ok, body)} />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         {staff.is_active ? (
           <Button size="sm" variant="danger" onClick={() => setConfirm("disable")} disabled={isSelf || !!busy}
             title={isSelf ? m("selfDisable") : m("disableTitle")}>
@@ -671,7 +671,7 @@ function isPreset(c: Confirm): c is { preset: StaffPreset } {
 
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ fontSize: 12.5, color: K.muted, lineHeight: 1.5, padding: "8px 10px", background: K.line2,
+    <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5, padding: "8px 10px", background: K.line2,
       borderRadius: RADIUS.sm }}>
       {children}
     </div>

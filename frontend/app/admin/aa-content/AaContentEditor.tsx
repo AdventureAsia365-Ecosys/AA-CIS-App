@@ -37,7 +37,7 @@ import {
   useT,
   useToast,
   Input, Textarea,
-  ChipButton, Pressable, useConfirm,
+  ChipButton, Pressable, useConfirm, SPACE, TYPE,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -69,21 +69,21 @@ import { useAaText } from "./useAaText";
 // ── small building blocks (shared with AaContentConsole.tsx) ───────────────────────────────────────────────────────
 
 export const fieldStyle: React.CSSProperties = {
-  fontSize: 13.5, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
+  fontSize: TYPE.body, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
-export const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, lineHeight: 1.5, fontFamily: sans };
+export const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5, fontFamily: sans };
 
 export function Field({ label, htmlFor, hint, error, children }: {
   label: string; htmlFor: string; hint?: React.ReactNode; error?: string | null; children: React.ReactNode;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
-      <label htmlFor={htmlFor} style={{ fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>{label}</label>
+      <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{label}</label>
       {children}
-      {error ? <span role="alert" style={{ fontSize: 12, color: K.danger }}>{error}</span>
-        : hint ? <span style={{ fontSize: 12, color: K.muted }}>{hint}</span> : null}
+      {error ? <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>
+        : hint ? <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span> : null}
     </div>
   );
 }
@@ -91,10 +91,10 @@ export function Field({ label, htmlFor, hint, error, children }: {
 export function InlineError({ message, action }: { message: string; action?: React.ReactNode }) {
   return (
     <div role="alert" style={{
-      display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", borderRadius: RADIUS.md,
-      background: K.dangerSoft, color: K.danger, fontSize: 12.5, lineHeight: 1.45, fontFamily: sans, flexWrap: "wrap",
+      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: "8px 10px", borderRadius: RADIUS.md,
+      background: K.dangerSoft, color: K.danger, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans, flexWrap: "wrap",
     }}>
-      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+      <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
       <span style={{ color: K.ink, overflowWrap: "anywhere", flex: "1 1 200px", minWidth: 0 }}>{message}</span>
       {action}
     </div>
@@ -151,7 +151,7 @@ export default function AaContentEditor({ groupKey, onClose, onChanged }: {
   return (
     <Drawer open onClose={close} width={1120}
       title={
-        <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <span>{groupKey}</span>
           {first && <Badge tone="purple" dot={false}>{tx.kind[first.kind] ?? first.kind}</Badge>}
         </span>
@@ -264,10 +264,10 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
   return (
     <section data-testid={`aa-content-panel-${item.locale}`} style={{
       border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px", display: "flex",
-      flexDirection: "column", gap: 12, minWidth: 0,
+      flexDirection: "column", gap: SPACE.md, minWidth: 0,
     }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: K.ink, fontFamily: sans }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
+        <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans }}>
           {tx.locale[item.locale as AaLocale] ?? item.locale}
         </h3>
         <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
@@ -309,17 +309,17 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         ) : (
           <Textarea id={fid("body")} value={form.body_markdown} readOnly={!editable} rows={14}
             onChange={(e) => edit({ body_markdown: e.target.value })}
-            style={{ ...fieldStyle, fontFamily: mono, fontSize: 12.5, lineHeight: 1.5, resize: "vertical", minHeight: 260 }} />
+            style={{ ...fieldStyle, fontFamily: mono, fontSize: TYPE.small, lineHeight: 1.5, resize: "vertical", minHeight: 260 }} />
         )}
       </Field>
 
       {item.kind === "prep_pack" && (
         visaGaps.length ? (
           <div role="status" style={{
-            display: "flex", gap: 8, padding: "8px 10px", borderRadius: RADIUS.md, background: K.amberSoft,
-            fontSize: 12.5, lineHeight: 1.45, color: K.ink,
+            display: "flex", gap: SPACE.sm, padding: "8px 10px", borderRadius: RADIUS.md, background: K.amberSoft,
+            fontSize: TYPE.small, lineHeight: 1.45, color: K.ink,
           }}>
-            <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2, color: K.amber }} />
+            <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"], color: K.amber }} />
             <span style={{ overflowWrap: "anywhere" }}>
               {t("visaMissing", visaGaps[0], visaGaps.length > 1 ? t("andMore", visaGaps.length - 1) : "")}
             </span>
@@ -351,7 +351,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         hint={t("toursHint")}>
         <Textarea id={fid("tours")} value={form.tours_text} readOnly={!editable} rows={2}
           onChange={(e) => edit({ tours_text: e.target.value })}
-          style={{ ...fieldStyle, fontFamily: mono, fontSize: 12.5, resize: "vertical" }} />
+          style={{ ...fieldStyle, fontFamily: mono, fontSize: TYPE.small, resize: "vertical" }} />
       </Field>
 
       {refusal && !refusal.field && (
@@ -364,7 +364,7 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
         && !refusal.field.startsWith("applies_to") && <InlineError message={refusal.message} />}
 
       {(canWrite || canAdmin) && (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           {editable && (
             <Button variant="primary" size="sm" onClick={() => void save()} disabled={!canSave}>
               {pending === "save" ? t("saving") : draft ? t("saveDraftV", draft.version) : t("saveAsDraftV", nextVersion)}
@@ -429,14 +429,14 @@ function History({ versions }: { versions: AaVersion[] }) {
   if (!published.length) return <div style={noteStyle}>{t("neverPublished")}</div>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink3 }}>{t("publishedVersions")}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{t("publishedVersions")}</div>
       {published.map((v) => {
         const isOpen = open === v.version;
         return (
           <div key={v.version} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, minWidth: 0 }}>
             <Pressable aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : v.version)}
               style={{
-                display: "flex", gap: 8, alignItems: "center", padding: "6px 8px", fontSize: 12.5, color: K.ink,
+                display: "flex", gap: SPACE.sm, alignItems: "center", padding: "6px 8px", fontSize: TYPE.small, color: K.ink,
                 textAlign: "left", flexWrap: "wrap",
               }}>
               {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -446,8 +446,8 @@ function History({ versions }: { versions: AaVersion[] }) {
             </Pressable>
             {isOpen && (
               <div style={{ padding: "0 10px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ fontWeight: 600, color: K.ink, fontSize: 13 }}>{v.title}</div>
-                <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: 12.5, lineHeight: 1.5, color: K.body,
+                <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small }}>{v.title}</div>
+                <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: TYPE.small, lineHeight: 1.5, color: K.body,
                   maxHeight: 280, overflowY: "auto" }}>
                   {v.body_markdown}
                 </div>
@@ -500,7 +500,7 @@ function MissingLocale({ locale, sibling, canWrite, onCreated }: {
       border: `1px dashed ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px", display: "flex",
       flexDirection: "column", gap: 10, minWidth: 0,
     }}>
-      <h3 style={{ margin: 0, fontSize: 14, fontWeight: 700, color: K.ink, fontFamily: sans }}>{label}</h3>
+      <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans }}>{label}</h3>
       <div style={noteStyle}>{t("noCopy", label)}</div>
       {canWrite && (
         <form onSubmit={(e) => { e.preventDefault(); void create(); }}

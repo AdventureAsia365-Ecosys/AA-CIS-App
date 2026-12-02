@@ -10,7 +10,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT } from "../../../_kit";
+import { Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT, TYPE } from "../../../_kit";
 import { ASSIGNABLE_STAFF_ROLES } from "@/lib/rbac";
 import { customRoleOptions } from "@/lib/rolesMatrix";
 import {
@@ -139,7 +139,7 @@ function PresetRow({ preset, canEdit, busy, onEdit, onArchive }: {
   return (
     <EditorRow testId={`preset-editor-row-${preset.code}`} dim={preset.archived}
       title={<>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink3 }}>{preset.label}</span>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{preset.label}</span>
         {preset.additive_only && <Badge tone="info">{t("additive")}</Badge>}
         {preset.archived && <Badge tone="neutral">{t("archived")}</Badge>}
       </>}
@@ -212,7 +212,7 @@ function PresetFormModal({ initial, isNew, busy, onClose, onSubmit }: {
           <Input data-testid="preset-editor-sort" type="number" min={0} max={999} value={String(f.sort_order)}
             onChange={(e) => set("sort_order", Math.max(0, Math.min(999, Math.trunc(Number(e.target.value) || 0))))} />
         </Field>
-        {why && <span style={{ fontSize: 12, color: K.danger }}>{why}</span>}
+        {why && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{why}</span>}
       </div>
     </Modal>
   );
@@ -275,7 +275,7 @@ function PresetRoleFields({ f, set, options }: { f: PresetForm; set: SetField; o
           <div style={CHOICE_ROW}>
             {CRM_ROLES.map((r) => (
               <Checkbox key={r} data-testid={`preset-editor-crm-${r}`} label={crm(r)} checked={f.crm_roles.includes(r)}
-                onChange={(e) => toggleCrm(r, e.target.checked)} style={{ fontSize: 13 }} />
+                onChange={(e) => toggleCrm(r, e.target.checked)} style={{ fontSize: TYPE.small }} />
             ))}
           </div>
         )}
@@ -295,7 +295,7 @@ function PresetAdditiveFields({ f, set, options }: {
     <>
       <Field as="div" label={t("additiveOnly")} hint={t("additiveHint")}>
         <Checkbox data-testid="preset-editor-additive" label={t("additiveOnly")} checked={f.additive_only}
-          onChange={(e) => set("additive_only", e.target.checked)} style={{ fontSize: 13 }} />
+          onChange={(e) => set("additive_only", e.target.checked)} style={{ fontSize: TYPE.small }} />
       </Field>
       {f.additive_only && (
         <>
@@ -319,7 +319,7 @@ function KeepChecks({ label, options, value, onChange }: {
     <Field as="div" label={label}>
       <div style={CHOICE_ROW}>
         {options.map((o) => (
-          <Checkbox key={o.value} label={o.label} checked={value.includes(o.value)} style={{ fontSize: 13 }}
+          <Checkbox key={o.value} label={o.label} checked={value.includes(o.value)} style={{ fontSize: TYPE.small }}
             onChange={(e) => onChange(e.target.checked ? [...new Set([...value, o.value])] : value.filter((x) => x !== o.value))} />
         ))}
       </div>

@@ -4,7 +4,7 @@ import React from "react";
 import { Search, X } from "lucide-react";
 import { useT } from "../../_kit/core/useI18n";
 import { M } from "./components.messages";
-import { IconButton, Input, K, Select, sans } from "../../_kit";
+import { IconButton, Input, K, Select, sans, SPACE } from "../../_kit";
 
 interface FilterBarProps {
   search: string;
@@ -28,7 +28,7 @@ export function FilterBar({ search, onSearch, placeholder, filters, extra }: Fil
   const t = useT(M);
   return (
     <div style={{
-      display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap",
+      display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap",
       padding: "10px 0", fontFamily: sans,
     }}>
       <div style={{ position: "relative", minWidth: 220, flex: "0 0 auto" }}>

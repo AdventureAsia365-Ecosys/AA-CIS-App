@@ -6,7 +6,7 @@
 // by its letter and line pattern, never by colour alone. Kit only.
 
 import Link from "next/link";
-import { Badge, DataTable, K, useFormat, type ColumnDef } from "../../../_kit";
+import { Badge, DataTable, K, useFormat, type ColumnDef, SPACE } from "../../../_kit";
 import {
   CHANGE_TYPES, countBy, filterChanges, inApps, sortingParam, tableSorting, withSort, type ChangeRow, type Changes,
   type Section, type View, type SetView,
@@ -34,7 +34,7 @@ function ChangeText({ r }: { r: ChangeRow }) {
   const text = p ? (t as unknown as (k: string, ...a: string[]) => string)(p.key, ...p.args) : r.title;
   const external = r.href?.startsWith("http");
   return (
-    <span style={{ display: "grid", gap: 2, minWidth: 0, overflowWrap: "anywhere" }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0, overflowWrap: "anywhere" }}>
       {r.href ? (
         external
           ? <a href={r.href} target="_blank" rel="noreferrer" style={{ color: K.accentDeep, fontWeight: 600 }}>{text}</a>

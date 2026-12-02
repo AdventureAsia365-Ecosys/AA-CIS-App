@@ -20,7 +20,7 @@ import { ExternalLink, Server } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   DataTable, DateText, ErrorState, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useLang,
-  useT, type ColumnDef,
+  useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
   INFRA_PATH, docsLink, filterGroups, pick, prettyValue, shortSha, type InfraGroup, type InfraItem, type InfraLang,
@@ -28,7 +28,7 @@ import {
 } from "@/lib/platformInfra";
 import { INFRA } from "./messages";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
 const linkStyle = { color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 } as const;
 
 function useInfraT() {
@@ -47,7 +47,7 @@ function GroupSection({ group, lang }: { group: InfraGroup; lang: InfraLang }) {
     { id: "limit", header: t("colLimit"), accessorFn: (i) => pick(i.label, lang),
       cell: ({ row: { original: i } }) => (
         <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
-          <span style={{ fontSize: 13, color: K.ink, lineHeight: 1.45 }}>
+          <span style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.45 }}>
             {i.known ? pick(i.label, lang) : t("noExplanation")}
           </span>
           <span style={{ ...small, fontFamily: mono, wordBreak: "break-all" }}>{i.key}</span>
@@ -58,8 +58,8 @@ function GroupSection({ group, lang }: { group: InfraGroup; lang: InfraLang }) {
         const pretty = prettyValue(i, lang);
         const unit = unitText(i, t);
         return (
-          <div style={{ display: "grid", gap: 2 }}>
-            <strong style={{ fontFamily: mono, fontSize: 13, wordBreak: "break-word" }}>{pretty ?? i.value}</strong>
+          <div style={{ display: "grid", gap: SPACE["2xs"] }}>
+            <strong style={{ fontFamily: mono, fontSize: TYPE.small, wordBreak: "break-word" }}>{pretty ?? i.value}</strong>
             <span style={small}>{pretty ? `${i.value}${unit ? ` ${unit}` : ""}` : unit}</span>
           </div>
         );
@@ -98,7 +98,7 @@ function Provenance({ data, lang }: { data: InfraResp; lang: InfraLang }) {
   const tf = shortSha(doc.terraform_sha);
   const change = data.groups[0]?.change;
   return (
-    <Section title={t("sourceTitle")} testId="infra-source" bodyStyle={{ display: "grid", gap: 8 }}>
+    <Section title={t("sourceTitle")} testId="infra-source" bodyStyle={{ display: "grid", gap: SPACE.sm }}>
       <div style={small}>{t("sourceText")}</div>
       <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
         <span>{t("sourceDoc")}:{" "}
@@ -142,7 +142,7 @@ export default function InfraLimits() {
   return (
     <PageFrame>
       <PageHeader
-        title={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Server size={18} /> {t("title")}</span>}
+        title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><Server size={18} /> {t("title")}</span>}
         description={t("intro")}
       />
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>

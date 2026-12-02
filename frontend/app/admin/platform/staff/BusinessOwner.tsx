@@ -5,7 +5,7 @@
 // api/services/staff_custom_roles.py). Kit components only.
 
 import { useState } from "react";
-import { Button, ConfirmModal, K, RADIUS, useT } from "../../../_kit";
+import { Button, ConfirmModal, K, RADIUS, useT, SPACE, TYPE } from "../../../_kit";
 import { MANAGE } from "./messages";
 import type { StaffAccount } from "./StaffManage";
 
@@ -44,9 +44,9 @@ function BusinessOwnerRow({ holds, busy, onAsk }: { holds: boolean; busy: boolea
       display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap", padding: "10px 12px", background: K.line2,
       borderRadius: RADIUS.sm,
     }}>
-      <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: K.ink3 }}>{m("businessOwnerTitle")}</span>
-        <span style={{ fontSize: 12, color: K.muted, lineHeight: 1.45 }}>
+      <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
+        <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{m("businessOwnerTitle")}</span>
+        <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 }}>
           {holds ? m("businessOwnerIs") : m("businessOwnerNote")}
         </span>
       </span>

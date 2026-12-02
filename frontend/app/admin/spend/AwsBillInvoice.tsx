@@ -13,7 +13,7 @@ import { Check, FilePlus, FileText, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import {
   Badge, Button, ConfirmModal, ErrorState, Field, Input, K, Modal, RADIUS, Textarea, WriteOnly, apiGet, apiSend,
-  sans, useAdminIdentity, useFormat, useLang, useT,
+  sans, useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE,
 } from "../../_kit";
 import {
   base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
@@ -24,10 +24,10 @@ import { monthText, type BillDetail } from "@/lib/awsBills";
 import { usd } from "@/lib/platform";
 import { INVOICE } from "./awsBillInvoice.messages";
 
-const noteStyle: React.CSSProperties = { fontSize: 12, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
+const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const cardStyle: React.CSSProperties = {
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "10px 12px",
-  fontFamily: sans, fontSize: 13, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: 6,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: 6,
 };
 const tabular: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 const STATUS_KEY: Record<InvoiceStatus, "statusProposed" | "statusApproved" | "statusRejected" | "statusWithdrawn"
@@ -58,7 +58,7 @@ export default function InvoicePanel({ b, onChanged }: { b: BillDetail; onChange
   });
   return (
     <section data-testid="aws-bill-invoice" aria-label={t("title")}
-      style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+      style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
       <PanelHeader b={b} data={list.data} onRecord={() => setRecording(true)} />
       {list.isError
         ? <ErrorState message={errorText(list.error) || t("loadError")} onRetry={() => list.refetch()} />
@@ -75,8 +75,8 @@ function PanelHeader({ b, data, onRecord }: { b: BillDetail; data: InvoicesResp 
   const open = (data?.invoices ?? []).some((i) => i.status === "proposed");
   const canRecord = !!data && !open && canRecordInvoice(role, b.month, todayUtc());
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
-      <div style={{ fontWeight: 600, fontSize: 13.5, fontFamily: sans }}>{t("title")}</div>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ fontWeight: 600, fontSize: TYPE.body, fontFamily: sans }}>{t("title")}</div>
       {canRecord && (
         <WriteOnly>
           <Button variant="secondary" size="sm" onClick={onRecord}><FilePlus size={13} /> {t("record")}</Button>
@@ -113,11 +113,11 @@ function Official({ b, inv }: { b: BillDetail; inv: LinkedInvoice }) {
   ];
   return (
     <div data-testid="aws-bill-invoice-official" style={cardStyle}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", justifyContent: "space-between" }}>
         <Badge tone="success">{t("official")}</Badge>
         <PdfButton b={b} id={inv.invoice_id} />
       </div>
-      <dl style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: "4px 12px", margin: 0 }}>
+      <dl style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: `${SPACE.xs} ${SPACE.md}`, margin: 0 }}>
         {rows.map(([k, v]) => (
           <div key={k} style={{ display: "contents" }}>
             <dt style={noteStyle}>{k}</dt>
@@ -156,7 +156,7 @@ function PdfButton({ b, id }: { b: BillDetail; id: number }) {
     }
   };
   return (
-    <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+    <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE["2xs"] }}>
       <Button variant="ghost" size="sm" onClick={download} disabled={busy} title={t("pdfTitle")}>
         <FileText size={13} /> {t("pdfButton")}
       </Button>
@@ -178,11 +178,11 @@ function Proposal({ b, inv, resp, onChanged }: {
   const delta = resp.estimate_usd === null ? null : Math.round((inv.amount_usd - resp.estimate_usd) * 100) / 100;
   return (
     <div data-testid="aws-bill-invoice-proposal" style={{ ...cardStyle, borderColor: K.amber }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", justifyContent: "space-between" }}>
         <Badge tone="warning">{t("pending")}</Badge>
         <PdfButton b={b} id={inv.invoice_id} />
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}` }}>
         <span><b>{inv.invoice_number}</b> · {inv.invoice_date}</span>
         <span style={{ ...tabular, fontWeight: 700 }}>{usd(inv.amount_usd)}</span>
         <span style={noteStyle}>{t("estimate")}: {resp.estimate_usd === null ? t("noEstimate") : usd(resp.estimate_usd)}
@@ -191,7 +191,7 @@ function Proposal({ b, inv, resp, onChanged }: {
       <div style={noteStyle}>{t("proposedBy", formatDateTime(inv.proposed_at))}{inv.note ? ` · ${inv.note}` : ""}</div>
       {inv.mine && resp.two_person_approval && <div style={noteStyle}>{t("secondPerson")}</div>}
       <WriteOnly>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
           {can.withdraw && <Button variant="ghost" size="sm" onClick={() => setAsk("withdraw")}>
             <Undo2 size={13} /> {t("withdraw")}</Button>}
           {can.reject && <Button variant="secondary" size="sm" onClick={() => setAsk("reject")}>
@@ -252,12 +252,12 @@ function DecisionDialog({ b, inv, ask, onCancel, onDone }: {
 function Earlier({ b, invoices }: { b: BillDetail; invoices: BillInvoice[] }) {
   const t = useT(INVOICE);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <div style={noteStyle}>{t("history")}</div>
       {invoices.map((i) => (
         <div key={i.invoice_id} style={{ ...cardStyle, flexDirection: "row", flexWrap: "wrap", alignItems: "center",
           justifyContent: "space-between", padding: "6px 10px" }}>
-          <span style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", minWidth: 0 }}>
+          <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", minWidth: 0 }}>
             <Badge tone={STATUS_TONE[i.status]}>{t(STATUS_KEY[i.status])}</Badge>
             <span style={{ overflowWrap: "anywhere" }}>{i.invoice_number}</span>
             <span style={tabular}>{usd(i.amount_usd)}</span>
@@ -309,14 +309,14 @@ function RecordModal({ b, open, onClose, onDone }: {
     <Modal open={open} onClose={save.isPending ? () => {} : () => { save.reset(); onClose(); }} width={480}
       title={t("recordTitle", monthText(b.month, lang))} testId="aws-bill-invoice-record" pinFooter
       footer={(
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="secondary" size="sm" onClick={onClose} disabled={save.isPending}>{t("cancel")}</Button>
           <Button variant="primary" size="sm" onClick={submit} disabled={save.isPending}>
             {save.isPending ? t("saving") : t("save")}
           </Button>
         </div>
       )}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <div style={noteStyle}>{t("recordHint")}</div>
         <Field label={t("fieldNumber")} required error={err("invoice_number")}>
           <Input value={form.invoice_number} maxLength={64} onChange={(e) => set("invoice_number", e.target.value)} />

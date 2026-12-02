@@ -18,7 +18,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { ArrowDown, ArrowUp, GripVertical, X } from "lucide-react";
 import {
   ApiError, Badge, Button, DataTable, DateText, Drawer, ErrorState, Field, IconButton, K, Modal, Section, Select,
-  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, type ColumnDef,
+  Spinner, Textarea, apiGet, apiSend, mono, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   NOTE_MAX, ROUTE_CONTROL_API, ROUTE_CONTROL_KEY, ROUTE_VERSIONS_KEY, addableOptions, draftOf, groupStages,
@@ -35,7 +35,7 @@ import { STAGE_GROUP_LABELS_VI, STAGE_LABELS_VI } from "./llmShared.vi";
 import { RC } from "./routeControl.messages";
 import { usePageAccess } from "./usePageAccess";
 
-const small = { fontSize: 12, color: K.muted, lineHeight: 1.5 } as const;
+const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
 const STAGE_GROUP_LABELS: Record<string, string> = Object.fromEntries(STAGE_GROUPS.map((g) => [g.key, g.label]));
 
 function useRc() {
@@ -77,18 +77,18 @@ function OrderList({ items, onMove, onRemove, disabled, testId }: {
           }}
           onDragEnd={() => { dragFrom.current = null; setOver(null); }}
           style={{
-            display: "flex", alignItems: "center", gap: 8, minWidth: 0, padding: "6px 8px", borderRadius: 8,
+            display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, padding: "6px 8px", borderRadius: 8,
             border: `1px solid ${over === i ? K.accent : K.line}`, background: K.card,
             cursor: disabled ? "default" : "grab",
           }}>
           {!disabled && <GripVertical size={14} color={K.muted2} aria-hidden style={{ flexShrink: 0 }} />}
           <span style={{ ...small, minWidth: 64, flexShrink: 0 }}>{item.caption}</span>
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-            <span style={{ color: K.ink, fontSize: 13, overflowWrap: "anywhere" }}>{item.label}</span>
+            <span style={{ color: K.ink, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{item.label}</span>
             {item.meta}
           </span>
           {!disabled && (
-            <span style={{ display: "inline-flex", gap: 2, flexShrink: 0 }}>
+            <span style={{ display: "inline-flex", gap: SPACE["2xs"], flexShrink: 0 }}>
               <IconButton size="xs" variant="plain" label={t("moveUp", item.name)} disabled={i === 0}
                 onClick={() => onMove(i, i - 1)}><ArrowUp size={13} /></IconButton>
               <IconButton size="xs" variant="plain" label={t("moveDown", item.name)} disabled={i === items.length - 1}
@@ -111,7 +111,7 @@ function ProblemList({ problems, tone }: { problems: Problem[]; tone: "danger" |
   const t = useRc();
   if (!problems.length) return null;
   return (
-    <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12, lineHeight: 1.5,
+    <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: TYPE.caption, lineHeight: 1.5,
       color: tone === "danger" ? K.danger : K.amber }}>
       {problems.map((p, i) => (
         <li key={`${p.rule}-${i}`} style={{ overflowWrap: "anywhere" }}>
@@ -128,7 +128,7 @@ function DiffList({ diff, modelLabel }: { diff: DiffChange[]; modelLabel: (k: st
   const chain = (c: string[] | null) => (c ? c.map(modelLabel).join(" → ") : t("none"));
   if (!diff.length) return <div style={small}>{t("nothingChanged")}</div>;
   return (
-    <ul data-testid="route-control-diff" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 12.5 }}>
+    <ul data-testid="route-control-diff" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: TYPE.small }}>
       {diff.map((d, i) => (
         <li key={i} style={{ overflowWrap: "anywhere", color: K.ink }}>
           {d.kind === "order_mode" ? t("diffOrder", d.before ?? t("none"), d.after ?? t("none")) : (
@@ -162,15 +162,15 @@ function StageEditor({ stage, chain, onChange, preview, canEdit, modelLabel, sta
   const opt = (k: string) => stage.options.find((o) => o.model_id === k);
   return (
     <div data-testid={`route-control-stage-${stage.stage}`}
-      style={{ border: `1px solid ${errors.length ? K.danger : K.line}`, borderRadius: 10, padding: 12, minWidth: 0 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-        <strong style={{ color: K.ink, fontSize: 13.5 }}>{stageLabel}</strong>
-        <span style={{ fontFamily: mono, fontSize: 11.5, color: K.muted }}>{stage.stage}</span>
+      style={{ border: `1px solid ${errors.length ? K.danger : K.line}`, borderRadius: 10, padding: SPACE.md, minWidth: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: SPACE.sm, marginBottom: SPACE.sm }}>
+        <strong style={{ color: K.ink, fontSize: TYPE.body }}>{stageLabel}</strong>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{stage.stage}</span>
         <Badge tone="neutral" dot={false}>{stage.role}</Badge>
         {!stage.is_active && <Badge tone="warning" dot={false}>{t("switchedOff")}</Badge>}
       </div>
       {p && stage.is_active && (
-        <div style={{ ...small, marginBottom: 8, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <span>{t("firstServes")}:</span>
           {p.first ? <span style={{ fontFamily: mono, color: K.ink }}>{p.first}</span>
             : <Badge tone="danger">{t("noLiveModel")}</Badge>}
@@ -181,7 +181,7 @@ function StageEditor({ stage, chain, onChange, preview, canEdit, modelLabel, sta
       )}
       {p && stage.is_active && (p.skipped?.length ?? 0) > 0 && (
         <div data-testid={`route-control-skipped-${stage.stage}`}
-          style={{ ...small, marginBottom: 8, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "baseline" }}>
+          style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "baseline" }}>
           <span>{t("skippedTitle")}:</span>
           {p.skipped!.map((s) => (
             <span key={skippedWhere(s)} style={{ fontFamily: mono, color: K.muted, overflowWrap: "anywhere" }}>
@@ -196,10 +196,10 @@ function StageEditor({ stage, chain, onChange, preview, canEdit, modelLabel, sta
         items={chain.map((k, i) => ({
           key: k, name: modelLabel(k), caption: i === 0 ? t("primary") : t("fallback", i),
           label: modelLabel(k),
-          meta: opt(k)?.via ? <span style={{ fontSize: 11.5, color: K.muted }}>{opt(k)?.via}</span> : null,
+          meta: opt(k)?.via ? <span style={{ fontSize: TYPE.caption, color: K.muted }}>{opt(k)?.via}</span> : null,
         }))} />
       {canEdit && addable.length > 0 && (
-        <div style={{ marginTop: 8, maxWidth: 360 }}>
+        <div style={{ marginTop: SPACE.sm, maxWidth: 360 }}>
           <Select size="sm" aria-label={t("addModel")} value="" placeholder={t("addPlaceholder")}
             data-testid={`route-control-add-${stage.stage}`}
             onChange={(e) => { if (e.target.value) onChange([...chain, e.target.value]); }}
@@ -224,10 +224,10 @@ function ProviderCard({ row, order, onChange, canEdit }: {
   const byKey = new Map(row.deployments.map((d) => [d.connection_key, d]));
   return (
     <div data-testid={`route-control-provider-${row.model_key}`}
-      style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: 12, minWidth: 0 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "baseline", marginBottom: 8 }}>
-        <strong style={{ color: K.ink, fontSize: 13.5 }}>{row.label}</strong>
-        <span style={{ fontFamily: mono, fontSize: 11.5, color: K.muted }}>{row.model_key}</span>
+      style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md, minWidth: 0 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "baseline", marginBottom: SPACE.sm }}>
+        <strong style={{ color: K.ink, fontSize: TYPE.body }}>{row.label}</strong>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{row.model_key}</span>
       </div>
       <OrderList testId={`route-control-provider-list-${row.model_key}`} disabled={!canEdit}
         onMove={(from, to) => onChange(moveItem(order, from, to))}
@@ -236,7 +236,7 @@ function ProviderCard({ row, order, onChange, canEdit }: {
           return {
             key: c, name: d?.label ?? c, caption: `${i + 1}.`, label: d?.label ?? c,
             meta: (
-              <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 4 }}>
+              <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs }}>
                 <Badge tone={d?.data_scope === "aws_only" ? "info" : "purple"} dot={false}>
                   {d?.data_scope === "aws_only" ? t("scopeAws") : t("scopeVendor")}</Badge>
                 {d && !d.enabled && <Badge tone="neutral" dot={false}>{t("deploymentOff")}</Badge>}
@@ -286,7 +286,7 @@ function VersionsSection({ current, canEdit, modelLabel, onRevert }: {
       cell: (x) => {
         const v = x.row.original;
         return (
-          <span style={{ display: "grid", gap: 2 }}>
+          <span style={{ display: "grid", gap: SPACE["2xs"] }}>
             <Badge tone={v.action === "external" ? "warning" : "neutral"} dot={false}
               style={{ justifySelf: "start" }}>{actionText(v)}</Badge>
             {v.reverted_from != null && <span style={small}>{t("revertedFrom", v.reverted_from)}</span>}
@@ -325,7 +325,7 @@ function VersionsSection({ current, canEdit, modelLabel, onRevert }: {
             <Button variant="ghost" onClick={() => setViewing(null)}>{t("close")}</Button></div>}>
           <div style={{ display: "grid", gap: 10 }}>
             <div style={small}>{actionText(viewing)} · {byText(viewing)} · <DateText value={viewing.created_at} /></div>
-            {viewing.note && <div style={{ fontSize: 13, color: K.ink }}>{viewing.note}</div>}
+            {viewing.note && <div style={{ fontSize: TYPE.small, color: K.ink }}>{viewing.note}</div>}
             <DiffList diff={viewing.diff} modelLabel={modelLabel} />
           </div>
         </Drawer>
@@ -465,15 +465,15 @@ export default function RouteControlTab() {
                 { value: "aws_first", label: t("orderAwsFirst") }]} />
           </Field>
           <div>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: K.ink2 }}>{t("presetsTitle")}</div>
-            <div style={{ ...small, marginBottom: 8 }}>{t("presetsHelp")}</div>
-            <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2 }}>{t("presetsTitle")}</div>
+            <div style={{ ...small, marginBottom: SPACE.sm }}>{t("presetsHelp")}</div>
+            <div style={{ display: "grid", gap: SPACE.sm, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))" }}>
               {state.presets.map((ps) => {
                 const label = t(`presetLabel_${ps.key}` as "presetLabel_prefer_aws");
                 return (
                   <div key={ps.key} data-testid={`route-control-preset-${ps.key}`}
-                    style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: 12, display: "grid", gap: 6 }}>
-                    <strong style={{ fontSize: 13, color: K.ink }}>{label}</strong>
+                    style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md, display: "grid", gap: 6 }}>
+                    <strong style={{ fontSize: TYPE.small, color: K.ink }}>{label}</strong>
                     <span style={small}>{t(`presetHelp_${ps.key}` as "presetHelp_prefer_aws")}</span>
                     {canEdit && (
                       <span><Button size="sm" variant="secondary" disabled={changed}
@@ -486,8 +486,8 @@ export default function RouteControlTab() {
             </div>
           </div>
           {canEdit && (
-            <div data-testid="route-control-savebar" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center",
-              borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
+            <div data-testid="route-control-savebar" style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center",
+              borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
               <span style={{ ...small, flex: 1, minWidth: 160 }}>
                 {preview.isFetching ? t("previewLoading")
                   : changed ? t("changesCount", p?.diff.length ?? 0) : t("previewIdle")}
@@ -499,21 +499,21 @@ export default function RouteControlTab() {
             </div>
           )}
           {globalErrors.length > 0 && (
-            <div role="alert"><strong style={{ fontSize: 12.5, color: K.danger }}>{t("errorsTitle")}</strong>
+            <div role="alert"><strong style={{ fontSize: TYPE.small, color: K.danger }}>{t("errorsTitle")}</strong>
               <ProblemList problems={globalErrors} tone="danger" /></div>
           )}
-          {preview.isError && <div role="alert" style={{ fontSize: 12, color: K.danger }}>
+          {preview.isError && <div role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>
             {(preview.error as Error).message}</div>}
         </div>
       </Section>
 
       <Section title={t("chainsTitle")} description={t("chainsHelp")} testId="route-control-chains">
-        <div style={{ display: "grid", gap: 16 }}>
+        <div style={{ display: "grid", gap: SPACE.lg }}>
           {groups.map((g) => (
-            <div key={g.key} style={{ display: "grid", gap: 8, minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: K.muted2, textTransform: "uppercase", letterSpacing: 0.4 }}>
+            <div key={g.key} style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
+              <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted2, textTransform: "uppercase", letterSpacing: 0.4 }}>
                 {g.key === "other" ? "—" : groupLabel(g.key)}</div>
-              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
+              <div style={{ display: "grid", gap: SPACE.sm, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
                 {g.stages.map((s) => (
                   <StageEditor key={s.stage} stage={s} chain={draft.routes[s.stage] ?? s.chain} canEdit={canEdit}
                     onChange={(c) => setRoute(s.stage, c)} preview={p} modelLabel={modelLabel}
@@ -526,7 +526,7 @@ export default function RouteControlTab() {
       </Section>
 
       <Section title={t("providerTitle")} description={t("providerHelp")} testId="route-control-providers">
-        <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>
+        <div style={{ display: "grid", gap: SPACE.sm, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>
           {providerRows.map((row) => (
             <ProviderCard key={row.model_key} row={row} canEdit={canEdit}
               order={draft.provider_order[row.model_key] ?? row.deployments.map((d) => d.connection_key)}
@@ -559,21 +559,21 @@ export default function RouteControlTab() {
               {shown.unchanged && pending?.kind !== "save" ? <div style={small}>{t("presetNothing")}</div>
                 : <DiffList diff={shown.diff} modelLabel={modelLabel} />}
               {shown.errors.length > 0 && (
-                <div role="alert"><strong style={{ fontSize: 12.5, color: K.danger }}>{t("errorsTitle")}</strong>
+                <div role="alert"><strong style={{ fontSize: TYPE.small, color: K.danger }}>{t("errorsTitle")}</strong>
                   <ProblemList problems={shown.errors} tone="danger" /></div>
               )}
               {shown.warnings.filter((w) => !w.existing).length > 0 && (
-                <div><strong style={{ fontSize: 12.5, color: K.amber }}>{t("warningsTitle")}</strong>
+                <div><strong style={{ fontSize: TYPE.small, color: K.amber }}>{t("warningsTitle")}</strong>
                   <ProblemList problems={shown.warnings.filter((w) => !w.existing)} tone="warning" /></div>
               )}
               {(shown.frozen_by_waves?.length ?? 0) > 0 && (
-                <div role="alert" data-testid="route-control-frozen" style={{ fontSize: 12.5, color: K.danger }}>
+                <div role="alert" data-testid="route-control-frozen" style={{ fontSize: TYPE.small, color: K.danger }}>
                   {t("frozenByWaves", (shown.frozen_by_waves ?? []).map((w) => w.name || w.id).join(", "))}
                 </div>
               )}
               {needsEv && (
                 <>
-                  <div style={{ fontSize: 12.5, color: K.ink }}>{t("evidenceNeeded", shown.evidence_stages.join(", "))}</div>
+                  <div style={{ fontSize: TYPE.small, color: K.ink }}>{t("evidenceNeeded", shown.evidence_stages.join(", "))}</div>
                   {/* S280: Confirm stays off until the evidence is enough; say what is missing meanwhile. */}
                   <ChangeEvidenceFields stage="route-control" value={evidence} onChange={setEvidence}
                     error={missingEvidence(evidence, t("evidenceMissing", BREAK_GLASS_MIN_CHARS))} />
@@ -585,7 +585,7 @@ export default function RouteControlTab() {
             <Textarea value={note} rows={2} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)}
               data-testid="route-control-note" />
           </Field>
-          {actionError && <p role="alert" style={{ margin: 0, fontSize: 13, color: K.danger }}>{actionError}</p>}
+          {actionError && <p role="alert" style={{ margin: 0, fontSize: TYPE.small, color: K.danger }}>{actionError}</p>}
         </div>
       </Modal>
     </div>

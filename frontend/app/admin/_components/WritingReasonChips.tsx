@@ -8,7 +8,7 @@
 // The chips are the kit SegmentedControl (chips look): a radio group (role="radiogroup" / "radio"), the arrow keys
 // move the choice (AA-1006).
 
-import { K, SegmentedControl, useT } from "../../_kit";
+import { K, SegmentedControl, useT, SPACE, TYPE } from "../../_kit";
 import { REASON_CODES, type ReasonCode } from "@/lib/writingReasons";
 import { REASON_HINT_MESSAGES, REASON_LABEL_MESSAGES } from "@/lib/writingReasons.messages";
 import { M } from "./components.messages";
@@ -27,7 +27,7 @@ export function WritingReasonChips({ value, onChange, disabled = false, suggeste
   const label = labelProp ?? t("why");
   return (
     <div data-testid="wm-reason-chips" style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center", minWidth: 0 }}>
-      <span style={{ fontSize: 11, fontWeight: 600, color: K.muted, marginRight: 2 }}>{label}</span>
+      <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginRight: SPACE["2xs"] }}>{label}</span>
       <SegmentedControl<ReasonCode>
         label={t("reasonGroup", label)}
         appearance="chips"
@@ -54,7 +54,7 @@ export function ReasonTag({ code }: { code: string | null | undefined }) {
   const known = (REASON_CODES as readonly string[]).includes(code);
   return (
     <span data-testid="wm-reason-tag" title={known ? reasonHint(code as ReasonCode) : code}
-          style={{ fontSize: 10.5, fontWeight: 600, padding: "1px 8px", borderRadius: 999, color: K.accentDeep,
+          style={{ fontSize: TYPE.caption, fontWeight: 600, padding: "1px 8px", borderRadius: 999, color: K.accentDeep,
                    border: `1px solid ${K.accentBorder}`, whiteSpace: "nowrap" }}>
       {known ? reasonLabel(code as ReasonCode) : code}
     </span>
