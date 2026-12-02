@@ -296,9 +296,12 @@ async def save(conn, source_key: str, values: Values, *, actor: str, origin: str
     return Change(row["source_key"], "imported" if origin == "import" else "saved", before, _snapshot(after_row))
 
 
-async def confirm(conn, source_keys: list[str], *, actor: str) -> tuple[list[Change], list[dict]]:
+async def confirm(conn, source_keys: list[str], *, actor: str,
+                  allowed: Optional[tuple[str, ...]] = None) -> tuple[list[Change], list[dict]]:
     """Accept: a saved price becomes confirmed against the current text (origin kept); a suggestion is saved as a
-    confirmed parse (origin parsed). Keys with nothing to accept are skipped with a reason."""
+    confirmed parse (origin parsed). Keys with nothing to accept are skipped with a reason. ``allowed`` (AA-1219, the
+    enabled currencies): a suggestion in another currency is skipped (``currency_not_enabled``), never saved; a saved
+    price keeps its currency, so confirming it is not a write in that currency."""
     keys = list(dict.fromkeys(_key(k) for k in source_keys))
     if not keys or len(keys) > MAX_BULK:
         raise ReferencePriceError(422, f"Give 1 to {MAX_BULK} tours")
@@ -322,6 +325,9 @@ async def confirm(conn, source_keys: list[str], *, actor: str) -> tuple[list[Cha
             parsed = rp.parse(row.get("price_raw"))
             if not parsed.found:
                 skipped.append({"source_key": k, "reason": "nothing_to_accept"})
+                continue
+            if allowed is not None and parsed.currency not in allowed:
+                skipped.append({"source_key": k, "reason": "currency_not_enabled"})
                 continue
             after = await _write(conn, row, amount=parsed.amount, currency=parsed.currency, basis=parsed.basis,
                                  origin="parsed", needs_review=False, reasons=(), note=None, reviewed_by=actor,

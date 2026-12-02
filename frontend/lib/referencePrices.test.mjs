@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  EMPTY_FILTERS, amountOf, canAccept, draftChanged, draftEdited, draftOf, offersAccept, draftProblem, errorMessage, exportUrl, fromBase64,
+  EMPTY_FILTERS, amountOf, canAccept, suggestionNotEnabled, draftChanged, draftEdited, draftOf, offersAccept, draftProblem, errorMessage, exportUrl, fromBase64,
   linesToShow, listUrl, saveBody, toBase64, trimZeros,
 } from "./referencePrices.ts";
 
@@ -25,6 +25,9 @@ const SUGGESTED = {
   suggestion: { amount: "990.00", currency: "EUR", basis: "from", reasons: [], needs_review: false },
 };
 
+// AA-1219: these cases are about a EUR suggestion while EUR is enabled; the USD-only cases are further down.
+const EUR_ON = ["USD", "EUR"];
+
 test("listUrl and exportUrl carry the filter, the page only on the list", () => {
   assert.equal(listUrl(EMPTY_FILTERS, { index: 0, size: 50 }),
     "/api/admin/reference-prices?status=no_price&page=1&page_size=50");
@@ -36,7 +39,7 @@ test("listUrl and exportUrl carry the filter, the page only on the list", () => 
 
 test("draftOf starts from the saved price, else the suggestion, else empty", () => {
   assert.deepEqual(draftOf(ITEM), { amount: "1450", currency: "USD", basis: "per_person", note: "High season" });
-  assert.deepEqual(draftOf(SUGGESTED), { amount: "990", currency: "EUR", basis: "from", note: "" });
+  assert.deepEqual(draftOf(SUGGESTED, EUR_ON), { amount: "990", currency: "EUR", basis: "from", note: "" });
   assert.deepEqual(draftOf({ ...SUGGESTED, suggestion: null }),
     { amount: "", currency: "USD", basis: "per_person", note: "" });
   assert.equal(trimZeros("1450.50"), "1450.50");
@@ -64,21 +67,21 @@ test("draftProblem names the first bad field", () => {
 test("draftChanged and saveBody", () => {
   assert.equal(draftChanged(ITEM, draftOf(ITEM)), false);
   assert.equal(draftChanged(ITEM, { ...draftOf(ITEM), amount: "1,500" }), true);
-  assert.equal(draftChanged(SUGGESTED, draftOf(SUGGESTED)), true);
+  assert.equal(draftChanged(SUGGESTED, draftOf(SUGGESTED, EUR_ON)), true);
   assert.deepEqual(saveBody(ITEM, { amount: "1,500", currency: "usd", basis: "from", note: " " }), {
     amount: "1500", currency: "USD", basis: "from", note: null, expected_updated_at: SAVED.updated_at });
-  assert.equal("expected_updated_at" in saveBody(SUGGESTED, draftOf(SUGGESTED)), false);
+  assert.equal("expected_updated_at" in saveBody(SUGGESTED, draftOf(SUGGESTED, EUR_ON)), false);
 });
 
 test("draftEdited: an untouched suggestion or saved price keeps Accept, any edit removes it", () => {
-  assert.equal(draftEdited(SUGGESTED, draftOf(SUGGESTED)), false);
+  assert.equal(draftEdited(SUGGESTED, draftOf(SUGGESTED, EUR_ON), EUR_ON), false);
   assert.equal(draftEdited(ITEM, draftOf(ITEM)), false);
-  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), amount: "990.00", currency: "eur" }), false);
-  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), amount: "995" }), true);
-  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED), basis: "per_person" }), true);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED, EUR_ON), amount: "990.00", currency: "eur" }, EUR_ON), false);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED, EUR_ON), amount: "995" }, EUR_ON), true);
+  assert.equal(draftEdited(SUGGESTED, { ...draftOf(SUGGESTED, EUR_ON), basis: "per_person" }, EUR_ON), true);
   assert.equal(draftEdited(ITEM, { ...draftOf(ITEM), note: "Low season" }), true);
-  assert.equal(offersAccept(SUGGESTED, draftOf(SUGGESTED)), true);
-  assert.equal(offersAccept(SUGGESTED, { ...draftOf(SUGGESTED), amount: "995" }), false);
+  assert.equal(offersAccept(SUGGESTED, draftOf(SUGGESTED, EUR_ON), EUR_ON), true);
+  assert.equal(offersAccept(SUGGESTED, { ...draftOf(SUGGESTED, EUR_ON), amount: "995" }, EUR_ON), false);
   assert.equal(offersAccept(ITEM, draftOf(ITEM)), false);
 });
 
@@ -107,4 +110,20 @@ test("base64 round trip and error text", () => {
   assert.equal(errorMessage([{ loc: ["body", "amount"], msg: "Field required" }], 422), "amount: Field required");
   assert.equal(errorMessage({ message: "2 line(s) have errors" }, 422), "2 line(s) have errors");
   assert.equal(errorMessage(null, 500), "Request failed (500)");
+});
+
+test("AA-1219: USD only — a EUR suggestion starts in USD with no amount, is not offered for Accept, and EUR is refused", () => {
+  const usd = ["USD"];
+  assert.deepEqual(draftOf(SUGGESTED, usd), { amount: "", currency: "USD", basis: "from", note: "" });
+  assert.equal(suggestionNotEnabled(SUGGESTED, usd), true);
+  assert.equal(suggestionNotEnabled(SUGGESTED, EUR_ON), false);
+  assert.equal(suggestionNotEnabled(ITEM, usd), false);
+  assert.equal(offersAccept(SUGGESTED, draftOf(SUGGESTED, usd), usd), false);
+  const eur = { amount: "990", currency: "EUR", basis: "from", note: "" };
+  assert.equal(draftProblem(eur, usd), "errCurrencyNotEnabled");
+  assert.equal(draftProblem(eur, usd, "EUR"), null); // the row's stored currency is kept
+  assert.equal(draftProblem(eur, EUR_ON), null);
+  assert.equal(draftProblem({ ...eur, currency: "USD" }, usd), null);
+  // a saved price keeps its currency: confirming it is offered as before
+  assert.equal(draftOf({ ...ITEM, saved: { ...SAVED, currency: "THB" } }, usd).currency, "THB");
 });

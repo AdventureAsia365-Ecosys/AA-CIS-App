@@ -44,6 +44,13 @@ export {
   type ControlSize, type InputProps, type SelectProps, type SelectOption, type TextareaProps, type ChoiceProps,
 } from "./core/FormControls";
 export { Money } from "./core/Money";
+// AA-1219 — the enabled currencies (CIS Platform › Settings, AA-1191): one provider, one hook, one currency picker.
+export { CurrencySelect, CurrencyNotEnabled, type CurrencySelectProps } from "./core/CurrencySelect";
+export { EnabledCurrenciesProvider, useEnabledCurrencies } from "./core/useEnabledCurrencies";
+export {
+  BASE_CURRENCY, currencyCode, normaliseCurrencies, isCurrencyEnabled, currencyNotEnabled, currencyChoices,
+  offeredCurrencies, defaultCurrency, type CurrencyChoice,
+} from "./core/currency";
 export { TraceTimeline, formatDuration, sinceStart, type TimelineEvent } from "./core/TraceTimeline";
 export { LatencyStrip, latencyStats, type LatencyPoint, type LatencyStats } from "./core/LatencyStrip";
 export { DateText, relativeTime } from "./core/DateText";

@@ -17,6 +17,11 @@
                                                 error line
   GET    /admin/reference-prices/{source_key}/history   the audit rows of one key, newest first
 
+AA-1219 (USD only, the enabled currencies of AA-1191): the list serves ``enabled_currencies`` so the page offers only
+those; a save in a currency that is not enabled is refused (422 ``currency_not_enabled``) unless it keeps the tour's
+stored currency unchanged, and Accept skips a parser suggestion in such a currency (reason ``currency_not_enabled``).
+A stored price in a closed currency stays as it is (confirming it changes nothing in its currency).
+
 Root ADR 0005 d7: a reference price, never a selling price; the free text stays in raw_tours.price_raw. Who may call
 (api/core/staff_authz.py POLICY): reads reference_price.read (admin, content_lead, content, customer_success, finance,
 viewer), writes reference_price.write (admin, customer_success; AA-1146 D5); the viewer is refused on every write.
@@ -39,6 +44,7 @@ from api.core.staff_authz import staff_policy
 from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
 from services.reference_price import store, workbook
 from services.reference_price.store import ReferencePriceError
+from services.tenant_account import currency as enabled_currency
 
 logger = structlog.get_logger()
 router = APIRouter(tags=["admin-reference-prices"], dependencies=[Depends(staff_policy)])
@@ -117,8 +123,10 @@ async def list_reference_prices(request: Request, status: str = _StatusQ, countr
     try:
         async with _pool(request).acquire() as conn:
             items = await store.list_items(conn)
-        return store.page_of(items, status=status, country=country, q=q, live_only=live_only, page=page,
+        body = store.page_of(items, status=status, country=country, q=q, live_only=live_only, page=page,
                              page_size=page_size)
+        # AA-1219: the currency picker offers these only (USD first)
+        return {**body, "enabled_currencies": list(await enabled_currency.aenabled())}
     except asyncpg.exceptions.UndefinedTableError:
         raise HTTPException(status_code=503, detail=_NOT_MIGRATED) from None
     except ReferencePriceError as e:
@@ -148,8 +156,9 @@ async def accept_reference_prices(body: RefPriceAcceptBody, request: Request,
                                   x_admin_user_id: Optional[str] = Header(None)):
     actor = _actor(x_admin_user_id)
     try:
+        allowed = await enabled_currency.aenabled()
         async with _pool(request).acquire() as conn, conn.transaction():
-            changes, skipped = await store.confirm(conn, body.source_keys, actor=actor)
+            changes, skipped = await store.confirm(conn, body.source_keys, actor=actor, allowed=allowed)
             await _audit(conn, actor, changes)
     except asyncpg.exceptions.UndefinedTableError:
         raise HTTPException(status_code=503, detail=_NOT_MIGRATED) from None
@@ -212,7 +221,16 @@ async def save_reference_price(source_key: str, body: RefPriceSaveBody, request:
     actor = _actor(x_admin_user_id)
     try:
         values = store.validate(body.amount, body.currency, body.basis, body.note)
+        allowed = await enabled_currency.aenabled()
         async with _pool(request).acquire() as conn, conn.transaction():
+            if values.currency not in allowed:
+                # AA-1219: a save keeps a stored closed currency as it is, never moves a price into one
+                stored = (await store.one_row(conn, source_key)).get("currency")
+                if values.currency != stored:
+                    why = enabled_currency.problem(values.currency, allowed)
+                    raise HTTPException(status_code=422, detail={
+                        "code": enabled_currency.CODE,
+                        "message": f"{why} Convert the price to USD and keep the source price in the note."})
             change = await store.save(conn, source_key, values, actor=actor,
                                       expected_updated_at=body.expected_updated_at)
             await _audit(conn, actor, [change])

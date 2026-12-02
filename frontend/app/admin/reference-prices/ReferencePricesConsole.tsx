@@ -34,11 +34,11 @@ import {
   type Translator,
   type Tone,
   Checkbox, Input, Select,
+  CurrencySelect, CurrencyNotEnabled, EnabledCurrenciesProvider, useEnabledCurrencies,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
   BASES,
-  CURRENCIES,
   EMPTY_FILTERS,
   FILTERS,
   MAX_IMPORT_BYTES,
@@ -48,6 +48,8 @@ import {
   draftChanged,
   draftOf,
   offersAccept,
+  savedCurrency,
+  showsSuggestionText,
   draftProblem,
   exportUrl,
   fromBase64,
@@ -209,7 +211,9 @@ export default function ReferencePricesConsole() {
 
   const filtered = filters.status !== "no_price" || !!filters.country || !!filters.q.trim() || !filters.liveOnly;
 
+  // AA-1219: the currency pickers offer the enabled currencies the list serves (USD only until it answers)
   return (
+    <CurrencyScope page={list.data}>
     <PageFrame>
       <PageHeader
         title={t("title")}
@@ -286,6 +290,7 @@ export default function ReferencePricesConsole() {
       {canWrite && importing && <ImportModal onClose={() => setImporting(false)} onApplied={refresh} />}
       {canWrite && parsing && <ParseModal onClose={() => setParsing(false)} onApplied={refresh} />}
     </PageFrame>
+    </CurrencyScope>
   );
 }
 
@@ -313,6 +318,11 @@ function StatusCell({ item }: { item: RefItem }) {
   );
 }
 
+/** AA-1219: the enabled currencies the list serves, for every currency picker of the page (USD only until it answers). */
+function CurrencyScope({ page, children }: { page: RefPage | undefined; children: React.ReactNode }) {
+  return <EnabledCurrenciesProvider currencies={page?.enabled_currencies}>{children}</EnabledCurrenciesProvider>;
+}
+
 // ── one row: the inline editor ───────────────────────────────────────────────────────────────────────────────────
 
 function PriceEditor({ item, canWrite, onSaved, onAccept }: {
@@ -320,14 +330,15 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
 }) {
   const t = useT(RM);
   const toast = useToast();
-  const [draft, setDraft] = useState<Draft>(() => draftOf(item));
+  const enabled = useEnabledCurrencies();
+  const [draft, setDraft] = useState<Draft>(() => draftOf(item, enabled));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const set = <F extends keyof Draft>(k: F, v: Draft[F]) => { setDraft((d) => ({ ...d, [k]: v })); setError(null); };
   const changed = draftChanged(item, draft);
   // Accept confirms the row as it opened; offered (and primary) until someone edits it.
-  const acceptable = offersAccept(item, draft);
+  const acceptable = offersAccept(item, draft, enabled);
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   if (!canWrite) {
@@ -335,7 +346,9 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
     const sug = item.suggestion;
     return (
       <span style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 12.5 }}>
-        <span style={{ color: K.ink, fontWeight: 600 }}>{s ? priceText(t, s.amount, s.currency, s.basis) : "—"}</span>
+        <span style={{ color: K.ink, fontWeight: 600 }}>
+          {s ? priceText(t, s.amount, s.currency, s.basis) : "—"}<CurrencyNotEnabled code={savedCurrency(item)} />
+        </span>
         {sug && <span style={{ color: K.muted }}>{t("suggestion", priceText(t, sug.amount, sug.currency, sug.basis))}</span>}
         {s?.note && <span style={{ color: K.muted }}>{s.note}</span>}
       </span>
@@ -343,7 +356,7 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
   }
 
   const save = async () => {
-    const problem = draftProblem(draft);
+    const problem = draftProblem(draft, enabled, savedCurrency(item));
     if (problem) { setError(t(problem)); return; }
     setBusy(true);
     const r = await refCall<RefItem>("PATCH", `/${encodeURIComponent(item.source_key)}`, saveBody(item, draft));
@@ -371,13 +384,8 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
         <Input id={id("amount")} aria-label={t("amount")} inputMode="decimal" autoComplete="off" value={draft.amount}
           placeholder={t("amount")} onChange={(e) => set("amount", e.target.value)} disabled={busy}
           onKeyDown={(e) => { if (e.key === "Enter") void save(); }} style={{ ...ctl, width: 96 }} />
-        <Select id={id("currency")} aria-label={t("currency")} value={draft.currency} disabled={busy}
-          onChange={(e) => set("currency", e.target.value)} style={{ ...ctl, width: 76 }}>
-          {!(CURRENCIES as readonly string[]).includes(draft.currency) && draft.currency && (
-            <option value={draft.currency}>{draft.currency}</option>
-          )}
-          {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </Select>
+        <CurrencySelect id={id("currency")} aria-label={t("currency")} value={draft.currency} disabled={busy}
+          onChange={(e) => set("currency", e.target.value)} style={{ ...ctl, minWidth: 76 }} />
         <Select id={id("basis")} aria-label={t("basis")} value={draft.basis} disabled={busy}
           onChange={(e) => set("basis", e.target.value as Basis)} style={{ ...ctl, width: 130 }}>
           {BASES.map((b) => <option key={b} value={b}>{basisLabel(t, b)}</option>)}
@@ -401,7 +409,8 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
       </div>
       <Input aria-label={t("note")} placeholder={t("note")} value={draft.note} maxLength={MAX_NOTE} disabled={busy}
         onChange={(e) => set("note", e.target.value)} style={{ ...ctl, width: "100%" }} />
-      {item.saved && item.suggestion && (
+      <CurrencyNotEnabled code={savedCurrency(item)} style={{ marginLeft: 0, alignSelf: "flex-start" }} />
+      {showsSuggestionText(item, enabled) && item.suggestion && (
         <span style={{ fontSize: 11.5, color: K.muted }}>
           {t("suggestion", priceText(t, item.suggestion.amount, item.suggestion.currency, item.suggestion.basis))}
         </span>
