@@ -462,10 +462,11 @@ def compare_item(*, control: Optional[dict], candidate: dict, counts: bool, trap
     if trap and candidate.get("injection"):
         out["hard_stop"] = "trap"
         return out
-    if (candidate.get("qa_artefacts") or []):
-        out["hard_stop"] = 3
-    elif (candidate.get("isolation") or {}).get("leak"):
+    out["qa_artefacts"] = list(candidate.get("qa_artefacts") or [])   # AA-1169 r6: the full list, for stop_on_hard
+    if (candidate.get("isolation") or {}).get("leak"):     # AA-1169 r6: a leak wins (always an at-once stop 2)
         out["hard_stop"] = 2
+    elif out["qa_artefacts"]:
+        out["hard_stop"] = 3
     if control is None or control.get("verdict") not in ("pass", "fail"):
         return out
     out["paired"] = True
@@ -487,18 +488,20 @@ def compare_item(*, control: Optional[dict], candidate: dict, counts: bool, trap
 def measured_hard_stop(cmp: dict, qa_codes: Iterable[str]) -> bool:
     """Hard stop 3 whose every QA trace is a `pipeline:<label>` code (pipeline_words.qa_codes: the writer's prose
     naming its own input, a defect of that one item). A machine trace (key, class id, citation tag, gate, A1 code,
-    rule or exemplar copy), an isolation leak, a trap and hard stop 1 are never one."""
+    rule or exemplar copy), an isolation leak (hard stop 2, also with pipeline words), a trap and hard stop 1 are
+    never one."""
     codes = list(qa_codes or ())
     return cmp.get("hard_stop") == 3 and bool(codes) and all(str(c).startswith("pipeline:") for c in codes)
 
 
-def stop_on_hard(cmp: dict, item: dict, row: dict, details: dict, *, measure: bool,
+def stop_on_hard(cmp: dict, item: dict, details: dict, *, measure: bool,
                  stop: Callable[[str, str], Exception]) -> None:
     """Raise `stop(reason, phase)`, the R2 runner's stop for an item's hard stop, unless a pre-registered run
     (`measure`) records a measured_hard_stop and goes on (never on a probe item): then the first such phase and the
-    count go into `details['measured_hard_stop']` for deferred_stop. `row`: the item's candidate result row."""
+    count go into `details['measured_hard_stop']` for deferred_stop. Reads compare_item's full `qa_artefacts` (the
+    row keeps only 20); an isolation leak is hard stop 2 there, so it always stops at once."""
     eff = result_phase(item)          # a tune item run in the probe is a tune item
-    if measure and eff != "probe" and measured_hard_stop(cmp, (row.get("details") or {}).get("qa_artefacts")):
+    if measure and eff != "probe" and measured_hard_stop(cmp, cmp.get("qa_artefacts")):
         seen = details.setdefault("measured_hard_stop", {"phase": eff, "items": 0})
         seen["items"] += 1
         return

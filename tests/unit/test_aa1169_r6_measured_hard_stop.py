@@ -45,10 +45,6 @@ def test_measured_hard_stop_is_a_pipeline_word_stop_3_only(cmp, codes, want):
     assert ec.measured_hard_stop(cmp, codes) is want
 
 
-def _row(codes):
-    return {"details": {"qa_artefacts": codes}}
-
-
 class _Stop(Exception):
     pass
 
@@ -56,7 +52,7 @@ class _Stop(Exception):
 def _stop(cmp, item, codes, details, measure):
     """The (reason, phase) stop_on_hard raises, or None when it records and returns."""
     try:
-        ec.stop_on_hard(cmp, item, _row(codes), details, measure=measure, stop=_Stop)
+        ec.stop_on_hard({**cmp, "qa_artefacts": codes}, item, details, measure=measure, stop=_Stop)
     except _Stop as e:
         return e.args
     return None
@@ -73,6 +69,20 @@ def test_stop_on_hard_records_on_a_pre_registered_run_and_stops_otherwise():
     # a probe item and a machine trace still stop a pre-registered run
     assert _stop({"hard_stop": 3}, probe, ["pipeline:source"], {}, True) == ("probe_fail", "probe")
     assert _stop({"hard_stop": 3}, tune, ["key:rule_ids", "pipeline:source"], {}, True) == ("hard_stop", "tune")
+    # a machine trace past the 20 codes a result row keeps still counts (compare_item carries the full list)
+    many = [f"pipeline:p{i:02d}" for i in range(25)] + ["rule:r-1"]
+    assert _stop({"hard_stop": 3}, tune, many, {}, True) == ("hard_stop", "tune")
+
+
+def test_pipeline_words_with_an_isolation_leak_are_hard_stop_2_and_stop_at_once():
+    cand = {"verdict": "pass", "failure_codes": [], "qa_artefacts": ["pipeline:source"], "isolation": {"leak": True}}
+    cmp = ec.compare_item(control=None, candidate=cand, counts=False)
+    assert cmp["hard_stop"] == 2 and cmp["qa_artefacts"] == ["pipeline:source"]
+    assert not ec.measured_hard_stop(cmp, cmp["qa_artefacts"])
+    details: dict = {}
+    with pytest.raises(_Stop) as e:
+        ec.stop_on_hard(cmp, {"split": "tune"}, details, measure=True, stop=_Stop)
+    assert e.value.args == ("hard_stop", "tune") and "measured_hard_stop" not in details
 
 
 def test_deferred_stop_ends_a_completed_run_as_hard_stop_only():

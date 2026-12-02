@@ -895,7 +895,7 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
                         key = str(cmp["hard_stop"])
                         counters["hard_stops"][key] = counters["hard_stops"].get(key, 0) + 1
                         # raises _Stop (AA-1169 r6: a pre-registered run records a pipeline-word stop and goes on)
-                        ec.stop_on_hard(cmp, it, row, details, measure=bool(conf.prereg_id), stop=_Stop)
+                        ec.stop_on_hard(cmp, it, details, measure=bool(conf.prereg_id), stop=_Stop)
                 if ec.too_many_errors(counters["errors"], counters["attempted"]):
                     raise _Stop("error", phase)
                 if phase == "tune":
