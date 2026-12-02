@@ -57,6 +57,13 @@ const INSTANT = String.raw`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?
 const INSTANT_RE = new RegExp(`^${INSTANT}$`);
 const INSTANT_IN_TEXT = new RegExp(`\\b${INSTANT}(?![\\d:])`, "g");
 const DAY_IN_TEXT = /\b\d{4}-\d{2}-\d{2}\b/g;
+// An id fragment a server wrote into a sentence or label ("from hold 1e629798", "Departure 07d2d49d… · Room"): exactly 8
+// lower-case hex characters with a digit and a letter, as a word of its own (not a hex colour, not part of a UUID).
+const FRAGMENT_IN_TEXT = /(^|\s)(?=[0-9a-f]{0,7}\d)(?=[0-9a-f]{0,7}[a-f])[0-9a-f]{8}…?(?=$|[\s·,;:)\]])/g;
+// A stored label that starts with a UUID ("<tour uuid> 2026-12-04") or is a lower-case kind and 8 digits
+// ("hold 12345678": an all-digit id prefix).
+const UUID_LEAD = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\s|$)/i;
+const KIND_DIGITS = /^[a-z][a-z ]{0,30} \d{8}$/;
 // An enum key inside free text: lower-case words joined by underscores ("pre_departure"), never a plain word.
 // Not part of an e-mail, a path or a file name ("first_name@…", "price_setup.xlsx").
 const ENUM_IN_TEXT = /(?<![\w@./-])[a-z][a-z0-9]*(?:_[a-z0-9]+)+(?![\w@/-]|\.\w)/g;
@@ -69,11 +76,12 @@ export function isUuid(value: unknown): value is string {
 }
 
 /** True when a label is an id rather than a name: a UUID, or a run of 8+ hex characters with both digits and letters,
- *  alone or after one word ("1e629798", "hold 1e629798", "1e629798…"). Such a text is never a primary label. */
+ *  alone or after one word ("1e629798", "hold 1e629798", "1e629798…"), a text that starts with a UUID, or a
+ *  lower-case kind and an 8-digit id prefix ("hold 12345678"). Such a text is never a primary label. */
 export function looksLikeId(text: string | null | undefined): boolean {
   const t = (text ?? "").trim().replace(/…$/, "");
   if (!t) return false;
-  if (UUID_RE.test(t)) return true;
+  if (UUID_RE.test(t) || UUID_LEAD.test(t) || KIND_DIGITS.test(t)) return true;
   const m = /^(?:[A-Za-z][A-Za-z ]{0,30} )?([0-9a-f-]{8,})$/i.exec(t);
   return !!m && /\d/.test(m[1]) && /[a-f]/i.test(m[1]);
 }
@@ -91,15 +99,23 @@ function enumWords(field: string, value: string, labels?: DiffLabels): string {
   return labels?.valueLabel?.(field, value) || enumLabel(value);
 }
 
-/** Free text with stored values in it (an audit summary): instants in local time, days formatted, known ids named,
- *  enum keys in words, "->" as an arrow. Other text is left as written. */
+/** Free text with stored values in it (an audit summary): instants in local time, days formatted, known ids named
+ *  (an id with no name reads "Linked record"), id fragments dropped ("from hold 1e629798" -> "from hold"), enum keys
+ *  in words, "->" as an arrow. Other text is left as written. A name is localized too (a departure name carries its
+ *  ISO day). */
 export function localizeText(text: string, fmt: DiffFormat, labels?: DiffLabels): string {
   return text
-    .replace(UUID_IN_TEXT, (id) => labels?.names?.[id.toLowerCase()] ?? labels?.names?.[id] ?? id)
+    .replace(FRAGMENT_IN_TEXT, "")
+    .replace(UUID_IN_TEXT, (id) => {
+      const name = labels?.names?.[id.toLowerCase()] ?? labels?.names?.[id];
+      // The name goes through the steps below like the rest of the text (its ISO day is formatted once).
+      return name ? name.replace(UUID_IN_TEXT, fmt.linked) : fmt.linked;
+    })
     .replace(INSTANT_IN_TEXT, (v) => fmt.instant(v))
     .replace(DAY_IN_TEXT, (v) => (isIsoDay(v) ? fmt.day(v) : v))
     .replace(ENUM_IN_TEXT, (v) => enumWords("", v, labels))
-    .replace(/\s->\s/g, " → ");
+    .replace(/\s->\s/g, " → ")
+    .trimStart();
 }
 
 /** One stored value as text (see the file header). `field` picks the enum labels. */
@@ -110,7 +126,7 @@ export function diffValueText(field: string, value: unknown, fmt: DiffFormat, la
   if (typeof value === "string") {
     if (isUuid(value)) {
       const name = labels?.names?.[value.toLowerCase()] ?? labels?.names?.[value];
-      return { text: name ?? fmt.linked, title: value };
+      return { text: name ? localizeText(name, fmt, labels) : fmt.linked, title: value };
     }
     if (INSTANT_RE.test(value)) return { text: fmt.instant(value), title: value };
     if (isIsoDay(value)) return { text: fmt.day(value) };

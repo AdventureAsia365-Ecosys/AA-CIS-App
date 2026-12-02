@@ -8,7 +8,7 @@
 //   3. instants and days through the formatters; booleans, lists, nested objects;
 //   4. an update lists only changed fields and counts the rest; a create lists its fields; plain values;
 //   5. localizeText: instants, days, ids, enum keys and arrows inside a sentence; e-mails and file names untouched;
-//   6. looksLikeId;
+//   6. looksLikeId; a resolved name and free text never leave a raw ISO day, a UUID or an id fragment;
 //   7. the component: a table with a header row, one row per change, the unchanged line, no UUID in the text.
 
 import assert from "node:assert/strict";
@@ -78,6 +78,18 @@ test("ids show their name, else a plain fallback, never the UUID as text", () =>
   assert.equal(D.diffValueText("ids", [SUP, OTHER], FMT, { names }).text, "Riverside Hotel Co, Linked record");
 });
 
+test("a resolved name is localized too: a departure name's ISO day is formatted, once", () => {
+  const names = { [SUP]: "Ha Long Bay Cruise · 2026-12-04" };
+  const cell = D.diffValueText("departure_id", SUP, FMT, { names });
+  assert.deepEqual(cell, { text: "Ha Long Bay Cruise · day(2026-12-04)", title: SUP });
+  assert.equal(D.localizeText(`Moved to ${SUP}`, FMT, { names }), "Moved to Ha Long Bay Cruise · day(2026-12-04)");
+  const rows = D.changeRows(null, { departure_id: SUP, nested: { departure_id: SUP } }, FMT, { names }).rows;
+  for (const r of rows) {
+    assert.match(r.after.text, /Ha Long Bay Cruise · day\(2026-12-04\)/, r.field);
+    assert.doesNotMatch(r.after.text, /day\(day\(|· 2026-12-04/, r.field);
+  }
+});
+
 test("instants, days, booleans, lists and nested objects", () => {
   assert.deepEqual(D.diffValueText("expires_at", "2026-12-03T00:12+00:00", FMT), {
     text: "at(2026-12-03T00:12+00:00)", title: "2026-12-03T00:12+00:00",
@@ -115,9 +127,21 @@ test("localizeText rewrites stored values inside a sentence", () => {
   assert.equal(D.localizeText("Starts 2026-02-30 at 10:00", FMT), "Starts 2026-02-30 at 10:00");
 });
 
+test("localizeText never leaves an id: unnamed UUIDs read Linked record, id fragments are dropped", () => {
+  assert.equal(D.localizeText(`sales: ${OTHER} -> ${SUP}`, FMT, { names: { [SUP]: "Mai" } }), "sales: Linked record → Mai");
+  assert.equal(D.localizeText("Created TC-000042 (B2B, confirmed) from hold 1e629798", FMT), "Created TC-000042 (B2B, confirmed) from hold");
+  assert.equal(D.localizeText("Departure 07d2d49d… · Room", FMT), "Departure · Room");
+  // Not fragments: a hex colour, a date-like number, a plain word, a UUID head, a longer code.
+  for (const keep of ["Colour #1e629798", "Batch 20261204", "deadbeef", "TC-000042 V2", "Ref AB1E629798"]) {
+    assert.equal(D.localizeText(keep, FMT), keep, keep);
+  }
+});
+
 test("looksLikeId", () => {
-  for (const id of [SUP, "1e629798", "hold 1e629798", "desk booking 1e629798", "07d2d49d…"]) assert.ok(D.looksLikeId(id), id);
-  for (const label of ["TC-000042", "TC-000042 V2", "Riverside Hotel Co", "2026-12-04", "20261204", "deadbeef", "", null]) {
+  for (const id of [SUP, "1e629798", "hold 1e629798", "desk booking 1e629798", "07d2d49d…", "hold 12345678", `${SUP} 2026-12-04`]) {
+    assert.ok(D.looksLikeId(id), id);
+  }
+  for (const label of ["TC-000042", "TC-000042 V2", "Riverside Hotel Co", "2026-12-04", "20261204", "Invoice 20261204", "deadbeef", "", null]) {
     assert.ok(!D.looksLikeId(label), String(label));
   }
 });
