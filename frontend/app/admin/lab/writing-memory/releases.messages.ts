@@ -89,8 +89,12 @@ export const R = defineMessages(
     voiceLine: (cand: string, ctl: string, lower: number, paired: number) =>
       `Voice: distance to the tenant's own edits ${cand} with this release vs ${ctl} without (${lower} of ${paired} closer)`,
     voiceNotMeasured: "Voice: not measured (no item with a tenant edit was compared)",
-    voiceCarried: (n: number) => `${n} drafts copied a pinned example`,
+    voiceCarried: (n: number) => (n === 1 ? "1 draft copied a pinned example" : `${n} drafts copied a pinned example`),
     voiceNoCopy: "no pinned example copied",
+    voiceOverlap: (n: number) =>
+      n === 1 ? "1 edit left out (it shares text with a pinned example)"
+        : `${n} edits left out (they share text with a pinned example)`,
+    calibrationWriter: "Judge calibrated on this writer's labelled items of every tenant, not this tenant alone",
     prompt: "prompt",
     code: (sha: string) => ` · code ${sha}`,
     // post-activation check
@@ -261,6 +265,8 @@ export const R = defineMessages(
     voiceNotMeasured: "Giọng văn: chưa đo (không có mục nào có bản tenant tự sửa được so sánh)",
     voiceCarried: (n: number) => `${n} bản nháp chép ví dụ đã ghim`,
     voiceNoCopy: "không chép ví dụ đã ghim",
+    voiceOverlap: (n: number) => `bỏ ra ${n} bản tự sửa (trùng chữ với ví dụ đã ghim)`,
+    calibrationWriter: "Bộ chấm được hiệu chỉnh trên các mục có nhãn của writer này ở mọi tenant, không riêng tenant này",
     prompt: "prompt",
     code: (sha: string) => ` · mã nguồn ${sha}`,
     checkTitle: "Kiểm tra sau kích hoạt",

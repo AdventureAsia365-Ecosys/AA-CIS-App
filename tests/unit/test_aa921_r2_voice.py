@@ -140,3 +140,92 @@ def test_the_release_page_shows_the_voice_summary_whitelisted():
     assert s["voice"] == {"result": "lower", "items": 2, "paired": 2, "lower": 2, "candidate_mean": 0.1,
                           "control_mean": 0.4, "carried_over": 0}
     assert "voice" not in releases.run_summary({"voice": {"result": "made_up", "items": 1}})
+
+
+# ── review fixes (S301): the ledger cost, the stored control, no write after a hard stop, circular targets, DRY RUN ──
+
+def test_a_post_edit_candidate_row_costs_one_write_and_the_voice_write_is_kept_apart():
+    # r2_w5.ITEM_COST_SAMPLES_SQL reads candidate rows' cost_usd as ONE write (the median behind every reservation):
+    # the voice control write must never be charged to the candidate row (cis_app cannot UPDATE it afterwards)
+    store = FakeStore(_golden(), release=_tenant_release(), spend_per_writer_call=0.01)
+    out = _run(store, r2.R2Config(writer=WRITER, release_id="rel-1", cap_usd=5.0), VoiceWriter(store))
+    rows = [r for r in _rows(store, arm="candidate") if r["details"].get("voice")]
+    assert len(rows) == 2
+    assert all(r["cost_usd"] == 0.01 and r["details"]["voice"]["cost_usd"] == 0.01 for r in rows)
+    assert store.runs[out.run_id]["details"]["voice"]["cost_usd"] == 0.02
+
+
+class _NoWrite(Exception):
+    pass
+
+
+def _probe(release=None, exemplars=()):
+    calls = []
+
+    async def writer_fn(writer, inp, *, view, shared_inputs):
+        calls.append(view)
+        return {"content_text": "An invented brochure paragraph."}
+
+    async def views_for(tenant):
+        return None, {"tenant": tenant}
+
+    async def reserve():
+        return None
+
+    p = ve.VoiceProbe(release or _tenant_release(), None, WRITER, writer_fn, {}, views_for, _NoWrite,
+                      exemplars=exemplars)
+    return p, calls, reserve
+
+
+def _post_edit_item():
+    it = _item(350, "tune", writer=WRITER, tenant=TENANT_A, post_edit=True)
+    it["control_output"] = {"content_text": EDIT}
+    return it
+
+
+def _cand_row(text=EDIT):
+    return {"verdict": "pass", "output": {"content_text": text}, "details": {"qa_artefacts": []}}
+
+
+def test_the_stored_release_output_is_the_control_when_its_rejudge_failed():
+    p, calls, reserve = _probe()
+    row = _cand_row()
+    stored = {"content_text": "The stored release output, an invented paragraph."}
+    asyncio.run(p.observe(_post_edit_item(), row, {}, reserve, stored=stored))
+    assert row["details"]["voice"]["control_source"] == "stored" and calls == []
+    assert row["details"]["voice"]["control"] is not None and row["details"]["voice"]["cost_usd"] is None
+
+
+def test_no_voice_write_after_a_hard_stop():
+    p, calls, reserve = _probe()
+    row = _cand_row()
+    asyncio.run(p.observe(_post_edit_item(), row, {}, reserve, hard_stop=True))
+    v = row["details"]["voice"]
+    assert calls == [] and v["control_source"] == "hard_stop" and v["control"] is None
+
+
+def test_a_target_that_shares_text_with_a_pinned_example_is_left_out_of_the_pairs():
+    # circular evidence: a low distance would come from the copied example, not from the voice
+    p, _, reserve = _probe(exemplars=[("ex-9", EDIT)])
+    row = _cand_row()
+    asyncio.run(p.observe(_post_edit_item(), row, {}, reserve))
+    assert row["details"]["voice"]["target_overlap"] == ["ex-9"]
+    details: dict = {}
+    p.attach(details)
+    assert details["voice"]["target_overlap"] == 1 and details["voice"]["paired"] == 0
+    assert details["voice"]["result"] == "not_measured"
+    assert releases.run_summary({"voice": details["voice"]})["voice"]["target_overlap"] == 1
+
+
+def test_the_dry_run_adds_one_write_per_post_edit_item_of_a_tenant_release(monkeypatch):
+    from tests.unit.test_aa900_w0_eval_interim import _estimate_on
+    samples = [0.05] * 10
+    est_t = _estimate_on(FakeStore(_golden(), release=_tenant_release(), cost_samples=samples), monkeypatch,
+                         r2.R2Config(writer=WRITER, release_id="rel-1", cap_usd=5.0))
+    est_0 = _estimate_on(FakeStore(_golden(post_edit_items=0), release=_tenant_release(), cost_samples=samples),
+                         monkeypatch, r2.R2Config(writer=WRITER, release_id="rel-1", cap_usd=5.0))
+    assert est_t["calibration_scope"] == "writer" and est_t["voice_items"] == 2 and est_0["voice_items"] == 0
+    item = est_t["item_estimate"]["item_usd"]
+    judge = r2.cfg.JUDGE_CALL_ESTIMATE_USD
+    # two more planned items (write + judge each) and two voice writes
+    assert abs(est_t["estimated_usd_max"] - est_0["estimated_usd_max"] - (2 * (item + 2 * judge) + 2 * item)) < 0.01

@@ -11,11 +11,20 @@ The golden set holds, per tenant writer, items whose frozen output is the tenant
               active tenant release's eval output), else one extra write with the control view (the owner's active
               pointers, no candidate) made in the run under its eval label and its cap. That write is never stored as
               a result row (a control is regenerated only in a reverify run, CIS 284); the candidate row keeps the
-              two numbers and the control text's sha256 in `details.voice`.
+              two numbers, the control text's sha256 and the write's own spend (`cost_usd`) in `details.voice`.
+              The row's own `cost_usd` is the candidate's alone (it is set before the voice write): it feeds the
+              ledger median behind every later R2 reservation (r2_w5.ITEM_COST_SAMPLES_SQL), one row = one write.
+              No voice write for a candidate that hard-stopped (the run stops on it anyway): `control_source`
+              `hard_stop`, unpaired.
+  overlap     a target that shares a distinctive 6-word run with one of the release's pinned examples (the same
+              check as the carry-over, eval_checks.exemplar_copies) is circular evidence: a low distance would come
+              from the copied example, not from the voice. Such a record keeps `target_overlap` (the example ids)
+              and is left out of the paired counts and means (`target_overlap` counts them).
 
-The run's `details.voice` (voice_summary) counts the measured items, the paired ones (both numbers), how many got
-closer / further, the two means over the paired items, and `carried_over`: the candidates of the whole run that hold
-an `exemplar:<id>` QA trace (eval_checks.exemplar_copies, the n-gram check). `result`:
+The run's `details.voice` (voice_summary) counts the measured items, the paired ones (both numbers, no target overlap),
+how many got closer / further, the two means over the paired items, the voice writes' spend and `carried_over`: the
+candidates of the whole run that hold an `exemplar:<id>` QA trace (eval_checks.exemplar_copies, the n-gram check).
+`result`:
   carried_over   at least one candidate copied a pinned example (whatever the distances say);
   not_measured   no paired item (no post_edit item planned, or every control write failed);
   lower          the candidate mean is below the control mean;
@@ -81,10 +90,14 @@ def carried_codes(qa_codes: Iterable[str]) -> list[str]:
 
 def voice_summary(records: Iterable[dict], carried_over: int) -> dict:
     """The run's `details.voice` from the per-item records ({candidate, control, ...}) and its carry-over count."""
-    recs = [r for r in records if r and r.get("candidate") is not None]
-    paired = [r for r in recs if r.get("control") is not None]
+    records = [r for r in records if r]
+    recs = [r for r in records if r.get("candidate") is not None]
+    overlap = [r for r in recs if r.get("target_overlap")]
+    paired = [r for r in recs if r.get("control") is not None and not r.get("target_overlap")]
     out: dict = {"items": len(recs), "paired": len(paired), "lower": 0, "higher": 0, "same": 0,
-                 "candidate_mean": None, "control_mean": None, "carried_over": int(carried_over)}
+                 "candidate_mean": None, "control_mean": None, "carried_over": int(carried_over),
+                 "target_overlap": len(overlap),
+                 "cost_usd": round(sum(float(r.get("cost_usd") or 0.0) for r in records), 6)}
     for r in paired:
         key = "lower" if r["candidate"] < r["control"] else "higher" if r["candidate"] > r["control"] else "same"
         out[key] += 1
@@ -105,7 +118,8 @@ def summary_view(voice: Any) -> dict:
     and the counts / means only (never a sha or a text)."""
     if not isinstance(voice, dict) or voice.get("result") not in RESULTS:
         return {}
-    keep = ("items", "paired", "lower", "higher", "same", "candidate_mean", "control_mean", "carried_over")
+    keep = ("items", "paired", "lower", "higher", "same", "candidate_mean", "control_mean", "carried_over",
+            "target_overlap")
     return {"voice": {"result": voice["result"], **{k: voice[k] for k in keep
                                                      if isinstance(voice.get(k), (int, float))
                                                      and not isinstance(voice.get(k), bool)}}}
@@ -140,26 +154,37 @@ def _sha(obj: Any) -> str:
 
 class VoiceProbe:
     """The voice part of one R2 run. `views_for(tenant)` -> (control view, candidate view) and `writer_fn` are the
-    run's own; `stop` is the run's stop exception (a refused reservation leaves the item unpaired, never stops)."""
+    run's own; `stop` is the run's stop exception (a refused reservation leaves the item unpaired, never stops);
+    `spent()` is the run's logged spend (a voice write's own cost); `exemplars` the pinned (id, masked text)."""
 
     def __init__(self, release: Optional[dict], seed_fault: Optional[str], writer: str, writer_fn: Callable,
-                 shared_inputs: Any, views_for: Callable[[Optional[str]], Awaitable[tuple]], stop: type):
+                 shared_inputs: Any, views_for: Callable[[Optional[str]], Awaitable[tuple]], stop: type,
+                 spent: Optional[Callable[[], Awaitable[float]]] = None,
+                 exemplars: Iterable[tuple[str, str]] = ()):
         self.on = voice_on(release, seed_fault)
         self.writer, self.writer_fn, self.shared_inputs, self.views_for, self.stop = (
             writer, writer_fn, shared_inputs, views_for, stop)
+        self.spent, self.exemplars = spent, [e for e in exemplars or () if e and e[1]]
         self.records: list[dict] = []
         self.carried = 0
 
-    async def observe(self, item: dict, row: dict, controls: dict, reserve: Callable[[], Awaitable[None]]) -> None:
-        """After a candidate row is built, before it is stored: count a carried-over example; on a post_edit item add
-        the voice record to the row's details."""
+    async def observe(self, item: dict, row: dict, controls: dict, reserve: Callable[[], Awaitable[None]], *,
+                      stored: Optional[dict] = None, hard_stop: bool = False) -> None:
+        """After a candidate row is built and costed, before it is stored: count a carried-over example; on a
+        post_edit item add the voice record to the row's details. The control is the run's re-judged one, else the
+        item's stored release output (`stored`, also when its re-judge failed), else one voice write (never after a
+        hard stop)."""
         if not self.on or row.get("verdict") == "error" or not row.get("output"):
             return
         if carried_codes(row["details"].get("qa_artefacts") or ()):
             self.carried += 1
         if item.get("post_edit") and not item.get("trap"):
-            stored = (controls.get(item["item_id"]) or {}).get("output")
-            row["details"]["voice"] = await self.record(item, row["output"], stored, reserve)
+            ctl = (controls.get(item["item_id"]) or {}).get("output")
+            row["details"]["voice"] = await self.record(item, row["output"], ctl if ctl is not None else stored,
+                                                        reserve, hard_stop=hard_stop)
+
+    async def _spent(self) -> float:
+        return float(await self.spent()) if self.spent else 0.0
 
     async def _control(self, item: dict, reserve) -> tuple[Optional[dict], str]:
         try:
@@ -174,14 +199,25 @@ class VoiceProbe:
                            error=f"{type(e).__name__}: {str(e)[:200]}")
             return None, "error"
 
-    async def record(self, item: dict, output: dict, stored: Optional[dict], reserve) -> dict:
-        from services.writing_memory.eval_checks import flatten_text
+    async def record(self, item: dict, output: dict, stored: Optional[dict], reserve, *, hard_stop: bool = False
+                     ) -> dict:
+        from services.writing_memory.eval_checks import exemplar_copies, flatten_text
         target = flatten_text(item.get("control_output") or {})
-        ctl, source = (stored, "stored") if stored is not None else await self._control(item, reserve)
+        cost = None
+        if stored is not None:
+            ctl, source = stored, "stored"
+        elif hard_stop:
+            ctl, source = None, "hard_stop"
+        else:
+            before = await self._spent()
+            ctl, source = await self._control(item, reserve)
+            cost = round(max(await self._spent() - before, 0.0), 6)
         cand_d = await asyncio.to_thread(voice_distance, flatten_text(output), target)
         ctl_d = await asyncio.to_thread(voice_distance, flatten_text(ctl), target) if ctl is not None else None
+        overlap = [c.split(":", 1)[1] for c in await asyncio.to_thread(exemplar_copies, target, self.exemplars)]
         rec = {"target": "post_edit", "candidate": cand_d, "control": ctl_d, "control_source": source,
-               "control_sha256": _sha(ctl) if ctl is not None else None}
+               "control_sha256": _sha(ctl) if ctl is not None else None, "cost_usd": cost,
+               "target_overlap": overlap or None}
         self.records.append(rec)
         return rec
 

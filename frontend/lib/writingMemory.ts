@@ -210,7 +210,18 @@ export interface ReleaseRun {
 export interface RunVoice {
   result: "carried_over" | "not_measured" | "lower" | "not_lower";
   items?: number; paired?: number; lower?: number; higher?: number; same?: number;
-  candidate_mean?: number; control_mean?: number; carried_over?: number;
+  candidate_mean?: number; control_mean?: number; carried_over?: number; target_overlap?: number;
+}
+
+/** The numbers of the voice line: `line` = [candidate mean, control mean, closer, paired] when measured, else null;
+ *  `copied` drafts that copied a pinned example; `overlap` tenant edits left out (they share text with an example). */
+export function voiceFacts(v: RunVoice): { line: [string, string, number, number] | null; copied: number;
+  overlap: number } {
+  const { paired, candidate_mean: cand, control_mean: ctl } = v;
+  return {
+    line: paired && cand != null && ctl != null ? [cand.toFixed(3), ctl.toFixed(3), v.lower ?? 0, paired] : null,
+    copied: v.carried_over ?? 0, overlap: v.target_overlap ?? 0,
+  };
 }
 
 /** The tone of the voice line: copied examples or no gain are red, a lower distance green, nothing measured muted. */

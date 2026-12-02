@@ -30,7 +30,7 @@ import {
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
   EVIDENCE_NEEDED, RELEASE_STATUSES, WM_API, WRITERS, actorLabel, checkTone,
-  evidenceOk, evidenceWord, isUuid, monthStart, releaseActions, releaseTone, stratumLabel, voiceTone,
+  evidenceOk, evidenceWord, isUuid, monthStart, releaseActions, releaseTone, stratumLabel, voiceFacts, voiceTone,
   type ActiveReleases, type ContentClass, type PostActivationReport, type Release, type ReleaseDetail, type ReleaseRun,
   type ReleasesPage, type RunVoice, type Writer, type WriterSwitch,
 } from "@/lib/writingMemory";
@@ -256,7 +256,7 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
           {" · "}<span style={{ color: run.judge_counts ? K.success : K.danger }}>
             {t(run.judge_counts ? "kappaCounts" : "kappaNotCounts")}</span></div>)}
       {(s.kappa_strata ?? []).length > 1 && <KappaStrata s={s} />}
-      <VoiceLine v={s.voice} />
+      <VoiceLine v={s.voice} scope={s.calibration_scope} />
       {s.prompt_sha256 && <div style={{ color: K.muted }}>{t("prompt")} <span style={{ fontFamily: mono }}>
         {s.prompt_sha256.slice(0, 16)}</span>{s.git_sha ? t("code", s.git_sha.slice(0, 8)) : ""}</div>}
     </div>
@@ -265,19 +265,21 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
 
 // AA-921 WM-27: a tenant release's voice evidence — distance to the tenant's own edits with and without the release,
 // and whether any draft copied a pinned example. Evidence only (the run's verdict does not depend on it).
-function VoiceLine({ v }: { v?: RunVoice }) {
+// The calibration is writer-wide (every tenant's labelled items), so the kappa above is not tenant-only evidence.
+function VoiceLine({ v, scope }: { v?: RunVoice; scope?: string }) {
   const t = useT(R);
   if (!v) return null;
-  const tone = voiceTone(v);
-  const color = tone === "success" ? K.success : tone === "danger" ? K.danger : K.muted;
-  const copied = v.carried_over ?? 0;
+  const color = { success: K.success, danger: K.danger, muted: K.muted }[voiceTone(v)];
+  const f = voiceFacts(v);
   return (
-    <div style={{ color }}>
-      {v.paired && v.candidate_mean != null && v.control_mean != null
-        ? t("voiceLine", v.candidate_mean.toFixed(3), v.control_mean.toFixed(3), v.lower ?? 0, v.paired)
-        : t("voiceNotMeasured")}
-      {" · "}{copied > 0 ? t("voiceCarried", copied) : t("voiceNoCopy")}
-    </div>
+    <>
+      {scope === "writer" && <div style={{ color: K.muted }}>{t("calibrationWriter")}</div>}
+      <div style={{ color }}>
+        {f.line ? t("voiceLine", ...f.line) : t("voiceNotMeasured")}
+        {" · "}{f.copied > 0 ? t("voiceCarried", f.copied) : t("voiceNoCopy")}
+        {f.overlap > 0 && <>{" · "}{t("voiceOverlap", f.overlap)}</>}
+      </div>
+    </>
   );
 }
 

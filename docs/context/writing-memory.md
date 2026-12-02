@@ -198,7 +198,10 @@ frozen output is the tenant's own hand edit) the word edit distance of the candi
 (the control is the stored control output, else one extra write with the control view, kept only as numbers in the
 candidate row's `details.voice`), and the count of candidates carrying a pinned example (`exemplar:<id>`); the run's
 `details.voice.result` is `lower`, `not_lower`, `carried_over` or `not_measured`, shown on the release's Eval card.
-Evidence only: it never changes the verdict.
+Evidence only: it never changes the verdict. A candidate row's `cost_usd` stays one write (the ledger median); the
+voice write's spend is `details.voice.cost_usd`. No voice write after a hard stop. A target sharing a distinctive
+6-word run with a pinned example is left out of the pairs (`target_overlap`). Because calibration is writer-wide, a
+tenant release's `kappa_strata` lists other tenants too (the Eval card says so).
 **Shadow** (WM-21, `services/writing_memory/shadow.py`, job `writing_memory_shadow`): the candidate on recent real
 inputs (20; T2 / Facebook 50; a social release for every channel 50 Facebook + 20 others; repair-hint-only <= 10; a
 tenant release + 2 inputs of another tenant; golden tours excluded), QA-trace and

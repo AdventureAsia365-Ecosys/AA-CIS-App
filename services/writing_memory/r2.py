@@ -729,7 +729,8 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
             details["overspend_phase"] = phase
 
     judges_seen: dict[tuple, int] = {}
-    voice = ve.VoiceProbe(release, conf.seed_fault, writer, writer_fn, shared_inputs, views_for, _Stop)  # AA-921
+    voice = ve.VoiceProbe(release, conf.seed_fault, writer, writer_fn, shared_inputs, views_for, _Stop,  # AA-921
+                          spent=spent, exemplars=exemplar_texts)
 
     async def judge(item: dict, output: dict, arm: str):
         # S256 source parity: the judge reads what the AA-729 panel read (eval_judge.judge_source_text), not the
@@ -878,8 +879,10 @@ async def run_r2(store: Store, conf: R2Config, *, writer_fn: WriterFn, judge_fn:
                                                 shared_inputs=shared_inputs, judge=judge, checks=checks,
                                                 control=controls.get(it["item_id"]), counts=out.judge_counts,
                                                 row=result_row, family_models=family_models)
-                    await voice.observe(it, row, controls, functools.partial(reserve, estimate_item["item_usd"], phase))
-                    row["cost_usd"] = round(max(await spent() - before, 0.0), 6)
+                    row["cost_usd"] = round(max(await spent() - before, 0.0), 6)   # one write: the ledger median
+                    await voice.observe(it, row, controls, functools.partial(reserve, estimate_item["item_usd"], phase),
+                                        stored=control_text(sources.get(it["item_id"]), it)[0],
+                                        hard_stop=cmp["hard_stop"] is not None)
                     await store.insert_result(row)
                     judge_mixed(phase)
                     if row["verdict"] == "error":
