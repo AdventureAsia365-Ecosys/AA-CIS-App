@@ -19,10 +19,12 @@ import {
   type ColumnDef,
 } from "../../_kit";
 import {
-  accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, pdfFilename, sealNote, statusTone,
-  type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
+  accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, officialTotal, pdfFilename, sealNote,
+  statusTone, type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
 } from "@/lib/awsBills";
 import { usd } from "@/lib/platform";
+import InvoicePanel from "./AwsBillInvoice";
+import { INVOICE } from "./awsBillInvoice.messages";
 import { BILLS } from "./awsBills.messages";
 
 const LIST_KEY = ["aws-bills"] as const;
@@ -165,7 +167,8 @@ function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) =>
     { id: "account", accessorFn: (r) => accountText(r.label, r.account_id), header: t("colAccount"),
       cell: (c) => <AccountCell r={c.row.original} /> },
     { id: "month", accessorFn: (r) => r.month, header: t("colMonth"), cell: (c) => <MonthCell r={c.row.original} /> },
-    money("unblended_total", t("colTotal"), true),
+    { id: "total", accessorFn: (r) => officialTotal(r), header: t("colTotal"), meta: { align: "right" },
+      cell: (c) => <TotalCell r={c.row.original} /> },
     money("net_unblended_total", t("colNet")),
     money("tax_total", t("colTax")),
     money("credit_total", t("colCredits")),
@@ -186,6 +189,19 @@ function BillsTable({ rows, onOpen }: { rows: BillRow[]; onOpen: (r: BillRow) =>
       onRowClick={onOpen}
       tableMinWidth={900}
     />
+  );
+}
+
+/** The month's official figure (AA-1277: the reseller invoice amount when one is approved, marked), else the Cost
+ *  Explorer total; a mark when a recorded invoice waits for approval. */
+function TotalCell({ r }: { r: BillRow }) {
+  const t = useT(INVOICE);
+  return (
+    <span style={{ ...num, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+      <span style={{ fontWeight: 600 }}>{usd(officialTotal(r))}</span>
+      {r.invoice && <span style={noteStyle} title={t("tableMarkTitle")}>{t("tableMark")}</span>}
+      {!r.invoice && r.invoice_pending && <span style={{ ...noteStyle, color: K.amber }}>{t("pendingMark")}</span>}
+    </span>
   );
 }
 
@@ -251,6 +267,7 @@ function BillDrawer({ open, onClose, onClosed }: {
 }) {
   const t = useT(BILLS);
   const lang = useLang();
+  const qc = useQueryClient();
   const key = ["aws-bill", open?.account, open?.month] as const;
   const bill = useQuery({
     queryKey: key,
@@ -268,7 +285,8 @@ function BillDrawer({ open, onClose, onClosed }: {
       footer={b && <DrawerFooter b={b} csv={csv} pdf={pdf} onClose={() => setConfirm(true)} />}>
       {bill.isError
         ? <ErrorState message={errorText(bill.error) || t("loadError")} onRetry={() => bill.refetch()} />
-        : b ? <BillDetailView b={b} csvError={csv.error ?? pdf.error} pdfMismatch={pdf.mismatch} /> : <Skeleton />}
+        : b ? <BillDetailView b={b} csvError={csv.error ?? pdf.error} pdfMismatch={pdf.mismatch}
+          onChanged={() => { qc.invalidateQueries({ queryKey: key }); onClosed(); }} /> : <Skeleton />}
       {b && <CloseDialog b={b} open={confirm} queryKey={key} onCancel={() => setConfirm(false)}
         onDone={() => { setConfirm(false); onClosed(); }} />}
     </Drawer>
@@ -288,7 +306,7 @@ function DrawerFooter({ b, csv, pdf, onClose }: {
       <Button variant="secondary" size="sm" onClick={() => pdf.download(b)} disabled={pdf.busy}>
         <FileText size={13} /> {pdf.busy ? t("downloading") : t("downloadPdf")}
       </Button>
-      {canClose(role, b.status) && (
+      {canClose(role, b.status, b.invoice_pending) && (
         <WriteOnly>
           <Button variant="danger" size="sm" onClick={onClose}><Lock size={13} /> {t("closeMonth")}</Button>
         </WriteOnly>
@@ -297,8 +315,11 @@ function DrawerFooter({ b, csv, pdf, onClose }: {
   );
 }
 
-function BillDetailView({ b, csvError, pdfMismatch }: { b: BillDetail; csvError: string | null; pdfMismatch: boolean }) {
+function BillDetailView({ b, csvError, pdfMismatch, onChanged }: {
+  b: BillDetail; csvError: string | null; pdfMismatch: boolean; onChanged: () => void;
+}) {
   const t = useT(BILLS);
+  const ti = useT(INVOICE);
   const { role } = useAdminIdentity();
   return (
     <div data-testid="aws-bill-detail" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
@@ -309,12 +330,14 @@ function BillDetailView({ b, csvError, pdfMismatch }: { b: BillDetail; csvError:
       </div>
       <BillTimes b={b} />
       <SealLine b={b} />
+      <InvoicePanel b={b} onChanged={onChanged} />
       <Totals b={b} />
       <Groups title={t("byService")} groups={b.by_service} />
       <Groups title={t("byEntity")} groups={b.by_billing_entity} />
       {csvError && <div style={{ ...noteStyle, color: K.danger }}>{t("downloadFailed", csvError)}</div>}
       {pdfMismatch && <div style={{ ...noteStyle, color: K.danger }}>{t("sealMismatchDownload")}</div>}
       {b.status === "final" && role !== "admin" && <div style={noteStyle}>{t("closeAdminOnly")}</div>}
+      {b.status === "final" && role === "admin" && b.invoice_pending && <div style={noteStyle}>{ti("closeWaits")}</div>}
     </div>
   );
 }
@@ -365,7 +388,7 @@ function CloseDialog({ b, open, queryKey, onCancel, onDone }: {
       onClose={() => { close.reset(); onCancel(); }}
       onConfirm={() => close.mutate()}
       title={t("closeTitle", monthName)}
-      body={t("closeBody", accountText(b.label, b.account_id), monthName, usd(b.unblended_total))}
+      body={t("closeBody", accountText(b.label, b.account_id), monthName, usd(officialTotal(b)))}
       confirmLabel={t("closeConfirm")}
       destructive
       busy={close.isPending}

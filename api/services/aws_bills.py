@@ -42,7 +42,8 @@ logger = structlog.get_logger()
 __all__ = ["ALL", "AUDIT_ACTION", "AUDIT_CORRECTION_QUEUED", "AUDIT_REVISION", "BillStateConflict", "BillsUnavailable",
            "SYSTEM_ACTOR", "WEAK_ANSWER_DROP_SHARE", "audit_correction_queued", "backfill_months", "bill_accounts",
            "bill_csv", "close_day", "close_month", "csv_text", "get_bill", "list_bills", "months_to_refresh",
-           "parse_month", "refresh", "refresh_enabled", "status_for", "usage_of", "weak_answer", "weak_drop_share"]
+           "invoice_view", "parse_month", "refresh", "refresh_enabled", "status_for", "usage_of", "weak_answer",
+           "weak_drop_share"]
 
 AUDIT_ACTION = "aws_bill.close"
 AUDIT_CORRECTION_QUEUED = "aws_bill.correction_queued"
@@ -163,9 +164,12 @@ def months_to_refresh(today: date, latest_status: dict[date, str]) -> list[date]
 
 def plan_write(latest: Optional[dict], correction: bool) -> Optional[str]:
     """What a refresh does with a fetched month: 'insert' (revision 1), 'update' (the open revision), 'revise' (a new
-    revision after a closed one) or None (leave it)."""
+    revision after a closed one) or None (leave it). AA-1277: a month whose latest revision is backed by a reseller
+    invoice is never replaced by Cost Explorer, a correction included (only a newer approved invoice changes it)."""
     if latest is None:
         return "insert"
+    if latest.get("source") == "invoice":
+        return None
     status = latest["status"]
     if status == "estimated":
         return "update"
@@ -221,7 +225,7 @@ def _plain(v: Any) -> str:
 _AUDIT_SQL = ("INSERT INTO acp_shared.audit_log (actor, action, resource_type, resource_id, details) "
               "VALUES ($1, $2, $3, $4, $5::jsonb)")
 _LATEST_SQL = """
-    SELECT DISTINCT ON (account_key, month) bill_id, account_key, month, revision, status, unblended_total,
+    SELECT DISTINCT ON (account_key, month) bill_id, account_key, month, revision, status, source, unblended_total,
            (SELECT coalesce(sum(l.unblended), 0) FROM shared.aws_bill_line l
              WHERE l.bill_id = b.bill_id AND l.dimension = 'service' AND l.record_type = ANY($3::text[])) AS usage_total
       FROM shared.aws_bill_month b
@@ -284,7 +288,8 @@ async def _store_month(pool: Any, account_key: str, bill: dict, today: date, clo
             rows = await conn.fetch(_LATEST_SQL, account_key, [month], _USAGE_TYPES)
             latest = dict(rows[0]) if rows else None
             action = plan_write(latest, correction)
-            out["action"] = action or f"kept_{latest['status']}"
+            out["action"] = action or ("kept_invoice" if latest.get("source") == "invoice"
+                                       else f"kept_{latest['status']}")
             if action is None:
                 return out
             weak = None if (correction or latest is None) else weak_answer(
@@ -392,19 +397,27 @@ async def refresh(pool: Any, today: date, *, months: Optional[Iterable[date]] = 
 
 # ── reads ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-_LIST_SQL = """
+# AA-1277 (CIS 514): the linked reseller invoice (the official figure) and whether a proposal of the month is open.
+_INVOICE_COLS = """, b.source, b.invoice_id, i.invoice_number, i.invoice_date, i.amount_usd AS invoice_amount_usd,
+           i.estimate_usd AS invoice_estimate_usd,
+           EXISTS (SELECT 1 FROM shared.aws_bill_invoice p WHERE p.account_key = b.account_key AND p.month = b.month
+                    AND p.status = 'proposed') AS invoice_pending"""
+_LIST_SQL = f"""
     SELECT b.bill_id, b.account_key, b.month, b.revision, b.status, b.unblended_total, b.net_unblended_total,
            b.tax_total, b.credit_total, b.refund_total, b.marketplace_total, b.estimated, b.fetched_at, b.final_at,
-           b.closed_at, b.closed_by, count(*) OVER (PARTITION BY b.account_key, b.month) AS revisions
+           b.closed_at, b.closed_by, count(*) OVER (PARTITION BY b.account_key, b.month) AS revisions{_INVOICE_COLS}
       FROM shared.aws_bill_month b
+      LEFT JOIN shared.aws_bill_invoice i ON i.invoice_id = b.invoice_id
      ORDER BY b.account_key, b.month DESC, b.revision DESC
 """
-_BILL_SQL = """
-    SELECT bill_id, account_key, month, revision, status, unblended_total, net_unblended_total, tax_total, credit_total,
-           refund_total, marketplace_total, estimated, fetched_at, final_at, closed_at, closed_by
-      FROM shared.aws_bill_month
-     WHERE account_key = $1 AND month = $2 AND ($3::int IS NULL OR revision = $3)
-     ORDER BY revision DESC
+_BILL_SQL = f"""
+    SELECT b.bill_id, b.account_key, b.month, b.revision, b.status, b.unblended_total, b.net_unblended_total,
+           b.tax_total, b.credit_total, b.refund_total, b.marketplace_total, b.estimated, b.fetched_at, b.final_at,
+           b.closed_at, b.closed_by{_INVOICE_COLS}
+      FROM shared.aws_bill_month b
+      LEFT JOIN shared.aws_bill_invoice i ON i.invoice_id = b.invoice_id
+     WHERE b.account_key = $1 AND b.month = $2 AND ($3::int IS NULL OR b.revision = $3)
+     ORDER BY b.revision DESC
      LIMIT 1
 """
 _LINES_SQL = """
@@ -445,7 +458,30 @@ def _bill_row(r: Any) -> dict:
     for f in TOTAL_FIELDS:
         out[f] = float(Decimal(r[f]).quantize(CENT, rounding=ROUND_HALF_UP))
         out[f"{f}_exact"] = _plain(r[f])
+    out.update(invoice_view(r))
     return out
+
+
+def _money(v: Any) -> Optional[float]:
+    return None if v is None else float(Decimal(v).quantize(CENT, rounding=ROUND_HALF_UP))
+
+
+def invoice_view(r: Any) -> dict:
+    """AA-1277: ``source``, ``invoice`` (the linked reseller invoice: number, date, amount, the Cost Explorer estimate
+    the approver saw and the difference; None for a Cost Explorer bill), ``official_total`` (the invoice amount, else
+    the Cost Explorer unblended total) and ``invoice_pending`` (an open proposal for the month) of a bill row."""
+    invoice = None
+    official = Decimal(r["unblended_total"])
+    if r["invoice_id"] is not None:
+        amount = Decimal(r["invoice_amount_usd"])
+        estimate = r["invoice_estimate_usd"]
+        invoice = {"invoice_id": r["invoice_id"], "invoice_number": r["invoice_number"],
+                   "invoice_date": r["invoice_date"].isoformat(), "amount_usd": _money(amount),
+                   "estimate_usd": _money(estimate),
+                   "delta_usd": None if estimate is None else _money(amount - Decimal(estimate))}
+        official = amount
+    return {"source": r["source"], "invoice": invoice, "official_total": _money(official),
+            "official_total_exact": _plain(official), "invoice_pending": bool(r["invoice_pending"])}
 
 
 async def list_bills(pool: Any) -> dict:
@@ -551,19 +587,28 @@ def bill_csv(bill: dict) -> str:
         net = bill["net_unblended_total_exact"] if f == "unblended_total" else ""
         w.writerow([*head, "total", "", f, "", _cents(bill[f"{f}_exact"]), _cents(net) if net else "",
                     "true" if bill["estimated"] else "false"])
+    inv = bill.get("invoice")
+    if inv:   # AA-1277: the reseller invoice is the official figure; the totals above are the Cost Explorer estimate
+        w.writerow([*head, "invoice", "", csv_text(inv["invoice_number"]), inv["invoice_date"],
+                    _cents(inv["amount_usd"]), "", "false"])
+        w.writerow([*head, "total", "", "official_total", "", _cents(bill["official_total_exact"]), "", "false"])
+        if inv["delta_usd"] is not None:
+            w.writerow([*head, "total", "", "invoice_minus_estimate", "", _cents(inv["delta_usd"]), "", "false"])
     return buf.getvalue()
 
 
 # ── close ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 _LOCK_LATEST_SQL = """
-    SELECT bill_id, revision, status, unblended_total, net_unblended_total, fetched_at
+    SELECT bill_id, revision, status, source, invoice_id, unblended_total, net_unblended_total, fetched_at
       FROM shared.aws_bill_month
      WHERE account_key = $1 AND month = $2
      ORDER BY revision DESC
      LIMIT 1
        FOR UPDATE
 """
+_OPEN_INVOICE_SQL = ("SELECT EXISTS (SELECT 1 FROM shared.aws_bill_invoice WHERE account_key = $1 AND month = $2 "
+                     "AND status = 'proposed')")
 _CLOSE_SQL = """
     UPDATE shared.aws_bill_month SET status = 'closed', closed_at = now(), closed_by = $2
      WHERE bill_id = $1 AND status = 'final'
@@ -572,7 +617,8 @@ _CLOSE_SQL = """
 
 async def close_month(pool: Any, account_key: str, month: date, actor: str) -> dict:
     """Close (freeze) the latest revision of a final month, with its audit row, in one transaction. Raises LookupError
-    (no bill), BillStateConflict (not final: estimated or already closed), BillsUnavailable (before CIS 502)."""
+    (no bill), BillStateConflict (not final: estimated or already closed; or ``invoice_pending``: a reseller invoice
+    proposal of the month is open, AA-1277), BillsUnavailable (before CIS 502)."""
     try:
         async with pool.acquire() as conn:
             async with conn.transaction():
@@ -581,11 +627,14 @@ async def close_month(pool: Any, account_key: str, month: date, actor: str) -> d
                     raise LookupError(f"{account_key} {month:%Y-%m}")
                 if row["status"] != "final":
                     raise BillStateConflict(row["status"])
+                if await conn.fetchval(_OPEN_INVOICE_SQL, account_key, month):   # AA-1277: a figure under review
+                    raise BillStateConflict("invoice_pending")
                 await conn.execute(_CLOSE_SQL, row["bill_id"], actor[:64])
                 details = {"account_key": account_key, "month": month.strftime("%Y-%m"),
                            "revision": row["revision"], "unblended_total": _plain(row["unblended_total"]),
                            "net_unblended_total": _plain(row["net_unblended_total"]),
-                           "fetched_at": _iso(row["fetched_at"])}
+                           "fetched_at": _iso(row["fetched_at"]), "source": row["source"],
+                           "invoice_id": row["invoice_id"]}
                 await conn.execute(_AUDIT_SQL, actor[:64], AUDIT_ACTION, "aws_bill_month",
                                    f"{account_key}/{month:%Y-%m}/r{row['revision']}", json.dumps(details))
     except asyncpg.exceptions.UndefinedTableError as e:
