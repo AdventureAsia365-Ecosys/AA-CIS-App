@@ -127,10 +127,15 @@ def test_closing_check_refuses_a_view_that_keeps_a_synthetic_tour(cur):
     body = t289._body(MIGRATION).replace(
         "   AND NOT (COALESCE(pt.aa_name, '') || E'\\n' || COALESCE(rt.src_name, '')) ~* " + RULE + ";", ";")
     assert body != t289._body(MIGRATION)
-    # back to 273's rows first, so the before-count sees the synthetic tours again
+    # back to 273's rows first (the mutated statement is 273's), so the before-count sees the synthetic tours again
+    view = "CREATE OR REPLACE VIEW catalog._live_tour AS" + body.split(
+        "CREATE OR REPLACE VIEW catalog._live_tour AS", 1)[1].split(";\n", 1)[0] + ";"
     cur.execute("SAVEPOINT aa1223_518")
     try:
-        t289._apply(cur, "273_published_tours_updated_at.sql")
+        cur.execute("GRANT CREATE ON SCHEMA catalog TO catalog_owner")
+        cur.execute("SET LOCAL ROLE catalog_owner")
+        cur.execute(view)
+        cur.execute("RESET ROLE")
         cur.execute("SET LOCAL ROLE cis_owner")
         with pytest.raises(psycopg2.Error, match="migration 518: catalog._live_tour has"):
             cur.execute(body)
