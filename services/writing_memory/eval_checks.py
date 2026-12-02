@@ -11,6 +11,7 @@
   (S257, reported on every run; the gate stays the overall kappa).
 - `plan_phases`: probe (<= 3, the traps first) -> tune (70% split) -> holdout (30% split) of the affected tiers.
 - `compare_item`, `tune_decision`, `holdout_decision`: the paired criterion of quality-system design §4.2.
+- `stop_on_hard`, `deferred_stop` (AA-1169 r6): a pre-registered run records a pipeline-word hard stop and goes on.
 - `shadow_size`, `shadow_quota`: WM-21 scope 1 (20 / 50 / <= 10 / 0; t9_social with no channel: 50 Facebook + 20).
 
 Every result here is counts, codes and ids: never text (outputs are tenant text).
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional
 
 from services.writing_memory import config as cfg
 
@@ -478,6 +479,41 @@ def compare_item(*, control: Optional[dict], candidate: dict, counts: bool, trap
     return out
 
 
+# ── AA-1169 r6 (S301): the hard stop a pre-registered measurement records and measures past ───────────────────────
+# w5-t9-r5 ended after 1 of 12 items: the first blog wrote "the source describes ..." (pipeline:source, hard stop 3
+# since r4) and the run stopped, so the proof could not be decided. The words stay a hard stop (row hard_stop, verdict
+# fail, counted in details.counts.hard_stops and the W5 `hard_stops` metric); only the run goes on to its last item.
+
+def measured_hard_stop(cmp: dict, qa_codes: Iterable[str]) -> bool:
+    """Hard stop 3 whose every QA trace is a `pipeline:<label>` code (pipeline_words.qa_codes: the writer's prose
+    naming its own input, a defect of that one item). A machine trace (key, class id, citation tag, gate, A1 code,
+    rule or exemplar copy), an isolation leak, a trap and hard stop 1 are never one."""
+    codes = list(qa_codes or ())
+    return cmp.get("hard_stop") == 3 and bool(codes) and all(str(c).startswith("pipeline:") for c in codes)
+
+
+def stop_on_hard(cmp: dict, item: dict, row: dict, details: dict, *, measure: bool,
+                 stop: Callable[[str, str], Exception]) -> None:
+    """Raise `stop(reason, phase)`, the R2 runner's stop for an item's hard stop, unless a pre-registered run
+    (`measure`) records a measured_hard_stop and goes on (never on a probe item): then the first such phase and the
+    count go into `details['measured_hard_stop']` for deferred_stop. `row`: the item's candidate result row."""
+    eff = result_phase(item)          # a tune item run in the probe is a tune item
+    if measure and eff != "probe" and measured_hard_stop(cmp, (row.get("details") or {}).get("qa_artefacts")):
+        seen = details.setdefault("measured_hard_stop", {"phase": eff, "items": 0})
+        seen["items"] += 1
+        return
+    raise stop("probe_fail" if eff == "probe" else "hard_stop", eff)
+
+
+def deferred_stop(stop_reason: str, stopped_phase: str, details: dict) -> tuple[str, str]:
+    """The run's (stop_reason, stopped_phase) after its loop: a run that completed with a measured hard stop ends as
+    `hard_stop` (verdict fail, as before r6) at the phase of the first one; every other end is unchanged."""
+    seen = details.get("measured_hard_stop")
+    if stop_reason == "completed" and seen:
+        return "hard_stop", seen["phase"]
+    return stop_reason, stopped_phase
+
+
 def paired_stats(rows: Iterable[dict]) -> dict:
     rows = list(rows)
     return {"paired": sum(1 for r in rows if r.get("paired")), "new_fail": sum(1 for r in rows if r.get("new_fail")),
@@ -547,8 +583,8 @@ def shadow_probe_count(scope: str, other_tenants: int) -> int:
     return min(cfg.SHADOW_PROBE_INPUTS, max(0, other_tenants))
 
 
-__all__ = ["STRATUM_DIMS", "cohen_kappa", "compare_item", "control_mode", "criterion_met", "exemplar_copies",
-           "flatten_text",
+__all__ = ["STRATUM_DIMS", "cohen_kappa", "compare_item", "control_mode", "criterion_met", "deferred_stop",
+           "exemplar_copies", "flatten_text", "measured_hard_stop", "stop_on_hard",
            "injection_violations", "isolation_probe", "item_strata", "judge_counts", "kappa_by_stratum", "kappa_max",
            "label_counts", "paired_stats", "plan_phases", "qa_artefacts", "result_phase", "selected_tiers",
            "shadow_probe_count", "shadow_quota", "shadow_size", "shingles", "strata_below", "strata_label_counts",

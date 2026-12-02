@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "w5-t9-r6",
+  "workflow": "t9",
+  "status": "registered",
+  "registered_by": "tech_lead",
+  "registered_on": "2026-12-02",
+  "golden_set": {
+    "name": "aa729",
+    "version": "1.7.0"
+  },
+  "eval_split": "gate",
+  "sample_ids": [
+    "t9b-006",
+    "t9b-008",
+    "t9b-013",
+    "t9b-014",
+    "t9b-019",
+    "t9b-020",
+    "t9b-024",
+    "t9b-025",
+    "t9b-028",
+    "t9b-029",
+    "t9b-033",
+    "t9b-034"
+  ],
+  "noise_sample_ids": [],
+  "release_id": null,
+  "judge": {
+    "model_key": "gpt-6-luna-openai",
+    "connection": "openai-direct",
+    "instrument": "aa1048-two-step-v7",
+    "advisory": true
+  },
+  "metrics": [
+    {
+      "name": "fail_claims_per_item",
+      "kind": "computed",
+      "direction": "lower",
+      "primary": true
+    },
+    {
+      "name": "item_fail_rate",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "first_pass_yield",
+      "kind": "computed",
+      "direction": "higher",
+      "target": {
+        "op": ">=",
+        "value": 0.3
+      }
+    },
+    {
+      "name": "writer_requests_per_object",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 5
+      }
+    },
+    {
+      "name": "writer_cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0.25
+      }
+    },
+    {
+      "name": "cost_per_object_usd",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "requests_per_object",
+      "kind": "computed",
+      "direction": "lower"
+    },
+    {
+      "name": "hard_stops",
+      "kind": "computed",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "contract_violations",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    },
+    {
+      "name": "unsupported_trip_promises_panel_read_12",
+      "kind": "external",
+      "direction": "lower",
+      "target": {
+        "op": "<=",
+        "value": 0
+      }
+    }
+  ],
+  "decision": {
+    "rule": "non_inferior",
+    "metric": "fail_claims_per_item",
+    "margin_abs": 4.0,
+    "alpha": 0.05,
+    "noise_se_k": 2.0
+  },
+  "requirements": {
+    "paired_all": true,
+    "max_mixed_judges": 0,
+    "max_hard_stop_1": 0
+  },
+  "power": {
+    "min_power": 0.8,
+    "writer_sd": 4.6,
+    "claims_per_item": 60
+  },
+  "cap_usd": 5.0,
+  "note": "AA-1169 fifth re-measure of the W5 T9 writer proof (S301, 02/12/2026): w5-t9-r5 unchanged except id and note. The w5-t9-r5 arm-B run stopped after the first of its 12 items (0.53 USD on the ledger): that blog (t9b-006) wrote 'the source describes the result as ...', a pipeline-word QA trace (pipeline:source, hard stop 3 since r4; F13_leak blocks it in the gate too), and the R2 runner ended the run at the first hard stop, so r5 holds 1 paired item and its B arm cannot run again (a rerun of an arm with results is refused). The r5 day-orientation change held on that draft ('Days 3 to 5 of this journey follow ...' passed). Since AA-1169 r6 a PRE-REGISTERED run records a hard stop 3 whose every QA trace is a pipeline:<label> code (row hard_stop, verdict fail, counted in hard_stops) and goes on to its last item, then ends hard_stop / fail; machine traces, isolation leaks, traps and hard stop 1 still end it at once, and the pipeline words and the F13_leak gate are unchanged. Same 12 t9_blog GATE items, judge and instrument, metrics, decision, power and writer (t9_write v13 with cis.t9.blog_claim_rule ON, the F17 wildlife_sighting and place_geography checks in shadow) as w5-t9-r5; the DRY plan names A's control run, written WITHOUT the claim block. Targets: first_pass_yield >= 0.3, errors per blog non_inferior (margin 4.0), hard_stops 0 (each blog naming its input now counts here instead of ending the run), contract_violations 0 and unsupported_trip_promises_panel_read_12 0 (the agent panel read of the 12 B blogs, plus the $0 replays). Cost: about 1.5 USD expected (r4: 1.38), cap 5 USD, the run command uses 4.8."
+}
