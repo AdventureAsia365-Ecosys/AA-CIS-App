@@ -45,11 +45,18 @@ test("a picker offers the enabled currencies, narrowed by the field's own list, 
   // a stored EUR row: shown last, not selectable
   assert.deepEqual(currencyChoices(["USD"], { current: "eur" }), [
     { code: "USD", selectable: true },
-    { code: "EUR", selectable: false },
+    { code: "EUR", selectable: false, reason: "not_enabled" },
   ]);
   assert.deepEqual(currencyChoices(["USD"], { current: "USD" }), [{ code: "USD", selectable: true }]);
   // a field that accepts nothing enabled: only the stored value, not selectable
-  assert.deepEqual(currencyChoices(["USD"], { allowed: ["EUR"], current: "EUR" }), [{ code: "EUR", selectable: false }]);
+  assert.deepEqual(currencyChoices(["USD"], { allowed: ["EUR"], current: "EUR" }), [
+    { code: "EUR", selectable: false, reason: "not_enabled" },
+  ]);
+  // enabled, but outside the field's own list (no FX rate today): "not offered", not "not enabled"
+  assert.deepEqual(currencyChoices(["USD", "EUR"], { allowed: ["USD"], current: "EUR" }), [
+    { code: "USD", selectable: true },
+    { code: "EUR", selectable: false, reason: "not_offered" },
+  ]);
   assert.deepEqual(currencyChoices(["USD"], { allowed: ["EUR"] }), []);
 });
 

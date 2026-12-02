@@ -20,7 +20,9 @@
 AA-1219 (USD only, the enabled currencies of AA-1191): the list serves ``enabled_currencies`` so the page offers only
 those; a save in a currency that is not enabled is refused (422 ``currency_not_enabled``) unless it keeps the tour's
 stored currency unchanged, and Accept skips a parser suggestion in such a currency (reason ``currency_not_enabled``).
-A stored price in a closed currency stays as it is (confirming it changes nothing in its currency).
+Import follows the same rule (such a line, or Confirm on such a suggestion, is an error) and "Parse source texts"
+does not write a parse in a closed currency (counted in ``currency_not_enabled``). A stored price in a closed currency
+stays as it is (confirming it changes nothing in its currency).
 
 Root ADR 0005 d7: a reference price, never a selling price; the free text stays in raw_tours.price_raw. Who may call
 (api/core/staff_authz.py POLICY): reads reference_price.read (admin, content_lead, content, customer_success, finance,
@@ -173,9 +175,10 @@ async def parse_reference_prices(body: RefPriceParseBody, request: Request,
                                  x_admin_user_id: Optional[str] = Header(None)):
     actor = _actor(x_admin_user_id)
     try:
+        allowed = await enabled_currency.aenabled()
         async with _pool(request).acquire() as conn, conn.transaction():
             summary, changes = await store.parse_missing(conn, actor=actor, dry_run=body.dry_run,
-                                                         live_only=body.live_only)
+                                                         live_only=body.live_only, allowed=allowed)
             await _audit(conn, actor, changes)
     except asyncpg.exceptions.UndefinedTableError:
         raise HTTPException(status_code=503, detail=_NOT_MIGRATED) from None
@@ -196,15 +199,17 @@ async def import_reference_prices(body: RefPriceImportBody, request: Request,
     except workbook.WorkbookError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
     try:
+        allowed = await enabled_currency.aenabled()
         async with _pool(request).acquire() as conn, conn.transaction():
-            plan, values = await store.plan_import(conn, lines)
+            plan, values = await store.plan_import(conn, lines, allowed=allowed)
             applied: list[store.Change] = []
             if not body.dry_run:
                 if plan.errors:
                     raise HTTPException(status_code=422, detail={
                         "message": f"{plan.errors} line(s) have errors: fix them and import again (nothing was saved)",
                         "summary": plan.summary(), "rows": plan.rows})
-                applied = await store.apply_import(conn, values, actor=actor, confirm_keys=plan.confirm)
+                applied = await store.apply_import(conn, values, actor=actor, confirm_keys=plan.confirm,
+                                                   allowed=allowed)
                 await _audit(conn, actor, applied, {"import_lines": len(lines)})
     except asyncpg.exceptions.UndefinedTableError:
         raise HTTPException(status_code=503, detail=_NOT_MIGRATED) from None

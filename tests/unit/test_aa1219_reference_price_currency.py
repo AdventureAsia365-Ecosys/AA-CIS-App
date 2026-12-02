@@ -57,3 +57,32 @@ def test_accept_skips_a_suggestion_in_a_closed_currency(make_client, usd_only):
     conn = RouteConn(_rows())
     r = make_client(conn).post("/admin/reference-prices/accept", json={"source_keys": ["a", "e"]}, headers=_h())
     assert r.json() == {"confirmed": ["a"], "skipped": [{"source_key": "e", "reason": "currency_not_enabled"}]}
+
+
+def test_import_refuses_a_move_into_a_closed_currency_but_keeps_a_stored_one(make_client, usd_only):
+    conn = RouteConn(_rows())
+    client = make_client(conn)
+    moved = base._file([["Key", "Amount", "Currency", "Basis"], ["a", 900, "EUR", "per_person"]])
+    r = client.post("/admin/reference-prices/import", json={"file_base64": moved, "dry_run": False}, headers=_h())
+    assert r.status_code == 422 and r.json()["detail"]["summary"]["errors"] == 1
+    assert "EUR is not an enabled currency" in r.json()["detail"]["rows"][0]["error"]
+    assert conn.rows["a"]["amount"] is None and conn.audit == []
+    # the stored THB price with a new note keeps its currency: imported
+    kept = base._file([["Key", "Amount", "Currency", "Basis", "Note"],
+                       ["s", 30000, "THB", "per_person", "Contract rate"]])
+    r = client.post("/admin/reference-prices/import", json={"file_base64": kept, "dry_run": False}, headers=_h())
+    assert r.status_code == 200 and r.json()["applied"] == 1 and conn.rows["s"]["currency"] == "THB"
+    # Confirm = yes on a suggestion in a closed currency is an error line, never saved
+    yes = base._file([["Key", "Amount", "Currency", "Basis", "Confirm"], ["e", None, None, None, "yes"]])
+    r = client.post("/admin/reference-prices/import", json={"file_base64": yes, "dry_run": False}, headers=_h())
+    assert r.status_code == 422 and r.json()["detail"]["rows"][0]["action"] == "error"
+    assert "EUR, which is not enabled" in r.json()["detail"]["rows"][0]["error"]
+    assert conn.rows["e"]["amount"] is None
+
+
+def test_parse_source_texts_does_not_write_a_parse_in_a_closed_currency(make_client, usd_only):
+    conn = RouteConn(_rows())
+    client = make_client(conn)
+    r = client.post("/admin/reference-prices/parse", json={"dry_run": False}, headers=_h())
+    assert r.status_code == 200 and r.json()["currency_not_enabled"] == 1
+    assert conn.rows["e"]["amount"] is None

@@ -363,11 +363,20 @@ def parse_plan(rows: list[dict]) -> dict:
     return {"create": create, "update": update, "unparseable": unparseable}
 
 
-async def parse_missing(conn, *, actor: str, dry_run: bool = True,
-                        live_only: bool = False) -> tuple[dict, list[Change]]:
+async def parse_missing(conn, *, actor: str, dry_run: bool = True, live_only: bool = False,
+                        allowed: Optional[tuple[str, ...]] = None) -> tuple[dict, list[Change]]:
+    """``allowed`` (AA-1219, the enabled currencies): a parse in another currency is not written; it stays a
+    suggestion on the page (counted in ``currency_not_enabled``), like Accept and Import."""
     rows = [r for r in await scope_rows(conn) if r.get("live") or not live_only]
     plan = parse_plan(rows)
+    closed = 0
+    if allowed is not None:
+        for kind in ("create", "update"):
+            kept = [(r, p) for r, p in plan[kind] if p.currency in allowed]
+            closed += len(plan[kind]) - len(kept)
+            plan[kind] = kept
     summary = {
+        "currency_not_enabled": closed,
         "dry_run": dry_run, "would_create" if dry_run else "created": len(plan["create"]),
         "would_update" if dry_run else "updated": len(plan["update"]), "unparseable": plan["unparseable"],
         "needs_review": sum(1 for _, p in plan["create"] + plan["update"] if p.needs_review),
@@ -433,13 +442,75 @@ def _same(saved: Optional[dict], v: Values) -> bool:
             and saved["basis"] == v.basis and (saved["note"] or None) == v.note)
 
 
-async def plan_import(conn, lines: list[ImportRow]) -> tuple[ImportPlan, dict[str, Values]]:
+def _closed_currency_error(code: str, saved: Optional[dict], allowed: Optional[tuple[str, ...]]) -> Optional[str]:
+    """AA-1219: why an import line may not move a price into ``code`` (None = allowed). Keeping the saved currency is
+    allowed; with no ``allowed`` list nothing is refused."""
+    if allowed is None or code in allowed or (saved is not None and saved["currency"] == code):
+        return None
+    return f"{code} is not an enabled currency: convert the price to USD and keep the source price in the note"
+
+
+def _plan_confirm_line(entry: dict[str, Any], plan: ImportPlan, k: str, row: dict, saved: Optional[dict],
+                       status: str, yes: bool, allowed: Optional[tuple[str, ...]]) -> None:
+    """A line with no amount, currency and basis: Confirm = yes confirms the saved price or the parser suggestion."""
+    parsed = rp.parse(row.get("price_raw")) if saved is None else None
+    if not yes or status == "confirmed" or (saved is None and not parsed.found):
+        entry["action"] = "unchanged" if yes and status == "confirmed" else "skip"
+        return
+    if saved is None and _closed_currency_error(parsed.currency, None, allowed):
+        entry.update(action="error", error=(
+            f"The suggestion is in {parsed.currency}, which is not enabled: enter the price in USD "
+            "(keep the source price in the note) instead of Confirm"))
+        return
+    entry["before"] = _snapshot(row)
+    entry["after"] = ({k2: saved[k2] for k2 in ("amount", "currency", "basis", "note")} if saved
+                      else {"amount": str(parsed.amount), "currency": parsed.currency,
+                            "basis": parsed.basis, "note": None})
+    entry["action"] = "confirm"
+    plan.confirm.append(k)
+    plan.changes += 1
+
+
+def _plan_typed_line(entry: dict[str, Any], plan: ImportPlan, values: dict[str, Values], k: str, ln: ImportRow,
+                     row: dict, saved: Optional[dict], status: str, yes: bool,
+                     allowed: Optional[tuple[str, ...]]) -> None:
+    """A line with values: a staff entry when they differ from the saved price, else unchanged (or confirmed)."""
+    try:
+        v = validate(ln.amount, ln.currency, ln.basis, ln.note)
+    except ReferencePriceError as e:
+        entry.update(action="error", error=e.detail)
+        return
+    closed = _closed_currency_error(v.currency, saved, allowed)
+    if closed:
+        entry.update(action="error", error=closed)
+        return
+    entry["before"] = _snapshot(row)
+    entry["after"] = {"amount": str(v.amount), "currency": v.currency, "basis": v.basis, "note": v.note}
+    if not _same(saved, v):
+        entry["action"] = "create" if saved is None else "update"
+        values[k] = v
+        plan.changes += 1
+    elif yes and status != "confirmed":
+        entry["action"] = "confirm"
+        plan.confirm.append(k)
+        plan.changes += 1
+    else:
+        entry["action"] = "unchanged"
+        entry["status"] = status   # e.g. still "parsed": shown so nobody reads it as confirmed
+
+
+async def plan_import(conn, lines: list[ImportRow],
+                      allowed: Optional[tuple[str, ...]] = None) -> tuple[ImportPlan, dict[str, Values]]:
     """Validate every line against the scope: an unknown key, a bad value or a key twice is an error; a line with no
     amount, currency and basis is skipped. A line whose values equal the saved price is unchanged WHATEVER the status
     (the export prefills Amount / Currency / Basis / Note with the saved price, also an unreviewed parse: re-importing
     the file must not confirm prices nobody looked at, AA-1091 review); only a value that differs is a staff entry
     (saved as confirmed). Confirm = yes on such a line, or on a line left empty with a parser suggestion, confirms the
-    saved price / the suggestion as it is (store.confirm, origin kept)."""
+    saved price / the suggestion as it is (store.confirm, origin kept).
+
+    ``allowed`` (AA-1219, the enabled currencies): a line that moves a price into another currency is an error (a line
+    keeping the saved currency is not), and so is Confirm on a suggestion in such a currency (Accept skips it on the
+    page); the file then says to enter the price in USD instead."""
     plan, values = ImportPlan(), {}
     keys = [str(ln.source_key or "").strip() for ln in lines]
     rows = {r["source_key"]: dict(r) for r in await conn.fetch(MANY_SQL, [k for k in keys if k])}
@@ -469,37 +540,9 @@ async def plan_import(conn, lines: list[ImportRow]) -> tuple[ImportPlan, dict[st
             saved = saved_of(row)
             status = status_of(row)
             if blank:
-                parsed = rp.parse(row.get("price_raw")) if saved is None else None
-                if not yes or status == "confirmed" or (saved is None and not parsed.found):
-                    entry["action"] = "unchanged" if yes and status == "confirmed" else "skip"
-                else:
-                    entry["before"] = _snapshot(row)
-                    entry["after"] = ({k2: saved[k2] for k2 in ("amount", "currency", "basis", "note")} if saved
-                                      else {"amount": str(parsed.amount), "currency": parsed.currency,
-                                            "basis": parsed.basis, "note": None})
-                    entry["action"] = "confirm"
-                    plan.confirm.append(k)
-                    plan.changes += 1
+                _plan_confirm_line(entry, plan, k, row, saved, status, yes, allowed)
             else:
-                try:
-                    v = validate(ln.amount, ln.currency, ln.basis, ln.note)
-                except ReferencePriceError as e:
-                    entry.update(action="error", error=e.detail)
-                else:
-                    entry["before"] = _snapshot(row)
-                    entry["after"] = {"amount": str(v.amount), "currency": v.currency, "basis": v.basis,
-                                      "note": v.note}
-                    if not _same(saved, v):
-                        entry["action"] = "create" if saved is None else "update"
-                        values[k] = v
-                        plan.changes += 1
-                    elif yes and status != "confirmed":
-                        entry["action"] = "confirm"
-                        plan.confirm.append(k)
-                        plan.changes += 1
-                    else:
-                        entry["action"] = "unchanged"
-                        entry["status"] = status   # e.g. still "parsed": shown so nobody reads it as confirmed
+                _plan_typed_line(entry, plan, values, k, ln, row, saved, status, yes, allowed)
         if k:
             seen.add(k)
         if entry["action"] == "error":
@@ -508,12 +551,12 @@ async def plan_import(conn, lines: list[ImportRow]) -> tuple[ImportPlan, dict[st
     return plan, values
 
 
-async def apply_import(conn, values: dict[str, Values], *, actor: str,
-                       confirm_keys: Iterable[str] = ()) -> list[Change]:
+async def apply_import(conn, values: dict[str, Values], *, actor: str, confirm_keys: Iterable[str] = (),
+                       allowed: Optional[tuple[str, ...]] = None) -> list[Change]:
     """The staff entries of the file (origin import, confirmed), then the Confirm = yes keys (store.confirm)."""
     changes = [await save(conn, k, v, actor=actor, origin="import") for k, v in values.items()]
     keys = list(confirm_keys)
     for i in range(0, len(keys), MAX_BULK):
-        done, _ = await confirm(conn, keys[i:i + MAX_BULK], actor=actor)
+        done, _ = await confirm(conn, keys[i:i + MAX_BULK], actor=actor, allowed=allowed)
         changes.extend(done)
     return changes

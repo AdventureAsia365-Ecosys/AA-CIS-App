@@ -50,6 +50,9 @@ export interface CurrencyChoice {
   code: string;
   /** False for the stored value kept on screen although it is not offered (not enabled, or outside `allowed`). */
   selectable: boolean;
+  /** Why a kept value is not selectable: `not_enabled` (the platform has not enabled it) or `not_offered` (enabled,
+   *  but this field does not take it: outside `allowed`, e.g. no FX rate today). Absent on a selectable choice. */
+  reason?: "not_enabled" | "not_offered";
 }
 
 /**
@@ -67,7 +70,9 @@ export function currencyChoices(
   const offered = allowed ? on.filter((c) => allowed.has(c)) : on;
   const out: CurrencyChoice[] = offered.map((code) => ({ code, selectable: true }));
   const current = currencyCode(options.current);
-  if (current && !offered.includes(current)) out.push({ code: current, selectable: false });
+  if (current && !offered.includes(current)) {
+    out.push({ code: current, selectable: false, reason: on.includes(current) ? "not_offered" : "not_enabled" });
+  }
   return out;
 }
 

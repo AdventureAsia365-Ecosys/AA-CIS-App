@@ -13,7 +13,9 @@
 // - Offers the enabled currencies only (USD first), narrowed to `allowed` when the field accepts fewer (an engine's
 //   own list, served by the app's API: never a literal array in a page, core/check-currency-literals.mjs).
 // - A stored value that is not offered stays on screen as a last, disabled option "VND (not enabled)": the record is
-//   shown as it is and the user picks an offered currency to change it. Nothing is relabelled silently.
+//   shown as it is and the user picks an offered currency to change it. Nothing is relabelled silently. A stored value
+//   that is enabled but outside `allowed` reads "EUR (not offered here)", or the field's own `notOfferedLabel`
+//   ("EUR (no FX rate today)").
 // - Every native <select> prop passes through to the kit `Select` (value, onChange, name, disabled, aria-*, size…).
 
 import type { CSSProperties } from "react";
@@ -29,9 +31,11 @@ export type CurrencySelectProps = Omit<SelectProps, "options" | "children" | "pl
   allowed?: readonly string[] | null;
   /** The enabled list itself, for a page that holds it (a server page); default: the provider's. */
   enabled?: readonly unknown[] | null;
+  /** The label of a stored value that is enabled but outside `allowed` (default "<code> (not offered here)"). */
+  notOfferedLabel?: (code: string) => string;
 };
 
-export function CurrencySelect({ allowed, enabled, value, defaultValue, ...rest }: CurrencySelectProps) {
+export function CurrencySelect({ allowed, enabled, notOfferedLabel, value, defaultValue, ...rest }: CurrencySelectProps) {
   const t = useT(CURRENCY_MESSAGES);
   const fromProvider = useEnabledCurrencies();
   const current = typeof value === "string" ? value : typeof defaultValue === "string" ? defaultValue : null;
@@ -45,7 +49,11 @@ export function CurrencySelect({ allowed, enabled, value, defaultValue, ...rest 
         choices.length
           ? choices.map((c) => ({
               value: c.code,
-              label: c.selectable ? c.code : t("notEnabledOption", c.code),
+              label: c.selectable
+                ? c.code
+                : c.reason === "not_offered"
+                  ? (notOfferedLabel ?? ((code: string) => t("notOfferedOption", code)))(c.code)
+                  : t("notEnabledOption", c.code),
               disabled: !c.selectable,
             }))
           : [{ value: "", label: t("noneOffered"), disabled: true }]

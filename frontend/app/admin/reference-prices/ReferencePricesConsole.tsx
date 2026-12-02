@@ -533,8 +533,16 @@ interface ParseSummary {
   dry_run: boolean;
   would_create?: number; would_update?: number; created?: number; updated?: number;
   unparseable: number; needs_review: number;
+  /** AA-1219: parses in a currency that is not enabled, not written */
+  currency_not_enabled?: number;
   sample: { source_key: string; name: string | null; price_raw: string | null; amount: string | null;
     currency: string | null; basis: Basis | null; reasons: string[] }[];
+}
+
+/** AA-1219: how many parses name a currency that is not enabled (not written); nothing when none. */
+function ParseClosedNote({ count }: { count?: number }) {
+  const t = useT(RM);
+  return count ? <span>{t("parseClosed", count)}</span> : null;
 }
 
 function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
@@ -581,6 +589,7 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
             <strong style={{ color: K.ink }}>
               {t("parseCounts", p.would_create ?? 0, p.would_update ?? 0, p.needs_review, p.unparseable)}
             </strong>
+            <ParseClosedNote count={p.currency_not_enabled} />
             {p.sample.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span style={{ fontWeight: 600, color: K.ink }}>{t("sample")}</span>

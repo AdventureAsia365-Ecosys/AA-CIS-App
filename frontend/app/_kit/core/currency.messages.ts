@@ -7,6 +7,7 @@ import { defineMessages } from "./i18n";
 export const CURRENCY_MESSAGES = defineMessages(
   {
     notEnabledOption: (code: string) => `${code} (not enabled)`,
+    notOfferedOption: (code: string) => `${code} (not offered here)`,
     notEnabled: "Not enabled",
     notEnabledTitle: (code: string) =>
       `${code} is not an enabled currency. The stored value is kept as it is; an administrator can enable ${code} in CIS Platform › Settings › Enabled currencies.`,
@@ -14,6 +15,7 @@ export const CURRENCY_MESSAGES = defineMessages(
   },
   {
     notEnabledOption: (code: string) => `${code} (chưa bật)`,
+    notOfferedOption: (code: string) => `${code} (không dùng ở đây)`,
     notEnabled: "Chưa bật",
     notEnabledTitle: (code: string) =>
       `${code} chưa được bật. Giá trị đã lưu được giữ nguyên; quản trị viên có thể bật ${code} ở CIS Platform › Settings › Enabled currencies.`,
