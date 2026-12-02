@@ -13,7 +13,8 @@
 // open a Drawer (keyboard rows, the named and focus-trapped drawer, the named page-size select: the visual job's
 // keyboard check drives it); the older core components join it with S1d. AA-1217: ConfirmModal v2 (the object and the
 // consequence, `useConfirm()` awaiting the answer) and the toasts, with the undoable toast (its own ToastProvider, so
-// the gallery works in an app shell without one).
+// the gallery works in an app shell without one). AA-1226 adds the ChangeDiff (an update with an enum, an id with a
+// name, an instant, a boolean and a folded unchanged field).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -37,6 +38,7 @@ import { FilterBar } from "./FilterBar";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
+import { ChangeDiff } from "./ChangeDiff";
 import { DateField } from "./DateField";
 import { ShellFrame } from "./ShellFrame";
 import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
@@ -46,6 +48,16 @@ import { useLang, useT } from "./useI18n";
 
 const GRID: React.CSSProperties = {
   display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", minWidth: 0,
+};
+
+// AA-1226: a status move with a supplier id the server named, an instant, a flag and one unchanged field.
+const DIFF_DEMO = {
+  before: { status: "pre_departure", supplier_id: "00000000-0000-4000-8000-0000000000a1", auto_confirm: false, pax: 2 },
+  after: {
+    status: "on_trip", supplier_id: "00000000-0000-4000-8000-0000000000a2", auto_confirm: true, pax: 2,
+    expires_at: "2026-10-09T07:05:00+00:00",
+  },
+  names: { "00000000-0000-4000-8000-0000000000a1": "Riverside Hotel Co", "00000000-0000-4000-8000-0000000000a2": "Lotus Boats" },
 };
 
 function Entry({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -544,6 +556,15 @@ export function KitGallery() {
             <DateText value={null} />
           </Row>
         </div>
+      </Entry>
+
+      <Entry id="change-diff" title={t("diffTitle")}>
+        <ChangeDiff
+          before={DIFF_DEMO.before}
+          after={DIFF_DEMO.after}
+          names={DIFF_DEMO.names}
+          valueLabel={(field, value) => (field === "status" && value === "pre_departure" ? "Before departure" : null)}
+        />
       </Entry>
     </div>
   );

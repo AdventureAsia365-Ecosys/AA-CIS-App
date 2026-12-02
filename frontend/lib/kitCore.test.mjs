@@ -538,6 +538,21 @@ test("AA-1200 copy check: glued sentences and UUIDs in message files; dotted key
   assert.deepEqual(copyTextIssues("i18nTags.ts", msgs).length, 2);
 });
 
+test("AA-1226 copy check: an id fragment used as a label in a message file", () => {
+  const msgs = [
+    "export const M = {",
+    '  a: "Released hold 1e629798",',
+    '  b: "Record 07d2d49d…",',
+    '  c: "Account 20261202 and colour #aabb0011",',
+    '  d: "Deadbeef facade accepted",',
+    '  e: "Version v2-a1b2",',
+    "};",
+  ].join("\n");
+  const issues = copyTextIssues("audit.messages.ts", msgs);
+  assert.deepEqual(issues.map(([line]) => line), [2, 3]);
+  assert.match(issues[0][1], /id fragment/);
+});
+
 test("AA-1200 copy check: a JSX sentence followed by an inline expression on the next line is glue", () => {
   const glued = '<p>\n  {t("Rows are never edited.")}\n  {rule && (<>{t("B2B rule in force.")}</>)}\n</p>';
   assert.equal(copyTextIssues("View.tsx", glued).length, 1);
