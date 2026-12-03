@@ -49,6 +49,17 @@ FAKE_ACC2_ACCOUNT_ID = "111122223333"
 
 
 @pytest.fixture(autouse=True)
+def _header_trust_on(request, monkeypatch):
+    """AA-1111 SA-04 (S303): the API refuses the main admin secret + x-admin-role / x-admin-user-id unless the legacy
+    login rollback switch is on (api/core/staff_header_trust.header_trust_enabled). Most staff-route tests model a
+    caller with exactly those headers (the legacy BFF session), so header trust stays on here; tests of the refusal
+    itself opt in to the deployed behaviour with the marker ``real_header_trust`` (test_aa1111_header_trust.py)."""
+    if "real_header_trust" not in request.keywords:
+        from api.core import staff_header_trust
+        monkeypatch.setattr(staff_header_trust, "header_trust_enabled", lambda: True)
+
+
+@pytest.fixture(autouse=True)
 def _no_sts_caller_identity(monkeypatch):
     """No unit test calls STS: the caller's account (acc2 on ECS) is a fixed fake."""
     monkeypatch.setattr("shared.aws_client.bronze.caller_account_id", lambda: FAKE_ACC2_ACCOUNT_ID)

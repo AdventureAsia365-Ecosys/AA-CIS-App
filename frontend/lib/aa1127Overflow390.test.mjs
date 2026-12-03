@@ -53,7 +53,8 @@ test("Jev Decisions: the colour legend wraps", () => {
 
 test("Tenant QA review log: every badge or label holding a check id or gate key may break anywhere", () => {
   const src = code("../app/admin/tenant-qa/review-log/page.tsx");
-  assert.match(src, /const tokenBadge: React\.CSSProperties = \{ maxWidth: "100%", overflowWrap: "anywhere" \}/);
+  // AA-1111 (S303): the kit Badge is one line by default; this page opts back in to wrapping for its long tokens.
+  assert.match(src, /const tokenBadge: React\.CSSProperties = \{ maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" \}/);
   assert.match(src, /<Badge key=\{i\} tone="neutral" style=\{tokenBadge\}>\{item\.check_id\}<\/Badge>/);
   assert.match(src, /<Badge key=\{checkId\} tone=\{[^}]*\} style=\{tokenBadge\}>/);
   // the fixed-width gate labels of both gate lists

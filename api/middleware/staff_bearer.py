@@ -35,8 +35,12 @@ tracking and every route below see the verified identity, never the client's.
 - **Any other Bearer** (legacy HS256 staff or tenant JWT without ``iss``, a JWT from another issuer such as a
   future EXTERNAL ``cis-portal`` token or the CIS-minted Booking RS256 token, or not a JWT) and **no Bearer**:
   passed through untouched; the route's own guard decides (``/admin/brand-identity`` and ``/admin/atoms`` take
-  tenant tokens). Header trust for main-secret requests stays as it was (``staff_authz.py``) until the API legacy
-  flag goes off (S2); C9 caps only the Preview credential (below).
+  tenant tokens). C9 caps the Preview credential (below).
+- **Main secret + ``x-admin-role`` / ``x-admin-user-id``** (no Cognito Bearer; AA-1111 SA-04, S303): refused here with
+  403 ``{"detail": "staff_header_trust_disabled"}`` (logged ``staff_bearer_refused``), so the main secret alone can
+  never claim a role or an actor; ``staff_authz._enforce`` refuses it again. The secret alone (no such header) is still
+  the machine (``MACHINE_ROUTES``). Header trust comes back only with the legacy login rollback switch
+  ``LEGACY_ADMIN_LOGIN_ENABLED`` (``api/core/staff_header_trust.py``).
 
 AA-816 C9 (``api/core/staff_credential.py``): every admin-secret check on a staff path accepts a request whose
 Cognito Bearer was verified here, without ``X-Admin-Secret``.
@@ -57,7 +61,7 @@ import structlog
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from api.core import e2e_staff, staff_credential, staff_identity, staff_view_as
+from api.core import e2e_staff, staff_credential, staff_header_trust, staff_identity, staff_view_as
 from api.core.staff_authz import STAFF_PATH_PREFIXES, _is_valid_secret, main_secrets
 
 logger = structlog.get_logger()
@@ -101,6 +105,16 @@ async def _is_preview_credential(headers: list[tuple[bytes, bytes]]) -> bool:
     return staff_credential.is_preview_secret(provided, preview, main_secrets())
 
 
+def _claims_identity_with_main_secret(headers: list[tuple[bytes, bytes]]) -> bool:
+    """AA-1111 SA-04: the main admin secret plus a role or actor header, while header trust is off (it comes back only
+    with the legacy login rollback switch, staff_header_trust.header_trust_enabled)."""
+    if not _is_valid_secret(_header(headers, b"x-admin-secret")):
+        return False
+    if not any(_header(headers, name.encode()) is not None for name in staff_header_trust.IDENTITY_HEADERS):
+        return False
+    return not staff_header_trust.header_trust_enabled()
+
+
 def _capped(headers: list[tuple[bytes, bytes]]) -> list:
     kept = [(n, v) for n, v in headers if n != _ROLE]
     kept.append((_ROLE, staff_credential.PREVIEW_ROLE.encode()))
@@ -126,18 +140,7 @@ class StaffBearerMiddleware:
         token = _bearer(headers)
         view_header = _header(headers, staff_view_as.HEADER_BYTES)
         if token is None or staff_identity.token_kind(token) != staff_identity.AUTH_COGNITO:
-            if view_header is not None:
-                # AA-1157: a view-as session runs only on a verified Cognito session (never the main secret, the
-                # Preview credential or a legacy token, which could otherwise claim any role).
-                logger.warning("staff_bearer_refused", status=403, reason=staff_view_as.NEEDS_COGNITO_DETAIL,
-                               method=scope.get("method", ""), path=scope.get("path", ""))
-                await JSONResponse({"detail": staff_view_as.NEEDS_COGNITO_DETAIL}, status_code=403)(
-                    scope, receive, send)
-                return
-            if await _is_preview_credential(headers):
-                await self._preview(scope, receive, send, headers)
-                return
-            await self.app(scope, receive, send)
+            await self._without_cognito(scope, receive, send, headers, view_header)
             return
 
         method, path = scope.get("method", ""), scope.get("path", "")
@@ -191,6 +194,28 @@ class StaffBearerMiddleware:
         finally:
             staff_identity.current_staff.reset(reset)
             _copy_route(inner, scope)
+
+    async def _without_cognito(self, scope: Scope, receive: Receive, send: Send, headers: list,
+                               view_header: str | None) -> None:
+        """A staff-path request with no Cognito Bearer: the Preview credential is capped at the viewer; a view-as
+        header (AA-1157) and, with the main secret, a role / actor header (AA-1111 SA-04) are refused 403; anything
+        else goes on untouched (the route's own checks answer)."""
+        refusal = None
+        if view_header is not None:
+            # AA-1157: a view-as session runs only on a verified Cognito session (never the main secret, the
+            # Preview credential or a legacy token, which could otherwise claim any role).
+            refusal = staff_view_as.NEEDS_COGNITO_DETAIL
+        elif await _is_preview_credential(headers):
+            await self._preview(scope, receive, send, headers)
+            return
+        elif _claims_identity_with_main_secret(headers):
+            refusal = staff_header_trust.HEADER_TRUST_DISABLED
+        if refusal is not None:
+            logger.warning("staff_bearer_refused", status=403, reason=refusal,
+                           method=scope.get("method", ""), path=scope.get("path", ""))
+            await JSONResponse({"detail": refusal}, status_code=403)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
     async def _preview(self, scope: Scope, receive: Receive, send: Send, headers: list) -> None:
         """C9: the Preview credential is always the viewer."""

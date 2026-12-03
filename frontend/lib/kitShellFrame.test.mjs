@@ -247,6 +247,6 @@ test("Badge shows a raw machine token as a sentence-case label (AA-1199 review)"
   assert.equal(F.enumLabel("Needs review"), "Needs review", "written text is unchanged");
   assert.equal(F.enumLabel("v2.1"), "v2.1");
   assert.equal(F.enumLabel("sonnet-5-5"), "sonnet-5-5", "ids with dashes stay as they are");
-  assert.match(render(h(P.Badge, { tone: "warning" }, "held_volume")), />Held volume<\/span>$/);
-  assert.match(render(h(P.Badge, null, "Ready")), />Ready<\/span>$/);
+  assert.match(render(h(P.Badge, { tone: "warning" }, "held_volume")), />Held volume<\/span><\/span>$/);  // AA-1111: label in an ellipsis span
+  assert.match(render(h(P.Badge, null, "Ready")), />Ready<\/span><\/span>$/);
 });

@@ -85,7 +85,8 @@ admin, finance, ai_ops, content_lead and tenant_qa reach every tenant (their cap
 `customer_success` only tenants in `shared.staff_tenant_assignment` for them (kind owner / backup / support, one owner
 per tenant), `support` those plus the pool (agency / demo tenants without an owner or in the `tech_touch` segment);
 content and viewer only the aa_internal tenant (Master Content). The staff member is the verified Cognito
-identity, or with the main admin secret the `x-admin-user-id` header; a book role without one gets 403. Refusals are
+identity (with the main admin secret the `x-admin-user-id` header only while header trust is on, the legacy login
+rollback below); a book role without one gets 403. Refusals are
 403 `Tenant outside your scope` whether the tenant exists or not. `GET /admin/tenants` lists only the caller's scope.
 Assignments: `GET|PUT|DELETE /admin/tenants/{tenant_id}/assignments[/{admin_user_id}]` (writes `tenant.assign`,
 audited `tenant.assignment_set` / `_removed`; since slice 2 the PUT takes only admin / customer_success / support
@@ -356,6 +357,17 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   machine), so it reads content and is refused on every write and admin-only read; audited as
   `details.auth = preview`. The Vercel Preview BFF held this value until the Vercel retirement (S272; no holder now); the main `ADMIN_SECRET` stays with the
   Production BFF (legacy sessions), the CI deploy gate/smoke and the ops-probe Lambda.
+
+**No header trust for the main secret (AA-1111 SA-04, S303).** On a staff path, the main `ADMIN_SECRET` plus an
+`x-admin-role` or `x-admin-user-id` header, with no Cognito Bearer and not the Preview credential, is refused 403
+`{"detail": "staff_header_trust_disabled"}` by the staff bearer middleware (log `staff_bearer_refused`) before the rate
+limiter, the audit middleware and the route; `staff_authz._enforce` refuses it again (defence in depth). The secret alone
+is still the machine (`MACHINE_ROUTES` only). Before, whoever held the main secret could claim any role and any actor
+from the internet. Header trust comes back only together with the legacy login rollback below
+(`staff_header_trust.header_trust_enabled` reads `LEGACY_ADMIN_LOGIN_ENABLED`), because a legacy BFF session is exactly
+"secret + x-admin-role". Unit and integration tests keep header trust on through a conftest fixture; the refusal itself
+is tested with the marker `real_header_trust` (`tests/unit/test_aa1111_header_trust.py`). Agent scripts that need a
+staff role on the admin API sign in with Cognito (an E2E identity); the secret is for machine routes only.
 
 **Legacy password login (off since AA-816 S2, kept as the rollback).** `/auth/admin-login` (HS256 JWT signed with
 `JWT_SECRET`) still answers. `LEGACY_ADMIN_LOGIN_ENABLED` gates **only** the CIS UI password form + BFF
