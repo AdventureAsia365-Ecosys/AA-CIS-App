@@ -6,8 +6,9 @@ access token in the body, like ``/auth/verify-admin``. Rules: :mod:`api.core.sta
 - ``{"token": ..., "event": "check"}`` -> 200 ``{"admin_id", "email", "display_name", "allowed", "reason"}``; no row.
 - ``{"token": ..., "event": "<event>", "outcome": "ok|refused|failed|rolled_back", "detail": {...}}`` -> 200
   ``{"recorded": true, "admin_id"}`` after one ``acp_shared.audit_log`` row ``staff.security.<event>``.
-- 401 / 403 / 503 as ``/auth/verify-admin`` for the token (no administrator MFA check here, by design); 422 for an
-  unknown event or outcome.
+- 401 / 403 / 503 as ``/auth/verify-admin`` for the token (no administrator MFA check here, by design); 403
+  ``step_up_required`` when the token lacks the self-service scope (the everyday session token); 422 for an unknown
+  event or outcome.
 """
 from __future__ import annotations
 

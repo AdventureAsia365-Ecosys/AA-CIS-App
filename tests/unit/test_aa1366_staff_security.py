@@ -60,13 +60,23 @@ def client(directory, issuer):
     return TestClient(app)
 
 
+# The Security page's step-up sign-in carries the self-service scope; the everyday session does not.
+STEP_UP_SCOPE = "openid email profile aws.cognito.signin.user.admin"
+EVERYDAY_SCOPE = "openid email profile"
+
+
+def _tok(issuer, **claims):
+    claims.setdefault("scope", STEP_UP_SCOPE)
+    return issuer.token(**claims)
+
+
 def _post(client, **body):
     return client.post("/auth/staff-security", json=body)
 
 
 def test_check_answers_who_and_allowed_without_a_row(client, directory, issuer, rows):
     uid = directory.add(role="admin", iss=ISS, sub=SUB)
-    res = _post(client, token=issuer.token(), event="check")
+    res = _post(client, token=_tok(issuer), event="check")
     assert res.status_code == 200, res.text
     assert res.json() == {"admin_id": uid, "recorded": False, "email": "staff@adventure.asia",
                           "display_name": "Staff One", "allowed": True, "reason": None}
@@ -75,7 +85,7 @@ def test_check_answers_who_and_allowed_without_a_row(client, directory, issuer, 
 
 def test_each_event_writes_one_row_with_outcome_amr_and_clean_detail(client, directory, issuer, rows):
     uid = directory.add(role="admin", iss=ISS, sub=SUB)
-    token = issuer.token(amr=["pwd", "otp", "mfa"])
+    token = _tok(issuer, amr=["pwd", "otp", "mfa"])
     res = _post(client, token=token, event="totp_enrolled", outcome="ok",
                 detail={"step": "finish", "password": "Never-In-The-Row-1!", "code": "123456", "secret": "ABCD"})
     assert res.status_code == 200, res.text
@@ -96,7 +106,7 @@ def test_each_event_writes_one_row_with_outcome_amr_and_clean_detail(client, dir
 
 def test_refused_code_is_recorded(client, directory, issuer, rows):
     directory.add(role="content", iss=ISS, sub=SUB)
-    token = issuer.token(**{"cognito:groups": ["cis-content"], "amr": ["email_otp"]})
+    token = _tok(issuer, **{"cognito:groups": ["cis-content"], "amr": ["email_otp"]})
     res = _post(client, token=token, event="totp_code_refused", outcome="refused",
                 detail={"cognito_error": "CodeMismatchException"})
     assert res.status_code == 200, res.text
@@ -108,21 +118,43 @@ def test_refused_code_is_recorded(client, directory, issuer, rows):
 
 def test_unknown_event_and_missing_outcome_are_422(client, directory, issuer, rows):
     directory.add(role="admin", iss=ISS, sub=SUB)
-    assert _post(client, token=issuer.token(), event="drop_table").status_code == 422
-    assert _post(client, token=issuer.token(), event="password_changed").status_code == 422
-    assert _post(client, token=issuer.token(), event="password_changed", outcome="maybe").status_code == 422
+    assert _post(client, token=_tok(issuer), event="drop_table").status_code == 422
+    assert _post(client, token=_tok(issuer), event="password_changed").status_code == 422
+    assert _post(client, token=_tok(issuer), event="password_changed", outcome="maybe").status_code == 422
     assert rows == []
 
 
 def test_foreign_or_malformed_token_is_401(client, directory, issuer, rows):
     directory.add(role="admin", iss=ISS, sub=SUB)
     assert _post(client, token="not-a-jwt", event="check").status_code == 401
-    assert _post(client, token=issuer.token(iss="https://elsewhere.example"), event="check").status_code == 401
+    assert _post(client, token=_tok(issuer, iss="https://elsewhere.example"), event="check").status_code == 401
     assert rows == []
 
 
+def test_everyday_session_token_is_403_and_writes_no_row(client, directory, issuer, rows):
+    directory.add(role="admin", iss=ISS, sub=SUB)
+    everyday = _tok(issuer, scope=EVERYDAY_SCOPE, amr=["email_otp"])
+    default_session = issuer.token()  # the test issuer's default scope is the everyday one
+    for token in (everyday, default_session):
+        for body in ({"event": "check"}, {"event": "totp_enrolled", "outcome": "ok"},
+                     {"event": "password_changed", "outcome": "ok"}, {"event": "totp_removed", "outcome": "ok"}):
+            res = _post(client, token=token, **body)
+            assert res.status_code == 403, (body, res.text)
+            assert res.json()["detail"] == staff_security.STEP_UP_REQUIRED
+    assert rows == []
+    # the same person's step-up token is accepted
+    assert _post(client, token=_tok(issuer), event="check").status_code == 200
+
+
+def test_token_scopes_reads_the_scope_claim(issuer):
+    assert staff_security.SELF_SERVICE_SCOPE in staff_security.token_scopes(_tok(issuer))
+    assert staff_security.token_scopes(_tok(issuer, scope=EVERYDAY_SCOPE)) == ("openid", "email", "profile")
+    assert staff_security.token_scopes("not-a-jwt") == ()
+    assert staff_security.token_scopes(None) == ()
+
+
 def test_unknown_staff_member_is_refused(client, directory, issuer, rows):
-    res = _post(client, token=issuer.token(), event="totp_enrolled", outcome="ok")
+    res = _post(client, token=_tok(issuer), event="totp_enrolled", outcome="ok")
     assert res.status_code == 401
     assert rows == []
 
@@ -130,7 +162,7 @@ def test_unknown_staff_member_is_refused(client, directory, issuer, rows):
 def test_admin_mfa_switch_never_refuses_this_route(client, directory, issuer, rows, monkeypatch):
     directory.add(role="admin", iss=ISS, sub=SUB)
     monkeypatch.setattr(staff_mfa, "required", lambda: True)
-    token = issuer.token(amr=["email_otp"])
+    token = _tok(issuer, amr=["email_otp"])
     # the ordinary session check refuses the administrator ...
     assert client.post("/auth/verify-admin", json={"token": token}).json()["detail"] == "mfa_required"
     # ... the Security page still answers and records, so the person can enrol

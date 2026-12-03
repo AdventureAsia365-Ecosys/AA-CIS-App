@@ -18,12 +18,18 @@ The token is verified (signature, issuer, client, expiry) and the directory row 
 ``/auth/verify-admin``, but **without** the administrator MFA check (:mod:`api.core.staff_mfa`): this route exists so an
 administrator refused with ``mfa_required`` can enrol an authenticator and record it. It only answers about the caller
 and only writes an audit row about the caller, so skipping the check opens nothing else.
+
+The token must be a **step-up** token: its ``scope`` claim carries ``aws.cognito.signin.user.admin``, which only the
+Security page's fresh sign-in requests (root ADR 0006d decision 2). The everyday session token (``openid email
+profile``), which a staff member can copy from their own browser, is refused 403 ``step_up_required`` for ``check`` and
+for every event, so nobody can write a forged ``staff.security.*`` row with it.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Optional
 
+import jwt
 import structlog
 
 from api.core import staff_identity, staff_mfa
@@ -49,6 +55,10 @@ OUTCOMES = frozenset({"ok", "refused", "failed", "rolled_back"})
 # The detail keys the BFF may send, each a short string (never a secret).
 DETAIL_KEYS = frozenset({"reason", "step", "cognito_error"})
 DETAIL_MAX = 120  # technical-constant: column hygiene of the audit row, not a policy value
+
+# Only the Security page's step-up sign-in carries this scope (AA-CIS-Infra identity.tf self_service clients).
+SELF_SERVICE_SCOPE = "aws.cognito.signin.user.admin"
+STEP_UP_REQUIRED = "step_up_required"
 
 REASON_TEST_ACCOUNT = "test_account"
 REASON_PREVIEW = "preview_session"
@@ -84,9 +94,27 @@ def clean_detail(detail: Any) -> dict[str, str]:
     return out
 
 
+def token_scopes(token: Any) -> tuple[str, ...]:
+    """The ``scope`` values of an already verified access token (empty when absent or malformed)."""
+    if not isinstance(token, str) or not token:
+        return ()
+    try:
+        claims = jwt.decode(token, options={"verify_signature": False})
+    except jwt.PyJWTError:
+        return ()
+    value = claims.get("scope") if isinstance(claims, dict) else None
+    if not isinstance(value, str):
+        return ()
+    return tuple(v for v in value.split() if v)
+
+
 async def identify(db: Any, token: str) -> staff_identity.StaffIdentity:
-    """verify_staff_token + resolve_staff, deliberately without the administrator MFA check (module docstring)."""
+    """verify_staff_token + the step-up scope + resolve_staff, deliberately without the administrator MFA check
+    (module docstring)."""
     principal = await staff_identity.verify_staff_token(token)
+    # Read only after the signature check above: the scope of an unverified token means nothing.
+    if SELF_SERVICE_SCOPE not in token_scopes(token):
+        raise staff_identity.StaffAuthError(403, STEP_UP_REQUIRED, "missing_self_service_scope")
     return await staff_identity.resolve_staff(db, principal)
 
 
