@@ -44,6 +44,7 @@ import jwt
 import structlog
 
 from api.core import staff_identity, staff_mfa
+from api.core.secret_compare import secrets_equal
 
 logger = structlog.get_logger()
 
@@ -159,7 +160,7 @@ def verify_bff_proof(header: Optional[str], body: bytes, now: Optional[float] = 
     current = time.time() if now is None else now
     if abs(current - ts) > BFF_PROOF_WINDOW_S:
         raise BffProofError(403, "bff_proof_invalid")
-    if not hmac.compare_digest(header.encode("utf-8"), bff_proof(key, body, ts).encode("utf-8")):
+    if not secrets_equal(header, bff_proof(key, body, ts)):
         raise BffProofError(403, "bff_proof_invalid")
 
 
