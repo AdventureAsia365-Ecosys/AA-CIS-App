@@ -12912,6 +12912,119 @@
         "title": "SourceStatus",
         "type": "object"
       },
+      "StaffSecurityRequest": {
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "event": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Event",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "refused",
+                  "failed",
+                  "rolled_back"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "token": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "event"
+        ],
+        "title": "StaffSecurityRequest",
+        "type": "object"
+      },
+      "StaffSecurityResponse": {
+        "properties": {
+          "admin_id": {
+            "title": "Admin Id",
+            "type": "string"
+          },
+          "allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recorded": {
+            "default": false,
+            "title": "Recorded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "admin_id"
+        ],
+        "title": "StaffSecurityResponse",
+        "type": "object"
+      },
       "StaffTenantScope": {
         "additionalProperties": false,
         "description": "GET /tenant/membership/v1/staff-scope?iss=&sub=&desk_role= (contract 1.3, AA-1035): the tenants an AA desk\nstaff member (customer_success: its book; support: its book and the pool) may reach in the CRM L1 console.",
@@ -68462,6 +68575,47 @@
           }
         },
         "summary": "Admin Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/staff-security": {
+      "post": {
+        "operationId": "staff_security_event_auth_staff_security_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffSecurityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffSecurityResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Security page: who am I / record one sign-in settings change (BFF only)",
         "tags": [
           "auth"
         ]

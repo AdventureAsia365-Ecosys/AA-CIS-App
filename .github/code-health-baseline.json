@@ -611,7 +611,6 @@
   "frontend/lib/aiGateway.ts::tenantBudgetDraftOf": 11,
   "frontend/lib/aiGatewayGuide.ts::guideLink": 11,
   "frontend/lib/claimLabels.ts::acceptableCount": 11,
-  "frontend/lib/cognito.ts::completeSignIn": 17,
   "frontend/lib/cognitoRoutes.ts::refreshSession": 18,
   "frontend/lib/contentTrace.ts::traceSortValue": 17,
   "frontend/lib/crmConsole.ts::crmErrorText": 14,

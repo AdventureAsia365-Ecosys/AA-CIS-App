@@ -305,6 +305,26 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   `staff_admin_mfa_check outcome=would_refuse` (`satisfied` when the code was used; one line per identity and
   outcome per 10 minutes). Other CIS roles, the capped Preview viewer and the Dev-only read-only E2E identities are
   never checked. Enrolment and the switch-on order: AA-CIS-Infra `docs/runbooks/staff-admin-mfa.md`.
+- **Self-service Security page (AA-1366, root ADR 0006d; `frontend/app/security`, `api/core/staff_security.py`).**
+  Every staff member opens **Security** from the account menu (and an administrator refused with `mfa_required` from
+  the sign-in notice): change password, set up / replace / remove an authenticator app (QR code + setup key, then a
+  6-digit code). Each visit starts with a step-up sign-in (`/api/auth/security/start`: managed login with
+  `prompt=login` and the extra scope `aws.cognito.signin.user.admin`, cis-admin client only). Those tokens live only in
+  two httpOnly, SameSite=Strict cookies scoped to `/api/auth/security`; the everyday session never holds the scope. The
+  BFF calls the Cognito user API (GetUser, AssociateSoftwareToken, VerifySoftwareToken, ChangePassword,
+  SetUserMFAPreference) with that token: no AWS credential, no admin API (the CIS task role keeps its Deny on
+  AdminSetUserPassword / AdminSetUserMFAPreference). Invariant (`frontend/lib/securityFlows.ts`): never a usable
+  password without an authenticator; first enrolment = code verified, then the chosen password, then TOTP on (rolled
+  back to an unknown password if the last step fails); password change only with TOTP on; remove = password replaced by
+  an unknown one, then TOTP off (e-mail code again); setting an authenticator up again after a remove needs the tech
+  lead's `staff-totp-enroll` tool (nobody knows that password and the pool has no self-service reset: the page answers
+  `password_unknown`). Set up vs replace is decided once at the start of the set-up; a replace is complete and audited
+  when its code is verified. `POST /auth/staff-security` (no admin MFA check, by design; only a step-up token with the
+  self-service scope, else 403 `step_up_required`) answers
+  `check` (who, may they change it: the Dev E2E accounts and the Preview session may not) and writes one
+  `acp_shared.audit_log` row per change, `action` `staff.security.<event>` (`step_up`, `totp_enrolled`, `totp_reset`,
+  `totp_removed`, `password_changed`, `totp_code_refused`, `password_refused`), visible on Platform › Audit with the
+  filter `staff.security.`. Never a password, code or setup key in a row or a log.
 - **Pilot fence (AA-1054, root ADR 0006a; `api/core/pilot_fence.py`).** While the platform setting
   `cis.platform.pilot_e2e_fence` (CIS 495, Platform › Settings, area platform, maker-checker, no env override, default
   off) is on, the resolver refuses a row or token whose address is of the E2E mailbox domain (every Dev-only E2E

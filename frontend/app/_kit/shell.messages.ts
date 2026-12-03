@@ -23,6 +23,7 @@ export const SHELL_MESSAGES = defineMessages(
     noNotifications: "No notifications",
     accountMenu: "Account menu",
     settings: "Settings",
+    security: "Security",
     signOut: "Sign out",
     // Sidebar
     logoTitle: "Adventure Asia — your start page",
@@ -91,6 +92,7 @@ export const SHELL_MESSAGES = defineMessages(
     noNotifications: "Không có thông báo",
     accountMenu: "Menu tài khoản",
     settings: "Cài đặt",
+    security: "Bảo mật",
     signOut: "Đăng xuất",
     logoTitle: "Adventure Asia — trang bắt đầu của bạn",
     logoAria: "Adventure Asia CIS Admin — về trang bắt đầu của bạn",

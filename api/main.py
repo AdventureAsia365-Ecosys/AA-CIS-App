@@ -52,6 +52,7 @@ from api.routers.admin_plans import router as admin_plans_router  # AA-1028 R1 s
 from api.routers.admin_api_docs import router as admin_api_docs_router  # AA-577 — /admin/openapi.json
 from api.routers.admin_data_model import router as admin_data_model_router  # AA-894 — /admin/data-model
 from api.routers.admin_docs import router as admin_docs_router  # AA-898 — /admin/docs/*
+from api.routers.auth_staff_security import router as auth_staff_security_router  # AA-1366 — Security page
 from api.routers.admin_product_catalogue import router as admin_product_catalogue_router  # AA-1106 — Product map
 from api.routers.admin_platform_delivery import router as admin_platform_delivery_router  # AA-1108 — Delivery
 from api.routers.admin_platform_compliance import router as admin_platform_compliance_router  # AA-1170 — Compliance
@@ -362,6 +363,8 @@ app.include_router(admin_product_catalogue_router)
 app.include_router(admin_platform_delivery_router)
 # AA-1170 — /admin/platform/compliance (admin page Platform › Compliance): readiness per framework.
 app.include_router(admin_platform_compliance_router)
+# AA-1366 — POST /auth/staff-security (the BFF of the self-service Security page: who am I + one audit row per change).
+app.include_router(auth_staff_security_router)
 
 
 app.include_router(v1_tours_router)

@@ -140,6 +140,10 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
           </div>
         )}
         {initialError && !error && <div role="alert" style={{ fontSize:TYPE.caption, color: K.danger, marginTop:10 }}>{t(initialError)}</div>}
+        {/* AA-1366: an administrator without an authenticator sets one up on the Security page (a fresh sign-in there). */}
+        {initialError === "errMfaRequired" && !error && (
+          <a href="/security" data-testid="login-mfa-setup" style={{ display:"inline-block", fontSize:TYPE.caption, color: K.accentDeep, marginTop:SPACE.sm, fontWeight:600 }}>{t("setUpAuthenticator")}</a>
+        )}
 
         {legacyEnabled && (
           <>
