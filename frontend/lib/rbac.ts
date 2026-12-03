@@ -245,13 +245,17 @@ export function canSeePage(subject: StaffSubject, pathname: string): boolean {
   return rule.caps.some((c) => held.includes(c));
 }
 
-/** AA-1037 — may `role` see this admin nav item (lib/adminIa.ts IaItem)? A CIS page: its PAGE_RULE. A page of another
+/** AA-1037 — may `role` see this admin nav item (lib/adminIa.ts IaItem)? A personal page (AA-1366 follow-up): every
+ *  staff member. A CIS page: its PAGE_RULE. A page of another
  *  app (`external`, root ADR 0019 d9 Trade group): a role holding one of the item's `capabilities`; none listed: no
  *  role. The other app still checks its own grant. */
 export function canSeeNavItem(
   role: StaffSubject,
-  item: { href: string; external?: string | boolean; capabilities?: readonly Capability[] },
+  item: { href: string; external?: string | boolean; capabilities?: readonly Capability[]; personal?: boolean },
 ): boolean {
+  // AA-1366 follow-up: a personal page (Security: the person's own password and authenticator) is every staff
+  // member's, never a capability's; still fail closed for a non-staff value.
+  if (item.personal) return isStaffSubject(role);
   if (item.external) return (item.capabilities ?? []).some((c) => can(role, c));
   return canSeePage(role, item.href);
 }

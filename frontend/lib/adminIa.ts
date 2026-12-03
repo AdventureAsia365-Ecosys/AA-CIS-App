@@ -15,6 +15,11 @@
 // current route. It has no CIS page rule, so it shows to a role holding one of its `capabilities` (lib/rbac.ts
 // canSeeNavItem); Booking checks its own grant (shared.staff_app_grant is not in the CIS session) and answers 403 to a
 // person without one.
+//
+// AA-1366 follow-up (S303): one `personal` item, Platform › Security (/security, the signed-in person's own password and
+// authenticator app). It is nobody's capability: every staff member (built-in role or custom role with a capability)
+// sees it (lib/rbac.ts canSeeNavItem). The page itself stays outside /admin and the admin shell on purpose (an
+// administrator refused with mfa_required reaches it from the sign-in page to enrol), so it has no PAGE_RULE.
 
 import type { Capability } from "./rbac";
 
@@ -28,7 +33,7 @@ export type NavIcon =
   | "quality" | "trace" | "reviewLog" | "slate" | "compliance"
   | "aiGateway" | "spend" | "usage"
   | "lab" | "writingMemory" | "evalRuns" | "decisions"
-  | "staff" | "roles" | "audit" | "jobs" | "alerts" | "infra" | "apiDocs" | "dataModel" | "docs" | "uiKit" | "productMap"
+  | "staff" | "roles" | "security" | "audit" | "jobs" | "alerts" | "infra" | "apiDocs" | "dataModel" | "docs" | "uiKit" | "productMap"
   | "delivery" | "readiness"
   | "bookingAdmin" | "agencyBilling" | "agencyTiers" | "b2bDesk";
 
@@ -44,6 +49,8 @@ export interface IaItem {
   external?: "booking";
   /** AA-1037: an external item shows to a role holding any of these (it has no CIS page rule). */
   capabilities?: readonly Capability[];
+  /** AA-1366 follow-up: the signed-in person's own page (outside /admin, no PAGE_RULE): shown to every staff member. */
+  personal?: boolean;
 }
 
 export interface IaGroup {
@@ -145,6 +152,9 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/platform/staff", label: "Staff & access", icon: "staff" },
     // AA-1155 (R5.4): every app's staff roles and their permissions, read-only (built-in from code, custom from data).
     { href: "/admin/platform/roles", label: "Roles & permissions", icon: "roles" },
+    // AA-1366 follow-up (S303): the person's own password and authenticator app, next to the access pages; every staff
+    // member sees it (`personal`), so a content worker's Platform group reads Security, Docs.
+    { href: "/security", label: "Security", icon: "security", personal: true },
     { href: "/admin/platform/audit", label: "Audit log", icon: "audit" },
     { href: "/admin/jobs", label: "Jobs", icon: "jobs" },
     // AA-1171: Platform › Alerts, tabs Catalogue (every alert condition) and Recipients (AA-913).

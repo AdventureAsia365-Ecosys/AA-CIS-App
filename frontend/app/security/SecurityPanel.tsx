@@ -7,7 +7,8 @@
 // A replace (new phone) is complete when its code is verified (the server answers done: true); set up vs replace is
 // decided by the server at totp/start, not by this page.
 // The QR code arrives as one SVG path from the BFF (lib/securityQr.ts); nothing is injected as HTML. Passwords and
-// codes live only in this component's state and the request body of the step that needs them.
+// codes live only in this component's state and the request body of the step that needs them. S303 follow-up: every
+// password input is a PasswordField (app/_kit/PasswordField.tsx) with a show / hide toggle.
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { I18nProvider, useT } from "../_kit/core/useI18n";
@@ -15,6 +16,7 @@ import type { Lang } from "../_kit/core/i18n";
 import { langStore } from "../_kit/i18n";
 import { useThemeChoice } from "../_kit/useTheme";
 import { Badge, Button, Field, Input, K, Modal, PageFrame, RADIUS, SPACE, Section, TYPE, mono } from "../_kit";
+import { PasswordField } from "../_kit/PasswordField";
 import { logoutNavigationTarget, LOGIN_PATH } from "@/lib/staffLogout";
 import { SECURITY_MESSAGES as M, reasonMessage, type SecurityMessageKey } from "./messages";
 
@@ -396,15 +398,12 @@ function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
           <h3 style={{ margin: `0 0 ${SPACE.xs}`, fontSize: TYPE.body }}>{t("passwordTitle")}</h3>
           <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>{t("passwordBody")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, maxWidth: 420 }}>
-            <Field label={t("currentPasswordOptional")} hint={t("currentPasswordHint")}>
-              <Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-            </Field>
-            <Field label={t("newPassword")} required error={fieldError ? say(fieldError) : undefined}>
-              <Input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            </Field>
-            <Field label={t("repeatPassword")} required>
-              <Input type="password" autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
-            </Field>
+            <PasswordField label={t("currentPasswordOptional")} hint={t("currentPasswordHint")} testId="security-totp-current"
+              autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+            <PasswordField label={t("newPassword")} required error={fieldError ? say(fieldError) : undefined} testId="security-totp-new"
+              autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+            <PasswordField label={t("repeatPassword")} required testId="security-totp-again"
+              autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
             <div style={{ display: "flex", gap: SPACE.sm }}>
               <Button variant="primary" disabled={busy} onClick={() => void turnOn()}>{t("turnOn")}</Button>
               <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
@@ -435,15 +434,12 @@ function PasswordForm({ locked, onDone }: { locked: boolean; onDone: (a: Answer)
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, maxWidth: 420 }}>
       <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("passwordSectionBody")}</p>
-      <Field label={t("currentPassword")} required>
-        <Input type="password" autoComplete="current-password" disabled={locked} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-      </Field>
-      <Field label={t("newPassword")} required error={error ? say(error) : undefined}>
-        <Input type="password" autoComplete="new-password" disabled={locked} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-      </Field>
-      <Field label={t("repeatPassword")} required>
-        <Input type="password" autoComplete="new-password" disabled={locked} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
-      </Field>
+      <PasswordField label={t("currentPassword")} required testId="security-password-current"
+        autoComplete="current-password" disabled={locked} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+      <PasswordField label={t("newPassword")} required error={error ? say(error) : undefined} testId="security-password-new"
+        autoComplete="new-password" disabled={locked} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+      <PasswordField label={t("repeatPassword")} required testId="security-password-again"
+        autoComplete="new-password" disabled={locked} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
       <div><Button variant="primary" disabled={busy || locked} onClick={() => void save()}>{t("savePassword")}</Button></div>
     </div>
   );
@@ -474,9 +470,8 @@ function RemoveDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
         </div>
       }>
       <p style={{ marginTop: 0, fontSize: TYPE.small }}>{t("removeBody")}</p>
-      <Field label={t("currentPassword")} required error={error ? say(error) : undefined}>
-        <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-      </Field>
+      <PasswordField label={t("currentPassword")} required error={error ? say(error) : undefined} testId="security-remove-current"
+        autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
     </Modal>
   );
 }

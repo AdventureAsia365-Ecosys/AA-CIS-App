@@ -19,6 +19,9 @@
 //  13. AA-1037 (root ADR 0019 d9 "Screens now"): the Trade group opens Booking admin pages through the app registry
 //      (external, same tab, never active), shown to billing.read / tenant.book.account.read; the Tenant 360 "Open in
 //      Booking" deep link.
+//  14. AA-1366 follow-up (S303): Platform › Security (/security, the person's own password and authenticator) is a
+//      `personal` item every staff member sees, a real page outside /admin with no PAGE_RULE, with its own icon and
+//      the only entry active on /security.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -57,8 +60,8 @@ function pageExists(url) {
 
 const items = ADMIN_IA.flatMap((g) => g.items);
 const visible = items.filter((i) => !i.hidden);
-// CIS pages (the Trade group's items are pages of another app: test 13)
-const visibleCis = visible.filter((i) => !i.external);
+// CIS pages (the Trade group's items are pages of another app: test 13; the personal Security page: test 14)
+const visibleCis = visible.filter((i) => !i.external && !i.personal);
 
 test("1. the seven ADR 0019 d13 groups in order, plus Trade (d9) before Platform, every href once", () => {
   assert.deepEqual(ADMIN_IA.map((g) => g.label), [...ADMIN_GROUP_LABELS]);
@@ -201,7 +204,8 @@ test("9. a content worker sees the AA Catalogue group only; the viewer sees its 
     const home = ADMIN_IA.find((g) => g.label === "Home").items.filter((i) => canSeeNavItem(role, i));
     assert.deepEqual(home.map((i) => i.href), ["/admin/my-work"], role);
     const platform = ADMIN_IA.find((g) => g.label === "Platform").items.filter((i) => canSeeNavItem(role, i));
-    assert.deepEqual(platform.map((i) => i.href), ["/admin/docs"], role);
+    // AA-1366 follow-up: plus Security, the person's own page (test 14)
+    assert.deepEqual(platform.map((i) => i.href), ["/security", "/admin/docs"], role);
   }
   // AA-1035: the reviewer alias is gone (CIS 375): the value opens no page at all
   assert.deepEqual(visible.filter((i) => canSeeNavItem("reviewer", i)), []);
@@ -392,4 +396,50 @@ test("13. Trade (AA-1037, ADR 0019 d9): Booking admin pages through the app regi
   assert.match(read("app/_kit/CommandPalette.tsx"), /followExternal\(row\)/);
   // The Booking URL is built in lib/apps.ts only.
   assert.doesNotMatch(read("app/admin/tenants/_components/Tenant360BookingBilling.tsx"), /agency-billing/);
+});
+
+test("14. Security (AA-1366 follow-up): a personal Platform item every staff member sees, active on /security only", () => {
+  const platform = ADMIN_IA.find((g) => g.label === "Platform");
+  const security = platform.items.find((i) => i.href === "/security");
+  assert.ok(security, "Platform › Security exists");
+  assert.equal(security.label, "Security");
+  assert.equal(security.icon, "security");
+  assert.equal(security.personal, true);
+  assert.ok(!security.hidden && !security.external);
+  // Next to the access pages: right after Staff & access and Roles & permissions.
+  const order = platform.items.map((i) => i.href);
+  assert.deepEqual(order.slice(0, 3), ["/admin/platform/staff", "/admin/platform/roles", "/security"]);
+  // The only personal item; a real page, outside /admin and the admin shell, never moved, with no PAGE_RULE.
+  assert.deepEqual(items.filter((i) => i.personal).map((i) => i.href), ["/security"]);
+  assert.ok(pageExists("/security"));
+  assert.ok(!existsSync(join(APP, "admin", "security")));
+  assert.equal(pageRule("/security"), undefined);
+  assert.equal(resolveAdminRoute("/security"), "/security");
+
+  // Every built-in role sees it, and a custom role holding any capability; a stale or empty value does not.
+  for (const role of STAFF_ROLES) assert.ok(canSeeNavItem(role, security), role);
+  assert.ok(canSeeNavItem({ role: "custom_trip_desk", capabilities: ["content.read"] }, security));
+  for (const role of ["reviewer", "tenant", "", null, undefined, { role: "custom_nothing", capabilities: [] }]) {
+    assert.equal(canSeeNavItem(role, security), false, JSON.stringify(role));
+  }
+  // `personal` never widens a capability-gated item: without it /security follows the (absent) page rule.
+  assert.equal(canSeeNavItem("admin", { href: "/security" }), false);
+  // The read-only viewer sees it too (a personal page has no write to refuse).
+  assert.ok(visible.filter((i) => canSeeNavItem("viewer", i)).some((i) => i.href === "/security"));
+
+  // Active state (adminNav.tsx navActive / activeEntry: exact path or a sub-path, the longest href wins): /security is
+  // Security's only, no other page marks it, and a look-alike path does not.
+  const matches = (pathname) => visibleCis.concat([security])
+    .filter((i) => [i.href, ...(i.also ?? [])].some((h) => pathname === h || pathname.startsWith(h + "/")))
+    .map((i) => i.href);
+  assert.deepEqual(matches("/security"), ["/security"]);
+  assert.deepEqual(matches("/securityx"), []);
+  assert.ok(!matches("/admin/platform/staff").includes("/security"));
+
+  // adminNav.tsx carries the flag to the sidebar / palette entries and draws a shield icon of its own.
+  const nav = read("app/_kit/adminNav.tsx");
+  assert.match(nav, /it\.personal \? \{ personal: true \}/);
+  assert.match(nav, /security: <ShieldUser size=\{16\} \/>/);
+  // The account menu still links it too.
+  assert.match(read("app/_kit/Topbar.tsx"), /window\.location\.assign\("\/security"\)/);
 });
