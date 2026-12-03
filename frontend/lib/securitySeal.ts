@@ -7,7 +7,7 @@
 //   - mark: HMAC-SHA256, for values that only need integrity (the Security page's step marks);
 //   - bffProof: what the BFF proves to the CIS API on POST /auth/staff-security (api/core/staff_security.py
 //     verify_bff_proof computes the same value): HMAC over a timestamp and the SHA-256 of the exact body;
-//   - signedInRecently: the freshness rule of a step-up sign-in (auth_time).
+//   - signedInRecently / signedInSince: the freshness rules of a step-up sign-in (auth_time).
 // No Next.js import: testable with node --test.
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -82,9 +82,24 @@ export function bffProof(key: Buffer, body: string, nowS: number): string {
 // A token minted "in the future" by this much still counts (clock skew between Cognito and the task).
 const CLOCK_SKEW_S = 60; // technical-constant: clock skew allowance, not a policy value
 
+function epochSeconds(value: unknown): number | null {
+  const t = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(t) && t > 0 ? t : null;
+}
+
 /** True when `authTime` (the token's auth_time claim, unix seconds) is at most `maxAgeS` old. */
 export function signedInRecently(authTime: unknown, nowS: number, maxAgeS: number): boolean {
-  const t = typeof authTime === "number" ? authTime : typeof authTime === "string" ? Number(authTime) : NaN;
-  if (!Number.isFinite(t) || t <= 0) return false;
-  return t <= nowS + CLOCK_SKEW_S && nowS - t <= maxAgeS;
+  const t = epochSeconds(authTime);
+  return t !== null && t <= nowS + CLOCK_SKEW_S && nowS - t <= maxAgeS;
+}
+
+/**
+ * True when the sign-in (`authTime`) happened at or after `startedAtS` (the moment the step-up started, kept in the
+ * sealed transaction cookie), within the clock skew allowance: a sign-in made BEFORE "Confirm it's me" was clicked,
+ * however recent, is not a step-up.
+ */
+export function signedInSince(authTime: unknown, startedAtS: unknown): boolean {
+  const t = epochSeconds(authTime);
+  const start = epochSeconds(startedAtS);
+  return t !== null && start !== null && t >= start - CLOCK_SKEW_S;
 }

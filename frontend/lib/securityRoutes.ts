@@ -185,24 +185,26 @@ export async function handleTotpVerify(request: NextRequest, data: Record<string
   }
   const result = await verifyTotp(cognitoUserApi, g.stepUp.token, code);
   if (!result.ok) return answer(g.stepUp, result, "totp_code_refused", "verify");
-  if (mode === "reset") {
-    // The new authenticator already replaced the old one: record that now, whatever happens next.
-    const reapplied = await reapplyTotp(cognitoUserApi, g.stepUp.token);
-    const detail: Record<string, string> = { step: "verify" };
-    if (!reapplied.ok) {
-      detail.reason = "preference_reapply_failed";
-      if (reapplied.cognitoError) detail.cognito_error = reapplied.cognitoError;
-      console.warn(`[security] totp reset: the setting was not re-applied (${reapplied.cognitoError ?? reapplied.reason})`);
-    }
-    const recorded = await recordSecurityEvent(g.stepUp.token, "totp_reset", "ok", detail);
-    const res = json({ ok: true, done: true, recorded });
-    clearMarks(res);
-    return res;
-  }
+  if (mode === "reset") return finishReset(g.stepUp);
   // First set-up: nothing is switched on yet. The finish step needs this mark (same step-up session, ~minutes).
   const res = json({ ok: true, done: false });
   clearMarks(res);
   if (key) markCookie(res, VERIFIED_COOKIE, stepMark(key, g.stepUp.token, VERIFIED_LABEL), g.stepUp);
+  return res;
+}
+
+/** A replace whose code was verified: the new authenticator already replaced the old one, so record it now. */
+async function finishReset(stepUp: StepUp): Promise<NextResponse> {
+  const reapplied = await reapplyTotp(cognitoUserApi, stepUp.token);
+  const detail: Record<string, string> = { step: "verify" };
+  if (!reapplied.ok) {
+    detail.reason = "preference_reapply_failed";
+    if (reapplied.cognitoError) detail.cognito_error = reapplied.cognitoError;
+    console.warn(`[security] totp reset: the setting was not re-applied (${reapplied.cognitoError ?? reapplied.reason})`);
+  }
+  const recorded = await recordSecurityEvent(stepUp.token, "totp_reset", "ok", detail);
+  const res = json({ ok: true, done: true, recorded });
+  clearMarks(res);
   return res;
 }
 

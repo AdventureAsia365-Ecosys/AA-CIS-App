@@ -53,7 +53,21 @@ async function readSecurityStatus(): Promise<Status> {
   }
 }
 
-export default function SecurityPanel({ initialLang, callbackStatus }: { initialLang: Lang; callbackStatus: "backend" | "no_access" | "stale" | null }) {
+type CallbackStatus = "backend" | "no_access" | "stale" | null;
+type Notice = { tone: "success" | "danger"; key: SecurityMessageKey; extra?: string | null };
+
+// The notice a return from the step-up callback (/security?status=...) opens with.
+const CALLBACK_NOTICES: Readonly<Record<string, SecurityMessageKey>> = {
+  backend: "backendDown",
+  no_access: "noAccess",
+  stale: "staleSignIn",
+};
+
+function callbackNotice(callbackStatus: CallbackStatus): Notice | null {
+  return callbackStatus ? { tone: "danger", key: CALLBACK_NOTICES[callbackStatus] } : null;
+}
+
+export default function SecurityPanel({ initialLang, callbackStatus }: { initialLang: Lang; callbackStatus: CallbackStatus }) {
   return (
     <I18nProvider store={langStore} initialLang={initialLang}>
       <SecurityBody callbackStatus={callbackStatus} />
@@ -61,15 +75,21 @@ export default function SecurityPanel({ initialLang, callbackStatus }: { initial
   );
 }
 
-function SecurityBody({ callbackStatus }: { callbackStatus: "backend" | "no_access" | "stale" | null }) {
+/** The notice of an answer: success (or "not recorded"), or the refusal's message. */
+function noticeOf(a: Answer, okKey: SecurityMessageKey): Notice {
+  if (a.ok) return { tone: a.recorded === false ? "danger" : "success", key: a.recorded === false ? "errNotRecorded" : okKey };
+  return { tone: "danger", key: reasonMessage(a.reason, a.rolledBack), extra: a.reason === "password_rules" ? a.message : null };
+}
+
+function needsSignIn(a: Answer): boolean {
+  return !a.ok && (a.reason === "signin_needed" || a.reason === "session_expired");
+}
+
+function SecurityBody({ callbackStatus }: { callbackStatus: CallbackStatus }) {
   const t = useT(M);
-  const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
   useThemeChoice();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
-  const [notice, setNotice] = useState<{ tone: "success" | "danger"; key: SecurityMessageKey; extra?: string | null } | null>(
-    callbackStatus === "backend" ? { tone: "danger", key: "backendDown" } : callbackStatus === "no_access" ? { tone: "danger", key: "noAccess" }
-      : callbackStatus === "stale" ? { tone: "danger", key: "staleSignIn" } : null,
-  );
+  const [notice, setNotice] = useState<Notice | null>(() => callbackNotice(callbackStatus));
 
   const [tick, setTick] = useState(0);
   const load = useCallback(() => setTick((n) => n + 1), []);
@@ -80,9 +100,8 @@ function SecurityBody({ callbackStatus }: { callbackStatus: "backend" | "no_acce
   }, [tick]);
 
   const show = (a: Answer, okKey: SecurityMessageKey) => {
-    if (a.ok) setNotice({ tone: a.recorded === false ? "danger" : "success", key: a.recorded === false ? "errNotRecorded" : okKey });
-    else setNotice({ tone: "danger", key: reasonMessage(a.reason, a.rolledBack), extra: a.reason === "password_rules" ? a.message : null });
-    if (!a.ok && (a.reason === "signin_needed" || a.reason === "session_expired")) load();
+    setNotice(noticeOf(a, okKey));
+    if (needsSignIn(a)) load();
   };
 
   const end = async () => {
@@ -95,33 +114,52 @@ function SecurityBody({ callbackStatus }: { callbackStatus: "backend" | "no_acce
       documentTitle={t("title")} description={t("description")}
       breadcrumbs={[{ label: t("back"), href: "/admin" }, { label: t("title") }]}
       style={{ minHeight: "100vh", background: K.bg }} testId="security-page">
-
-        {notice && (
-          <div role={notice.tone === "danger" ? "alert" : "status"} data-testid="security-notice"
-            style={{ padding: SPACE.md, borderRadius: RADIUS.md, border: `1px solid ${notice.tone === "danger" ? K.danger : K.success}`,
-              color: notice.tone === "danger" ? K.danger : K.ink, fontSize: TYPE.small }}>
-            {say(notice.key)}{notice.extra ? ` ${notice.extra}` : ""}
-          </div>
-        )}
-
-        {status.kind === "loading" && <p style={{ color: K.muted }}>{t("loading")}</p>}
-        {status.kind === "unavailable" && (
-          <Section title={t("title")}>
-            <p style={{ marginTop: 0 }}>{t("unavailable")}</p>
-            <Button onClick={() => void load()}>{t("retry")}</Button>
-          </Section>
-        )}
-        {status.kind === "signin_needed" && (
-          <Section title={t("signInTitle")} testId="security-signin">
-            <p style={{ marginTop: 0, fontSize: TYPE.body }}>{t("signInBody")}</p>
-            <Button variant="primary" onClick={() => { window.location.href = "/api/auth/security/start"; }}>{t("signInButton")}</Button>
-          </Section>
-        )}
-        {status.kind === "ready" && (
-          <Ready status={status} reload={load} show={show} onEnd={end} clearNotice={() => setNotice(null)} />
-        )}
+        {notice && <NoticeBox notice={notice} />}
+        <StatusView status={status} load={load} show={show} onEnd={end} clearNotice={() => setNotice(null)} />
     </PageFrame>
   );
+}
+
+function NoticeBox({ notice }: { notice: Notice }) {
+  const t = useT(M);
+  const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
+  const danger = notice.tone === "danger";
+  return (
+    <div role={danger ? "alert" : "status"} data-testid="security-notice"
+      style={{ padding: SPACE.md, borderRadius: RADIUS.md, border: `1px solid ${danger ? K.danger : K.success}`,
+        color: danger ? K.danger : K.ink, fontSize: TYPE.small }}>
+      {say(notice.key)}{notice.extra ? ` ${notice.extra}` : ""}
+    </div>
+  );
+}
+
+/** One view per status kind (loading, unavailable, sign-in needed, ready). */
+function StatusView({ status, load, show, onEnd, clearNotice }: {
+  status: Status; load: () => void; show: (a: Answer, ok: SecurityMessageKey) => void; onEnd: () => void; clearNotice: () => void;
+}) {
+  const t = useT(M);
+  switch (status.kind) {
+    case "loading":
+      return <p style={{ color: K.muted }}>{t("loading")}</p>;
+    case "unavailable":
+      return (
+        <Section title={t("title")}>
+          <p style={{ marginTop: 0 }}>{t("unavailable")}</p>
+          <Button onClick={() => void load()}>{t("retry")}</Button>
+        </Section>
+      );
+    case "signin_needed":
+      return (
+        <Section title={t("signInTitle")} testId="security-signin">
+          <p style={{ marginTop: 0, fontSize: TYPE.body }}>{t("signInBody")}</p>
+          <Button variant="primary" onClick={() => { window.location.href = "/api/auth/security/start"; }}>{t("signInButton")}</Button>
+        </Section>
+      );
+    case "ready":
+      return <Ready status={status} reload={load} show={show} onEnd={onEnd} clearNotice={clearNotice} />;
+    default:
+      return null;
+  }
 }
 
 type Ready = Extract<Status, { kind: "ready" }>;
@@ -138,63 +176,15 @@ function Ready({ status, reload, show, onEnd, clearNotice }: {
   status: Ready; reload: () => void; show: (a: Answer, ok: SecurityMessageKey) => void; onEnd: () => void; clearNotice: () => void;
 }) {
   const t = useT(M);
-  const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
-  const [enrolling, setEnrolling] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [justEnrolled, setJustEnrolled] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-  const minutes = Math.max(0, Math.round((status.expiresAt - now / 1000) / 60));
   const locked = !status.allowed;
 
   return (
     <>
-      <Section title={t("account")} testId="security-account"
-        actions={<Button size="sm" onClick={onEnd}>{t("endSession")}</Button>}>
-        <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
-          <div><strong>{status.name ?? status.email}</strong>{status.name && status.email ? ` · ${status.email}` : ""}</div>
-          <div style={{ color: K.muted }}>
-            {t("signedInWith")}: {amrLabel(status.signedInWith).map((k) => say(k)).join(" + ") || "—"}
-          </div>
-          <div style={{ color: K.muted }}>{t("sessionLeft", minutes)}</div>
-          {locked && (
-            <div role="note" style={{ color: K.amber }}>{t(status.reason === "preview_session" ? "previewSession" : "testAccount")}</div>
-          )}
-        </div>
-      </Section>
-
-      <Section title={t("totpTitle")} testId="security-totp"
-        actions={<Badge tone={status.totpEnabled ? "success" : "neutral"}>{status.totpEnabled ? t("totpOn") : t("totpOff")}</Badge>}>
-        <p style={{ marginTop: 0, fontSize: TYPE.small }}>{status.totpEnabled ? t("totpOnBody") : t("totpOffBody")}</p>
-        {justEnrolled && (
-          <div style={{ marginBottom: SPACE.md }}>
-            <Button variant="primary" onClick={() => void signOutEverywhere()}>{t("signOutNow")}</Button>
-          </div>
-        )}
-        {enrolling ? (
-          <EnrolFlow
-            onCancel={() => setEnrolling(false)}
-            onDone={async (a) => {
-              show(a, status.totpEnabled ? "replaceDone" : "enrolDone");
-              if (a.ok) { setEnrolling(false); setJustEnrolled(!status.totpEnabled); reload(); }
-            }}
-            onError={(a) => show(a, "errFailed")} clearNotice={clearNotice} />
-        ) : (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
-            <Button variant={status.totpEnabled ? "secondary" : "primary"} disabled={locked}
-              onClick={() => { clearNotice(); setEnrolling(true); }}>
-              {status.totpEnabled ? t("totpReset") : t("totpSetUp")}
-            </Button>
-            {status.totpEnabled && (
-              <Button variant="danger" disabled={locked} onClick={() => { clearNotice(); setRemoving(true); }}>{t("totpRemove")}</Button>
-            )}
-          </div>
-        )}
-      </Section>
-
+      <AccountSection status={status} locked={locked} onEnd={onEnd} />
+      <TotpSection status={status} locked={locked} reload={reload} show={show} clearNotice={clearNotice}
+        justEnrolled={justEnrolled} setJustEnrolled={setJustEnrolled} onRemove={() => setRemoving(true)} />
       <Section title={t("passwordSectionTitle")} testId="security-password">
         {status.totpEnabled ? (
           <PasswordForm locked={locked} onDone={(a) => show(a, "passwordChanged")} />
@@ -206,6 +196,81 @@ function Ready({ status, reload, show, onEnd, clearNotice }: {
       <RemoveDialog open={removing} onClose={() => setRemoving(false)}
         onDone={async (a) => { show(a, "removeDone"); if (a.ok) { setRemoving(false); setJustEnrolled(false); reload(); } }} />
     </>
+  );
+}
+
+function AccountSection({ status, locked, onEnd }: { status: Ready; locked: boolean; onEnd: () => void }) {
+  const t = useT(M);
+  const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const minutes = Math.max(0, Math.round((status.expiresAt - now / 1000) / 60));
+  return (
+    <Section title={t("account")} testId="security-account"
+      actions={<Button size="sm" onClick={onEnd}>{t("endSession")}</Button>}>
+      <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
+        <div><strong>{status.name ?? status.email}</strong>{status.name && status.email ? ` · ${status.email}` : ""}</div>
+        <div style={{ color: K.muted }}>
+          {t("signedInWith")}: {amrLabel(status.signedInWith).map((k) => say(k)).join(" + ") || "—"}
+        </div>
+        <div style={{ color: K.muted }}>{t("sessionLeft", minutes)}</div>
+        {locked && (
+          <div role="note" style={{ color: K.amber }}>{t(status.reason === "preview_session" ? "previewSession" : "testAccount")}</div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function TotpSection({ status, locked, reload, show, clearNotice, justEnrolled, setJustEnrolled, onRemove }: {
+  status: Ready; locked: boolean; reload: () => void; show: (a: Answer, ok: SecurityMessageKey) => void;
+  clearNotice: () => void; justEnrolled: boolean; setJustEnrolled: (v: boolean) => void; onRemove: () => void;
+}) {
+  const t = useT(M);
+  const [enrolling, setEnrolling] = useState(false);
+  const on = status.totpEnabled;
+  return (
+    <Section title={t("totpTitle")} testId="security-totp"
+      actions={<Badge tone={on ? "success" : "neutral"}>{on ? t("totpOn") : t("totpOff")}</Badge>}>
+      <p style={{ marginTop: 0, fontSize: TYPE.small }}>{on ? t("totpOnBody") : t("totpOffBody")}</p>
+      {justEnrolled && (
+        <div style={{ marginBottom: SPACE.md }}>
+          <Button variant="primary" onClick={() => void signOutEverywhere()}>{t("signOutNow")}</Button>
+        </div>
+      )}
+      {enrolling ? (
+        <EnrolFlow
+          onCancel={() => setEnrolling(false)}
+          onDone={async (a) => {
+            show(a, on ? "replaceDone" : "enrolDone");
+            if (a.ok) { setEnrolling(false); setJustEnrolled(!on); reload(); }
+          }}
+          onError={(a) => show(a, "errFailed")} clearNotice={clearNotice} />
+      ) : (
+        <TotpActions on={on} locked={locked}
+          onStart={() => { clearNotice(); setEnrolling(true); }}
+          onRemove={() => { clearNotice(); onRemove(); }} />
+      )}
+    </Section>
+  );
+}
+
+function TotpActions({ on, locked, onStart, onRemove }: {
+  on: boolean; locked: boolean; onStart: () => void; onRemove: () => void;
+}) {
+  const t = useT(M);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
+      <Button variant={on ? "secondary" : "primary"} disabled={locked} onClick={onStart}>
+        {on ? t("totpReset") : t("totpSetUp")}
+      </Button>
+      {on && (
+        <Button variant="danger" disabled={locked} onClick={onRemove}>{t("totpRemove")}</Button>
+      )}
+    </div>
   );
 }
 

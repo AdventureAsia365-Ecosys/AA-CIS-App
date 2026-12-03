@@ -15,7 +15,7 @@ import "server-only";
 import type { NextRequest, NextResponse } from "next/server";
 import { CognitoApiError, type CognitoCall, type SecurityEvent, type SecurityOutcome } from "./securityFlows";
 import { WORKFORCE_ISSUER, revokeRefreshToken, staffClient, type StaffTokens } from "./cognito";
-import { decodeJwtPayload } from "./staffSession";
+import { decodeJwtPayload, type StaffTokenClaims } from "./staffSession";
 import { KEY_LABELS, bffProof, deriveKey, seal, unseal } from "./securitySeal";
 
 const API_URL = process.env.API_URL ?? "https://api-cis.lumiguides.it.com";
@@ -123,15 +123,24 @@ export function readStepUp(request: NextRequest): StepUp | null {
   const token = unseal(cookieKey(), request.cookies.get(SECURITY_AT_COOKIE)?.value, SECURITY_AT_COOKIE);
   if (!token) return null;
   const claims = decodeJwtPayload(token);
-  if (!claims || claims.token_use !== "access" || claims.iss !== WORKFORCE_ISSUER) return null;
-  if (claims.client_id !== staffClient("cis-admin").clientId) return null;
-  const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
-  if (!scopes.includes("aws.cognito.signin.user.admin")) return null;
+  if (!claims || !isStepUpAccessToken(claims)) return null;
   const exp = Number(claims.exp ?? 0);
   if (!Number.isFinite(exp) || exp <= Date.now() / 1000 + 5) return null;
-  const amr = Array.isArray(claims.amr) ? claims.amr.filter((v: unknown): v is string => typeof v === "string")
-    : typeof claims.amr === "string" ? [claims.amr] : [];
-  return { token, refreshToken: readStepUpRefresh(request), sub: String(claims.sub ?? ""), exp, amr };
+  return { token, refreshToken: readStepUpRefresh(request), sub: String(claims.sub ?? ""), exp, amr: amrOf(claims.amr) };
+}
+
+/** A cis-admin access token of our issuer that carries the self-service scope. */
+function isStepUpAccessToken(claims: StaffTokenClaims): boolean {
+  if (claims.token_use !== "access" || claims.iss !== WORKFORCE_ISSUER) return false;
+  if (claims.client_id !== staffClient("cis-admin").clientId) return false;
+  const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
+  return scopes.includes("aws.cognito.signin.user.admin");
+}
+
+/** The sign-in factors of a token's amr claim (a list, or one string). */
+function amrOf(amr: unknown): string[] {
+  if (Array.isArray(amr)) return amr.filter((v: unknown): v is string => typeof v === "string");
+  return typeof amr === "string" ? [amr] : [];
 }
 
 // ── CIS API: POST /auth/staff-security ─────────────────────────────────────────────────────────────────────────────

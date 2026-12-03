@@ -181,26 +181,28 @@ export const SECURITY_MESSAGES = defineMessages(
 
 export type SecurityMessageKey = keyof typeof SECURITY_MESSAGES.en;
 
+// Refusal `reason` from /api/auth/security/* -> message key.
+const REASON_MESSAGES: Readonly<Record<string, SecurityMessageKey>> = {
+  code_refused: "errCodeRefused",
+  code_format: "errCodeFormat",
+  current_password_wrong: "errCurrentPassword",
+  password_unknown: "errPasswordUnknown",
+  state_changed: "errStartAgain",
+  start_again: "errStartAgain",
+  password_rules: "errPasswordRules",
+  password_needed: "errPasswordNeeded",
+  rate_limited: "errRateLimited",
+  session_expired: "errSessionExpired",
+  signin_needed: "errSessionExpired",
+  verify_first: "errVerifyFirst",
+  needs_totp_first: "errNeedsTotp",
+  test_account: "testAccount",
+  preview_session: "previewSession",
+  backend: "backendDown",
+};
+
 /** The message of a refusal `reason` from /api/auth/security/* (unknown -> the generic failure). */
 export function reasonMessage(reason: string | null | undefined, rolledBack?: boolean | null): SecurityMessageKey {
   if (rolledBack) return "errRolledBack";
-  switch (reason) {
-    case "code_refused": return "errCodeRefused";
-    case "code_format": return "errCodeFormat";
-    case "current_password_wrong": return "errCurrentPassword";
-    case "password_unknown": return "errPasswordUnknown";
-    case "state_changed":
-    case "start_again": return "errStartAgain";
-    case "password_rules": return "errPasswordRules";
-    case "password_needed": return "errPasswordNeeded";
-    case "rate_limited": return "errRateLimited";
-    case "session_expired":
-    case "signin_needed": return "errSessionExpired";
-    case "verify_first": return "errVerifyFirst";
-    case "needs_totp_first": return "errNeedsTotp";
-    case "test_account": return "testAccount";
-    case "preview_session": return "previewSession";
-    case "backend": return "backendDown";
-    default: return "errFailed";
-  }
+  return reason && Object.hasOwn(REASON_MESSAGES, reason) ? REASON_MESSAGES[reason] : "errFailed";
 }

@@ -15,7 +15,7 @@ import {
 } from "./securityFlows.ts";
 import { hasMark, modeOf, startMark, stepMark } from "./securityMarks.ts";
 import {
-  KEY_LABELS, bffProof, deriveKey, mark, sameText, seal, signedInRecently, unseal,
+  KEY_LABELS, bffProof, deriveKey, mark, sameText, seal, signedInRecently, signedInSince, unseal,
 } from "./securitySeal.ts";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr.ts";
 
@@ -60,6 +60,37 @@ test("status reads the e-mail and the TOTP setting from GetUser", async () => {
   assert.deepEqual(c.calls[0].body, { AccessToken: TOKEN });
   const none = fakeCognito({ GetUser: { UserAttributes: [] } });
   assert.deepEqual(await readStatus(none.call, TOKEN), { email: null, totpEnabled: false, totpPreferred: false });
+});
+
+test("reasons: every Cognito exception maps as before the table refactor", () => {
+  const cases = [
+    ["CodeMismatchException", "other", "code_refused"], ["EnableSoftwareTokenMFAException", "other", "code_refused"],
+    ["ExpiredCodeException", "password", "code_refused"], ["InvalidPasswordException", "other", "password_rules"],
+    ["PasswordHistoryPolicyViolationException", "password", "password_rules"], ["LimitExceededException", "code", "rate_limited"],
+    ["TooManyRequestsException", "other", "rate_limited"], ["TooManyFailedAttemptsException", "other", "rate_limited"],
+    ["NotAuthorizedException", "other", "session_expired"], ["NotAuthorizedException", "code", "session_expired"],
+    ["InvalidParameterException", "code", "code_refused"], ["InvalidParameterException", "password", "failed"],
+    ["InternalErrorException", "other", "failed"], ["toString", "other", "failed"], ["constructor", "code", "failed"],
+  ];
+  for (const [type, context, want] of cases) assert.equal(reasonOf(err(type), context), want, `${type}/${context}`);
+  assert.equal(reasonOf(new Error("x")), "failed");
+});
+
+test("messages: the refusal reasons map to the same keys as before the table refactor", () => {
+  const src = read("app/security/messages.ts");
+  const table = src.slice(src.indexOf("const REASON_MESSAGES"), src.indexOf("};", src.indexOf("const REASON_MESSAGES")));
+  const pairs = Object.fromEntries([...table.matchAll(/^\s+(\w+): "(\w+)",$/gm)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(pairs, {
+    code_refused: "errCodeRefused", code_format: "errCodeFormat", current_password_wrong: "errCurrentPassword",
+    password_unknown: "errPasswordUnknown", state_changed: "errStartAgain", start_again: "errStartAgain",
+    password_rules: "errPasswordRules", password_needed: "errPasswordNeeded", rate_limited: "errRateLimited",
+    session_expired: "errSessionExpired", signin_needed: "errSessionExpired", verify_first: "errVerifyFirst",
+    needs_totp_first: "errNeedsTotp", test_account: "testAccount", preview_session: "previewSession", backend: "backendDown",
+  });
+  // inherited names ("toString") never pick a message; rolled back wins
+  assert.match(src, /if \(rolledBack\) return "errRolledBack";\s*return reason && Object\.hasOwn\(REASON_MESSAGES, reason\) \? REASON_MESSAGES\[reason\] : "errFailed";/);
+  const panel = read("app/security/SecurityPanel.tsx");
+  assert.match(panel, /backend: "backendDown",\s*no_access: "noAccess",\s*stale: "staleSignIn",/);
 });
 
 test("start returns the secret; a malformed secret is refused", async () => {
@@ -207,6 +238,19 @@ test("freshness: a step-up sign-in counts only within its window", () => {
   for (const bad of [undefined, null, "", "soon", 0, -5, NaN, true]) assert.equal(signedInRecently(bad, now, 300), false, String(bad));
 });
 
+test("freshness: a step-up sign-in must not predate the click on Confirm it's me", () => {
+  const started = 1_800_000_000;
+  assert.equal(signedInSince(started + 20, started), true);
+  assert.equal(signedInSince(started, started), true);
+  assert.equal(signedInSince(started - 60, started), true); // clock skew allowance
+  assert.equal(signedInSince(started - 61, started), false); // a recent sign-in from before the click
+  assert.equal(signedInSince(started - 240, started), false);
+  for (const bad of [undefined, null, "soon", 0]) {
+    assert.equal(signedInSince(bad, started), false, `auth_time ${String(bad)}`);
+    assert.equal(signedInSince(started, bad), false, `start ${String(bad)}`);
+  }
+});
+
 test("BFF proof: the same value as the CIS API (api/core/staff_security.py)", () => {
   const key = deriveKey("test-admin-secret", KEY_LABELS.bffProof);
   // pinned in tests/unit/test_aa1366_staff_security.py test_proof_matches_the_bff_value
@@ -223,7 +267,8 @@ test("wiring: a replace is audited at verify; finish is first set-up only and ne
   assert.match(verify, /modeOf\(key, g\.stepUp\.token, request\.cookies\.get\(START_COOKIE\)/);
   // the state check runs before VerifySoftwareToken, the reset row right after it
   assert.ok(verify.indexOf("readStatus(") < verify.indexOf("verifyTotp("));
-  assert.match(verify, /recordSecurityEvent\(g\.stepUp\.token, "totp_reset", "ok", detail\)/);
+  assert.match(verify, /if \(mode === "reset"\) return finishReset\(g\.stepUp\);/);
+  assert.match(verify, /recordSecurityEvent\(stepUp\.token, "totp_reset", "ok", detail\)/);
   const finish = src.slice(src.indexOf("export async function handleTotpFinish"), src.indexOf("// ── POST /api/auth/security/password"));
   assert.doesNotMatch(finish, /readStatus\(/);
   assert.doesNotMatch(finish, /totp_reset/);
@@ -328,9 +373,15 @@ test("wiring: step-up tokens are sealed; the refresh cookie outlives the access 
 test("wiring: the step-up must be a fresh sign-in; the OAuth transaction cookie is sealed", () => {
   const src = read("lib/cognito.ts");
   assert.match(src, /export const STEP_UP_FRESH_S = OAUTH_TX_TTL_S;/);
-  assert.match(src, /if \(purpose === "security" && !signedInRecently\(id\.auth_time, Date\.now\(\) \/ 1000, STEP_UP_FRESH_S\)\) \{\s*throw new CognitoAuthError\("stale_sign_in"\)/);
-  // freshness is checked after the nonce / aud / iss checks of the same ID token
-  assert.ok(src.indexOf("signedInRecently(id.auth_time") > src.indexOf("id.iss !== WORKFORCE_ISSUER"));
+  assert.match(src, /if \(purpose === "security" && !freshStepUp\(id\.auth_time, tx\.t\)\) throw new CognitoAuthError\("stale_sign_in"\)/);
+  assert.match(src, /signedInRecently\(authTime, Date\.now\(\) \/ 1000, STEP_UP_FRESH_S\) && signedInSince\(authTime, startedAt\)/);
+  // freshness is checked on the ID token returned by checkIdToken (nonce / aud / iss first)
+  const complete = src.slice(src.indexOf("export async function completeSignIn"), src.indexOf("/** The code and the transaction"));
+  assert.ok(complete.indexOf("checkIdToken(") < complete.indexOf("checkPurpose("));
+  // the step-up's start time is stored in the sealed transaction and required back with the purpose
+  assert.match(src, /tx\.p = "sec";\s*tx\.t = Math\.floor\(Date\.now\(\) \/ 1000\);/);
+  assert.match(src, /return tx\.p === "sec" && typeof tx\.t === "number" && Number\.isFinite\(tx\.t\);/);
+  assert.match(src, /if \(tx\.p === undefined\) return tx\.t === undefined;/);
   assert.match(src, /const value = seal\(key, JSON\.stringify\(tx\), OAUTH_TX_COOKIE\)/);
   assert.match(src, /unseal\(txKey\(CLIENTS\[kind\]\), request\.cookies\.get\(OAUTH_TX_COOKIE\)\?\.value, OAUTH_TX_COOKIE\)/);
   assert.match(src, /const tx = readOAuthTx\(request, kind\)/);

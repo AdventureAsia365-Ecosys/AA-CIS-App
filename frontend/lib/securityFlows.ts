@@ -67,28 +67,29 @@ export function errorName(type: string): string {
   return name.trim();
 }
 
+// Cognito exception name -> reason, for the exceptions whose meaning does not depend on the step.
+const FIXED_REASONS: Readonly<Record<string, SecurityReason>> = {
+  CodeMismatchException: "code_refused",
+  EnableSoftwareTokenMFAException: "code_refused",
+  ExpiredCodeException: "code_refused",
+  InvalidPasswordException: "password_rules",
+  PasswordHistoryPolicyViolationException: "password_rules",
+  LimitExceededException: "rate_limited",
+  TooManyRequestsException: "rate_limited",
+  TooManyFailedAttemptsException: "rate_limited",
+};
+
 export function reasonOf(error: unknown, context: "code" | "password" | "other" = "other"): SecurityReason {
   if (!(error instanceof CognitoApiError)) return "failed";
-  switch (errorName(error.type)) {
-    case "CodeMismatchException":
-    case "EnableSoftwareTokenMFAException":
-    case "ExpiredCodeException":
-      return "code_refused";
-    case "InvalidPasswordException":
-    case "PasswordHistoryPolicyViolationException":
-      return "password_rules";
-    case "LimitExceededException":
-    case "TooManyRequestsException":
-    case "TooManyFailedAttemptsException":
-      return "rate_limited";
-    case "NotAuthorizedException":
-      // On ChangePassword this is the wrong current password; anywhere else the token itself is refused.
-      return context === "password" && !/token/i.test(error.message) ? "current_password_wrong" : "session_expired";
-    case "InvalidParameterException":
-      return context === "code" ? "code_refused" : "failed";
-    default:
-      return "failed";
+  const name = errorName(error.type);
+  const fixed = Object.hasOwn(FIXED_REASONS, name) ? FIXED_REASONS[name] : undefined;
+  if (fixed) return fixed;
+  if (name === "NotAuthorizedException") {
+    // On ChangePassword this is the wrong current password; anywhere else the token itself is refused.
+    return context === "password" && !/token/i.test(error.message) ? "current_password_wrong" : "session_expired";
   }
+  if (name === "InvalidParameterException") return context === "code" ? "code_refused" : "failed";
+  return "failed";
 }
 
 function refused(error: unknown, context: "code" | "password" | "other"): FlowResult {

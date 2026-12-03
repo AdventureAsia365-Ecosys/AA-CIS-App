@@ -31,8 +31,9 @@ import {
   STAFF_TOKEN_COOKIE,
   USER_COOKIE,
   decodeJwtPayload,
+  type StaffTokenClaims,
 } from "./staffSession";
-import { KEY_LABELS, deriveKey, seal, signedInRecently, unseal } from "./securitySeal";
+import { KEY_LABELS, deriveKey, seal, signedInRecently, signedInSince, unseal } from "./securitySeal";
 
 // ── Configuration (Dev pool; code constants with an optional env override, like the backend) ──
 // The values are public identifiers, not secrets. Only the two client SECRETS are set, in the task's secret
@@ -178,9 +179,10 @@ const OAUTH_TX_TTL_S = 5 * 60;
 /**
  * AA-1366: a step-up must be a FRESH sign-in. prompt=login only asks Cognito for one; someone at an unlocked browser
  * could drop it from the authorize URL and get a code silently from the managed-login session cookie. So the callback
- * also requires the ID token's auth_time to be no older than the transaction itself can live: a sign-in that happened
- * before "Confirm it's me" was clicked (older than this window) is refused. Bound to the transaction TTL on purpose,
- * not a setting: widening it would let an old managed-login session pass as a fresh sign-in.
+ * also requires the ID token's auth_time to be no older than the transaction itself can live, and no earlier than the
+ * moment the step-up started (tx.t in the sealed transaction cookie, clock skew allowed): a sign-in that happened
+ * before "Confirm it's me" was clicked is refused, however recent. Bound to the transaction TTL on purpose, not a
+ * setting: widening it would let an old managed-login session pass as a fresh sign-in.
  */
 export const STEP_UP_FRESH_S = OAUTH_TX_TTL_S;
 
@@ -199,6 +201,7 @@ interface OAuthTx {
   n: string;          // nonce
   v: string;          // PKCE code verifier
   p?: "sec";          // AA-1366: present for the Security step-up
+  t?: number;         // AA-1366: when the step-up started (unix seconds); required with p
 }
 
 function secureCookies(): boolean {
@@ -222,7 +225,10 @@ export async function startSignIn(
   const client = CLIENTS[kind];
   if (purpose === "security" && kind !== "cis-admin") throw new CognitoAuthError("not_configured");
   const tx: OAuthTx = { k: kind, s: randomToken(24), n: randomToken(24), v: randomToken(48) };
-  if (purpose === "security") tx.p = "sec";
+  if (purpose === "security") {
+    tx.p = "sec";
+    tx.t = Math.floor(Date.now() / 1000);
+  }
   const params = new URLSearchParams({
     response_type: "code",
     client_id: client.clientId,
@@ -255,23 +261,32 @@ export function clearOAuthTx(response: NextResponse): void {
   response.cookies.set(OAUTH_TX_COOKIE, "", { path: OAUTH_TX_PATH, maxAge: 0 });
 }
 
+function hasTxStrings(tx: Record<string, unknown>): boolean {
+  return typeof tx.s === "string" && typeof tx.n === "string" && typeof tx.v === "string";
+}
+
+/** The purpose fields: none for an everyday sign-in; a step-up carries "sec" and its start time. */
+function hasTxPurpose(tx: Record<string, unknown>): boolean {
+  if (tx.p === undefined) return tx.t === undefined;
+  return tx.p === "sec" && typeof tx.t === "number" && Number.isFinite(tx.t);
+}
+
+function isOAuthTx(tx: unknown): tx is OAuthTx {
+  if (!tx || typeof tx !== "object") return false;
+  const o = tx as Record<string, unknown>;
+  return (o.k === "cis-admin" || o.k === "breakglass") && hasTxStrings(o) && hasTxPurpose(o);
+}
+
 /** The transaction of this callback, opened with the callback client's key (an unsealed or foreign cookie is null). */
 function readOAuthTx(request: NextRequest, kind: StaffClientKind): OAuthTx | null {
   const json = unseal(txKey(CLIENTS[kind]), request.cookies.get(OAUTH_TX_COOKIE)?.value, OAUTH_TX_COOKIE);
   if (!json) return null;
   try {
-    const tx = JSON.parse(json);
-    if (
-      tx && (tx.k === "cis-admin" || tx.k === "breakglass")
-      && typeof tx.s === "string" && typeof tx.n === "string" && typeof tx.v === "string"
-      && (tx.p === undefined || tx.p === "sec")
-    ) {
-      return tx as OAuthTx;
-    }
+    const tx: unknown = JSON.parse(json);
+    return isOAuthTx(tx) ? tx : null;
   } catch {
-    /* fall through */
+    return null;
   }
-  return null;
 }
 
 // ── Token endpoint ─────────────────────────────────────────────────────────────────────────────
@@ -325,14 +340,7 @@ export async function completeSignIn(
   kind: StaffClientKind,
   origin: string,
 ): Promise<StaffTokens & { purpose: SignInPurpose }> {
-  const params = request.nextUrl.searchParams;
-  if (params.get("error")) throw new CognitoAuthError("denied");
-  const code = params.get("code");
-  const state = params.get("state");
-  const tx = readOAuthTx(request, kind);
-  if (!code || !state || !tx) throw new CognitoAuthError("state");
-  if (tx.k !== kind || !timingSafeEqual(tx.s, state)) throw new CognitoAuthError("state");
-
+  const { code, tx } = callbackTransaction(request, kind);
   const client = CLIENTS[kind];
   const tokens = await tokenRequest(
     client,
@@ -345,23 +353,55 @@ export async function completeSignIn(
     }),
   );
 
+  const id = checkIdToken(tokens, tx, client);
+  const access = checkAccessToken(tokens, client);
+  const purpose: SignInPurpose = tx.p === "sec" ? "security" : "signin";
+  checkPurpose(purpose, id, access, tx);
+  return { ...tokens, purpose };
+}
+
+/** The code and the transaction of this callback; state must match the sealed transaction of the same client. */
+function callbackTransaction(request: NextRequest, kind: StaffClientKind): { code: string; tx: OAuthTx } {
+  const params = request.nextUrl.searchParams;
+  if (params.get("error")) throw new CognitoAuthError("denied");
+  const code = params.get("code");
+  const state = params.get("state");
+  const tx = readOAuthTx(request, kind);
+  if (!code || !state || !tx) throw new CognitoAuthError("state");
+  if (tx.k !== kind || !timingSafeEqual(tx.s, state)) throw new CognitoAuthError("state");
+  return { code, tx };
+}
+
+/** The ID token's nonce / aud / iss (claims trusted without a signature check, see completeSignIn). */
+function checkIdToken(tokens: StaffTokens, tx: OAuthTx, client: StaffClient): StaffTokenClaims {
   const id = tokens.idToken ? decodeJwtPayload(tokens.idToken) : null;
   if (!id || typeof id.nonce !== "string" || !timingSafeEqual(id.nonce, tx.n)) throw new CognitoAuthError("nonce");
   if (id.aud !== client.clientId || id.iss !== WORKFORCE_ISSUER) throw new CognitoAuthError("token_error");
+  return id;
+}
+
+function checkAccessToken(tokens: StaffTokens, client: StaffClient): StaffTokenClaims {
   const access = decodeJwtPayload(tokens.accessToken);
   if (!access || access.token_use !== "access" || access.client_id !== client.clientId) {
     throw new CognitoAuthError("token_error");
   }
   if (!tokens.refreshToken) throw new CognitoAuthError("token_error");
-  const purpose: SignInPurpose = tx.p === "sec" ? "security" : "signin";
-  // AA-1366: the step-up must be a sign-in made just now, not a silent code from an older managed-login session.
-  if (purpose === "security" && !signedInRecently(id.auth_time, Date.now() / 1000, STEP_UP_FRESH_S)) {
-    throw new CognitoAuthError("stale_sign_in");
-  }
-  // AA-1366: the everyday session never holds the self-service scope; the step-up always does.
+  return access;
+}
+
+/**
+ * AA-1366: a step-up must be a sign-in made just now, not a silent code from an older managed-login session: at most
+ * STEP_UP_FRESH_S old AND not before the step-up started (tx.t). The everyday session never holds the self-service
+ * scope; the step-up always does.
+ */
+function checkPurpose(purpose: SignInPurpose, id: StaffTokenClaims, access: StaffTokenClaims, tx: OAuthTx): void {
+  if (purpose === "security" && !freshStepUp(id.auth_time, tx.t)) throw new CognitoAuthError("stale_sign_in");
   const scopes = typeof access.scope === "string" ? access.scope.split(" ") : [];
   if (scopes.includes(SELF_SERVICE_SCOPE) !== (purpose === "security")) throw new CognitoAuthError("token_error");
-  return { ...tokens, purpose };
+}
+
+function freshStepUp(authTime: unknown, startedAt: number | undefined): boolean {
+  return signedInRecently(authTime, Date.now() / 1000, STEP_UP_FRESH_S) && signedInSince(authTime, startedAt);
 }
 
 // ── Refresh (single-flight) ────────────────────────────────────────────────────────────────────
