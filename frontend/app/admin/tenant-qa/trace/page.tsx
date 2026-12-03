@@ -286,7 +286,7 @@ function ContentTracePage() {
               {/* AA-572 point 2 — tenant stat header, same tile shape 01-Atomize's own header stat
                   bar uses (mirrored inline rather than inventing a differently-shaped one). */}
               {!loading && !error && rows && (
-                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
                   <StatTile label={t("totalPieces")} value={stats.total} />
                   {stats.byChannel.map(([ch, count]) => (
                     <StatTile key={ch} label={channelLabel(ch)} value={count} />
@@ -365,7 +365,7 @@ function TraceFilters({ f }: { f: TraceFilterState }) {
   // before the table shows anything).
   return (
     <div data-testid="content-trace-filters"
-      style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0, marginBottom: SPACE.md }}>
+      style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0, marginBottom: SPACE.md }}>
       {/* AA-919 S254: the shared admin tenant picker (active tenants, by name; "" = All tenants). */}
       <TenantSelect inline value={f.tenantId} onChange={f.setTenantId} placeholder={t("allTenants")} />
       <FilterField label={t("channel")}>
@@ -395,9 +395,9 @@ function TraceFilters({ f }: { f: TraceFilterState }) {
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, padding: "6px 12px", minWidth: 92 }}>
+    <div style={{ background: K.card, border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.xs} ${SPACE.md}`, minWidth: 92 }}>
       <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em" }}>{label}</div>
-      <div style={{ fontFamily: mono, fontSize: 15, fontWeight: 600, color: K.ink }}>{value}</div>
+      <div style={{ fontFamily: mono, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{value}</div>
     </div>
   );
 }
@@ -427,7 +427,7 @@ function ContentTraceTable({ rows, onOpen, paging }: {
       id: key, header: label, accessorFn: (r) => traceSortValue(r, key, (c) => CHANNEL_LABEL[c] ?? c), sortDescFirst: true,
       cell: ({ row }) => cell(row.original),
     });
-    const sub: React.CSSProperties = { display: "block", marginTop: 3, fontSize: TYPE.caption, color: K.muted };
+    const sub: React.CSSProperties = { display: "block", marginTop: SPACE["2xs"], fontSize: TYPE.caption, color: K.muted };
     return [
       col("topic", t("colTopic"), (r) => <span style={textBox(150, 220)}>{r.topic}</span>),
       col("tenant", t("colTenantTour"), (r) => (
@@ -493,7 +493,7 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
   const t = useT(TRACE);
   const { formatDateTime } = useFormat();
   return (
-    <Section style={{ marginTop: SPACE.xs }} bodyStyle={{ padding: "16px 18px" }}>
+    <Section style={{ marginTop: SPACE.xs }} bodyStyle={{ padding: `${SPACE.lg} ${SPACE.lg}` }}>
       {/* AA-572 point 5 — Lineage: was 1 concatenated line ("Tour: X → Atom: Y → Slate: Segment —
           Z"), hard to scan. Now one line per real entity (Tour/Atom/Segment/Route/Hub/Slate) —
           always visible, never a blank cell (the pre-Slate direct-atom path is a real,
@@ -534,15 +534,15 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
       {/* All 3 angles, chosen one marked — never just the pick. */}
       <SectionLabel>{t("anglesTitle", p.angles.length)}</SectionLabel>
       {p.angles.length === 0 ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 14 }}>{t("noAngles")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.md }}>{t("noAngles")}</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, marginBottom: SPACE.md }}>
           {p.angles.map(a => (
             <div key={a.option_id} style={{
-              border: `1px solid ${a.chosen ? K.accent : K.line}`, borderRadius: 8, padding: "8px 10px",
+              border: `1px solid ${a.chosen ? K.accent : K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`,
               background: a.chosen ? K.accentTint : "transparent",
             }}>
-              <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body, marginBottom: SPACE["2xs"], display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.body, marginBottom: SPACE["2xs"], display: "flex", alignItems: "center", gap: SPACE.xs }}>
                 {a.name}
                 {a.chosen && <Badge tone="accent">{t("chosen")}</Badge>}
                 {a.recommended && !a.chosen && <Badge tone="neutral">{t("recommended")}</Badge>}
@@ -558,22 +558,22 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
           scroll area (the accordion itself already scrolls within the page). */}
       <SectionLabel>{t("content")}</SectionLabel>
       <div style={{
-        fontSize: TYPE.small, color: K.body, lineHeight: 1.6, marginBottom: 14, whiteSpace: "pre-wrap",
-        border: `1px solid ${K.line}`, borderRadius: 8, padding: "10px 12px",
+        fontSize: TYPE.small, color: K.body, lineHeight: 1.6, marginBottom: SPACE.md, whiteSpace: "pre-wrap",
+        border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
         background: K.card,
       }}>
         {p.content_text || t("noContent")}
       </div>
       {p.held_reason && (
-        <div style={{ fontSize: TYPE.caption, color: K.danger, marginBottom: 14 }}><strong>{t("heldReason")}</strong> {p.held_reason}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.danger, marginBottom: SPACE.md }}><strong>{t("heldReason")}</strong> {p.held_reason}</div>
       )}
 
       {/* Gate ledger — specific violation text, not just counts. */}
       <SectionLabel>{t("gateLedger", p.gate_pass_count, p.gate_total_count)}</SectionLabel>
       {p.gate_ledger.length === 0 ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: 14 }}>{t("noGates")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.md }}>{t("noGates")}</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, marginBottom: SPACE.md }}>
           {p.gate_ledger.map((g, i) => (
             <div key={i} style={{ fontSize: TYPE.caption, color: K.body }}>
               <Badge tone={g.passed ? "success" : "danger"}>{g.gate ?? "gate"}</Badge>
@@ -597,12 +597,12 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginBottom: SPACE.xs }}>
           {p.repair_log.map((round, i) => (
-            <div key={i} style={{ fontSize: TYPE.caption, color: K.body, border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px" }}>
-              <div style={{ fontWeight: 600, marginBottom: 3 }}>
+            <div key={i} style={{ fontSize: TYPE.caption, color: K.body, border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}` }}>
+              <div style={{ fontWeight: 600, marginBottom: SPACE["2xs"] }}>
                 {t("round", round.attempt ?? i + 1, round.gate_targeted ?? "")}
               </div>
               {round.violations && round.violations.length > 0 ? (
-                <ul style={{ margin: 0, paddingLeft: 18, color: K.muted }}>
+                <ul style={{ margin: 0, paddingLeft: SPACE.lg, color: K.muted }}>
                   {round.violations.map((v, j) => <li key={j} style={{ fontSize: TYPE.caption }}>{v}</li>)}
                 </ul>
               ) : (
@@ -613,13 +613,13 @@ function ContentTraceAccordion({ row: p, onForceUnpublish, unpublishingId }: {
         </div>
       )}
       {p.is_buffer_retry && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 6 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>
           {t("bufferNote", p.sibling_piece_count)}
         </div>
       )}
 
       {/* Publish status. */}
-      <SectionLabel style={{ marginTop: 14 }}>{t("publish")}</SectionLabel>
+      <SectionLabel style={{ marginTop: SPACE.md }}>{t("publish")}</SectionLabel>
       <div style={{ fontSize: TYPE.small, color: K.body, display: "flex", alignItems: "center", gap: SPACE.sm }}>
         <Badge tone={p.publish_status === "published" ? "success" : p.publish_status === "pending_publish" ? "warning" : "neutral"}>
           {p.publish_status}
@@ -661,7 +661,7 @@ function SectionLabel({ children, style }: { children: React.ReactNode; style?: 
   return (
     <div style={{
       fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, textTransform: "uppercase",
-      letterSpacing: "0.06em", marginBottom: 6, display: "flex", alignItems: "center", gap: 6, ...style,
+      letterSpacing: "0.06em", marginBottom: SPACE.xs, display: "flex", alignItems: "center", gap: SPACE.xs, ...style,
     }}>
       <Radio size={11} style={{ opacity: 0.5 }} />{children}
     </div>

@@ -38,7 +38,7 @@ export function FindingList({ entry }: { entry: LedgerEntryLike }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {findings.map((f, j) => (
-        <div key={j} data-testid="cq-finding" style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
+        <div key={j} data-testid="cq-finding" style={{ display: "flex", gap: SPACE.xs, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
           <SeverityBadge severity={f.severity} />
           <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{f.text}</span>
           <SourceNote source={f.source} />

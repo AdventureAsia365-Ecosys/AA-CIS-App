@@ -114,7 +114,7 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
         </div>
       )}
       {canEdit && delivered && (
-        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
+        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, color: K.ink }}>
           {piece.published ? t("deliveredPublished") : t("deliveredExported")}
         </div>
       )}
@@ -123,15 +123,15 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
         const loadingThis = suggest.isPending && suggest.variables?.s.key === s.key;
         return (
           <div key={s.key} id={`hl-${s.key}`} data-testid="cq-flag-row"
-               style={{ border: `1px solid ${s.blocking ? K.dangerBorder : K.line}`, borderRadius: 8, padding: "8px 10px", background: K.card }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
+               style={{ border: `1px solid ${s.blocking ? K.dangerBorder : K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.card }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginBottom: SPACE.xs }}>
               {/* AA-924 — a gate's chip is red only when one of ITS findings on this sentence blocks */}
               {s.gates.map((g) => (
                 <Badge key={g} tone={SEVERITY_TONE[worstOf(s.problems.filter((p) => p.gate === g)) ?? "warn"]} dot={false}>{gateLabel(g)}</Badge>
               ))}
             </div>
             <ProblemList problems={s.problems} />
-            <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: "6px 8px", wordBreak: "break-word" }}>{s.sentence}</div>
+            <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, wordBreak: "break-word" }}>{s.sentence}</div>
             {canEdit && (
               <div style={{ marginTop: SPACE.sm }}>
                 <WritingReasonChips value={reasonOf(s)} suggested={preselect(s.suggested_reason)} disabled={busy}
@@ -139,7 +139,7 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
               </div>
             )}
             {canEdit && !open && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: SPACE.sm, alignItems: "center" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginTop: SPACE.sm, alignItems: "center" }}>
                 <span data-testid="cq-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => setCutting(s)}>{t("cut")}</Button></span>
                 <span data-testid="cq-rewrite">
                   <Button size="sm" variant="secondary" disabled={busy || !hasSource}
@@ -175,8 +175,8 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
         confirmLabel={t("cut")}
         body={
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small }}>
-            <div style={{ background: K.dangerSoft, borderRadius: 6, padding: "6px 8px", color: K.ink }}>{cutting?.sentence}</div>
-            {cutting && <div style={{ display: "flex", gap: 6, alignItems: "center", color: K.body }}>{t("reason")} <ReasonTag code={reasonOf(cutting)} /></div>}
+            <div style={{ background: K.dangerSoft, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, color: K.ink }}>{cutting?.sentence}</div>
+            {cutting && <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", color: K.body }}>{t("reason")} <ReasonTag code={reasonOf(cutting)} /></div>}
             <div style={{ color: K.body }}>{t("cutBodyPiece")}</div>
             {delivered && <div style={{ color: K.amber }}>{piece.published ? t("cutPublished") : t("cutExported")}</div>}
           </div>
@@ -190,9 +190,9 @@ export function FlaggedSentences({ piece }: { piece: PieceDetail }) {
  *  the legacy gate that found it inside a merged entry. Shared with the T2 drawer. */
 export function ProblemList({ problems }: { problems: FlaggedSentence["problems"] }) {
   return (
-    <div style={{ fontSize: TYPE.caption, color: K.body, marginBottom: 6, display: "flex", flexDirection: "column", gap: 3 }}>
+    <div style={{ fontSize: TYPE.caption, color: K.body, marginBottom: SPACE.xs, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
       {problems.map((p, i) => (
-        <div key={i} data-testid="cq-problem" style={{ display: "flex", gap: 6, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
+        <div key={i} data-testid="cq-problem" style={{ display: "flex", gap: SPACE.xs, alignItems: "baseline", flexWrap: "wrap", minWidth: 0 }}>
           <SeverityBadge severity={markSeverity(p)} />
           <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{p.gate}</span>
           <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{p.problem}</span>
@@ -212,16 +212,16 @@ export function RewritePanel({ s, ed, busy, regenerating, onChange, onApply, onR
   const sug = ed.suggestion;
   const empty = !ed.draft.trim();
   return (
-    <div style={{ marginTop: SPACE.sm, display: "flex", flexDirection: "column", gap: 6 }}>
+    <div style={{ marginTop: SPACE.sm, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>{t("before")}</div>
-      <div style={{ fontSize: TYPE.small, background: K.dangerSoft, color: K.ink, borderRadius: 6, padding: "6px 8px", textDecoration: "line-through", wordBreak: "break-word" }}>{s.sentence}</div>
+      <div style={{ fontSize: TYPE.small, background: K.dangerSoft, color: K.ink, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, textDecoration: "line-through", wordBreak: "break-word" }}>{s.sentence}</div>
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
         {t("after")}{sug ? t("suggestedBy", sug.model ?? t("theModel"), usd(sug.cost_usd)) : t("yourText")}
       </div>
       <Textarea
         aria-label={t("replacementAria")} value={ed.draft} rows={3} maxLength={3000}
         onChange={(e) => onChange({ draft: e.target.value })}
-        style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.small, lineHeight: 1.5, background: K.successSoft, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "6px 8px", fontFamily: "inherit", resize: "vertical" }}
+        style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.small, lineHeight: 1.5, background: K.successSoft, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, fontFamily: "inherit", resize: "vertical" }}
       />
       {/* AA-1033: the replacement is a model's suggestion the admin applies to the tenant's copy (T2 and T9 drawers). */}
       {sug && <AiNotice testId="cq-rewrite-ai-notice" />}
@@ -246,10 +246,10 @@ export function RewritePanel({ s, ed, busy, regenerating, onChange, onApply, onR
         <Input
           aria-label={t("noteAria")} placeholder={t("notePlaceholder")}
           value={ed.note} maxLength={200} onChange={(e) => onChange({ note: e.target.value })}
-          style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.caption, background: K.card, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: "5px 8px" }}
+          style={{ width: "100%", boxSizing: "border-box", fontSize: TYPE.caption, background: K.card, color: K.ink, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}` }}
         />
       )}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
         <Button size="sm" variant="primary" disabled={busy || empty} title={empty ? t("emptyUseCut") : undefined} onClick={onApply}>{t("apply")}</Button>
         {onRegenerate && <Button size="sm" variant="secondary" disabled={busy} onClick={onRegenerate}>{sug ? t("regenerate") : t("suggest")}</Button>}
         <Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>{t("discard")}</Button>
@@ -269,10 +269,10 @@ export function AdminEdits({ edits, owner }: { edits: AdminEdit[]; owner?: EditO
   const { isAdmin } = useAdminIdentity();
   if (edits.length === 0) return <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noAdminEdits")}</div>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {edits.map((e, i) => (
-        <div key={`${e.created_at}-${i}`} data-testid="cq-admin-edit" style={{ fontSize: TYPE.caption, borderBottom: `1px solid ${K.line}`, paddingBottom: 6 }}>
-          <div style={{ color: K.muted, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div key={`${e.created_at}-${i}`} data-testid="cq-admin-edit" style={{ fontSize: TYPE.caption, borderBottom: `1px solid ${K.line}`, paddingBottom: SPACE.xs }}>
+          <div style={{ color: K.muted, display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
             <span>
               {fmtTime(e.created_at)} · {e.actor} · {e.details.mode ? mode(e.details.mode) : e.action}{e.details.gate ? ` · ${e.details.gate}` : ""}
               {e.details.field ? ` · ${sectionLabel(e.details.field, e.details.index ?? null)}` : ""}
@@ -314,7 +314,7 @@ function ExemplarToggles({ owner, signalId, value, canEdit }: {
     return value ? <div style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>{exemplar(value)}</div> : null;
   }
   return (
-    <div data-testid="cq-exemplar" data-value={value ?? ""} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6, alignItems: "center" }}>
+    <div data-testid="cq-exemplar" data-value={value ?? ""} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginTop: SPACE.xs, alignItems: "center" }}>
       {(["use", "never"] as const).map((pref) => (
         <Button key={pref} size="sm" variant={value === pref ? "primary" : "ghost"} disabled={save.isPending}
                 title={value === pref ? t("clickToClear") : pref === "use" ? t("useTitle") : t("neverTitle")}
@@ -337,7 +337,7 @@ export function TenantCopyNotice({ copy, what }: { copy?: TenantCopy | null; wha
   const rest = t("olderCopyBody", how, fmtTime(copy.delivered_at), copy.edits_after_delivery,
     what === "piece" ? t("whatPiece") : t("whatVersion"), copy.published_at ? t("untilRepublish") : t("untilExport"));
   return (
-    <div data-testid="cq-older-copy" style={{ fontSize: TYPE.small, background: K.amberSoft, borderRadius: 8, padding: "8px 10px", color: K.ink, marginBottom: 10 }}>
+    <div data-testid="cq-older-copy" style={{ fontSize: TYPE.small, background: K.amberSoft, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, color: K.ink, marginBottom: SPACE.sm }}>
       <b>{t("olderCopy")}</b>{rest}
     </div>
   );

@@ -41,7 +41,7 @@ export function LabelBadge({ label }: { label: PieceLabelValue }) {
 }
 
 const fieldStyle: React.CSSProperties = {
-  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink,
+  fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink,
 };
 
 // The form's working copy. `label` is null until the admin picks a verdict: an unlabelled piece
@@ -92,14 +92,14 @@ function LabelForm({ target, mine }: { target: LabelTarget; mine: Label | null }
   });
 
   return (
-    <div data-testid="cq-label-form" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div role="radiogroup" aria-label={t("labelSection")} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div data-testid="cq-label-form" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+      <div role="radiogroup" aria-label={t("labelSection")} style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         {LABELS.map((l) => {
           const on = d.label === l;
           return (
             <ChipButton key={l} role="radio" selected={on} size="sm" title={labelHint(l)}
                     testId={`cq-label-${l}`} onClick={() => setD((x) => ({ ...x, label: l }))}
-                    style={{ borderRadius: 6, padding: "6px 8px", whiteSpace: "normal", display: "block", textAlign: "left" }}>
+                    style={{ borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, whiteSpace: "normal", display: "block", textAlign: "left" }}>
               {labelName(l)}
               <span style={{ display: "block", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>{labelHint(l)}</span>
             </ChipButton>
@@ -189,7 +189,7 @@ function LabelBody({ target, data, form, emptyText }: {
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       {form ?? <LabelForm key={data.mine?.labelled_at ?? "new"} target={target} mine={data.mine} />}
       {data.mine?.text_changed_since_label && (
-        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: "6px 8px", borderRadius: 6, color: K.ink }}>
+        <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, color: K.ink }}>
           {t("editedAfterLabel")}
         </div>
       )}

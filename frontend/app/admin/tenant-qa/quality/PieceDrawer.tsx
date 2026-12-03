@@ -29,8 +29,8 @@ import { useCqText, useLookup } from "./useCqText";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: 18 }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: 6 }}>{title}</div>
+    <div style={{ marginTop: SPACE.lg }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: SPACE.xs }}>{title}</div>
       {children}
     </div>
   );
@@ -45,10 +45,10 @@ function QuestionList({ title, rows }: { title: string; rows: QuestionWithSource
   const source = useLookup(QUESTION_SOURCE);
   if (rows.length === 0) return null;
   return (
-    <div style={{ marginBottom: 6 }}>
+    <div style={{ marginBottom: SPACE.xs }}>
       <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE["2xs"] }}>{title}</div>
       {rows.map((r, i) => (
-        <div key={i} style={{ display: "flex", gap: 6, alignItems: "baseline", fontSize: TYPE.caption, color: K.body }}>
+        <div key={i} style={{ display: "flex", gap: SPACE.xs, alignItems: "baseline", fontSize: TYPE.caption, color: K.body }}>
           <span style={{ flexShrink: 0, display: "inline-flex" }}>
             <Badge tone={r.source === "writer" ? "warning" : "neutral"} dot={false}>{source(r.source)}</Badge>
           </span>
@@ -68,7 +68,7 @@ function SearchQuestions({ wi }: { wi: WriterInput }) {
   return (
     <div>
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, marginBottom: SPACE.xs }}>{t("searchQuestions")}</div>
-      <div style={{ fontSize: TYPE.caption, color: K.body, marginBottom: 6 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.body, marginBottom: SPACE.xs }}>
         <b>{t("candidates")}</b> {counts(wi.question_sources.candidates, source, t("none"))}<br />
         <b>{t("inScope")}</b> {counts(wi.question_sources.kept, source, t("none"))}<br />
         <b>{t("faqFromReal")}</b> {t("ofN", real, faq.length)}
@@ -81,7 +81,7 @@ function SearchQuestions({ wi }: { wi: WriterInput }) {
 
 function Pre({ text }: { text: string }) {
   return (
-    <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: TYPE.caption, lineHeight: 1.55, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: "10px 12px", margin: 0, color: K.body, maxHeight: 320, overflow: "auto" }}>{text}</pre>
+    <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: TYPE.caption, lineHeight: 1.55, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`, margin: 0, color: K.body, maxHeight: 320, overflow: "auto" }}>{text}</pre>
   );
 }
 
@@ -103,7 +103,7 @@ function HighlightedText({ text, highlights }: { text: string; highlights: Highl
       <mark key={`h${i}`} data-severity={block ? "block" : "warn"}
             title={`${severityLabel(block ? "block" : "warn")} · ${gateLabel(h.gate)} (${h.source ?? h.gate}): ${h.problem}`}
             onClick={() => document.getElementById(`hl-${h.key}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
-            style={{ background: block ? K.dangerSoft : K.amberSoft, color: K.ink, borderBottom: `2px solid ${block ? K.danger : K.amber}`, padding: "0 1px", cursor: "pointer" }}>
+            style={{ background: block ? K.dangerSoft : K.amberSoft, color: K.ink, borderBottom: `2px solid ${block ? K.danger : K.amber}`, padding: `0 ${SPACE["2xs"]}`, cursor: "pointer" }}>
         {text.slice(start, end)}
       </mark>,
     );
@@ -111,7 +111,7 @@ function HighlightedText({ text, highlights }: { text: string; highlights: Highl
   });
   if (pos < text.length) runs.push(<span key="end">{text.slice(pos)}</span>);
   return (
-    <div style={{ whiteSpace: "pre-wrap", fontSize: TYPE.small, lineHeight: 1.65, color: K.body, background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: "12px 14px", maxHeight: 460, overflow: "auto" }}>
+    <div style={{ whiteSpace: "pre-wrap", fontSize: TYPE.small, lineHeight: 1.65, color: K.body, background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.md} ${SPACE.md}`, maxHeight: 460, overflow: "auto" }}>
       {runs}
     </div>
   );
@@ -129,7 +129,7 @@ function AttemptLedgers({ log }: { log: Record<string, unknown>[] }) {
       {rows.map((e, i) => {
         const failed = (e.gate_ledger as Gate[]).filter((g) => !g.passed);
         return (
-          <div key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.caption }}>
+          <div key={i} style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.caption }}>
             <span style={{ fontWeight: 600, color: K.ink, minWidth: 74 }}>{t("attempt", String(e.attempt ?? i + 1))}</span>
             {failed.length === 0 ? <span style={{ color: K.muted }}>{t("noGateFailed")}</span> : failed.map((g) => (
               <span key={g.gate} data-testid="cq-attempt-gate"
@@ -159,7 +159,7 @@ function GateTable({ gates }: { gates: Gate[] }) {
         const counts = countsLabel(severityCounts(g));
         return (
           <div key={`${g.gate}-${i}`} data-testid="cq-gate-row" data-severity={sev ?? "passed"}
-               style={{ display: "grid", gridTemplateColumns: "minmax(0, 190px) minmax(0, 1fr)", gap: 10, fontSize: TYPE.caption, padding: "6px 8px", borderRadius: 6, background: sev === null ? "transparent" : (sev === "warn" ? K.amberSoft : K.dangerSoft) }}>
+               style={{ display: "grid", gridTemplateColumns: "minmax(0, 190px) minmax(0, 1fr)", gap: SPACE.sm, fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, background: sev === null ? "transparent" : (sev === "warn" ? K.amberSoft : K.dangerSoft) }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 600, color: K.ink }}>{gateLabel(g.gate)}</div>
               <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{g.gate}{sev === "warn" ? t("warnSuffix") : ""}</div>
@@ -194,7 +194,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
   const header = p ? (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <span>{p.seo_title || p.angle_name || t("piece")}</span>
-      <span style={{ display: "flex", gap: 6, alignItems: "center", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>
+      <span style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>
         <StatusBadge status={p.status === "held" ? "failed" : p.status === "approved" ? "succeeded" : p.status} label={status(p.status)} />
         {p.tenant_name}{t("pieceMeta", p.channel ?? "", p.attempt_number)} · {usd(p.cost_usd)} · {fmtTime(p.created_at)}
       </span>
@@ -208,7 +208,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
         <>
           <TenantCopyNotice copy={p.tenant_copy} what="piece" />
           {p.held_reason && (
-            <div style={{ fontSize: TYPE.small, background: K.dangerSoft, borderRadius: 8, padding: "8px 10px", color: K.ink }}>
+            <div style={{ fontSize: TYPE.small, background: K.dangerSoft, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, color: K.ink }}>
               <b>{t("heldLead")}</b> {p.held_reason}
             </div>
           )}
@@ -224,7 +224,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
           <Section title={t("textSection", p.highlights.length)}>
             {/* S241 UI verify — alignItems flex-start: with the default `stretch` the two pills grew
                 to the height of the 3-line helper text at 390 (~50px tall). */}
-            <div style={{ display: "flex", alignItems: "flex-start", gap: SPACE.sm, marginBottom: 6, fontSize: TYPE.caption, color: K.muted }}>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: SPACE.sm, marginBottom: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>
               <span style={{ flexShrink: 0, display: "inline-flex" }}><Badge tone="danger" dot={false}>{severityLabel("block")}</Badge></span>
               <span style={{ flexShrink: 0, display: "inline-flex" }}><Badge tone="warning" dot={false}>{severityLabel("warn")}</Badge></span>
               <span style={{ minWidth: 0 }}>{t("severityHelp")}</span>
@@ -259,8 +259,8 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
 
           <Section title={t("writerGiven")}>
             {!wi ? <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("notRecorded")}</div> : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {thinBrand && <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: "6px 8px", borderRadius: 6 }}>{t("thinBrand")}</div>}
+              <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+                {thinBrand && <div style={{ fontSize: TYPE.caption, background: K.amberSoft, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6 }}>{t("thinBrand")}</div>}
                 <div style={{ fontSize: TYPE.caption, color: K.body }}>
                   <b>{t("angle")}</b> {wi.angle?.name} — {wi.angle?.best_final_style}
                   <br /><b>{t("goal")}</b> {wi.goal} · <b>{t("keyword")}</b> {wi.keyword || "—"} · <b>{t("cta")}</b> {wi.cta}
@@ -287,7 +287,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
                   {showDiscarded ? t("hideDiscarded") : t("showDiscarded")}
                 </LinkButton>
                 {showDiscarded && p.discarded_attempts.map((d) => (
-                  <div key={d.attempt_number} style={{ marginTop: 6 }}>
+                  <div key={d.attempt_number} style={{ marginTop: SPACE.xs }}>
                     <div style={{ fontSize: TYPE.caption, fontWeight: 600 }}>{t("attempt", String(d.attempt_number))}</div>
                     <Pre text={d.content_text} />
                   </div>

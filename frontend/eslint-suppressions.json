@@ -672,62 +672,6 @@
       "count": 4
     }
   },
-  "app/admin/tenant-qa/quality/JudgeBreakdownPanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/tenant-qa/quality/PieceDrawer.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 17
-    }
-  },
-  "app/admin/tenant-qa/quality/PieceLabel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/tenant-qa/quality/SentenceActions.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 23
-    }
-  },
-  "app/admin/tenant-qa/quality/Severity.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/tenant-qa/quality/TourVersionDrawer.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 14
-    }
-  },
-  "app/admin/tenant-qa/quality/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/tenant-qa/review-log/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 4
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 11
-    }
-  },
-  "app/admin/tenant-qa/slate/SlateSection.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 13
-    }
-  },
-  "app/admin/tenant-qa/trace/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 24
-    }
-  },
   "app/admin/tenants/_components/TenantDetail.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
