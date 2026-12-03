@@ -11617,6 +11617,22 @@
         "title": "ResearchScope",
         "type": "object"
       },
+      "ResetSignInBody": {
+        "additionalProperties": false,
+        "description": "AA-1373: why (at least staff_sign_in_reset.REASON_MIN characters after cleaning; the service checks it).",
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ResetSignInBody",
+        "type": "object"
+      },
       "ResolveBody": {
         "additionalProperties": false,
         "properties": {
@@ -48008,6 +48024,88 @@
           }
         },
         "summary": "S242 — queue another invitation e-mail (active rows; 1 per 10 min, 5 per day)",
+        "tags": [
+          "admin-platform"
+        ]
+      }
+    },
+    "/admin/platform/staff/{staff_id}/reset-sign-in": {
+      "post": {
+        "operationId": "reset_staff_sign_in_admin_platform_staff__staff_id__reset_sign_in_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "staff_id",
+            "required": true,
+            "schema": {
+              "title": "Staff Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetSignInBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "AA-1373 — reset a person's sign-in: authenticator off, signed out everywhere (another owner)",
         "tags": [
           "admin-platform"
         ]

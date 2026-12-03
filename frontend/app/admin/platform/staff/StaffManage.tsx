@@ -1,8 +1,8 @@
 "use client";
 // app/admin/platform/staff/StaffManage.tsx
 // AA-816 C6 — the write half of Platform › People & access › Staff: create a staff account, change its CIS
-// role and Booking role, disable / enable it, sign it out everywhere ("reset"), and retry the Cognito half of a
-// change that was saved in CIS but not finished in Cognito.
+// role and Booking role, disable / enable it, sign it out everywhere ("reset"), reset a lost authenticator app (AA-1373,
+// ResetSignIn.tsx), and retry the Cognito half of a change that was saved in CIS but not finished in Cognito.
 //
 // Shown only to a platform owner on a company (Cognito) sign-in: lib/rbac.ts canWriteStaff() reads the `viewer`
 // block of GET /api/admin/platform/staff. The backend is the authority (api/routers/admin_platform.py, staff.write
@@ -49,6 +49,7 @@ import {
 import { BOOKING_ROLE, CRM_ROLE, MANAGE } from "./messages";
 import { BusinessOwnerControl } from "./BusinessOwner";
 import { PeoplePresets, PresetConfirm, useActivePresets } from "./PeoplePresets";
+import { ResetSignIn } from "./ResetSignIn";
 
 // AA-1150: the roles and presets live in lib/staffPresets.ts (unit-tested there); re-exported for the directory page.
 export { BOOKING_ROLES, CRM_ROLES, crmRolesOf };
@@ -615,6 +616,9 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
           title={m("signOutTitle")}>
           {m("signOutAll")}
         </Button>
+        {/* AA-1373: a lost authenticator app — another owner turns it off and signs the person out (reason, audited) */}
+        <ResetSignIn staff={staff} selfId={selfId} busy={!!busy}
+          onDone={async (o) => { await refresh(); onOutcome(o); }} />
         {staff.email && staff.is_active && (
           <Button size="sm" variant="ghost" disabled={!!busy} testId="staff-resend-invite"
             title={m("inviteTitle")}

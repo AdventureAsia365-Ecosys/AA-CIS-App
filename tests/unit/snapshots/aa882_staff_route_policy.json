@@ -1935,6 +1935,10 @@
     "capability": "staff.write",
     "module": "api.routers.admin_platform"
   },
+  "POST /admin/platform/staff/{staff_id}/reset-sign-in": {
+    "capability": "staff.write",
+    "module": "api.routers.admin_platform"
+  },
   "POST /admin/platform/staff/{staff_id}/sign-out": {
     "capability": "staff.write",
     "module": "api.routers.admin_platform"

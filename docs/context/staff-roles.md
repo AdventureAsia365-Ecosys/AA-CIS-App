@@ -314,7 +314,7 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   two httpOnly, SameSite=Strict cookies scoped to `/api/auth/security`; the everyday session never holds the scope. The
   BFF calls the Cognito user API (GetUser, AssociateSoftwareToken, VerifySoftwareToken, ChangePassword,
   SetUserMFAPreference) with that token: no AWS credential, no admin API (the CIS task role keeps its Deny on
-  AdminSetUserPassword / AdminSetUserMFAPreference). Invariant (`frontend/lib/securityFlows.ts`): never a usable
+  AdminSetUserPassword; AdminSetUserMFAPreference is allowed only for Reset sign-in below, AA-1373). Invariant (`frontend/lib/securityFlows.ts`): never a usable
   password without an authenticator; first enrolment = code verified, then the chosen password, then TOTP on (rolled
   back to an unknown password if the last step fails); password change only with TOTP on; remove = password replaced by
   an unknown one, then TOTP off (e-mail code again); setting an authenticator up again after a remove needs the tech
@@ -326,6 +326,23 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   `acp_shared.audit_log` row per change, `action` `staff.security.<event>` (`step_up`, `totp_enrolled`, `totp_reset`,
   `totp_removed`, `password_changed`, `totp_code_refused`, `password_refused`), visible on Platform › Audit with the
   filter `staff.security.`. Never a password, code or setup key in a row or a log.
+- **Reset sign-in (AA-1373, root ADR 0006e; `api/services/staff_sign_in_reset.py`, `frontend/app/admin/platform/staff/ResetSignIn.tsx`).**
+  For a person who lost the phone with their authenticator app: on Platform › Staff (manage panel) a platform owner
+  (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (at least 20
+  characters, `settings_registry.REASON_MIN`), and `POST /admin/platform/staff/{id}/reset-sign-in` calls
+  `AdminSetUserMFAPreference` (TOTP off, not preferred) then `AdminUserGlobalSignOut` with the CIS task role (the
+  only admin MFA call it may make; the Deny on `AdminSetUserPassword` stays) and ends the person's view-as sessions.
+  The password is not touched (Cognito cannot remove one; a random one would block re-enrolment on Security,
+  `password_unknown`): the person signs in with the e-mail code and enrols on `/security`, typing the current password
+  there if they know it; one who also forgot the password still needs the tech lead's `staff-totp-enroll`. Refused:
+  oneself (403 `self_reset`), break-glass (403), the Dev E2E owner as actor (403 `e2e_owner_scope`), the E2E read-only
+  admin and view-as sessions (route policy), no work e-mail or a disabled account (409), a short reason (422). Until the
+  AA-CIS-Infra grant is applied Cognito answers AccessDenied and the API 503 `reset_not_configured` (nothing changed);
+  a failed step answers 502 `reset_failed` (press again: both steps are idempotent). One audit row per attempt,
+  `staff.security.reset_by_admin` (`resource_type` `staff_security`, `resource_id` the person, `details`: reason,
+  masked address, outcome, steps, notice), next to the person's own `staff.security.*` rows. A successful reset queues
+  one `staff_security_notice_email` job (SES, company addresses only; `staff.security.notice_sent` /
+  `notice_not_sent`). Booking's staff detail page already links to the person's CIS Staff page.
 - **Pilot fence (AA-1054, root ADR 0006a; `api/core/pilot_fence.py`).** While the platform setting
   `cis.platform.pilot_e2e_fence` (CIS 495, Platform › Settings, area platform, maker-checker, no env override, default
   off) is on, the resolver refuses a row or token whose address is of the E2E mailbox domain (every Dev-only E2E

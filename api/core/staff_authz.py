@@ -641,8 +641,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/platform/staff/{staff_id}/enable"): STAFF_WRITE,
     ("POST", "/admin/platform/staff/{staff_id}/sign-out"): STAFF_WRITE,
     ("POST", "/admin/platform/staff/{staff_id}/sync"): STAFF_WRITE,
-    # S242 — resend the staff invitation e-mail (queues a staff_invite_email job; owners only, like every write)
-    ("POST", "/admin/platform/staff/{staff_id}/invite"): STAFF_WRITE,
+    ("POST", "/admin/platform/staff/{staff_id}/reset-sign-in"): STAFF_WRITE,   # AA-1373 (never oneself, audited)
+    ("POST", "/admin/platform/staff/{staff_id}/invite"): STAFF_WRITE,   # S242 resend the invitation (a job)
     ("PUT", "/admin/platform/staff/{staff_id}/business-owner"): STAFF_WRITE,   # AA-1155 R3.3 (audited)
     ("GET", "/admin/platform/roles"): STAFF_READ, **staff_roles.EDITOR_POLICY,   # AA-1155 R5.3 / R5.4; R5.6 / R5.7
 
