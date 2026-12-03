@@ -133,6 +133,16 @@ async def test_site_states_runs_one_query_and_skips_empty_pages():
     sql, tenant, ids, key = conn.fetch.call_args.args
     assert sql is site_state.SITE_STATE_SQL and tenant == "t" and ids == [VERSION_ID]
     assert key == T2_REQUIRES_AGENCY_APPROVAL
+    conn.transaction.assert_called_once_with()   # its own transaction / savepoint: a failed read never aborts the caller's
+
+
+@pytest.mark.asyncio
+async def test_site_states_failure_propagates_out_of_its_savepoint():
+    conn = MagicMock()
+    conn.fetch = AsyncMock(side_effect=RuntimeError("db down"))
+    with pytest.raises(RuntimeError, match="db down"):
+        await site_state.site_states(conn, "t", [VERSION_ID])
+    conn.transaction.return_value.__aexit__.assert_awaited_once()   # the savepoint was rolled back, not left open
 
 
 # ── the read routes ───────────────────────────────────────────────────────────

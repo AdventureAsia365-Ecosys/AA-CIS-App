@@ -34,6 +34,13 @@ else:
     def cur():
         pytest.skip("needs tests/integration/test_aa1372_migration_521.py (the CIS 521 migration PR)")
 
+@pytest.fixture(autouse=True)
+def _gate_columns(cur):
+    """The CI stand-in of tenant_tour_versions has no judge_breakdown; Dev's table has it (jsonb, nullable: the
+    policy_hold mark the gate reads). Added inside the test transaction, rolled back after."""
+    cur.execute(f"ALTER TABLE {t404.TTV} ADD COLUMN IF NOT EXISTS judge_breakdown jsonb")
+
+
 _PSYCOPG_SQL = (site_state.SITE_STATE_SQL.replace("$1", "%(t)s").replace("$2", "%(ids)s").replace("$3", "%(k)s"))
 
 

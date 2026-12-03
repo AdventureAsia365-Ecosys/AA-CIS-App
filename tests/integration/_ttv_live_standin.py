@@ -47,6 +47,9 @@ TTV_LIVE_STANDIN_DDL = """
         qa_checked_at     TIMESTAMPTZ,
         qa_auto_passed    BOOLEAN NOT NULL DEFAULT false,
         job_id            UUID REFERENCES shared.job(id),
+        generation_meta   JSONB,
+        judge_breakdown   JSONB,
+        fs_id             UUID,
         CONSTRAINT tenant_tour_versions_tenant_id_published_tour_id_version_nu_key
             UNIQUE (tenant_id, published_tour_id, version_number),
         CONSTRAINT tenant_tour_versions_edit_source_check

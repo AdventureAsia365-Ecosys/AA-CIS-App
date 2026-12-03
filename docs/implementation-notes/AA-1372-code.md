@@ -42,6 +42,12 @@ lesson "PR song song cùng sửa một file ghi chú"). This file covers the cod
   `studio_role_forbidden`) and lets owner and editor through; the unit test pins it for this route.
 - **No TripPlanner change.** The view keeps its shape; the policy under it changes (CIS 521).
 
+- **The site-state read runs in its own transaction (a savepoint inside a caller's one)** (review fix pass). The
+  integration tests that drive the version routes on one shared connection (`test_aa859_t2_version_reads_pool`,
+  `test_aa986_l3_tenant_served`) showed that a failed best-effort read left the connection aborted, so the next query
+  of the caller failed. On the live pool each acquire is a fresh connection, but an annotation must never break what
+  comes after it.
+
 ## Changed
 
 - `services/tenant_account/site_state.py` (new), `services/tenant_account/agency_approval_settings.py` (same file as the
@@ -76,6 +82,11 @@ lesson "PR song song cùng sửa một file ghi chú"). This file covers the cod
 - One extra MAIN query per studio list / detail call (indexed, one tenant, at most one page of ids).
 
 ## Should know
+
+- Integration stand-ins: `tests/integration/_ttv_live_standin.py` now has the live `generation_meta`, `judge_breakdown`
+  and `fs_id` columns (db-schema-reference.md), and `test_aa1372_site_state_sql.py` adds `judge_breakdown` to the 404
+  stand-in in its transaction: the gate reads the policy_hold mark. Proven locally with the 521 files copied in
+  (130 integration tests over every file that drives v1_tours), then removed.
 
 - Ship after the migration PR and the DB Migrate apply: before 521 the view still serves AI text whose QA passed while
   the studio would already say "Waiting for your approval".

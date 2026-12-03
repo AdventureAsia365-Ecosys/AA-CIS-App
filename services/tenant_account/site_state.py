@@ -155,11 +155,15 @@ def _state(state: str, reason: Optional[str] = None) -> dict:
 
 async def site_states(conn: Any, tenant_id: str, version_ids: Iterable[Any]) -> dict[str, dict]:
     """{version id: {"site_state", "site_reason"}} for the tenant's versions in ``version_ids`` (one read on ``conn``,
-    a main-pool connection). Ids of other tenants are simply absent. No ids -> no query."""
+    a main-pool connection). Ids of other tenants are simply absent. No ids -> no query.
+
+    The read runs in its own transaction (a savepoint when ``conn`` is already in one), so a failed read never leaves
+    the caller's connection aborted: the annotation is best effort and must not break what the caller does next."""
     ids = sorted({str(v) for v in version_ids if v})
     if not ids:
         return {}
-    rows = await conn.fetch(SITE_STATE_SQL, str(tenant_id), ids, T2_REQUIRES_AGENCY_APPROVAL)
+    async with conn.transaction():
+        rows = await conn.fetch(SITE_STATE_SQL, str(tenant_id), ids, T2_REQUIRES_AGENCY_APPROVAL)
     return {str(r["id"]): classify(r) for r in rows}
 
 
