@@ -31,8 +31,10 @@ lesson "PR song song cùng sửa một file ghi chú"). This file covers the cod
 
 - `services/tenant_account/site_state.py` (new), `services/tenant_account/agency_approval_settings.py` (same file as the
   migration PR; identical add, no conflict).
-- `api/routers/v1_tours.py` — `_with_site_state`, the 409 guard, `_audit_decision`; `_VERSION_OWN_ROW_SQL` also reads
-  `status`, `edit_source`.
+- `api/routers/_agency_approval.py` (new) — `with_site_state`, `refuse_unfinished` (409), `audit_decision`, and the
+  approve / reject statement moved there unchanged (`v1_tours._VERSION_STATUS_UPDATE_SQL` still names it): v1_tours.py
+  is a code-health baseline file that may not grow (1426 lines), so the new code lives beside it.
+- `api/routers/v1_tours.py` — calls the three helpers; `_VERSION_OWN_ROW_SQL` also reads `status`, `edit_source`.
 - `services/acp_shared/audit_log.py` — two `TenantAuditAction` values.
 - `docs/api/openapi.json` — regenerated (docstrings only; the response models are untyped).
 - `docs/context/contracts.md` — the tenant tour text row (CIS 404 + 521).

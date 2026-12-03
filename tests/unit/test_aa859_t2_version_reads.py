@@ -128,7 +128,7 @@ def _no_site_state(monkeypatch):
     exact."""
     async def passthrough(pool, tenant_id, items):
         return items
-    monkeypatch.setattr(v1_tours, "_with_site_state", passthrough)
+    monkeypatch.setattr(v1_tours._aa, "with_site_state", passthrough)
 
 
 # ── fail-closed matrix ────────────────────────────────────────────────────────

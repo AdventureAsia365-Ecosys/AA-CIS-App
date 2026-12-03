@@ -20,7 +20,7 @@ from structlog.testing import capture_logs
 
 import tests.unit.test_aa817_fail_closed_routes as fc
 from api.middleware import tenant_role
-from api.routers import v1_tours
+from api.routers import _agency_approval, v1_tours
 from services.acp_shared.audit_log import TenantAuditAction
 from services.tenant_account import site_state
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
@@ -113,7 +113,7 @@ async def test_with_site_state_annotates_each_version():
     conn.fetch = AsyncMock(return_value=[_row()])
     pool = fc._pool(conn)
     items = [{"id": uuid.UUID(VERSION_ID)}, {"id": other}]
-    out = await v1_tours._with_site_state(pool, "t", items)
+    out = await _agency_approval.with_site_state(pool, "t", items)
     assert out[0]["site_state"] == "waiting_approval" and out[0]["site_reason"] is None
     assert out[1]["site_state"] is None and out[1]["site_reason"] is None, "absent from the read -> unknown"
 
@@ -123,7 +123,7 @@ async def test_with_site_state_failure_leaves_the_list_and_logs():
     conn = MagicMock()
     conn.fetch = AsyncMock(side_effect=RuntimeError("db down"))
     with capture_logs() as logs:
-        out = await v1_tours._with_site_state(fc._pool(conn), "t", [{"id": VERSION_ID}])
+        out = await _agency_approval.with_site_state(fc._pool(conn), "t", [{"id": VERSION_ID}])
     assert out == [{"id": VERSION_ID, "site_state": None, "site_reason": None}]
     assert [e["event"] for e in logs if e["event"].startswith("aa1372")] == ["aa1372_site_state_read_failed"]
 
@@ -131,7 +131,7 @@ async def test_with_site_state_failure_leaves_the_list_and_logs():
 @pytest.mark.asyncio
 async def test_with_site_state_no_ids_no_acquire():
     pool = MagicMock()
-    out = await v1_tours._with_site_state(pool, "t", [])
+    out = await _agency_approval.with_site_state(pool, "t", [])
     assert out == []
     pool.acquire.assert_not_called()
 
