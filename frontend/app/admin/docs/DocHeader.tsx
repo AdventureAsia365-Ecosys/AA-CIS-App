@@ -68,7 +68,7 @@ function Breadcrumb({ page }: { page: DocEntry }) {
   const navLabel = useT(DOC_NAV_MESSAGES);
   const nav = navOf(page);
   return (
-    <nav aria-label={t("breadcrumbAria")} style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
+    <nav aria-label={t("breadcrumbAria")} style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>
       {t("title")}
       {nav ? <> › <span data-testid="docs-breadcrumb-group">{navLabel(nav)}</span></> : null}
     </nav>
@@ -110,7 +110,7 @@ function Facts({ page, markdown, hasVietnamese }: { page: DocEntry; markdown: st
     hasVietnamese && <span key="vi">{t("hasVietnamese")}</span>,
   ].filter(Boolean);
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, fontSize: TYPE.caption, color: K.muted }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>
       {facts.flatMap((f, i) => (i ? [<span key={`s${i}`} aria-hidden="true" style={{ color: K.muted2 }}>·</span>, f] : [f]))}
     </span>
   );
@@ -141,16 +141,16 @@ export function DocHeader({
 }) {
   const t = useT(M);
   return (
-    <header style={{ marginBottom: 18 }} data-testid="docs-header">
+    <header style={{ marginBottom: SPACE.lg }} data-testid="docs-header">
       <Breadcrumb page={page} />
       <KnownIssue note={page.known_issue} />
-      <h1 style={{ fontSize: 26, lineHeight: 1.25, fontWeight: 700, color: K.ink, margin: "0 0 6px" }}>{title}</h1>
+      <h1 style={{ fontSize: TYPE.h1, lineHeight: 1.25, fontWeight: 700, color: K.ink, margin: `0 0 ${SPACE.xs}` }}>{title}</h1>
       {page.description && (
-        <p style={{ fontSize: 15, lineHeight: 1.55, color: K.ink2, margin: "0 0 10px" }} data-testid="docs-lead">
+        <p style={{ fontSize: TYPE.body, lineHeight: 1.55, color: K.ink2, margin: `0 0 ${SPACE.sm}` }} data-testid="docs-lead">
           {page.description}
         </p>
       )}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.xs, marginBottom: SPACE.xs }}>
         <Badges page={page} />
         <Facts page={page} markdown={markdown} hasVietnamese={hasVietnamese} />
       </div>

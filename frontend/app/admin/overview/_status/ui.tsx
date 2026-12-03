@@ -92,8 +92,9 @@ export function LevelGlyph({ level }: { level: string | null | undefined }) {
   const tone = levelTone(level);
   if (tone !== "danger" && tone !== "warning") return null;
   const word = tone === "danger" ? t("lvCrit") : t("lvWarn");
+  // The glyph scales with the value it sits next to (any TYPE step): a relative size, 85% of the parent's (= 0.85em).
   return (
-    <span role="img" aria-label={word} title={word} style={{ marginRight: SPACE.xs, fontSize: "0.85em" }}>
+    <span role="img" aria-label={word} title={word} style={{ marginRight: SPACE.xs, fontSize: "85%" }}>
       {tone === "danger" ? "✖" : "▲"}
     </span>
   );

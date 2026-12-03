@@ -27,7 +27,7 @@ import {
   useFormat,
   useT,
   type ColumnDef, PageFrame,
-  Select, SPACE, TYPE,
+  Select, SPACE, TYPE, space,
 } from "../../_kit";
 import {
   CONTENT_STATUSES,
@@ -107,7 +107,7 @@ export default function SupplyContentList() {
     {
       accessorKey: "content_status", header: t("colContent"),
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
           <Badge tone={STATUS_TONE[c.row.original.content_status]}>{st.status[c.row.original.content_status]}</Badge>
           {c.row.original.open_drafts > 0 && (
             <Badge tone="warning" dot={false}>{t("drafts", c.row.original.open_drafts)}</Badge>
@@ -198,7 +198,7 @@ function FilterBar({ filters, counts, onChange }: {
 }
 
 const selectStyle: React.CSSProperties = {
-  minHeight: 32, padding: "5px 8px", fontSize: TYPE.small, borderRadius: 8, border: `1px solid ${K.line}`,
+  minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small, borderRadius: 8, border: `1px solid ${K.line}`,
   background: K.card, color: K.body, maxWidth: "100%", minWidth: 0,
 };
 
@@ -233,8 +233,8 @@ function FeedBoard({ feed, error }: { feed?: FeedStatus; error: string | null })
 }
 
 const boardStyle: React.CSSProperties = {
-  display: "flex", flexWrap: "wrap", gap: "8px 22px", fontSize: TYPE.small, color: K.body, background: K.card,
-  border: `1px solid ${K.line}`, borderRadius: 10, padding: "10px 14px", marginBottom: SPACE.lg,
+  display: "flex", flexWrap: "wrap", gap: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.small, color: K.body, background: K.card,
+  border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.sm} ${SPACE.md}`, marginBottom: SPACE.lg,
 };
 
 function Item({ label, children }: { label: string; children: React.ReactNode }) {

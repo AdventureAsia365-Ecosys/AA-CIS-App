@@ -112,7 +112,7 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={LOGO_SRC} alt="Adventure Asia" width={52} height={33} style={{ width:52, height:"auto", display:"block" }} />
           <div>
-            <div style={{ fontFamily: FONT_DISPLAY, fontWeight:600, color:"var(--text-primary)", fontSize:18 }}>{t("title")}</div>
+            <div style={{ fontFamily: FONT_DISPLAY, fontWeight:600, color:"var(--text-primary)", fontSize:TYPE.h3 }}>{t("title")}</div>
             <div style={{ fontSize:TYPE.caption, color: K.muted }}>{t("subtitle")}</div>
           </div>
         </div>
@@ -128,7 +128,7 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
             <Button variant="ghost" size="lg" disabled style={{ width:"100%", gap:SPACE.sm }}>
               <Mail size={14} /> {t("companySignIn")}
             </Button>
-            <div style={{ fontSize:TYPE.caption, color: K.muted, marginTop:6, textAlign:"center" as const }}>
+            <div style={{ fontSize:TYPE.caption, color: K.muted, marginTop:SPACE.xs, textAlign:"center" as const }}>
               {t("companyOnlyHere")}
             </div>
           </div>
@@ -139,7 +139,7 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
             {t("codeByEmail", signInHost)}
           </div>
         )}
-        {initialError && !error && <div role="alert" style={{ fontSize:TYPE.caption, color: K.danger, marginTop:10 }}>{t(initialError)}</div>}
+        {initialError && !error && <div role="alert" style={{ fontSize:TYPE.caption, color: K.danger, marginTop:SPACE.sm }}>{t(initialError)}</div>}
         {/* AA-1366: an administrator without an authenticator sets one up on the Security page (a fresh sign-in there). */}
         {initialError === "errMfaRequired" && !error && (
           <a href="/security" data-testid="login-mfa-setup" style={{ display:"inline-block", fontSize:TYPE.caption, color: K.accentDeep, marginTop:SPACE.sm, fontWeight:600 }}>{t("setUpAuthenticator")}</a>
@@ -147,19 +147,19 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
 
         {legacyEnabled && (
           <>
-            <div style={{ display:"flex", alignItems:"center", gap:10, margin:"22px 0 16px" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:SPACE.sm, margin:`${space(5)} 0 ${SPACE.lg}` }}>
               <div style={{ flex:1, height:1, background:"var(--border)" }} />
               <div style={{ fontSize:TYPE.caption, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1 }}>{t("orUsername")}</div>
               <div style={{ flex:1, height:1, background:"var(--border)" }} />
             </div>
-            <div style={{ marginBottom:14 }}>
+            <div style={{ marginBottom:SPACE.md }}>
               <label style={{ fontSize:TYPE.caption, fontWeight:600, color: K.muted, textTransform:"uppercase" as const, letterSpacing:1, display:"block", marginBottom:SPACE.sm }}>{t("username")}</label>
               <div style={{ position:"relative" }}>
                 <User size={13} style={{ position:"absolute", left:12, top:"50%", transform:"translateY(-50%)", color: K.muted }} />
                 <Input type="text" value={username} onChange={e => { setUsername(e.target.value); setError(""); }}
                   placeholder={t("username")}
                   onKeyDown={e => e.key === "Enter" && !loading && login()}
-                  invalid={!!error} style={{ width:"100%", padding:"0 12px 0 34px" }} />
+                  invalid={!!error} style={{ width:"100%", padding:`0 ${SPACE.md} 0 ${SPACE["2xl"]}` }} />
               </div>
             </div>
 
@@ -170,9 +170,9 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
                 <Input type="password" value={password} onChange={e => { setPassword(e.target.value); setError(""); }}
                   placeholder="••••••••"
                   onKeyDown={e => e.key === "Enter" && !loading && login()}
-                  invalid={!!error} style={{ width:"100%", padding:"0 12px 0 34px" }} />
+                  invalid={!!error} style={{ width:"100%", padding:`0 ${SPACE.md} 0 ${SPACE["2xl"]}` }} />
               </div>
-              {error && <div style={{ fontSize:TYPE.caption, color: K.danger, marginTop:6 }}>{error}</div>}
+              {error && <div style={{ fontSize:TYPE.caption, color: K.danger, marginTop:SPACE.xs }}>{error}</div>}
             </div>
 
             <Button variant="primary" size="lg" onClick={login} disabled={loading} style={{ width:"100%", padding:SPACE.md }}>

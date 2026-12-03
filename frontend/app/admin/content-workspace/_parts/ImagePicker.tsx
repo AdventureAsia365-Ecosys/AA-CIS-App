@@ -132,7 +132,7 @@ function Library({ ctx, places, picked, onPick, onClose, t }: {
   const lib = useLibrary(ctx, places);
   const note: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, margin: 0 };
   return (
-    <div data-testid="cw-photo-library" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10,
+    <div data-testid="cw-photo-library" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm,
       background: K.panel, ...stack(8) }}>
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
         <Input value={lib.q} placeholder={t("libSearch")} aria-label={t("libSearch")} style={{ flex: 1, minWidth: 160 }}
@@ -180,7 +180,7 @@ export function CoverImage({ value, onChange, readOnly, ctx, places }: {
           {value ? (
             <Picked id={value} ctx={ctx} readOnly={readOnly} onRemove={() => onChange("")} t={t} />
           ) : (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.muted }}>
+            <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small, color: K.muted }}>
               <ImageIcon size={14} aria-hidden /> {t("coverNone")}
             </span>
           )}

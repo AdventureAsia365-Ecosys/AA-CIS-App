@@ -110,7 +110,7 @@ function Board() {
         return (
           <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
             <span style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>
-              <span style={{ fontFamily: mono, color: K.muted, marginRight: 6 }}>{r.id}</span>
+              <span style={{ fontFamily: mono, color: K.muted, marginRight: SPACE.xs }}>{r.id}</span>
               {shown(lang === "vi" ? r.name_vi : r.name_en)}
             </span>
             <span style={{ fontSize: TYPE.caption, color: K.muted }}>{shown(r.owner_role)}</span>
@@ -211,7 +211,7 @@ function Board() {
         tableMinWidth={960}
       />
       {data && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 10 }}>{formatDateTime(data.generated_at)}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.sm }}>{formatDateTime(data.generated_at)}</div>
       )}
 
       {open && <ReportDrawer key={open.id} report={open} onClose={() => setOpen(null)} onQueued={refresh} />}
@@ -232,7 +232,7 @@ function GeneratedOnly({ label }: { label: string }) {
 // ── the drawer ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 const labelStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase",
-  letterSpacing: 0.3, margin: "16px 0 6px" };
+  letterSpacing: 0.3, margin: `${SPACE.lg} 0 ${SPACE.xs}` };
 const textStyle: React.CSSProperties = { fontSize: TYPE.small, color: K.ink, lineHeight: 1.5, overflowWrap: "anywhere" };
 
 /** The drawer's Generate now. AA-1215: ops.write AND a session that may change data (a view-as, read-only role or
@@ -284,7 +284,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
     {
       accessorKey: "status", header: t("colLastRun"),
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
           <Badge tone={RUN_TONE[c.row.original.status] ?? "neutral"}>{runLabel(t, c.row.original.status)}</Badge>
           {c.row.original.id === selectedId && <span style={{ color: K.accentDeep, fontSize: TYPE.caption }}>●</span>}
         </span>
@@ -322,7 +322,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
         {report.due.state === "retired" ? t("retiredNote", report.retired_on ?? "—") : t("notGeneratedHere")}
       </span>}>
       <div data-testid="admin-report-drawer">
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <Badge tone={PRIORITY_TONE[report.priority] ?? "neutral"}>{report.priority}</Badge>
           <Badge tone={DUE_TONE[report.due.state]}>{t(`due_${report.due.state}` as "due_ok")}</Badge>
           <Badge tone="neutral">{report.family}</Badge>
@@ -331,7 +331,7 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
           <>
             <div style={labelStyle}>{t("decision")}</div>
             <div style={textStyle}>{shown(detail.decision)}</div>
-            <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
+            <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.xs} ${SPACE.md}`,
               margin: `${SPACE.md} 0 0`, fontSize: TYPE.small }}>
               <dt style={{ color: K.muted }}>{t("owner")}</dt><dd style={{ margin: 0 }}>{shown(detail.owner_role)}</dd>
               <dt style={{ color: K.muted }}>{t("audience")}</dt><dd style={{ margin: 0 }}>{shown(detail.audience)}</dd>
@@ -341,9 +341,9 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               </>)}
             </dl>
             {/* AA-1220: how the report is made (delivery channel, template file) is an engineering note: collapsed */}
-            <details style={{ marginTop: 10, fontSize: TYPE.small }} data-testid="admin-report-how-made">
+            <details style={{ marginTop: SPACE.sm, fontSize: TYPE.small }} data-testid="admin-report-how-made">
               <summary style={{ cursor: "pointer", color: K.muted }}>{t("howMade")}</summary>
-              <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "6px 14px",
+              <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.xs} ${SPACE.md}`,
                 margin: `${SPACE.sm} 0 0` }}>
                 <dt style={{ color: K.muted }}>{t("channel")}</dt><dd style={{ margin: 0 }}>{shown(detail.channel)}</dd>
                 <dt style={{ color: K.muted }}>{t("template")}</dt>
@@ -353,13 +353,13 @@ function ReportDrawer({ report, onClose, onQueued }: { report: ReportRow; onClos
               </dl>
             </details>
             <div style={labelStyle}>{t("sections")}</div>
-            <ul style={{ margin: 0, paddingLeft: 18, ...textStyle }}>
+            <ul style={{ margin: 0, paddingLeft: SPACE.lg, ...textStyle }}>
               {detail.sections.map((s) => <li key={s}>{shown(s)}</li>)}
             </ul>
             <div style={labelStyle}>{t("kpis")}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               {detail.kpi_details.map((k) => (
-                <div key={k.id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px" }}>
+                <div key={k.id} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}` }}>
                   <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
                     <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{k.id}</span>
                     <span style={{ fontWeight: 600, fontSize: TYPE.small }}>{shown(k.name)}</span>

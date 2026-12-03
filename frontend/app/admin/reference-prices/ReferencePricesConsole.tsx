@@ -188,7 +188,7 @@ export default function ReferencePricesConsole() {
     { key: "confirmed", label: t("kConfirmed"), hint: t("kConfirmedHint"), value: c.confirmed, tone: "success" },
   ];
 
-  const small = { minHeight: 32, padding: "5px 8px", fontSize: TYPE.small, width: "auto", maxWidth: "100%" } as const;
+  const small = { minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small, width: "auto", maxWidth: "100%" } as const;
   const filterBar = (
     <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <Select aria-label={t("fStatus")} value={filters.status} style={small}
@@ -202,7 +202,7 @@ export default function ReferencePricesConsole() {
       </Select>
       <Input type="search" aria-label={t("search")} placeholder={t("search")} value={filters.q} maxLength={200}
         onChange={(e) => setFilter({ q: e.target.value })} style={{ ...small, width: 240 }} />
-      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
+      <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
         <Checkbox checked={filters.liveOnly} onChange={(e) => setFilter({ liveOnly: e.target.checked })} />
         {t("liveOnly")}
       </label>
@@ -375,12 +375,12 @@ function PriceEditor({ item, canWrite, onSaved, onAccept }: {
     onSaved();
   };
   const id = (s: string) => `refprice-${item.source_key}-${s}`;
-  const ctl = { minHeight: 30, padding: "4px 6px", fontSize: TYPE.small } as const;
+  const ctl = { minHeight: 30, padding: `${SPACE.xs} ${SPACE.xs}`, fontSize: TYPE.small } as const;
 
   return (
     <div onClick={stop} onKeyDown={stop} role="group" aria-label={`${t("colPrice")}: ${item.name ?? item.source_key}`}
-      style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 300 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 300 }}>
+      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
         <Input id={id("amount")} aria-label={t("amount")} inputMode="decimal" autoComplete="off" value={draft.amount}
           placeholder={t("amount")} onChange={(e) => set("amount", e.target.value)} disabled={busy}
           onKeyDown={(e) => { if (e.key === "Enter") void save(); }} style={{ ...ctl, width: 96 }} />
@@ -495,7 +495,7 @@ function ImportModal({ onClose, onApplied }: { onClose: () => void; onApplied: (
       </>}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, fontSize: TYPE.small, color: K.ink3 }}>
         <p style={{ margin: 0, lineHeight: 1.5 }}>{t("importIntro")}</p>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           <span style={{ fontWeight: 600, color: K.ink }}>{t("chooseFile")}</span>
           <Input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => void pick(e.target.files?.[0])} disabled={!!busy} />
@@ -580,7 +580,7 @@ function ParseModal({ onClose, onApplied }: { onClose: () => void; onApplied: ()
           {busy ? t("saving") : t("parseApply")}
         </Button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: TYPE.small, color: K.ink3 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small, color: K.ink3 }}>
         <p style={{ margin: 0, lineHeight: 1.5 }}>{t("parseIntro")}</p>
         {plan.isLoading && <span>{t("loading")}</span>}
         {plan.error && <span role="alert" style={{ color: K.danger }}>{(plan.error as Error).message}</span>}

@@ -97,7 +97,7 @@ function Code({ children }: { children: React.ReactNode }) {
         fontSize: TYPE.caption,
         color: K.ink,
         background: K.neutralBg,
-        padding: "1px 6px",
+        padding: `${SPACE["2xs"]} ${SPACE.xs}`,
         borderRadius: RADIUS.sm,
         overflowWrap: "anywhere",
       }}
@@ -116,7 +116,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
         letterSpacing: "0.06em",
         textTransform: "uppercase",
         color: K.muted,
-        margin: "14px 0 6px",
+        margin: `${SPACE.md} 0 ${SPACE.xs}`,
       }}
     >
       {children}
@@ -131,8 +131,8 @@ function Row({ children }: { children: React.ReactNode }) {
         display: "flex",
         flexWrap: "wrap",
         alignItems: "baseline",
-        gap: "4px 10px",
-        padding: "7px 0",
+        gap: `${SPACE.xs} ${SPACE.sm}`,
+        padding: `${SPACE.sm} 0`,
         borderTop: `1px solid ${K.line2}`,
         minWidth: 0,
       }}
@@ -171,7 +171,7 @@ function SchemaFields({ spec, schema }: { spec: OpenApiSpec; schema: SchemaObj |
   if (!props || !Object.keys(props).length) return null;
   const required = new Set(resolved?.required ?? []);
   return (
-    <div style={{ marginTop: 6 }}>
+    <div style={{ marginTop: SPACE.xs }}>
       {Object.entries(props).map(([name, s]) => (
         <Row key={name}>
           <Code>{name}</Code>
@@ -189,9 +189,9 @@ function SchemaFields({ spec, schema }: { spec: OpenApiSpec; schema: SchemaObj |
 function OpDetails({ op, spec }: { op: Op; spec: OpenApiSpec }) {
   const t = useT(M);
   return (
-    <div style={{ padding: "4px 14px 14px", fontSize: TYPE.small, color: K.body, minWidth: 0 }}>
+    <div style={{ padding: `${SPACE.xs} ${SPACE.md} ${SPACE.md}`, fontSize: TYPE.small, color: K.body, minWidth: 0 }}>
       {op.description && (
-        <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: 6 }}>{op.description}</div>
+        <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", marginTop: SPACE.xs }}>{op.description}</div>
       )}
       {op.operationId && (
         <div style={{ marginTop: SPACE.sm }}>
@@ -259,9 +259,9 @@ function OpRow({
           display: "flex",
           alignItems: "center",
           flexWrap: "wrap",
-          gap: "6px 10px",
+          gap: `${SPACE.xs} ${SPACE.sm}`,
           width: "100%",
-          padding: "10px 14px",
+          padding: `${SPACE.sm} ${SPACE.md}`,
           background: open ? K.accentTint : "transparent",
           border: "none",
           cursor: "pointer",
@@ -332,9 +332,9 @@ function GroupCard({
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 10,
+          gap: SPACE.sm,
           width: "100%",
-          padding: "12px 14px",
+          padding: `${SPACE.md} ${SPACE.md}`,
           background: "transparent",
           border: "none",
           cursor: "pointer",
@@ -351,7 +351,7 @@ function GroupCard({
         <Badge tone="neutral" dot={false}>{group.ops.length}</Badge>
       </Pressable>
       {group.description && open && (
-        <div style={{ padding: "0 14px 10px", fontSize: TYPE.caption, color: K.muted }}>{group.description}</div>
+        <div style={{ padding: `0 ${SPACE.md} ${SPACE.sm}`, fontSize: TYPE.caption, color: K.muted }}>{group.description}</div>
       )}
       {open &&
         group.ops.map((op) => (
@@ -432,7 +432,7 @@ export default function ApiDocsPage() {
               flexWrap: "wrap",
               alignItems: "center",
               gap: SPACE.sm,
-              marginBottom: 14,
+              marginBottom: SPACE.md,
             }}
           >
             <label
@@ -480,7 +480,7 @@ export default function ApiDocsPage() {
               {searching ? t("shownOf", shown, ops.length) : t("groups", groups.length)}
             </span>
             {!searching && (
-              <span style={{ display: "inline-flex", gap: 6 }}>
+              <span style={{ display: "inline-flex", gap: SPACE.xs }}>
                 <Button variant="ghost" size="sm" onClick={() => setOpenTags(new Set(groups.map((g) => g.tag)))}>
                   {t("expandAll")}
                 </Button>
@@ -512,7 +512,7 @@ export default function ApiDocsPage() {
               />
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               {groups.map((g) => (
                 <GroupCard
                   key={g.tag}

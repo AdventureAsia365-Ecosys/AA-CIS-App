@@ -88,7 +88,7 @@ function DocRow({ item, selected, onSelect }: { item: NumberedDoc; selected: boo
       style={{
         display: "flex",
         gap: SPACE.sm,
-        padding: "8px 14px 8px 11px",
+        padding: `${SPACE.sm} ${SPACE.md} ${SPACE.sm} ${SPACE.md}`,
         background: selected ? K.accentTint : "transparent",
         borderLeft: `3px solid ${selected ? K.accent : "transparent"}`,
         fontFamily: sans,
@@ -103,7 +103,7 @@ function DocRow({ item, selected, onSelect }: { item: NumberedDoc; selected: boo
         {number}
       </span>
       <span style={{ display: "block", minWidth: 0, flex: 1 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 600, minWidth: 0 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, minWidth: 0 }}>
           {doc.access === "owner" && <Lock size={12} style={{ color: K.muted, flexShrink: 0 }} aria-label={t("ownerOnly")} />}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{stripInternalRefs(doc.title)}</span>
         </span>
@@ -140,7 +140,7 @@ function GroupHeader({
         display: "flex",
         alignItems: "center",
         gap: SPACE.sm,
-        padding: "10px 14px",
+        padding: `${SPACE.sm} ${SPACE.md}`,
         borderTop: `1px solid ${K.line}`,
         fontFamily: sans,
         textAlign: "left",
@@ -212,7 +212,7 @@ function ChangesLink({ pages, current, onOpen }: { pages: DocEntry[]; current: s
       aria-current={selected ? "page" : undefined}
       data-testid="docs-changes-link"
       style={{
-        display: "flex", alignItems: "center", gap: SPACE.sm, padding: "8px 14px", borderTop: `1px solid ${K.line}`,
+        display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, borderTop: `1px solid ${K.line}`,
         fontFamily: sans, fontSize: TYPE.small, fontWeight: 600, textDecoration: "none",
         color: selected ? K.ink : K.accentDeep, background: selected ? K.accentTint : "transparent",
       }}
@@ -306,11 +306,11 @@ export function DocsList({
           // AA-1133 follow-up: while search hits show, the hits carry their own count; the page count and the fold
           // buttons speak of the groups, which are not shown then.
           display: searchPanel ? "none" : "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
-          gap: SPACE.sm, padding: "8px 14px", fontSize: TYPE.caption, color: K.muted,
+          gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted,
         }}
       >
         <span>{t("countOf", shownCount, pages.length)}</span>
-        <span style={{ display: "inline-flex", gap: 6 }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs }}>
           <Button variant="ghost" size="sm" onClick={() => setAll(true)} testId="docs-expand-all">
             {t("expandAll")}
           </Button>

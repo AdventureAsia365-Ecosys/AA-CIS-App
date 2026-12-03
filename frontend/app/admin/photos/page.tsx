@@ -65,7 +65,7 @@ function Bar({ value, total, color = K.accent }: { value: number; total: number;
   return (
     <div style={{ minWidth: 120 }}>
       <div style={{ fontSize: TYPE.caption, fontFamily: mono }}>{value}/{total} · {p}%</div>
-      <div style={{ height: 5, background: K.line2, borderRadius: 3, overflow: "hidden", marginTop: 3 }}>
+      <div style={{ height: 5, background: K.line2, borderRadius: 3, overflow: "hidden", marginTop: SPACE["2xs"] }}>
         <div style={{ width: `${p}%`, height: "100%", background: color }} />
       </div>
     </div>
@@ -85,7 +85,7 @@ function Thumbs({ urls, h = 56 }: { urls: string[]; h?: number }) {
   );
 }
 
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontFamily: sans, fontSize: TYPE.small };
+const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontFamily: sans, fontSize: TYPE.small };
 
 // AA-1006: the per-country table is a kit DataTable too; a click on a row opens that country's tours (the Tours tab
 // names the country, so the old highlight of the picked row is not needed).
@@ -312,7 +312,7 @@ export default function PhotosPage() {
                 <option value="">{t("allCountries")}</option>
                 {countries.map(c => <option key={c.country} value={c.country}>{c.country}</option>)}
               </Select>
-              <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: 6, alignItems: "center" }}
+              <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
                      title={t("matchTitle")}>
                 <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
                 {t("matchPlaces")}
@@ -332,11 +332,11 @@ export default function PhotosPage() {
           </Section>
         )}
 
-        <div style={{ marginBottom: 18 }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
 
         {tab === "overview" && (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 18 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
               <KpiTile label={t("photosSynced")} value={String(totals.photos)} icon={<Images size={16} />}
                         hint={t("syncedSub", totals.with_file, totals.tour_folders)} />
               <KpiTile label={t("toursWithPhotos")} value={`${pct(totals.tours_covered, totals.active_tours)}%`} icon={<CheckCircle2 size={16} />}
@@ -351,7 +351,7 @@ export default function PhotosPage() {
                         hint={t("sizeSub")} />
             </div>
 
-            <Section style={{ marginBottom: 18 }}>
+            <Section style={{ marginBottom: SPACE.lg }}>
               <Eyebrow>{t("dailySync")}</Eyebrow>
               {lastScheduled ? (
                 <div style={{ fontSize: TYPE.small, color: K.body }}>
@@ -361,7 +361,7 @@ export default function PhotosPage() {
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
                     {lastScheduled.countries.map(c => (
-                      <span key={c.country} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: `${SPACE.xs} ${SPACE.sm}`,
+                      <span key={c.country} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.sm}`,
                                                      border: `1px solid ${K.line}`, borderRadius: 8, maxWidth: "100%" }}>
                         {c.country}
                         <Badge tone={c.status === "succeeded" ? (c.errors ? "warning" : "success") : c.status === "failed" ? "danger" : c.status ? "warning" : "neutral"}>
@@ -376,14 +376,14 @@ export default function PhotosPage() {
               ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noScheduled")}</div>}
             </Section>
 
-            <Section style={{ marginBottom: 18 }}>
+            <Section style={{ marginBottom: SPACE.lg }}>
               <Eyebrow>{t("lastJob")}</Eyebrow>
               {lastJob ? (
                 <div style={{ fontSize: TYPE.small, color: K.body }}>
                   <Badge tone={lastJob.status === "succeeded" ? "success" : lastJob.status === "failed" ? "danger" : "warning"}>{lastJob.status}</Badge>{" "}
                   {t("jobTimes", fmtTime(lastJob.created_at), fmtTime(lastJob.finished_at))}{" "}
                   <a href={`/admin/jobs?job=${lastJob.id}`} style={{ color: K.accentDeep }}>{t("jobId", lastJob.id.slice(0, 8))}</a>
-                  {lastJob.error && <div style={{ color: K.danger, marginTop: 6, fontFamily: mono, fontSize: TYPE.caption }}>{lastJob.error}</div>}
+                  {lastJob.error && <div style={{ color: K.danger, marginTop: SPACE.xs, fontFamily: mono, fontSize: TYPE.caption }}>{lastJob.error}</div>}
                 </div>
               ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noSync")}</div>}
             </Section>
@@ -395,7 +395,7 @@ export default function PhotosPage() {
         {tab === "tours" && (
           <>
             <div style={{ display: "flex", gap: SPACE.md, alignItems: "center", marginBottom: SPACE.md }}>
-              <label style={{ fontSize: TYPE.small, display: "flex", gap: 6, alignItems: "center" }}>
+              <label style={{ fontSize: TYPE.small, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
                 <Checkbox checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {t("onlyMissing")}
               </label>
               <span style={{ fontSize: TYPE.small, color: K.muted }}>
@@ -408,7 +408,7 @@ export default function PhotosPage() {
 
         {tab === "folders" && (
           <>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: SPACE.md }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md }}>
               <Select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} style={selectStyle}>
                 <option value="all">{t("allFolders", folders.length)}</option>
                 <option value="unmatched">{t("notMatchedFolders", folders.filter(f => !f.tour_id).length)}</option>
@@ -418,7 +418,7 @@ export default function PhotosPage() {
             </div>
             <div style={{ display: "grid", gap: SPACE.md }}>
               {shownFolders.map(f => (
-                <Section bodyStyle={{ padding: "14px 16px" }} key={`${f.country}|${f.folder_path}`}>
+                <Section bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }} key={`${f.country}|${f.folder_path}`}>
                   <div style={{ display: "flex", gap: SPACE.lg, alignItems: "center", flexWrap: "wrap" }}>
                     <Thumbs urls={f.sample} />
                     <div style={{ flex: 1, minWidth: 260 }}>
@@ -433,7 +433,7 @@ export default function PhotosPage() {
                       </div>
                     </div>
                     {assignFolder && assignFolder.folder_path === f.folder_path && assignFolder.country === f.country ? (
-                      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center" }}>
                         <Select value={pickTour} onChange={e => setPickTour(e.target.value)} style={{ ...selectStyle, maxWidth: 320 }}>
                           <option value="">{t("chooseTour")}</option>
                           {tourOpts.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -454,7 +454,7 @@ export default function PhotosPage() {
 
         {tab === "gallery" && (
           <>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
               <Select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} style={selectStyle}>
                 <option value="">{t("allStatuses")}</option>
                 {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
@@ -464,15 +464,15 @@ export default function PhotosPage() {
               <Button size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE))}>{t("prev")}</Button>
               <Button size="sm" disabled={offset + PAGE >= total} onClick={() => setOffset(offset + PAGE)}>{t("next")}</Button>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 14 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: SPACE.md }}>
               {photos.map(p => (
                 <Section padded={false} style={{ overflow: "hidden" }} key={p.id}>
                   {p.url_small
                     // eslint-disable-next-line @next/next/no-img-element -- public redirect URL, sized thumbnails
                     ? <a href={p.url_large ?? undefined} target="_blank" rel="noreferrer"><img src={p.url_small} alt={p.place_label ?? p.file_name} loading="lazy" style={{ width: "100%", height: 135, objectFit: "cover", display: "block", background: K.line2 }} /></a>
                     : <div style={{ height: 135, display: "grid", placeItems: "center", background: K.line2, color: K.muted, fontSize: TYPE.caption }}>{t("notStored")}</div>}
-                  <div style={{ padding: "10px 12px", fontSize: TYPE.small }}>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: SPACE.xs }}>
+                  <div style={{ padding: `${SPACE.sm} ${SPACE.md}`, fontSize: TYPE.small }}>
+                    <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", marginBottom: SPACE.xs }}>
                       <Badge tone={STATUS_COLOR[p.status] ?? "neutral"}>{statusLabel(p.status)}</Badge>
                       {p.match_source === "manual" && <Badge tone="info">{t("manual")}</Badge>}
                       {p.width && <span style={{ color: K.muted, fontFamily: mono, fontSize: TYPE.caption }}>{p.width}×{p.height}</span>}

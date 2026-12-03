@@ -61,9 +61,9 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
   return (
     <section
       aria-label={t("sourceCheck")}
-      style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: "12px 14px", marginBottom: SPACE.lg }}
+      style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: `${SPACE.md} ${SPACE.md}`, marginBottom: SPACE.lg }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
         <ShieldAlert size={14} color={K.ink} />
         <strong style={{ fontSize: TYPE.small, color: K.ink }}>{t("sourceCheck")}</strong>
         {data && (
@@ -78,12 +78,12 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
           </Button>
         )}
       </div>
-      <p style={{ fontSize: TYPE.caption, color: K.muted, margin: "0 0 10px", lineHeight: 1.5 }}>
+      <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}`, lineHeight: 1.5 }}>
         {t("sourceHelp")}
       </p>
 
       {isLoading && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
           <Spinner size={12} color="currentColor" /> {t("loadingSentences")}
         </div>
       )}
@@ -108,17 +108,17 @@ export function ClaimChecks({ reviewId, canLabel }: { reviewId: string; canLabel
               key={c.subject_key}
               style={{
                 display: "flex",
-                gap: 10,
+                gap: SPACE.sm,
                 alignItems: "flex-start",
                 flexWrap: "wrap",
-                padding: "8px 10px",
+                padding: `${SPACE.sm} ${SPACE.sm}`,
                 borderRadius: 6,
                 border: `1px solid ${c.marked_unsupported ? K.dangerBorder : K.line}`,
                 background: c.marked_unsupported ? K.dangerSoft : K.bg,
               }}
             >
               <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: SPACE.xs }}>
+                <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", marginBottom: SPACE.xs }}>
                   <span style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: K.muted }}>
                     {fieldName(c, t, fieldT)}
                   </span>

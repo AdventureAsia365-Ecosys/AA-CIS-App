@@ -85,7 +85,7 @@ export default function JobsTable(props: JobsTableProps) {
   const { formatDateTime: fmtTime } = useFormat();
 
   const inputStyle: React.CSSProperties = {
-    fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6,
+    fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6,
     background: K.card, color: K.ink3, minWidth: 0,
   };
 
@@ -120,7 +120,7 @@ export default function JobsTable(props: JobsTableProps) {
       cell: (c) => {
         const j = c.row.original;
         return (
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <StatusBadge status={j.status} />
             {j.cancel_requested && j.status === "running" && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("cancelling")}</span>}
           </span>
@@ -152,7 +152,7 @@ export default function JobsTable(props: JobsTableProps) {
               {p.step || phase} · <span style={{ fontFamily: mono }}>{p.done}/{p.total}</span>
               {j.status === "running" && eta && <span style={{ color: K.muted }}>{t("eta", eta)}</span>}
             </div>
-            <div style={{ height: 4, background: K.line2, borderRadius: 2, overflow: "hidden", marginTop: 3 }}>
+            <div style={{ height: 4, background: K.line2, borderRadius: 2, overflow: "hidden", marginTop: SPACE["2xs"] }}>
               <div style={{ width: `${pct}%`, height: "100%", background: K.accent }} />
             </div>
           </div>

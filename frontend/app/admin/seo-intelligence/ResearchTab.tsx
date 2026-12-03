@@ -175,15 +175,15 @@ function Actions({ running, refetch }: { running: boolean; refetch: () => Promis
         <Button size="sm" variant="primary" testId="research-run" disabled={busy !== null || running}
           onClick={run}>{t("run")}</Button>
       </div>
-      <div style={{ marginTop: 14, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("paaTitle")}</div>
+      <div style={{ marginTop: SPACE.md, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("paaTitle")}</div>
       <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 ${SPACE.sm}` }}>{t("paaHint")}</div>
-      <div style={{ display: "flex", gap: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.sm }}>
         <Button size="sm" testId="paa-preview" disabled={busy !== null} onClick={paaPreview}>{t("paaPreview")}</Button>
         <Button size="sm" variant="primary" testId="paa-run" disabled={busy !== null} onClick={paaRun}>
           {t("paaRun")}
         </Button>
       </div>
-      {note && <div style={{ marginTop: 10, fontSize: TYPE.small, color: K.body }} data-testid="research-note">{note}</div>}
+      {note && <div style={{ marginTop: SPACE.sm, fontSize: TYPE.small, color: K.body }} data-testid="research-note">{note}</div>}
     </Section>
   );
 }
@@ -285,7 +285,7 @@ function Notes({ data }: { data: Status }) {
       )}
       <div style={{ fontSize: TYPE.caption }}>
         <Link href={SETTINGS_HREF} style={{ color: K.accentDeep }}>{t("settingsLink")}</Link>
-        <span style={{ color: K.muted, marginLeft: 10 }}>{data.next?.reason ?? ""}</span>
+        <span style={{ color: K.muted, marginLeft: SPACE.sm }}>{data.next?.reason ?? ""}</span>
       </div>
     </>
   );
@@ -300,7 +300,7 @@ export function ResearchTab() {
   if (isLoading) return <LoadingScreen message={t("loading")} />;
   if (isError || !data) return <ErrorState message={(error as Error)?.message || ""} onRetry={() => refetch()} />;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }} data-testid="seo-research-tab">
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }} data-testid="seo-research-tab">
       <Notes data={data} />
       <KpiRow data={data} />
       <Actions running={data.running} refetch={refetch} />

@@ -266,7 +266,7 @@ function Reader({
     <article style={{ minWidth: 0 }} lang={choice.lang}>
       {(choice.available.length > 1 || choice.missing) && (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm,
-                      marginBottom: 10 }} lang={uiLang}>
+                      marginBottom: SPACE.sm }} lang={uiLang}>
           <LangSwitch choice={choice} onLang={onLang} />
           {choice.missing && (
             <span style={{ fontSize: TYPE.caption, color: K.muted }} data-testid="docs-lang-missing">
@@ -293,8 +293,8 @@ function Reader({
           />
           <footer
             style={{
-              marginTop: 28,
-              paddingTop: 14,
+              marginTop: SPACE.xl,
+              paddingTop: SPACE.md,
               borderTop: `1px solid ${K.line}`,
               display: "grid",
               gap: SPACE.md,
@@ -539,7 +539,7 @@ function DocsReaderPage() {
           }}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchAria")}
-          style={{ width: "100%", padding: "0 36px 0 34px" }}
+          style={{ width: "100%", padding: `0 ${SPACE["2xl"]} 0 ${SPACE["2xl"]}` }}
         />
         <SearchFallbackNote show={search.fallback} />
         {query && (
@@ -641,8 +641,8 @@ function DocsReaderPage() {
         </Card>
       ) : isPhone ? (
         view.showReader ? (
-          <Card style={{ padding: "14px 16px" }}>
-            <div style={{ marginBottom: 10 }}>
+          <Card style={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
+            <div style={{ marginBottom: SPACE.sm }}>
               <Button variant="ghost" size="sm" onClick={back} ariaLabel={t("backToList")}>
                 <ArrowLeft size={13} /> {t("allDocs")}
               </Button>
@@ -657,7 +657,7 @@ function DocsReaderPage() {
           style={{
             display: "grid",
             gridTemplateColumns: "minmax(260px, 320px) minmax(0, 1fr)",
-            gap: 14,
+            gap: SPACE.md,
             alignItems: "start",
           }}
         >

@@ -94,22 +94,22 @@ export default function MergePanel({ stagingId, onChange }: {
       ) },
   ];
   return (
-    <div style={{ padding: "10px 16px", borderTop: `1px solid ${K.line}` }}>
+    <div style={{ padding: `${SPACE.sm} ${SPACE.lg}`, borderTop: `1px solid ${K.line}` }}>
       <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted,
-        marginBottom: 6 }}>{t("mergeTitle")}</div>
-      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergeIsDraft")}</div>
-      {readOnly.size > 0 && <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergePriceKept")}</div>}
+        marginBottom: SPACE.xs }}>{t("mergeTitle")}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("mergeIsDraft")}</div>
+      {readOnly.size > 0 && <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("mergePriceKept")}</div>}
       {preview.auto.length + preview.conflicts.length === 0 && (
         <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("mergeNone")}</div>
       )}
       {preview.auto.length > 0 && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>
           {t("mergeAuto", preview.auto.length)}: {preview.auto.map(a => a.field).join(", ")}
         </div>
       )}
       {preview.conflicts.length > 0 && (
         <>
-          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("mergeConflicts", preview.conflicts.length)}</div>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("mergeConflicts", preview.conflicts.length)}</div>
           <DataTable<MergeItem>
             tableId="upload-merge-conflicts"
             data={preview.conflicts}

@@ -14,184 +14,17 @@
       "count": 1
     }
   },
-  "app/admin/aa-content/AaContentConsole.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/aa-content/AaContentEditor.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 17
-    }
-  },
   "app/admin/ai-gateway/RoutingTab.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
     }
   },
-  "app/admin/api-docs/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 15
-    }
-  },
   "app/admin/atom-curation/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 47
-    }
-  },
-  "app/admin/content-workspace/_parts/FactsForm.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/content-workspace/_parts/ImagePicker.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/content-workspace/_parts/ImpactPanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/content-workspace/_parts/Panels.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 12
-    }
-  },
-  "app/admin/content-workspace/_parts/PlacePicker.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/content-workspace/_parts/TourWorkspaceEditor.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/content-workspace/supplier-links/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/data-coverage/ContentPipeline.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/data-coverage/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/data-model/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 26
-    }
-  },
-  "app/admin/decisions/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 4
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 27
-    }
-  },
-  "app/admin/docs/DocFeedback.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/docs/DocHeader.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/docs/DocHistory.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/docs/DocSearchResults.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/docs/DocToc.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/docs/DocsList.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/docs/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/facts/FactsConsole.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/jobs/JobDrawer.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/jobs/JobKinds.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/jobs/JobsTable.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/jobs/WorkerHealth.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/jobs/page.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 2
     }
   },
   "app/admin/master-content/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 40
-    }
-  },
-  "app/admin/my-work/page.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
     }
@@ -206,118 +39,9 @@
       "count": 1
     }
   },
-  "app/admin/overview/_status/ui.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    }
-  },
-  "app/admin/photos/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 18
-    }
-  },
-  "app/admin/places/LinesTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/places/MergesTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/places/cards/PlaceCardFactsDrawer.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/places/cards/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/places/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
   "app/admin/platform/staff/StaffDirectory.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
-    }
-  },
-  "app/admin/reference-prices/ReferencePricesConsole.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/reports/ReportsBoard.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 10
-    }
-  },
-  "app/admin/review/ClaimChecks.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/review/RegenerateModal.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/review/ReviewEditor.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 15
-    }
-  },
-  "app/admin/review/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/s1-rewrite/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 21
-    }
-  },
-  "app/admin/seo-intelligence/ResearchTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/seo-intelligence/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 10
-    }
-  },
-  "app/admin/settings/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 11
-    }
-  },
-  "app/admin/spend/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/supply-content/SupplyContentDetail.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 26
-    }
-  },
-  "app/admin/supply-content/SupplyContentList.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
     }
   },
   "app/admin/tenants/_components/TenantDetail.tsx": {
@@ -330,35 +54,9 @@
       "count": 1
     }
   },
-  "app/admin/upload/MergePanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/upload/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 46
-    }
-  },
-  "app/admin/usage/UsageExplorer.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 8
-    }
-  },
   "app/global-error.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
-    }
-  },
-  "app/login/LoginForm.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 8
     }
   }
 }

@@ -220,10 +220,10 @@ function LinkModal({ rows, bulkMax, onClose, onDone }: {
           onClick={() => void submit()}>{busy ? t("linking") : t("linkSelected", rows.length)}</Button>
       </>
     }>
-      <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gap: SPACE.sm }}>
         {tooMany && <p role="alert" style={{ color: K.danger, margin: 0 }}>{t("tooMany", bulkMax)}</p>}
         <Field label={t("supplier")}>
-          <div style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: SPACE.xs }}>
             <Input value={query} placeholder={t("supplierSearch")} aria-label={t("supplierSearch")}
               onChange={(e) => setQuery(e.target.value)} style={{ width: "100%" }} />
             <Select value={supplierId} placeholder={t("chooseSupplier")} style={{ width: "100%" }}
@@ -276,7 +276,7 @@ function ApplyModal({ bulkMax, onClose, onDone }: { bulkMax: number; onClose: ()
           onClick={() => void run(false)}>{t("applyNow")}</Button>
       </>
     }>
-      <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gap: SPACE.sm }}>
         <p style={{ margin: 0, fontSize: TYPE.small }}>{t("applyIntro", bulkMax)}</p>
         <Field label={t("linkReason")}>
           <Input value={reason} maxLength={500} onChange={(e) => { setReason(e.target.value); setChecked(false); }}

@@ -38,7 +38,7 @@ function Snippet({ segments }: { segments: DocSearchResult["sections"][number]["
     <span style={{ display: "block", fontSize: TYPE.caption, color: K.ink2, lineHeight: 1.45, overflowWrap: "anywhere" }}>
       {segments.map((s, i) =>
         s.hit ? (
-          <mark key={i} style={{ background: K.accentTint, color: K.ink, fontWeight: 600, padding: "0 1px" }}>{s.text}</mark>
+          <mark key={i} style={{ background: K.accentTint, color: K.ink, fontWeight: 600, padding: `0 ${SPACE["2xs"]}` }}>{s.text}</mark>
         ) : (
           <span key={i}>{s.text}</span>
         ),
@@ -61,7 +61,7 @@ export function DocSearchResults({
   const results = useMemo(() => rankByLanguage(data?.results ?? [], lang), [data, lang]);
   if (isLoading) {
     return (
-      <div role="status" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: "12px 14px", fontSize: TYPE.caption,
+      <div role="status" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.md} ${SPACE.md}`, fontSize: TYPE.caption,
                                   color: K.muted }}>
         <Spinner size={12} /> {t("searching")}
       </div>
@@ -77,22 +77,22 @@ export function DocSearchResults({
   };
   return (
     <div aria-label={t("searchResultsAria")} role="region" data-testid="docs-search-results">
-      <div style={{ padding: "6px 14px", fontSize: TYPE.caption, color: K.muted }} role="status">
+      <div style={{ padding: `${SPACE.xs} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted }} role="status">
         {t("searchCount", data.results.length, data.total_pages)}
       </div>
       {results.map((r) => (
-        <div key={`${r.repo}/${r.path}`} style={{ padding: "8px 14px", borderTop: `1px solid ${K.line}` }}
+        <div key={`${r.repo}/${r.path}`} style={{ padding: `${SPACE.sm} ${SPACE.md}`, borderTop: `1px solid ${K.line}` }}
              data-testid="docs-search-hit">
           <a href={hitHref(r, "")} onClick={(e) => go(e, r.path, "")}
-             style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.small, fontWeight: 600, color: K.ink,
+             style={{ display: "flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink,
                       textDecoration: "none" }}>
             <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{stripInternalRefs(r.title)}</span>
             {r.lang !== "en" && <Badge tone="neutral" dot={false}>{t("langBadge", r.lang)}</Badge>}
           </a>
-          {r.nav && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 1 }}>{navLabel(r.nav)}</div>}
+          {r.nav && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{navLabel(r.nav)}</div>}
           {sectionsWithText(r.sections).map((s, i) => (
             <a key={`${s.slug}-${i}`} href={hitHref(r, s.slug)} onClick={(e) => go(e, r.path, s.slug)}
-               style={{ display: "block", marginTop: 5, textDecoration: "none" }}>
+               style={{ display: "block", marginTop: SPACE.xs, textDecoration: "none" }}>
               <span style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.accentDeep }}>
                 {s.slug ? stripInternalRefs(s.heading) : t("topOfPage")}
               </span>

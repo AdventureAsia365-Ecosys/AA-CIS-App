@@ -232,7 +232,7 @@ function Explorer() {
           </span>
         } />
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}
         data-testid={resp || data.isError ? "usage-explorer-ready" : "usage-explorer"}>
         <FilterBar selects={selects} testId="usage-explorer-filters"
           dateRange={range === "custom" ? { fromKey: "from", toKey: "to", label: t("customRange") } : undefined}
@@ -281,7 +281,7 @@ function Explorer() {
         </FilterBar>
 
         {activeFilters.length > 0 && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}
             data-testid="usage-explorer-active-filters">
             {activeFilters.map(({ d, v }) => (
               <ChipButton key={`${d}:${v}`} size="sm" selected
@@ -301,7 +301,7 @@ function Explorer() {
         ) : (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))",
-              gap: 10 }} data-testid="usage-explorer-kpis">
+              gap: SPACE.sm }} data-testid="usage-explorer-kpis">
               <KpiTile size="sm" label={t("kpiRequests")} value={resp ? fmtInt(resp.totals.requests) : undefined} />
               <KpiTile size="sm" label={t("kpiTokens")}
                 value={resp ? `${fmtInt(resp.totals.tokens_in)} / ${fmtInt(resp.totals.tokens_out)}` : undefined} />
@@ -331,15 +331,15 @@ function Explorer() {
                     { value: "cost_usd", label: t("chartCost") },
                   ]} />
               }>
-              <div style={{ ...small, marginBottom: 6 }}>{t("chartHint")}</div>
+              <div style={{ ...small, marginBottom: SPACE.xs }}>{t("chartHint")}</div>
               <div style={{ width: "100%", height: 240 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={series.map((p) => ({ ...p, value: chartValue(p) }))}
                     margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chart.line2} vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: chart.muted }} stroke={chart.line}
+                    <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line}
                       minTickGap={16} />
-                    <YAxis tick={{ fontSize: 11, fill: chart.muted }} stroke={chart.line} width={64}
+                    <YAxis tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} width={64}
                       tickFormatter={(v) => chartFmt(Number(v) || 0)} />
                     <Tooltip {...CHART_TOOLTIP} formatter={(v) => chartFmt(Number(v) || 0)} />
                     <Bar dataKey="value" fill={chart.accent} radius={[3, 3, 0, 0]} cursor="pointer"
@@ -361,7 +361,7 @@ function Explorer() {
 
             <Section title={t("tableTitle")} padded={false} testId="usage-explorer-table"
               description={resp ? t("rowsInfo", resp.rows.length, resp.groups) : undefined}>
-              {resp?.truncated && <div style={{ ...small, padding: "8px 14px" }}>{t("truncated")}</div>}
+              {resp?.truncated && <div style={{ ...small, padding: `${SPACE.sm} ${SPACE.md}` }}>{t("truncated")}</div>}
               <DataTable<ExplorerRow>
                 tableId="usage-explorer" data={resp?.rows ?? []} columns={columns} getRowId={(r) => r.key}
                 loading={data.isLoading} searchable={false} paginate={false} stickyHeader={false}
@@ -394,9 +394,9 @@ function Explorer() {
             const chosen = filterValues(q, d);
             const values = [...new Set([...(options.data?.values[d] ?? []), ...chosen])];
             return (
-              <div key={d} style={{ display: "grid", gap: 6 }}>
+              <div key={d} style={{ display: "grid", gap: SPACE.xs }}>
                 <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3 }}>{td(d)}</div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={td(d)}>
+                <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }} role="group" aria-label={td(d)}>
                   {values.length === 0 && <span style={small}>{options.isLoading ? "…" : t("filtersNone")}</span>}
                   {values.map((v) => (
                     <ChipButton key={v} size="sm" role="checkbox" selected={chosen.includes(v)}
@@ -465,7 +465,7 @@ function InvoiceCard({ month, onMonth, data, loading, error }: {
           <DataTable<InvoiceRow> tableId="usage-explorer-invoices" data={data?.rows ?? []} columns={columns}
             getRowId={(r) => `${r.provider}:${r.account ?? ""}`} loading={loading} searchable={false}
             paginate={false} stickyHeader={false} tableMinWidth={720} emptyTitle={t("empty")} />
-          <div style={{ ...small, padding: "8px 14px" }}>{t("invoiceMissing")}</div>
+          <div style={{ ...small, padding: `${SPACE.sm} ${SPACE.md}` }}>{t("invoiceMissing")}</div>
         </>
       )}
     </Section>

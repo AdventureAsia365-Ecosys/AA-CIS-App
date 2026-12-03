@@ -49,7 +49,7 @@ type Merge = {
 };
 type MergePage = { total: number; page: number; page_size: number; items: Merge[] };
 
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
+const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 const STATUS_COLOR: Record<string, Tone> = {
   applied: "success", dry_run: "info", held_volume: "danger", rule_version_changed: "warning",
 };
@@ -148,7 +148,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
   return (
     <>
       {confirmDialog}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
         <KpiTile label={t("ruleVersion")} value={status.rule_version} icon={<GitMerge size={16} />}
                   hint={run ? t("lastRun", formatDateTime(run.finished_at), run.mode) : t("noRunYet")} />
         <KpiTile label={t("countriesOnApply")} value={String(Object.values(status.allow_list).filter(a => a.mode === "apply").length)}
@@ -166,7 +166,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
             <Button size="sm" disabled={!!busy} onClick={() => runNow("apply")}><Play size={12} /> {t("runApply")}</Button>
           </div>
         </div>
-        <div style={{ fontSize: TYPE.caption, color: K.muted, margin: "4px 0 10px" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 ${SPACE.sm}` }}>
           {t("mergeHelp")}
         </div>
         {countries.length === 0 && <div style={{ fontSize: TYPE.small, color: K.body }}>{t("noRun")}</div>}
@@ -174,8 +174,8 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
           const r = run?.countries[c];
           const al = status.allow_list[c];
           return (
-            <div key={c} style={{ borderTop: `1px solid ${K.line2}`, padding: "10px 0", fontSize: TYPE.small, color: K.body }}>
-              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <div key={c} style={{ borderTop: `1px solid ${K.line2}`, padding: `${SPACE.sm} 0`, fontSize: TYPE.small, color: K.body }}>
+              <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
                 <strong style={{ minWidth: 110 }}>{c}</strong>
                 <Badge tone={al ? (al.mode === "apply" ? "success" : "info") : "neutral"}>{al ? al.mode : "off"}</Badge>
                 {r?.status && <Badge tone={STATUS_COLOR[r.status] ?? "neutral"}>{r.status}</Badge>}
@@ -200,7 +200,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
                   {al.mode === "apply" ? t("backToDryRun") : t("remove")}</Button>}
               </div>
               {r && (r.conflicts_detail?.length ?? 0) > 0 && (
-                <details style={{ marginTop: 6 }}>
+                <details style={{ marginTop: SPACE.xs }}>
                   <summary style={{ cursor: "pointer", fontSize: TYPE.caption, color: K.muted }}>{t("conflictsSummary", r.conflicts_detail!.length)}</summary>
                   {r.conflicts_detail!.map(k => (
                     <div key={`${k.keeper_id}-${k.destination_id}`} style={{ fontSize: TYPE.caption, fontFamily: mono }}>
@@ -211,7 +211,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
                 </details>
               )}
               {r && (r.merges_planned?.length ?? 0) > 0 && (
-                <details style={{ marginTop: 6 }}>
+                <details style={{ marginTop: SPACE.xs }}>
                   <summary style={{ cursor: "pointer", fontSize: TYPE.caption, color: K.muted }}>{t("plannedSummary", r.merges_planned.length, (r.diff_hash ?? "").slice(0, 10))}</summary>
                   {r.merges_planned.map(m => (
                     <div key={m.merged_id} style={{ fontSize: TYPE.caption, fontFamily: mono }}>
@@ -245,7 +245,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
         </Section>
       )}
 
-      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
         <Eyebrow>{t("mergeLog")}</Eyebrow>
         <Select aria-label={t("country")} value={country} onChange={e => { setCountry(e.target.value); setPage(1); }} style={selectStyle}>
           <option value="">{t("allCountries")}</option>

@@ -7,7 +7,7 @@
 // _components/sources.ts (AA-858 guard tests).
 
 import { useQuery } from "@tanstack/react-query";
-import { DataTable, ErrorState, K, KpiTile, Section, SkeletonBar, apiGet, useT, SPACE, TYPE } from "../../_kit";
+import { DataTable, ErrorState, K, KpiTile, Section, SkeletonBar, apiGet, useT, SPACE, TYPE, space } from "../../_kit";
 import { OVERVIEW } from "../overview/messages";
 import { hintColumn } from "../overview/_components/opsUi";
 import { useSources } from "../overview/_components/sources";
@@ -40,7 +40,7 @@ export function useOverviewContent() {
 
 function delta(n: number) {
   if (!n) return null;
-  return <span style={{ fontSize: TYPE.caption, color: K.success, marginLeft: 6, fontWeight: 600 }}>+{n}/7d</span>;
+  return <span style={{ fontSize: TYPE.caption, color: K.success, marginLeft: SPACE.xs, fontWeight: 600 }}>+{n}/7d</span>;
 }
 
 function Funnel({ rows }: { rows: FunnelRow[] }) {
@@ -92,7 +92,7 @@ export function ContentPipeline() {
   const t = useT(OVERVIEW);
   const { data, isLoading, isError, error, refetch } = useOverviewContent();
   return (
-    <div style={{ display: "grid", gap: 18, marginTop: 22 }} data-testid="coverage-content-pipeline">
+    <div style={{ display: "grid", gap: SPACE.lg, marginTop: space(5) }} data-testid="coverage-content-pipeline">
       <Section title={t("pipelineTitle")} testId="coverage-pipeline-section">
         {isLoading && <SkeletonBar w="100%" h={80} />}
         {isError && <ErrorState message={(error as Error)?.message || t("loadFailed")} onRetry={() => refetch()} />}

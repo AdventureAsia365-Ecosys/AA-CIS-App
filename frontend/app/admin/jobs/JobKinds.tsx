@@ -64,7 +64,7 @@ export default function JobKinds({
         compact
         tableMinWidth={760}
       />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.muted }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.muted }}>
         {STATUSES.map(s => (
           <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             <StatusBadge status={s} />

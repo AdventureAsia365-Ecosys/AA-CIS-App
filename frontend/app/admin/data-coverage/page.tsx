@@ -36,7 +36,7 @@ import {
   useLang,
   useT,
   type Translator,
-  useIsPhone, SPACE, TYPE,
+  useIsPhone, SPACE, TYPE, space,
 } from "../../_kit";
 import {
   DATA_COVERAGE_PATH,
@@ -141,7 +141,7 @@ export default function DataCoveragePage() {
           )}
           <SummaryStrip data={data} />
           {data.groups.map((g) => <GroupSection key={g.id} group={g} />)}
-          <div style={{ ...noteStyle, marginTop: 14 }}>
+          <div style={{ ...noteStyle, marginTop: SPACE.md }}>
             {t("legend")} {t("builtIn", formatCount(data.generated_ms))}
           </div>
         </div>
@@ -156,7 +156,7 @@ function AsOf({ data }: { data: DataCoverageResponse }) {
   const t = useT(DC);
   const age = formatAge(data.as_of, undefined, useDcWords());
   return (
-    <span data-testid="data-coverage-as-of" style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: sans, display: "inline-flex", gap: 6, alignItems: "center" }}>
+    <span data-testid="data-coverage-as-of" style={{ fontSize: TYPE.caption, color: K.muted, fontFamily: sans, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
       {t("asOf", formatUtcTime(data.as_of))}{data.cached && age ? t("cached", age) : ""}
       {data.stale && <Badge tone="warning">{t("stale")}</Badge>}
     </span>
@@ -178,7 +178,7 @@ function SummaryStrip({ data }: { data: DataCoverageResponse }) {
     { label: t("tileNa"), value: formatCount(data.summary.na), color: K.ink3, testId: "dc-na" },
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: kpiColumns, gap: SPACE.md, marginBottom: 22 }}>
+    <div style={{ display: "grid", gridTemplateColumns: kpiColumns, gap: SPACE.md, marginBottom: space(5) }}>
       {tiles.map((tile) => (
         <div key={tile.testId} data-testid={tile.testId} style={tileStyle}>
           <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>{tile.label}</div>
@@ -196,9 +196,9 @@ function GroupSection({ group }: { group: CoverageGroup }) {
   const gaps = groupGaps(group);
   const allNa = groupUnavailableReason(group, w);
   return (
-    <section data-testid={`dc-group-${group.id}`} style={{ marginBottom: 26 }}>
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: SPACE.sm, fontFamily: sans }}>
-        <h2 style={{ fontSize: 15, fontWeight: 700, color: K.ink, margin: 0 }}>{group.label}</h2>
+    <section data-testid={`dc-group-${group.id}`} style={{ marginBottom: SPACE.xl }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.sm, fontFamily: sans }}>
+        <h2 style={{ fontSize: TYPE.body, fontWeight: 700, color: K.ink, margin: 0 }}>{group.label}</h2>
         <span style={{ fontSize: TYPE.caption, color: gaps ? K.danger : K.muted }}>
           {t("groupCount", group.rows.length, gaps)}
         </span>
@@ -228,7 +228,7 @@ const buildColumns = (t: T, w: DcWords): ColumnDef<CoverageRow, unknown>[] => [
     cell: ({ row }) => {
       const r = row.original;
       return (
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
           <span>{r.label}</span>
           {r.issue && <Badge tone="neutral" dot={false} style={{ textTransform: "none", letterSpacing: 0 }}>{r.issue}</Badge>}
           <InfoTip text={t("sourceTip", r.source, r.timing_ms)} label={t("sourceOf", r.label)} testId={`dc-src-${r.id}`} />
@@ -304,11 +304,11 @@ function PageSkeleton() {
   const kpiColumns = useKpiColumns();
   return (
     <div aria-busy="true">
-      <div style={{ display: "grid", gridTemplateColumns: kpiColumns, gap: SPACE.md, marginBottom: 22 }}>
+      <div style={{ display: "grid", gridTemplateColumns: kpiColumns, gap: SPACE.md, marginBottom: space(5) }}>
         {[0, 1, 2, 3].map((i) => <div key={i} style={tileStyle}><SkeletonBar w="60%" /><SkeletonBar w="40%" h={22} style={{ marginTop: SPACE.sm }} /></div>)}
       </div>
       {[0, 1, 2].map((i) => (
-        <div key={i} style={{ marginBottom: 22 }}>
+        <div key={i} style={{ marginBottom: space(5) }}>
           <SkeletonBar w={220} h={16} />
           {[0, 1, 2, 3].map((j) => <SkeletonBar key={j} w="100%" h={28} style={{ marginTop: SPACE.sm }} />)}
         </div>
@@ -323,7 +323,7 @@ const tileStyle: React.CSSProperties = {
   background: K.card,
   border: `1px solid ${K.line}`,
   borderRadius: RADIUS.md,
-  padding: "12px 14px",
+  padding: `${SPACE.md} ${SPACE.md}`,
   minWidth: 0,
   fontFamily: sans,
 };

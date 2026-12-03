@@ -69,7 +69,7 @@ function SupplierCard({ supplier, t }: { supplier: Supplier; t: T }) {
   });
   const statusKey = `sup_${supplier.status}`;
   return (
-    <div data-testid="cw-supplier-record" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px",
+    <div data-testid="cw-supplier-record" style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`,
       background: K.panel, fontSize: TYPE.caption, display: "grid", gap: SPACE.xs, minWidth: 0 }}>
       <strong style={{ color: K.ink3, fontSize: TYPE.caption }}>{t("supplierRecord")}</strong>
       {supplier.company_name && <span style={{ color: K.ink, overflowWrap: "anywhere" }}>{supplier.company_name}</span>}
@@ -230,7 +230,7 @@ function DayCard({ n, day, last, readOnly, t, placeCtx, photoCtx, onChange, onMo
 }) {
   return (
     <div data-testid={`cw-day-${n}`} style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md,
-      background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
+      background: K.card, display: "grid", gap: SPACE.sm, minWidth: 0 }}>
       <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <strong style={{ color: K.ink }}>{t("day", n)}</strong>
         {!readOnly && (
@@ -255,7 +255,7 @@ function DayCard({ n, day, last, readOnly, t, placeCtx, photoCtx, onChange, onMo
       <PlacePicker places={day.places} readOnly={readOnly} ctx={placeCtx}
         onChange={(places) => onChange({ places })} />
       <Field label={t("meals")} as="div">
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
           {MEALS.map((m) => (
             <Checkbox key={m} label={t(`meal_${m}` as const)} checked={day.meals.includes(m)} disabled={readOnly}
               onChange={(e) => onChange({ meals: e.target.checked ? MEALS.filter((x) => x === m || day.meals.includes(x))
@@ -292,7 +292,7 @@ function ItemList({ title, items, quick, readOnly, t, testId, onChange }: {
   return (
     <Section title={title} testId={testId} actions={<Badge tone="neutral" dot={false}>{items.length}</Badge>}>
       <div style={stack(8)}>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {items.map((x) => (
             <ChipButton key={x} size="sm" selected disabled={readOnly} aria-label={t("removeItem", x)}
               onClick={() => onChange(items.filter((y) => y !== x))}>
@@ -302,14 +302,14 @@ function ItemList({ title, items, quick, readOnly, t, testId, onChange }: {
         </div>
         {!readOnly && (
           <>
-            <div style={{ display: "flex", gap: 6 }}>
+            <div style={{ display: "flex", gap: SPACE.xs }}>
               <Input value={text} placeholder={t("addItems")} aria-label={`${title}: ${t("addItems")}`}
                 style={{ flex: 1, minWidth: 0 }} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} onBlur={add} />
               <Button size="sm" onClick={add}>{t("addPlace")}</Button>
             </div>
             {offers.length > 0 && (
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
                 <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("quickPick")}:</span>
                 {offers.map((q) => (
                   <ChipButton key={q} size="sm" selected={false} onClick={() => onChange(addItems(items, [q]))}>

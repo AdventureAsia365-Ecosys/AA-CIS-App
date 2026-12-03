@@ -197,7 +197,7 @@ function HeaderStatus({ view, line, failed, onRetry }: {
 }) {
   const t = useT(CW);
   return (
-    <span style={{ display: "inline-flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
       {view && <Badge tone={stateTone(view.state)}>{t(`state_${view.state}` as const)}</Badge>}
       {line && <span data-testid="cw-save-status" style={{ fontSize: TYPE.caption, color: K.muted }}>{line}</span>}
       {failed && <Button size="sm" variant="ghost" onClick={onRetry}>{t("retry")}</Button>}
@@ -355,7 +355,7 @@ function Wording({ tourId, twoPerson }: { tourId: string; twoPerson: boolean }) 
   const t = useT(CW);
   return (
     <Section title={t("tabWording")} description={t("wordingIntro")} testId="cw-wording">
-      {twoPerson && <p style={{ fontSize: TYPE.small, color: K.ink3, margin: "0 0 10px" }}>{t("twoPerson")}</p>}
+      {twoPerson && <p style={{ fontSize: TYPE.small, color: K.ink3, margin: `0 0 ${SPACE.sm}` }}>{t("twoPerson")}</p>}
       <TourDraftEditor tourId={tourId} fallback={<p style={{ color: K.muted }}>{t("loadError")}</p>} />
     </Section>
   );

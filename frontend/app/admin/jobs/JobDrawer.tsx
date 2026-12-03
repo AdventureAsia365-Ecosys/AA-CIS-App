@@ -56,7 +56,7 @@ function Json({ label, value }: { label: string; value: unknown }) {
   return (
     <div style={{ marginTop: SPACE.md }}>
       <Eyebrow>{label}</Eyebrow>
-      <pre style={{ margin: 0, fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 6, padding: 10, maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+      <pre style={{ margin: 0, fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 6, padding: SPACE.sm, maxHeight: 220, overflow: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
         {JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -195,8 +195,8 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
   const header = (
     // S241 UI verify — one row that fits the Drawer's title box: the kind ends in an ellipsis and the
     // status badge keeps its size (it used to push the close X off-screen at 390).
-    <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, maxWidth: "100%" }}>
-      <span title={job?.kind ?? t("job")} style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job?.kind ?? t("job")}</span>
+    <span style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, maxWidth: "100%" }}>
+      <span title={job?.kind ?? t("job")} style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{job?.kind ?? t("job")}</span>
       {job && <span style={{ flexShrink: 0, display: "inline-flex" }}><StatusBadge status={job.status} /></span>}
     </span>
   );
@@ -218,18 +218,18 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
 
   return (
     <Drawer open onClose={onClose} title={header} footer={footer || undefined} width={760}>
-      {isError && <div style={{ fontSize: TYPE.small, color: K.danger, marginBottom: 10 }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
+      {isError && <div style={{ fontSize: TYPE.small, color: K.danger, marginBottom: SPACE.sm }}>{t("loadJobError", error instanceof Error ? error.message : String(error))}</div>}
       {!job ? <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("loadingShort")}</div> : (
         <>
           {job.error && job.status !== "succeeded" && (
-            <div style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: "8px 10px", marginBottom: SPACE.md, whiteSpace: "pre-wrap" }}>{job.error}</div>
+            <div style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, marginBottom: SPACE.md, whiteSpace: "pre-wrap" }}>{job.error}</div>
           )}
           {isJevHeld(job) && (
             <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.md }}>{t("jevHeld")}</div>
           )}
 
           {prog && (
-            <div style={{ marginBottom: 14 }}>
+            <div style={{ marginBottom: SPACE.md }}>
               <Eyebrow>{t("progress")}</Eyebrow>
               <div style={{ fontSize: TYPE.small, color: K.body, marginBottom: SPACE.xs }}>
                 {prog.step || t("working")} · <span style={{ fontFamily: mono }}>{prog.done}/{prog.total}</span>

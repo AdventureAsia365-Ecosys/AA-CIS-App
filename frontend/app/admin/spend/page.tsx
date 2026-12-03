@@ -337,7 +337,7 @@ function StageLeaf({ b }: { b: Branch }) {
   return (
     <div style={{
       display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: SPACE.sm, rowGap: SPACE.xs,
-      padding: "8px 0 8px min(60px, 8vw)", borderBottom: `1px solid ${K.line2}`,
+      padding: `${SPACE.sm} 0 ${SPACE.sm} min(${SPACE["5xl"]}, 8vw)`, borderBottom: `1px solid ${K.line2}`,
     }}>
       <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, minWidth: "min(150px, 100%)", overflowWrap: "anywhere" }}>
         {b.stage}</span>
@@ -371,7 +371,7 @@ function SubNode({ label, sublabel, branches, indent, dotColor }: {
     <div>
       <Pressable aria-expanded={open} onClick={() => setOpen(o => !o)} style={{
         display: "flex", alignItems: "center", gap: SPACE.sm, width: "100%", minWidth: 0,
-        padding: `8px 0 8px min(${indent}px, 4vw)`, background: "none", border: "none", cursor: "pointer",
+        padding: `${SPACE.sm} 0 ${SPACE.sm} min(${indent}px, 4vw)`, background: "none", border: "none", cursor: "pointer",
         borderBottom: `1px solid ${K.line2}`, textAlign: "left",
       }}>
         {open ? <ChevronDown size={14} color={K.muted} style={{ flexShrink: 0 }} />
@@ -419,7 +419,7 @@ function TopGroup({ label, sublabel, dotColor, branches, groupBy }: {
     <Section padded={false} style={{ overflow: "hidden" }}>
       <Pressable aria-expanded={open} onClick={() => setOpen(o => !o)} style={{
         display: "flex", alignItems: "center", gap: SPACE.sm, width: "100%", minWidth: 0,
-        padding: "14px min(18px, 4vw)", background: "none", border: "none", cursor: "pointer", textAlign: "left",
+        padding: `${SPACE.md} min(${SPACE.lg}, 4vw)`, background: "none", border: "none", cursor: "pointer", textAlign: "left",
       }}>
         {open ? <ChevronDown size={15} color={K.ink} style={{ flexShrink: 0 }} />
           : <ChevronRight size={15} color={K.ink} style={{ flexShrink: 0 }} />}
@@ -434,7 +434,7 @@ function TopGroup({ label, sublabel, dotColor, branches, groupBy }: {
           {fmtUsd(cost)}</span>
       </Pressable>
       {open && (
-        <div style={{ padding: "0 min(18px, 4vw) 10px" }}>
+        <div style={{ padding: `0 min(${SPACE.lg}, 4vw) ${SPACE.sm}` }}>
           {[...sub.entries()].map(([k, bs]) => (
             <SubNode
               key={k}
