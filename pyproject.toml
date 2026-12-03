@@ -13,7 +13,8 @@ markers = ["real_atom_seed: run with the real AA-768 atom seed helper (no confte
            "real_factsheet_store: run with the AA-1047 FactSheet store on (the test gives it a fake connection)",
            "real_publish_switch: read the AA-1146 two-person publish switch for real (no conftest stub: off)",
            "real_human_lock: read the AA-1146 hand-edit lock for real (no conftest stub: unlocked)",
-           "real_assortment: read the AA-1189 D2 agency assortment for real (no conftest stub: every tour)"]
+           "real_assortment: read the AA-1189 D2 agency assortment for real (no conftest stub: every tour)",
+           "real_header_trust: AA-1111 SA-04 header trust as deployed (no conftest stub: main secret + role refused)"]
 
 [tool.coverage.run]
 omit = [

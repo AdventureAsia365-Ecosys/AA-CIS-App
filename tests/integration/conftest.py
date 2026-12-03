@@ -42,13 +42,13 @@ os.environ.setdefault("BEDROCK_ACCT_PRIMARY", "acc3-test-account")
 # AA-900 W0: the R1 freeze (services/writing_memory/r1_gate.py) is off for the release / mining / L0 mechanics these
 # modules test; tests/integration/test_aa900_w0_config_fp_db.py turns it on (monkeypatch.delenv) and tests it.
 os.environ.setdefault("WRITING_MEMORY_R1_GATE", "off")
-# AA-900: the gateway's cassette recorder is off for integration tests (they script replies and count ledger rows);
-# tests/integration/test_aa900_cassette_db.py turns it on around its own calls.
+# AA-900: the cassette recorder is off (tests script replies, count ledger rows); test_aa900_cassette_db.py turns it on.
 os.environ.setdefault("LLM_CASSETTE", "off")
 # AA-1024 G3 (c): the deploy gate's ECS exec heartbeat list reads S3 (no AWS here); unit-tested with a fake client.
 os.environ.setdefault("DEPLOY_GATE_ECSX", "off")
 
 from _llm_cache_reset import cold_llm_gateway  # noqa: E402,F401 — S283: after the env defaults (see the module)
+from _header_trust import header_trust_on  # noqa: E402,F401 — AA-1111 SA-04: header trust on (see the module)
 _SCHEMA_APPLIED = False
 
 # AA-1028 R1 slice 2 (CIS 356): the grants CI's legacy app_user (a writer of shared.tenants here only) needs for 356's

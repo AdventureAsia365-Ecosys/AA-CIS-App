@@ -15,8 +15,8 @@ Pieces
 
 Principal
 ---------
-- secret + x-admin-role -> staff principal with that role (header trust: whoever holds the main secret can claim any
-  role, ADR 0006 phase 1); secret, no x-admin-role -> machine, only on MACHINE_ROUTES; a non-staff role header -> 403.
+- secret, no x-admin-role -> machine, only on MACHINE_ROUTES; a non-staff role header -> 403. Secret + x-admin-role
+  or x-admin-user-id, no verified principal -> 403 (AA-1111 SA-04: no header trust, api/core/staff_header_trust.py).
 - AA-816 C9 (api/core/staff_credential.py): a verified Cognito Bearer needs no secret (role from its groups); the
   Preview credential is always the viewer. AA-1157: a view-as-a-role request runs as the target role, never writes.
 
@@ -48,7 +48,7 @@ from typing import Any, Optional
 import structlog
 from fastapi import Header, HTTPException, Request
 
-from api.core import e2e_staff, staff_roles
+from api.core import e2e_staff, staff_header_trust, staff_roles
 from api.core.secret_compare import secrets_equal
 
 logger = structlog.get_logger()
@@ -1039,7 +1039,7 @@ def _check_secret(x_admin_secret: Optional[str]) -> None:
 
 
 def _enforce(request: Request, x_admin_role: Optional[str]) -> StaffPrincipal:
-    principal = principal_from_role(x_admin_role, request_staff_identity(request))
+    principal = staff_header_trust.checked(request, principal_from_role(x_admin_role, request_staff_identity(request)))
     template = _route_template(request)
     if template is None:
         logger.error("staff_policy_no_route", path=request.url.path, method=request.method)
