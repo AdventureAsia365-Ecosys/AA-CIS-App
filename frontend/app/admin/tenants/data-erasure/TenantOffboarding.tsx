@@ -62,7 +62,7 @@ function StepCell({ req, app, mode }: { req: SagaRequest; app: App; mode: StepMo
   const s = stepOf(req, app, mode);
   if (!s) return <span style={{ color: K.muted }}>—</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: TYPE.caption }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], fontSize: TYPE.caption }}>
       <StatusBadge status={s.status === "ok" ? "succeeded" : s.status} label={s.status} />
       {s.plan_hash && <span style={{ fontFamily: mono }}>{t("planHash")} {shortHash(s.plan_hash)}</span>}
       {s.approved_plan_hash && <span style={{ fontFamily: mono }}>{t("approvedHash")} {shortHash(s.approved_plan_hash)}</span>}
@@ -88,7 +88,7 @@ function DetailActions({ req, busy, act }: { req: SagaRequest; busy: boolean; ac
   const write = useSagaWrites();
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   return (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
       {confirmDialog}
       {drill && WORKING_PHASES.includes(req.phase) && (
         <Button size="sm" variant="secondary" disabled={busy}
@@ -147,7 +147,7 @@ function BlockerList({ req }: { req: SagaRequest }) {
     <div style={{ marginTop: SPACE.md }} data-testid="tenant-erasure-blockers">
       <Notice tone="warning">
         <strong>{t("blockersTitle")}</strong>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+        <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
           {req.blockers.map((b) => (
             <li key={`${b.app}:${b.kind}`}>
               <strong>{APP_LABEL[b.app as App] ?? b.app}</strong> · {b.kind}{b.detail ? ` — ${b.detail}` : ""}
@@ -169,7 +169,7 @@ function ApprovalForm({ req, closed, busy, act }: { req: SagaRequest; closed: st
     return (
       <Notice tone="warning">
         <strong>{t("approveClosed")}</strong>
-        <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{closed.map((r) => <li key={r}>{r}</li>)}</ul>
+        <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>{closed.map((r) => <li key={r}>{r}</li>)}</ul>
       </Notice>
     );
   }
@@ -212,7 +212,7 @@ function useStepColumns(req: SagaRequest | undefined): ColumnDef<{ app: App }, u
       {
         accessorKey: "app", header: t("colApp"),
         cell: (c) => (
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             <strong>{APP_LABEL[c.row.original.app]}</strong>
             <Badge tone={stepTone(stepStatus(req, c.row.original.app))} dot={false}>{stepStatus(req, c.row.original.app)}</Badge>
           </div>
@@ -285,7 +285,7 @@ function RequestDetail({ id, onChanged }: { id: string; onChanged: () => void })
       </Section>
 
       {req.phase === "awaiting_approval" && (
-        <Section title={<span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><ShieldCheck size={15} /> {t("approveTitle")}</span>}
+        <Section title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldCheck size={15} /> {t("approveTitle")}</span>}
           testId="tenant-erasure-approve">
           <ApprovalForm req={req} closed={closed} busy={busy} act={act} />
         </Section>
@@ -369,9 +369,9 @@ function DrillSection({ onStarted }: { onStarted: (requestId: string | undefined
   if (!drill) return null;
   return (
     <Section title={t("drillTitle")} testId="tenant-erasure-drill">
-      <p style={{ ...hintStyle, margin: "0 0 10px" }}>{t("drillHelp")}</p>
+      <p style={{ ...hintStyle, margin: `0 0 ${SPACE.sm}` }}>{t("drillHelp")}</p>
       {drillNote && <Notice tone={drillNote.tone}>{drillNote.text}</Notice>}
-      <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-end", flexWrap: "wrap" }}>
         <div style={{ minWidth: 260, flex: "1 1 260px" }}>
           <TenantSelect value={drillTenant} onChange={(id) => setDrillTenant(id)} includeInactive
             offer={(tn) => tn.status === "offboarded"} testId="tenant-erasure-drill-tenant" />
@@ -410,7 +410,7 @@ export default function TenantOffboarding({ active = true }: { active?: boolean 
 
   return (
     <div data-testid="tenant-offboarding-ready" style={{ minWidth: 0 }}>
-      <p style={{ margin: "0 0 14px", fontSize: TYPE.small, color: K.body, lineHeight: 1.55 }}>{t("intro")}</p>
+      <p style={{ margin: `0 0 ${SPACE.md}`, fontSize: TYPE.small, color: K.body, lineHeight: 1.55 }}>{t("intro")}</p>
       <SettingsSection s={list.data?.settings} onRefresh={refresh} />
 
       <Section title={t("requestsTitle")} testId="tenant-erasure-requests">

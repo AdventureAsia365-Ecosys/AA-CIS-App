@@ -118,7 +118,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
           </span>
         </div>
       }>
-      <div data-testid="plan-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="plan-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {plan && (
           <p style={small}>
             {t("versionLine", plan.version, plan.updated_by)} · {t("subscribersNote", plan.live_subscriptions)}
@@ -171,7 +171,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
           </Field>
         </div>
         <PriceListFields draft={draft} set={set} lock={lock} err={err} plan={plan} vnd={vnd} />
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
           <Switch checked={draft.is_public} disabled={lock} label={t("fieldPublic")}
             onChange={(v) => set({ is_public: v })} />
           <span style={{ fontSize: TYPE.small, color: K.body }}>{t("fieldPublic")}</span>
@@ -185,7 +185,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
           <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("featuresTitle")}</div>
           <p style={{ ...small, marginBottom: SPACE.sm }}>{t("featuresHint")}</p>
           {featureError && <p role="alert" style={{ ...small, color: K.danger }}>{featureError}</p>}
-          <div data-testid="plan-features" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div data-testid="plan-features" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             {features.map((f) => {
               const on = f.feature_key in draft.features;
               const bad = (error === "limit" || error === "enforcedRequired" || error === "limitRemoved")
@@ -193,7 +193,7 @@ export function PlanDrawer({ plan, product, catalogue, vnd, readOnly, onClose }:
               const keep = on && locked.has(f.feature_key);
               return (
                 <div key={f.feature_key} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 150px",
-                  gap: 10, alignItems: "center", padding: "6px 8px", borderRadius: 8,
+                  gap: SPACE.sm, alignItems: "center", padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8,
                   background: on ? K.panel : "transparent", border: `1px solid ${bad ? K.danger : K.line}` }}>
                   <Checkbox checked={on} disabled={lock || keep} title={keep ? t("limitLocked") : undefined}
                     onChange={(e) => toggle(f.feature_key, e.target.checked)}
@@ -244,8 +244,8 @@ function PriceListFields({ draft, set, lock, err, plan, vnd }: {
   const priceSetAt = plan?.price_set_at;
   return (
     <div data-testid="plan-option-b">
-      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("optionBTitle")}</div>
-      {priceSetAt && <p style={{ ...small, marginBottom: 6 }}>{t("priceSetAt", priceSetAt)}</p>}
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("optionBTitle")}</div>
+      {priceSetAt && <p style={{ ...small, marginBottom: SPACE.xs }}>{t("priceSetAt", priceSetAt)}</p>}
       <div style={grid}>
         {vnd && (
           <>

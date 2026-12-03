@@ -141,7 +141,7 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
           )}
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <label style={{ ...labelStyle, maxWidth: 420 }}>
             {t("travellerEmail")}
             <Input
@@ -167,10 +167,10 @@ export default function SubjectForm({ canWrite, tenants, tenantsError, retention
         </div>
       )}
       {tenantsError && subject === "tenant" && (
-        <div style={{ marginTop: 10 }}><Notice tone="warning">{t("tenantsNotLoaded", tenantsError)}</Notice></div>
+        <div style={{ marginTop: SPACE.sm }}><Notice tone="warning">{t("tenantsNotLoaded", tenantsError)}</Notice></div>
       )}
       {error && <div style={{ marginTop: SPACE.md }}><Notice tone="danger" testId="erasure-run-error">{error}</Notice></div>}
-      <div style={{ marginTop: 14, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ marginTop: SPACE.md, display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
         <RunDryRun canWrite={canWrite} disabled={!canRun} busy={busy} onRun={run} />
       </div>
     </Section>

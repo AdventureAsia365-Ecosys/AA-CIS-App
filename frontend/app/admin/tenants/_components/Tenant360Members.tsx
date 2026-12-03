@@ -154,7 +154,7 @@ function MembersInner({ tenantId }: { tenantId: string }) {
       )}
       {outcome && (
         <div role="status" data-testid="tenant360-members-outcome" style={{
-          padding: "9px 12px", borderRadius: 8, fontSize: TYPE.small, lineHeight: 1.5, color: K.ink,
+          padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, fontSize: TYPE.small, lineHeight: 1.5, color: K.ink,
           background: outcome.tone === "success" ? K.successSoft : K.amberSoft,
           border: `1px solid ${outcome.tone === "success" ? K.success : K.amber}`,
         }}>{outcome.text}</div>
@@ -162,7 +162,7 @@ function MembersInner({ tenantId }: { tenantId: string }) {
       {q.isError ? (
         <ErrorState message={t("loadError", errMessage(q.error))} onRetry={() => q.refetch()} />
       ) : q.isLoading ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
           <Spinner size={12} /> {t("loading")}</div>
       ) : (
         <DataTable<TenantMember> tableId="tenant360-members" data={members} columns={columns}
@@ -244,14 +244,14 @@ function InviteDialog({ tenantId, member, roles, sameAddress = false, newAddress
           {busy ? t("sending") : t("send")}
         </Button>
       </>}>
-      <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: "grid", gap: 14 }}>
+      <form onSubmit={(e) => { e.preventDefault(); void submit(); }} style={{ display: "grid", gap: SPACE.md }}>
         {member && (
           <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5 }}>
             {toKept ? t("sendAgainKeptNote") : t("sendAgainNote")}
           </div>
         )}
         {member && sameAddress && newAddress && (
-          <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: TYPE.small }}>
+          <label style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small }}>
             <Checkbox id="tenant360-member-new-address" checked={!toKept} onChange={(e) => setToKept(!e.target.checked)}
               data-testid="tenant360-member-new-address" />
             {t("sendAgainNewAddress")}
@@ -310,7 +310,7 @@ function RoleDialog({ tenantId, member, lastOwner, roles, roleLabel, onClose, on
           {busy ? t("sending") : t("save")}
         </Button>
       </>}>
-      <div style={{ display: "grid", gap: 14 }}>
+      <div style={{ display: "grid", gap: SPACE.md }}>
         <Field label={t("role")} hint={t("roleNote")}>
           <Select value={role} onChange={(e) => setRole(e.target.value as StudioRole)} style={{ width: "100%" }}>
             {roles.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}

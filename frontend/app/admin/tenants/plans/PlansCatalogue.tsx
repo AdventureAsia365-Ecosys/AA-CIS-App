@@ -70,7 +70,7 @@ export default function PlansCatalogue() {
     {
       id: "state", header: t("colState"),
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {c.row.original.retired_at ? <Badge tone="danger">{t("retired")}</Badge> : <Badge tone="success">{t("live")}</Badge>}
           {!c.row.original.is_public && !c.row.original.retired_at && <Badge tone="neutral" dot={false}>{t("hidden")}</Badge>}
         </span>
@@ -102,7 +102,7 @@ export default function PlansCatalogue() {
           </>
         }
       />
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.md }}>
         <Switch checked={showRetired} onChange={setShowRetired} label={t("showRetired")} />
         <span style={{ fontSize: TYPE.small, color: K.body }}>{t("showRetired")}</span>
       </div>

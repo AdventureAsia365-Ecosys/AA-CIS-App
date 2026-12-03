@@ -15,7 +15,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast, SPACE, TYPE } from "../../../_kit";
+import { Badge, Button, ErrorState, Field, Input, K, Spinner, apiGet, mono, useFormat, useT, useToast, SPACE, TYPE, space } from "../../../_kit";
 import {
   PREF_SETTINGS_HREF, RELEASES_HREF, SUMMARY_WRITERS, WM_API, draftBlock, summaryTone,
   runOutcome, type DraftBlock, type RunQueued, type SummaryEligibility, type SummaryWriter, type VoiceMemory, type VoiceSummary,
@@ -54,7 +54,7 @@ function SummaryBody({ t, s }: { t: T; s: VoiceSummary }) {
     <>
       <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink2, overflowWrap: "anywhere" }}>{s.rule_text}</div>
       {s.failed_checks.length > 0 && (
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.caption, color: K.danger }}>
+        <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.danger }}>
           {s.failed_checks.map((c) => (
             <li key={c.check}>{t(checkKey(c.check))}{c.detail ? `: ${c.detail}` : ""}</li>
           ))}
@@ -83,7 +83,7 @@ function RejectForm({ t, busy, onReject, onCancel }: {
 }) {
   const [reason, setReason] = useState("");
   return (
-    <div style={{ display: "grid", gap: 6, maxWidth: 480 }}>
+    <div style={{ display: "grid", gap: SPACE.xs, maxWidth: 480 }}>
       <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
@@ -170,17 +170,17 @@ export function Tenant360VoiceSummary({ tenantId }: { tenantId: string }) {
   const q = useQuery({ queryKey: ["tenant360", tenantId, "voice"],
     queryFn: () => apiGet<VoiceMemory>(`${WM_API}/tenants/${tenantId}/voice`) });
   return (
-    <section style={{ minWidth: 0, marginTop: 22 }} data-testid="tenant360-voice-summary">
+    <section style={{ minWidth: 0, marginTop: space(5) }} data-testid="tenant360-voice-summary">
       <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
-        margin: "18px 0 8px" }}>{t("title")}</div>
-      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 10 }}>{t("help")}</div>
+        margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{t("title")}</div>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>{t("help")}</div>
       {q.isLoading ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
           <Spinner size={12} /> {t("loading")}</div>
       ) : q.isError || !q.data ? (
         <ErrorState message={t("loadError", (q.error as Error)?.message ?? "")} onRetry={() => q.refetch()} />
       ) : (
-        <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gap: SPACE.sm }}>
           <div style={{ fontSize: TYPE.caption, color: q.data.preference.enabled ? K.success : K.muted }}>
             {q.data.preference.enabled ? t("switchOn") : t("switchOff")}
           </div>

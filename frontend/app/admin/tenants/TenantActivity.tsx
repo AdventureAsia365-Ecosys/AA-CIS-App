@@ -24,7 +24,7 @@ function Activity() {
   if (!data) return null;
   const tn = data.tenants;
   return (
-    <Section title={t("tenants")} testId="tenants-activity" style={{ marginBottom: 18 }}
+    <Section title={t("tenants")} testId="tenants-activity" style={{ marginBottom: SPACE.lg }}
       bodyStyle={{ display: "grid", gap: SPACE.md }}>
       <div style={{ display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}>
         <KpiTile size="sm" label={t("activeTenants")} value={tn.active_tenants} info={TENANT_SRC.active} />

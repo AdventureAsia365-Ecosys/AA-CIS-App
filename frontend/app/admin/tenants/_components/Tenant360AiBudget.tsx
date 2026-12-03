@@ -188,7 +188,7 @@ function BudgetEditor({ data, tightenOnly, onClose }: { data: TenantBudgetResp; 
       footer={<EditorFooter canRemove={!!data.budget && !tightenOnly} busy={busy} saving={save.isPending}
         blocked={anyOf(!body, !changed, tight.worseText, busy)} onRemove={() => setConfirm("remove")}
         onSave={() => setConfirm("save")} onClose={onClose} />}>
-      <div data-testid="tenant-ai-budget-editor" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="tenant-ai-budget-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <EditorNotes overrideWins={data.effective?.source === "subscription_override"} tightenOnly={tightenOnly} />
         <Field label={t("fieldMonthly")} error={err("monthly")} hint={tight.hints.monthly}>
           <Input inputMode="decimal" value={draft.monthly} placeholder={t("noAmount")} disabled={busy}
@@ -261,7 +261,7 @@ function AiBudgetTile({ tenantId }: { tenantId: string }) {
   const hint = q.error ? t("loadError") : tileHint(t, d, shown);
   return (
     <div data-testid="tenant360-ai-budget"
-      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.md, minWidth: 0, marginBottom: 10 }}>
+      style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.md, minWidth: 0, marginBottom: SPACE.sm }}>
       <div style={{ flex: "0 1 300px", minWidth: 0 }}>
         <KpiTile size="sm" label={t("tileLabel")} value={value} hint={hint}
           valueTone={shown && (shown.state === "approval" || shown.state === "alert" || shown.state === "over")

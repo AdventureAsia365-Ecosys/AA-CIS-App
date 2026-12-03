@@ -39,10 +39,10 @@ import { anyOf, isTightenOnlyRefusal } from "@/lib/capTighten";
 
 const labelStyle: React.CSSProperties = {
   fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em",
-  color: K.muted, display: "block", marginBottom: 6,
+  color: K.muted, display: "block", marginBottom: SPACE.xs,
 };
 const inputStyle: React.CSSProperties = {
-  padding: "8px 11px", background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
+  padding: `${SPACE.sm} ${SPACE.md}`, background: K.card, border: `1px solid ${K.line}`, borderRadius: 8,
   color: K.body, fontSize: TYPE.small, fontFamily: sans, outline: "none", boxSizing: "border-box",
   maxWidth: "100%",
 };
@@ -50,7 +50,7 @@ const inputStyle: React.CSSProperties = {
 function FieldError({ msg }: { msg?: string | null }) {
   if (!msg) return null;
   return (
-    <div role="alert" style={{ marginTop: 5, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: 5 }}>
+    <div role="alert" style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.danger, display: "flex", alignItems: "center", gap: SPACE.xs }}>
       <AlertCircle size={12} /> {msg}
     </div>
   );
@@ -77,7 +77,7 @@ function LimitFieldNote({ error, raise, show, nowText }: {
   if (error) return <FieldError msg={error} />;
   if (raise) return <FieldError msg={t("tightenRaise")} />;
   if (!show) return null;
-  return <div style={{ marginTop: 5, fontSize: TYPE.caption, color: K.muted }}>{t("tightenNow", nowText)}</div>;
+  return <div style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>{t("tightenNow", nowText)}</div>;
 }
 
 // ── Plan & rate limit ─────────────────────────────────────────────────────────
@@ -151,7 +151,7 @@ function PlanForm({ tenantId, planTier, rateLimitRpm, locked, onChanged }: {
           <LimitFieldNote error={rpmError} raise={rpmRaise} show={tightenOnly} nowText={t("perMin", saved.rpm)} />
         </div>
       </div>
-      <div style={{ display: "flex", gap: SPACE.sm, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
         <Button variant="primary" size="sm" onClick={save}
           disabled={anyOf(locked, m.isPending, rpmError, rpmRaise, !planDirty && !rpmDirty)}>
           {m.isPending ? <><Spinner size={12} /> {t("saving")}</> : t("savePlan")}
@@ -239,7 +239,7 @@ function PublishLimitForm({ tenantId, dailyPublishLimit, defaultLimit, locked, o
         <LimitFieldNote error={error} raise={raise} show={tightenOnly && supported}
           nowText={fmtDailyPublishLimit(saved, words, defaultLimit)} />
       </div>
-      <div style={{ display: "flex", gap: SPACE.sm, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
         <Button variant="primary" size="sm" onClick={() => m.mutate(parseDailyPublishLimit(value))}
           disabled={anyOf(!supported, locked, m.isPending, error, !dirty, raise)}>
           {m.isPending ? <><Spinner size={12} /> {t("saving")}</> : t("saveLimit")}
@@ -306,7 +306,7 @@ function ConfigForm({ tenantId, server, locked }: { tenantId: string; server: Te
 
   return (
     <Section title={t("configTitle")} description={t("configHint")}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <div>
           <label style={labelStyle} htmlFor={`markets-${tenantId}`}>{t("marketsLabel")}</label>
           <Input id={`markets-${tenantId}`} value={marketsText} disabled={locked || m.isPending}
@@ -314,14 +314,14 @@ function ConfigForm({ tenantId, server, locked }: { tenantId: string; server: Te
             aria-invalid={!!errors.markets} style={{ ...inputStyle, width: 320 }} />
           <FieldError msg={errors.markets} />
           {!errors.markets && notResearched.length > 0 && (
-            <div style={{ marginTop: 5, fontSize: TYPE.caption, color: K.amber }}>
+            <div style={{ marginTop: SPACE.xs, fontSize: TYPE.caption, color: K.amber }}>
               {t("notResearched", notResearched.join(", "), SEO_SUPPORTED_MARKETS.join(", "))}
             </div>
           )}
         </div>
         <div>
           <span style={labelStyle}>{t("channels")}</span>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
             {PLANNING_CHANNELS.map(c => {
               const on = channels.includes(c);
               return (
@@ -341,7 +341,7 @@ function ConfigForm({ tenantId, server, locked }: { tenantId: string; server: Te
             nowText={t("perWeek", server.posts_per_week)} />
         </div>
       </div>
-      <div style={{ display: "flex", gap: SPACE.sm, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
         <Button variant="primary" size="sm" disabled={anyOf(locked, m.isPending, !valid, !dirty, ppwRaise)}
           onClick={() => m.mutate({ markets, channels, posts_per_week: Number(ppw) })}>
           {m.isPending ? <><Spinner size={12} /> {t("saving")}</> : t("saveConfig")}
@@ -369,9 +369,9 @@ function SettingsInner({ tenantId, planTier, rateLimitRpm, dailyPublishLimit, da
     queryFn: () => apiGet<TenantConfig>(`/api/admin/tenants/${tenantId}/config`, { admin: true }),
   });
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 640 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, maxWidth: 640 }}>
       {locked && (
-        <div style={{ padding: "9px 12px", background: K.amberSoft, border: `1px solid ${K.amber}`, borderRadius: 8, fontSize: TYPE.caption, color: K.ink }}>
+        <div style={{ padding: `${SPACE.sm} ${SPACE.md}`, background: K.amberSoft, border: `1px solid ${K.amber}`, borderRadius: 8, fontSize: TYPE.caption, color: K.ink }}>
           {t("offboardedLock")}
         </div>
       )}
@@ -379,7 +379,7 @@ function SettingsInner({ tenantId, planTier, rateLimitRpm, dailyPublishLimit, da
       <PublishLimitForm tenantId={tenantId} dailyPublishLimit={dailyPublishLimit} defaultLimit={dailyPublishDefault}
         locked={locked} onChanged={onChanged} />
       {cfg.isLoading ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingConfig")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}><Spinner size={12} /> {t("loadingConfig")}</div>
       ) : cfg.isError || !cfg.data ? (
         <ErrorState message={t("configLoadError", (cfg.error as Error)?.message ?? t("unknownError"))} onRetry={() => cfg.refetch()} />
       ) : (

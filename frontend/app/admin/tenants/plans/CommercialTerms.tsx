@@ -33,7 +33,7 @@ export function CommercialTerms() {
     { id: "value", header: t("colValue"), cell: (c) => termText(c.row.original.value, t("termOn"), t("termOff")) },
   ];
   const due = (date: string | null, overdue: boolean) => !date ? "—" : (
-    <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
       {date}{overdue && <Badge tone="warning">{t("overdue")}</Badge>}
     </span>
   );

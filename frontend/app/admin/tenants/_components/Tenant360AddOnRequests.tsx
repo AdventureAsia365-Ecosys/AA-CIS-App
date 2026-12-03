@@ -78,7 +78,7 @@ function DecisionDrawer({ tenantId, data, decision, onClose }: {
           </Button>
         </div>
       }>
-      <div data-testid="addon-request-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="addon-request-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {row.note && (
           <Field label={t("colNote")}>
             <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
@@ -142,7 +142,7 @@ export function Tenant360AddOnRequests({ tenantId, data, canDecide }: {
         if (r.status === "pending") {
           if (!canDecide) return t("none");
           return (
-            <span style={{ display: "inline-flex", gap: 6 }} onClick={(e) => e.stopPropagation()}
+            <span style={{ display: "inline-flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}
               data-testid={`addon-request-actions-${r.request_id}`}>
               <Button size="sm" variant="primary" onClick={() => setDecision({ row: r, verb: "approve" })}>
                 {t("approve")}

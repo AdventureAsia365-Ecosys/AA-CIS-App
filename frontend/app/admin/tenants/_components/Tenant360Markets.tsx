@@ -57,14 +57,14 @@ const unmappedColumns = (t: T, formatDate: Fmt, formatDateTime: Fmt): ColumnDef<
 ];
 
 function H({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{children}</div>;
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: SPACE.md, padding: "6px 0", borderBottom: `1px solid ${K.line2}`, flexWrap: "wrap", alignItems: "center" }}>
+    <div style={{ display: "flex", gap: SPACE.md, padding: `${SPACE.xs} 0`, borderBottom: `1px solid ${K.line2}`, flexWrap: "wrap", alignItems: "center" }}>
       <div style={{ width: 170, fontSize: TYPE.caption, fontWeight: 600, color: K.muted, flexShrink: 0 }}>{label}</div>
-      <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.small, color: K.body, minWidth: 0 }}>{children}</div>
+      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center", fontSize: TYPE.small, color: K.body, minWidth: 0 }}>{children}</div>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function Tenant360Markets({ tenantId }: { tenantId: string }) {
     queryKey: ["tenant360", tenantId, "markets"],
     queryFn: () => apiGet<TenantMarkets>(`/api/admin/tenants/${tenantId}/markets`, { admin: true }),
   });
-  if (q.isLoading) return <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingMarkets")}</div>;
+  if (q.isLoading) return <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}><Spinner size={12} /> {t("loadingMarkets")}</div>;
   if (q.isError || !q.data) return <ErrorState message={t("marketsLoadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />;
   const m = q.data;
   const open = m.unmapped_requests.filter(r => !r.resolved_at);
@@ -108,7 +108,7 @@ export function Tenant360Markets({ tenantId }: { tenantId: string }) {
         tableId="tenant360-market-coverage" data={m.coverage} columns={coverageCols}
         getRowId={r => r.market} searchable={false} pageSize={25} stickyHeader={false} />
       {m.coverage.every(r => r.places_in_scope === 0) && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 6 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs }}>
           {t("noPlaces")}
         </div>
       )}

@@ -78,7 +78,7 @@ function LeadRouteDrawer({ data, onClose }: { data: LeadRouteResp; onClose: () =
           </span>
         </div>
       }>
-      <div data-testid="lead-route-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="lead-route-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <p style={small}>{t("hint")}</p>
         <Field label={t("fieldChannel")} error={errorOf("lead_channel")}>
           <Select value={d.channel} disabled={save.isPending}

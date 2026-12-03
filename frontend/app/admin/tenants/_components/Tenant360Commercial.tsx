@@ -63,7 +63,7 @@ function Billing({ tenantId, canWrite }: { tenantId: string; canWrite: boolean }
             {value}</dd></div>
         ))}
       </dl>
-      <div style={{ marginTop: 14, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("termsTitle")}</div>
+      <div style={{ marginTop: SPACE.md, fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("termsTitle")}</div>
       <DataTable<QuoteSubscription> tableId={`tenant-terms-${tenantId}`} data={quoteQ.data?.subscriptions ?? []}
         columns={termCols} getRowId={(r) => r.product} paginate={false} compact tableMinWidth={560}
         emptyTitle={t("none")} onRowClick={canWrite ? (r) => setTerms(r) : undefined} />
@@ -251,7 +251,7 @@ function Quote({ tenantId }: { tenantId: string }) {
         getRowId={(r) => `${r.kind}:${r.plan_key}`} loading={q.isLoading} paginate={false} compact tableMinWidth={480}
         emptyTitle={t("none")} />
       {d && (
-        <div style={{ display: "grid", gap: SPACE.xs, marginTop: 10, maxWidth: 420, marginLeft: "auto" }}>
+        <div style={{ display: "grid", gap: SPACE.xs, marginTop: SPACE.sm, maxWidth: 420, marginLeft: "auto" }}>
           {line(t("subtotal"), money(d.subtotal, c))}
           {d.discount_kind && line(t(`discount_${d.discount_kind}`, d.discount_pct), `− ${money(d.discount, c)}`)}
           {d.pilot_free && <Badge tone="info">{t("pilotFree")}</Badge>}

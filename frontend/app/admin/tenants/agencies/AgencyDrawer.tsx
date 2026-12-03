@@ -183,7 +183,7 @@ export default function AgencyDrawer({ agency, canWrite, onClose, onChanged }: P
         </Button>
       }>
       <SkeletonStyle />
-      <div data-testid="crm-agency-drawer" style={{ display: "flex", flexDirection: "column", gap: 14, fontFamily: sans }}>
+      <div data-testid="crm-agency-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md, fontFamily: sans }}>
         <div style={{ ...noteStyle, fontFamily: mono }}>{t("agencyId", tid)}</div>
         {summary.isError && <InlineError message={errText(summary.error)} />}
         {a.state === "locked" && (
@@ -221,7 +221,7 @@ function Loading() {
 
 function Tile({ label, value, sub, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "8px 10px", minWidth: 0 }}>
+    <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.sm}`, minWidth: 0 }}>
       <div style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</div>
       <div style={{ fontSize: TYPE.h3, fontWeight: 700, color: K.ink, marginTop: SPACE["2xs"] }}>{value}</div>
       {sub && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{sub}</div>}
@@ -232,7 +232,7 @@ function Tile({ label, value, sub, children }: { label: string; value: React.Rea
 
 function Bar({ value, warn }: { value: number; warn: boolean }) {
   return (
-    <div aria-hidden style={{ height: 6, borderRadius: 3, background: K.line, marginTop: 6, overflow: "hidden" }}>
+    <div aria-hidden style={{ height: 6, borderRadius: 3, background: K.line, marginTop: SPACE.xs, overflow: "hidden" }}>
       <div style={{ width: `${value}%`, height: "100%", background: warn ? K.amber : K.accent }} />
     </div>
   );
@@ -412,7 +412,7 @@ function FirstOwnerSection({ agency, canWrite, base, onDone }: { agency: TenantS
       )}
       {last && (
         <div role="status" data-testid="crm-first-owner-result" style={{
-          ...noteStyle, color: K.ink, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "8px 10px",
+          ...noteStyle, color: K.ink, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.sm}`,
           display: "grid", gap: SPACE.xs,
         }}>
           <strong style={{ fontSize: TYPE.caption }}>{t("resultTitle")}</strong>
@@ -531,7 +531,7 @@ function FeaturesSection({ q, canWrite, base, onDone }: { q: Q<AgencyEntitlement
       <div style={noteStyle}>{managedByCis ? t("featuresManaged") : t("featuresNote")}</div>
       {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 6 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.xs }}>
             {crm.features.map((f) => (
               <label key={f.code} style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small }}>
                 <Checkbox checked={chosen.includes(f.code)} disabled={!editable}
@@ -610,7 +610,7 @@ function DataRequestsSection({ q, canWrite, active, base, onDone }: {
       {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : rows.length === 0 ? (
         <div style={noteStyle}>{t("noRequests")}</div>
       ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           {rows.map((r) => {
             const s = crm.dataStatus(r.status);
             return (
@@ -773,7 +773,7 @@ function JobsSection({ q, canWrite, locked, base, onDone }: {
       {q.isLoading ? <Loading /> : q.isError ? <InlineError message={errText(q.error)} /> : rows.length === 0 ? (
         <div style={noteStyle}>{t("noFailedJobs")}</div>
       ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+        <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           {rows.map((j) => (
             <li key={j.job_id} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
               <span style={{ fontFamily: mono }} title={j.job_id}>{shortId(j.job_id)}</span>
@@ -795,7 +795,7 @@ function JobsSection({ q, canWrite, locked, base, onDone }: {
         submit={(ticket) => crm.write<JobRetried>("POST", `${path}/jobs/${encodeURIComponent(retry?.job_id ?? "")}/retry`, { ticket_ref: ticket } satisfies TicketBody)}
         onDone={() => { setRetry(null); onDone(t("requeued")); }}>
         {retry?.kind === "crm_offboard" ? (
-          <div style={{ ...noteStyle, color: K.danger, display: "flex", gap: 6 }}>
+          <div style={{ ...noteStyle, color: K.danger, display: "flex", gap: SPACE.xs }}>
             <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
             {t("offboardWarn")}
           </div>

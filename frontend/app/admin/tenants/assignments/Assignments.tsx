@@ -87,11 +87,11 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
         <p style={{ margin: 0, fontSize: TYPE.small, color: K.body }}>{t("drawerIntro")}</p>
         <Section title={t("current")} padded={false}>
           {tenant.assignments.length === 0 ? (
-            <p style={{ margin: 0, padding: 14, fontSize: TYPE.small, color: K.muted }}>{t("nobody")}</p>
+            <p style={{ margin: 0, padding: SPACE.md, fontSize: TYPE.small, color: K.muted }}>{t("nobody")}</p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {tenant.assignments.map((a) => (
-                <li key={a.admin_user_id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
+                <li key={a.admin_user_id} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`,
                   borderTop: `1px solid ${K.line}`, flexWrap: "wrap" }}>
                   <Badge tone={a.kind === "owner" ? "accent" : "neutral"} dot={false}>{t(`kind_${a.kind}`)}</Badge>
                   <span style={{ fontWeight: 600, color: K.ink, minWidth: 0, overflowWrap: "anywhere" }}>{staffLabel(a)}</span>
@@ -113,7 +113,7 @@ function AssignmentDrawer({ tenant, canAssign, onClose }: {
             {addable.length === 0 && !staffQ.isLoading ? (
               <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("noStaff")}</p>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)", gap: SPACE.sm }}>
                 <Field label={t("staffLabel")}>
                   <Select value={staffId} onChange={(e) => setStaffId(e.target.value)} placeholder={t("staffPick")}
                     options={addable.map((s) => ({ value: s.admin_user_id,
@@ -177,7 +177,7 @@ export default function Assignments() {
     {
       id: "state", header: t("colState"), accessorFn: (r) => r.status,
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <Badge tone={STATUS_TONE[c.row.original.status] ?? "neutral"}>{statusText(c.row.original.status)}</Badge>
           {c.row.original.in_pool && <Badge tone="info" dot={false}>{t("inPool")}</Badge>}
         </span>
