@@ -70,6 +70,7 @@ export const NAV_MESSAGES = defineMessages(
     // Platform
     "Staff & access": "Staff & access",
     "Roles & permissions": "Roles & permissions",
+    "Security": "Security",
     "Audit log": "Audit log",
     "Jobs": "Jobs",
     "Alerts": "Alerts",
@@ -139,6 +140,7 @@ export const NAV_MESSAGES = defineMessages(
     "B2B desk": "Bàn B2B",
     "Staff & access": "Nhân sự & quyền",
     "Roles & permissions": "Vai trò & quyền",
+    "Security": "Bảo mật",
     "Audit log": "Nhật ký kiểm tra",
     "Jobs": "Job",
     "Alerts": "Cảnh báo",

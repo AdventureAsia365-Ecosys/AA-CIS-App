@@ -19,7 +19,7 @@
 import {
   Cpu, Gauge, Users, Upload, Wand2, ClipboardList, Library, Settings, Wallet, UserCog, Radio,
   Puzzle, ListChecks, Scale, Search, Image as ImageIcon, BookOpen, BarChart3, ShieldAlert, ShieldCheck,
-  Boxes, ScrollText, FlaskConical, BellRing, MapPin, Network, Eraser, Building2, FileText, Hotel, Table2, BookMarked, Quote,
+  Boxes, ScrollText, ShieldUser, FlaskConical, BellRing, MapPin, Network, Eraser, Building2, FileText, Hotel, Table2, BookMarked, Quote,
   Newspaper, CreditCard, FileStack, PenLine, UserCheck, ChartColumn, Palette, MapPinned,
   CalendarCheck, Receipt, Layers, Briefcase, Tag, Server, Map as MapIcon, GitBranch, Inbox, ClipboardCheck, FileSearch,
 } from "lucide-react";
@@ -40,6 +40,8 @@ export interface NavEntry {
   external?: boolean;
   /** AA-1037: for an external entry, the capabilities that show it (lib/rbac.ts canSeeNavItem). */
   capabilities?: readonly Capability[];
+  /** AA-1366 follow-up: the person's own page (Security), shown to every staff member (lib/rbac.ts canSeeNavItem). */
+  personal?: boolean;
 }
 
 export interface NavGroup {
@@ -87,6 +89,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   decisions: <Scale size={16} />,
   staff: <UserCog size={16} />,
   roles: <ShieldCheck size={16} />,   // AA-1155
+  security: <ShieldUser size={16} />,   // AA-1366 follow-up: the person's own sign-in security
   audit: <ScrollText size={16} />,
   jobs: <ListChecks size={16} />,
   alerts: <BellRing size={16} />,
@@ -110,6 +113,7 @@ export const NAV_GROUPS: NavGroup[] = ADMIN_IA.map((g) => ({
   items: g.items.filter((it) => !it.hidden).map((it) => ({
     href: it.external ? appPageUrl(it.external, it.href) : it.href, label: it.label, icon: ICONS[it.icon],
     ...(it.also ? { also: it.also } : {}),
+    ...(it.personal ? { personal: true } : {}),
     ...(it.external ? { external: true, capabilities: it.capabilities ?? [] } : {}),
   })),
 }));
