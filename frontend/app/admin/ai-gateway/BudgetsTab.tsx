@@ -145,7 +145,7 @@ function BudgetEditor({ editing, providers, existing, sites, tightenOnly, onClos
           </Button>
         </div>
       }>
-      <div data-testid="budget-editor" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="budget-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <TightenNote show={tightenOnly} testId="budget-tighten-only" />
         {!row && (
           <>
@@ -501,7 +501,7 @@ function CentralEditor({ row, existing, sites, tightenOnly, onClose }: {
           </span>
         </div>
       }>
-      <div data-testid="central-editor" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="central-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <TightenNote show={tightenOnly} />
         {!row && <CentralTargetFields draft={draft} target={target} busy={busy} onChange={set} />}
         <div style={grid}>

@@ -158,7 +158,7 @@ const grid: React.CSSProperties = {
 const summaryLine: React.CSSProperties = { margin: 0, fontSize: TYPE.small, color: K.muted, fontFamily: sans };
 
 const bookingLink: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
+  display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600,
   color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
 };
 

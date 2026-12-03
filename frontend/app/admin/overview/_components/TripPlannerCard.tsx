@@ -6,7 +6,7 @@
 // console. The link to Vercel Web Analytics left with the TripPlanner Vercel project (AA-1038: the site runs on ECS
 // behind CloudFront); the planner's own counters above are the traffic view.
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CHART_TOOLTIP, K, useLang, useT, TYPE } from "../../../_kit";
+import { CHART_TOOLTIP, K, useLang, useT, TYPE, SPACE } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { ChangeLine, fmtDay, fmtInt, Kpi, OpsCard, UnavailableNote } from "./opsUi";
 import { SourceHint } from "./SourceHint";
@@ -41,8 +41,8 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))",
-              gap: 10,
-              marginBottom: 14,
+              gap: SPACE.sm,
+              marginBottom: SPACE.md,
             }}
           >
             {KPIS.map((k) => {
@@ -60,7 +60,7 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
               );
             })}
           </div>
-          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs, display: "flex", alignItems: "center" }}>
             {t("perDay14")}
             <SourceHint source={TP_SRC.chart} />
           </div>
@@ -68,8 +68,8 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={section.days.map((d) => ({ ...d, label: fmtDay(d.day, lang) }))} margin={{ top: 4, right: 4, bottom: 0, left: -18 }}>
                 <CartesianGrid stroke={c.line} vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 10, fill: c.muted }} interval="preserveStartEnd" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: c.muted }} />
+                <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: c.muted }} interval="preserveStartEnd" />
+                <YAxis allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: c.muted }} />
                 <Tooltip {...CHART_TOOLTIP} />
                 <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
                 <Bar dataKey="planner_session_started" name={t("plannersOpened")} fill={c.a} isAnimationActive={false} />
@@ -79,7 +79,7 @@ export function TripPlannerCard({ section }: { section: Section<TripPlannerData>
             </ResponsiveContainer>
           </div>
           {section.notes?.ai_search && (
-            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 6 }}>{t("aiSearchesNote", section.notes.ai_search)}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>{t("aiSearchesNote", section.notes.ai_search)}</div>
           )}
         </>
       )}

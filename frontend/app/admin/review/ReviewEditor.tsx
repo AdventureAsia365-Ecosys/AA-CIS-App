@@ -6,7 +6,7 @@
 
 import { AlertTriangle, Edit3, Save, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
-import { K, mono, sans, AiNotice, Button, useFormat, useT, Input, Textarea, Spinner, KX, SPACE, TYPE } from "../../_kit";
+import { K, mono, sans, AiNotice, Button, useFormat, useT, Input, Textarea, Spinner, KX, SPACE, TYPE, space } from "../../_kit";
 import { FIELD, M } from "./messages";
 import { ClaimChecks } from "./ClaimChecks";
 import { inMetaBand } from "@/lib/qualityThresholds";
@@ -41,10 +41,10 @@ function RevalidatePill({ state }: { state: boolean | null }) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 5,
+        gap: SPACE.xs,
         fontSize: TYPE.caption,
         fontWeight: 600,
-        padding: "3px 9px",
+        padding: `${SPACE["2xs"]} ${SPACE.sm}`,
         borderRadius: 20,
         background: cfg.bg,
         color: cfg.color,
@@ -82,7 +82,7 @@ function FieldLabel({ field, fails }: { field: string; fails?: { code: string; r
               background: K.dangerSoft,
               border: `1px solid ${K.dangerBorder}`,
               borderRadius: 4,
-              padding: "1px 6px",
+              padding: `${SPACE["2xs"]} ${SPACE.xs}`,
             }}
           >
             {f.reason}
@@ -99,7 +99,7 @@ function fieldBoxStyle(failed: boolean): React.CSSProperties {
     fontFamily: sans,
     fontSize: TYPE.small,
     color: K.body,
-    padding: "8px 10px",
+    padding: `${SPACE.sm} ${SPACE.sm}`,
     borderRadius: 6,
     background: K.card,
     lineHeight: 1.6,
@@ -118,7 +118,7 @@ function ItineraryPreview({ text }: { text: string }) {
         fontSize: TYPE.caption,
         color: K.body,
         lineHeight: 1.7,
-        padding: "8px 10px",
+        padding: `${SPACE.sm} ${SPACE.sm}`,
         borderRadius: 6,
         background: K.bg,
         border: `1px solid ${K.line}`,
@@ -129,7 +129,7 @@ function ItineraryPreview({ text }: { text: string }) {
     >
       {lines.map((ln, i) =>
         /^\s*Day\s+\d+/i.test(ln) ? (
-          <div key={i} style={{ fontWeight: 700, color: K.ink, marginTop: i ? 10 : 0 }}>
+          <div key={i} style={{ fontWeight: 700, color: K.ink, marginTop: i ? SPACE.sm : 0 }}>
             {ln}
           </div>
         ) : (
@@ -236,8 +236,8 @@ export function ReviewEditor({
   }
 
   return (
-    <div style={{ borderTop: `1px solid ${K.line}`, padding: "18px 20px", background: K.bg }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
+    <div style={{ borderTop: `1px solid ${K.line}`, padding: `${SPACE.lg} ${space(5)}`, background: K.bg }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
         <RevalidatePill state={item.revalidate_passed} />
         {item.human_edited && (
           <span style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
@@ -268,7 +268,7 @@ export function ReviewEditor({
             fontSize: TYPE.caption,
             padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: 6,
-            marginBottom: 14,
+            marginBottom: SPACE.md,
             background: msg.kind === "ok" ? K.successSoft : K.dangerSoft,
             color: msg.kind === "ok" ? K.success : K.danger,
           }}
@@ -278,11 +278,11 @@ export function ReviewEditor({
       )}
 
       {/* AA-1033: the reviewer edits AI-written text here; the kit staff notice sits above it. */}
-      <AiNotice style={{ marginBottom: 14 }} />
+      <AiNotice style={{ marginBottom: SPACE.md }} />
 
       <ClaimChecks reviewId={item.id} canLabel={canLabel} />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "14px 20px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `${SPACE.md} ${space(5)}` }}>
         {TEXT_FIELDS.map((f) => (
           <div key={f} style={{ gridColumn: f === "seo_title" ? "1 / -1" : "auto" }}>
             <FieldLabel field={f} fails={fails[f]} />
@@ -306,7 +306,7 @@ export function ReviewEditor({
                 const inBand = inMetaBand(n, seo);
                 if (!seo || inBand == null) return null;   // the band in force has not loaded yet
                 return (
-                  <div style={{ fontSize: TYPE.caption, marginTop: 3, color: inBand ? K.success : K.danger, fontFamily: mono }}>
+                  <div style={{ fontSize: TYPE.caption, marginTop: SPACE["2xs"], color: inBand ? K.success : K.danger, fontFamily: mono }}>
                     {t("metaBand", n, seo.meta.min, seo.meta.max)}
                   </div>
                 );
@@ -325,7 +325,7 @@ export function ReviewEditor({
               placeholder={t("onePerLine")}
               style={{ ...fieldBoxStyle(!!fails[f]), fontFamily: mono, fontSize: TYPE.caption }}
             />
-            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{t("onePerLine")}</div>
+            <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{t("onePerLine")}</div>
           </div>
         ))}
 
@@ -351,7 +351,7 @@ export function ReviewEditor({
               fontFamily: mono,
               fontSize: TYPE.caption,
               color: K.muted,
-              padding: "8px 10px",
+              padding: `${SPACE.sm} ${SPACE.sm}`,
               borderRadius: 6,
               background: K.bg,
               border: `1px solid ${K.line}`,
@@ -360,7 +360,7 @@ export function ReviewEditor({
           >
             {JSON.stringify(item.raw.og_tags ?? {}, null, 2)}
           </pre>
-          <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>
             {t("ogReadOnly")}
           </div>
         </div>

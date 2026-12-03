@@ -57,15 +57,15 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
   };
 
   return (
-    <Section title={<span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><ShieldAlert size={15} /> {t("applyErasure")}</span>} testId="erasure-apply">
+    <Section title={<span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}><ShieldAlert size={15} /> {t("applyErasure")}</span>} testId="erasure-apply">
       {!gate.open ? (
         <Notice tone="warning" testId="erasure-apply-locked">
           <strong>{t("applyUnavailable")}</strong>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
             {gate.reasons.map((r) => <li key={r}>{r}</li>)}
           </ul>
           {!settings?.apply_enabled && (
-            <div style={{ marginTop: 6 }}>
+            <div style={{ marginTop: SPACE.xs }}>
               {t("turnOnHow")}
             </div>
           )}
@@ -126,7 +126,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
              
               checked={form.confirmed}
               onChange={(e) => set({ confirmed: e.target.checked })}
-              style={{ marginTop: 3 }}
+              style={{ marginTop: SPACE["2xs"] }}
             />
             <span>
               {t("confirmLead")} <strong style={{ overflowWrap: "anywhere" }}>{subjectName}</strong> {t("confirmFrom")}{" "}
@@ -134,7 +134,7 @@ export default function ApplyPanel({ job, settings, now, history, subjectName, s
             </span>
           </label>
           {problems.length > 0 && (
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.muted }}>
+            <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.small, color: K.muted }}>
               {problems.map((p) => <li key={p}>{p}</li>)}
             </ul>
           )}

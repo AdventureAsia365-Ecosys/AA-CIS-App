@@ -129,14 +129,14 @@ export default function FactsConsole() {
     <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
       <Select aria-label={t("colKind")} value={filters.kind}
         onChange={(e) => setFilters((f) => ({ ...f, kind: e.target.value as FactKind | "" }))}
-        style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }}>
+        style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small }}>
         <option value="">{t("allKinds")}</option>
         {FACT_KINDS.map((k) => <option key={k} value={k}>{kindLabel(t, k)}</option>)}
       </Select>
       <Input type="search" aria-label={t("search")} placeholder={t("search")} value={filters.q} maxLength={200}
         onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
-        style={{ ...fieldStyle, width: 240, maxWidth: "100%", minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }} />
-      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
+        style={{ ...fieldStyle, width: 240, maxWidth: "100%", minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small }} />
+      <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small, color: K.ink3 }}>
         <Checkbox checked={filters.includeExpired}
           onChange={(e) => setFilters((f) => ({ ...f, includeExpired: e.target.checked }))} />
         {t("showExpired")}
@@ -201,7 +201,7 @@ function FactFormFields({ form, setForm, disabled, idPrefix }: {
   const set = <F extends keyof FactForm>(key: F, value: FactForm[F]) => setForm({ ...form, [key]: value });
   const id = (s: string) => `${idPrefix}-${s}`;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <Field label={t("kind")} htmlFor={id("kind")}>
         <Select id={id("kind")} value={form.kind} disabled={disabled} style={fieldStyle}
           onChange={(e) => set("kind", e.target.value as FactKind)}>
@@ -274,7 +274,7 @@ function CreateModal({ open, onClose, onCreated }: { open: boolean; onClose: () 
         </>
       }>
       <form data-testid="admin-fact-create" onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <FactFormFields form={form} setForm={setForm} disabled={busy} idPrefix="fact-new" />
         {problem === "dates" && <div style={noteStyle}>{t("dates")}</div>}
         {error && <InlineError message={error} />}
@@ -373,7 +373,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
                 ? <div style={noteStyle}>{history.isLoading ? t("loading") : t("historyEmpty")}</div>
                 : (history.data?.history ?? []).map((h, i) => (
                   <div key={`${h.created_at}-${i}`} style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5,
-                    borderTop: `1px solid ${K.line}`, paddingTop: 6 }}>
+                    borderTop: `1px solid ${K.line}`, paddingTop: SPACE.xs }}>
                     <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
                       <Badge tone={h.action === "fact.deleted" ? "danger" : h.action === "fact.created" ? "success" : "info"}
                         dot={false}>{actLabel(h.action)}</Badge>
@@ -381,7 +381,7 @@ function FactDrawer({ fact, canWrite, onClose, onChanged }: {
                       <span style={{ color: K.muted, overflowWrap: "anywhere" }}>{h.actor}</span>
                     </div>
                     {h.details?.changes && (
-                      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
+                      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
                         {Object.entries(h.details.changes).map(([field, [before, after]]) => (
                           <li key={field} style={{ overflowWrap: "anywhere" }}>
                             <strong>{field}</strong>: {String(before ?? "—")} → {String(after ?? "—")}

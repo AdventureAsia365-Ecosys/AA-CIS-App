@@ -11,7 +11,7 @@ import { Play, RefreshCw, ArrowRight, Search, CheckCircle, XCircle, Loader2, Che
 import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, type Translator, Checkbox, Input, Select,
   K, sans, mono, Section, Badge, LoadingScreen,
-  DataTable, Drawer, LinkButton, Modal, type ColumnDef, ToastProvider, useToast, useIsPhone, SPACE, TYPE, space,
+  DataTable, Drawer, LinkButton, Modal, type ColumnDef, ToastProvider, useToast, useIsPhone, SPACE, TYPE, space, FRAME_INSET,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { TourDetailPanelV2 } from "../_components/TourDetailPanelV2";
@@ -108,7 +108,7 @@ function StageProgressBar({ stage, isRetry }: { stage: string | null | undefined
   const step = isRetry && rawStep === 1 ? 2 : rawStep;
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: 3 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE["2xs"] }}>
       {STAGE_STEPS.map((s, i) => (
         <React.Fragment key={s.step}>
           <div
@@ -123,7 +123,7 @@ function StageProgressBar({ stage, isRetry }: { stage: string | null | undefined
           )}
         </React.Fragment>
       ))}
-      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: 5, whiteSpace: "nowrap" as const }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: SPACE.xs, whiteSpace: "nowrap" as const }}>
         {step > 0 ? t(STAGE_STEPS[step - 1].label) : t("queued")}
       </span>
       {isRetry && step === 2 && <Badge tone="warning">{t("retry")}</Badge>}
@@ -144,7 +144,7 @@ function PipelineStatusBadge({ tour, runStatus, result, stage, isRetry }: {
   if (runStatus === "running") {
     return (
       <div>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.caption, color: K.amber }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.amber }}>
           <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} /> {t("processingEllipsis")}
         </span>
         <StageProgressBar stage={stage} isRetry={!!isRetry} />
@@ -154,14 +154,14 @@ function PipelineStatusBadge({ tour, runStatus, result, stage, isRetry }: {
   if (runStatus === "done") {
     const score = result?.quality_score;
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.caption, color: K.success }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.success }}>
         <CheckCircle size={12} /> {t("done")}{score != null ? ` · ${score.toFixed(1)}` : ""}
       </span>
     );
   }
   if (runStatus === "failed") {
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.caption, color: K.danger }} title={result?.error}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.danger }} title={result?.error}>
         <XCircle size={12} /> {t("failed")}
       </span>
     );
@@ -170,7 +170,7 @@ function PipelineStatusBadge({ tour, runStatus, result, stage, isRetry }: {
   const { pipeline_status, rewrite_count } = tour;
   if (pipeline_status === "processing") {
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.caption, color: K.amber }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.amber }}>
         <Loader2 size={12} style={{ animation: "spin 1s linear infinite" }} /> {t("processing")}
       </span>
     );
@@ -675,7 +675,7 @@ function S1RewritePageInner() {
         {/* ── Sticky Config Panel ─────────────────────────────────────────── */}
         <PageFrameHeader style={{
           position: "sticky", top: 0, zIndex: 20, background: K.card,
-          padding: "12px 36px",
+          padding: `${SPACE.md} ${FRAME_INSET}`, /* the kit frame inset (16 px on a phone: the pane rule) */
         }}>
           {/* S252 — flex-wrap, not a fixed 4-column grid: at phone width the three selects and the buttons stack. */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-end" }}>
@@ -690,7 +690,7 @@ function S1RewritePageInner() {
                   setBrandName(picked ? picked.brand_name : null);
                 }}
                 disabled={running}
-                style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card }}
+                style={{ width: "100%", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card }}
               >
                 {brandList.length === 0 && <option value="">{t("noBrand")}</option>}
                 {brandList.map(b => (
@@ -706,7 +706,7 @@ function S1RewritePageInner() {
                 value={seoMode}
                 onChange={e => setSeoMode(e.target.value)}
                 disabled={running}
-                style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card }}
+                style={{ width: "100%", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card }}
               >
                 <option value="standard">{t("seoStandardOption")}</option>
                 <option value="aggressive">{t("seoAggressiveOption")}</option>
@@ -716,7 +716,7 @@ function S1RewritePageInner() {
             <div style={{ flex: "1 1 200px", minWidth: 0 }}>
               <label style={{ fontSize: TYPE.caption, color: K.muted, display: "block", marginBottom: SPACE.xs }}>{t("model")}</label>
               <div data-testid="s1-route-model"
-                style={{ padding: "7px 0", fontSize: TYPE.small, color: K.ink, fontFamily: sans, overflowWrap: "anywhere" }}>
+                style={{ padding: `${SPACE.sm} 0`, fontSize: TYPE.small, color: K.ink, fontFamily: sans, overflowWrap: "anywhere" }}>
                 {s1Model || "—"}{" "}
                 <a href="/admin/ai-gateway?tab=routing" style={{ fontSize: TYPE.caption, color: K.accentDeep }}>{t("routeLink")}</a>
               </div>
@@ -763,7 +763,7 @@ function S1RewritePageInner() {
               <>
                 <span style={{ display: "block" }}>{t("toursTotal", tours.length)}</span>
                 {seoPrefetch && (
-                  <span style={{ display: "block", fontSize: TYPE.caption, marginTop: 6,
+                  <span style={{ display: "block", fontSize: TYPE.caption, marginTop: SPACE.xs,
                     color: seoPrefetch.state === "failed" ? K.danger : seoPrefetch.state === "done" ? K.success : K.accentDeep }}>
                     {seoPrefetch.text}
                   </span>
@@ -771,7 +771,7 @@ function S1RewritePageInner() {
               </>
             }
             actions={
-              <Button size="sm" variant="ghost" onClick={handleRefresh} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <Button size="sm" variant="ghost" onClick={handleRefresh} style={{ display: "flex", alignItems: "center", gap: SPACE.xs }}>
                 <RefreshCw size={13} /> {t("refresh")}
               </Button>
             }
@@ -779,11 +779,11 @@ function S1RewritePageInner() {
 
           {/* Filter bar */}
           <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               <Select
                 value={filterCountry}
                 onChange={e => handleFilterChange(setFilterCountry, e.target.value)}
-                style={{ padding: "6px 10px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 140 }}
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 140 }}
               >
                 <option value="">{t("allCountries")}</option>
                 {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
@@ -792,7 +792,7 @@ function S1RewritePageInner() {
               <Select
                 value={filterFile}
                 onChange={e => handleFilterChange(setFilterFile, e.target.value)}
-                style={{ padding: "6px 10px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 180 }}
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 180 }}
               >
                 <option value="">{t("allFiles")}</option>
                 {uniqueFiles.map(f => <option key={f} value={f}>{stripUuidPrefix(f)}</option>)}
@@ -801,7 +801,7 @@ function S1RewritePageInner() {
               <Select
                 value={filterStatus}
                 onChange={e => handleFilterChange(setFilterStatus, e.target.value)}
-                style={{ padding: "6px 10px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 130 }}
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.small, fontFamily: sans, background: K.card, minWidth: 130 }}
               >
                 <option value="">{t("allStatus")}</option>
                 <option value="published">{t("filterPublished")}</option>
@@ -809,7 +809,7 @@ function S1RewritePageInner() {
                 <option value="review">{t("filterReview")}</option>
               </Select>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${K.line}`, borderRadius: 6, padding: "6px 10px", background: K.card, flex: 1, minWidth: 200 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, background: K.card, flex: 1, minWidth: 200 }}>
                 <Search size={13} style={{ color: K.muted2, flexShrink: 0 }} />
                 <Input
                   placeholder={t("searchTour")}
@@ -827,10 +827,10 @@ function S1RewritePageInner() {
           {/* Tours table */}
           {tours.length === 0 ? (
             <Section bodyStyle={{ textAlign: "center", padding: `${SPACE["4xl"]} ${SPACE.xl}` }}>
-              <div style={{ fontSize: 15, color: K.muted, marginBottom: 14 }}>{t("noTours")}</div>
+              <div style={{ fontSize: TYPE.body, color: K.muted, marginBottom: SPACE.md }}>{t("noTours")}</div>
               <div style={{ fontSize: TYPE.small, color: K.muted2, marginBottom: space(5) }}>{t("uploadFirst")}</div>
               <Button size="sm" variant="secondary" onClick={() => window.location.href = "/admin/upload"}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
                 {t("goToUpload")} <ArrowRight size={12} />
               </Button>
             </Section>
@@ -916,7 +916,7 @@ function S1RewritePageInner() {
                     onClick={() => window.location.href = "/admin/master-content"}
                     style={{
                       background: K.accent, border: `1px solid ${K.accent}`,
-                      display: "flex", alignItems: "center", gap: 6, marginLeft: "auto",
+                      display: "flex", alignItems: "center", gap: SPACE.xs, marginLeft: "auto",
                     }}
                   >
                     {t("viewMaster")} <ArrowRight size={12} />

@@ -9,7 +9,7 @@
 
 import { ceFreshnessView } from "@/lib/ceFreshness";
 import type { CeFreshness } from "@/lib/platform";
-import { Badge, K, useT, TYPE } from "../../_kit";
+import { Badge, K, useT, TYPE, SPACE } from "../../_kit";
 import { CE_FRESHNESS } from "./ceFreshness.messages";
 
 export type { CeFreshness };
@@ -22,7 +22,7 @@ export function CeFreshnessBadge({ f }: { f?: CeFreshness | null }) {
   const line = v.parts.map((p) => ("arg" in p ? t(p.key, p.arg) : t(p.key))).join(" · ");
   return (
     <span data-testid="ce-freshness" data-stale={v.stale ? "true" : "false"} title={t("title")}
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap", minWidth: 0 }}>
       <Badge tone={v.tone}>{v.stale ? t("stale") : t("fresh")}</Badge>
       <span style={{ fontSize: TYPE.caption, color: v.stale ? K.amber : K.muted, overflowWrap: "anywhere" }}>{line}</span>
     </span>

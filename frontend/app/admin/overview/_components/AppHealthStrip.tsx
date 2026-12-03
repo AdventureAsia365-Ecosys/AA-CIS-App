@@ -7,7 +7,7 @@
 // api/services/app_health.py, worst of the app's own health check and this traffic), with the same words.
 // AA-1127 C3: the Partner CRM tile (kind "probe") has no traffic numbers: its health check and alarms only.
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE } from "../../../_kit";
+import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE, negSpace } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { BOOKING_ADMIN_URL, TRIPPLANNER_URL } from "../../../../lib/apps";
 import { basisText } from "../../../../lib/platform";
@@ -77,7 +77,7 @@ function AlarmList({ alarms, app }: { alarms: AlarmBucket | null; app: AppHealth
   }
   return (
     <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.danger }}>
-      <li style={{ listStyle: "none", marginLeft: -16, color: K.muted, fontSize: TYPE.caption }}>
+      <li style={{ listStyle: "none", marginLeft: negSpace(4), color: K.muted, fontSize: TYPE.caption }}>
         {t("checksFiring", alarms.firing.length, alarms.total)}
         <SourceHint source={HEALTH_SRC.alarms(app)} size={11} />
       </li>
@@ -96,7 +96,7 @@ function TrafficNumbers({ app }: { app: AppHealth }) {
   const errSub = app.error_rate_pct == null ? t("noRequests") : t("pctOfRequests", app.error_rate_pct);
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: SPACE.xs }}>
         <Kpi
           compact
           label={t("requests")}
@@ -149,17 +149,17 @@ function AppTile({ app }: { app: AppHealth }) {
       style={{
         border: `1px solid ${K.line}`,
         borderRadius: 12,
-        padding: 14,
+        padding: SPACE.md,
         display: "flex",
         flexDirection: "column",
-        gap: 10,
+        gap: SPACE.sm,
         minWidth: 0,
         background: K.card,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: K.ink }}>{app.label}</div>
+          <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{app.label}</div>
           <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t(WHAT[app.app])}</div>
         </div>
         <AppStatusPill status={app.overall?.status} state={app.state} />
@@ -223,7 +223,7 @@ export function AppHealthStrip({ section }: { section: Section<HealthData> | und
               <AppTile key={a.app} app={a} />
             ))}
           </div>
-          <div style={{ marginTop: 10, fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+          <div style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.md}` }}>
             {section.shared_alarms && (
               <span data-testid="ops-health-shared">
                 {t("sharedServices")}{" "}

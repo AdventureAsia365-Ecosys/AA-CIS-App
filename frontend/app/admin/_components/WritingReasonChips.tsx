@@ -26,7 +26,7 @@ export function WritingReasonChips({ value, onChange, disabled = false, suggeste
   const reasonHint = useT(REASON_HINT_MESSAGES);
   const label = labelProp ?? t("why");
   return (
-    <div data-testid="wm-reason-chips" style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center", minWidth: 0 }}>
+    <div data-testid="wm-reason-chips" style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center", minWidth: 0 }}>
       <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginRight: SPACE["2xs"] }}>{label}</span>
       <SegmentedControl<ReasonCode>
         label={t("reasonGroup", label)}
@@ -34,7 +34,7 @@ export function WritingReasonChips({ value, onChange, disabled = false, suggeste
         size="sm"
         value={value}
         onChange={onChange}
-        style={{ gap: 5 }}
+        style={{ gap: SPACE.xs }}
         options={REASON_CODES.map((code) => ({
           value: code,
           label: reasonLabel(code),
@@ -54,7 +54,7 @@ export function ReasonTag({ code }: { code: string | null | undefined }) {
   const known = (REASON_CODES as readonly string[]).includes(code);
   return (
     <span data-testid="wm-reason-tag" title={known ? reasonHint(code as ReasonCode) : code}
-          style={{ fontSize: TYPE.caption, fontWeight: 600, padding: "1px 8px", borderRadius: 999, color: K.accentDeep,
+          style={{ fontSize: TYPE.caption, fontWeight: 600, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 999, color: K.accentDeep,
                    border: `1px solid ${K.accentBorder}`, whiteSpace: "nowrap" }}>
       {known ? reasonLabel(code as ReasonCode) : code}
     </span>

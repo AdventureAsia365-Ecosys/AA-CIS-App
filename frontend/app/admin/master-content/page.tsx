@@ -12,7 +12,7 @@ import {
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, type ColumnDef,
-  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space,
+  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -185,12 +185,12 @@ function statusBadge(status: string, t: T) {
 
 function masterStatusBadge(ms: string, t: T) {
   if (ms === "trashed") return (
-    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.dangerSoft, color: K.danger, fontSize: TYPE.caption, fontWeight: 700 }}>
+    <span style={{ padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, background: K.dangerSoft, color: K.danger, fontSize: TYPE.caption, fontWeight: 700 }}>
       {t("trashedBadge")}
     </span>
   );
   if (ms === "inactive") return (
-    <span style={{ padding: "2px 7px", borderRadius: 10, background: K.neutralBg, color: K.neutralFg, fontSize: TYPE.caption, fontWeight: 600 }}>
+    <span style={{ padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, background: K.neutralBg, color: K.neutralFg, fontSize: TYPE.caption, fontWeight: 600 }}>
       {t("inactiveBadge")}
     </span>
   );
@@ -207,7 +207,7 @@ function BrandAuditBadge({ status, fixPassApplied, codes }: { status: string | n
   const [bg, fg, word] = AUDIT_LOOK[kind];
   const coded = (kind === "fixed" || kind === "flagged") && !!codes?.length;
   return (
-    <span title={coded ? codes?.join(", ") : undefined} style={{ padding: "2px 7px", borderRadius: 10, background: K[bg], color: K[fg], fontSize: TYPE.caption, fontWeight: 600, cursor: coded ? "help" : "default" }}>{t(word)}</span>
+    <span title={coded ? codes?.join(", ") : undefined} style={{ padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, background: K[bg], color: K[fg], fontSize: TYPE.caption, fontWeight: 600, cursor: coded ? "help" : "default" }}>{t(word)}</span>
   );
 }
 
@@ -218,7 +218,7 @@ function ScoreBar({ label, value, tooltip }: { label: string; value: number | nu
   const pct = value != null ? Math.min(100, (value / 10) * 100) : 0;
   const color = scoreColor(value, bands);
   return (
-    <div style={{ marginBottom: 6 }}>
+    <div style={{ marginBottom: SPACE.xs }}>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: SPACE["2xs"] }}>
         <span
           style={{ fontSize: TYPE.caption, color: K.muted, cursor: tooltip ? "help" : undefined }}
@@ -282,11 +282,11 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
 
   return (
     <div style={{ borderBottom: `1px solid ${K.line}` }}>
-      <div style={{ padding: "5px 20px", background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
+      <div style={{ padding: `${SPACE.xs} ${space(5)}`, background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
         DataForSEO <span style={{ textTransform: "none" as const, fontWeight: 400, color: K.muted2 }}>{t("sharedPerSeed")}</span>
       </div>
       <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption }}>
-        <div style={{ marginBottom: 6, color: K.muted }}>{t("seed")} <strong style={{ color: K.ink }}>{seed || "—"}</strong></div>
+        <div style={{ marginBottom: SPACE.xs, color: K.muted }}>{t("seed")} <strong style={{ color: K.ink }}>{seed || "—"}</strong></div>
         {ideas.length > 0 && (
           <div style={{ marginBottom: SPACE.sm }}>
             {/* AA-1006: a kit DataTable on the panel's own sort (each sortable column needs an accessor to be clickable). */}
@@ -312,7 +312,7 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
           </div>
         )}
         {paa.length > 0 && (
-          <div style={{ marginBottom: 6 }}>
+          <div style={{ marginBottom: SPACE.xs }}>
             <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.08em", color: K.muted, marginBottom: SPACE["2xs"] }}>{t("peopleAlsoAsk")}</div>
             {paa.map((q, i) => <div key={i} style={{ color: K.body, lineHeight: 1.5 }}>• {q}</div>)}
           </div>
@@ -478,31 +478,31 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
   }
 
   function cellVal(panel: PanelState, key: keyof VersionDetail): React.ReactNode {
-    if (panel.loading) return <div style={{ padding: "10px 20px", fontSize: TYPE.caption, color: K.muted2 }}>{t("loading")}</div>;
+    if (panel.loading) return <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption, color: K.muted2 }}>{t("loading")}</div>;
     const v = panel.data;
-    if (!v) return <div style={{ padding: "10px 20px", fontSize: TYPE.caption, color: K.muted2 }}>—</div>;
+    if (!v) return <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption, color: K.muted2 }}>—</div>;
     const raw: unknown = v[key];
     let display: React.ReactNode;
 
     if ((key === "aa_highlights" || key === "top_keywords") && Array.isArray(raw)) {
       display = (
-        <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+        <ul style={{ margin: 0, paddingLeft: SPACE.lg, lineHeight: 1.7 }}>
           {(raw as string[]).map((h, i) => <li key={i}>{h}</li>)}
         </ul>
       );
     } else if (key === "seo_title") {
       const len = typeof raw === "string" ? raw.length : 0;
-      display = <><span>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: K.muted2 }}>{t("chars", len)}</span>}</>;
+      display = <><span>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: SPACE.xs, fontSize: TYPE.caption, color: K.muted2 }}>{t("chars", len)}</span>}</>;
     } else if (key === "seo_meta") {
       const len = typeof raw === "string" ? raw.length : 0;
       const over = len > 170;
-      display = <><span style={{ color: over ? K.danger : "inherit" }}>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: over ? K.danger : K.muted2 }}>{t("chars", len)}{over ? " (>170)" : ""}</span>}</>;
+      display = <><span style={{ color: over ? K.danger : "inherit" }}>{(raw as string) || "—"}</span>{typeof raw === "string" && <span style={{ marginLeft: SPACE.xs, fontSize: TYPE.caption, color: over ? K.danger : K.muted2 }}>{t("chars", len)}{over ? " (>170)" : ""}</span>}</>;
     } else {
       display = <span>{typeof raw === "string" ? raw : raw == null ? "—" : String(raw)}</span>;
     }
 
     return (
-      <div style={{ padding: "10px 20px", fontSize: TYPE.small, color: raw ? K.body : K.muted2, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+      <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.small, color: raw ? K.body : K.muted2, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
         {display}
       </div>
     );
@@ -518,7 +518,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
     }}>
       {/* Modal header */}
       <div style={{
-        padding: "14px 24px", borderBottom: `1px solid ${K.line}`,
+        padding: `${SPACE.md} ${SPACE.xl}`, borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
         flexShrink: 0, background: K.card, zIndex: 10,
       }}>
@@ -573,7 +573,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                       value={panel.versionNum}
                       onChange={e => changePanel(idx, parseInt(e.target.value))}
                       style={{
-                        padding: "3px 8px", fontSize: TYPE.caption, fontWeight: 700,
+                        padding: `${SPACE["2xs"]} ${SPACE.sm}`, fontSize: TYPE.caption, fontWeight: 700,
                         background: color, color: KX.onSolid,
                         border: "none", borderRadius: 10, cursor: "pointer",
                       }}
@@ -626,7 +626,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                   {v && (
                     <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
                       <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("rewriteConfig")}</div>
-                      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 8px", color: K.body }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: `${SPACE["2xs"]} ${SPACE.sm}`, color: K.body }}>
                         <span style={{ color: K.muted }}>{t("model")}</span>
                         <span style={{ fontFamily: mono }}>{modelLabel(v.model_id)}</span>
                         <span style={{ color: K.muted }}>{t("brand")}</span>
@@ -645,7 +645,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                   {v && v.brand_audit_status && (
                     <div style={{ padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}`, marginTop: SPACE.xs, fontSize: TYPE.caption }}>
                       <div style={{ fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("brandAudit")}</div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: SPACE.xs }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginBottom: SPACE.xs }}>
                         <BrandAuditBadge
                           status={v.brand_audit_status}
                           fixPassApplied={v.fix_pass_applied ?? false}
@@ -708,7 +708,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                 {/* Keywords */}
                 {v && v.top_keywords.length > 0 && (
                   <div style={{ borderBottom: `1px solid ${K.line}` }}>
-                    <div style={{ padding: "5px 20px", background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
+                    <div style={{ padding: `${SPACE.xs} ${space(5)}`, background: K.line2, fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted }}>
                       {t("keywords")}
                     </div>
                     <div style={{ padding: `${SPACE.sm} ${space(5)}`, fontSize: TYPE.caption, color: K.body }}>
@@ -733,14 +733,14 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                   return (
                     <div key={key} style={{ borderBottom: `1px solid ${K.line}`, background: diff ? K.amberSoft : "transparent" }}>
                       <div style={{
-                        padding: "5px 20px",
+                        padding: `${SPACE.xs} ${space(5)}`,
                         background: diff ? K.amberSoft : K.line2,
                         fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase" as const, letterSpacing: "0.12em", color: K.muted,
-                        display: "flex", alignItems: "center", gap: 6,
+                        display: "flex", alignItems: "center", gap: SPACE.xs,
                       }}>
                         {t(label)}
-                        {diff && <span style={{ color: K.amber, fontSize: 9 }}>{t("diff")}</span>}
+                        {diff && <span style={{ color: K.amber, fontSize: TYPE.caption }}>{t("diff")}</span>}
                       </div>
                       {cellVal(panel, key)}
                     </div>
@@ -963,12 +963,12 @@ function MasterContentPageInner() {
       ) },
     { id: "country", header: tr("colCountry"), accessorFn: (row) => row.country ?? "", cell: ({ row: { original: row } }) => row.country || "—" },
     { id: "quality_score", header: tr("colScore"), accessorFn: (row) => row.quality_score ?? -1, cell: ({ row: { original: row } }) => (
-      <span style={{ fontFamily: mono, fontWeight: 700, fontSize: 15, color: scoreColor(row.quality_score, bands) }}>
+      <span style={{ fontFamily: mono, fontWeight: 700, fontSize: TYPE.body, color: scoreColor(row.quality_score, bands) }}>
         {row.quality_score != null ? row.quality_score.toFixed(1) : "—"}
       </span>
     ) },
     { id: "versions", header: tr("colVersions"), enableSorting: false, cell: ({ row: { original: row } }) => (
-      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
         {row.version_number != null
           ? <Badge tone="info">v{row.version_number}</Badge>
           : <span style={{ color: K.muted2, fontSize: TYPE.caption }}>—</span>}
@@ -980,7 +980,7 @@ function MasterContentPageInner() {
             onClick={e => e.stopPropagation()}
             title={tr("failedPendingClick", row.pending_review_count ?? 0)}
             style={{
-              fontSize: TYPE.caption, fontWeight: 600, padding: "2px 7px", borderRadius: 20,
+              fontSize: TYPE.caption, fontWeight: 600, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 20,
               background: K.amberSoft, color: KX.amberDeep, border: `1px solid ${KX.amberBorder}`,
               textDecoration: "none", whiteSpace: "nowrap",
             }}
@@ -1203,7 +1203,7 @@ function MasterContentPageInner() {
           />
 
           {error && (
-            <div style={{ padding: "10px 14px", background: K.dangerSoft, color: K.danger, borderRadius: 7, fontSize: TYPE.small, marginBottom: SPACE.md }}>
+            <div style={{ padding: `${SPACE.sm} ${SPACE.md}`, background: K.dangerSoft, color: K.danger, borderRadius: 7, fontSize: TYPE.small, marginBottom: SPACE.md }}>
               {error}
             </div>
           )}
@@ -1225,7 +1225,7 @@ function MasterContentPageInner() {
                 fed by shared.pipeline_runs). Compact bar list — same data the retired Dashboard's
                 Content Library tab showed (GET /admin/metrics/library · score_distribution). */}
             <Section>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.sm }}>
                 <div style={{ padding: SPACE.sm, borderRadius: 8, background: alpha(K.accent, 8), color: K.accentDeep }}>
                   <BarChart2 size={16} />
                 </div>
@@ -1234,7 +1234,7 @@ function MasterContentPageInner() {
               {scoreDistribution.length === 0 ? (
                 <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("noDistribution")}</div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
                   {scoreDistribution.map(b => (
                     <div key={b.range} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.caption }}>
                       <span style={{ width: 34, color: K.muted2, fontFamily: mono, flexShrink: 0 }}>{b.range}</span>
@@ -1256,11 +1256,11 @@ function MasterContentPageInner() {
         {/* ── Section 2: Rewritten Tours (flex, scrollable) ───────────────── */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", borderBottom: `2px solid ${K.line}` }}>
           {/* Master status tabs */}
-          <div style={{ borderBottom: `1px solid ${K.line}`, background: K.card, flexShrink: 0, padding: isPhone ? "0 16px" : "0 36px" }}>
+          <div style={{ borderBottom: `1px solid ${K.line}`, background: K.card, flexShrink: 0, padding: `0 ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */ }}>
             <Tabs
               variant="underline"
               ariaLabel={t("rewrittenTours")}
-              style={{ marginBottom: -1 }}
+              style={{ marginBottom: NEG_HAIRLINE }}
               active={masterStatusFilter}
               onChange={(k) => { setMasterStatusFilter(k); setPage(1); }}
               tabs={[
@@ -1276,10 +1276,10 @@ function MasterContentPageInner() {
           {/* Sticky inner header */}
           <div style={{
             position: "sticky", top: 0, zIndex: 5, background: K.card,
-            padding: isPhone ? "10px 16px 8px" : "10px 36px 8px", borderBottom: `1px solid ${K.line}`,
+            padding: `${SPACE.sm} ${isPhone ? SPACE.lg : FRAME_INSET} ${SPACE.sm}` /* the kit frame inset */, borderBottom: `1px solid ${K.line}`,
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, flexShrink: 0,
           }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
               <Eyebrow style={{ margin: 0 }}>{t("rewrittenTours")}</Eyebrow>
               <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>
                 {/* AA-718: true server total, not the length of a capped page. */}
@@ -1294,20 +1294,20 @@ function MasterContentPageInner() {
                 onChange={e => handleSearch(e.target.value)}
                 placeholder={t("searchPlaceholder")}
                 aria-label={t("searchPlaceholder")}
-                style={{ padding: "5px 10px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, width: 180, background: K.card, color: K.ink, outline: "none" }}
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, width: 180, background: K.card, color: K.ink, outline: "none" }}
               />
               <Select value={countryFilter} onChange={e => { setCountryFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allCountries")}</option>
                 {countryOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <Select value={scoreFilter} onChange={e => { setScoreFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allScores")}</option>
                 {scoreOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <Select value={versionFilter} onChange={e => { setVersionFilter(e.target.value); setPage(1); }}
-                style={{ padding: "5px 8px", border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
+                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
                 <option value="">{t("allVersions")}</option>
                 {versionOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
@@ -1354,7 +1354,7 @@ function MasterContentPageInner() {
               // (36 px, 16 px on a phone): full-bleed, the Columns button touched the right edge of the frame.
               // F4: the previous page's rows are dimmed while the next page loads.
               <div data-testid="master-content-table" aria-busy={isPlaceholderData || undefined}
-                style={{ padding: isPhone ? "12px 16px" : "14px 36px", opacity: isPlaceholderData ? 0.6 : 1, transition: "opacity 120ms" }}>
+                style={{ padding: `${SPACE.md} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */, opacity: isPlaceholderData ? 0.6 : 1, transition: "opacity 120ms" }}>
                 <DataTable<MasterRow>
                   tableId="master-content-tours"
                   data={paginated}
@@ -1367,7 +1367,7 @@ function MasterContentPageInner() {
               </div>
             )}
             {serverTotal > 0 && (
-              <div style={{ padding: isPhone ? "12px 16px" : "12px 36px", borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md, flexWrap: "wrap" }}>
+              <div style={{ padding: `${SPACE.md} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */, borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md, flexWrap: "wrap" }}>
                 {/* AA-739: choose rows per page; AA-718: paginate against the real server total. */}
                 <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
                   {t("range", shown.from, shown.to, serverTotal)}
@@ -1416,7 +1416,7 @@ function MasterContentPageInner() {
           return (
             <div>
               {/* AA-687 — the background jobs for this tour (atomize, tenant rewrites). */}
-              <div style={{ padding: "0 0 10px", fontSize: TYPE.caption }}>
+              <div style={{ padding: `0 0 ${SPACE.sm}`, fontSize: TYPE.caption }}>
                 <a href={`/admin/jobs?tour_id=${tourId}`} style={{ color: K.accentDeep }}>{t("jobsLink")}</a>
               </div>
               {vLoading ? (
@@ -1445,10 +1445,10 @@ function MasterContentPageInner() {
                         ) },
                       { id: "version", header: t("vVersion"), accessorKey: "version_num", cell: ({ row: { original: v } }) => (
                         <span>
-                          <span style={{ padding: "2px 7px", borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accentDeep, fontSize: TYPE.caption, fontWeight: 600 }}>
+                          <span style={{ padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, background: v.is_current ? K.accent : K.accentTint, color: v.is_current ? KX.onSolid : K.accentDeep, fontSize: TYPE.caption, fontWeight: 600 }}>
                             v{v.version_num}
                           </span>
-                          {v.is_current && <span style={{ marginLeft: 6, fontSize: TYPE.caption, color: K.accentDeep }}>{t("current")}</span>}
+                          {v.is_current && <span style={{ marginLeft: SPACE.xs, fontSize: TYPE.caption, color: K.accentDeep }}>{t("current")}</span>}
                         </span>
                       ) },
                       { id: "model", header: t("vModel"), enableSorting: false,
@@ -1485,7 +1485,7 @@ function MasterContentPageInner() {
                     ], "version", isPhone)}
                   />
                   {vSel.size === 2 && (
-                    <div style={{ padding: `${SPACE.sm} 0`, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                    <div style={{ padding: `${SPACE.sm} 0`, display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
                       <span style={{ fontSize: TYPE.caption, color: K.muted }}>
                         {t("selectedPair", `v${[...vSel].sort((a, b) => a - b).join(" vs v")}`)}
                       </span>

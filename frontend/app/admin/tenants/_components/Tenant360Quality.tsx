@@ -35,7 +35,7 @@ const gateColumns = (t: Translator<typeof T360.en>): ColumnDef<GateRow, unknown>
 ];
 
 function H({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{children}</div>;
 }
 
 export function Tenant360Quality({ tenantId, byChannel }: { tenantId: string; byChannel?: React.ReactNode }) {
@@ -48,7 +48,7 @@ export function Tenant360Quality({ tenantId, byChannel }: { tenantId: string; by
 
   return (
     <div style={{ minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 6, marginBottom: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.xs, marginBottom: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
         <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("window")}</span>
         {WINDOWS.map(d => (
           <ChipButton key={d} size="sm" selected={days === d} onClick={() => setDays(d)}>{t("days", d)}</ChipButton>
@@ -56,7 +56,7 @@ export function Tenant360Quality({ tenantId, byChannel }: { tenantId: string; by
       </div>
 
       {q.isLoading ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingQuality")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}><Spinner size={12} /> {t("loadingQuality")}</div>
       ) : q.isError || !q.data ? (
         <ErrorState message={t("qualityLoadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />
       ) : (
@@ -75,7 +75,7 @@ function QualityBody({ data }: { data: TenantQuality }) {
   const e = data.edits;
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: SPACE.sm }}>
         <KpiTile size="sm" label={t("piecesWritten")} value={String(p.total)}
           hint={Object.entries(p.by_status).map(([s, n]) => `${n} ${s}`).join(" · ") || undefined} />
         <KpiTile size="sm" label={t("heldRate")} value={pct(p.held_rate, 1)} hint={t("heldOf", p.by_status.held ?? 0, p.shipped)} />
@@ -94,7 +94,7 @@ function QualityBody({ data }: { data: TenantQuality }) {
           <H>{t("heldReasons")}</H>
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             {data.held_reasons.map(r => (
-              <div key={r.held_reason} style={{ display: "flex", gap: SPACE.md, padding: "5px 0", borderBottom: `1px solid ${K.line2}`, fontSize: TYPE.caption }}>
+              <div key={r.held_reason} style={{ display: "flex", gap: SPACE.md, padding: `${SPACE.xs} 0`, borderBottom: `1px solid ${K.line2}`, fontSize: TYPE.caption }}>
                 <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{r.held_reason}</span>
                 <span style={{ marginLeft: "auto", fontWeight: 700, color: K.amber }}>{r.count}</span>
               </div>

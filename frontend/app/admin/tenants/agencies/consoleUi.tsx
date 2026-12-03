@@ -11,7 +11,7 @@ import { isTicket, type WriteResult } from "@/lib/crmConsole";
 import { AGENCIES } from "./messages";
 
 export const fieldStyle: React.CSSProperties = {
-  fontSize: TYPE.body, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
+  fontSize: TYPE.body, padding: `${SPACE.sm} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
@@ -21,7 +21,7 @@ export function Field({ label, htmlFor, hint, children }: {
   label: string; htmlFor: string; hint?: React.ReactNode; children: React.ReactNode;
 }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
       <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{label}</label>
       {children}
       {hint && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span>}
@@ -34,8 +34,8 @@ export function Section({ title, aside, children, testId }: {
 }) {
   return (
     <section data-testid={testId} style={{
-      border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px", display: "flex",
-      flexDirection: "column", gap: 10, minWidth: 0,
+      border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`, display: "flex",
+      flexDirection: "column", gap: SPACE.sm, minWidth: 0,
     }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans }}>{title}</h3>
@@ -49,7 +49,7 @@ export function Section({ title, aside, children, testId }: {
 export function InlineError({ message }: { message: string }) {
   return (
     <div role="alert" style={{
-      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: "8px 10px", borderRadius: RADIUS.md,
+      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md,
       background: K.dangerSoft, color: K.danger, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans,
     }}>
       <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} />
@@ -118,7 +118,7 @@ export function WriteModal<T>({
         </>
       }>
       <form onSubmit={(e) => { e.preventDefault(); void go(); }}
-        style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {children}
         <Field label={ticketLabel ?? t("ticketLabel")} htmlFor="crm-write-ticket"
           hint={ticket && !ticketOk ? t("ticketBad") : ticketHint ?? t("ticketHint")}>

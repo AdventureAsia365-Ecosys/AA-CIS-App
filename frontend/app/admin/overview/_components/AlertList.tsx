@@ -42,7 +42,7 @@ export function AlertList({ alerts }: { alerts: OverviewAlert[] }) {
             flexDirection: isPhone ? "column" : "row",
             alignItems: isPhone ? "flex-start" : "center",
             flexWrap: "wrap",
-            gap: isPhone ? 4 : "6px 10px",
+            gap: isPhone ? SPACE.xs : `${SPACE.xs} ${SPACE.sm}`,
             minWidth: 0,
             padding: `${SPACE.sm} ${SPACE.md}`,
             background: K.bg,

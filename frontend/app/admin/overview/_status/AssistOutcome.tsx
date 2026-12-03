@@ -113,7 +113,7 @@ export function CardOutcome({ card, itemId, range, runs, ttlMin }: {
   const run = currentRun(runs, card, ttlMin);
   const last = run ? undefined : runOfCard(runs, card.id);
   return (
-    <div style={{ display: "grid", gap: 6, paddingTop: 6, borderTop: `1px dashed ${K.line}` }}
+    <div style={{ display: "grid", gap: SPACE.xs, paddingTop: SPACE.xs, borderTop: `1px dashed ${K.line}` }}
       data-testid={`assist-outcome-${card.action}`}>
       {measures.length > 0 && (
         <span style={small}><b>{t("checked")}:</b>{" "}
@@ -138,7 +138,7 @@ export function TrackRecord() {
   if (!res.data) return null;
   const d = res.data;
   return (
-    <div data-testid="assist-track" style={{ ...rowWrap, padding: "6px 12px", border: `1px solid ${K.line}`,
+    <div data-testid="assist-track" style={{ ...rowWrap, padding: `${SPACE.xs} ${SPACE.md}`, border: `1px solid ${K.line}`,
       borderRadius: 8 }}>
       <span style={{ fontSize: TYPE.caption, fontWeight: 700, color: K.muted, textTransform: "uppercase", letterSpacing: 0.4 }}>
         {t("trackTitle")}</span>

@@ -120,7 +120,7 @@ export default function AppsBoard() {
             {data.apps.map((a) => <AppCardView key={a.id} card={a} />)}
           </div>
           <FrontendsRow />
-          <div style={{ ...noteStyle, marginTop: 14 }}>
+          <div style={{ ...noteStyle, marginTop: SPACE.md }}>
             {t("built", formatDateTime(data.generated_at))}{data._cached ? t("fromCache") : ""}.
           </div>
         </>
@@ -140,7 +140,7 @@ const gridStyle: React.CSSProperties = {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "14px 16px",
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.lg}`,
   fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE.md,
 };
 
@@ -192,7 +192,7 @@ function ShaLink({ appId, sha, commitUrl }: { appId: string; sha: string | null 
 
 function Fields({ children }: { children: React.ReactNode }) {
   return (
-    <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: "8px 14px", margin: 0 }}>
+    <dl style={{ display: "grid", gridTemplateColumns: "max-content minmax(0, 1fr)", gap: `${SPACE.sm} ${SPACE.md}`, margin: 0 }}>
       {children}
     </dl>
   );
@@ -202,7 +202,7 @@ function Field({ label, children, title }: { label: string; children: React.Reac
   return (
     <>
       <dt style={{ color: K.muted, fontSize: TYPE.small }} title={title}>{label}</dt>
-      <dd style={{ margin: 0, minWidth: 0, overflowWrap: "anywhere", display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+      <dd style={{ margin: 0, minWidth: 0, overflowWrap: "anywhere", display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
         {children}
       </dd>
     </>
@@ -214,7 +214,7 @@ function Problems({ items }: { items: string[] }) {
   return (
     <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       {items.map((p) => (
-        <li key={p} style={{ display: "flex", gap: 6, alignItems: "flex-start", color: K.amber, fontSize: TYPE.small }}>
+        <li key={p} style={{ display: "flex", gap: SPACE.xs, alignItems: "flex-start", color: K.amber, fontSize: TYPE.small }}>
           <AlertTriangle size={13} style={{ flexShrink: 0, marginTop: SPACE["2xs"] }} /> <span>{p}</span>
         </li>
       ))}
@@ -235,7 +235,7 @@ function AppCardView({ card }: { card: AppCard }) {
   return (
     <section data-testid={`platform-app-${card.id}`} style={cardStyle}>
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <span style={{ fontWeight: 600, fontSize: 15 }}>{card.label}</span>
+        <span style={{ fontWeight: 600, fontSize: TYPE.body }}>{card.label}</span>
         <Badge tone={st.tone}>{st.label}</Badge>
       </div>
       {card.overall && (
@@ -251,7 +251,7 @@ function AppCardView({ card }: { card: AppCard }) {
       {card.id === "booking" && <BookingBody card={card} />}
       {card.id === "crm" && <CrmBody card={card} />}
       {card.id === "tripplanner" && <TripPlannerBody card={card} />}
-      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", borderTop: `1px solid ${K.line}`, paddingTop: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", borderTop: `1px solid ${K.line}`, paddingTop: SPACE.sm }}>
         {reg && isPlatformAppId(card.id) && <ExtLink href={reg.adminUrl}>{adminLabel(card.id)}</ExtLink>}
         <ExtLink href={card.repo_url}>{t("repository")}</ExtLink>
       </div>
@@ -323,11 +323,11 @@ function CisBody({ card }: { card: CisCard }) {
         </Field>
       </Fields>
       {workers.length > 0 && (
-        <ul data-testid="platform-cis-workers" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
+        <ul data-testid="platform-cis-workers" style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           {workers.map((w) => (
             <li key={w.worker_id} style={{
-              display: "flex", flexWrap: "wrap", gap: "4px 10px", alignItems: "center", fontSize: TYPE.caption,
-              padding: "6px 8px", borderRadius: RADIUS.md, background: K.bg, minWidth: 0,
+              display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.sm}`, alignItems: "center", fontSize: TYPE.caption,
+              padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.md, background: K.bg, minWidth: 0,
             }}>
               {/* S243 — the full worker id (host:pid:suffix) wraps instead of being cut off. */}
               <span title={w.worker_id} style={{
@@ -377,7 +377,7 @@ function TrafficLine({ traffic }: { traffic: AppTraffic | null }) {
   const src = traffic.kind === "lambda" ? "Lambda" : "API Gateway";
   return (
     <div data-testid="platform-app-traffic" style={{
-      display: "flex", flexWrap: "wrap", gap: `${SPACE["2xs"]} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted, padding: "6px 8px",
+      display: "flex", flexWrap: "wrap", gap: `${SPACE["2xs"]} ${SPACE.md}`, fontSize: TYPE.caption, color: K.muted, padding: `${SPACE.xs} ${SPACE.sm}`,
       borderRadius: RADIUS.md, background: K.bg, minWidth: 0,
     }} title={t("trafficTitle", src, (traffic.resources ?? []).join(" + "), traffic.window_hours ?? 24)}>
       <span style={{ color: K.body, fontWeight: 600 }}>{t("lastHours", traffic.window_hours ?? 24)}</span>
@@ -457,7 +457,7 @@ function CrmJobs() {
   });
   const data = jobs.data;
   return (
-    <div data-testid="platform-app-crm-jobs" style={{ display: "grid", gap: 6 }}>
+    <div data-testid="platform-app-crm-jobs" style={{ display: "grid", gap: SPACE.xs }}>
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, letterSpacing: "0.06em", textTransform: "uppercase" }}>
         {t("crmJobs")}
       </div>
@@ -510,7 +510,7 @@ function TripPlannerBody({ card }: { card: TripPlannerCard }) {
     <>
       {card.note && <div style={noteStyle}>{card.note}</div>}
       {!s ? (
-        <div data-testid="platform-tp-ai-paused" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div data-testid="platform-tp-ai-paused" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
           {/* AA-804: TripPlanner fails closed when its spend is unreadable (root ADR 0009), so AI is paused. */}
           {card.ai?.paused !== false && (
             <span><Badge tone="danger" dot={false}>{t("aiPaused")}</Badge></span>
@@ -523,7 +523,7 @@ function TripPlannerBody({ card }: { card: TripPlannerCard }) {
         <div data-testid="platform-tp-spend" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm, flexWrap: "wrap" }}>
             <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("spendToday")}</span>
-            <span style={{ fontSize: 18, fontWeight: 600 }}>{usd(s.cost_usd)}</span>
+            <span style={{ fontSize: TYPE.h3, fontWeight: 600 }}>{usd(s.cost_usd)}</span>
             <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("ofCap", usd(s.cap_usd))}</span>
             <Badge tone={(LEVEL[s.level] ?? LEVEL.ok).tone} dot={false}>
               {s.pct_of_cap == null ? "—" : `${s.pct_of_cap} %`}

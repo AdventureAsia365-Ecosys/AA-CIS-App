@@ -59,7 +59,7 @@ function StatusCell({ r }: { r: Projection }) {
   const t = useT(PANELS);
   const m = STATUS_META[r.status] ?? STATUS_META.no_data;
   return (
-    <span title={r.budget_source ?? undefined} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+    <span title={r.budget_source ?? undefined} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
       <Badge tone={m.tone}>{t(m.label)}</Badge>
       {r.forecast_pct_of_budget != null && (
         <span style={{ ...numStyle, fontSize: TYPE.caption, color: K.muted }}>{Math.round(r.forecast_pct_of_budget)}%</span>
@@ -136,7 +136,7 @@ export default function ForecastPanel() {
 
   if (isLoading) {
     return (
-      <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
         <SkeletonBar w="40%" h={16} />
         <SkeletonBar />
         <SkeletonBar w="85%" />
@@ -190,7 +190,7 @@ export default function ForecastPanel() {
           emptyTitle={t("noAwsAccounts")}
         />
       </div>
-      <div style={{ ...noteStyle, marginTop: 10 }}>
+      <div style={{ ...noteStyle, marginTop: SPACE.sm }}>
         {t("forecastFootnote")}
       </div>
     </div>

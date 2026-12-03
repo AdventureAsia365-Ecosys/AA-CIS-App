@@ -63,7 +63,7 @@ function OrderList({ items, onMove, onRemove, disabled, testId }: {
   const dragFrom = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   return (
-    <ol data-testid={testId} style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+    <ol data-testid={testId} style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.xs }}>
       {items.map((item, i) => (
         <li key={item.key} draggable={!disabled}
           onDragStart={(e) => { dragFrom.current = i; e.dataTransfer.effectAllowed = "move"; }}
@@ -77,13 +77,13 @@ function OrderList({ items, onMove, onRemove, disabled, testId }: {
           }}
           onDragEnd={() => { dragFrom.current = null; setOver(null); }}
           style={{
-            display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, padding: "6px 8px", borderRadius: 8,
+            display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8,
             border: `1px solid ${over === i ? K.accent : K.line}`, background: K.card,
             cursor: disabled ? "default" : "grab",
           }}>
           {!disabled && <GripVertical size={14} color={K.muted2} aria-hidden style={{ flexShrink: 0 }} />}
           <span style={{ ...small, minWidth: 64, flexShrink: 0 }}>{item.caption}</span>
-          <span style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.xs }}>
             <span style={{ color: K.ink, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{item.label}</span>
             {item.meta}
           </span>
@@ -111,7 +111,7 @@ function ProblemList({ problems, tone }: { problems: Problem[]; tone: "danger" |
   const t = useRc();
   if (!problems.length) return null;
   return (
-    <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: TYPE.caption, lineHeight: 1.5,
+    <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, fontSize: TYPE.caption, lineHeight: 1.5,
       color: tone === "danger" ? K.danger : K.amber }}>
       {problems.map((p, i) => (
         <li key={`${p.rule}-${i}`} style={{ overflowWrap: "anywhere" }}>
@@ -128,7 +128,7 @@ function DiffList({ diff, modelLabel }: { diff: DiffChange[]; modelLabel: (k: st
   const chain = (c: string[] | null) => (c ? c.map(modelLabel).join(" → ") : t("none"));
   if (!diff.length) return <div style={small}>{t("nothingChanged")}</div>;
   return (
-    <ul data-testid="route-control-diff" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: TYPE.small }}>
+    <ul data-testid="route-control-diff" style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
       {diff.map((d, i) => (
         <li key={i} style={{ overflowWrap: "anywhere", color: K.ink }}>
           {d.kind === "order_mode" ? t("diffOrder", d.before ?? t("none"), d.after ?? t("none")) : (
@@ -170,7 +170,7 @@ function StageEditor({ stage, chain, onChange, preview, canEdit, modelLabel, sta
         {!stage.is_active && <Badge tone="warning" dot={false}>{t("switchedOff")}</Badge>}
       </div>
       {p && stage.is_active && (
-        <div style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
           <span>{t("firstServes")}:</span>
           {p.first ? <span style={{ fontFamily: mono, color: K.ink }}>{p.first}</span>
             : <Badge tone="danger">{t("noLiveModel")}</Badge>}
@@ -181,7 +181,7 @@ function StageEditor({ stage, chain, onChange, preview, canEdit, modelLabel, sta
       )}
       {p && stage.is_active && (p.skipped?.length ?? 0) > 0 && (
         <div data-testid={`route-control-skipped-${stage.stage}`}
-          style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "baseline" }}>
+          style={{ ...small, marginBottom: SPACE.sm, display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "baseline" }}>
           <span>{t("skippedTitle")}:</span>
           {p.skipped!.map((s) => (
             <span key={skippedWhere(s)} style={{ fontFamily: mono, color: K.muted, overflowWrap: "anywhere" }}>
@@ -272,7 +272,7 @@ function VersionsSection({ current, canEdit, modelLabel, onRevert }: {
   const columns = useMemo<ColumnDef<RouteVersion>[]>(() => [
     { accessorKey: "version", header: t("colVersion"), enableSorting: false,
       cell: (x) => (
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontFamily: mono }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontFamily: mono }}>
           {x.row.original.version}
           {x.row.original.version === current && <Badge tone="success" dot={false}>{t("current")}</Badge>}
         </span>
@@ -299,7 +299,7 @@ function VersionsSection({ current, canEdit, modelLabel, onRevert }: {
       cell: (x) => <span style={{ ...small, overflowWrap: "anywhere" }}>{x.row.original.note ?? ""}</span> },
     { id: "actions", header: "", enableSorting: false, meta: { align: "right" },
       cell: (x) => (
-        <span style={{ display: "inline-flex", gap: 6 }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs }}>
           <Button size="sm" variant="ghost" onClick={() => setViewing(x.row.original)}
             testId={`route-version-view-${x.row.original.version}`}>{t("view")}</Button>
           {canEdit && x.row.original.version !== current && (
@@ -323,7 +323,7 @@ function VersionsSection({ current, canEdit, modelLabel, onRevert }: {
         <Drawer open onClose={() => setViewing(null)} title={t("versionTitle", viewing.version)} width={520}
           footer={<div style={{ display: "flex", justifyContent: "flex-end" }}>
             <Button variant="ghost" onClick={() => setViewing(null)}>{t("close")}</Button></div>}>
-          <div style={{ display: "grid", gap: 10 }}>
+          <div style={{ display: "grid", gap: SPACE.sm }}>
             <div style={small}>{actionText(viewing)} · {byText(viewing)} · <DateText value={viewing.created_at} /></div>
             {viewing.note && <div style={{ fontSize: TYPE.small, color: K.ink }}>{viewing.note}</div>}
             <DiffList diff={viewing.diff} modelLabel={modelLabel} />
@@ -453,10 +453,10 @@ export default function RouteControlTab() {
     setDraft((d) => d && { ...d, provider_order: { ...d.provider_order, [model]: order } });
 
   return (
-    <div data-testid="route-control" style={{ display: "grid", gap: 14, minWidth: 0 }}>
+    <div data-testid="route-control" style={{ display: "grid", gap: SPACE.md, minWidth: 0 }}>
       <Section title={t("title")} description={t("intro")} testId="route-control-summary"
         actions={<Badge tone="accent" dot={false}>{t("version", state.version)}</Badge>}>
-        <div style={{ display: "grid", gap: 14 }}>
+        <div style={{ display: "grid", gap: SPACE.md }}>
           {!canEdit && <div role="status" style={small}>{t("readOnly")}</div>}
           <Field label={t("orderTitle")} hint={`${t("orderHelp")} ${t("orderEnvNote", state.env_order_mode)}`}>
             <Select value={draft.order_mode} disabled={!canEdit} data-testid="route-control-order-mode"
@@ -472,7 +472,7 @@ export default function RouteControlTab() {
                 const label = t(`presetLabel_${ps.key}` as "presetLabel_prefer_aws");
                 return (
                   <div key={ps.key} data-testid={`route-control-preset-${ps.key}`}
-                    style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md, display: "grid", gap: 6 }}>
+                    style={{ border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.md, display: "grid", gap: SPACE.xs }}>
                     <strong style={{ fontSize: TYPE.small, color: K.ink }}>{label}</strong>
                     <span style={small}>{t(`presetHelp_${ps.key}` as "presetHelp_prefer_aws")}</span>
                     {canEdit && (
@@ -552,7 +552,7 @@ export default function RouteControlTab() {
             </Button>
           </>
         }>
-        <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gap: SPACE.sm }}>
           <div style={small}>{pending?.kind === "revert" ? t("revertBody") : t("saveBody")}</div>
           {!shown ? <Spinner /> : (
             <>

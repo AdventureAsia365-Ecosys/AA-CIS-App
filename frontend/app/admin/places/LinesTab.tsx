@@ -38,7 +38,7 @@ const STATUSES = ["missing", "pending", "ok", "approximate", "not_found", "faile
 const STATUS_COLOR: Record<string, Tone> = {
   ok: "success", manual: "info", approximate: "warning", pending: "neutral", missing: "danger", not_found: "danger", failed: "danger",
 };
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
+const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
 export default function LinesTab({ countries, onError }: { countries: string[]; onError: (m: string) => void }) {
   const t = useT(PL);
@@ -126,7 +126,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
     { id: "act", header: "", accessorFn: () => "",
       cell: ({ row }) => {
         const it = row.original;
-        return <span style={{ display: "flex", gap: 10 }}>
+        return <span style={{ display: "flex", gap: SPACE.sm }}>
           {it.status !== "manual" && it.status !== "ok" && (
             <LinkButton size="sm" weight="regular" disabled={busy}
                     onClick={() => runBackfill({ destination_ids: [it.destination_id], dry_run: true,
@@ -146,7 +146,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
   return (
     <>
       {confirmDialog}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginBottom: 18 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
         <KpiTile label={t("linePlaces")} value={String(data.lines)} icon={<Route size={16} />} hint={country || t("wholeCatalog")} />
         <KpiTile label={t("drawn")} value={`${data.drawn}/${data.lines}`} icon={<CheckCircle2 size={16} />}
                   hintTone={data.drawn === data.lines ? "success" : "warning"} hint="ok · manual · approximate" />
@@ -158,7 +158,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
                   hintTone={data.enabled ? "success" : "warning"} hint={data.enabled_env} />
       </div>
 
-      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+      <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
         <Select aria-label={t("country")} value={country} onChange={e => setCountry(e.target.value)} style={selectStyle}>
           <option value="">{t("allCountries")}</option>
           {countries.map(c => <option key={c} value={c}>{c}</option>)}
@@ -182,12 +182,12 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
           </div>
           <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs }}>{backfill.result.estimate.credits_note}</div>
           {!!backfill.result.would_refuse?.length && (
-            <div style={{ fontSize: TYPE.small, color: K.danger, marginTop: 6 }}>{t("refused", backfill.result.would_refuse.join("; "))}</div>
+            <div style={{ fontSize: TYPE.small, color: K.danger, marginTop: SPACE.xs }}>{t("refused", backfill.result.would_refuse.join("; "))}</div>
           )}
-          <div style={{ fontSize: TYPE.caption, fontFamily: mono, color: K.body, marginTop: 6 }}>
+          <div style={{ fontSize: TYPE.caption, fontFamily: mono, color: K.body, marginTop: SPACE.xs }}>
             {backfill.result.items.slice(0, 20).map(i => `${i.name} (${i.status})`).join(" · ")}
           </div>
-          <div style={{ display: "flex", gap: SPACE.sm, marginTop: 10 }}>
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.sm }}>
             {backfill.result.dry_run && !backfill.result.would_refuse?.length && backfill.result.items.length > 0 && (
               <Button variant="primary" size="sm" disabled={busy}
                    onClick={async () => {
@@ -206,7 +206,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
       {manual && (
         <Section style={{ marginBottom: SPACE.lg }}>
           <Eyebrow>{t("manualTitle", manual.item.name, manual.item.country)}</Eyebrow>
-          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>
+          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>
             {t("manualHelp", manual.item.country)}
           </div>
           <Textarea aria-label="GeoJSON" value={manual.text} rows={6}

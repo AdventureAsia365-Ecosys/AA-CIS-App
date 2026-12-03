@@ -36,7 +36,7 @@ const LABEL_KEY = { ok: "label_ok", violation: "label_violation", unsure: "label
 const SOURCE_KEY = { tech_lead: "src_tech_lead", prefilter: "src_prefilter", panel_agreed: "src_panel_agreed",
   none: "src_none" } as const;
 
-const box: React.CSSProperties = { background: K.bg, borderRadius: 8, padding: "10px 12px", display: "grid", gap: SPACE.xs,
+const box: React.CSSProperties = { background: K.bg, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`, display: "grid", gap: SPACE.xs,
   fontSize: TYPE.small, minWidth: 0, overflowWrap: "anywhere" };
 const eyebrow: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase",
   letterSpacing: "0.04em" };
@@ -75,16 +75,16 @@ function FullSource({ itemId }: { itemId: string }) {
   return (
     <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary style={{ cursor: "pointer", color: K.muted, fontSize: TYPE.small }}>{t("fullSource")}</summary>
-      {q.isLoading ? <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: 6 }}>{t("loadingSource")}</div>
+      {q.isLoading ? <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: SPACE.xs }}>{t("loadingSource")}</div>
         : q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : q.data && (q.data.found ? <SourceBody ctx={q.data} />
-          : <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: 6 }}>{t("noContext")}</div>)}
+          : <div style={{ fontSize: TYPE.small, color: K.muted, marginTop: SPACE.xs }}>{t("noContext")}</div>)}
     </details>
   );
 }
 
 const sourcePre: React.CSSProperties = { whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit",
-  fontSize: TYPE.small, background: K.bg, padding: "10px 12px", borderRadius: 8, maxHeight: 420, overflow: "auto",
+  fontSize: TYPE.small, background: K.bg, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, maxHeight: 420, overflow: "auto",
   margin: `${SPACE.sm} 0 0` };
 const FAMILY_KEY = { golden: "kind_golden", live: "kind_live", t2: "kind_t2" } as const;
 
@@ -93,11 +93,11 @@ const FAMILY_KEY = { golden: "kind_golden", live: "kind_live", t2: "kind_t2" } a
 function SourceBody({ ctx }: { ctx: ItemContext }) {
   const t = useT(CL);
   const { family, changed } = sourceFamily(ctx.source_kind);
-  const hint: React.CSSProperties = { fontSize: TYPE.small, color: K.muted, margin: "6px 0 0" };
+  const hint: React.CSSProperties = { fontSize: TYPE.small, color: K.muted, margin: `${SPACE.xs} 0 0` };
   return (
     <div>
       {family && <p style={hint}>{t(FAMILY_KEY[family])}{changed ? ` ${t("kindTextChanged")}` : ""}</p>}
-      {ctx.master_changed && <p style={{ ...hint, color: K.ink, background: K.amberSoft, padding: "6px 10px",
+      {ctx.master_changed && <p style={{ ...hint, color: K.ink, background: K.amberSoft, padding: `${SPACE.xs} ${SPACE.sm}`,
         borderRadius: 6 }}>{t("masterChanged")}</p>}
       <pre style={sourcePre}>{ctx.source_text}</pre>
       {ctx.raw_facts && (
@@ -141,8 +141,8 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
   const ctx = item.context;
   return (
     <section data-testid="claim-review-card" style={{ background: K.card, border: `1px solid ${saved || decision
-      ? K.successBorder : K.line}`, borderRadius: 12, padding: "14px 16px", display: "grid", gap: 10, minWidth: 0 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      ? K.successBorder : K.line}`, borderRadius: 12, padding: `${SPACE.md} ${SPACE.lg}`, display: "grid", gap: SPACE.sm, minWidth: 0 }}>
+      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
         <Badge dot={false}>{setKey(item.set_id, item.set_version)}</Badge>
         <Badge tone="info" dot={false}>{item.writer}</Badge>
         <Badge tone={item.human_label === "audit" ? "purple" : "warning"} dot={false}>
@@ -154,7 +154,7 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
         <span style={{ fontSize: TYPE.caption, color: K.muted2, fontFamily: mono }}>{item.item_id.slice(0, 8)}</span>
       </div>
       <Sentence item={item} lang={lang} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: SPACE.sm }}>
         <div style={box}>
           <span style={eyebrow}>{t("evidence")}</span>
           {ctx && !ctx.found ? <span style={{ color: K.muted }}>{t("noContext")}</span>
@@ -190,7 +190,7 @@ function ItemCard({ item, canAdmin, lang, onAnswered }: {
       </div>
       <FullSource itemId={item.item_id} />
       {open && decision && (
-        <div role="note" style={{ fontSize: TYPE.small, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
+        <div role="note" style={{ fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, background: K.amberSoft }}>
           {t("alreadyDecided", labelName(t, decision.label), deciderLabel(decision.by))}</div>
       )}
       {open ? (canAdmin ? (
@@ -313,7 +313,7 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
   ] as const;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("fSet")}>
           <Select value={f.set} onChange={(e) => set("set", e.target.value)} size="sm">
             <option value="">{t("fAllSets")}</option>
@@ -333,12 +333,12 @@ function ReviewView({ canAdmin }: { canAdmin: boolean }) {
       </div>
       <SegmentedControl label={t("fProposal")} size="sm" appearance="chips" value={f.proposal}
         onChange={(v) => set("proposal", v)} options={[...proposalOptions]} />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center",
-        borderBottom: `1px solid ${K.line}`, paddingBottom: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center",
+        borderBottom: `1px solid ${K.line}`, paddingBottom: SPACE.sm }}>
         <span style={{ fontSize: TYPE.small, color: K.muted, fontFamily: mono }}>{t("progress", done, all)}</span>
         {canAdmin && f.state !== "resolved" && (armedAt !== null ? (
           <span role="alert" style={{ display: "inline-flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center",
-            fontSize: TYPE.small, padding: "6px 10px", borderRadius: 8, background: K.amberSoft }}>
+            fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, background: K.amberSoft }}>
             {t("acceptConfirm", toAccept)}
             <Button size="sm" variant="primary" onClick={acceptAll}>{t("acceptYes")}</Button>
             <Button size="sm" variant="ghost" onClick={() => setArmedAt(null)}>{t("acceptNo")}</Button>
@@ -412,9 +412,9 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
         <Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>
           {t("saveRelabel")}</Button>) : undefined}>
       {entry && (
-        <div style={{ display: "grid", gap: 14, fontSize: TYPE.small }}>
+        <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
           <p style={{ margin: 0, fontSize: TYPE.body, lineHeight: 1.55, overflowWrap: "anywhere" }}>{entry.claim_text}</p>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <span style={eyebrow}>{t("finalLabel")}</span>
             <Badge tone={labelTone(entry.label)} dot={false}>{labelName(t, entry.label)}</Badge>
             <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>{entry.claim_class}</span>
@@ -437,7 +437,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
               </div>
             ))}
           </div>
-          <div style={{ display: "grid", gap: 6 }}>
+          <div style={{ display: "grid", gap: SPACE.xs }}>
             <span style={eyebrow}>{t("history")}</span>
             {entry.history.length === 0 && <span style={{ color: K.muted }}>{sourceName(entry.source)}</span>}
             {entry.history.map((h) => (
@@ -455,7 +455,7 @@ function ClaimDrawer({ entry, set, classes, canAdmin, onClose }: {
           {canAdmin && (entry.source === "none" ? (
             <div style={{ color: K.muted }}>{t("relabelNone")}</div>
           ) : (
-            <div style={{ display: "grid", gap: 10, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
+            <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
               <strong>{t("relabel")}</strong>
               <span style={{ color: K.muted, fontSize: TYPE.small }}>{t("relabelHelp")}</span>
               <Field label={t("newLabel")}>
@@ -528,9 +528,9 @@ function ClaimsBrowser({ set, canAdmin }: { set: SetSummary; canAdmin: boolean }
   const entries = q.data?.claims ?? [];
   const current = entries.find((e) => e.claim_hash === open) ?? null;
   return (
-    <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 10 }}>
-      <h2 style={{ fontSize: TYPE.body, margin: "6px 0 0" }}>{t("claimsTitle", setKey(set.set_id, set.set_version))}</h2>
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+    <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm }}>
+      <h2 style={{ fontSize: TYPE.body, margin: `${SPACE.xs} 0 0` }}>{t("claimsTitle", setKey(set.set_id, set.set_version))}</h2>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("fSource")}>
           <Select size="sm" value={f.source} onChange={(e) => put("source", e.target.value as ClaimFilters["source"])}>
             <option value="">{t("fAll")}</option>
@@ -627,7 +627,7 @@ export default function ClaimLabelsTab() {
   const canAdmin = useWmAdmin(); // AA-1127 C3: ai.admin and a session that may write
   const [view, setView] = useState<"review" | "sets">("review");
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }} data-testid="wm-claim-labels">
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }} data-testid="wm-claim-labels">
       <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
       <SegmentedControl label={t("viewAria")} value={view} onChange={setView}
         options={[{ value: "review", label: t("viewReview") }, { value: "sets", label: t("viewSets") }]} />

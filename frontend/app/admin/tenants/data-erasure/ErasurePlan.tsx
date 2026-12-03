@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
+  Badge, Button, DataTable, K, StatusBadge, mono, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE, space,
 } from "../../../_kit";
 import {
   jobMode, jobSubject, isVerifyRun,
@@ -53,7 +53,7 @@ function rowColumns(withVia: boolean, t: T): ColumnDef<PlanRow, unknown>[] {
 
 function BlockerList({ items, tone }: { items: Blocker[]; tone: "danger" | "info" }) {
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.small, color: K.body }}>
+    <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, color: K.body }}>
       {items.map((b, i) => (
         <li key={`${b.kind}-${b.table}-${i}`} style={{ overflowWrap: "anywhere" }}>
           <Badge tone={tone === "danger" ? "danger" : "neutral"} dot={false}>{b.kind}</Badge>{" "}
@@ -76,7 +76,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
       {byOwner.map(([owner, list]) => (
         <div key={owner}>
           <div style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink, marginBottom: SPACE.xs }}>{owner}</div>
-          <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
+          <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             {list.map((it, i) => (
               <li key={i} style={{ fontSize: TYPE.small, color: K.body, overflowWrap: "anywhere" }}>
                 {it.item}
@@ -106,11 +106,11 @@ function OutsideDb({ job }: { job: ErasureJob }) {
   const secrets = r.secrets ?? [];
   const refs = r.s3_refs ?? [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: TYPE.small, color: K.body }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small, color: K.body }}>
       <div>
         <strong style={{ color: K.ink }}>{t("s3Prefixes")}</strong>
         {s3.length === 0 ? <div style={{ color: K.muted }}>{t("noneListed")}</div> : (
-          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
             {s3.map((p) => (
               <li key={p.prefix} style={{ overflowWrap: "anywhere" }}>
                 <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{p.prefix}</span> —{" "}
@@ -124,7 +124,7 @@ function OutsideDb({ job }: { job: ErasureJob }) {
       <div>
         <strong style={{ color: K.ink }}>{t("secrets")}</strong>
         {secrets.length === 0 ? <div style={{ color: K.muted }}>{t("noneListed")}</div> : (
-          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
             {secrets.map((s) => (
               <li key={s.name} style={{ overflowWrap: "anywhere" }}>
                 <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{s.name}</span> —{" "}
@@ -138,7 +138,7 @@ function OutsideDb({ job }: { job: ErasureJob }) {
       <div>
         <strong style={{ color: K.ink }}>{t("s3Keys")}</strong>
         {refs.length === 0 ? <div style={{ color: K.muted }}>{t("noS3Columns")}</div> : (
-          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
             {refs.map((ref) => (
               <li key={ref.column} style={{ overflowWrap: "anywhere" }}>
                 <span style={{ fontFamily: mono, fontSize: TYPE.small }}>{ref.column}</span> —{" "}
@@ -290,7 +290,7 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
 
       {subject === "traveller" && (r.manual ?? []).length > 0 && (
         <Sub title={t("manualTitle")}>
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.body }}>
+          <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.small, color: K.body }}>
             {r.manual!.map((m) => <li key={m.table}><span style={{ fontFamily: mono }}>{m.table}</span> — {t("manualRows", m.rows)} {m.reason}</li>)}
           </ul>
         </Sub>
@@ -313,7 +313,7 @@ export default function ErasurePlan({ job, tenantName }: { job: ErasureJob; tena
             {showOrder ? t("hide") : t("showOrder", r.delete_order!.length)}
           </Button>
           {showOrder && (
-            <ol style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: 22, fontFamily: mono, fontSize: TYPE.caption, color: K.body }}>
+            <ol style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: space(5), fontFamily: mono, fontSize: TYPE.caption, color: K.body }}>
               {(r.null_first ?? []).map((c) => <li key={`nf-${c}`}>{t("nullFirst", c)}</li>)}
               {r.delete_order!.map((t) => <li key={t}>{t}</li>)}
             </ol>

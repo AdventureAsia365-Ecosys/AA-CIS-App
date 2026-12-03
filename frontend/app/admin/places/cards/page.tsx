@@ -37,7 +37,7 @@ function writeView(v: View) {
 }
 
 const inputStyle: React.CSSProperties = {
-  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
+  fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
 };
 
 const has = <T extends object>(o: T, k: string): k is Extract<keyof T, string> => Object.prototype.hasOwnProperty.call(o, k);
@@ -65,14 +65,14 @@ function DuplicateClusterRow({ cluster, onMerge, busy }: {
   const toggle = (id: string) => setMerge((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const keepName = cluster.cards.find((c) => c.card_id === keep)?.display_name ?? "";
   return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "10px 12px", background: K.card }}>
-      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`, background: K.card }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", marginBottom: SPACE.xs }}>
         <b style={{ fontSize: TYPE.small }}>{cluster.country}</b>
         {cluster.reasons.map((r) => <Badge key={r} tone="warning" dot={false}>{reason(r)}</Badge>)}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
         {cluster.cards.map((c) => (
-          <div key={c.card_id} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
+          <div key={c.card_id} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
             <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", minWidth: 64 }}>
               <Radio name={`keep-${cluster.cards[0].card_id}`} checked={keep === c.card_id} onChange={() => setKeep(c.card_id)} aria-label={t("keepAria", c.display_name)} />
               {t("keep")}
@@ -185,7 +185,7 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
       cell: (c) => <Badge tone={c.row.original.status === "verified" ? "success" : c.row.original.status === "rejected" ? "danger" : "neutral"} dot={false}>{statusOf(c.row.original.status)}</Badge> },
     { id: "actions", header: "", enableSorting: false,
       cell: (c) => (
-        <div style={{ display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}>
           <Button size="sm" disabled={verdict.isPending || c.row.original.status === "verified"} onClick={() => verdict.mutate({ id: c.row.original.card_id, status: "verified" })}>{t("verify")}</Button>
           <Button size="sm" variant="danger" disabled={verdict.isPending || c.row.original.status === "rejected"} onClick={() => verdict.mutate({ id: c.row.original.card_id, status: "rejected" })}>{t("reject")}</Button>
           <Button size="sm" variant="secondary" onClick={() => setEditing(c.row.original.card_id)}>{t("facts")}</Button>

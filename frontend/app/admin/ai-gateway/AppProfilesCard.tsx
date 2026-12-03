@@ -93,7 +93,7 @@ function ProfileEditor({ profile, onClose }: { profile: AppProfile; onClose: () 
           </Button>
         </div>
       }>
-      <div data-testid="app-profile-editor" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="app-profile-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <NoteLine text={tg.note} testId="app-profile-tighten-note" />
         <Field label={t("fieldAi")} hint={tg.aiHint}>
           <Select value={draft.ai_enabled ? "on" : "off"} disabled={tg.aiDisabled} data-testid="app-profile-ai"

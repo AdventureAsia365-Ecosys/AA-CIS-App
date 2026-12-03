@@ -122,7 +122,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
           {status === 404 || status === 422
             ? t("notFound")
             : t("loadError", (q.error as Error).message)}
-          <div style={{ marginTop: 10 }}><Link href="/admin/supply-content" style={{ color: K.accentDeep }}>{t("backToList")}</Link></div>
+          <div style={{ marginTop: SPACE.sm }}><Link href="/admin/supply-content" style={{ color: K.accentDeep }}>{t("backToList")}</Link></div>
         </div>
       </Shell>
     );
@@ -159,7 +159,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
       />
 
       <section data-testid="supply-status" style={card}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", marginBottom: 6 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.xs }}>
           <Badge tone={STATUS_TONE[entity.content_status]}>{st.status[entity.content_status]}</Badge>
           {!entity.active && <Badge tone="danger" dot={false}>{t("inactiveInBooking")}</Badge>}
           <span style={{ fontSize: TYPE.caption, color: K.muted }}>
@@ -168,7 +168,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
         </div>
         <div style={{ fontSize: TYPE.small, color: K.body }}>{st.hint[entity.content_status]}</div>
         {(canWrite || canReview) && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: 10 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.sm }}>
             {canWrite && entity.active && (
               <Button size="sm" variant="secondary" onClick={() => setEditing(editBase ?? "new")}>
                 {editBase ? t("editFrom", editBase.content_version) : t("writeText")}
@@ -208,7 +208,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
             <VersionBody v={draft} media={media} />
             <Blockers items={draftBlockers} />
             {d.diff.length > 0 && (
-              <details style={{ marginTop: 10 }} open>
+              <details style={{ marginTop: SPACE.sm }} open>
                 <summary style={{ fontSize: TYPE.caption, fontWeight: 600, cursor: "pointer", color: K.ink }}>
                   {t("changesAgainst", d.diff_base_version != null ? `v${d.diff_base_version}` : t("firstVersion"))}
                 </summary>
@@ -278,18 +278,18 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 const card: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: "12px 14px", minWidth: 0,
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: `${SPACE.md} ${SPACE.md}`, minWidth: 0,
 };
 
 const linkBtn: React.CSSProperties = {
-  display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 12px", borderRadius: 999, fontSize: TYPE.caption,
+  display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.md}`, borderRadius: 999, fontSize: TYPE.caption,
   fontWeight: 600, color: K.accentDeep, border: `1px solid ${K.accentBorder}`, textDecoration: "none",
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section style={{ marginTop: 18 }}>
-      <h2 style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, margin: "0 0 6px" }}>{title}</h2>
+    <section style={{ marginTop: SPACE.lg }}>
+      <h2 style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, margin: `0 0 ${SPACE.xs}` }}>{title}</h2>
       {children}
     </section>
   );
@@ -299,7 +299,7 @@ function VersionMeta({ v }: { v: Version }) {
   const t = useT(SC);
   const { formatDateTime } = useFormat();
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.sm }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.sm }}>
       <Badge tone={VERSION_TONE[v.status]} dot={false}>{t("versionStatus", v.status)}</Badge>
       <span>{v.origin === "llm" ? t("writtenByModel") : t("editedBy", v.created_by ?? t("staff"))}</span>
       <span>{t("factsV", v.supply_version)}</span>
@@ -354,7 +354,7 @@ function VersionBody({ v, media }: { v: Version; media: Media[] }) {
 }
 
 const subhead: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: SPACE["2xs"] };
-const list: React.CSSProperties = { margin: 0, paddingLeft: 18, lineHeight: 1.55, overflowWrap: "anywhere" };
+const list: React.CSSProperties = { margin: 0, paddingLeft: SPACE.lg, lineHeight: 1.55, overflowWrap: "anywhere" };
 
 function Thumb({ m, height = 88 }: { m?: Media; height?: number }) {
   const t = useT(SC);
@@ -368,19 +368,19 @@ function Thumb({ m, height = 88 }: { m?: Media; height?: number }) {
 function Blockers({ items }: { items: string[] }) {
   const t = useT(SC);
   if (items.length === 0) {
-    return <div style={{ marginTop: 10, fontSize: TYPE.caption, color: K.success }}>{t("readyToPublish")}</div>;
+    return <div style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, color: K.success }}>{t("readyToPublish")}</div>;
   }
   return (
-    <div data-testid="supply-blockers" style={{ marginTop: 10, fontSize: TYPE.caption, background: K.amberSoft, color: K.ink, borderRadius: 8, padding: "8px 10px" }}>
+    <div data-testid="supply-blockers" style={{ marginTop: SPACE.sm, fontSize: TYPE.caption, background: K.amberSoft, color: K.ink, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}` }}>
       <b>{t("publishRefused")}</b>
-      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18 }}>{items.map((b, i) => <li key={i}>{b}</li>)}</ul>
+      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>{items.map((b, i) => <li key={i}>{b}</li>)}</ul>
     </div>
   );
 }
 
 function DiffView({ lines }: { lines: string[] }) {
   return (
-    <pre data-testid="supply-diff" style={{ margin: "6px 0 0", fontFamily: mono, fontSize: TYPE.caption, lineHeight: 1.5, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px", whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 320, overflow: "auto" }}>
+    <pre data-testid="supply-diff" style={{ margin: `${SPACE.xs} 0 0`, fontFamily: mono, fontSize: TYPE.caption, lineHeight: 1.5, background: K.bg, border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 320, overflow: "auto" }}>
       {lines.map((l, i) => {
         const add = l.startsWith("+") && !l.startsWith("+++");
         const del = l.startsWith("-") && !l.startsWith("---");
@@ -400,13 +400,13 @@ function PhotoGrid({ media }: { media: Media[] }) {
   const { formatDateTime } = useFormat();
   if (media.length === 0) return <div style={{ ...card, fontSize: TYPE.small, color: K.muted }}>{t("noPhoto")}</div>;
   return (
-    <div data-testid="supply-photos" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+    <div data-testid="supply-photos" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: SPACE.sm }}>
       {media.map((m) => {
         const st = sx.photo(photoState(m));
         return (
           <div key={m.media_id} data-photo-state={photoState(m)} style={{ ...card, padding: SPACE.sm }}>
             <Thumb m={m} />
-            <div style={{ marginTop: 6 }} title={st.hint}><Badge tone={st.tone} dot={false}>{st.label}</Badge></div>
+            <div style={{ marginTop: SPACE.xs }} title={st.hint}><Badge tone={st.tone} dot={false}>{st.label}</Badge></div>
             <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE.xs, overflowWrap: "anywhere" }}>
               {m.width && m.height ? `${m.width}×${m.height}` : t("sizeUnknown")}{m.copied_at ? t("copiedAt", formatDateTime(m.copied_at)) : ""}
             </div>
@@ -422,7 +422,7 @@ function FactsTable({ facts }: { facts: Record<string, unknown> }) {
   const rows = factRows(facts);
   if (rows.length === 0) return <div style={{ ...card, fontSize: TYPE.small, color: K.muted }}>{t("noFacts")}</div>;
   return (
-    <div style={{ ...card, display: "grid", gridTemplateColumns: "minmax(0, 180px) minmax(0, 1fr)", gap: "4px 14px", fontSize: TYPE.small }}>
+    <div style={{ ...card, display: "grid", gridTemplateColumns: "minmax(0, 180px) minmax(0, 1fr)", gap: `${SPACE.xs} ${SPACE.md}`, fontSize: TYPE.small }}>
       {rows.map(([k, v]) => (
         <div key={k} style={{ display: "contents" }}>
           <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted, overflowWrap: "anywhere" }}>{k}</span>
@@ -441,7 +441,7 @@ function History({ versions, publishedId, media }: { versions: Version[]; publis
   return (
     <div data-testid="supply-history" style={{ ...card, padding: 0 }}>
       {versions.map((v, i) => (
-        <div key={v.id} style={{ borderTop: i ? `1px solid ${K.line}` : "none", padding: "8px 14px" }}>
+        <div key={v.id} style={{ borderTop: i ? `1px solid ${K.line}` : "none", padding: `${SPACE.sm} ${SPACE.md}` }}>
           <Pressable onClick={() => setOpen(open === v.id ? null : v.id)} aria-expanded={open === v.id}
                   style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small, color: K.ink }}>
             <b>v{v.content_version}</b>
@@ -507,7 +507,7 @@ function ActionModal({ pending, entityId, onClose, onDone, onError }: {
           </span>
         </>
       }>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: TYPE.small, color: K.body }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small, color: K.body }}>
         <div>{t(copy.body)}</div>
         {withNote && (
           <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>
@@ -523,7 +523,7 @@ function ActionModal({ pending, entityId, onClose, onDone, onError }: {
 
 const field: React.CSSProperties = {
   width: "100%", boxSizing: "border-box", fontSize: TYPE.small, lineHeight: 1.5, background: K.card, color: K.ink,
-  border: `1px solid ${K.line}`, borderRadius: 8, padding: "7px 9px", fontFamily: "inherit", resize: "vertical",
+  border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, fontFamily: "inherit", resize: "vertical",
 };
 
 function EditModal({ entityId, base, media, onClose, onSaved }: {
@@ -572,9 +572,9 @@ function EditModal({ entityId, base, media, onClose, onSaved }: {
           <Textarea value={form.goodToKnow} rows={3} onChange={(e) => set({ goodToKnow: e.target.value })} style={field} />
         </label>
         {media.length > 0 && (
-          <fieldset style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px", margin: 0, minWidth: 0 }}>
+          <fieldset style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, margin: 0, minWidth: 0 }}>
             <legend style={{ fontSize: TYPE.caption, color: K.muted, padding: `0 ${SPACE.xs}` }}>{t("photosLegend")}</legend>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
               {media.map((m) => {
                 const st = sx.photo(photoState(m));
                 return (
@@ -589,7 +589,7 @@ function EditModal({ entityId, base, media, onClose, onSaved }: {
             </div>
           </fieldset>
         )}
-        {problems.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, color: K.amber }}>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+        {problems.length > 0 && <ul style={{ margin: 0, paddingLeft: SPACE.lg, color: K.amber }}>{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
         {error && <div role="alert" style={{ color: K.danger }}>{error}</div>}
       </form>
     </Modal>

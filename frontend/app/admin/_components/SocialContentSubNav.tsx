@@ -52,7 +52,7 @@ export default function SocialContentSubNav({ active, onSelectSection }: {
   const catalogue = isSection(active);
   const narrow = useMediaQuery(SPLIT_QUERY) || !catalogue;
   const itemStyle = (on: boolean): React.CSSProperties => ({
-    display: "flex", alignItems: "center", gap: SPACE.sm, padding: "9px 12px", borderRadius: 7,
+    display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 7,
     background: on ? K.accentTint : "transparent",
     color: on ? K.accentDeep : K.body, cursor: "pointer", fontFamily: sans,
     fontSize: TYPE.small, fontWeight: on ? 700 : 500, textAlign: "left",
@@ -61,7 +61,7 @@ export default function SocialContentSubNav({ active, onSelectSection }: {
   return (
     <nav data-testid="social-content-subnav" aria-label={t(catalogue ? "subNavLabel" : "subNavLabelQa")} style={{
       width: narrow ? "100%" : 200, flexShrink: 0, display: "flex", flexDirection: narrow ? "row" : "column", gap: SPACE["2xs"],
-      background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: 6, boxSizing: "border-box",
+      background: K.card, border: `1px solid ${K.line}`, borderRadius: 10, padding: SPACE.xs, boxSizing: "border-box",
       position: narrow ? "static" : "sticky", top: 0, overflowX: narrow ? "auto" : undefined,
     }}>
       {catalogue ? SECTIONS.map(s => {

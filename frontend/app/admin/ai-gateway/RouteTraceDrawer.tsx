@@ -24,7 +24,7 @@ const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as co
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: TYPE.small, padding: "3px 0", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.small, padding: `${SPACE["2xs"]} 0`, flexWrap: "wrap" }}>
       <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
       <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
     </div>
@@ -66,10 +66,10 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
   const notFound = q.error instanceof ApiError && q.error.status === 404;
   return (
     <Drawer open onClose={onClose} width={720}
-      title={<span style={{ display: "inline-flex", gap: 10, alignItems: "center", minWidth: 0 }}>
+      title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", minWidth: 0 }}>
         {t("drawerTitle")}{data?.stage ? <span style={{ fontFamily: mono, fontSize: TYPE.small }} title={data.stage}>{stageShown(data.stage)}</span> : null}
       </span>}>
-      <div data-testid="route-trace-drawer" style={{ display: "grid", gap: 14 }}>
+      <div data-testid="route-trace-drawer" style={{ display: "grid", gap: SPACE.md }}>
         {q.isLoading && <div style={small}>…</div>}
         {q.error && (
           <div role="alert" style={{ fontSize: TYPE.small, color: notFound ? K.muted : K.danger }}>
@@ -78,7 +78,7 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
         {data && (
           <>
             <div>
-              <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: 6 }}>
+              <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
                 <Badge tone={outcomeTone(data.outcome)}>{to(data.outcome)}</Badge>
                 {data.route_test && <Badge tone="info" dot={false}>{t("testBadge")}</Badge>}
               </div>

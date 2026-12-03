@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, TYPE } from "../../../_kit";
+import { K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
 import { type TenantCost, pct, usd } from "./tenant360";
 import { Tenant360AiBudget } from "./Tenant360AiBudget";
 import { T360 } from "./tenant360.messages";
@@ -38,7 +38,7 @@ const stageColumns = (t: T): ColumnDef<StageRow, unknown>[] => [
 ];
 
 function H({ children }: { children: React.ReactNode }) {
-  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+  return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted, margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{children}</div>;
 }
 
 export function Tenant360Cost({ tenantId }: { tenantId: string }) {
@@ -54,7 +54,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
     if (!d) return [];
     return d.by_stage.map(st => ({ ...st, share: d.total_cost_usd > 0 ? st.cost_usd / d.total_cost_usd : null }));
   }, [q.data]);
-  if (q.isLoading) return <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loadingCost")}</div>;
+  if (q.isLoading) return <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}><Spinner size={12} /> {t("loadingCost")}</div>;
   if (q.isError || !q.data) return <ErrorState message={t("costLoadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />;
   const c = q.data;
   const mg = c.margin;
@@ -66,7 +66,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
   return (
     <div style={{ minWidth: 0 }}>
       <Tenant360AiBudget tenantId={tenantId} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: SPACE.sm }}>
         <KpiTile size="sm" label={t("llmCostMtd", c.billing_month ?? t("thisMonth"))} value={usd(c.total_cost_usd)} />
         <KpiTile size="sm" label={t("planRevenue")} value={mg.plan_attached ? usd(mg.revenue_usd) : t("noPlan")}
           hint={mg.plan_attached ? t("planPlusOverage", usd(mg.plan_price_usd), usd(mg.overage_usd)) : undefined} />
@@ -95,7 +95,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
         csvFilename={`tenant-${tenantId}-cost-by-stage.csv`}
         emptyTitle={t("noSpend")} emptyDescription={t("noSpendBody")} />
 
-      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 10, lineHeight: 1.5 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm, lineHeight: 1.5 }}>
         {c.definition} {t("costFootnote", usd(c.unattributed_to_piece_usd, 4))}
       </div>
     </div>

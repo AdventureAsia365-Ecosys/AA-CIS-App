@@ -173,8 +173,8 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
         display: "flex",
         flexDirection: "column",
         gap: SPACE.md,
-        padding: "12px 14px",
-        margin: "10px 0 0",
+        padding: `${SPACE.md} ${SPACE.md}`,
+        margin: `${SPACE.sm} 0 0`,
         minWidth: 0,
         borderRadius: 10,
         border: `1px solid ${K.line2}`,
@@ -182,7 +182,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
       }}
     >
       {/* At-a-glance state line */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
         <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink2 }}>{t("routeEditor")}</span>
         <span data-testid={`llm-shadow-state-${row.stage}`} style={{ fontSize: TYPE.caption, color: K.muted }}>
           {effShadow ? (
@@ -207,12 +207,12 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
 
       {/* Fallback chain */}
       <div>
-        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 6 }}>
+        <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: SPACE.xs }}>
           {t("fallbackChain")}
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
           <span style={{
-            display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: "3px 9px", borderRadius: 999,
+            display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 999,
             fontSize: TYPE.caption, border: `1px solid ${K.line}`, background: K.line2, color: K.ink2,
           }}>
             <b>{label(row.model_id)}</b>
@@ -223,7 +223,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
               key={id}
               data-testid={`llm-fallback-chip-${row.stage}-${id}`}
               style={{
-                display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: "3px 6px 3px 9px",
+                display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE["2xs"]} ${SPACE.xs} ${SPACE["2xs"]} ${SPACE.sm}`,
                 borderRadius: 999, fontSize: TYPE.caption, border: `1px solid ${K.line}`, background: K.card, color: K.ink2,
               }}
             >
@@ -248,7 +248,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
           )}
         </div>
         {(addable.length > 0 || disabledOpts.length > 0) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: SPACE.sm }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE.sm }}>
             <Plus size={12} style={{ color: K.muted2 }} />
             <Select
               size="sm"
@@ -273,7 +273,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
 
       {/* Shadow A/B */}
       <div>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
           <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.06em" }}>
             {t("shadowAb")}
           </span>
@@ -293,7 +293,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
         </div>
 
         {shadowOn && (
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
             <Select
               size="sm"
               data-testid={`llm-shadow-model-${row.stage}`}
@@ -307,7 +307,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
                 ...shadowOpts.map((o) => ({ value: o.model_id, label: withVia(o.label, o.via) })),
               ]}
             />
-            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs }}>
               <label style={{ fontSize: TYPE.caption, color: K.muted }} htmlFor={`sample-${row.stage}`}>{t("samplePct")}</label>
               <Input
                 size="sm"
@@ -340,7 +340,7 @@ export function StageRouteEditor({ row, readOnly = false }: { row: StageConfigRo
       </div>
 
       {/* Footer: save / cancel / error */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         {!readOnly && (
           <>
             <Button size="sm" variant="primary" disabled={!dirty || mut.isPending} onClick={() => setConfirming(true)}>

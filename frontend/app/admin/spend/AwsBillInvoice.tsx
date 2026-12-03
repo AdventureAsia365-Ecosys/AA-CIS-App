@@ -26,8 +26,8 @@ import { INVOICE } from "./awsBillInvoice.messages";
 
 const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const cardStyle: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "10px 12px",
-  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: 6,
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.sm} ${SPACE.md}`,
+  fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE.xs,
 };
 const tabular: React.CSSProperties = { fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
 const STATUS_KEY: Record<InvoiceStatus, "statusProposed" | "statusApproved" | "statusRejected" | "statusWithdrawn"
@@ -227,7 +227,7 @@ function DecisionDialog({ b, inv, ask, onCancel, onDone }: {
   const body = approving ? (
     <>
       {t("approveBody", usd(inv.amount_usd), monthText(b.month, lang))}
-      {inv.mine && <div style={{ ...noteStyle, marginTop: 6 }}>{t("approveSelf")}</div>}
+      {inv.mine && <div style={{ ...noteStyle, marginTop: SPACE.xs }}>{t("approveSelf")}</div>}
     </>
   ) : undefined;
   return (
@@ -256,7 +256,7 @@ function Earlier({ b, invoices }: { b: BillDetail; invoices: BillInvoice[] }) {
       <div style={noteStyle}>{t("history")}</div>
       {invoices.map((i) => (
         <div key={i.invoice_id} style={{ ...cardStyle, flexDirection: "row", flexWrap: "wrap", alignItems: "center",
-          justifyContent: "space-between", padding: "6px 10px" }}>
+          justifyContent: "space-between", padding: `${SPACE.xs} ${SPACE.sm}` }}>
           <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", minWidth: 0 }}>
             <Badge tone={STATUS_TONE[i.status]}>{t(STATUS_KEY[i.status])}</Badge>
             <span style={{ overflowWrap: "anywhere" }}>{i.invoice_number}</span>

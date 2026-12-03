@@ -109,7 +109,7 @@ function TocLinks({ items, active, onGo }: { items: Heading[]; active: string; o
               display: "block",
               fontSize: TYPE.small,
               lineHeight: 1.4,
-              padding: "3px 0 3px 10px",
+              padding: `${SPACE["2xs"]} 0 ${SPACE["2xs"]} ${SPACE.sm}`,
               marginLeft: h.level === 3 ? SPACE.md : 0,
               borderLeft: `2px solid ${on ? K.accent : "transparent"}`,
               color: on ? K.ink : K.muted,

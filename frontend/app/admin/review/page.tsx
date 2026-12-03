@@ -69,7 +69,7 @@ function ReasonChips({ codes }: { codes: string[] }) {
   const shown = codes.slice(0, 3);
   const extra = codes.length - shown.length;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
       {shown.map((c, i) => {
         const s = SEV_STYLE[codeSeverity(c)];
         return (
@@ -97,7 +97,7 @@ function ReasonChips({ codes }: { codes: string[] }) {
 }
 
 const selectStyle: React.CSSProperties = {
-  padding: "7px 14px",
+  padding: `${SPACE.sm} ${SPACE.md}`,
   background: K.card,
   border: `1px solid ${K.line}`,
   borderRadius: 8,
@@ -325,7 +325,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           return (
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start" }}>
               {pr && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 5, alignItems: "center" }}
+                <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}
                   title={`${t("policyEvidence", policyEvidenceText(pr))}. ${t("policyHint")}`}>
                   <Badge tone="warning">{t("policyBadge")}</Badge>
                   {pr.held && <Badge tone="danger" dot={false}>{t("policyHeld")}</Badge>}
@@ -371,7 +371,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("viewOnly")}</span>;
           }
           return (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, alignItems: "flex-start" }} onClick={(e) => e.stopPropagation()}>
               {/* AA-728 (feedback r1) — two-row Actions cell so it still fits 1440px with the full
                   TEXT Regenerate button restored (#605's icon-only button was too small to read).
                   Row 1: Regenerate, only when the server marked the row retryable. Row 2: the
@@ -382,7 +382,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                   <RotateCcw size={12} /> {t("regenerate")}
                 </Button>
               )}
-              <div style={{ display: "flex", gap: 6, alignItems: "center", whiteSpace: "nowrap", flexWrap: "nowrap" }}>
+              <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", whiteSpace: "nowrap", flexWrap: "nowrap" }}>
                 <IconButton
                   size="sm"
                   onClick={() => setReasonAction({ action: "dismiss", item })}
@@ -436,7 +436,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               style={{
                 fontFamily: sans,
                 fontVariantNumeric: "tabular-nums",
-                fontSize: 22,
+                fontSize: TYPE.h2,
                 fontWeight: 600,
                 color: K.accentDeep,
                 letterSpacing: "-0.02em",
@@ -458,9 +458,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 10,
+            gap: SPACE.sm,
             marginBottom: SPACE.lg,
-            padding: "8px 14px",
+            padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: 8,
             background: K.accentTint,
             border: `1px solid ${K.accent}`,
@@ -481,10 +481,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
 
       {/* Legend */}
       {!isLoading && filtered.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", columnGap: SPACE.lg, rowGap: 6, alignItems: "center", marginBottom: SPACE.md, fontSize: TYPE.caption, color: K.muted }}>
+        <div style={{ display: "flex", flexWrap: "wrap", columnGap: SPACE.lg, rowGap: SPACE.xs, alignItems: "center", marginBottom: SPACE.md, fontSize: TYPE.caption, color: K.muted }}>
           <span style={{ fontWeight: 600 }}>{t("reasonColors")}</span>
           {(["red", "amber", "gray"] as const).map((sev) => (
-            <span key={sev} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+            <span key={sev} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
               <span
                 style={{
                   width: 10,

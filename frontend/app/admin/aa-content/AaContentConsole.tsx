@@ -111,7 +111,7 @@ export default function AaContentConsole() {
         const s = stateBadge(c.row.original, tx.words);
         const pending = pendingDraftLabel(c.row.original, tx.words);
         return (
-          <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={s.tone}>{s.label}</Badge>
             {pending && <Badge tone="warning" dot={false}>{pending}</Badge>}
           </span>
@@ -205,7 +205,7 @@ function FilterSelect({ label, value, onChange, options, allLabel }: {
 }) {
   return (
     <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minWidth: 0, minHeight: 32, padding: "5px 8px", fontSize: TYPE.small }}>
+      style={{ ...fieldStyle, width: "auto", maxWidth: "100%", minWidth: 0, minHeight: 32, padding: `${SPACE.xs} ${SPACE.sm}`, fontSize: TYPE.small }}>
       <option value="">{allLabel}</option>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </Select>
@@ -261,7 +261,7 @@ function CreateModal({ open, onClose, onCreated }: {
         </>
       }>
       <form data-testid="aa-content-create" onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <Field label={t("kind")} htmlFor="aa-create-kind">
           <Select id="aa-create-kind" value={kind} onChange={(e) => setKind(e.target.value as AaKind)} style={fieldStyle}>
             {KINDS.map((k) => <option key={k} value={k}>{tx.kind[k]}</option>)}

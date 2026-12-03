@@ -135,7 +135,7 @@ function ActionsCell({ item, canWrite, onChange, onHistory }: {
   // scope still takes a change for another scope)
   const pending = !hasScopeChoice(item) && !!openProposal(item, null);
   return (
-    <span style={{ display: "inline-flex", gap: 6 }}>
+    <span style={{ display: "inline-flex", gap: SPACE.xs }}>
       {canWrite && <Button size="sm" variant="secondary" onClick={onChange} disabled={pending}
         title={pending ? t("pendingTitle") : undefined} testId={`settings-change-${item.key}`}>
         <Pencil size={12} /> {t("change")}</Button>}
@@ -184,10 +184,10 @@ function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) 
 function BookingLink() {
   const t = useSettingsT();
   return (
-    <Section testId="settings-booking" bodyStyle={{ display: "grid", gap: 10 }}>
+    <Section testId="settings-booking" bodyStyle={{ display: "grid", gap: SPACE.sm }}>
       <div style={small}>{t("bookingNote")}</div>
       <a href={`${BOOKING_ADMIN_URL}/pricing/policy`} target="_blank" rel="noopener noreferrer"
-        style={{ color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 }}>
+        style={{ color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
         {t("openBooking")} <ExternalLink size={13} />
       </a>
     </Section>
@@ -294,7 +294,7 @@ function PendingOnlyNotice({ pending, items }: { pending: ReturnType<typeof useP
   const t = useSettingsT();
   if (!pending.on) return null;
   return (
-    <span data-testid="settings-pending-only" style={{ display: "inline-flex", gap: 10, alignItems: "center",
+    <span data-testid="settings-pending-only" style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center",
       flexWrap: "wrap" }}>
       <Badge tone="info">{t("pendingOnly", openProposalCount(items))}</Badge>
       <Button size="sm" variant="ghost" onClick={pending.clear} testId="settings-pending-all">
@@ -327,7 +327,7 @@ export default function SettingsRegistry() {
           <SlidersHorizontal size={18} /> {t("title")}</span>}
         description={t("intro")}
       />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <Tabs ariaLabel={t("appsLabel")} active={app} onChange={pick} testId="settings-apps"
           tabs={APPS.map((a) => ({ key: a, label: t(APP_LABEL[a]) }))} />
         <AppSettings key={app} app={app} initialArea={askedArea} initialQuery={askedKey} initialPending={askedPending} />

@@ -35,7 +35,7 @@ type MoneyKey = "unblended_total" | "net_unblended_total" | "tax_total" | "credi
 
 const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const panelStyle: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`,
   fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0,
 };
 const num: React.CSSProperties = {
@@ -50,7 +50,7 @@ function StatusBadge({ status }: { status: BillStatus }) {
 
 function Skeleton() {
   return (
-    <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <SkeletonBar w="40%" h={16} />
       <SkeletonBar />
       <SkeletonBar w="85%" />
@@ -72,7 +72,7 @@ export default function AwsBills() {
     retry: false,
   });
   return (
-    <div data-testid="spend-aws-bills" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+    <div data-testid="spend-aws-bills" style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
       <SkeletonStyle />
       <BillsHeader data={bills.data} />
       <BillsBody bills={bills} onOpen={(r) => setOpen({ account: r.account_key, month: r.month })} />
@@ -349,7 +349,7 @@ function SealLine({ b }: { b: BillDetail }) {
   if (!note || !b.pdf_seal) return null;
   const sha = b.pdf_seal.sha256 ?? "";
   return (
-    <div data-testid="aws-bill-seal" style={{ ...noteStyle, display: "flex", flexWrap: "wrap", gap: 6,
+    <div data-testid="aws-bill-seal" style={{ ...noteStyle, display: "flex", flexWrap: "wrap", gap: SPACE.xs,
       alignItems: "center", overflowWrap: "anywhere", color: note.alarm ? K.danger : K.muted }}>
       {note.alarm && <Badge tone="danger">{t("sealMismatchBadge")}</Badge>}
       <span>{t(note.key, sha)}</span>
@@ -424,7 +424,7 @@ function Totals({ b }: { b: BillDetail }) {
 function Groups({ title, groups }: { title: string; groups: BillGroup[] }) {
   const t = useT(BILLS);
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+    <section style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
       <div style={{ fontWeight: 600, fontSize: TYPE.body, fontFamily: sans }}>{title}</div>
       {groups.length === 0 ? <div style={noteStyle}>{t("noLines")}</div> : groups.map((g) => <Group key={g.key} g={g} />)}
     </section>

@@ -71,14 +71,14 @@ const DEFAULT_ATTRIBUTION: Attribution = {
 };
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-const selectStyle = { padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
+const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontSize: TYPE.small };
 
 function Bar({ value, total, color = K.accent }: { value: number; total: number; color?: string }) {
   const p = pct(value, total);
   return (
     <div style={{ minWidth: 110 }}>
       <div style={{ fontSize: TYPE.caption, fontFamily: mono }}>{value}/{total} · {p}%</div>
-      <div style={{ height: 5, background: K.line2, borderRadius: 3, overflow: "hidden", marginTop: 3 }}>
+      <div style={{ height: 5, background: K.line2, borderRadius: 3, overflow: "hidden", marginTop: SPACE["2xs"] }}>
         <div style={{ width: `${p}%`, height: "100%", background: color }} />
       </div>
     </div>
@@ -206,11 +206,11 @@ export default function PlacesPage() {
         </Section>
       )}
 
-      <div style={{ marginBottom: 18 }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+      <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
 
       {tab === "coverage" && (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 14, marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
             <KpiTile label={t("liveTours")} value={String(tot.live)} icon={<MapPin size={16} />} hint={t("countriesCount", countries.length)} />
             <KpiTile label={t("built")} value={`${pct(tot.built, tot.live)}%`} icon={<CheckCircle2 size={16} />} hintTone="success"
                       hint={t("builtSub", tot.built, tot.partial)} />
@@ -229,7 +229,7 @@ export default function PlacesPage() {
       {tab === "validity" && !validity && <LoadingScreen message={t("runningValidity")} />}
       {tab === "validity" && validity && cat && (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 14, marginBottom: 18 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
             <KpiTile label={t("toursFlagged")} value={`${cat.tours_flagged}/${cat.tours}`} icon={<AlertTriangle size={16} />}
                       hintTone={cat.tours_flagged ? "warning" : "success"} hint={country || t("wholeCatalog")} />
             {cat.gate && (
@@ -244,7 +244,7 @@ export default function PlacesPage() {
             ))}
           </div>
 
-          <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
             <Select aria-label={t("country")} value={country} onChange={e => { setCountry(e.target.value); setPage(1); }} style={selectStyle}>
               <option value="">{t("allCountries")}</option>
               {countries.map(c => <option key={c} value={c}>{c}</option>)}
@@ -287,7 +287,7 @@ export default function PlacesPage() {
                   {Object.entries(fix.result.cross_app_references).map(([k, v]) => `${k}: ${v}`).join(" · ")}
                 </div>
               )}
-              <div style={{ display: "flex", gap: SPACE.sm, marginTop: 10 }}>
+              <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.sm }}>
                 {fix.result.dry_run && ((fix.result.changes?.length ?? 0) > 0 || (fix.result.restored ?? 0) > 0) && (
                   <Button variant="primary" size="sm" disabled={!!busy}
                        onClick={async () => {

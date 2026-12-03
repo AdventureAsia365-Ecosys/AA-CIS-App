@@ -35,9 +35,9 @@ import { ChurnTreemap, QueueCharts, SortPicker, WindowLabel, useCardSort, useRan
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
-const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
-const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 } as const;
-const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 14 } as const;
+const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
+const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm } as const;
+const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: SPACE.md } as const;
 
 function useActivityT() {
   return useT(ACTIVITY);
@@ -127,7 +127,7 @@ function ThroughputChart({ app, t }: { app: QueueApp; t: AT }) {
       <div style={{ width: "100%", height: 200 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: Y_AXIS.marginLeft }}>
-            <XAxis dataKey="label" tick={{ fontSize: 10, fill: c.axis }} interval="preserveStartEnd" minTickGap={12} />
+            <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: c.axis }} interval="preserveStartEnd" minTickGap={12} />
             <YAxis allowDecimals={false} tick={{ fontSize: Y_AXIS.fontSize, fill: c.axis }} width={Y_AXIS.width} />
             <Tooltip {...CHART_TOOLTIP} />
             <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
@@ -267,7 +267,7 @@ export function MergeQueueTab() {
     <div style={grid} data-testid="delivery-queue-tab">
       <span style={small} data-testid="delivery-queue-intro">{t("queueIntro", when)}</span>
       <TabState q={q} empty={t("noQueueApps")} t={t} />
-      {apps.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+      {apps.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
         <RepoPicker apps={apps} active={app?.id ?? "all"} t={t}
           onPick={(id) => set("repo", id === "all" ? null : id)} />
         {!app && <SortPicker value={sort} onChange={setSort}
@@ -332,13 +332,13 @@ function KindBar({ win, t }: { win: GitWindow | undefined; t: AT }) {
   const shares = kindShares(win?.by_kind);
   if (!shares.length) return <span style={small}>{t("noCommits")}</span>;
   return (
-    <div style={{ display: "grid", gap: 6 }}>
+    <div style={{ display: "grid", gap: SPACE.xs }}>
       <div aria-hidden style={{ display: "flex", height: 10, borderRadius: 5, overflow: "hidden", background: K.line2 }}>
         {shares.map((s) => <span key={s.kind} style={{ width: `${s.share * 100}%`, background: colors[s.kind] }} />)}
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
         {shares.map((s) => (
-          <span key={s.kind} style={{ ...small, display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <span key={s.kind} style={{ ...small, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <span aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: colors[s.kind] }} />
             {t(`kind${s.kind}` as Key)}: {s.n} ({fmtRatio(s.share)})
           </span>
@@ -356,8 +356,8 @@ function KindChart({ apps, period, t }: { apps: GitApp[]; period: string; t: AT 
       <div style={{ width: "100%", height: Math.max(160, rows.length * 34 + 60) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}>
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: colors.axis }} />
-            <YAxis type="category" dataKey="name" width={96} tick={{ fontSize: 11, fill: colors.axis }} />
+            <XAxis type="number" allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: colors.axis }} />
+            <YAxis type="category" dataKey="name" width={96} tick={{ fontSize: TYPE.caption, fill: colors.axis }} />
             <Tooltip {...CHART_TOOLTIP} />
             <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
             {COMMIT_KINDS.map((k) => <Bar key={k} dataKey={k} name={t(`kind${k}` as Key)} stackId="k" fill={colors[k]}
@@ -449,7 +449,7 @@ function CommitGraph({ app, t }: { app: GitApp; t: AT }) {
                 borderRadius: c.parents.length > 1 ? 2 : 5, background: colors[c.kind ?? "human"] ?? K.muted,
                 border: `2px solid ${K.card}` }} />
             </span>
-            <span style={{ display: "grid", gap: SPACE["2xs"], padding: "4px 0 10px", minWidth: 0 }}>
+            <span style={{ display: "grid", gap: SPACE["2xs"], padding: `${SPACE.xs} 0 ${SPACE.sm}`, minWidth: 0 }}>
               <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{c.title ?? "—"}</span>
               <span style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
                 <Ext href={safeGithubUrl(c.url)}><span style={{ fontFamily: mono }}>{shortSha(c.sha)}</span></Ext>
@@ -476,7 +476,7 @@ function WeeklyChart({ app, t }: { app: GitApp; t: AT }) {
     <div style={{ width: "100%", height: 140 }} data-testid="git-weekly">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: Y_AXIS.marginLeft }}>
-          <XAxis dataKey="label" tick={{ fontSize: 10, fill: c.axis }} interval="preserveStartEnd" minTickGap={12} />
+          <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: c.axis }} interval="preserveStartEnd" minTickGap={12} />
           <YAxis allowDecimals={false} tick={{ fontSize: Y_AXIS.fontSize, fill: c.axis }} width={Y_AXIS.width} />
           <Tooltip {...CHART_TOOLTIP} />
           <Bar dataKey="n" name={t("commitsPerWeek")} fill={c.bar} isAnimationActive={false} />
@@ -554,9 +554,9 @@ function GitOverview({ apps, period, t, open }: { apps: GitApp[]; period: string
                   testId={`git-card-window-${a.id}`} />}</span>}
               actions={<Button size="sm" variant="secondary" onClick={() => open(a.id)} testId={`git-open-${a.id}`}>
                 {t("details")}</Button>}>
-              <div style={{ display: "grid", gap: 10 }}>
+              <div style={{ display: "grid", gap: SPACE.sm }}>
                 <Heatmap app={a} t={t} />
-                <span style={{ ...small, display: "inline-flex", gap: 6, alignItems: "center" }}>
+                <span style={{ ...small, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
                   <GitCommitHorizontal size={13} /> {t("commits")}: {fmtNum(win?.commits)} ·
                   {" "}{fmtLines(win?.additions, win?.deletions)} · {t("merges")}: {fmtNum(win?.merges)}
                 </span>
@@ -576,7 +576,7 @@ function GitPickers({ apps, active, keys, period, t }: {
 }) {
   const { set, setMany } = useUrlFilters();
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
       <RepoPicker apps={apps} active={active} t={t}
         onPick={(id) => setMany({ repo: id === "all" ? null : id, dir: null })} />
       {keys.length > 1 && !apps[0]?.git.range && <SegmentedControl<string> label={t("windowPicker")} size="sm" value={period}

@@ -48,7 +48,7 @@ function ChangeCell({ r, t }: { r: CatalogueRow; t: CT }) {
   const label = t(`edit_${r.editable_via}` as "edit_none");
   const external = r.edit_href?.startsWith("https://");
   return (
-    <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
+    <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
       <Badge tone={r.editable_via === "settings" ? "success" : r.editable_via === "terraform" ? "info" : "neutral"}
         dot={false}>{label}</Badge>
       {r.edit_href && (external
@@ -119,7 +119,7 @@ function Sources({ data, t }: { data: CatalogueResp; t: CT }) {
           {t("staleNotice", stale.map((s) => t(`source_${s}` as "source_aws")).join(", "))}
         </p>
       )}
-      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
+      <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }}>
         {SOURCES.map((s) => {
           const f = data.freshness[s];
           if (!f) return null;
@@ -229,7 +229,7 @@ export default function AlertsCatalogue() {
         actions={<Button size="sm" variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
           <RefreshCw size={13} /> {t("refresh")}</Button>}
       />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <Kpis data={data} t={t} />
         {q.error && !data && <ErrorState message={`${t("loadError")} ${(q.error as Error).message}`}
           onRetry={() => void q.refetch()} />}
@@ -241,7 +241,7 @@ export default function AlertsCatalogue() {
             <Sources data={data} t={t} />
             <CatalogueTable data={data} t={t} />
             <Section title={t("gapsTitle")} description={t("gapsNote")} testId="alerts-gaps">
-              <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+              <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }}>
                 {data.gaps.map((g) => <li key={g.key} style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.5 }}>
                   {g.text}</li>)}
               </ul>

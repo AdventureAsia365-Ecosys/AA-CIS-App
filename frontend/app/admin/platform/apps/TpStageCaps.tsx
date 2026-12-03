@@ -106,7 +106,7 @@ export function TripPlannerCapsSection() {
       bodyStyle={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.sm }}>
           <KpiTile size="sm" label={t("combined")} value={q.isLoading ? undefined : usd(s?.cost_usd)}
             hint={s ? `${t("combinedOf", usd(s.cap_usd))} · ${s.pct_of_cap ?? 0} %` : undefined}
             hintTone={s?.near_cap ? "warning" : "neutral"} testId="cost-tp-caps-combined" />

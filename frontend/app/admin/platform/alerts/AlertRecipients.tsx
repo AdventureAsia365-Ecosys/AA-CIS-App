@@ -117,8 +117,8 @@ function Notice({ tone, children }: { tone: "warning" | "info" | "danger"; child
     <div
       role={tone === "info" ? "status" : "alert"}
       style={{
-        display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 14px", borderRadius: RADIUS.md,
-        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: 14,
+        display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md,
+        background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: SPACE.md,
       }}
     >
       <AlertTriangle size={16} style={{ flex: "none", marginTop: SPACE["2xs"] }} />
@@ -131,7 +131,7 @@ function LockedRow({ email, label, state }: { email: string; label: string; stat
   const t = useT(ALERTS);
   const lang = useLang();
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}` }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", padding: `${SPACE.sm} 0`, borderTop: `1px solid ${K.line}` }}>
       <Lock size={14} style={{ color: K.muted, flex: "none" }} aria-label={t("locked")} />
       <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{email}</span>
       {state !== undefined && (
@@ -151,7 +151,7 @@ function TopicChoice({ topics, value, onChange }: {
   const t = useT(ALERTS);
   if (!topics.includes("page")) return null;
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
+    <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
       {t("topic")}
       <Select
         value={value}
@@ -245,7 +245,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
           {t("awsSendsFrom")} <span style={{ fontFamily: mono }}>no-reply@sns.amazonaws.com</span>{t("awsSubject")}{" "}
           {limits ? t("used", active, limits.max_active) : ""}
         </p>
-        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
           {t("email")}
           <Input
             type="email"
@@ -273,7 +273,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
                 <Button variant="secondary" onClick={() => { setEmail(suggestion); setKeepTypo(false); }}>
                   {t("use", suggestion)}
                 </Button>
-                <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: TYPE.small }}>
+                <label style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small }}>
                   <Checkbox id="alert-keep-typo" checked={keepTypo} onChange={(e) => setKeepTypo(e.target.checked)} />
                   {t("keepTyped")}
                 </label>
@@ -286,7 +286,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
             {t("outside", "adventure.asia")}
           </Notice>
         )}
-        <label style={{ display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>
           {t("note")}
           <Input
             type="text"
@@ -307,7 +307,7 @@ function AddModal({ open, onClose, onAdded, limits, active, topics }: {
 }
 
 const inputStyle: React.CSSProperties = {
-  padding: "8px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
+  padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
   fontSize: TYPE.small, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
@@ -432,7 +432,7 @@ export default function AlertRecipients() {
       cell: (c) => {
         const r = c.row.original;
         return (
-          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             <Badge tone={statusTone(r)} dot={false}>{statusLabel(r, aw)}</Badge>
             {r.status === "pending" && (
               <span style={{ fontSize: TYPE.caption, color: K.muted, maxWidth: 240 }}>
@@ -475,7 +475,7 @@ export default function AlertRecipients() {
         const wait = Math.max(secondsUntil(r.resend_available_at, now), secondsUntil(
           blockedUntil[r.id] ? new Date(blockedUntil[r.id]).toISOString() : null, now));
         return (
-          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
+          <div style={{ display: "flex", gap: SPACE.xs, justifyContent: "flex-end", flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
             {r.status === "pending" && (
               <Button size="sm" variant="secondary" disabled={busy !== null || wait > 0} onClick={() => void resend(r)}
                 title={wait > 0 ? t("availableIn", formatWait(wait, aw)) : t("resendTitle")}>
@@ -567,7 +567,7 @@ export default function AlertRecipients() {
             {data.ops_fallback_email && (
               <LockedRow email={data.ops_fallback_email} label={t("opsFallback")} />
             )}
-            <div style={{ marginTop: 10 }}>
+            <div style={{ marginTop: SPACE.sm }}>
               <DataTable<AlertRecipient>
                 tableId="platform-alert-recipients"
                 data={data.recipients}
@@ -656,5 +656,5 @@ export default function AlertRecipients() {
 }
 
 const summaryStyle: React.CSSProperties = {
-  cursor: "pointer", fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans, padding: "6px 0",
+  cursor: "pointer", fontSize: TYPE.body, fontWeight: 700, color: K.ink, fontFamily: sans, padding: `${SPACE.xs} 0`,
 };

@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { scoreColor } from "./TourDetailPanelV2";
 import { overSeoMax, scoreTone, seoMaxLabel, type ScoreBands } from "@/lib/qualityThresholds";
 import { useScoreBands, useSeoBands } from "./useQualityThresholds";
-import { K, Badge, IconButton, Tabs, mono, serif, useT, type Tone, SPACE, TYPE } from "../../_kit";
+import { K, Badge, IconButton, Tabs, mono, serif, useT, type Tone, SPACE, TYPE, negSpace } from "../../_kit";
 import { M } from "./tour.messages";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -76,8 +76,8 @@ function badgeTone(s: number, bands: ScoreBands | undefined): Tone {
 function ScoreRow({ label, score }: { label: string; score: number | null }) {
   const bands = useScoreBands();
   return (
-    <div style={{ marginBottom: 7 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
+    <div style={{ marginBottom: SPACE.sm }}>
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: SPACE["2xs"] }}>
         <span style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</span>
         <span style={{ fontSize: TYPE.caption, fontWeight: 700, fontFamily: mono, color: scoreColor(score, bands) }}>
           {score != null ? score.toFixed(1) : "—"}
@@ -151,10 +151,10 @@ export function CompareModal({ tourIds, onClose }: {
     }}>
       {/* Modal header */}
       <div style={{
-        padding: "14px 24px", borderBottom: `1px solid ${K.line}`,
+        padding: `${SPACE.md} ${SPACE.xl}`, borderBottom: `1px solid ${K.line}`,
         background: K.bg, flexShrink: 0,
       }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: SPACE.sm }}>
           <div style={{ fontFamily: serif, fontSize: TYPE.h2, fontWeight: 500, color: K.ink }}>
             {t("comparing", n)}
           </div>
@@ -195,9 +195,9 @@ export function CompareModal({ tourIds, onClose }: {
                 borderRight: idx < n - 1 ? `1px solid ${K.line}` : undefined,
               }}>
                 {/* Column header (fixed) */}
-                <div style={{ padding: "14px 16px", borderBottom: `1px solid ${K.line}`, flexShrink: 0, background: K.card }}>
+                <div style={{ padding: `${SPACE.md} ${SPACE.lg}`, borderBottom: `1px solid ${K.line}`, flexShrink: 0, background: K.card }}>
                   {/* Badges */}
-                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 7 }}>
+                  <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", marginBottom: SPACE.sm }}>
                     {raw?.country && <Badge tone="info">{raw.country}</Badge>}
                     {raw?.pipeline_status && (
                       <Badge tone={raw.pipeline_status === "published" ? "success" : "neutral"}>
@@ -215,14 +215,14 @@ export function CompareModal({ tourIds, onClose }: {
                     {gen?.aa_name || raw?.src_name || tourId.slice(0, 8)}
                   </div>
                   {/* Config */}
-                  <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10 }}>
-                    <span style={{ marginRight: 10 }}>{t("model")}: <strong>{modelShort(gen?.model_editorial)}</strong></span>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.sm }}>
+                    <span style={{ marginRight: SPACE.sm }}>{t("model")}: <strong>{modelShort(gen?.model_editorial)}</strong></span>
                     <span>v{gen?.version_num ?? "—"}</span>
                   </div>
                   {/* Quality scores */}
                   <ScoreRow label={t("sOverall")} score={gen?.score_overall ?? null} />
                   {judgeCapped && (
-                    <div style={{ marginTop: -3, marginBottom: 7 }}>
+                    <div style={{ marginTop: negSpace(0.5), marginBottom: SPACE.sm }}>
                       <Badge tone="warning">{t("judgeCapped", fmtScore(vAvg))}</Badge>
                     </div>
                   )}
@@ -232,11 +232,11 @@ export function CompareModal({ tourIds, onClose }: {
                   <ScoreRow label={t("sQuality")} score={gen?.score_quality ?? null} />
 
                   {/* AA-209: brand judge (GPT-4.1) — guarded for older versions with no judge metadata */}
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${K.line}` }}>
-                    <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
+                  <div style={{ marginTop: SPACE.sm, paddingTop: SPACE.sm, borderTop: `1px solid ${K.line}` }}>
+                    <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: SPACE.xs }}>
                       {t("brandJudge")}
                     </div>
-                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+                    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
                       {gen?.judge ? (
                         <>
                           <Badge tone="accent">{t("fit", fmtScore(gen.judge.brand_fit))}</Badge>
@@ -255,7 +255,7 @@ export function CompareModal({ tourIds, onClose }: {
                       )}
                     </div>
                     {gen?.judge?.feedback && (
-                      <div style={{ fontSize: TYPE.caption, color: K.body, lineHeight: 1.5, marginTop: 6 }}>
+                      <div style={{ fontSize: TYPE.caption, color: K.body, lineHeight: 1.5, marginTop: SPACE.xs }}>
                         {gen.judge.feedback}
                       </div>
                     )}
@@ -276,7 +276,7 @@ export function CompareModal({ tourIds, onClose }: {
 
                   {activeTab === "highlights" && (
                     (gen?.aa_highlights?.length ?? 0) > 0 ? (
-                      <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+                      <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
                         {(gen?.aa_highlights || []).map((h, i) => (
                           <li key={i} style={{ fontSize: TYPE.small, color: K.body }}>{h}</li>
                         ))}
@@ -294,7 +294,7 @@ export function CompareModal({ tourIds, onClose }: {
                     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
                       {gen?.seo_title && (
                         <div>
-                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 3 }}>
+                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE["2xs"] }}>
                             {t("title")} <span style={{ color: (overSeoMax(gen.seo_title.length, seo, "title") ? K.amber : K.muted2) }}>({gen.seo_title.length}/{seoMaxLabel(seo, "title")})</span>
                           </div>
                           <div style={{ fontSize: TYPE.small, color: K.ink }}>{gen.seo_title}</div>
@@ -302,7 +302,7 @@ export function CompareModal({ tourIds, onClose }: {
                       )}
                       {gen?.seo_meta && (
                         <div>
-                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 3 }}>
+                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE["2xs"] }}>
                             {t("meta")} <span style={{ color: (overSeoMax(gen.seo_meta.length, seo, "meta") ? K.amber : K.muted2) }}>({gen.seo_meta.length}/{seoMaxLabel(seo, "meta")})</span>
                           </div>
                           <div style={{ fontSize: TYPE.small, color: K.body }}>{gen.seo_meta}</div>
@@ -310,8 +310,8 @@ export function CompareModal({ tourIds, onClose }: {
                       )}
                       {(gen?.seo_keywords_used?.length ?? 0) > 0 && (
                         <div>
-                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("keywords")}</div>
-                          <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+                          <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("keywords")}</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
                             {(gen?.seo_keywords_used || []).map((kw, i) => (
                               <span key={i} style={{
                                 fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 12,

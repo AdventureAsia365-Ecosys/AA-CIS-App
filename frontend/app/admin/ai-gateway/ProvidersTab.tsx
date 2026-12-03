@@ -428,7 +428,7 @@ function ProvidersOverview() {
       <Section title={t("groupLlm")} description={t("groupLlmHelp")} padded={false}>
         <ProviderTable id="ai-gateway-llm" rows={groups.llm} loading={!data} empty={t("emptyLlm")} />
         {data?.unattributed_llm && data.unattributed_llm.month_calls > 0 && (
-          <div style={{ ...small, padding: "10px 16px", borderTop: `1px solid ${K.line}` }}>
+          <div style={{ ...small, padding: `${SPACE.sm} ${SPACE.lg}`, borderTop: `1px solid ${K.line}` }}>
             <strong style={{ color: K.ink }}>{t("unattributed")}</strong>{" "}
             <span style={{ fontFamily: mono }}>
               {usd(data.unattributed_llm.today_usd)} · {usd(data.unattributed_llm.month_usd)}
@@ -552,7 +552,7 @@ function RequeueRefusedJobs({ canRun }: { canRun: boolean }) {
           : <div role="alert" style={{ ...small, color: K.danger }}>{error}</div>
         : last
           ? (
-            <div style={{ display: "grid", gap: 6, justifyItems: "start" }} data-testid="ai-gateway-requeue-last">
+            <div style={{ display: "grid", gap: SPACE.xs, justifyItems: "start" }} data-testid="ai-gateway-requeue-last">
               <span style={small}>{t("requeueLast", last.requeued, last.expected)}</span>
               {last.next && (
                 <>
@@ -578,7 +578,7 @@ function RequeueRefusedJobs({ canRun }: { canRun: boolean }) {
           : nextFromPreview ? t("requeueNext") : t("requeueNothing")}
         error={error || null}
         body={preview && (
-          <div style={{ display: "grid", gap: 6, fontSize: TYPE.small, color: K.body }}>
+          <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small, color: K.body }}>
             <span>{t("requeueMatched", preview.matched, preview.since.slice(0, 10))}</span>
             <span><strong style={{ color: K.ink }}>{t("requeueEligible", preview.eligible)}</strong></span>
             {preview.held_count > 0 && <span>{t("requeueHeld", preview.held_count)}</span>}

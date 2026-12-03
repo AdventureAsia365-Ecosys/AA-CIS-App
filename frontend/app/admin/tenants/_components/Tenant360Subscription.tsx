@@ -130,7 +130,7 @@ function AddOnDrawer({ tenantId, data, start, onClose }: {
           </Button>
         </div>
       }>
-      <div data-testid="addon-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="addon-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <Field label={t("fieldProduct")}>
           <Select value={product} disabled={!!start || run.isPending}
             onChange={(e) => {
@@ -240,7 +240,7 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
       footer={<OverrideFooter canRemove={!!existing && !readOnly} canSave={!readOnly} busy={busy}
         saving={save.isPending} removing={remove.isPending} blocked={!body} onRemove={() => setRemoving(true)}
         onSave={() => { setApiError(""); save.mutate(); }} onClose={onClose} />}>
-      <div data-testid="override-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="override-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {readOnly && <p style={small}>{t("readOnlyView")}</p>}
         <Field label={t("fieldFeature")}>
           <Select value={d.feature_key} disabled={!!existing || busy} placeholder={t("err_feature")}
@@ -348,7 +348,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
         if (r.product === "content") return null;
         const live = LIVE_STATUSES.includes(r.status);
         return (
-          <span style={{ display: "inline-flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}>
             <Button size="sm" variant="secondary" onClick={() => setAddOn({ start: r })}>{t("change")}</Button>
             {live && <Button size="sm" variant="ghost" onClick={() => setCancelling(r)}>{t("cancelAddOn")}</Button>}
           </span>
@@ -387,7 +387,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
       } },
     { accessorKey: "expires_at", header: t("colExpires"),
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
           {c.row.original.expires_at ? <DateText value={c.row.original.expires_at} /> : t("none")}
           <Badge tone={c.row.original.active ? "success" : "neutral"} dot={false}>
             {c.row.original.active ? t("active") : t("expired")}
@@ -406,7 +406,7 @@ function SubscriptionTab({ tenantId }: { tenantId: string }) {
 
   return (
     <div data-testid={`tenant-subscription-${tenantId}`}
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.small }}>
         <span style={{ color: K.muted }}>{t("account")}</span>
         <Badge tone={statusTone(acct.account_status)}>{acct.account_status}</Badge>

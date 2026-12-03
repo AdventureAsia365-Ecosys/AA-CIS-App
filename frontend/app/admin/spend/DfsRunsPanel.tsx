@@ -242,7 +242,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
               emptyDescription={t("nothingLogged", rangeLabel)}
             />
           </div>
-          {data.truncated && <div style={{ ...noteStyle, marginTop: 6 }}>{t("top200")}</div>}
+          {data.truncated && <div style={{ ...noteStyle, marginTop: SPACE.xs }}>{t("top200")}</div>}
           {inferOn && data.inferred && (
             <div style={{ marginTop: SPACE.lg }}>
               <PanelTitle>{t("matchedTitle")}</PanelTitle>

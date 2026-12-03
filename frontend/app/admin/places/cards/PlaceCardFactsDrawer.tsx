@@ -15,7 +15,7 @@ import type { FactEdit, PlaceCardDetail, PlaceCardFactRow } from "./shared";
 import { FD } from "./messages";
 
 const fieldStyle: React.CSSProperties = {
-  fontSize: TYPE.small, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card,
+  fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card,
   color: K.ink3, width: "100%", boxSizing: "border-box", fontFamily: "inherit",
 };
 
@@ -71,8 +71,8 @@ function FactsForm({ card, onSaved }: { card: PlaceCardDetail; onSaved: (c: Plac
         const d = draftOf(r);
         const changed = edits.some((e) => e.index === r.index);
         return (
-          <div key={r.index} style={{ border: `1px solid ${changed ? K.accent : K.line}`, borderRadius: 8, padding: 10,
-                                      display: "flex", flexDirection: "column", gap: 6, opacity: d.drop ? 0.55 : 1 }}>
+          <div key={r.index} style={{ border: `1px solid ${changed ? K.accent : K.line}`, borderRadius: 8, padding: SPACE.sm,
+                                      display: "flex", flexDirection: "column", gap: SPACE.xs, opacity: d.drop ? 0.55 : 1 }}>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
               <span style={{ fontSize: TYPE.caption, color: K.muted }}>#{r.index + 1}</span>
               <Select value={d.kind} disabled={d.drop || !isAdmin} onChange={(e) => set(r, { kind: e.target.value })}

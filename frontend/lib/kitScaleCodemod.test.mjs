@@ -3,7 +3,8 @@
 // spacing in CIS page code onto TYPE / SPACE / space(). These tests pin what it rewrites (on-scale values, the audit's
 // snaps), what it must leave alone (off-scale spacing, non-style JSX attributes such as a chart tick, invalid unitless
 // strings, em), how it imports the names, and that a second run changes nothing. The last test keeps the CIS admin shell
-// (app/_kit outside core, exempt from the page lint) on the scale: its raw literals may only shrink.
+// (app/_kit outside core, exempt from the page lint) on the scale: its raw literals may only shrink. Slice 2 adds the
+// reviewed --off-scale mode (nearest step, a tie to the smaller step) and --svg (SVG presentation attributes).
 // Run: npm run test:unit (needs node_modules: eslint, @typescript-eslint/parser).
 
 import assert from "node:assert/strict";
@@ -16,20 +17,22 @@ import tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 
 import { plugin } from "../app/_kit/core/eslint-kit.mjs";
-import { FONT_SNAP, FONT_STEPS, SPACE_EXPR, codemodRule, fontExpr, tokenPx } from "../scripts/kit-scale-codemod.mjs";
+import {
+  FONT_SNAP, FONT_STEPS, SPACE_EXPR, codemodRule, fontExpr, nearestStep, spaceExpr, tokenPx,
+} from "../scripts/kit-scale-codemod.mjs";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const KIT = join(FRONTEND, "app/_kit");
 const PAGE = join(FRONTEND, "app/admin/demo-area/DemoCard.tsx");
 
 /** Run the codemod rule (with fixes) over `code` as if it were the file `filename`. */
-function run(code, { filename = PAGE, snap = true } = {}) {
+function run(code, { filename = PAGE, snap = true, offScale = false, svg = false } = {}) {
   const linter = new Linter({ configType: "flat" });
   const config = [{
     files: ["**/*.{ts,tsx}"],
     languageOptions: { parser: tsParser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { codemod: { rules: { scale: codemodRule } } },
-    rules: { "codemod/scale": ["error", { snap, kitDir: KIT, stats: false }] },
+    rules: { "codemod/scale": ["error", { snap, offScale, svg, kitDir: KIT, stats: false }] },
   }];
   const out = linter.verifyAndFix(code, config, { filename });
   const fatal = out.messages.find((m) => m.fatal);
@@ -144,6 +147,57 @@ test("idempotent: a second run changes nothing", () => {
   const once = run(src);
   assert.notEqual(once, src);
   assert.equal(run(once), once);
+});
+
+// ── slice 2: the reviewed off-scale mode and SVG attributes ───────────────────────────────────────────────────────
+
+test("off-scale snap: nearest step, a tie goes to the smaller step, never to 0, fonts clamp to 12..28", () => {
+  assert.equal(nearestStep(6, [4, 8]), 4);
+  assert.equal(nearestStep(7, [4, 8]), 8);
+  const space = (px) => spaceExpr(px, true);
+  assert.deepEqual([1, 3, 5, 6, 7, 9, 10, 11, 14, 18, 22, 26, 28, 30, 60].map(space), [
+    'SPACE["2xs"]', 'SPACE["2xs"]', "SPACE.xs", "SPACE.xs", "SPACE.sm", "SPACE.sm", "SPACE.sm", "SPACE.md", "SPACE.md",
+    "SPACE.lg", "space(5)", "SPACE.xl", "SPACE.xl", 'SPACE["2xl"]', 'SPACE["5xl"]',
+  ]);
+  assert.equal(spaceExpr(6), null, "default mode: on-scale only");
+  assert.equal(spaceExpr(36, true), null, "36 px is the kit frame inset: never snapped");
+  assert.equal(run('import { K } from "../../_kit";\nexport const s = { padding: isPhone ? "12px 16px" : "14px 36px", c: K.ink };\n',
+    { offScale: true }).split("\n")[1], 'export const s = { padding: isPhone ? "12px 16px" : "14px 36px", c: K.ink };',
+    "a frame-aligned shorthand stays whole (both branches)");
+  assert.equal(spaceExpr(0, true), null, "0 is not a spacing token");
+  const font = (px) => fontExpr(px, true, true);
+  assert.deepEqual([9, 11, 12.5, 13.5, 14.5, 15, 17, 18, 22, 26, 36].map(font), [
+    "TYPE.caption", "TYPE.caption", "TYPE.small", "TYPE.body", "TYPE.body", "TYPE.body", "TYPE.h3", "TYPE.h3", "TYPE.h2",
+    "TYPE.h1", "TYPE.metric",
+  ]);
+});
+
+test("--off-scale rewrites off-scale spacing and font sizes; negatives, em and charts stay", () => {
+  const src = [
+    'import { K } from "../../_kit";',
+    'export const s = { padding: "6px 10px", gap: 14, margin: "0 1px", fontSize: 15, marginTop: -6, marginLeft: "1em" };',
+    "export const f = (p: boolean) => ({ padding: p ? 4 : \"6px 10px\", fontSize: p ? 18 : 22, c: K.ink });",
+    "export const C = () => <YAxis tick={{ fontSize: 10 }} />;",
+    "",
+  ].join("\n");
+  const out = run(src, { offScale: true }).split("\n");
+  assert.equal(out[0], 'import { K, SPACE, TYPE } from "../../_kit";');
+  assert.equal(out[1],
+    'export const s = { padding: `${SPACE.xs} ${SPACE.sm}`, gap: SPACE.md, margin: `0 ${SPACE["2xs"]}`, fontSize: TYPE.body, marginTop: -6, marginLeft: "1em" };');
+  assert.equal(out[2], "export const f = (p: boolean) => ({ padding: p ? SPACE.xs : `${SPACE.xs} ${SPACE.sm}`, fontSize: p ? TYPE.h3 : TYPE.h2, c: K.ink });");
+  assert.equal(out[3], "export const C = () => <YAxis tick={{ fontSize: 10 }} />;");
+  assert.equal(run(out.join("\n"), { offScale: true }), out.join("\n"), "idempotent");
+});
+
+test("--svg rewrites SVG presentation attributes: a chart tick and a <text> fontSize", () => {
+  const src = [
+    'import { K } from "../../_kit";',
+    "export const C = () => <g><YAxis tick={{ fontSize: 10, fill: K.ink }} /><text fontSize={11}>a</text><text fontSize=\"12\">b</text></g>;",
+    "",
+  ].join("\n");
+  assert.equal(run(src, { offScale: true, svg: true }).split("\n")[1],
+    "export const C = () => <g><YAxis tick={{ fontSize: TYPE.caption, fill: K.ink }} /><text fontSize={TYPE.caption}>a</text><text fontSize={TYPE.caption}>b</text></g>;");
+  assert.equal(run(src, { offScale: true }), src, "without --svg the attributes stay");
 });
 
 // ── the CIS admin shell stays on the scale ────────────────────────────────────────────────────────────────────────

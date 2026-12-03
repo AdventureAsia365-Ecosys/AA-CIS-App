@@ -67,7 +67,7 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
       <Section>
         <Eyebrow>{t("brandThreshold")}</Eyebrow>
         <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm }}>
-          <span style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: 36, fontWeight: 600, color: K.ink, letterSpacing: "-0.03em" }}>
+          <span style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: TYPE.metric, fontWeight: 600, color: K.ink, letterSpacing: "-0.03em" }}>
             {gates.brand_audit_threshold.toFixed(1)}
           </span>
           <span style={{ fontSize: TYPE.body, color: K.muted }}>/&nbsp;10</span>
@@ -86,7 +86,7 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
         <Eyebrow>{t("dedupKey")}</Eyebrow>
         <code style={{
           display: "block", fontFamily: mono, fontSize: TYPE.caption,
-          background: K.bg, padding: "10px 14px", borderRadius: 8,
+          background: K.bg, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8,
           color: K.body, border: `1px solid ${K.line}`, wordBreak: "break-all",
         }}>
           {gates.dedup_key}
@@ -102,7 +102,7 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
           {gates.pipeline_flow.map((step, i) => (
             <div key={step} style={{ display: "flex", alignItems: "center" }}>
               <div style={{
-                padding: "6px 14px", borderRadius: 20,
+                padding: `${SPACE.xs} ${SPACE.md}`, borderRadius: 20,
                 background: alpha(K.accent, 8), color: K.accentDeep,
                 fontSize: TYPE.caption, fontWeight: 600, fontFamily: mono,
                 border: `1px solid ${alpha(K.accent, 19)}`,
@@ -110,12 +110,12 @@ function PipelineGatesTab({ gates }: { gates: SettingsData["pipeline_gates"] }) 
                 {step}
               </div>
               {i < gates.pipeline_flow.length - 1 && (
-                <div style={{ padding: "0 6px", color: K.muted2, fontSize: TYPE.h3 }}>→</div>
+                <div style={{ padding: `0 ${SPACE.xs}`, color: K.muted2, fontSize: TYPE.h3 }}>→</div>
               )}
             </div>
           ))}
         </div>
-        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 10, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm, fontFamily: sans }}>
           {t("flowHelp")}
         </p>
       </Section>
@@ -204,18 +204,18 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
           </span>
           <Badge tone="neutral">{t("readOnly")}</Badge>
         </div>
-        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: 6, fontFamily: sans }}>
+        <p style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.xs, fontFamily: sans }}>
           {t("seedKeyword")} <code style={{ fontFamily: mono }}>{t("seedPattern")}</code> {t("seedHelp")}
         </p>
       </Section>
 
       <Section>
         <Eyebrow>{t("customKeywords")}</Eyebrow>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginBottom: SPACE.sm }}>
           {keywords.map((kw, i) => (
             <span key={i} style={{
-              display: "inline-flex", alignItems: "center", gap: 5,
-              padding: "4px 10px", borderRadius: 999,
+              display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+              padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 999,
               background: alpha(K.accent, 7), color: K.accentDeep,
               fontSize: TYPE.caption, fontWeight: 500, fontFamily: mono,
             }}>
@@ -239,7 +239,7 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
             onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addKeyword())}
             placeholder={t("addKeyword")}
             style={{
-              flex: 1, padding: "7px 12px", borderRadius: 8,
+              flex: 1, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8,
               border: `1px solid ${K.line}`, fontSize: TYPE.small,
               fontFamily: sans, outline: "none", color: K.body,
             }}
@@ -258,7 +258,7 @@ function SeoConfigTab({ seo: initialSeo, canEdit }: { seo: SettingsData["seo_con
           readOnly={!canEdit}
           rows={6}
           style={{
-            width: "100%", padding: "10px 12px", borderRadius: 8,
+            width: "100%", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8,
             border: `1px solid ${K.line}`, fontSize: TYPE.caption,
             fontFamily: mono, outline: "none", color: K.body,
             resize: "vertical", boxSizing: "border-box",

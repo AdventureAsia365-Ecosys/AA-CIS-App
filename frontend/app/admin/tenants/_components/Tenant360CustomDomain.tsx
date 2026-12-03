@@ -71,7 +71,7 @@ function AddDomainDrawer({ tenantId, onClose }: { tenantId: string; onClose: () 
           </span>
         </div>
       }>
-      <div data-testid="tp-domain-drawer" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="tp-domain-drawer" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <p style={small}>{t("hint")}</p>
         <Field label={t("fieldDomain")} hint={t("fieldDomainHint")} required error={fieldError}>
           <Input value={host} placeholder="trip.agency-name.com" disabled={save.isPending} maxLength={253}
@@ -94,7 +94,7 @@ function DnsRecords({ d }: { d: CustomDomain }) {
       <span style={{ ...small, fontWeight: 600 }}>{t("records")}</span>
       {d.dns_records.map((r) => (
         <div key={`${r.purpose}:${r.name}`} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0,
-          padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6 }}>
+          padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6 }}>
           <span style={small}>{t(`purpose_${r.purpose}`)}</span>
           <span style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", minWidth: 0 }}>
             <span style={small}>{t("colType")}</span><span style={code}>{r.type}</span>
@@ -152,7 +152,7 @@ function DomainButtons({ d, actions, onRemove }: { d: CustomDomain; actions: Dom
   const t = useT(T360_DOMAIN);
   const { remove, retry } = actions;
   return (
-    <span style={{ display: "inline-flex", gap: 6, marginLeft: "auto" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.xs, marginLeft: "auto" }}>
       {d.status === "failed" && (
         <Button size="sm" variant="secondary" disabled={retry.isPending} onClick={() => retry.mutate()}>
           {t("retry")}

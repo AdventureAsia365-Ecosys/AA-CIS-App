@@ -147,7 +147,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
         </Button>
       </>}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
-        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10, background: K.bg }}>
+        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, background: K.bg }}>
           <GuideDetails item={item} testId="settings-propose-guide" valueOf={valueOf} />
         </div>
         <ScopeFields item={item} value={scope} onChange={pickScope} />

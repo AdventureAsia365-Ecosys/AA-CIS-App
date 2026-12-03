@@ -159,7 +159,7 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
       data-testid="upload-stepper"
       style={{
         display: "flex", flexWrap: "wrap", alignItems: "center", rowGap: SPACE.sm,
-        minWidth: 0, maxWidth: "100%", margin: "0 0 28px", padding: 0, listStyle: "none",
+        minWidth: 0, maxWidth: "100%", margin: `0 0 ${SPACE.xl}`, padding: 0, listStyle: "none",
       }}
     >
       {STEPS.map((s, i) => {
@@ -176,7 +176,7 @@ function StepIndicator({ step }: { step: 1 | 2 | 3 | 4 | 5 }) {
           >
             <div style={{
               display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0,
-              padding: isPhone ? "7px 8px" : "7px 14px", borderRadius: 20,
+              padding: isPhone ? `${SPACE.sm} ${SPACE.sm}` : `${SPACE.sm} ${SPACE.md}`, borderRadius: 20,
               background: active ? K.accent : done ? K.successSoft : K.line2,
             }}>
               <div aria-hidden={showLabel ? undefined : true} style={{
@@ -211,7 +211,7 @@ const DL_LABEL: React.CSSProperties = {
   letterSpacing: "0.12em", color: K.muted, marginBottom: SPACE["2xs"],
 };
 const DL_VAL: React.CSSProperties = {
-  fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, marginBottom: 10,
+  fontSize: TYPE.caption, color: K.body, lineHeight: 1.6, marginBottom: SPACE.sm,
 };
 
 function DetailField({ label, value }: { label: string; value: string | null | undefined }) {
@@ -227,7 +227,7 @@ function DetailField({ label, value }: { label: string; value: string | null | u
 /** AA-1006 follow-up (S263 F2): a kit DataTable inside a flush card (`Section padded={false}`) sits at the card's
  * 20 px inset, the same as the header and filter rows: flush, its toolbar's Columns button touched the card border. */
 function TableInset({ children }: { children: React.ReactNode }) {
-  return <div data-testid="upload-table-inset" style={{ padding: "10px 20px 16px", minWidth: 0 }}>{children}</div>;
+  return <div data-testid="upload-table-inset" style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.lg}`, minWidth: 0 }}>{children}</div>;
 }
 
 // AA-1006: the parsed tours are a kit DataTable (`ReadyToursTable`); a click on a row shows that tour's source fields
@@ -291,8 +291,8 @@ function TourDetail({ tour }: { tour: TourPreview }) {
         : tour.src_itineraries)
     : null;
   return (
-    <div style={{ padding: "16px 20px 18px", background: K.bg, borderTop: `1px solid ${K.line}`, borderBottom: `1px solid ${K.line}` }}>
-      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 10 }}>{tour.src_name || "—"}</div>
+    <div style={{ padding: `${SPACE.lg} ${space(5)} ${SPACE.lg}`, background: K.bg, borderTop: `1px solid ${K.line}`, borderBottom: `1px solid ${K.line}` }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.sm }}>{tour.src_name || "—"}</div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: `0 ${SPACE["2xl"]}` }}>
         <div>
           <DetailField label={t("fSubtitle")}    value={tour.src_subtitle} />
@@ -432,17 +432,17 @@ function ToursReadySection({ tours, loading, onRefresh }: {
     <Section padded={false} style={{ marginTop: SPACE["2xl"] }}>
       {confirmDialog}
       <div style={{
-        padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
+        padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
           <span style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>
             {t("toursReady")}
           </span>
           {!loading && (
             <span style={{
               fontSize: TYPE.caption, background: K.accentTint, color: K.accentDeep,
-              padding: "2px 10px", borderRadius: 10, fontWeight: 700,
+              padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 10, fontWeight: 700,
             }}>{filtered.length}</span>
           )}
         </div>
@@ -464,14 +464,14 @@ function ToursReadySection({ tours, loading, onRefresh }: {
 
       {/* Filters */}
       {!loading && localTours.length > 0 && (
-        <div style={{ padding: "10px 20px", borderBottom: `1px solid ${K.line}`, display: "flex", gap: 10 }}>
+        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}`, display: "flex", gap: SPACE.sm }}>
           <Select value={filterCountry} onChange={e => handleCountry(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
+            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
             <option value="">{t("allCountries")}</option>
             {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
           </Select>
           <Select value={filterFile} onChange={e => handleFile(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card, maxWidth: 220 }}>
+            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card, maxWidth: 220 }}>
             <option value="">{t("allFiles")}</option>
             {uniqueFiles.map(f => <option key={f} value={f}>{stripUuidPrefix(f)}</option>)}
           </Select>
@@ -479,16 +479,16 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       )}
 
       {loading ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
         </div>
       ) : localTours.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noToursReady")}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noToursMatch")}
         </div>
       ) : (
@@ -535,7 +535,7 @@ function ToursReadySection({ tours, loading, onRefresh }: {
       {/* Trashed tours section */}
       {showTrashed && (
         <div style={{ borderTop: `2px dashed ${K.dangerBorder}`, marginTop: 0 }}>
-          <div style={{ padding: "10px 20px", background: K.dangerTint, display: "flex", alignItems: "center", gap: SPACE.sm }}>
+          <div style={{ padding: `${SPACE.sm} ${space(5)}`, background: K.dangerTint, display: "flex", alignItems: "center", gap: SPACE.sm }}>
             <Trash2 size={13} style={{ color: K.danger }} />
             <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.danger }}>
               {t("trashedTours")} {!trashedLoading && `(${trashedTours.length})`}
@@ -614,7 +614,7 @@ function UploadHistorySection({ history, loading, onRefresh }: {
   return (
     <Section padded={false} style={{ marginTop: space(5) }}>
       <div style={{
-        padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
+        padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
         display: "flex", alignItems: "center", justifyContent: "space-between",
       }}>
         <span style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>
@@ -627,14 +627,14 @@ function UploadHistorySection({ history, loading, onRefresh }: {
 
       {/* Filters */}
       {!loading && history.length > 0 && (
-        <div style={{ padding: "10px 20px", borderBottom: `1px solid ${K.line}`, display: "flex", gap: 10, alignItems: "center" }}>
+        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}`, display: "flex", gap: SPACE.sm, alignItems: "center" }}>
           <Select value={dateFilter} onChange={e => handleDate(e.target.value)}
-            style={{ padding: "5px 8px", borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
+            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
             <option value="all">{t("allTime")}</option>
             <option value="today">{t("today")}</option>
             <option value="week">{t("last7")}</option>
           </Select>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, border: `1px solid ${K.line}`, borderRadius: 6, padding: "5px 8px", background: K.card, flex: 1, maxWidth: 260 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, background: K.card, flex: 1, maxWidth: 260 }}>
             <Search size={12} style={{ color: K.muted2, flexShrink: 0 }} />
             <Input
               placeholder={t("searchFilename")}
@@ -647,16 +647,16 @@ function UploadHistorySection({ history, loading, onRefresh }: {
       )}
 
       {loading ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
         </div>
       ) : history.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noUploads")}
         </div>
       ) : filtered.length === 0 ? (
-        <div style={{ padding: 28, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           {t("noUploadsMatch")}
         </div>
       ) : (
@@ -811,7 +811,7 @@ function DuplicateReviewStep({
   if (loading) {
     return (
       <Section>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, color: K.muted, fontSize: TYPE.small }}>
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, color: K.muted, fontSize: TYPE.small }}>
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} />
           {t("loadingDups")}
         </div>
@@ -852,7 +852,7 @@ function DuplicateReviewStep({
             }}>
               {/* Header */}
               <div style={{
-                padding: "10px 16px", background: K.bg,
+                padding: `${SPACE.sm} ${SPACE.lg}`, background: K.bg,
                 borderBottom: `1px solid ${K.line}`,
                 display: "flex", alignItems: "center", justifyContent: "space-between",
               }}>
@@ -888,9 +888,9 @@ function DuplicateReviewStep({
                       : null],
                   ].map(([label, value]) => (
                     value ? (
-                      <div key={String(label)} style={{ marginBottom: 6 }}>
+                      <div key={String(label)} style={{ marginBottom: SPACE.xs }}>
                         <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
-                          letterSpacing: "0.1em", color: K.muted, marginBottom: 1 }}>{label}</div>
+                          letterSpacing: "0.1em", color: K.muted, marginBottom: SPACE["2xs"] }}>{label}</div>
                         <div style={{ fontSize: TYPE.caption, color: K.body }}>{value}</div>
                       </div>
                     ) : null
@@ -919,9 +919,9 @@ function DuplicateReviewStep({
                       : null],
                   ].map(([label, value]) => (
                     value ? (
-                      <div key={String(label)} style={{ marginBottom: 6 }}>
+                      <div key={String(label)} style={{ marginBottom: SPACE.xs }}>
                         <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase",
-                          letterSpacing: "0.1em", color: K.muted, marginBottom: 1 }}>{label}</div>
+                          letterSpacing: "0.1em", color: K.muted, marginBottom: SPACE["2xs"] }}>{label}</div>
                         <div style={{ fontSize: TYPE.caption, color: K.body }}>{value}</div>
                       </div>
                     ) : null
@@ -932,7 +932,7 @@ function DuplicateReviewStep({
               {/* Decision */}
               {!submitted[item.staging_id] && (
                 <div style={{
-                  padding: "10px 16px", borderTop: `1px solid ${K.line}`,
+                  padding: `${SPACE.sm} ${SPACE.lg}`, borderTop: `1px solid ${K.line}`,
                   display: "flex", alignItems: "center", gap: SPACE.md,
                 }}>
                   <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, flexShrink: 0 }}>
@@ -944,7 +944,7 @@ function DuplicateReviewStep({
                       ...prev, [item.staging_id]: e.target.value as Decision,
                     }))}
                     style={{
-                      padding: "5px 8px", borderRadius: 6,
+                      padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6,
                       border: `1px solid ${K.line}`, fontSize: TYPE.caption,
                       fontFamily: sans, background: K.card, flex: 1,
                     }}
@@ -992,7 +992,7 @@ function DuplicateReviewStep({
             <Button variant="secondary" onClick={onDone}>{t("backToUpload")}</Button>
             <a href="/admin/s1-rewrite" style={{
               display: "inline-flex", alignItems: "center", gap: SPACE.sm,
-              padding: "9px 18px", borderRadius: 8,
+              padding: `${SPACE.sm} ${SPACE.lg}`, borderRadius: 8,
               background: K.accent, border: `1px solid ${K.accent}`,
               fontSize: TYPE.small, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
             }}>
@@ -1256,7 +1256,7 @@ function TourContentTab() {
             >
               <input ref={fileInputRef} type="file" accept=".xlsx" multiple style={{ display: "none" }}
                 onChange={e => { if (e.target.files) addFiles(Array.from(e.target.files)); }} />
-              <Upload size={26} style={{ color: K.muted2, marginBottom: 10 }} />
+              <Upload size={26} style={{ color: K.muted2, marginBottom: SPACE.sm }} />
               <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>
                 {t("dropHere")}
               </div>
@@ -1276,7 +1276,7 @@ function TourContentTab() {
               <div style={{ marginBottom: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                 {fileStates.map(fs => (
                   <div key={fs.id} style={{
-                    display: "flex", alignItems: "center", gap: 10,
+                    display: "flex", alignItems: "center", gap: SPACE.sm,
                     background: K.bg, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`,
                     border: `1px solid ${K.line}`,
                   }}>
@@ -1298,13 +1298,13 @@ function TourContentTab() {
 
             <div style={{ display: "flex", alignItems: "center", gap: SPACE.lg, marginBottom: space(5) }}>
               <div>
-                <label style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: 5 }}>
+                <label style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: SPACE.xs }}>
                   {t("maxTours")}
                 </label>
                 <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
                   <Input type="number" min={1} max={500} value={maxTours}
                     onChange={e => setMaxTours(Math.min(500, Math.max(1, Number(e.target.value))))}
-                    style={{ width: 90, padding: "7px 10px", borderRadius: 7,
+                    style={{ width: 90, padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 7,
                       border: `1px solid ${K.line}`, background: K.card,
                       fontSize: TYPE.small, color: K.ink, fontFamily: sans }} />
                   <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("minMax")}</span>
@@ -1329,7 +1329,7 @@ function TourContentTab() {
         <div style={{ maxWidth: 560 }}>
           <Section>
             <Eyebrow>{t("stepUpload")}</Eyebrow>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               {fileStates.map(fs => (
                 <div key={fs.id} style={{ display: "flex", alignItems: "center", gap: SPACE.md }}>
                   <div style={{
@@ -1368,7 +1368,7 @@ function TourContentTab() {
       {step === 3 && (
         <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           {/* Summary cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
             {[
               { label: t("toursReadyCard"),   value: totalReady,   color: K.success },
               { label: t("toursBlockedCard"), value: totalBlocked, color: totalBlocked > 0 ? K.danger : K.muted2 },
@@ -1388,8 +1388,8 @@ function TourContentTab() {
                 ? `1px solid ${K.danger}` : undefined }} key={fs.id}>
               <div
                 style={{
-                  padding: "14px 20px", borderBottom: `1px solid ${K.line}`,
-                  display: "flex", alignItems: "center", gap: 10,
+                  padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
+                  display: "flex", alignItems: "center", gap: SPACE.sm,
                   cursor: "pointer",
                 }}
                 onClick={() => updateFile(fs.id, { expanded: !fs.expanded })}
@@ -1429,7 +1429,7 @@ function TourContentTab() {
                   {/* Ready tours table */}
                   {fs.status === "parsed" && (fs.parseResult?.ready_count ?? 0) > 0 && (
                     <div>
-                      <div style={{ padding: "10px 20px 4px", fontSize: TYPE.caption, fontWeight: 700,
+                      <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted }}>
                         {t("readyTours")}
                       </div>
@@ -1446,7 +1446,7 @@ function TourContentTab() {
                   {/* Blocked tours table */}
                   {fs.status === "parsed" && (fs.parseResult?.blocked_count ?? 0) > 0 && (
                     <div>
-                      <div style={{ padding: "10px 20px 4px", fontSize: TYPE.caption, fontWeight: 700,
+                      <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,
                         textTransform: "uppercase", letterSpacing: "0.12em", color: K.danger }}>
                         {t("blockedTours")}
                       </div>
@@ -1585,7 +1585,7 @@ function TourContentTab() {
                   <Button variant="secondary" onClick={reset}>{t("uploadMore")}</Button>
                   <a href="/admin/s1-rewrite" style={{
                     display: "inline-flex", alignItems: "center", gap: SPACE.sm,
-                    padding: "9px 18px", borderRadius: 8,
+                    padding: `${SPACE.sm} ${SPACE.lg}`, borderRadius: 8,
                     background: K.accent, border: `1px solid ${K.accent}`,
                     fontSize: TYPE.small, fontWeight: 600, color: KX.onSolid, textDecoration: "none",
                   }}>

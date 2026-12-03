@@ -153,7 +153,7 @@ function UpdateForm({ inc, onDone }: { inc: IncidentDetail; onDone: () => void }
   };
   const changed = status !== inc.status || sev !== inc.severity || note.trim().length > 0;
   return (
-    <div style={{ display: "grid", gap: 10, borderTop: `1px solid ${K.line}`, paddingTop: 10 }}>
+    <div style={{ display: "grid", gap: SPACE.sm, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.sm }}>
       <b style={{ color: K.ink }}>{t("update")}</b>
       <span style={{ ...rowWrap, gap: SPACE.md }}>
         <Field label={t("colStatus")}>
@@ -211,14 +211,14 @@ function IncidentDrawer({ id, canWrite, onClose }: { id: number; canWrite: boole
           {inc.summary && <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{inc.summary}</span>}
           <span style={small}>{t("windowNote", inc.window.lookback_min)}</span>
           {inc.timeline.length === 0 ? <span style={small}>{t("noTimeline")}</span> : (
-            <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }} data-testid="status-incident-timeline">
+            <ol style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }} data-testid="status-incident-timeline">
               {inc.timeline.map((r, i) => (
                 <li key={`${r.kind}-${i}`} style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>
                   <span style={small}>{when(r.t)} · </span>{timelineText(r, t, when)}
                 </li>
               ))}
             </ol>)}
-          <span style={{ ...rowWrap, borderTop: `1px solid ${K.line}`, paddingTop: 10 }}>
+          <span style={{ ...rowWrap, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.sm }}>
             <a href={inc.lessons_url} target="_blank" rel="noreferrer" style={{ color: K.accentDeep, fontWeight: 600,
               fontSize: TYPE.small }} data-testid="status-incident-lesson">{t("writeLesson")}</a>
             <LinkButton size="sm" onClick={copy} testId="status-incident-copy-lesson">{t("copyDraft")}</LinkButton>

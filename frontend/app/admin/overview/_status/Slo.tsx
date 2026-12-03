@@ -35,7 +35,7 @@ function budgetCell(r: SloRow, warnPct: number, t: PT) {
   const left = r.budget_left_pct;
   const level = budgetLevel(left, warnPct);
   return (
-    <span style={{ display: "grid", gap: 3, minWidth: 110 }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"], minWidth: 110 }}>
       <span role="img" aria-label={left == null ? "—" : t("budgetLeft", fmtNum(left))}
         style={{ height: 6, borderRadius: 3, background: K.line, overflow: "hidden" }}>
         <span style={{ display: "block", height: "100%", width: `${budgetBar(left)}%`,

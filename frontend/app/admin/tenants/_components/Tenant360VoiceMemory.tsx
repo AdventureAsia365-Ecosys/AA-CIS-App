@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, ErrorState, K, KpiTile, Spinner, apiGet, mono, useFormat, useT, SPACE, TYPE } from "../../../_kit";
+import { Badge, DataTable, ErrorState, K, KpiTile, Spinner, apiGet, mono, useFormat, useT, SPACE, TYPE, space } from "../../../_kit";
 import { WM_API, type VoiceMemory } from "@/lib/writingMemory";
 import { VM } from "./voiceMemory.messages";
 
@@ -17,7 +17,7 @@ type ReleaseRow = VoiceMemory["releases"][number];
 
 function H({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em",
-    color: K.muted, margin: "18px 0 8px" }}>{children}</div>;
+    color: K.muted, margin: `${SPACE.lg} 0 ${SPACE.sm}` }}>{children}</div>;
 }
 
 export function Tenant360VoiceMemory({ tenantId }: { tenantId: string }) {
@@ -51,17 +51,17 @@ export function Tenant360VoiceMemory({ tenantId }: { tenantId: string }) {
   }, [q.data]);
 
   return (
-    <section style={{ minWidth: 0, marginTop: 22 }} data-testid="tenant360-voice-memory">
+    <section style={{ minWidth: 0, marginTop: space(5) }} data-testid="tenant360-voice-memory">
       <H>{t("title")}</H>
-      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 10 }}>{t("help")}</div>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>{t("help")}</div>
       {q.isLoading ? (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: 6, alignItems: "center" }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
           <Spinner size={12} /> {t("loading")}</div>
       ) : q.isError || !q.data ? (
         <ErrorState message={t("loadError", (q.error as Error)?.message ?? "")} onRetry={() => q.refetch()} />
       ) : (
         <div style={{ display: "grid", gap: SPACE.md }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: SPACE.sm }}>
             <KpiTile size="sm" label={t("activeRules")} value={q.data.totals.active_rules}
               hint={t("candidateRules", q.data.totals.candidate_rules)} />
             <KpiTile size="sm" label={t("summaries")} value={q.data.totals.summaries}
@@ -70,7 +70,7 @@ export function Tenant360VoiceMemory({ tenantId }: { tenantId: string }) {
             <KpiTile size="sm" label={t("activeReleases")} value={q.data.totals.active_releases} />
           </div>
           <div>
-            <div style={{ fontSize: TYPE.caption, fontWeight: 600, marginBottom: 6 }}>{t("examplesByChannel")}</div>
+            <div style={{ fontSize: TYPE.caption, fontWeight: 600, marginBottom: SPACE.xs }}>{t("examplesByChannel")}</div>
             {groups.length ? groups.map(([k, g]) => (
               <div key={k} style={{ fontSize: TYPE.caption, color: K.ink2, marginBottom: SPACE["2xs"] }}>
                 <span style={{ fontFamily: mono }}>{k}</span>: {t("exampleCounts", g.pinned, g.candidate, g.never)}

@@ -109,7 +109,7 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
       } },
     { id: "actions", header: "", enableSorting: false,
       cell: (c) => (
-        <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.xs, justifyContent: "flex-end" }}>
           {onEdit && <Button size="sm" variant="ghost" onClick={() => onEdit(c.row.original)}
             testId={`conn-budget-edit-${c.row.original.connection_key}`}>{t("edit")}</Button>}
           {c.row.original.total && <Button size="sm" variant="ghost" onClick={() => onHistory(c.row.original)}
@@ -161,7 +161,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
             testId="conn-budget-save">{busy ? t("saving") : t("save")}</Button>
         </div>
       }>
-      <div data-testid="conn-budget-editor" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="conn-budget-editor" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {tightenOnly && <p role="note" style={{ ...small, margin: 0 }}>{t("tightenOnly")}</p>}
         <Field label={t("fieldTotal")} hint={t("fieldTotalHint")} error={errorText(t, check.errors.total)}>
           <Input inputMode="decimal" value={draft.total} disabled={busy} onChange={(e) => set({ total: e.target.value })}
@@ -201,7 +201,7 @@ function BudgetHistory({ row, onClose }: { row: ConnectionBudgetRow; onClose: ()
   return (
     <Drawer open onClose={onClose} title={t("historyTitle", row.label)} width={520}>
       {q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : (
-        <ol data-testid="conn-budget-history" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 10 }}>
+        <ol data-testid="conn-budget-history" style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.sm }}>
           {(q.data?.versions ?? []).map((v) => (
             <li key={`${v.app ?? "total"}-${v.version}`} style={{ display: "grid", gap: SPACE["2xs"] }}>
               <span style={{ fontWeight: 600, color: K.ink }}>
@@ -301,7 +301,7 @@ export function ConnectionBudgetSummary({ connectionKey }: { connectionKey: stri
   const row = q.data?.rows.find((r) => r.connection_key === connectionKey);
   const apps = q.data?.apps ?? [];
   return (
-    <div data-testid="conn-budget-summary" style={{ display: "grid", gap: 6 }}>
+    <div data-testid="conn-budget-summary" style={{ display: "grid", gap: SPACE.xs }}>
       <p style={{ ...small, margin: 0 }}>{t("drawerIntro")} <Link href={BUDGETS_TAB_HREF}>{t("drawerOpen")}</Link></p>
       {row && row.total == null && <p style={{ ...small, margin: 0 }}>{t("drawerNone")}</p>}
       {row && row.total != null && (

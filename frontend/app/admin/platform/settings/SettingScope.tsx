@@ -185,7 +185,7 @@ function OpenProposals({ item, onPick, nameOf, title }: {
   );
 }
 
-const box = { display: "grid", gap: 10, border: `1px solid ${K.line}`, borderRadius: 8, padding: 10 } as const;
+const box = { display: "grid", gap: SPACE.sm, border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm } as const;
 
 /** CIS / TripPlanner: the tenants by name and slug (the admin's tenant list), and the tenant picker. */
 function TenantHistoryScope({ item, tenant, onTenant }: {

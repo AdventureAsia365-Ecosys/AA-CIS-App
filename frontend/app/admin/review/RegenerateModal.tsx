@@ -101,12 +101,12 @@ export function RegenerateModal({
       <p style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.6, margin: `0 0 ${SPACE.sm}` }}>
         {t("regenExplain")}
       </p>
-      <p data-testid="regen-route-note" style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.6, margin: "0 0 14px" }}>
+      <p data-testid="regen-route-note" style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>
         {t("regenRouteNote")}
       </p>
 
       {bulk ? (
-        <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: TYPE.caption, color: K.body, maxHeight: 160, overflow: "auto" }}>
+        <ul style={{ margin: `0 0 ${SPACE.md}`, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.body, maxHeight: 160, overflow: "auto" }}>
           {items.map((it) => (
             <li key={it.id} style={{ marginBottom: SPACE["2xs"] }}>
               {it.name}
@@ -115,7 +115,7 @@ export function RegenerateModal({
         </ul>
       ) : null}
 
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ marginBottom: SPACE.md }}>
         <WritingReasonChips value={reason} suggested={suggested} disabled={running} onChange={setReasonPick}
                             label={bulk ? t("whyAll") : t("why")} />
       </div>

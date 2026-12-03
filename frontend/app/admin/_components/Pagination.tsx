@@ -64,7 +64,7 @@ export function Pagination({ page, total, pageSize, onPage }: PaginationProps) {
       >
         <ChevronRight size={13} />
       </IconButton>
-      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: 6 }}>
+      <span style={{ fontSize: TYPE.caption, color: K.muted, marginLeft: SPACE.xs }}>
         {t("rangeOf", ((page - 1) * pageSize) + 1, Math.min(page * pageSize, total), total)}
       </span>
     </div>

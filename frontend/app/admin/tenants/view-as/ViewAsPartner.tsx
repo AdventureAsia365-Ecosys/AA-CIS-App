@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, LogOut } from "lucide-react";
 import {
   Badge, Button, DataTable, DateText, EmptyState, ErrorState, K, KpiTile, PageHeader, Section, Tabs, useT,
-  type ColumnDef, SPACE, TYPE,
+  type ColumnDef, SPACE, TYPE, NEG_HAIRLINE,
 } from "../../../_kit";
 import {
   VIEW_AS_API, VIEW_AS_QUERY_KEY, formatCountdown, pickText, rowsOf, secondsLeft, viewAsReadUrl,
@@ -137,10 +137,10 @@ function Overview({ onEnded, allowed }: { onEnded: () => void; allowed: (path: s
     for (const e of [quota.error, market.error]) if ((e as { status?: number } | null)?.status === 401) onEnded();
   }, [quota.error, market.error, onEnded]);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: SPACE.md }}>
       {showQuota && <Section title={t("quotaTitle")}>
         {quota.error ? <span style={{ color: K.danger, fontSize: TYPE.small }}>{t("loadError")}</span> : quota.data ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.small, color: K.body }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, color: K.body }}>
             <KpiTile label={t("planLabel")} value={quota.data.plan_tier} />
             <span>{t("quotaLine", quota.data.rewrites_used, quota.data.tours_per_month)}</span>
             <span style={{ color: K.muted }}>{t("quotaResets", quota.data.resets_at)}</span>
@@ -231,9 +231,9 @@ export default function ViewAsPartner() {
     <>
       <ViewAsBanner session={s} onEnded={endAndRefresh} />
       {header}
-      <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: 14 }}>
+      <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: SPACE.md }}>
         <Tabs variant="underline" gap={18} ariaLabel={t("title")} testId="view-as-tabs" tabs={tabs} active={tab}
-          onChange={(k) => setTab(k as TabKey)} style={{ marginBottom: -1 }} />
+          onChange={(k) => setTab(k as TabKey)} style={{ marginBottom: NEG_HAIRLINE }} />
       </div>
       {tab === "overview" ? <Overview onEnded={onEnded} allowed={allowed} />
         : <Section padded={false}><ReadList key={tab} spec={specs[tab]} onEnded={onEnded} /></Section>}

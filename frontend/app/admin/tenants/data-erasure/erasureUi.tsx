@@ -43,7 +43,7 @@ export function Notice({ tone, children, testId }: {
       data-testid={testId}
       role={tone === "danger" || tone === "warning" ? "alert" : "status"}
       style={{
-        display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 14px", borderRadius: RADIUS.md,
+        display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md,
         background: bg, color, fontSize: TYPE.small, lineHeight: 1.5, fontFamily: sans, marginBottom: SPACE.md,
       }}
     >
@@ -56,13 +56,13 @@ export function Notice({ tone, children, testId }: {
 /** A grid of small label / value tiles that wraps to one column on a phone. */
 export function Facts({ items }: { items: { label: string; value: React.ReactNode }[] }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.sm }}>
       {items.map((it) => (
-        <div key={it.label} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "10px 12px", minWidth: 0 }}>
+        <div key={it.label} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.md}`, minWidth: 0 }}>
           <div style={{ fontSize: TYPE.caption, color: K.muted, textTransform: "uppercase", letterSpacing: "0.04em", fontWeight: 600 }}>
             {it.label}
           </div>
-          <div style={{ fontSize: 15, color: K.ink, marginTop: SPACE.xs, fontWeight: 600, overflowWrap: "anywhere" }}>{it.value}</div>
+          <div style={{ fontSize: TYPE.body, color: K.ink, marginTop: SPACE.xs, fontWeight: 600, overflowWrap: "anywhere" }}>{it.value}</div>
         </div>
       ))}
     </div>
@@ -88,7 +88,7 @@ export function TotalsRow({ totals, testId }: { totals: Record<string, number> |
   return (
     <div data-testid={testId} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
       {entries.map(([k, n]) => (
-        <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: 6 }} title={help[k] ?? k}>
+        <span key={k} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }} title={help[k] ?? k}>
           <Badge tone={actionTone(k)} dot={false}>{k}</Badge>
           <span style={{ fontFamily: mono, fontSize: TYPE.small, color: K.ink }}>{n.toLocaleString("en-US")}</span>
         </span>
@@ -125,12 +125,12 @@ export function Fingerprint({ value }: { value: string }) {
 }
 
 export const inputStyle: React.CSSProperties = {
-  padding: "8px 10px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
+  padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card, color: K.ink,
   fontSize: TYPE.small, fontFamily: sans, fontWeight: 400, minWidth: 0, width: "100%", boxSizing: "border-box",
 };
 
 export const labelStyle: React.CSSProperties = {
-  display: "flex", flexDirection: "column", gap: 5, fontSize: TYPE.small, fontWeight: 600, color: K.ink3, minWidth: 0,
+  display: "flex", flexDirection: "column", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600, color: K.ink3, minWidth: 0,
 };
 
 export const hintStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 400, color: K.muted, lineHeight: 1.45 };

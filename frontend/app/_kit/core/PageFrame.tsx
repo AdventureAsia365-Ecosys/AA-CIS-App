@@ -6,15 +6,15 @@
 // use the old names do not change. In CIS every page under app/admin renders it exactly once (guarded by
 // lib/adminFrame.test.mjs); no page hand-writes <main className="aa-admin-main" style={...}>.
 //
-// variant "page" (default): the standard padding (28px 36px 56px on desktop; the `.aa-admin-main` phone rule in
-// globals.css makes it 16px with room for the BottomNav), its own vertical scroll and `minWidth: 0` so wide
-// tables scroll inside their card, never the page.
+// variant "page" (default): the standard padding (tokens.ts FRAME_PADDING: 28px, the 36px FRAME_INSET, 56px on
+// desktop; the `.aa-admin-main` phone rule in globals.css makes it 16px with room for the BottomNav), its own
+// vertical scroll and `minWidth: 0` so wide tables scroll inside their card, never the page.
 //
 // variant "split": for pages with a fixed/sticky header band over a body (Social Content, Content Trace, Master
 // Content, S1 Rewrite, Jev Decisions, A4 Quality). The frame itself has no side padding; the page puts
 // PageFrameHeader (the band) and PageFrameBody (the content) inside it, which carry the same 36px desktop inset
-// and the same 16px phone inset, so the header band can run edge to edge with its border while the text lines
-// up with every other page. The split frame keeps the 84px phone gap above the BottomNav.
+// (FRAME_INSET) and the same 16px phone inset, so the header band can run edge to edge with its border while the
+// text lines up with every other page. The split frame keeps the 84px phone gap above the BottomNav.
 //
 // `width` and the header props (AA-994 S4a, upstreamed from AA-Booking `ui/booking/PageFrame.tsx`): a "page" frame
 // may centre its content in a column ("wide" 1440px, "narrow" 880px for forms and settings) and draw the kit
@@ -29,7 +29,7 @@
 // `data-kit-frame` marks the frame for the automated visual job (root ADR 0016 decision 9: a page without it fails).
 import type { CSSProperties, ReactNode } from "react";
 import { PageHeader } from "./primitives";
-import { K, space } from "./tokens";
+import { FRAME_INSET, FRAME_PADDING, K, space } from "./tokens";
 
 type FrameProps = { children: ReactNode; style?: CSSProperties; testId?: string; className?: string };
 
@@ -67,7 +67,7 @@ export function PageFrame({
   const maxWidth = typeof width === "number" ? width : width === "full" ? undefined : FRAME_MAX[width];
   return (
     <main className={`aa-admin-main${className ? ` ${className}` : ""}`} data-testid={testId} data-kit-frame="page"
-      style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", position: "relative", padding: "28px 36px 56px", ...style }}>
+      style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", position: "relative", padding: FRAME_PADDING, ...style }}>
       {column ? (
         <div data-kit-frame-column="" style={{
           display: "flex", flexDirection: "column", gap: space(5), minWidth: 0, maxWidth, margin: "0 auto", width: "100%",
@@ -90,7 +90,7 @@ export function PageFrameHeader({ children, style, testId, className, sticky }: 
     <div className={`aa-admin-pane aa-admin-pane-head${className ? ` ${className}` : ""}`} data-testid={testId}
       style={{
         flexShrink: 0, minWidth: 0, background: K.bg, borderBottom: `1px solid ${K.line}`,
-        padding: "28px 36px 16px",
+        padding: `28px ${FRAME_INSET} 16px`,
         ...(sticky ? { position: "sticky" as const, top: 0, zIndex: 5 } : {}),
         ...style,
       }}>
@@ -105,7 +105,7 @@ export function PageFrameBody({ children, style, testId, className, scroll }: Fr
   return (
     <div className={`aa-admin-pane aa-admin-pane-body${className ? ` ${className}` : ""}`} data-testid={testId}
       style={{
-        minWidth: 0, padding: "20px 36px 56px",
+        minWidth: 0, padding: `20px ${FRAME_INSET} 56px`,
         ...(scroll ? { flex: 1, minHeight: 0, overflowY: "auto" as const } : {}),
         ...style,
       }}>

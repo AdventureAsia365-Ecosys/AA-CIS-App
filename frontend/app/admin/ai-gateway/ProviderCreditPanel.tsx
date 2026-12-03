@@ -122,7 +122,7 @@ function AddEntryForm({ c }: { c: CreditConnection }) {
     mut.mutate(body);
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <SegmentedControl<CreditEntryKind> label={t("kindLabel")} value={kind} onChange={setKind} size="sm"
         testId={`credit-kind-${c.connection_key}`}
         options={[{ value: "opening_balance", label: t("kindOpening") }, { value: "topup", label: t("kindTopup") }]} />
@@ -211,7 +211,7 @@ function ConnectionCredit({ c, canEdit, canThreshold }: {
   return (
     <Section title={`${c.label}${c.enabled ? "" : ` (${t("off")})`}`}>
       <div data-testid={`credit-connection-${c.connection_key}`}
-        style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+        style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: SPACE.md }}>
           <KpiTile label={t("recorded")} value={usd(c.recorded_usd, 2)}
             hint={c.since ? t("since", formatDateTime(c.since)) : undefined} />
@@ -256,7 +256,7 @@ function CheckNowButton() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("saveFailed")),
   });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
       <Button size="sm" variant="ghost" disabled={mut.isPending} onClick={() => mut.mutate()} testId="credit-check-now">
         {mut.isPending ? <Spinner size={12} /> : <BellRing size={13} />}
         {t("checkNow")}

@@ -55,15 +55,18 @@ test("F2: the Master Content table sits at the header's inset (36 px, 16 px on a
   const at = src.indexOf('tableId="master-content-tours"');
   assert.ok(at > 0, "Master Content table not found (renamed? update this guard)");
   const before = src.slice(src.lastIndexOf("<div", src.lastIndexOf("<DataTable<MasterRow>", at)), at);
-  assert.match(before, /padding: isPhone \? "12px 16px" : "14px 36px"/);
+  // AA-1288: the side inset is the kit frame inset token (36 px desktop), SPACE.lg (16 px) on a phone.
+  const inset = "\\$\\{isPhone \\? SPACE\\.lg : FRAME_INSET\\}";
+  assert.match(before, new RegExp(`padding: \`\\$\\{SPACE\\.md\\} ${inset}\``));
   // The sticky header above uses the same inset.
-  assert.match(src, /padding: isPhone \? "10px 16px 8px" : "10px 36px 8px"/);
+  assert.match(src, new RegExp(`padding: \`\\$\\{SPACE\\.sm\\} ${inset} \\$\\{SPACE\\.sm\\}\``));
 });
 
 test("F2: every DataTable on the Upload page sits in the card inset (TableInset)", () => {
   const src = code("upload/page.tsx");
   assert.match(src, /function TableInset\(/);
-  assert.match(src, /padding: "10px 20px 16px"/);
+  // AA-1288: the inset is on the kit spacing scale (8 / 20 / 16 px); 20 px matches the card padding.
+  assert.match(src, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
   // ReadyToursTable's own DataTable is wrapped where ReadyToursTable is used, so its body is skipped.
   const rtStart = src.indexOf("function ReadyToursTable(");
   const rtEnd = src.indexOf("\nfunction ", rtStart + 1);

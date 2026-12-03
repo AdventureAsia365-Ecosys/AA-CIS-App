@@ -54,7 +54,9 @@
 //                            margin*, gap, rowGap or columnGap (style key), or a Tailwind arbitrary spacing class
 //                            (`p-[13px]`, `gap-[6px]`, `mt-[2rem]`). Inline: SPACE.<name> or space(<step>) from
 //                            core/tokens.ts (0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96); Tailwind: the scale
-//                            classes. 0, `auto`, a percentage and a variable are not flagged. STAGED (SCALE_RULES): an
+//                            classes; a negative margin: negSpace(<step>) or NEG_HAIRLINE (-1 px); the page frame's
+//                            36 px side inset: FRAME_INSET / FRAME_PADDING (AA-1288). 0, `auto`, a percentage and a
+//                            variable are not flagged. STAGED (SCALE_RULES): an
 //                            app turns rules 12 and 13 on with its existing literals frozen in eslint-suppressions.json,
 //                            whose counts may only shrink (each codemod PR prunes them).
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
@@ -560,7 +562,7 @@ export const RULES = {
       type: "problem",
       docs: { description: "No raw spacing length in page code; use the kit spacing scale (SPACE / space(), Tailwind scale classes)" },
       messages: {
-        kit: "Raw spacing ({{what}}): use SPACE.<name> or space(<step>) from the kit (0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96) or a Tailwind scale class, so every page keeps one rhythm. (AA-1201)",
+        kit: "Raw spacing ({{what}}): use SPACE.<name> or space(<step>) from the kit (0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 96) or a Tailwind scale class, so every page keeps one rhythm; negative: negSpace(<step>) or NEG_HAIRLINE, the frame inset: FRAME_INSET. (AA-1201)",
       },
       schema: [],
     },

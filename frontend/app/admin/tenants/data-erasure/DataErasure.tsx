@@ -287,7 +287,7 @@ export default function DataErasure() {
       header: "",
       enableSorting: false,
       cell: (c) => (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }} onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="secondary" onClick={() => openFromHistory(c.row.original)}>{t("open")}</Button>
           <a
             href={`/admin/jobs?job=${encodeURIComponent(c.row.original.id)}`}
@@ -425,7 +425,7 @@ export default function DataErasure() {
             <ErasurePlan job={applyJob} tenantName={tenantName(jobTenant(applyJob))} />
             {isTerminal(applyJob.status) && (
               <Section title={t("sectionNext")} testId="erasure-next">
-                <p style={{ margin: "0 0 10px", fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
+                <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.body, lineHeight: 1.5 }}>
                   {applyJob.status === "succeeded"
                     ? t("nextSucceeded")
                     : t("nextFailed")}
@@ -435,7 +435,7 @@ export default function DataErasure() {
                     <RotateCcw size={13} /> {t("runVerification")}
                   </Button>
                 )}
-                {verifyError && <div style={{ marginTop: 10 }}><Notice tone="warning">{verifyError}</Notice></div>}
+                {verifyError && <div style={{ marginTop: SPACE.sm }}><Notice tone="warning">{verifyError}</Notice></div>}
               </Section>
             )}
           </>

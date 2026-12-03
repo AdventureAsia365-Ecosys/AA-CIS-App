@@ -13,7 +13,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useId, useMemo, useState } from "react";
-import { Button, K, apiGet, useT, Input, Select, SPACE, TYPE } from "../../_kit";
+import { Button, K, apiGet, useT, Input, Select, SPACE, TYPE, NEG_HAIRLINE } from "../../_kit";
 import { M } from "./components.messages";
 import {
   TENANTS_API, TENANTS_QUERY_KEY, TENANT_SEARCH_MIN, filterTenants, tenantLabel, tenantOptionText,
@@ -51,7 +51,7 @@ const inlineFieldStyle: React.CSSProperties = { width: "auto", minWidth: 180, ma
 const inlineSearchStyle: React.CSSProperties = { width: 200, maxWidth: "100%" };
 // The label stays for screen readers when a toolbar shows no visible labels (`hideLabel`).
 const srOnly: React.CSSProperties = {
-  position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0 0 0 0)",
+  position: "absolute", width: 1, height: 1, padding: 0, margin: NEG_HAIRLINE, overflow: "hidden", clip: "rect(0 0 0 0)",
   whiteSpace: "nowrap", border: 0,
 };
 
@@ -123,7 +123,7 @@ export function TenantSelect({
     </Select>
   );
   const loadError = error ? (
-    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption, color: K.danger }}>
+    <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption, color: K.danger }}>
       {t("tenantListFailed", String(error))}
       <Button size="sm" variant="ghost" onClick={() => refetch()}>{t("retry")}</Button>
     </div>
@@ -131,7 +131,7 @@ export function TenantSelect({
 
   if (inline) {
     return (
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
+      <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
         {labelEl}{search}{select}{loadError}
       </div>
     );

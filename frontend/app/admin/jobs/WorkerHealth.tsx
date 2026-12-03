@@ -36,7 +36,7 @@ function WorkerRow({ w, now }: { w: Worker; now: number }) {
         )}
         <Badge tone={w.running_jobs >= w.max_parallel ? "warning" : "neutral"}>{t("runningOf", w.running_jobs, w.max_parallel)}</Badge>
       </div>
-      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: 3, marginLeft: SPACE.lg }}>
+      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: SPACE["2xs"], marginLeft: SPACE.lg }}>
         {t("reaper", w.reaped_requeued, w.reaped_failed)}
         {w.last_reap_at && <>{t("last", fmtTime(w.last_reap_at))}{reaped.length > 0 && ` (${reaped.map(id => id.slice(0, 8)).join(", ")})`}</>}
       </div>
@@ -72,7 +72,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
 
   return (
     <Section style={{ marginBottom: SPACE.lg }} bodyStyle={{ padding: SPACE.lg }}>
-      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.sm, flexWrap: "wrap" }}>
         <Server size={14} style={{ color: K.muted }} />
         <span style={{ fontSize: TYPE.caption, color: K.muted }}>
           {t("separateLead")}<span style={{ fontFamily: mono, color: K.ink3 }}>aa-cis-dev-worker</span>{t("separateTail")}
@@ -81,7 +81,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
 
       <div style={{ display: "flex", gap: SPACE.xl, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 340px", minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: SPACE.xs }}>
+          <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.xs }}>
             <Eyebrow>{t("workers")}</Eyebrow>
             {stopped.length > 0 && (
               <Button size="sm" variant="ghost" aria-expanded={showStopped} onClick={() => setShowStopped(v => !v)}
@@ -99,7 +99,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
             revisions.map(rev => {
               const list = byRevision.get(rev) ?? [];
               return (
-                <div key={String(rev)} style={{ marginBottom: 10 }}>
+                <div key={String(rev)} style={{ marginBottom: SPACE.sm }}>
                   <div style={{ fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE.xs }}>
                     {t("taskDef")} {rev == null ? t("unknown") : <span style={{ fontFamily: mono, color: K.ink3 }}>:{rev}</span>}
                     {" · "}{t("workerCount", list.length)}
@@ -111,7 +111,7 @@ export default function WorkerHealth({ health, kinds, now }: { health: WorkerHea
           )}
 
           {orphanRunning.length > 0 && (
-            <div style={{ fontSize: TYPE.caption, color: K.amber, marginTop: 6 }}>
+            <div style={{ fontSize: TYPE.caption, color: K.amber, marginTop: SPACE.xs }}>
               {t("orphan", orphanRunning.reduce((a, r) => a + r.n, 0))}
             </div>
           )}

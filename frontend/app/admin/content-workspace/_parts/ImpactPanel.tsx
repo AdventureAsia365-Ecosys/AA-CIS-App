@@ -20,7 +20,7 @@ function lineText(line: ImpactLine, t: T): string {
 }
 
 const small: React.CSSProperties = { margin: 0, fontSize: TYPE.caption, color: K.muted };
-const listStyle: React.CSSProperties = { margin: "6px 0 0", paddingLeft: 18, fontSize: TYPE.caption, color: K.ink3,
+const listStyle: React.CSSProperties = { margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.ink3,
   display: "grid", gap: SPACE.xs };
 
 function Part({ testId, summary, open, children }: {
@@ -30,7 +30,7 @@ function Part({ testId, summary, open, children }: {
   return (
     <details data-testid={testId} style={{ fontSize: TYPE.small, color: K.ink }}>
       <summary style={{ cursor: "pointer", overflowWrap: "anywhere" }}>{summary}</summary>
-      <div style={{ ...stack(4), marginTop: 6 }}>{children}</div>
+      <div style={{ ...stack(4), marginTop: SPACE.xs }}>{children}</div>
     </details>
   );
 }

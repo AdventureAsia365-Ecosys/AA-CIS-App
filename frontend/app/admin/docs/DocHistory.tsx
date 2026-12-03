@@ -23,7 +23,7 @@ function HistoryLink({ href, label, testId }: { href: string; label: string; tes
       rel="noopener noreferrer nofollow"
       title={t("githubTitle")}
       data-testid={testId}
-      style={{ display: "inline-flex", alignItems: "center", gap: 3, color: K.accentDeep, textDecoration: "none",
+      style={{ display: "inline-flex", alignItems: "center", gap: SPACE["2xs"], color: K.accentDeep, textDecoration: "none",
                whiteSpace: "nowrap" }}
     >
       {label} <ExternalLink size={10} aria-hidden="true" />
@@ -36,9 +36,9 @@ function HistoryRow({ item, github }: { item: DocHistoryItem; github: string | n
   const { formatDate } = useFormat();
   const links = historyLinks(item, github);
   return (
-    <li data-testid="docs-history-item" style={{ display: "grid", gap: SPACE["2xs"], padding: "6px 0", borderTop: `1px solid ${K.line}` }}>
+    <li data-testid="docs-history-item" style={{ display: "grid", gap: SPACE["2xs"], padding: `${SPACE.xs} 0`, borderTop: `1px solid ${K.line}` }}>
       <span style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>{item.subject || t("historyNoSubject")}</span>
-      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 10, fontSize: TYPE.caption, color: K.muted }}>
+      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.sm, fontSize: TYPE.caption, color: K.muted }}>
         <span>{formatDate(item.date)}</span>
         {links.commit && item.sha && (
           <HistoryLink href={links.commit} label={t("historyCommit", item.sha.slice(0, 8))} testId="docs-history-commit" />
@@ -58,12 +58,12 @@ export function DocHistory({ page, github }: { page: DocEntry; github: string | 
   return (
     <details
       data-testid="docs-history"
-      style={{ marginTop: 10, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "6px 12px" }}
+      style={{ marginTop: SPACE.sm, border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.xs} ${SPACE.md}` }}
     >
       <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>
         {t("pageHistory", items.length)}
       </summary>
-      <ol aria-label={t("historyAria")} style={{ listStyle: "none", margin: "6px 0 0", padding: 0 }}>
+      <ol aria-label={t("historyAria")} style={{ listStyle: "none", margin: `${SPACE.xs} 0 0`, padding: 0 }}>
         {items.map((item, i) => (
           <HistoryRow key={`${item.sha ?? "x"}-${item.date}-${i}`} item={item} github={github} />
         ))}

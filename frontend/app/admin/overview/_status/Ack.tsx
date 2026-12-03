@@ -167,7 +167,7 @@ export function AckTrail({ rows }: { rows: { id: number; item_id: string; title:
   return (
     <details data-testid="status-ack-trail">
       <summary style={{ ...small, cursor: "pointer" }}>{t("ackTrail", rows.length)}</summary>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18, ...small, display: "grid", gap: SPACE.xs }}>
+      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, ...small, display: "grid", gap: SPACE.xs }}>
         {rows.map((r) => (
           <li key={r.id} style={{ overflowWrap: "anywhere" }}>
             <b style={{ color: K.ink }}>{r.title ?? r.item_id}</b>{" · "}

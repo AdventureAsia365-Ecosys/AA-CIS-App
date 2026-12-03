@@ -115,7 +115,7 @@ export default function AgenciesConsole() {
         // AA-978 follow-up: a locked row names who locked it (the drawer shows the details and what lifts it).
         const by = crm.lockSource(c.row.original);
         return (
-          <span title={by?.label} style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <span title={by?.label} style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
             <Badge tone={s.tone}>{s.label}</Badge>
             {by && <span data-testid="crm-row-lock-source" style={{ color: K.muted, fontSize: TYPE.caption }}>{by.short}</span>}
           </span>
@@ -297,15 +297,15 @@ function CreateAgencyModal({ open, forceSynthetic, agencies, onClose, onCreated 
         </>
       }>
       <form data-testid="crm-create-agency" onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <div role="radiogroup" aria-label={t("sourceGroup")} style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap", fontSize: TYPE.small }}>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <Radio name="crm-source" checked={source === "cis"}
               onChange={() => { setSource("cis"); setTenantId(""); setName(""); }} />
             {t("forCisTenant")}
           </label>
           {forceSynthetic && (
-            <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
               <Radio name="crm-source" checked={source === "synthetic"}
                 onChange={() => { setSource("synthetic"); setTenantId(newUuid()); setName(""); }} />
               {t("newSynthetic")}

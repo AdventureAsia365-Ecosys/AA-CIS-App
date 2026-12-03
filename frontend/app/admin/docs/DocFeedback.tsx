@@ -48,7 +48,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
   if (sent) {
     return (
       <div role="status" data-testid="docs-feedback-done" style={{ display: "flex", flexWrap: "wrap", alignItems: "center",
-                                                                   gap: 10, fontSize: TYPE.small, color: K.ink2 }}>
+                                                                   gap: SPACE.sm, fontSize: TYPE.small, color: K.ink2 }}>
         {t("feedbackThanks")}
         <Button size="sm" variant="ghost" onClick={() => { setSent(null); setChoice(null); setNote(""); }}>
           {t("feedbackChange")}
@@ -70,7 +70,7 @@ export function DocFeedback({ repo, path, lang, show = true }: { repo: string; p
         </Button>
       </div>
       {choice === false && (
-        <div style={{ marginTop: 10, display: "grid", gap: SPACE.sm, maxWidth: 560 }}>
+        <div style={{ marginTop: SPACE.sm, display: "grid", gap: SPACE.sm, maxWidth: 560 }}>
           <Field label={t("feedbackNoteLabel")}>
             <Textarea
               value={note}
@@ -123,18 +123,18 @@ export function FeedbackView({ onOpen }: { onOpen: (path: string) => void }) {
   }
   return (
     <div data-testid="docs-feedback-view">
-      <h2 style={{ fontSize: 18, fontWeight: 700, margin: `0 0 ${SPACE.xs}`, color: K.ink }}>{t("feedbackTitle")}</h2>
-      <p style={{ fontSize: TYPE.small, color: K.muted, margin: "0 0 14px" }}>
+      <h2 style={{ fontSize: TYPE.h3, fontWeight: 700, margin: `0 0 ${SPACE.xs}`, color: K.ink }}>{t("feedbackTitle")}</h2>
+      <p style={{ fontSize: TYPE.small, color: K.muted, margin: `0 0 ${SPACE.md}` }}>
         {t("feedbackDesc")} {t("feedbackTotals", data.totals.yes, data.totals.no)}.
         {data.hidden_pages ? t("feedbackHidden", data.hidden_pages) : ""}
       </p>
       {!data.pages.length ? (
         <EmptyState icon={<MessageSquare size={28} />} title={t("feedbackEmpty")} description={t("feedbackEmptyBody")} />
       ) : (
-        <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gap: SPACE.sm }}>
           {data.pages.map((p) => (
             <section key={`${p.repo}/${p.path}`} data-testid="docs-feedback-row"
-                     style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: "10px 14px" }}>
+                     style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.md}` }}>
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm }}>
                 <a
                   href={`/admin/docs?path=${encodeURIComponent(p.path)}`}
@@ -152,7 +152,7 @@ export function FeedbackView({ onOpen }: { onOpen: (path: string) => void }) {
                 <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("feedbackLast", formatDateTime(p.last_at))}</span>
               </div>
               {p.notes.length > 0 && (
-                <ul style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
+                <ul style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }}>
                   {p.notes.map((n, i) => (
                     <li key={i} style={{ fontSize: TYPE.small, color: K.ink }}>
                       {n.comment}{" "}

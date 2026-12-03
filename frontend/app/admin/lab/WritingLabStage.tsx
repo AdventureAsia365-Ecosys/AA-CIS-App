@@ -116,7 +116,7 @@ export default function WritingLabStage({ slug }: { slug: string }) {
           action={<Button onClick={() => router.push(stageHref(DEFAULT_STAGE))}>{t(STAGE_LABEL.a1.full)}</Button>} />
       ) : (
         <>
-          <div style={{ marginBottom: 14 }} data-testid="lab-tabs">
+          <div style={{ marginBottom: SPACE.md }} data-testid="lab-tabs">
             <Tabs tabs={tabs} active={tab} onChange={setTab} variant="underline" />
           </div>
           {tab === "releases" ? <ReleasesTab writer={stage.writer} t={t} />
@@ -165,7 +165,7 @@ function ReleaseFacts({ r, t }: { r: Release; t: T }) {
     [t("fCreated"), formatDateTime(r.created_at)],
   ];
   return (
-    <dl style={{ display: "grid", gridTemplateColumns: "minmax(110px, auto) minmax(0, 1fr)", gap: "6px 14px", margin: 0,
+    <dl style={{ display: "grid", gridTemplateColumns: "minmax(110px, auto) minmax(0, 1fr)", gap: `${SPACE.xs} ${SPACE.md}`, margin: 0,
       fontSize: TYPE.small }}>
       {rows.map(([k, v]) => (
         <div key={k} style={{ display: "contents" }}>
@@ -184,7 +184,7 @@ function GateTab({ g, t }: { g: NonNullable<LabStageView["gate"]>; t: T }) {
   return (
     <>
       <Section title={t("gateTitle")} description={t("gateHelp")} testId="lab-gate">
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, marginBottom: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.md }}>
           <span data-testid="lab-gate-state"><Badge tone={gateTone(state.code)}>{t(`gate_${state.code}`)}</Badge></span>
           {state.reasons && state.reasons.length > 0 && (
             <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("reverifyBecause", state.reasons.join(", "))}</span>
@@ -255,11 +255,11 @@ function SamplesTab({ s, t }: { s: NonNullable<LabStageView["samples"]>; t: T })
         <KpiTile label={t("kpiHoldout")} value={s.by_split.holdout ?? 0} />
         <KpiTile label={t("kpiTrap")} value={s.by_split.trap ?? 0} />
       </div>
-      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>
         {s.golden_sets.length ? t("setsLine", s.golden_sets.map((g) => `${g.name} ${g.version} (${g.items})`).join(", "))
           : t("noSets")}
       </div>
-      <div style={{ fontSize: TYPE.small, fontWeight: 600, marginBottom: 6 }}>{t("newestItems", s.limit)}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, marginBottom: SPACE.xs }}>{t("newestItems", s.limit)}</div>
       <div style={grid}>
         <DataTable tableId="lab-samples" data={s.items} columns={cols} getRowId={(i) => i.item_id} compact
           tableMinWidth={860} emptyTitle={t("samplesEmpty")} />
@@ -289,11 +289,11 @@ function CountTable({ id, counts, t }: { id: string; counts: Counts; t: T }) {
 
 function LabelsTab({ l, t }: { l: NonNullable<LabStageView["labels"]>; t: T }) {
   const pair: React.CSSProperties = {
-    display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 14,
+    display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: SPACE.md,
   };
   const block = (title: string, id: string, c: Counts) => (
     <div key={id} style={{ minWidth: 0 }}>
-      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2, margin: "0 0 6px" }}>{title}</div>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2, margin: `0 0 ${SPACE.xs}` }}>{title}</div>
       <CountTable id={id} counts={c} t={t} />
     </div>
   );
@@ -332,7 +332,7 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
         ? <span style={{ color: K.muted, fontSize: TYPE.caption }}> · {c.row.original.pipeline}</span> : null}</span> },
     { id: "verdict", accessorFn: (r) => r.verdict ?? "", header: t("colVerdict"),
       cell: (c) => { const r = c.row.original;
-        return <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+        return <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <Badge tone={verdictTone(r.verdict)}>{r.verdict ?? (r.finished_at ? "—" : t("running"))}</Badge>
           {r.regression_detected && <Badge tone="danger">{t("regression")}</Badge>}</span>; } },
     { accessorKey: "tour_count", header: t("colItems"), meta: { align: "right" } },

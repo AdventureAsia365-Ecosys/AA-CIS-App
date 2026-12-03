@@ -136,7 +136,7 @@ export default function CallsTab({ onTrace, onRoute }: {
           </span>
         ) : null;
         return e.job_id ? (
-        <span style={{ display: "inline-flex", gap: 10, whiteSpace: "nowrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.sm, whiteSpace: "nowrap" }}>
           <span data-testid="ai-gateway-calls-trace" style={{ display: "inline-flex" }}>
             <LinkButton onClick={() => onTrace({ kind: "job", id: e.job_id as string })}
               title={t("openTraceTitle")}>{t("openTrace")}</LinkButton>
@@ -158,7 +158,7 @@ export default function CallsTab({ onTrace, onRoute }: {
   const crm = first?.crm;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}
       data-testid={list.data || list.isError ? "ai-gateway-calls-ready" : "ai-gateway-calls"}>
       <div style={small}>{t("intro")}</div>
       <FilterBar search={{ key: CALL_PARAM.stage, placeholder: t("stageSearch") }} selects={selects}
@@ -182,16 +182,16 @@ export default function CallsTab({ onTrace, onRoute }: {
         </div>
       )}
       {(filters.job_id || filters.tour_id) && (
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
           {filters.job_id && (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
               <Badge tone="accent" dot={false}>{t("onlyJob", short(filters.job_id))}</Badge>
               <LinkButton tone="muted" onClick={() => setMany({ [CALL_PARAM.job_id]: null })}>
                 {t("clearFilter")}</LinkButton>
             </span>
           )}
           {filters.tour_id && (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
               <Badge tone="accent" dot={false}>{t("onlyTour", short(filters.tour_id))}</Badge>
               <LinkButton tone="muted" onClick={() => setMany({ [CALL_PARAM.tour_id]: null })}>
                 {t("clearFilter")}</LinkButton>
@@ -204,7 +204,7 @@ export default function CallsTab({ onTrace, onRoute }: {
       ) : (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))",
-            gap: 10 }}>
+            gap: SPACE.sm }}>
             <KpiTile size="sm" label={t("kpiShown")} info={t("kpiShownInfo")}
               value={list.isLoading ? undefined : rows.length} testId="ai-gateway-calls-kpi-shown" />
             <KpiTile size="sm" label={t("kpiCost")} value={list.isLoading ? undefined : usd(cost)} />
@@ -243,7 +243,7 @@ export default function CallsTab({ onTrace, onRoute }: {
             loading={list.isLoading} searchable={false} paginate={false} stickyHeader={false} tableMinWidth={1100}
             emptyTitle={t("empty")}
           />
-          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center" }}>
             {list.hasNextPage ? (
               <span data-testid="ai-gateway-calls-more" style={{ display: "inline-flex" }}>
                 <Button variant="secondary" size="sm" disabled={list.isFetchingNextPage}

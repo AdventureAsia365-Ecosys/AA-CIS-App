@@ -194,6 +194,25 @@ export const SPACE = {
   "6xl": space(11),
 } as const;
 
+/** A spacing step pulled the other way, for a negative margin: negSpace(3) -> "calc(-1 * var(--aa-space-3))" (-12 px).
+ *  Use it to tuck an element under a section title or over a parent's padding; never type a negative length. */
+export function negSpace(step: SpaceStep): string {
+  return `calc(-1 * ${space(step)})`;
+}
+
+/** The 1 px border width (--aa-hairline). */
+export const HAIRLINE = "var(--aa-hairline)";
+/** -1 px: tabs or a joined card drawn over the neighbour's 1 px border, and the visually-hidden margin. */
+export const NEG_HAIRLINE = `calc(-1 * ${HAIRLINE})`;
+
+/** The page frame inset (--aa-frame-inset, 36 px on desktop): the side padding of PageFrame, and of any split-page
+ *  band, sticky bar or table wrapper that must line up with the page title. Not a spacing step on purpose (snapping
+ *  it to 32 misaligns those bands). Phone: the apps narrow the frame to 16 px, `isPhone ? SPACE.lg : FRAME_INSET`. */
+export const FRAME_INSET = "var(--aa-frame-inset)";
+/** The padding of a standard PageFrame: 28 px top, the frame inset at the sides, 56 px bottom. A page that scrolls its
+ *  own pane (an editor beside a fixed bar) reuses it so its content keeps the frame's position. */
+export const FRAME_PADDING = `28px ${FRAME_INSET} 56px`;
+
 /** Radii in px, equal to --aa-radius-* in tokens.css: sm 6 (badges, chips), md 8 (inputs, square buttons), lg 12
  *  (cards, drawers, tiles), xl 16 (dialogs, hero cards), 2xl 24 (hero search), pill. */
 export const RADIUS = { sm: 6, md: 8, lg: 12, xl: 16, "2xl": 24, pill: BTN_RADIUS } as const;

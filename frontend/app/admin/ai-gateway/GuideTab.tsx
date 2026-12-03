@@ -59,7 +59,7 @@ export default function GuideTab({ howToRead }: { howToRead: ReactNode }) {
       <Section title={t("howToRead")} description={t("howToReadHelp")}>
         <details>
           <summary style={{ cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("howToRead")}</summary>
-          <div style={{ marginTop: 10 }}>{howToRead}</div>
+          <div style={{ marginTop: SPACE.sm }}>{howToRead}</div>
         </details>
       </Section>
       {q.isLoading && <TableSkeleton rows={8} cols={1} />}
@@ -125,7 +125,7 @@ function DocPart({ resp }: { resp: GuideResp }) {
   if (view.kind === "page") {
     body = (
       <article lang={view.lang} style={{ minWidth: 0 }}>
-        {view.fallback && <div style={{ ...small, marginBottom: 10 }}>{t("langFallback")}</div>}
+        {view.fallback && <div style={{ ...small, marginBottom: SPACE.sm }}>{t("langFallback")}</div>}
         <MarkdownView markdown={markdown} resolveHref={resolveHref} slugForLine={slugForLine}
           resolveImage={resolveImage} transformText={shownText} />
         {doc?.generated_at && (
@@ -160,7 +160,7 @@ function RoutesTable({ resp }: { resp: GuideResp }) {
         if (!r.active) return <Badge tone="neutral" dot={false}>{t("stageOff")}</Badge>;
         if (!r.first) return <Badge tone="danger">{t("noLiveModel")}</Badge>;
         return (
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
             <span style={code}>{ids(r.first)}</span>
             {r.servedByFallback && <Badge tone="warning" dot={false}>{t("servedByFallback")}</Badge>}
           </span>
@@ -195,7 +195,7 @@ function MatrixTable({ resp }: { resp: GuideResp }) {
       ) },
     { id: "order", header: t("colOrder"), enableSorting: false,
       cell: (c) => (
-        <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           {c.row.original.order.map((key, i) => {
             const cell = c.row.original.cells[key];
             const tone = cellTone(cell);

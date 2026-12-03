@@ -58,21 +58,21 @@ const SLATE_STATE_ORDER = ["proposed", "picked", "used", "cut"] as const;
 function SlateExplainerNote() {
   const t = useT(AT);
   return (
-    <Section style={{ marginBottom: 14, background: K.card }} bodyStyle={{ padding: "14px 18px" }}>
-      <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.55, marginBottom: 10 }}>
+    <Section style={{ marginBottom: SPACE.md, background: K.card }} bodyStyle={{ padding: `${SPACE.md} ${SPACE.lg}` }}>
+      <div style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.55, marginBottom: SPACE.sm }}>
         <strong>{t("whatIsSlate")}</strong> {t("slateIntro")}{" "}
         (<code style={{ fontFamily: mono }}>/portal/create/social</code>).
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", fontSize: TYPE.caption, color: K.muted }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}`, fontSize: TYPE.caption, color: K.muted }}>
         <span><strong>proposed</strong> {t("legendProposed")}</span>
         <span><strong>picked</strong> {t("legendPicked")}</span>
         <span><strong>used</strong> {t("legendUsed")}</span>
         <span><strong>cut</strong> {t("legendCut")}</span>
-        <span style={{ borderLeft: `1px solid ${K.line}`, paddingLeft: 18 }}>
+        <span style={{ borderLeft: `1px solid ${K.line}`, paddingLeft: SPACE.lg }}>
           <strong>{t("kindSegment")}</strong> {t("legendKindSegment")}
         </span>
         <span><strong>{t("kindRoute")}</strong> {t("legendKindRoute")}</span>
-        <span style={{ borderLeft: `1px solid ${K.line}`, paddingLeft: 18 }}>
+        <span style={{ borderLeft: `1px solid ${K.line}`, paddingLeft: SPACE.lg }}>
           <strong>{t("seed")}</strong> {t("legendSeed")}
         </span>
       </div>
@@ -114,12 +114,12 @@ export function SlateSection() {
   const reload = () => { q.refetch(); };
 
   const tenantPicker = (
-    <div style={{ display: "flex", gap: 10, marginBottom: 14, alignItems: "center", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, marginBottom: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
       {/* AA-919 S254: the shared admin tenant picker (active tenants, by name). */}
       <TenantSelect inline value={selectedTenant ?? ""} onChange={id => setSelectedTenant(id || null)}
         placeholder={t("chooseTenant")} />
       {/* AA-1127 C3: the caption and the select stay together (one label element), and the select has a name. */}
-      <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted }}>
+      <label style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted }}>
         {t("channel")}
         <Select value={selectedChannel} onChange={e => setSelectedChannel(e.target.value)} style={selectStyle}
           aria-label={t("channelAria")}>
@@ -145,8 +145,8 @@ export function SlateSection() {
       {/* AA-554 H.23 — sticky header stat bar, same mechanism Segment/Score's filter rows use.
           H.3 — CUT badge is NOT hidden (shows the real count). AA-556 removed the "coming soon"
           note that used to sit under it, now that the tenant-facing Cut button is real. */}
-      <div style={{ display: "flex", gap: 14, marginBottom: 14, flexWrap: "wrap", alignItems: "flex-start",
-        position: "sticky", top: 0, background: K.bg, zIndex: 5, paddingTop: SPACE.xs, paddingBottom: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.md, marginBottom: SPACE.md, flexWrap: "wrap", alignItems: "flex-start",
+        position: "sticky", top: 0, background: K.bg, zIndex: 5, paddingTop: SPACE.xs, paddingBottom: SPACE.sm }}>
         {SLATE_STATE_ORDER.map(state => (
           <div key={state}>
             <span title={t(SLATE_STATE_TOOLTIP[state])} style={{ cursor: "help" }}>
@@ -157,7 +157,7 @@ export function SlateSection() {
       </div>
       {/* AA-554 H.25 — Score here is copied as-is from Segment's total_rank / Route's score at
           proposal time, never recomputed by Slate itself. */}
-      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 10 }}>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.sm }}>
         {t("scoreCopied")}
       </div>
       {/* AA-557 G.13 — real table: sortable + per-column filter. */}

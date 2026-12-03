@@ -20,14 +20,14 @@ import { T360_BOOKING } from "./bookingBilling.messages";
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, margin: 0 } as const;
 
 const linkStyle = {
-  display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
+  display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600,
   color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
 } as const;
 
 function OpenInBooking({ tenantId }: { tenantId: string }) {
   const t = useT(T360_BOOKING);
   return (
-    <span style={{ display: "inline-flex", gap: 14, flexWrap: "wrap" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.md, flexWrap: "wrap" }}>
       {/* AA-1189 D2: the agency's commercial terms and AA tour assortment live in Booking (one source of truth). */}
       <a href={bookingAgencyCommercialUrl(tenantId)} target="_blank" rel="noopener noreferrer"
         title={t("openCommercialTitle")} data-testid="t360-open-commercial" style={linkStyle}>
@@ -56,7 +56,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
 
   let body: React.ReactNode;
   if (q.isLoading) {
-    body = <div style={{ ...small, display: "flex", gap: 6, alignItems: "center" }}><Spinner size={12} /> {t("loading")}</div>;
+    body = <div style={{ ...small, display: "flex", gap: SPACE.xs, alignItems: "center" }}><Spinner size={12} /> {t("loading")}</div>;
   } else if (q.isError || !q.data) {
     body = <ErrorState message={t("loadError", (q.error as Error)?.message ?? t("unknownError"))} onRetry={() => q.refetch()} />;
   } else {
@@ -70,7 +70,7 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
         {d.available && !b && <p style={small} data-testid="t360-booking-no-row">{t("noRow")}</p>}
         {b && (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(160px, 100%), 1fr))", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(160px, 100%), 1fr))", gap: SPACE.sm }}>
               <KpiTile size="sm" label={t("status")} testId="t360-booking-status"
                 value={<Badge tone={bookingStatusTone(b.status)}>{statusLabel(b.status)}</Badge>} />
               <KpiTile size="sm" label={t("overdue")} testId="t360-booking-overdue"
@@ -93,10 +93,10 @@ export function Tenant360BookingBilling({ tenantId }: { tenantId: string }) {
             </p>
           </>
         )}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", alignItems: "center", fontSize: TYPE.caption }}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}`, alignItems: "center", fontSize: TYPE.caption }}
           data-testid="t360-booking-cis-side">
           <span style={{ color: K.muted }}>{t("cisSide")}</span>
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
             <span style={{ color: K.ink, fontWeight: 600 }}>{t("account")}</span>
             <Badge tone={accountStatusTone(d.account.account_status)}>{d.account.account_status ?? "—"}</Badge>
             {d.account.account_status === "suspended" && reason && (

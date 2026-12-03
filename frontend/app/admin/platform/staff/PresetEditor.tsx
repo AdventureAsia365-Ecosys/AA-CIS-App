@@ -10,7 +10,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT, TYPE } from "../../../_kit";
+import { Badge, Button, Checkbox, Field, Input, K, Modal, Section, Select, Textarea, mono, useT, TYPE, SPACE } from "../../../_kit";
 import { ASSIGNABLE_STAFF_ROLES } from "@/lib/rbac";
 import { customRoleOptions } from "@/lib/rolesMatrix";
 import {
@@ -64,7 +64,7 @@ export function PresetEditor() {
           <Plus size={13} /> {t("newPreset")}
         </Button>
       )}
-      bodyStyle={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      bodyStyle={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <EditorStatus outcome={write.outcome} onOutcome={write.setOutcome} loading={q.isLoading} error={q.error}
         unavailable={unavailable} empty={!!data && !unavailable && presets.length === 0}
         words={{ loading: t("loading"), unavailable: t("unavailable"), none: t("none") }} />
@@ -204,7 +204,7 @@ function PresetFormModal({ initial, isNew, busy, onClose, onSubmit }: {
           {busy ? t("saving") : t(isNew ? "create" : "save")}
         </Button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <PresetTextFields f={f} set={set} isNew={isNew} />
         <PresetRoleFields f={f} set={set} options={options} />
         <PresetAdditiveFields f={f} set={set} options={options} />
@@ -252,7 +252,7 @@ function PresetRoleFields({ f, set, options }: { f: PresetForm; set: SetField; o
         <Select data-testid="preset-editor-cis" value={f.cis_role ?? ""} options={[{ value: "", label: t("keep") }, ...options.cis]}
           onChange={(e) => set("cis_role", e.target.value || null)} />
       </Field>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: SPACE.md }}>
         <Field label={t("bookingMode")}>
           <Select data-testid="preset-editor-booking-mode" value={f.booking_mode}
             options={[{ value: "keep", label: t("bookingKeep") }, { value: "set", label: t("bookingSet") },

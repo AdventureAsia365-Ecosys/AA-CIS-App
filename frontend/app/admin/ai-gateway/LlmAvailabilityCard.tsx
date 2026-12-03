@@ -148,7 +148,7 @@ export function LlmAvailabilityCard() {
 
         {data.cause && causeKey && (
           <div style={{
-            fontSize: TYPE.small, padding: "8px 10px", borderRadius: 8, border: `1px solid ${K.line}`,
+            fontSize: TYPE.small, padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`,
             background: K.panel, display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0, color: K.body,
           }}>
             <span>{t(causeKey)}</span>
@@ -182,7 +182,7 @@ export function LlmAvailabilityCard() {
         ) : (
           <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
             {data.failures.map((f) => (
-              <span key={f.error_class} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption }}>
+              <span key={f.error_class} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption }}>
                 <Badge tone={f.error_class === "throttled" ? "warning" : "danger"} dot={false}>
                   {t(CLASS_KEY[f.error_class])}
                 </Badge>

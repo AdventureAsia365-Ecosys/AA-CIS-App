@@ -43,7 +43,7 @@ export function JudgeBreakdownPanel({ b }: { b: JudgeBreakdown | null }) {
     [t("storedScore"), `${fmt(b.final_score)}${b.score_source === "source_fallback" ? t("sourceScore") : ""}`],
   ];
   return (
-    <div data-testid="cq-tv-judge" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div data-testid="cq-tv-judge" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", fontSize: TYPE.small, color: A.body }}>
         {t("scoreSetBy")} <Badge tone={b.binding === "unjudged" ? "neutral" : "accent"} dot={false}>{bindingLabel(b.binding)}</Badge>
         {b.gate && <span style={{ color: A.muted, fontSize: TYPE.caption }}>{t("gateWord")} <span style={{ fontFamily: mono }}>{b.gate}</span></span>}
@@ -59,13 +59,13 @@ export function JudgeBreakdownPanel({ b }: { b: JudgeBreakdown | null }) {
         <div style={{ fontSize: TYPE.caption, color: A.muted }}>{t("notJudged", fmt(b.final_score))}</div>
       )}
       {b.feedback && (
-        <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: A.ink, background: A.bg, border: `1px solid ${A.line}`, borderRadius: 8, padding: "8px 10px", wordBreak: "break-word" }}>
+        <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: A.ink, background: A.bg, border: `1px solid ${A.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, wordBreak: "break-word" }}>
           {b.feedback}
         </div>
       )}
       {claims && (
         <div data-testid="cq-tv-claims">
-          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: A.ink, marginBottom: 6 }}>
+          <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: A.ink, marginBottom: SPACE.xs }}>
             {t("claimsTitle", claims.unsupported.length)}
             <span style={{ fontWeight: 400, color: A.muted }}>{t("claimsChecked", claims.checked)}</span>
           </div>
@@ -74,8 +74,8 @@ export function JudgeBreakdownPanel({ b }: { b: JudgeBreakdown | null }) {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
               {claims.unsupported.map((c, i) => (
-                <div key={`${c.field}:${c.claim}:${i}`} data-testid="cq-tv-claim-row" style={{ border: `1px solid ${A.line}`, borderRadius: 8, padding: "8px 10px", background: A.card }}>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginBottom: SPACE.xs }}>
+                <div key={`${c.field}:${c.claim}:${i}`} data-testid="cq-tv-claim-row" style={{ border: `1px solid ${A.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, background: A.card }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center", marginBottom: SPACE.xs }}>
                     <Badge tone="warning" dot={false}>{claimKind(c.kind)}</Badge>
                     <b style={{ fontSize: TYPE.small, color: A.ink }}>{c.claim}</b>
                     <span style={{ fontSize: TYPE.caption, color: A.muted }}>{claimFieldLabel(c.field, fieldLabel)}</span>

@@ -38,8 +38,8 @@ const problemText = (t: Target) => t.problems.map((p) => `${p.gate}: ${p.problem
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div style={{ marginTop: 18 }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: 6 }}>{title}</div>
+    <div style={{ marginTop: SPACE.lg }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted, marginBottom: SPACE.xs }}>{title}</div>
       {children}
     </div>
   );
@@ -47,7 +47,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const pre: React.CSSProperties = {
   whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: TYPE.caption, background: K.bg, border: `1px solid ${K.line}`,
-  borderRadius: 8, padding: 10, maxHeight: 320, overflow: "auto", margin: 0, color: K.body,
+  borderRadius: 8, padding: SPACE.sm, maxHeight: 320, overflow: "auto", margin: 0, color: K.body,
 };
 
 /** A section's text with each sentence clickable (flagged ones highlighted). Offsets are Python code points. */
@@ -193,7 +193,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
       );
     }
     return (
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: SPACE.sm, alignItems: "center" }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginTop: SPACE.sm, alignItems: "center" }}>
         <span data-testid="cq-tv-cut"><Button size="sm" variant="danger" disabled={busy} onClick={() => setCutting(tg)}>{t("cut")}</Button></span>
         <span data-testid="cq-tv-rewrite">
           <Button size="sm" variant="secondary" disabled={busy} title={t("rewriteFromSourceTitle")}
@@ -219,7 +219,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
             {v.qa_auto_passed ? t("autoPassed") : ""} · {t("repairs", v.qa_repair_count ?? 0)} · {v.edit_source}
             {v.latest_version_number && v.latest_version_number > v.version_number ? t("tenantHas", v.latest_version_number) : ""}
           </div>
-          <div data-testid="cq-tv-edit-note" style={{ fontSize: TYPE.caption, marginTop: SPACE.sm, padding: "6px 8px", borderRadius: 6, background: v.editable ? K.bg : K.amberSoft, color: K.ink }}>
+          <div data-testid="cq-tv-edit-note" style={{ fontSize: TYPE.caption, marginTop: SPACE.sm, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, background: v.editable ? K.bg : K.amberSoft, color: K.ink }}>
             {!v.editable ? v.edit_block_reason
               : !isAdmin ? t("onlyAdminCorrect")
               : t("editsInPlace")}
@@ -237,15 +237,15 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
                 {v.flagged_sentences.map((f) => {
                   const tg: Target = { field: f.field, index: f.index, s: f, problems: f.problems, suggested: f.suggested_reason };
                   return (
-                    <div key={targetKey(tg)} data-testid="cq-tv-flag-row" style={{ border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: "8px 10px", background: K.card }}>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 6, alignItems: "center" }}>
+                    <div key={targetKey(tg)} data-testid="cq-tv-flag-row" style={{ border: `1px solid ${K.dangerBorder}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.card }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, marginBottom: SPACE.xs, alignItems: "center" }}>
                         <span style={{ fontSize: TYPE.caption, color: K.muted }}>{sectionLabel(f.field, f.index)}</span>
                         {f.gates.map((g) => (
                           <Badge key={g} tone={SEVERITY_TONE[worstOf(f.problems.filter((p) => p.gate === g)) ?? "block"]} dot={false}>{gateLabel(g)}</Badge>
                         ))}
                       </div>
                       <ProblemList problems={f.problems} />
-                      <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: "6px 8px", wordBreak: "break-word" }}>{f.sentence}</div>
+                      <div style={{ fontSize: TYPE.small, lineHeight: 1.55, color: K.ink, background: K.bg, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, wordBreak: "break-word" }}>{f.sentence}</div>
                       {canEdit && actions(tg)}
                     </div>
                   );
@@ -256,15 +256,15 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
 
           <Section title={canEdit ? t("textClick") : t("text")}>
             {v.sections.length === 0 ? <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noEditableText")}</div> : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                 {v.sections.map((sec) => (
-                  <div key={`${sec.field}:${sec.index ?? "-"}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: "8px 10px", background: K.card }}>
+                  <div key={`${sec.field}:${sec.index ?? "-"}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.card }}>
                     <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE.xs }}>{sectionLabel(sec.field, sec.index)}</div>
                     <SectionText sec={sec} canEdit={canEdit} activeKey={target ? targetKey(target) : null}
                                  onPick={(s) => { setEditor(null); setTarget({ field: sec.field, index: sec.index, s, problems: s.problems }); }} />
                     {canEdit && picked && picked.field === sec.field && picked.index === sec.index && (
                       <div style={{ marginTop: SPACE.sm, borderTop: `1px dashed ${K.line}`, paddingTop: SPACE.sm }}>
-                        <div style={{ fontSize: TYPE.small, color: K.ink, background: K.bg, borderRadius: 6, padding: "6px 8px", wordBreak: "break-word" }}>{picked.s.sentence}</div>
+                        <div style={{ fontSize: TYPE.small, color: K.ink, background: K.bg, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, wordBreak: "break-word" }}>{picked.s.sentence}</div>
                         {actions(picked)}
                       </div>
                     )}
@@ -313,8 +313,8 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
             confirmLabel={t("cut")}
             body={
               <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, fontSize: TYPE.small }}>
-                <div style={{ background: K.dangerSoft, borderRadius: 6, padding: "6px 8px", color: K.ink }}>{cutting?.s.sentence}</div>
-                {cutting && <div style={{ display: "flex", gap: 6, alignItems: "center", color: K.body }}>{t("reason")} <ReasonTag code={reasonOf(cutting)} /></div>}
+                <div style={{ background: K.dangerSoft, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, color: K.ink }}>{cutting?.s.sentence}</div>
+                {cutting && <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", color: K.body }}>{t("reason")} <ReasonTag code={reasonOf(cutting)} /></div>}
                 <div style={{ color: K.body }}>{t("cutBodyVersion")}</div>
                 {v.tenant_copy.exported_at && <div style={{ color: K.amber }}>{t("cutDownloaded")}</div>}
               </div>

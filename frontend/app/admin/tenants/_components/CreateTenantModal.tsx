@@ -78,8 +78,8 @@ export function OutcomeList({ rows }: { rows: OutcomeRow[] }) {
   };
   return (
     <div data-testid="tenant-outcome" style={{ marginTop: SPACE.md }}>
-      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("outcomeTitle")}</div>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("outcomeTitle")}</div>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
         {rows.map((r) => {
           const { Icon, color } = OUTCOME_TONE[r.state];
           const d = detail(r);
@@ -173,7 +173,7 @@ export function CreateTenantModal({ onClose, onCreated }: {
         </>
       }
     >
-      <div data-testid="create-tenant-modal" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="create-tenant-modal" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <Field label={t("companyName")}>
           <Input value={name} disabled={loading} placeholder="WanderLux Travel"
             onChange={(e) => { setName(e.target.value); setSlug(autoSlug(e.target.value)); }} />
@@ -201,7 +201,7 @@ export function CreateTenantModal({ onClose, onCreated }: {
         <AddOnSelect label={t("addOnTripplanner")} value={tpPlan} disabled={loading} testId="create-tenant-tripplanner"
           choices={addOnChoices(addOnPlans.data?.plans, "tripplanner")} onChange={setTpPlan} />
         {error && (
-          <div role="alert" style={{ padding: "9px 12px", background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`,
+          <div role="alert" style={{ padding: `${SPACE.sm} ${SPACE.md}`, background: K.dangerSoft, border: `1px solid ${K.dangerBorder}`,
             borderRadius: 8, fontSize: TYPE.caption, color: K.danger }}>
             {error}
           </div>

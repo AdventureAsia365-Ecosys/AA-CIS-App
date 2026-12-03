@@ -58,14 +58,14 @@ export function EditorRow({ testId, dim, title, details, actions }: {
 }) {
   return (
     <div data-testid={testId} style={{
-      display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 12px", background: K.line2,
+      display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`, background: K.line2,
       borderRadius: RADIUS.sm, opacity: dim ? 0.75 : 1,
     }}>
-      <span style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
+      <span style={{ flex: "1 1 260px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
         <span style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>{title}</span>
         <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45, overflowWrap: "anywhere" }}>{details}</span>
       </span>
-      {actions && <span style={{ display: "flex", gap: 6 }}>{actions}</span>}
+      {actions && <span style={{ display: "flex", gap: SPACE.xs }}>{actions}</span>}
     </div>
   );
 }

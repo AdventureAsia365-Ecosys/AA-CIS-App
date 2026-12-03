@@ -9,7 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, ChipButton, Field, Input, K, apiGet, useT, type Translator, TYPE } from "../../../_kit";
+import { Button, ChipButton, Field, Input, K, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
 import {
   addItems, exactPlace, isTypedPlace, placeKey, placesUrl, type CatalogPlace, type PlaceMarks,
   type PlacePickerOptions,
@@ -93,7 +93,7 @@ function PlaceChips({ places, readOnly, ctx, t, onRemove }: {
 }) {
   if (!places.length) return null;
   return (
-    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", marginBottom: SPACE.xs }}>
       {places.map((p) => {
         const typed = isTypedPlace(p, ctx.marks, ctx.serverTyped);
         const label = typed ? `${p} (${t("typedPlace")})` : p;
@@ -121,7 +121,7 @@ function Results({ q, results, places, down, typedOk, loading, t, onAdd }: {
     <div style={stack(6)} aria-live="polite">
       {down && <p style={note}>{t("placesDown")}</p>}
       {!down && offers.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("placeResults")}:</span>
           {offers.map((r) => (
             <ChipButton key={r.id} size="sm" selected={false} onClick={() => onAdd(r.name, "catalog")}>

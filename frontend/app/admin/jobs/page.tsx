@@ -344,7 +344,7 @@ function JobsPageInner() {
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
 
       {isError && (
-        <div style={{ marginBottom: 14, padding: "10px 12px", borderRadius: 8, background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}`, fontSize: TYPE.small }}>
+        <div style={{ marginBottom: SPACE.md, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}`, fontSize: TYPE.small }}>
           {t("loadError", error instanceof Error ? error.message : String(error))}
         </div>
       )}

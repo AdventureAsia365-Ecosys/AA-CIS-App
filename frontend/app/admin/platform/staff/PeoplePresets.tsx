@@ -84,7 +84,7 @@ function PresetRow({ preset, current, busy, why, held, onApply }: {
     : null;
   return (
     <div data-testid={`staff-preset-${preset.code}`} style={{
-      display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "10px 12px",
+      display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`,
       background: current ? K.successSoft : K.line2, borderRadius: RADIUS.sm,
     }}>
       <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>

@@ -35,7 +35,7 @@ export function Card({ title, testId, asOf, actions, children, stale, refreshS }
     <span style={rowWrap}>
       {asOf && (
         <span data-testid={`${testId}-asof`} title={old && fresh.factor ? t("staleNote", fresh.factor) : undefined}
-          style={{ ...small, padding: "1px 8px", borderRadius: 999, border: `1px solid ${K.line}`,
+          style={{ ...small, padding: `${SPACE["2xs"]} ${SPACE.sm}`, borderRadius: 999, border: `1px solid ${K.line}`,
             background: old ? K.line : "transparent" }}>
           {t("asOf", formatDateTime(asOf))}{old ? ` · ${t("stale")}` : ""}
         </span>)}
@@ -54,7 +54,7 @@ export function Card({ title, testId, asOf, actions, children, stale, refreshS }
 export function NotMeasured({ reason, testId }: { reason?: string | null; testId?: string }) {
   const t = useST();
   return (
-    <span data-testid={testId} title={reason ?? undefined} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+    <span data-testid={testId} title={reason ?? undefined} style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
       <Badge tone="neutral" dot={false}>{t("notMeasured")}</Badge>
       {reason && <span style={small}>{reason}</span>}
     </span>
@@ -92,8 +92,9 @@ export function LevelGlyph({ level }: { level: string | null | undefined }) {
   const tone = levelTone(level);
   if (tone !== "danger" && tone !== "warning") return null;
   const word = tone === "danger" ? t("lvCrit") : t("lvWarn");
+  // The glyph scales with the value it sits next to (any TYPE step): a relative size, 85% of the parent's (= 0.85em).
   return (
-    <span role="img" aria-label={word} title={word} style={{ marginRight: SPACE.xs, fontSize: "0.85em" }}>
+    <span role="img" aria-label={word} title={word} style={{ marginRight: SPACE.xs, fontSize: "85%" }}>
       {tone === "danger" ? "✖" : "▲"}
     </span>
   );

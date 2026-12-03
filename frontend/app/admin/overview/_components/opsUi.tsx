@@ -1,7 +1,7 @@
 // app/admin/overview/_components/opsUi.tsx
 // AA-858 — small building blocks shared by the four ops-overview cards (kit tokens only, inline styles).
 import { CloudOff, ExternalLink } from "lucide-react";
-import { Badge, K, sans, useIsPhone, useT, SPACE, TYPE } from "../../../_kit";
+import { Badge, K, sans, useIsPhone, useT, SPACE, TYPE, space } from "../../../_kit";
 import type { Lang } from "../../../_kit/core/i18n";
 import { SourceHint } from "./SourceHint";
 import { APP_STATUS_LABEL, type AppStatus } from "../../../../lib/platform";
@@ -66,7 +66,7 @@ export function OpsCard({
         background: K.card,
         border: `1px solid ${K.line}`,
         borderRadius: 12,
-        padding: phone ? "14px 12px" : "18px 20px",
+        padding: phone ? `${SPACE.md} ${SPACE.md}` : `${SPACE.lg} ${space(5)}`,
         minWidth: 0,
       }}
     >
@@ -77,14 +77,14 @@ export function OpsCard({
           justifyContent: "space-between",
           gap: SPACE.md,
           flexWrap: "wrap",
-          marginBottom: 14,
+          marginBottom: SPACE.md,
         }}
       >
         <div style={{ minWidth: 0 }}>
           <h2
             style={{
               margin: 0,
-              fontSize: 15,
+              fontSize: TYPE.body,
               fontWeight: 600,
               color: K.ink,
               fontFamily: sans,
@@ -93,7 +93,7 @@ export function OpsCard({
             {title}
             {source && <SourceHint source={source} />}
           </h2>
-          {subtitle && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{subtitle}</div>}
+          {subtitle && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{subtitle}</div>}
         </div>
         {link && (
           <a
@@ -131,8 +131,8 @@ export function UnavailableNote({ section }: { section: Unavailable }) {
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 10,
-        padding: "14px 16px",
+        gap: SPACE.sm,
+        padding: `${SPACE.md} ${SPACE.lg}`,
         background: K.bg,
         border: `1px dashed ${K.line}`,
         borderRadius: 10,
@@ -177,7 +177,7 @@ export function Kpi({
         background: K.bg,
         border: `1px solid ${K.line}`,
         borderRadius: 10,
-        padding: compact ? "8px 8px" : "10px 12px",
+        padding: compact ? `${SPACE.sm} ${SPACE.sm}` : `${SPACE.sm} ${SPACE.md}`,
         minWidth: 0,
       }}
     >
@@ -194,7 +194,7 @@ export function Kpi({
       </div>
       <div
         style={{
-          fontSize: compact ? 18 : 22,
+          fontSize: compact ? TYPE.h3 : TYPE.h2,
           fontWeight: 600,
           color,
           fontVariantNumeric: "tabular-nums",

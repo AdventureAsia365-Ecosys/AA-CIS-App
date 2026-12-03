@@ -48,14 +48,14 @@ export function Checklist({ items, completeness }: { items: CheckItem[]; complet
         {t("completeness", completeness)}</span>}>
       <div role="progressbar" aria-valuenow={completeness} aria-valuemin={0} aria-valuemax={100}
         aria-label={t("completeness", completeness)}
-        style={{ height: 6, borderRadius: 3, background: K.line, overflow: "hidden", marginBottom: 10 }}>
+        style={{ height: 6, borderRadius: 3, background: K.line, overflow: "hidden", marginBottom: SPACE.sm }}>
         <div style={{ width: `${completeness}%`, height: "100%", background: done ? K.success : K.accent }} />
       </div>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.xs }}>
         {required.map((i) => <Row key={i.key} item={i} t={t} />)}
         {hints.map((i) => <Row key={i.key} item={i} t={t} hint />)}
       </ul>
-      {done && <p style={{ fontSize: TYPE.caption, color: K.muted, margin: "10px 0 0" }}>{t("allDone")}</p>}
+      {done && <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.sm} 0 0` }}>{t("allDone")}</p>}
     </Section>
   );
 }
@@ -154,13 +154,13 @@ export function Preview({ tourId, form }: { tourId: string | null; form: FactsFo
         options={[{ value: "desktop", label: t("desktop") }, { value: "phone", label: t("phone") }]} />
       <article data-testid="cw-preview" style={{ maxWidth: phone ? 390 : 760, width: "100%",
         border: `1px solid ${K.line}`, borderRadius: 12, padding: SPACE.lg, background: K.card, boxSizing: "border-box" }}>
-        <h2 style={{ margin: "0 0 6px", fontSize: phone ? 20 : 26, color: K.ink, overflowWrap: "anywhere" }}>
+        <h2 style={{ margin: `0 0 ${SPACE.xs}`, fontSize: phone ? TYPE.h2 : TYPE.h1, color: K.ink, overflowWrap: "anywhere" }}>
           {w.aa_name || form.name || t("untitled")}
         </h2>
-        <p style={{ margin: "0 0 10px", fontSize: TYPE.small, color: K.muted }}>{metaLine(form, t)}</p>
-        {summary && <p style={{ margin: "0 0 14px", color: K.ink }}>{summary}</p>}
-        <h3 style={{ fontSize: 15, margin: `0 0 ${SPACE.sm}`, color: K.ink }}>{t("pvItinerary")}</h3>
-        <ol style={{ margin: "0 0 14px", paddingLeft: 18, display: "grid", gap: 10 }}>
+        <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>{metaLine(form, t)}</p>
+        {summary && <p style={{ margin: `0 0 ${SPACE.md}`, color: K.ink }}>{summary}</p>}
+        <h3 style={{ fontSize: TYPE.body, margin: `0 0 ${SPACE.sm}`, color: K.ink }}>{t("pvItinerary")}</h3>
+        <ol style={{ margin: `0 0 ${SPACE.md}`, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.sm }}>
           {form.days.map((d, i) => <PreviewDay key={i} n={i + 1} day={d} block={blocks[i]} t={t} />)}
         </ol>
         <div style={{ display: "grid", gap: SPACE.md, gridTemplateColumns: phone ? "minmax(0,1fr)" : "repeat(2, minmax(0, 1fr))" }}>
@@ -198,8 +198,8 @@ function PreviewDay({ n, day, block, t }: {
 function ListBlock({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <h3 style={{ fontSize: TYPE.body, margin: "0 0 6px", color: K.ink }}>{title}</h3>
-      <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.ink }}>
+      <h3 style={{ fontSize: TYPE.body, margin: `0 0 ${SPACE.xs}`, color: K.ink }}>{title}</h3>
+      <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.small, color: K.ink }}>
         {items.map((x) => <li key={x}>{x}</li>)}
       </ul>
     </div>
@@ -221,7 +221,7 @@ export function History({ tourId }: { tourId: string }) {
   const items = q.data?.items ?? [];
   if (!q.isLoading && items.length === 0) return <p style={{ color: K.muted, fontSize: TYPE.small }}>{t("historyEmpty")}</p>;
   return (
-    <ul data-testid="cw-history" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 10 }}>
+    <ul data-testid="cw-history" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.sm }}>
       {items.map((r) => (
         <li key={r.revision_num} style={{ borderBottom: `1px solid ${K.line}`, paddingBottom: SPACE.sm, fontSize: TYPE.small }}>
           <div style={{ fontWeight: 600, color: K.ink }}>{t("historyRow", r.revision_num, r.actor)}</div>

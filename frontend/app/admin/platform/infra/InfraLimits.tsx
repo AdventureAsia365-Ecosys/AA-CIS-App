@@ -20,7 +20,7 @@ import { ExternalLink, Server } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   DataTable, DateText, ErrorState, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useLang,
-  useT, type ColumnDef, SPACE, TYPE,
+  useT, type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
 import {
   INFRA_PATH, docsLink, filterGroups, pick, prettyValue, shortSha, type InfraGroup, type InfraItem, type InfraLang,
@@ -29,7 +29,7 @@ import {
 import { INFRA } from "./messages";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 } as const;
-const linkStyle = { color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6 } as const;
+const linkStyle = { color: K.accentDeep, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: SPACE.xs } as const;
 
 function useInfraT() {
   return useT(INFRA);
@@ -46,7 +46,7 @@ function GroupSection({ group, lang }: { group: InfraGroup; lang: InfraLang }) {
   const columns = useMemo<ColumnDef<InfraItem, unknown>[]>(() => [
     { id: "limit", header: t("colLimit"), accessorFn: (i) => pick(i.label, lang),
       cell: ({ row: { original: i } }) => (
-        <div style={{ display: "grid", gap: 3, minWidth: 0 }}>
+        <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.45 }}>
             {i.known ? pick(i.label, lang) : t("noExplanation")}
           </span>
@@ -76,7 +76,7 @@ function GroupSection({ group, lang }: { group: InfraGroup; lang: InfraLang }) {
   return (
     <Section title={pick(group.title, lang)} description={pick(group.what, lang)} padded={false}
       testId={`infra-group-${group.group}`}>
-      <div style={{ display: "grid", gap: 6, padding: "14px 20px" }}>
+      <div style={{ display: "grid", gap: SPACE.xs, padding: `${SPACE.md} ${space(5)}` }}>
         <div style={small}><strong style={{ color: K.ink }}>{t("whyLabel")}:</strong> {pick(group.why, lang)}</div>
         {group.editable && (
           <div style={small}>
@@ -100,7 +100,7 @@ function Provenance({ data, lang }: { data: InfraResp; lang: InfraLang }) {
   return (
     <Section title={t("sourceTitle")} testId="infra-source" bodyStyle={{ display: "grid", gap: SPACE.sm }}>
       <div style={small}>{t("sourceText")}</div>
-      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: "4px 18px" }}>
+      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}` }}>
         <span>{t("sourceDoc")}:{" "}
           {link ? <Link href={link} style={linkStyle}>{doc.title ?? doc.path} <ExternalLink size={12} /></Link>
             : t("unknown")}</span>
@@ -145,7 +145,7 @@ export default function InfraLimits() {
         title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><Server size={18} /> {t("title")}</span>}
         description={t("intro")}
       />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         {q.isLoading && <TableSkeleton rows={8} cols={3} />}
         {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`}
           onRetry={() => void q.refetch()} />}

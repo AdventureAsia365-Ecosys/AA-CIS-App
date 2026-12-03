@@ -87,7 +87,7 @@ function writeView(v: View) {
 }
 
 const inputStyle: React.CSSProperties = {
-  fontSize: TYPE.caption, padding: "6px 8px", border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
+  fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, background: K.card, color: K.ink3,
   maxWidth: "100%",
 };
 /** The filter row of a tab: wraps, and never wider than the table (390 px). */
@@ -306,7 +306,7 @@ function StatsTab({ gates, tenants, loading }: { gates: GateStat[]; tenants: Ten
     { accessorKey: "cost_usd", header: t("colLlmCost"), cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd)}</span> },
   ], [t]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("statsNote")}</div>
       <DataTable<GateStat> data={gates} columns={gateCols} tableId="admin-cq-gate-stats" getRowId={(r) => `${r.gate}-${r.channel}`}
                            loading={loading} enableCsv csvFilename="gate-stats" pageSize={50} emptyTitle={t("statsEmpty")} />

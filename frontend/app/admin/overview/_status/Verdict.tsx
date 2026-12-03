@@ -62,7 +62,7 @@ function ItemRow({ item, range, rules, canAck }: {
   const { formatDateTime } = useFormat();
   return (
     <div role="listitem" data-testid={`status-att-${item.id}`}
-      style={{ display: "grid", gap: SPACE.xs, padding: "10px 12px", border: `1px solid ${K.line}`, borderRadius: 8,
+      style={{ display: "grid", gap: SPACE.xs, padding: `${SPACE.sm} ${SPACE.md}`, border: `1px solid ${K.line}`, borderRadius: 8,
         background: K.card, minWidth: 0 }}>
       <div style={rowWrap}>
         <Badge tone={levelTone(item.severity) as Tone}>{item.severity.toUpperCase()}</Badge>
@@ -97,7 +97,7 @@ function Resolved({ items }: { items: V["resolved"] }) {
   return (
     <details data-testid="status-resolved">
       <summary style={{ ...small, cursor: "pointer" }}>{t("resolved", items.length)}</summary>
-      <ul style={{ margin: "6px 0 0", paddingLeft: 18, ...small }}>
+      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, ...small }}>
         {items.map((r) => (
           <li key={r.id}>{w.text(r.msg, r.text)} · {formatDateTime(r.t)} – {formatDateTime(r.t2)}</li>
         ))}

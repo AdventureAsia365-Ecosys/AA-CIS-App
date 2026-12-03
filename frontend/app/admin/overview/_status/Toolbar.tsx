@@ -35,10 +35,10 @@ function CustomRange({ view, historyDays, onApply, onCancel }: {
   const problem = customProblem(localToIso(from), localToIso(to), historyDays ?? Infinity, now);
   return (
     <div role="group" aria-label={t("rcustom")} style={{ ...rowWrap, padding: `${SPACE.sm} 0` }} data-testid="status-custom">
-      <label style={{ ...rowWrap, gap: 6 }}><span style={small}>{t("from")}</span>
+      <label style={{ ...rowWrap, gap: SPACE.xs }}><span style={small}>{t("from")}</span>
         <Input size="sm" type="datetime-local" step={60} value={from} onChange={(e) => setFrom(e.target.value)}
           style={{ width: 200 }} /></label>
-      <label style={{ ...rowWrap, gap: 6 }}><span style={small}>{t("to")}</span>
+      <label style={{ ...rowWrap, gap: SPACE.xs }}><span style={small}>{t("to")}</span>
         <Input size="sm" type="datetime-local" step={60} value={to} onChange={(e) => setTo(e.target.value)}
           style={{ width: 200 }} /></label>
       <Button size="sm" disabled={problem !== null} onClick={() => onApply(localToIso(from), localToIso(to))}>
@@ -94,7 +94,7 @@ export function Toolbar({ view, setView, range, historyDays, dirty, onReset, app
         <SegmentedControl<RangeKey> label={t("timeRange")} size="sm" testId="status-range"
           value={custom ? "custom" : view.range} onChange={pick}
           options={RANGE_KEYS.map((r) => ({ value: r, label: t(`r${r}` as Parameters<ST>[0]) as string }))} />
-        <span style={{ ...rowWrap, gap: 6 }} data-testid="status-compare">
+        <span style={{ ...rowWrap, gap: SPACE.xs }} data-testid="status-compare">
           <Switch checked={view.compare} onChange={(c) => setView({ compare: c })} label={t("compare")} />
           <span style={small}>{t("compare")}</span>
         </span>

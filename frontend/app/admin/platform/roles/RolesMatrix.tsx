@@ -13,7 +13,7 @@ import { Check, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   Badge, DataTable, ErrorState, Input, K, PageFrame, PageHeader, Section, TableSkeleton, apiGet, mono, useT,
-  type ColumnDef, SPACE, TYPE,
+  type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
 import {
   ROLES_PATH, canViewAsRow, cisCapabilityColumns, matchesFilter, matrixRows, rowsForApp, type MatrixRow, type RoleApp,
@@ -35,10 +35,10 @@ function Permissions({ row, t }: { row: MatrixRow; t: RT }) {
   }
   if (row.capabilities.length === 0) return <span style={small}>{t("noPermissions")}</span>;
   return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 6px" }}>
+    <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.xs}` }}>
       {row.capabilities.map((c) => (
         <code key={c} style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink3, background: K.line2, borderRadius: 4,
-          padding: "1px 5px" }}>{c}</code>
+          padding: `${SPACE["2xs"]} ${SPACE.xs}` }}>{c}</code>
       ))}
     </div>
   );
@@ -121,11 +121,11 @@ function AppSection({ app, rows, t, title, note, customAvailable = true, noCusto
 }) {
   return (
     <Section title={title} description={note} padded={false} testId={`roles-app-${app}`}>
-      {!customAvailable && <div style={{ ...small, color: K.amber, padding: "10px 20px" }} role="status">
+      {!customAvailable && <div style={{ ...small, color: K.amber, padding: `${SPACE.sm} ${space(5)}` }} role="status">
         {t("customUnavailable")}</div>}
-      {noCustom && <div style={{ ...small, padding: "10px 20px" }}>{t("noCustom")}</div>}
+      {noCustom && <div style={{ ...small, padding: `${SPACE.sm} ${space(5)}` }}>{t("noCustom")}</div>}
       {rows.length ? <AppTable app={app} rows={rows} t={t} testId={`roles-${app}`} canViewAs={canViewAs} />
-        : <div style={{ ...small, padding: "14px 20px" }}>{t("noMatch")}</div>}
+        : <div style={{ ...small, padding: `${SPACE.md} ${space(5)}` }}>{t("noMatch")}</div>}
     </Section>
   );
 }
@@ -166,7 +166,7 @@ export default function RolesMatrix() {
         title={<span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm }}><ShieldCheck size={18} /> {t("title")}</span>}
         description={t("intro")}
       />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         {q.isLoading && <TableSkeleton rows={8} cols={4} />}
         {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`}
           onRetry={() => void q.refetch()} />}

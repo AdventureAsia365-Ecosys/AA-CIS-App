@@ -328,6 +328,13 @@
   --aa-space-6: 24px; --aa-space-7: 32px; --aa-space-8: 40px; --aa-space-9: 48px; --aa-space-10: 64px;
   --aa-space-11: 96px;
 
+  /* The page frame inset (AA-1288): the desktop side padding of the kit PageFrame, and of every split-page band or
+     sticky bar that must line up with it. 36 px on purpose, not a spacing step; the apps' phone rules narrow the frame
+     to 16 px. tokens.ts FRAME_INSET / FRAME_PADDING read it. */
+  --aa-frame-inset: 36px;
+  /* A hairline: the 1 px border width. tokens.ts NEG_HAIRLINE (-1 px) pulls an element over a neighbour's border. */
+  --aa-hairline: 1px;
+
   --aa-z-header: 30;
   --aa-z-sticky-cta: 40;
   --aa-z-popover: 50;

@@ -141,13 +141,13 @@ function ResourceBox({ tile }: { tile: ResourceTile }) {
     ? t("whyRunning", String(tile.latest), String(tile.capacity)) : tile.note;
   return (
     <div data-testid={`status-res-${tile.id}`} style={{ border: `1px solid ${K.line}`, borderRadius: 8,
-      padding: "10px 12px", display: "grid", gap: SPACE.xs, minWidth: 0, background: K.card }}>
+      padding: `${SPACE.sm} ${SPACE.md}`, display: "grid", gap: SPACE.xs, minWidth: 0, background: K.card }}>
       <span style={{ ...rowWrap, justifyContent: "space-between" }}>
         <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{w.tile(tile)}</span>
         <Badge tone={levelTone(tile.level) as Tone}>{tile.level === "none" ? t("notMeasured") : tile.level}</Badge>
       </span>
       {down ? <NotMeasured reason={null} /> : (
-        <span style={{ ...num, fontSize: 18, fontWeight: 600, color: levelColor(tile.level) }}>
+        <span style={{ ...num, fontSize: TYPE.h3, fontWeight: 600, color: levelColor(tile.level) }}>
           <LevelGlyph level={tile.level} />{fmtNum(tile.latest)} <span style={small}>{w.unit(tile)}</span></span>)}
       <Spark tile={tile} />
       <span style={small}>
@@ -191,7 +191,7 @@ export function ResourcesCard({ section }: { section: Section<{ tiles: ResourceT
     <Card title={t("resourcesTitle")} testId="status-resources" asOf={section.as_of} refreshS={section.refresh_s}>
       <WhenUp section={section}>
         {(d) => (
-          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
+          <div style={{ display: "grid", gap: SPACE.sm, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))" }}>
             {d.tiles.map((x) => <ResourceBox key={x.id} tile={x} />)}
           </div>
         )}
@@ -231,7 +231,7 @@ export function CostCard({ section }: { section: Section<Cost> }) {
       <WhenUp section={section}>
         {(c) => (
           <>
-            <div style={{ ...num, fontSize: 26, fontWeight: 700, color: K.ink }}>{usd(c.spent_usd)}</div>
+            <div style={{ ...num, fontSize: TYPE.h1, fontWeight: 700, color: K.ink }}>{usd(c.spent_usd)}</div>
             <div style={small}>{t("costSplit", usd(c.aws_usd), usd(c.ai_usd))}</div>
             <Meter c={c} />
             <div style={{ ...rowWrap, ...small }}>
@@ -254,7 +254,7 @@ function CapBar({ a, near, t, lang }: { a: Ai["apps"][number]; near: number; t: 
   const w = useWords();
   const used = Math.min(100, a.used_pct ?? 0);
   return (
-    <div style={{ display: "grid", gap: 3 }} data-testid={`status-ai-${a.app}`}>
+    <div style={{ display: "grid", gap: SPACE["2xs"] }} data-testid={`status-ai-${a.app}`}>
       <span style={{ ...rowWrap, ...small }}>
         <b style={{ color: K.ink }}>{w.app(a.app)}</b>
         <span style={num}>{a.spent_usd == null ? t("notMeasured") : fmtUsd(a.spent_usd, lang)}</span>
