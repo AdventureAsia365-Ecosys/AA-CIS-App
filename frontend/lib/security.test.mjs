@@ -7,9 +7,10 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CognitoApiError, auditOf, changePassword, errorName, finishTotp, normaliseCode, readStatus, reasonOf, removeTotp,
-  startTotp, unknownPassword, verifyTotp,
+  CognitoApiError, auditOf, changePassword, errorName, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf,
+  removeTotp, startTotp, unknownPassword, verifyTotp,
 } from "./securityFlows.ts";
+import { modeOf, startMark, stepMark } from "./securityMarks.ts";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -73,7 +74,7 @@ test("codes: six digits only; a wrong code is a clear refusal", async () => {
 
 test("first enrolment: password first, then the authenticator on", async () => {
   const c = fakeCognito();
-  const r = await finishTotp(c.call, TOKEN, { hadTotp: false, newPassword: "New-Pass-1234567!", unknownPassword: seq(1) });
+  const r = await finishTotp(c.call, TOKEN, { newPassword: "New-Pass-1234567!", unknownPassword: seq(1) });
   assert.deepEqual(r, { ok: true });
   assert.deepEqual(c.ops(), ["ChangePassword", "SetUserMFAPreference"]);
   assert.equal("PreviousPassword" in c.calls[0].body, false, "a passwordless user omits PreviousPassword");
@@ -82,7 +83,7 @@ test("first enrolment: password first, then the authenticator on", async () => {
 
 test("first enrolment: a refused password changes nothing", async () => {
   const c = fakeCognito({ ChangePassword: err("InvalidPasswordException", "Password not long enough") });
-  const r = await finishTotp(c.call, TOKEN, { hadTotp: false, newPassword: "short", unknownPassword: seq(1) });
+  const r = await finishTotp(c.call, TOKEN, { newPassword: "short", unknownPassword: seq(1) });
   assert.equal(r.ok, false);
   assert.equal(r.reason, "password_rules");
   assert.equal(r.message, "Password not long enough");
@@ -91,18 +92,72 @@ test("first enrolment: a refused password changes nothing", async () => {
 
 test("first enrolment: if the authenticator cannot be turned on, the chosen password is replaced (never a password alone)", async () => {
   const c = fakeCognito({ SetUserMFAPreference: err("InternalErrorException") });
-  const r = await finishTotp(c.call, TOKEN, { hadTotp: false, newPassword: "New-Pass-1234567!", unknownPassword: seq(7) });
+  const r = await finishTotp(c.call, TOKEN, { newPassword: "New-Pass-1234567!", unknownPassword: seq(7) });
   assert.equal(r.ok, false);
   assert.equal(r.rolledBack, true);
   assert.deepEqual(c.ops(), ["ChangePassword", "SetUserMFAPreference", "ChangePassword"]);
   assert.deepEqual(c.calls[2].body, { AccessToken: TOKEN, PreviousPassword: "New-Pass-1234567!", ProposedPassword: "unknown-7" });
 });
 
-test("first enrolment needs a password; a reset does not touch the password", async () => {
-  assert.equal((await finishTotp(fakeCognito().call, TOKEN, { hadTotp: false, unknownPassword: seq(1) })).ok, false);
+test("first enrolment needs a password; a reset only re-applies the setting, never the password", async () => {
+  assert.equal((await finishTotp(fakeCognito().call, TOKEN, { unknownPassword: seq(1) })).ok, false);
   const c = fakeCognito();
-  assert.deepEqual(await finishTotp(c.call, TOKEN, { hadTotp: true, unknownPassword: seq(1) }), { ok: true });
+  assert.deepEqual(await reapplyTotp(c.call, TOKEN), { ok: true });
   assert.deepEqual(c.ops(), ["SetUserMFAPreference"]);
+  assert.deepEqual(c.calls[0].body.SoftwareTokenMfaSettings, { Enabled: true, PreferredMfa: true });
+  const failed = await reapplyTotp(fakeCognito({ SetUserMFAPreference: err("InternalErrorException") }).call, TOKEN);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.cognitoError, "InternalErrorException");
+});
+
+test("enrol after a remove: a password nobody knows ends as password_unknown, nothing changed", async () => {
+  // ChangePassword without PreviousPassword is refused for a user who has a password (the remove step's unknown one)
+  for (const refusal of [err("NotAuthorizedException", "Incorrect username or password."), err("InvalidParameterException", "PreviousPassword is required")]) {
+    const c = fakeCognito({ ChangePassword: refusal });
+    const r = await finishTotp(c.call, TOKEN, { newPassword: "New-Pass-1234567!", unknownPassword: seq(1) });
+    assert.equal(r.ok, false);
+    assert.equal(r.reason, "password_unknown");
+    assert.deepEqual(c.ops(), ["ChangePassword"], "the authenticator is not turned on");
+    assert.equal("PreviousPassword" in c.calls[0].body, false);
+    assert.deepEqual(auditOf(r, "totp_enrolled"), { event: "password_refused", outcome: "refused" });
+  }
+  // a typed current password that is wrong stays a wrong-password refusal
+  const typed = fakeCognito({ ChangePassword: err("NotAuthorizedException", "Incorrect username or password.") });
+  const r = await finishTotp(typed.call, TOKEN, { newPassword: "New-Pass-1234567!", currentPassword: "guess", unknownPassword: seq(1) });
+  assert.equal(r.reason, "current_password_wrong");
+  // a refused token is still a session problem, not an unknown password
+  const revoked = fakeCognito({ ChangePassword: err("NotAuthorizedException", "Access Token has been revoked") });
+  assert.equal((await finishTotp(revoked.call, TOKEN, { newPassword: "New-Pass-1234567!", unknownPassword: seq(1) })).reason, "session_expired");
+  // with the current password typed, the remove-then-set-up-again path works
+  const known = fakeCognito();
+  assert.deepEqual(await finishTotp(known.call, TOKEN, { newPassword: "New-Pass-1234567!", currentPassword: "Old-Pass-1234567!", unknownPassword: seq(1) }), { ok: true });
+  assert.equal(known.calls[0].body.PreviousPassword, "Old-Pass-1234567!");
+});
+
+test("marks: set up vs replace is bound to the step-up token at start", () => {
+  const enrol = startMark(TOKEN, "enrol");
+  assert.equal(modeOf(TOKEN, enrol), "enrol");
+  assert.equal(modeOf(TOKEN, startMark(TOKEN, "reset")), "reset");
+  // the browser cannot flip the mode: the mark of the other mode needs the (httpOnly) token
+  assert.equal(modeOf(TOKEN, enrol.replace(/^enrol\./, "reset.")), null);
+  assert.equal(modeOf("another-step-up-token", enrol), null);
+  for (const bad of [undefined, "", "enrol", "admin.x", "reset."]) assert.equal(modeOf(TOKEN, bad), null);
+  assert.notEqual(stepMark(TOKEN, "start:enrol"), stepMark(TOKEN, "verified:enrol"));
+});
+
+test("wiring: a replace is audited at verify; finish is first set-up only and never re-reads the TOTP state", () => {
+  const src = read("lib/securityRoutes.ts");
+  const verify = src.slice(src.indexOf("export async function handleTotpVerify"), src.indexOf("export async function handleTotpFinish"));
+  assert.match(verify, /modeOf\(g\.stepUp\.token, request\.cookies\.get\(START_COOKIE\)/);
+  // the state check runs before VerifySoftwareToken, the reset row right after it
+  assert.ok(verify.indexOf("readStatus(") < verify.indexOf("verifyTotp("));
+  assert.match(verify, /recordSecurityEvent\(g\.stepUp\.token, "totp_reset", "ok", detail\)/);
+  const finish = src.slice(src.indexOf("export async function handleTotpFinish"), src.indexOf("// ── POST /api/auth/security/password"));
+  assert.doesNotMatch(finish, /readStatus\(/);
+  assert.doesNotMatch(finish, /totp_reset/);
+  assert.match(finish, /if \(!newPassword\) return json\(\{ ok: false, reason: "password_needed" \}\)/);
+  const start = src.slice(src.indexOf("export async function handleTotpStart"), src.indexOf("export async function handleTotpVerify"));
+  assert.match(start, /const mode: TotpMode = status\.totpEnabled \? "reset" : "enrol";/);
 });
 
 test("password change: wrong current password is refused clearly", async () => {

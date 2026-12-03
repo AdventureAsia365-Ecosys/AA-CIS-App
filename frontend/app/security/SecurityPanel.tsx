@@ -4,6 +4,8 @@
 //   signin_needed -> "Confirm it's you" (a fresh sign-in through /api/auth/security/start);
 //   ready         -> account, authenticator (set up / replace / remove), password; "Done" ends the step-up session.
 // The authenticator set-up: QR code + setup key -> 6-digit code (verify) -> password (first time only) -> turn on.
+// A replace (new phone) is complete when its code is verified (the server answers done: true); set up vs replace is
+// decided by the server at totp/start, not by this page.
 // The QR code arrives as one SVG path from the BFF (lib/securityQr.ts); nothing is injected as HTML. Passwords and
 // codes live only in this component's state and the request body of the step that needs them.
 import { useCallback, useEffect, useState } from "react";
@@ -25,7 +27,9 @@ type Status =
       signedInWith: string[]; expiresAt: number; allowed: boolean; reason: string | null;
     };
 
-interface Answer { ok: boolean; reason?: string | null; rolledBack?: boolean | null; message?: string | null; recorded?: boolean }
+interface Answer {
+  ok: boolean; reason?: string | null; rolledBack?: boolean | null; message?: string | null; recorded?: boolean; done?: boolean;
+}
 
 async function post(path: string, body: Record<string, unknown> = {}): Promise<Answer & Record<string, unknown>> {
   try {
@@ -170,7 +174,7 @@ function Ready({ status, reload, show, onEnd, clearNotice }: {
           </div>
         )}
         {enrolling ? (
-          <EnrolFlow hadTotp={status.totpEnabled} hasPassword={status.signedInWith.includes("pwd")}
+          <EnrolFlow
             onCancel={() => setEnrolling(false)}
             onDone={async (a) => {
               show(a, status.totpEnabled ? "replaceDone" : "enrolDone");
@@ -226,8 +230,8 @@ function QrCode({ size, path, label }: { size: number; path: string; label: stri
   );
 }
 
-function EnrolFlow({ hadTotp, hasPassword, onCancel, onDone, onError, clearNotice }: {
-  hadTotp: boolean; hasPassword: boolean; onCancel: () => void; onDone: (a: Answer) => void; onError: (a: Answer) => void; clearNotice: () => void;
+function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
+  onCancel: () => void; onDone: (a: Answer) => void; onError: (a: Answer) => void; clearNotice: () => void;
 }) {
   const t = useT(M);
   const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
@@ -269,12 +273,14 @@ function EnrolFlow({ hadTotp, hasPassword, onCancel, onDone, onError, clearNotic
       setBusy(false);
       setCode("");
       if (a.reason === "code_refused" || a.reason === "code_format") setFieldError(reasonMessage(a.reason));
+      else if (a.reason === "state_changed" || a.reason === "start_again") { onError(a); onCancel(); }
       else onError(a);
       return;
     }
-    setVerified(true);
-    if (hadTotp) await finish({});
     setBusy(false);
+    // A replace is complete once its code is verified; a first set-up continues with the password.
+    if (a.done) onDone(a);
+    else setVerified(true);
   };
 
   const turnOn = async () => {
@@ -319,16 +325,14 @@ function EnrolFlow({ hadTotp, hasPassword, onCancel, onDone, onError, clearNotic
           </div>
         </>
       )}
-      {verified && !hadTotp && (
+      {verified && (
         <div>
           <h3 style={{ margin: `0 0 ${SPACE.xs}`, fontSize: TYPE.body }}>{t("passwordTitle")}</h3>
           <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>{t("passwordBody")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, maxWidth: 420 }}>
-            {hasPassword && (
-              <Field label={t("currentPasswordOptional")}>
-                <Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-              </Field>
-            )}
+            <Field label={t("currentPasswordOptional")} hint={t("currentPasswordHint")}>
+              <Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+            </Field>
             <Field label={t("newPassword")} required error={fieldError ? say(fieldError) : undefined}>
               <Input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
             </Field>
@@ -342,7 +346,6 @@ function EnrolFlow({ hadTotp, hasPassword, onCancel, onDone, onError, clearNotic
           </div>
         </div>
       )}
-      {verified && hadTotp && <p style={{ color: K.muted, fontSize: TYPE.small }}>{t("loading")}</p>}
     </div>
   );
 }

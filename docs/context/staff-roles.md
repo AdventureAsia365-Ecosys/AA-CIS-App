@@ -316,7 +316,11 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   AdminSetUserPassword / AdminSetUserMFAPreference). Invariant (`frontend/lib/securityFlows.ts`): never a usable
   password without an authenticator; first enrolment = code verified, then the chosen password, then TOTP on (rolled
   back to an unknown password if the last step fails); password change only with TOTP on; remove = password replaced by
-  an unknown one, then TOTP off (e-mail code again). `POST /auth/staff-security` (no admin MFA check, by design) answers
+  an unknown one, then TOTP off (e-mail code again); setting an authenticator up again after a remove needs the tech
+  lead's `staff-totp-enroll` tool (nobody knows that password and the pool has no self-service reset: the page answers
+  `password_unknown`). Set up vs replace is decided once at the start of the set-up; a replace is complete and audited
+  when its code is verified. `POST /auth/staff-security` (no admin MFA check, by design; only a step-up token with the
+  self-service scope, else 403 `step_up_required`) answers
   `check` (who, may they change it: the Dev E2E accounts and the Preview session may not) and writes one
   `acp_shared.audit_log` row per change, `action` `staff.security.<event>` (`step_up`, `totp_enrolled`, `totp_reset`,
   `totp_removed`, `password_changed`, `totp_code_refused`, `password_refused`), visible on Platform › Audit with the

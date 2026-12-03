@@ -7,9 +7,12 @@
 //   - one audit row per change, refused codes and refused passwords included (POST /auth/staff-security);
 //   - business refusals (wrong code, wrong password, rules) answer 200 { ok: false, reason } so the page shows a clear
 //     message without a console error; 401 = no step-up session, 403 = cross-site or not allowed here.
-//   - passwords, codes and the setup key are never logged and never sent to the CIS API.
+//   - passwords, codes and the setup key are never logged and never sent to the CIS API;
+//   - set up vs replace is decided ONCE, at totp/start, from the status before anything changed, and carried in an
+//     httpOnly mark bound to the step-up token (cis_sec_st, then cis_sec_vf). Later steps never re-read it from Cognito:
+//     VerifySoftwareToken itself changes the TOTP state. A replace is complete (and audited) at verify, because
+//     Cognito drops the old authenticator the moment the new code is verified; only a first set-up has a finish step.
 import "server-only";
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { isCrossSiteWrite } from "./sameOrigin";
 import { revokeRefreshToken } from "./cognito";
@@ -18,12 +21,14 @@ import {
   type StepUp,
 } from "./cognitoSelfService";
 import {
-  CognitoApiError, auditOf, changePassword, finishTotp, normaliseCode, readStatus, reasonOf, removeTotp, startTotp,
-  unknownPassword, verifyTotp, type FlowResult, type SecurityEvent,
+  CognitoApiError, auditOf, changePassword, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf, removeTotp,
+  startTotp, unknownPassword, verifyTotp, type FlowResult, type SecurityEvent,
 } from "./securityFlows";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr";
+import { modeOf, startMark, stepMark, type TotpMode } from "./securityMarks";
 
-const VERIFIED_COOKIE = "cis_sec_vf";
+const START_COOKIE = "cis_sec_st"; // "<mode>.<mark>": the mode chosen at totp/start
+const VERIFIED_COOKIE = "cis_sec_vf"; // <mark>: a first set-up whose code was verified (finish may run)
 const MAX_FIELD = 256; // technical-constant: Cognito's own maximum password length
 // The name the authenticator app shows ("AA Staff (dev)"); optional override, like the other public identifiers.
 const TOTP_ENV = (process.env.STAFF_TOTP_ISSUER_ENV ?? "").trim() || "dev";
@@ -38,7 +43,18 @@ const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const unknown = () => unknownPassword(randomBytes);
 
 function verifiedMark(token: string): string {
-  return createHash("sha256").update(token).digest("hex").slice(0, 32);
+  return stepMark(token, "verified:enrol");
+}
+
+function markCookie(res: NextResponse, name: string, value: string, stepUp: StepUp): void {
+  const maxAge = Math.max(0, Math.floor(stepUp.exp - Date.now() / 1000));
+  res.cookies.set(name, value, {
+    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: SECURITY_PATH, maxAge,
+  });
+}
+
+function clearMarks(res: NextResponse): void {
+  for (const name of [START_COOKIE, VERIFIED_COOKIE]) res.cookies.set(name, "", { path: SECURITY_PATH, maxAge: 0 });
 }
 
 /** The JSON object of a request body read by the route file (anything else is an empty object). */
@@ -125,8 +141,10 @@ export async function handleTotpStart(request: NextRequest): Promise<NextRespons
     const status = await readStatus(cognitoUserApi, g.stepUp.token);
     const secret = await startTotp(cognitoUserApi, g.stepUp.token);
     const uri = otpauthUri(status.email ?? g.stepUp.sub, secret, totpIssuer(TOTP_ENV));
-    const res = json({ ok: true, setupKey: groupedKey(secret), otpauthUri: uri, qr: qrDrawing(uri), replaces: status.totpEnabled });
-    res.cookies.set(VERIFIED_COOKIE, "", { path: SECURITY_PATH, maxAge: 0 });
+    const mode: TotpMode = status.totpEnabled ? "reset" : "enrol";
+    const res = json({ ok: true, setupKey: groupedKey(secret), otpauthUri: uri, qr: qrDrawing(uri), replaces: mode === "reset" });
+    clearMarks(res);
+    markCookie(res, START_COOKIE, startMark(g.stepUp.token, mode), g.stepUp);
     return res;
   } catch (e) {
     console.warn(`[security] totp start failed (${e instanceof CognitoApiError ? e.type : "error"})`);
@@ -140,37 +158,57 @@ export async function handleTotpVerify(request: NextRequest, data: Record<string
   if (!g.ok) return g.response;
   const code = normaliseCode(data.code);
   if (!code) return json({ ok: false, reason: "code_format" });
-  const result = await verifyTotp(cognitoUserApi, g.stepUp.token, code);
-  if (!result.ok) return answer(g.stepUp, result, "totp_code_refused", "verify");
-  // Verified: nothing is switched on yet. The finish step needs this mark (same step-up session, ~minutes).
-  const res = json({ ok: true });
-  const maxAge = Math.max(0, Math.floor(g.stepUp.exp - Date.now() / 1000));
-  res.cookies.set(VERIFIED_COOKIE, verifiedMark(g.stepUp.token), {
-    httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: SECURITY_PATH, maxAge,
-  });
-  return res;
-}
-
-// ── POST /api/auth/security/totp/finish { newPassword?, currentPassword? } ────────────────────────────────────────
-export async function handleTotpFinish(request: NextRequest, data: Record<string, unknown>): Promise<NextResponse> {
-  const g = await guardWrite(request);
-  if (!g.ok) return g.response;
-  if (request.cookies.get(VERIFIED_COOKIE)?.value !== verifiedMark(g.stepUp.token)) {
-    return json({ ok: false, reason: "verify_first" });
-  }
-  let hadTotp: boolean;
+  const mode = modeOf(g.stepUp.token, request.cookies.get(START_COOKIE)?.value);
+  if (!mode) return json({ ok: false, reason: "start_again" });
   try {
-    hadTotp = (await readStatus(cognitoUserApi, g.stepUp.token)).totpEnabled;
+    // Read BEFORE the code is verified (verifying changes the state): another window may have changed it since start.
+    if ((await readStatus(cognitoUserApi, g.stepUp.token)).totpEnabled !== (mode === "reset")) {
+      const res = json({ ok: false, reason: "state_changed" });
+      clearMarks(res);
+      return res;
+    }
   } catch (e) {
     return json({ ok: false, reason: reasonOf(e) });
   }
+  const result = await verifyTotp(cognitoUserApi, g.stepUp.token, code);
+  if (!result.ok) return answer(g.stepUp, result, "totp_code_refused", "verify");
+  if (mode === "reset") {
+    // The new authenticator already replaced the old one: record that now, whatever happens next.
+    const reapplied = await reapplyTotp(cognitoUserApi, g.stepUp.token);
+    const detail: Record<string, string> = { step: "verify" };
+    if (!reapplied.ok) {
+      detail.reason = "preference_reapply_failed";
+      if (reapplied.cognitoError) detail.cognito_error = reapplied.cognitoError;
+      console.warn(`[security] totp reset: the setting was not re-applied (${reapplied.cognitoError ?? reapplied.reason})`);
+    }
+    const recorded = await recordSecurityEvent(g.stepUp.token, "totp_reset", "ok", detail);
+    const res = json({ ok: true, done: true, recorded });
+    clearMarks(res);
+    return res;
+  }
+  // First set-up: nothing is switched on yet. The finish step needs this mark (same step-up session, ~minutes).
+  const res = json({ ok: true, done: false });
+  clearMarks(res);
+  markCookie(res, VERIFIED_COOKIE, verifiedMark(g.stepUp.token), g.stepUp);
+  return res;
+}
+
+// ── POST /api/auth/security/totp/finish { newPassword, currentPassword? } — first set-up only ─────────────────────
+export async function handleTotpFinish(request: NextRequest, data: Record<string, unknown>): Promise<NextResponse> {
+  const g = await guardWrite(request);
+  if (!g.ok) return g.response;
+  // Only a verified FIRST set-up carries this mark (a replace finished at verify), so the password the person typed
+  // is always set here, never silently skipped.
+  if (request.cookies.get(VERIFIED_COOKIE)?.value !== verifiedMark(g.stepUp.token)) {
+    return json({ ok: false, reason: "verify_first" });
+  }
   const newPassword = field(data, "newPassword");
-  if (!hadTotp && !newPassword) return json({ ok: false, reason: "password_needed" });
+  if (!newPassword) return json({ ok: false, reason: "password_needed" });
   const result = await finishTotp(cognitoUserApi, g.stepUp.token, {
-    hadTotp, newPassword, currentPassword: field(data, "currentPassword") || undefined, unknownPassword: unknown,
+    newPassword, currentPassword: field(data, "currentPassword") || undefined, unknownPassword: unknown,
   });
-  const res = await answer(g.stepUp, result, hadTotp ? "totp_reset" : "totp_enrolled", "finish");
-  if (result.ok) res.cookies.set(VERIFIED_COOKIE, "", { path: SECURITY_PATH, maxAge: 0 });
+  const res = await answer(g.stepUp, result, "totp_enrolled", "finish");
+  if (result.ok) clearMarks(res);
   return res;
 }
 
@@ -215,6 +253,6 @@ export async function handleEnd(request: NextRequest, rt: string | undefined): P
   if (rt) await revokeRefreshToken("cis-admin", rt);
   const res = json({ ok: true, hadSession: !!stepUp });
   clearSecurityCookies(res);
-  res.cookies.set(VERIFIED_COOKIE, "", { path: SECURITY_PATH, maxAge: 0 });
+  clearMarks(res);
   return res;
 }

@@ -9,12 +9,15 @@
 // (amr ["pwd"]), bypassing "staff sign in with an e-mail code, administrators with password + authenticator code".
 //   - enrol (no authenticator yet): verify the code, set the chosen password, turn the authenticator on; if turning it
 //     on fails, the chosen password is replaced at once by a random one nobody knows (the person keeps the e-mail
-//     code);
+//     code). A person whose password nobody knows (after a remove, a rolled-back enrolment or the terminal tool's
+//     undo) cannot set a new one here: ChangePassword needs the previous password whenever the user has one, and the
+//     pool allows no self-service reset (account recovery admin_only). That ends as "password_unknown" (the tech
+//     lead's staff-totp-enroll tool sets it up), never as a wrong-password refusal;
 //   - change password: only while the authenticator is on;
 //   - remove: the password is first replaced by a random one nobody knows (this also proves the current password),
 //     then the authenticator is turned off; if that fails, the old password is put back (authenticator still on);
-//   - reset (new phone): the new authenticator replaces the old one when its first code is verified; nothing else
-//     changes.
+//   - reset (new phone): the new authenticator replaces the old one the moment its first code is verified (Cognito
+//     drops the old one then); the setting is only re-applied afterwards and the password stays.
 // No imports: testable with node --test.
 
 export type CognitoCall = (operation: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -33,7 +36,8 @@ export class CognitoApiError extends Error {
 /** What the page can tell the person (keys of the page's messages). */
 export type SecurityReason =
   | "code_refused"            // the 6-digit code was not accepted
-  | "current_password_wrong"  // ChangePassword: the current password is not right (or one is needed)
+  | "current_password_wrong"  // ChangePassword: the current password is not right
+  | "password_unknown"        // first enrolment: the account has a password nobody knows (needs the tech lead's tool)
   | "password_rules"          // the new password breaks the pool's password rules (message from Cognito)
   | "rate_limited"            // too many attempts: wait a few minutes
   | "session_expired"         // the step-up session ended (token expired or revoked): confirm it's you again
@@ -105,7 +109,7 @@ function refused(error: unknown, context: "code" | "password" | "other"): FlowRe
 export function auditOf(result: FlowResult, event: SecurityEvent): { event: SecurityEvent; outcome: SecurityOutcome } {
   if (result.ok) return { event, outcome: "ok" };
   if (result.reason === "code_refused") return { event: "totp_code_refused", outcome: "refused" };
-  if (result.reason === "current_password_wrong" || result.reason === "password_rules") {
+  if (result.reason === "current_password_wrong" || result.reason === "password_rules" || result.reason === "password_unknown") {
     return { event: "password_refused", outcome: "refused" };
   }
   if (result.reason === "rate_limited") return { event, outcome: "refused" };
@@ -156,23 +160,36 @@ const TOTP_ON = { SoftwareTokenMfaSettings: { Enabled: true, PreferredMfa: true 
 const TOTP_OFF = { SoftwareTokenMfaSettings: { Enabled: false, PreferredMfa: false } };
 
 /**
- * Turns the verified authenticator on. `hadTotp` false (first enrolment): `newPassword` is set first (with
- * `currentPassword` when the person has one), then the authenticator; a failure of the second step replaces the chosen
- * password by `unknownPassword`. `hadTotp` true (reset): the authenticator setting is re-applied, the password stays.
+ * Reset (new phone): the verified code already made the new authenticator the one that works; this only re-applies
+ * the "on and preferred" setting. The password is never touched.
+ */
+export async function reapplyTotp(call: CognitoCall, accessToken: string): Promise<FlowResult> {
+  try {
+    await call("SetUserMFAPreference", { AccessToken: accessToken, ...TOTP_ON });
+    return { ok: true };
+  } catch (e) {
+    return refused(e, "other");
+  }
+}
+
+/** True when ChangePassword refused a call without PreviousPassword because the user does have a password. */
+function previousPasswordRequired(error: unknown): boolean {
+  if (!(error instanceof CognitoApiError)) return false;
+  const name = errorName(error.type);
+  if (name === "InvalidParameterException") return true;
+  return name === "NotAuthorizedException" && !/token/i.test(error.message);
+}
+
+/**
+ * First enrolment: turns the verified authenticator on. `newPassword` is set first (with `currentPassword` when the
+ * person typed one), then the authenticator; a failure of the second step replaces the chosen password by
+ * `unknownPassword`. Without `currentPassword`, a refusal that means "this user has a password" is `password_unknown`.
  */
 export async function finishTotp(
   call: CognitoCall,
   accessToken: string,
-  opts: { hadTotp: boolean; newPassword?: string; currentPassword?: string; unknownPassword: () => string },
+  opts: { newPassword?: string; currentPassword?: string; unknownPassword: () => string },
 ): Promise<FlowResult> {
-  if (opts.hadTotp) {
-    try {
-      await call("SetUserMFAPreference", { AccessToken: accessToken, ...TOTP_ON });
-      return { ok: true };
-    } catch (e) {
-      return refused(e, "other");
-    }
-  }
   if (!opts.newPassword) return { ok: false, reason: "password_rules" };
   try {
     await call("ChangePassword", {
@@ -181,6 +198,9 @@ export async function finishTotp(
       ...(opts.currentPassword ? { PreviousPassword: opts.currentPassword } : {}),
     });
   } catch (e) {
+    if (!opts.currentPassword && previousPasswordRequired(e)) {
+      return { ok: false, reason: "password_unknown", cognitoError: errorName((e as CognitoApiError).type) };
+    }
     return refused(e, "password");
   }
   try {
@@ -211,6 +231,7 @@ export async function changePassword(call: CognitoCall, accessToken: string, cur
 /**
  * Removes the authenticator: the password becomes `unknownPassword` (proves the current one), then the authenticator
  * goes off. The person signs in with the e-mail code again. If turning it off fails, the current password is put back.
+ * Setting an authenticator up again later ends as `password_unknown` (finishTotp): the page warns before removing.
  */
 export async function removeTotp(call: CognitoCall, accessToken: string, currentPassword: string, unknownPassword: () => string): Promise<FlowResult> {
   const unknown = unknownPassword();

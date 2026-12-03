@@ -52,7 +52,8 @@ export const SECURITY_MESSAGES = defineMessages(
     newPassword: "New password",
     repeatPassword: "The same password again",
     currentPassword: "Current password",
-    currentPasswordOptional: "Current password (leave empty if you never set one)",
+    currentPasswordOptional: "Current password (only if you have one)",
+    currentPasswordHint: "Leave empty if you never had a password.",
     turnOn: "Turn on authenticator",
     replaceDone: "Your new authenticator is now the one that works. The old entry on your previous phone stops working.",
     enrolDone:
@@ -69,13 +70,16 @@ export const SECURITY_MESSAGES = defineMessages(
     // Remove
     removeTitle: "Remove the authenticator?",
     removeBody:
-      "You will sign in with an e-mail code again and your password will stop working. Administrators need an authenticator when the company switches the rule on.",
+      "You will sign in with an e-mail code again and your password will stop working. Setting up an authenticator again later needs the tech lead's help, because nobody will know that password. Administrators need an authenticator when the company switches the rule on.",
     removeConfirm: "Remove authenticator",
     removeDone: "Authenticator removed. Next time you sign in with an e-mail code.",
     // Errors
     errCodeRefused: "That code is not right. Wait for the next code in the app and try again.",
     errCodeFormat: "Type the 6 digits from the app.",
     errCurrentPassword: "The current password is not right.",
+    errPasswordUnknown:
+      "Your account has a password nobody knows (for example after an authenticator was removed), so it cannot be replaced here. If you know your current password, type it above. Otherwise ask the tech lead to set up your authenticator with you.",
+    errStartAgain: "Your sign-in settings changed or this set-up expired. Start the set-up again.",
     errPasswordRules: "The password does not meet the rules.",
     errPasswordMismatch: "The two passwords are not the same.",
     errPasswordNeeded: "Type the password.",
@@ -135,7 +139,8 @@ export const SECURITY_MESSAGES = defineMessages(
     newPassword: "Mật khẩu mới",
     repeatPassword: "Nhập lại mật khẩu",
     currentPassword: "Mật khẩu hiện tại",
-    currentPasswordOptional: "Mật khẩu hiện tại (để trống nếu bạn chưa từng đặt)",
+    currentPasswordOptional: "Mật khẩu hiện tại (chỉ khi bạn có)",
+    currentPasswordHint: "Để trống nếu bạn chưa từng có mật khẩu.",
     turnOn: "Bật ứng dụng xác thực",
     replaceDone: "Ứng dụng xác thực mới đã dùng được. Mục cũ trên điện thoại trước không còn dùng được.",
     enrolDone:
@@ -150,12 +155,15 @@ export const SECURITY_MESSAGES = defineMessages(
     passwordChanged: "Đã đổi mật khẩu. Dùng mật khẩu mới từ lần đăng nhập sau.",
     removeTitle: "Gỡ ứng dụng xác thực?",
     removeBody:
-      "Bạn sẽ đăng nhập lại bằng mã e-mail và mật khẩu sẽ không còn dùng được. Quản trị viên cần ứng dụng xác thực khi công ty bật quy định này.",
+      "Bạn sẽ đăng nhập lại bằng mã e-mail và mật khẩu sẽ không còn dùng được. Muốn cài lại ứng dụng xác thực sau này thì cần tech lead giúp, vì không ai biết mật khẩu đó. Quản trị viên cần ứng dụng xác thực khi công ty bật quy định này.",
     removeConfirm: "Gỡ ứng dụng xác thực",
     removeDone: "Đã gỡ ứng dụng xác thực. Lần sau bạn đăng nhập bằng mã e-mail.",
     errCodeRefused: "Mã chưa đúng. Hãy chờ mã kế tiếp trong ứng dụng rồi thử lại.",
     errCodeFormat: "Hãy nhập 6 chữ số từ ứng dụng.",
     errCurrentPassword: "Mật khẩu hiện tại chưa đúng.",
+    errPasswordUnknown:
+      "Tài khoản của bạn có một mật khẩu không ai biết (ví dụ sau khi gỡ ứng dụng xác thực), nên không đổi được ở đây. Nếu bạn biết mật khẩu hiện tại, hãy nhập ở trên. Nếu không, hãy nhờ tech lead cùng bạn cài ứng dụng xác thực.",
+    errStartAgain: "Cách đăng nhập của bạn vừa thay đổi hoặc lần cài này đã hết hạn. Hãy cài lại từ đầu.",
     errPasswordRules: "Mật khẩu chưa đạt quy định.",
     errPasswordMismatch: "Hai mật khẩu không giống nhau.",
     errPasswordNeeded: "Hãy nhập mật khẩu.",
@@ -178,6 +186,9 @@ export function reasonMessage(reason: string | null | undefined, rolledBack?: bo
     case "code_refused": return "errCodeRefused";
     case "code_format": return "errCodeFormat";
     case "current_password_wrong": return "errCurrentPassword";
+    case "password_unknown": return "errPasswordUnknown";
+    case "state_changed":
+    case "start_again": return "errStartAgain";
     case "password_rules": return "errPasswordRules";
     case "password_needed": return "errPasswordNeeded";
     case "rate_limited": return "errRateLimited";
