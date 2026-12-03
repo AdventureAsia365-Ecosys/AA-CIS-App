@@ -24,6 +24,8 @@ TRIAL_AI_BUDGET_PCT = "cis.billing.trial_ai_budget_pct"
 # Pilots (decision 8): a dated pilot is at most this many weeks; a pilot without an end date is always allowed.
 PILOT_MAX_WEEKS = "cis.tenant.pilot_max_weeks"
 PILOT_FREE = "cis.billing.pilot_free"
+# AA-1370 (CIS 520): charge | reference_only (launch pricing: plan fees at zero, the list a reference price).
+PLAN_FEES_MODE = "cis.billing.plan_fees_mode"
 # The AI budget alert / stop of a tenant without its own AA-1016 row (and the starting values of a new row).
 AI_ALERT_PCT_DEFAULT = "cis.billing.ai_alert_pct_default"
 AI_APPROVAL_PCT_DEFAULT = "cis.billing.ai_approval_pct_default"

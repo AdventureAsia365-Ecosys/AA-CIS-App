@@ -33,6 +33,10 @@ PARTS = {
     # replay) and the catalog recipe. Its settings-seed block only: the TripPlanner planner's trip-length range, compiled
     # defaults the settings tests compare with (test_aa1223_migration_516 applies the whole file).
     "516_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    # AA-1370 (S303): 520's catalog.v_tenant_billing_v1 needs 377 / 438 / 444 (skipped by the replay) and the catalog
+    # recipe. Its settings-seed block only: cis.billing.plan_fees_mode, a compiled default the settings tests compare
+    # with (test_aa1370_migration_520 applies the whole file).
+    "520_": ("-- settings-seed:begin", "-- settings-seed:end"),
 }
 
 
