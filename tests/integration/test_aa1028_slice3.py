@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from services.tenant_account import lifecycle  # noqa: E402
+from services.tenant_account import plan_fees  # noqa: E402
 from services.tenant_account import plans as pl  # noqa: E402
 from services.tenant_account import provision as pv  # noqa: E402
 from services.tenant_account import subscription as sub  # noqa: E402
@@ -35,6 +36,15 @@ class _Pool:
     @asynccontextmanager
     async def acquire(self):
         yield self._conn
+
+
+@pytest.fixture(autouse=True)
+def plan_fees_charged(monkeypatch):
+    """AA-1370: the trial-end cases read the payment rule (cis.billing.plan_fees_mode = charge); launch pricing is
+    tests/integration/test_aa1370_launch_pricing_pg.py."""
+    async def charge():
+        return plan_fees.CHARGE
+    monkeypatch.setattr(plan_fees, "amode", charge)
 
 
 @pytest_asyncio.fixture

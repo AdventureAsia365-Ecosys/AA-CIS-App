@@ -4,7 +4,9 @@ run by the hourly ``tenant_account_tick`` job (``services/jobs/tenant_account_ti
 1. **Trial end.** A ``trialing`` subscription past ``trial_ends_at`` moves to its next state: ``active`` when finance
    recorded payment covering today (``paid_through >= current_date``, billing v1 is manual, §3.7), else ``past_due``
    (the grace state: service goes on, finance sees it; suspending after the grace is the billing tick's job, not this
-   one). The account leaves ``trial`` once no trial of it is running: ``active`` when its content subscription is
+   one). Launch pricing (AA-1370, CIS 520): while ``cis.billing.plan_fees_mode`` is ``reference_only`` an ended trial
+   of a tenant that is not ``internal`` always moves to ``active`` (no plan fee is owed, so there is nothing to be
+   past due on); internal tenants keep the payment rule. The account leaves ``trial`` once no trial of it is running: ``active`` when its content subscription is
    ``active``, else ``past_due``. The CIS 353 subscription trigger re-syncs the tenant's entitlements (source
    ``trial`` -> ``plan``, ``expires_at`` cleared) and writes the feed events the CRM and Booking pulls apply. Until
    the tick moves it, an ended trial stays live in the resolver (CIS 361: source ``trial``, ``expires_at`` in the
@@ -37,6 +39,7 @@ from typing import Any, Callable, Optional
 
 import structlog
 
+from services.tenant_account import plan_fees
 from services.tenant_account.reader import IN_SERVICE
 
 logger = structlog.get_logger()
@@ -54,9 +57,11 @@ END_TRIALS_SQL = """
          FOR UPDATE SKIP LOCKED
     )
     UPDATE shared.tenant_subscription s
-       SET status = CASE WHEN s.paid_through >= current_date THEN 'active' ELSE 'past_due' END, updated_by = $2
-      FROM ended
-     WHERE s.subscription_id = ended.subscription_id
+       SET status = CASE WHEN s.paid_through >= current_date OR ($3::boolean AND t.kind <> 'internal') THEN 'active'
+                         ELSE 'past_due' END,
+           updated_by = $2
+      FROM ended, shared.tenants t
+     WHERE s.subscription_id = ended.subscription_id AND t.tenant_id = s.tenant_id
     RETURNING s.product, s.status
 """
 END_ACCOUNT_TRIAL_SQL = """
@@ -85,15 +90,18 @@ async def _set_actor(conn, actor: str) -> None:
 
 
 async def end_trials(pool, *, actor: str) -> dict[str, Any]:
-    """Step 1 (module docstring). Returns {tenants, subscriptions: {status: n}, accounts: {status: n}, failed}."""
+    """Step 1 (module docstring). Returns {tenants, subscriptions: {status: n}, accounts: {status: n}, failed,
+    plan_fees_mode}."""
     async with pool.acquire() as conn:
         tenants = [r["tenant_id"] for r in await conn.fetch(ENDED_TRIALS_SQL, BATCH)]
-    out: dict[str, Any] = {"tenants": 0, "subscriptions": {}, "accounts": {}, "failed": 0}
+    fees = await plan_fees.amode()
+    free = plan_fees.reference_only(fees)
+    out: dict[str, Any] = {"tenants": 0, "subscriptions": {}, "accounts": {}, "failed": 0, "plan_fees_mode": fees}
     for tenant_id in tenants:
         try:
             async with pool.acquire() as conn, conn.transaction():
                 await _set_actor(conn, actor)
-                moved = await conn.fetch(END_TRIALS_SQL, tenant_id, actor)
+                moved = await conn.fetch(END_TRIALS_SQL, tenant_id, actor, free)
                 account = await conn.fetchval(END_ACCOUNT_TRIAL_SQL, tenant_id)
         except Exception as e:  # noqa: BLE001 — one tenant never holds the others; the next tick retries it
             out["failed"] += 1

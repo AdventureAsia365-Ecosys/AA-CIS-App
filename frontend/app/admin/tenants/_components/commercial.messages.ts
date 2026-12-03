@@ -58,6 +58,7 @@ export const T360_COMMERCIAL = defineMessages(
     annual: (m: number) => `Yearly (${m} months paid)`,
     reference: (v: string) => `About ${v} at the reference rate`,
     pilotFree: "Pilot: not invoiced",
+    launchFree: "Free at launch: list prices are reference only",
   },
   {
     save: "Lưu",
@@ -114,5 +115,6 @@ export const T360_COMMERCIAL = defineMessages(
     annual: (m: number) => `Trả năm (${m} tháng)`,
     reference: (v: string) => `Khoảng ${v} theo tỷ giá tham chiếu`,
     pilotFree: "Pilot: không lập hoá đơn",
+    launchFree: "Miễn phí giai đoạn ra mắt: bảng giá chỉ để tham khảo",
   },
 );

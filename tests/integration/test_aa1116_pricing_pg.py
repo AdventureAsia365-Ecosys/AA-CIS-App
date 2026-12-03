@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from services.tenant_account import billing_terms as bt  # noqa: E402
 from services.tenant_account import currency  # noqa: E402
+from services.tenant_account import plan_fees  # noqa: E402
 from services.tenant_account import plans as pl  # noqa: E402
 from services.tenant_account import pricing_settings as ps  # noqa: E402
 from services.tenant_account import provision as pv  # noqa: E402
@@ -52,6 +53,13 @@ def enabled_vnd(request, monkeypatch):
     """AA-1191: VND enabled (Platform › Settings › Enabled currencies) for the option B VND cases."""
     if "usd_only" not in request.node.name:
         monkeypatch.setattr(currency, "enabled", lambda: ("USD", "VND"))
+
+
+@pytest.fixture(autouse=True)
+def plan_fees_charged(monkeypatch):
+    """AA-1370: these cases price the list (cis.billing.plan_fees_mode = charge); launch pricing (reference only, the
+    default) is tests/integration/test_aa1370_launch_pricing_pg.py."""
+    monkeypatch.setattr(plan_fees, "mode", lambda: plan_fees.CHARGE)
 
 
 @pytest_asyncio.fixture
