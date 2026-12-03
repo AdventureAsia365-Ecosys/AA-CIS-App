@@ -66,7 +66,7 @@ export function ChangeEvidenceFields({ stage, value, onChange, error }: {
   });
   const choices = qualifyingEvalRuns(runs.data?.eval_runs?.rows ?? []).slice(0, 20);
   return (
-    <div data-testid={`llm-evidence-${stage}`} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: SPACE.md }}>
+    <div data-testid={`llm-evidence-${stage}`} style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: SPACE.md }}>
       <div>
         <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink2 }}>{t("evidenceTitle")}</div>
         <div style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.5 }}>{t("evidenceHint")}</div>

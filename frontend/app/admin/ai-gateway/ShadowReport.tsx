@@ -142,7 +142,7 @@ export function ShadowReport() {
   ], [t]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("window")}</span>
         <SegmentedControl<string>

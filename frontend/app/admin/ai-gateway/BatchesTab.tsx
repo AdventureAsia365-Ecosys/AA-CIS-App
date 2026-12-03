@@ -65,7 +65,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
           </Button>
         </div>
       }>
-      <div data-testid="batch-send-form" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div data-testid="batch-send-form" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <span style={small}>{t("sendHelp")}</span>
         <Field label={t("fieldConsumer")}>
           <Select value={draft.consumer} disabled={mut.isPending}

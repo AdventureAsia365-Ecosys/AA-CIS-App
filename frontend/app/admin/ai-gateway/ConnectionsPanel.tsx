@@ -84,7 +84,7 @@ const SOURCE_KEY: Record<string, "srcAws" | "srcAnthropic" | "srcOpenai" | "srcN
 function BudgetBadge({ budget, t }: { budget: BudgetSummary | null | undefined; t: T }) {
   if (!budget) return <span style={small}>{t("budgetNone")}</span>;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-start" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start" }}>
       <Badge tone={budgetTone(budget.state)}>{t(BUDGET_KEY[budget.state] ?? "budgetOk")}</Badge>
       <span style={small}>
         {t("budgetOf", usd(budget.month_spent_usd), usd(budget.monthly_budget_usd))}
@@ -96,7 +96,7 @@ function BudgetBadge({ budget, t }: { budget: BudgetSummary | null | undefined; 
 
 function StatusBadge({ row, t }: { row: ReconcileRow; t: T }) {
   return (
-    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+    <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
       <Badge tone={reconcileTone(row.status)}>{t(STATUS_KEY[row.status] ?? "stNoData")}</Badge>
       {isProvisional(row) && <span style={small}>{t("provisional")}</span>}
     </span>
@@ -106,7 +106,7 @@ function StatusBadge({ row, t }: { row: ReconcileRow; t: T }) {
 function HealthBadge({ health, t }: { health?: ConnectionHealth; t: T }) {
   const status = (health?.status ?? "unknown") as HealthStatus;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-start" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start" }}>
       <Badge tone={healthTone(status)}>{t(HEALTH_KEY[status] ?? "healthUnknown")}</Badge>
       {!!health?.open_models && <span style={small}>{t("openModels", health.open_models)}</span>}
       {!!health?.known_refused_models?.length && (
@@ -148,7 +148,7 @@ function DeploymentsTable({ conn, health, t }: { conn: Connection; health?: Conn
         const h = modelHealth(health, c.row.original.model_key);
         if (!h) return <span style={small}>{t("noHealth")}</span>;
         return (
-          <div style={{ display: "flex", flexDirection: "column", gap: 3, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start" }}>
             <Badge tone={circuitTone(h.state)}>{t(CIRCUIT_KEY[h.state] ?? "circuitClosed")}</Badge>
             {h.state === "open" && h.circuit_open_until && (
               <span style={small}>{t("openUntil")} <DateText value={h.circuit_open_until} withTime /></span>
@@ -359,7 +359,7 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
       {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {result && (
         <div data-testid="conn-test-result" style={{
-          display: "flex", flexDirection: "column", gap: SPACE.xs, padding: "10px 12px", borderRadius: 8,
+          display: "flex", flexDirection: "column", gap: SPACE.xs, padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8,
           border: `1px solid ${K.line}`, background: K.card,
         }}>
           <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
@@ -492,7 +492,7 @@ function ConnectionDrawer({ conn, health, name, onClose, t, cost, costs, costsEr
     </div>
   );
   const section = (title: string, children: React.ReactNode) => (
-    <section style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: SPACE.lg, borderTop: `1px solid ${K.line}` }}>
+    <section style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, paddingTop: SPACE.lg, borderTop: `1px solid ${K.line}` }}>
       <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink, fontFamily: sans }}>{title}</h3>
       {children}
     </section>
@@ -681,7 +681,7 @@ export function ConnectionsPanel() {
     return <p style={{ ...small, margin: 0 }}>{t("notReady")}</p>;
   }
   return (
-    <div data-testid="llm-connections-tab" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+    <div data-testid="llm-connections-tab" style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
       <p style={{ fontSize: TYPE.caption, color: K.muted2, margin: 0 }}>{t("intro")}</p>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)" }}>
         <DataTable<Connection>

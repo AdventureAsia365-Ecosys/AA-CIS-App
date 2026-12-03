@@ -83,7 +83,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
             }}>{mut.isPending ? t("saving") : t("save")}</Button>
         </div>
       }>
-      <div data-testid="route-policy-editor" style={{ display: "grid", gap: 14 }}>
+      <div data-testid="route-policy-editor" style={{ display: "grid", gap: SPACE.md }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
           gap: SPACE.md }}>
           <Field label={t("fieldPct")} hint={t("fieldPctHint")}
@@ -163,7 +163,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
             testId="route-test-run">{mut.isPending ? t("testRunning") : t("testRun")}</Button>
         </div>
       }>
-      <div data-testid="route-test" style={{ display: "grid", gap: 14 }}>
+      <div data-testid="route-test" style={{ display: "grid", gap: SPACE.md }}>
         <p style={{ ...small, margin: 0 }}>{t("testIntro")}</p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
           gap: SPACE.md }}>
@@ -181,7 +181,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
           label={t("testRefuse")} />
         {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
         {res && (
-          <div data-testid="route-test-result" style={{ display: "grid", gap: 6 }}>
+          <div data-testid="route-test-result" style={{ display: "grid", gap: SPACE.xs }}>
             <strong style={{ fontSize: TYPE.small, color: K.ink }}>
               {t("testResult", res.requests.filter((r) => r.ok).length, res.requests.length,
                 res.cost_usd.toFixed(4))}</strong>
@@ -319,7 +319,7 @@ export default function RouteAlertsCard({ onOpenRequest }: {
     if (canEdit) {
       cols.push({ id: "actions", header: "", enableSorting: false,
         cell: ({ row: { original: r } }) => (
-          <span style={{ display: "inline-flex", gap: 6, whiteSpace: "nowrap" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, whiteSpace: "nowrap" }}>
             <LinkButton onClick={() => setEditing(r)}><Pencil size={12} /> {t("edit")}</LinkButton>
             {r.row && <LinkButton tone="muted" disabled={reset.isPending} onClick={() => setResetting(r)}>
               {t("reset")}</LinkButton>}

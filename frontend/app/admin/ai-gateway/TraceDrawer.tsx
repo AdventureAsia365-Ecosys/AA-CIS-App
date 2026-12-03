@@ -31,7 +31,7 @@ const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as co
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: TYPE.small, padding: "3px 0", flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.small, padding: `${SPACE["2xs"]} 0`, flexWrap: "wrap" }}>
       <span style={{ color: K.muted, minWidth: 110 }}>{label}</span>
       <span style={{ color: K.body, minWidth: 0, overflowWrap: "anywhere" }}>{children}</span>
     </div>
@@ -120,8 +120,8 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
   const tour = data?.tour ?? null;
   const subtitle = job ? job.kind : tour ? t("traceTour") : "";
   const header = (
-    <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0, maxWidth: "100%" }}>
-      <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink, minWidth: 0, overflow: "hidden",
+    <span style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, maxWidth: "100%" }}>
+      <span style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink, minWidth: 0, overflow: "hidden",
         textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={subtitle}>
         {t("traceTitle")}{subtitle ? ` · ${subtitle}` : ""}
       </span>
@@ -140,7 +140,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
           </div>
         )}
         {data && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}
+          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}
             data-testid="ai-gateway-trace-ready">
             <div>
               {job && (

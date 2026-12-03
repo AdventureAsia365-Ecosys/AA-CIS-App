@@ -79,7 +79,7 @@ function TestAlertsButton() {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("testFailed")),
   });
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
       <Button size="sm" variant="ghost" disabled={mut.isPending} onClick={() => mut.mutate()}>
         {mut.isPending ? <Spinner size={12} /> : <BellRing size={13} />}
         {t("sendTest")}
@@ -123,7 +123,7 @@ function AddTopupForm() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "flex-end" }}>
         <Field label={t("date")} style={{ flex: "0 1 170px" }}>
           <DateField value={date} onChange={setDate} disabled={mut.isPending} aria-label={t("date")} />
@@ -264,7 +264,7 @@ export function JevCreditPanel() {
           valueTone={view.below_low_threshold ? "danger" : undefined} />
       </div>
       {(view.below_low_threshold || view.last_exhausted_alert_at || notDeployed) && (
-        <div role="status" style={{ display: "grid", gap: 6, fontSize: TYPE.caption, color: notDeployed ? K.muted2 : K.amber }}>
+        <div role="status" style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.caption, color: notDeployed ? K.muted2 : K.amber }}>
           {view.below_low_threshold && (
             <span>
               {t("belowThreshold", usd(view.low_threshold_usd))}

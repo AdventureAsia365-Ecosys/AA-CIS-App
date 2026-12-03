@@ -69,11 +69,11 @@ function RouteLine({ route }: { route?: StageRoute }) {
   );
   return (
     <div data-testid="llm-route-line" style={{
-      width: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted2,
+      width: "100%", display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted2,
     }}>
       <span>{t("route")}</span>
       {route.chain.map((i, n) => (
-        <span key={`${i.model_id}-${n}`} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <span key={`${i.model_id}-${n}`} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
           {n > 0 && <span aria-hidden>→</span>}
           {chip(i.label, i.via, i.model_id, n === 0 ? "main" : "fb")}
         </span>
@@ -100,7 +100,7 @@ function DomainBadge({ result }: { result: InvariantStage }) {
     : result.primary_domain ? t("domainBreachOne", domainText(result.primary_domain) ?? "") : t("domainBreachNone");
   return (
     <span data-testid={`llm-domain-${result.stage}`} title={why}
-      style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
+      style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, minWidth: 0, flexWrap: "wrap" }}>
       <Badge tone={degrade ? "info" : result.ok ? "success" : "warning"} dot={false}
         style={{ whiteSpace: "nowrap" }}>
         {degrade ? t("domainDegrade") : result.ok ? t("domainOk") : t("domainBreach")}
@@ -194,7 +194,7 @@ function ModelRow({ row, showAccount, domain }: {
     <div data-testid={`llm-model-row-${row.stage}`} style={{
       display: "flex", flexDirection: "column", gap: SPACE.sm, padding: `${SPACE.md} 0`, borderBottom: `1px solid ${K.line2}`,
     }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 200px" }}>
           <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.ink, fontWeight: 600 }}>{row.stage}</div>
           <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>
@@ -258,7 +258,7 @@ function ModelRow({ row, showAccount, domain }: {
           <div>
             <p style={{ fontSize: TYPE.small, color: K.muted, marginTop: 0, marginBottom: SPACE.md }}>{t("changeModelBody")}</p>
             <div style={{
-              background: K.line2, borderRadius: 8, padding: "10px 12px", fontSize: TYPE.small, fontFamily: mono,
+              background: K.line2, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}`, fontSize: TYPE.small, fontFamily: mono,
               color: K.ink2,
             }}>
               {modelLabel(row.model_id)}{row.account_route ? ` (${acctLabel(row.account_route)})` : ""}
@@ -391,11 +391,11 @@ function DataClassCard({ rows }: { rows: StageConfigRow[] }) {
   const summary = stagesByDataClass(rows.filter((r) => !HIDDEN_STAGES.has(r.stage)));
   const name = (s: string) => stageLabels[s] ?? s;
   const line = (label: string, note: string, stages: string[], testId: string) => (
-    <div data-testid={testId} style={{ display: "grid", gap: 6 }}>
+    <div data-testid={testId} style={{ display: "grid", gap: SPACE.xs }}>
       <div style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600 }}>
         {label} <span style={{ ...small, fontWeight: 400 }}>{note}</span>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
         {stages.length === 0 ? <span style={small}>{t("dataClassNone")}</span>
           : stages.map((s) => <Badge key={s} tone="neutral" dot={false}>{name(s)}</Badge>)}
       </div>
@@ -403,7 +403,7 @@ function DataClassCard({ rows }: { rows: StageConfigRow[] }) {
   );
   return (
     <Section title={t("dataClassTitle")}>
-      <div data-testid="ai-gateway-data-class" style={{ display: "grid", gap: 14 }}>
+      <div data-testid="ai-gateway-data-class" style={{ display: "grid", gap: SPACE.md }}>
         <p style={{ ...small, margin: 0 }}>{t("dataClassIntro")}</p>
         {summary ? (
           <>

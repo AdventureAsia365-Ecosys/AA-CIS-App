@@ -38,10 +38,10 @@ const num = { fontFamily: mono, fontSize: TYPE.small, whiteSpace: "nowrap" } as 
 function RungList({ s }: { s: StageRungs }) {
   const tr = useT(RT_RUNG);
   return (
-    <span style={{ display: "grid", gap: 3 }}>
+    <span style={{ display: "grid", gap: SPACE["2xs"] }}>
       {s.rungs.map((r) => (
         <span key={`${r.rung}-${r.model}-${r.connection}`}
-          style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption }}>
+          style={{ display: "flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption }}>
           <Badge tone={r.rung === "primary" ? "success" : r.rung === "fallback" ? "warning" : "neutral"} dot={false}>
             {tr(r.rung)}</Badge>
           <span style={{ fontFamily: mono, overflowWrap: "anywhere" }}>{rungLabel(r.model, r.connection)}</span>
@@ -123,7 +123,7 @@ export default function TraceTab({ target, onOpen }: {
         {row.original.last_at ? <DateText value={row.original.last_at} withTime /> : "—"}</span> },
     { id: "stage", header: t("colStage"), accessorFn: (r) => r.stage ?? "",
       cell: ({ row: { original: r } }) => (
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontFamily: mono, fontSize: TYPE.small, overflowWrap: "anywhere" }}>{r.stage ?? "—"}</span>
           {r.route_test && <Badge tone="info" dot={false}>{t("testBadge")}</Badge>}
         </span>
@@ -213,7 +213,7 @@ export default function TraceTab({ target, onOpen }: {
       </Section>
 
       <Section testId="route-requests" title={t("requestsTitle")} description={t("requestsIntro")}>
-        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "center", marginBottom: 10 }}>
+        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", alignItems: "center", marginBottom: SPACE.sm }}>
           <Select value={stage} onChange={(e) => setStage(e.target.value)} aria-label={t("filterStage")}
             options={[{ value: "", label: t("allStages") }, ...stages.map((s) => ({ value: s, label: s }))]}
             style={{ maxWidth: "100%", minWidth: 0, width: 260 }} data-testid="route-stage-filter" />
@@ -238,14 +238,14 @@ export default function TraceTab({ target, onOpen }: {
         {nothing && <div style={small}>{t("contentEmpty")}</div>}
         {content && content.tours.length > 0 && (
           <div style={{ marginBottom: SPACE.md }}>
-            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentTours")}</div>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("contentTours")}</div>
             <DataTable tableId="route-fallback-tours" data={content.tours} columns={tourCols}
               getRowId={(r) => r.id} compact tableMinWidth={560} />
           </div>
         )}
         {tenant && tenant.versions.length > 0 && (
           <div style={{ marginBottom: SPACE.md }}>
-            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>
               {t("contentTenantVersions")}</div>
             <DataTable tableId="route-fallback-versions" data={tenant.versions} columns={versionCols}
               getRowId={(r) => r.id} compact tableMinWidth={640} />
@@ -253,7 +253,7 @@ export default function TraceTab({ target, onOpen }: {
         )}
         {tenant && tenant.pieces.length > 0 && (
           <div>
-            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("contentPieces")}</div>
+            <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("contentPieces")}</div>
             <DataTable tableId="route-fallback-pieces" data={tenant.pieces} columns={pieceCols}
               getRowId={(r) => r.piece_id} compact tableMinWidth={560} />
           </div>

@@ -31,7 +31,7 @@ import { RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
-  Button, GuidePanel, LinkButton, PageFrame, PageHeader, Tabs, ToastProvider, useLocalized, useT,
+  Button, GuidePanel, LinkButton, PageFrame, PageHeader, Tabs, ToastProvider, useLocalized, useT, SPACE,
 } from "../../_kit";
 import {
   parseTab, parseTraceTarget, parseView, traceParam, type ProviderView, type TabKey, type TraceTarget,
@@ -133,7 +133,7 @@ export default function AiGateway() {
               onClick={() => PAGE_QUERIES.forEach((queryKey) => qc.invalidateQueries({ queryKey: [...queryKey] }))}>
               <RefreshCw size={14} /> {t("refresh")}</Button>
           } />
-        <div style={{ marginBottom: 14 }} data-testid="ai-gateway-tabs">
+        <div style={{ marginBottom: SPACE.md }} data-testid="ai-gateway-tabs">
           <Tabs tabs={tabs} active={tab} onChange={setTab} />
         </div>
         {tab === "providers" && <ProvidersTab view={view} onView={setView} />}

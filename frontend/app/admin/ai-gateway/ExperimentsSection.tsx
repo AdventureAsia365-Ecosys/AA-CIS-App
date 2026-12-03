@@ -110,7 +110,7 @@ export function ExperimentsSection() {
       {q.error ? (
         <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => q.refetch()} />
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 18 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
           <div style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
             <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink }}>{t("promptsTitle")}</div>
             <div style={small}>{t("promptsHelp")}</div>
