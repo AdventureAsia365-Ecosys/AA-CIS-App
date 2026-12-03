@@ -50,8 +50,7 @@ def cur(rds_like_245):  # noqa: F811
         for name in t404.BEFORE:
             t289._apply(c, name)
         t404._live_ttv(c)
-        for table in ("shared.setting_definition", "shared.setting_value"):
-            c.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
+        _settings_rls_as_on_dev(c)
         tag = uuid.uuid4().hex[:8]
         c.tour_a, c.group_a = t228._tour(c, name=f"Invented Ridge Trek {tag}", country="Laos")
         c.tour_b, _ = t228._tour(c, name=f"Invented Lake Loop {tag}", country="Laos")
@@ -66,6 +65,19 @@ def cur(rds_like_245):  # noqa: F811
     finally:
         conn.rollback()
         conn.close()
+
+
+def _settings_rls_as_on_dev(c):
+    """ENABLE + FORCE with CIS 407's cis_owner / cis_app policies, as on Dev: the RDS-like state of the 245 fixture
+    keeps the tables (owner cis_owner, FORCE) but not 407's policies, so the file's seed (as cis_owner) would hit RLS."""
+    for table in ("setting_definition", "setting_value"):
+        c.execute(f"ALTER TABLE shared.{table} ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY")
+        for role in ("cis_owner", "cis_app"):
+            c.execute("SELECT 1 FROM pg_policy WHERE polrelid = %s::regclass AND polname = %s",
+                      (f"shared.{table}", f"{table}_{role}_all"))
+            if not c.fetchone():
+                c.execute(f"CREATE POLICY {table}_{role}_all ON shared.{table} AS PERMISSIVE FOR ALL TO {role} "
+                          "USING (true) WITH CHECK (true)")
 
 
 def _value(c, value, *, tenant=None, version=1, approve=True, effective="now()"):
@@ -190,11 +202,10 @@ def test_approving_puts_the_version_on_the_site_and_rejecting_keeps_it_off(cur):
     ai_a = _ai(cur, cur.agency, cur.tour_a)
     ai_b = _ai(cur, cur.agency, cur.tour_b)
     assert _served(cur, cur.agency) == set()
-    # The statements of api/routers/v1_tours.py _VERSION_STATUS_UPDATE_SQL (the Content studio's Approve / Reject).
-    cur.execute(f"UPDATE {TTV} SET status = 'approved', edited_at = now() WHERE id = %s AND tenant_id = %s",
-                (ai_a, cur.agency))
-    cur.execute(f"UPDATE {TTV} SET status = 'rejected', edited_at = now() WHERE id = %s AND tenant_id = %s",
-                (ai_b, cur.agency))
+    # What api/routers/v1_tours.py _VERSION_STATUS_UPDATE_SQL does (the Content studio's Approve / Reject); the CI
+    # stand-in of the table has no edited_at, so only the status is set here.
+    cur.execute(f"UPDATE {TTV} SET status = 'approved' WHERE id = %s AND tenant_id = %s", (ai_a, cur.agency))
+    cur.execute(f"UPDATE {TTV} SET status = 'rejected' WHERE id = %s AND tenant_id = %s", (ai_b, cur.agency))
     assert _served(cur, cur.agency) == {ai_a}
 
 
