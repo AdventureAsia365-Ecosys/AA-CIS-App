@@ -63,8 +63,9 @@
 -- Dev by Infra Migration Apply when the job tables are idle (ADR 0017a). The CIS code PR of AA-1372 does not depend
 -- on this file (its site state reads the same setting with the same fail-closed rule) and may ship before or after.
 --
--- Guards (RAISE rolls the whole file back): before — 404 (the view and the policy), 407 (the settings tables), 415
--- (catalog_owner's column grants on them) registered; tenant_tour_versions has status / edit_source / qa_status.
+-- Guards (RAISE rolls the whole file back): before — 404 (the view and the policy) and 407 (the settings tables)
+-- registered; tenant_tour_versions has tenant_id / status / edit_source / qa_status (the column grants of 415 / 496 are
+-- granted again here, so 415 is not a precondition).
 -- After — the definition row as seeded; the replaced policy is FOR SELECT TO catalog_owner only and names the key; the
 -- two new settings policies are FOR SELECT TO catalog_owner only and match this key; catalog_owner still has no table-
 -- level SELECT and no write on the two settings tables nor on tenant_tour_versions; the own-text proof of step 4.
@@ -105,9 +106,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM shared.schema_versions WHERE version = '407')
        OR to_regclass('shared.setting_definition') IS NULL OR to_regclass('shared.setting_value') IS NULL THEN
         RAISE EXCEPTION 'migration 521: apply 407 (the settings registry tables) first';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM shared.schema_versions WHERE version = '415') THEN
-        RAISE EXCEPTION 'migration 521: apply 415 (catalog_owner''s column grants on the settings tables) first';
     END IF;
     IF (SELECT count(*) FROM pg_attribute
          WHERE attrelid = 'gold_aa_internal.tenant_tour_versions'::regclass AND NOT attisdropped
