@@ -6,8 +6,9 @@ run by the hourly ``tenant_account_tick`` job (``services/jobs/tenant_account_ti
    (the grace state: service goes on, finance sees it; suspending after the grace is the billing tick's job, not this
    one). Launch pricing (AA-1370, CIS 520): while ``cis.billing.plan_fees_mode`` is ``reference_only`` an ended trial
    of a tenant that is not ``internal`` always moves to ``active`` (no plan fee is owed, so there is nothing to be
-   past due on); internal tenants keep the payment rule. The account leaves ``trial`` once no trial of it is running: ``active`` when its content subscription is
-   ``active``, else ``past_due``. The CIS 353 subscription trigger re-syncs the tenant's entitlements (source
+   past due on); internal tenants keep the payment rule. The account leaves ``trial`` once no trial of it is
+   running: ``active`` when its content subscription is ``active``, else ``past_due``. The CIS 353 subscription
+   trigger re-syncs the tenant's entitlements (source
    ``trial`` -> ``plan``, ``expires_at`` cleared) and writes the feed events the CRM and Booking pulls apply. Until
    the tick moves it, an ended trial stays live in the resolver (CIS 361: source ``trial``, ``expires_at`` in the
    past), so the tenant keeps its plan's limits, the AI budget included, between ``trial_ends_at`` and the tick (up
