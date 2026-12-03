@@ -102,6 +102,9 @@ ALLOWED_PUBLIC: dict[tuple[str, str], str] = {
         "AA-979: Content studio sign-in; authenticates by the partner-pool Bearer (own verifier, partner-web only; "
         "staff / EXTERNAL / M2M tokens 403), checked inline before any DB read",
     ("GET", "/auth/tenant-memberships"): "AA-979: same partner-pool Bearer check as /auth/tenant-session",
+    ("POST", "/auth/staff-security"):
+        "AA-1366: Security page BFF; verifies the WORKFORCE step-up token in the body like /auth/verify-admin (no "
+        "admin MFA check, by design: it answers and records only about the caller)",
     ("GET", "/v1/trip/{tour_id}"): "AA-482: public trip page data",
     ("GET", "/content/photos/{photo_id}"): "AA-708: public image redirect (TripPlanner, published pages)",
     ("GET", "/content/tour-previews/{token}"):
