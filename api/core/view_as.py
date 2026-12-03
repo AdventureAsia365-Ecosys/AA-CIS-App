@@ -356,7 +356,7 @@ _CLOSE_ALL_SQL = (
 CLOSE_TENANT_SESSIONS_SQL = _CLOSE_ALL_SQL.format(column="tenant_id")
 CLOSE_STAFF_SESSIONS_SQL = _CLOSE_ALL_SQL.format(column="admin_user_id")
 # details.cause of the ended rows these paths write (the end route and a new start have their own, see ended_audit)
-BULK_END_CAUSES = frozenset({"tenant_offboarded", "staff_disabled", "staff_signed_out"})
+BULK_END_CAUSES = frozenset({"tenant_offboarded", "staff_disabled", "staff_signed_out", "staff_sign_in_reset"})
 
 
 async def close_open_sessions(conn: Any, *, actor: str, cause: str, tenant_id: Optional[str] = None,
