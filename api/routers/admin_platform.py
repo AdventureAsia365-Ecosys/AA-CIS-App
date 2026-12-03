@@ -341,7 +341,7 @@ async def _reset_response(request: Request, result: staff_sign_in_reset.ResetRes
 
 
 @router.post("/staff/{staff_id}/reset-sign-in",
-             summary="AA-1373 — reset a person's sign-in: authenticator off, signed out everywhere (another owner)")
+             summary="Reset a person's sign-in: authenticator off, signed out everywhere (another owner)")  # AA-1373
 async def reset_staff_sign_in(staff_id: str, body: ResetSignInBody, request: Request,
                               cognito: CognitoDirectory = Depends(get_cognito)):
     sid = _uuid_or_404(staff_id)

@@ -48105,7 +48105,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "AA-1373 — reset a person's sign-in: authenticator off, signed out everywhere (another owner)",
+        "summary": "Reset a person's sign-in: authenticator off, signed out everywhere (another owner)",
         "tags": [
           "admin-platform"
         ]

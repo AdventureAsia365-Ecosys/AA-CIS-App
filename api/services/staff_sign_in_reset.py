@@ -78,7 +78,7 @@ RESOURCE_TYPE = "staff_security"   # api/core/staff_security.RESOURCE_TYPE (the 
 OPERATION = "reset_sign_in"
 REASON_MAX = 500  # technical-constant: column hygiene of the audit row, not a policy value
 NOTICE_KIND = "staff_security_notice_email"
-NOTICE_MAX_ATTEMPTS = 5
+NOTICE_MAX_ATTEMPTS = 5  # technical-constant: job retry count of the notice e-mail, not a policy value
 
 # The only Cognito operations this module may call (the reset half of the CIS task role's WORKFORCE allow-list), with
 # their boto3 method names (spelled out: "MFA" does not snake-case like the directory's operations).
