@@ -84,6 +84,25 @@ test("spacing scale: 4 px base, every step defined, SPACE names and space() reso
   assert.equal(tokens.SPACE.xl, tokens.space(6), "SPACE.xl is 24 (was 22, off the grid)");
 });
 
+test("negative steps, hairline and the frame inset (AA-1288): page code never types those lengths", () => {
+  for (const [step, value] of Object.entries({ 0.5: 2, 1: 4, 2: 8, 3: 12, 4: 16 })) {
+    const v = tokens.negSpace(Number(step));
+    assert.equal(v, `calc(-1 * ${tokens.space(Number(step))})`);
+    assert.equal(px(cssVar(/var\((--[\w-]+)\)/.exec(v)[1])), value, `negSpace(${step}) is -${value} px`);
+  }
+  assert.equal(varName(tokens.HAIRLINE), "--aa-hairline");
+  assert.equal(px(cssVar("--aa-hairline")), 1);
+  assert.equal(tokens.NEG_HAIRLINE, "calc(-1 * var(--aa-hairline))");
+  assert.equal(varName(tokens.FRAME_INSET), "--aa-frame-inset");
+  assert.equal(px(cssVar("--aa-frame-inset")), 36, "the PageFrame inset stays 36 px (not snapped to 32)");
+  assert.equal(tokens.FRAME_PADDING, "28px var(--aa-frame-inset) 56px");
+  // PageFrame reads the same token, so a split-page band and the frame cannot drift apart.
+  const frame = readFileSync(join(CORE, "PageFrame.tsx"), "utf8");
+  assert.match(frame, /padding: FRAME_PADDING/);
+  assert.equal((frame.match(/\$\{FRAME_INSET\}/g) ?? []).length, 2, "PageFrameHeader + PageFrameBody use FRAME_INSET");
+  assert.doesNotMatch(frame, /["`][^"`\n]*\b36px\b[^"`\n]*["`]/, "no raw 36px inset left in a PageFrame style string");
+});
+
 test("one radius table: RADIUS (px numbers) equals --aa-radius-*", () => {
   assert.deepEqual({ ...tokens.RADIUS }, { sm: 6, md: 8, lg: 12, xl: 16, "2xl": 24, pill: 999 });
   for (const [k, value] of Object.entries(tokens.RADIUS)) assert.equal(px(cssVar(`--aa-radius-${k}`)), value, `radius ${k}`);
@@ -93,7 +112,7 @@ test("one radius table: RADIUS (px numbers) equals --aa-radius-*", () => {
 
 /** Raw spacing literals still in the kit core components (off-scale 1 / 3 / 5 / 6 / 7 / 9 / 10 / 14 / 18 / 22 px and
  *  mixed shorthands). Lower it when a change removes some; it may never grow. */
-const CORE_RAW_SPACING_MAX = 122;
+const CORE_RAW_SPACING_MAX = 121;
 
 function lintCore() {
   const linter = new Linter({ configType: "flat" });

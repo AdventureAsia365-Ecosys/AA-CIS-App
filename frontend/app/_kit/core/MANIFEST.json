@@ -79,7 +79,7 @@
       "sha256": "02db03ae6d5101dd34b21dbbd4de22fab2e7bacdc21f908ec58608abc3a77cf3"
     },
     "PageFrame.tsx": {
-      "sha256": "3914fc9424ac8ade9c800ee1b8e6d457724dd397d7590d5baaacfe0bab3b1902"
+      "sha256": "769f9a08a3dbdfd30999b5b1ec5d4915d7f406459fc7796b3e55889591edcdaa"
     },
     "PageHeaderParts.tsx": {
       "sha256": "840784c49e6d2b217b1b647b2bb1f16aa36c28f596f1eadc82121ab209bf01ba"
@@ -148,7 +148,7 @@
       "sha256": "6f78eb3a60a81ac4a6c59e7ed52ce8d4006f0e10eb4dc16bccec92450e050c85"
     },
     "eslint-kit.mjs": {
-      "sha256": "13a7ba188cce2143a7f27be986418841b872491061ec6a994f3574760137f9da"
+      "sha256": "fdad39799b9cd7f6a55918eb201ec696b107bd32d9f8c4d3e1a394b3cb6d4407"
     },
     "focus.css": {
       "sha256": "58049127cffbf94a15bfb4ecd739ee0007e51eb33de36427d602fa0e0c8cac48"
@@ -184,10 +184,10 @@
       "sha256": "23d70cb0649f15fbe55e7ef91a7cfa2780128f93a371c286e27db4dcbcddeb00"
     },
     "tokens.css": {
-      "sha256": "f917c460b829522f8b921df3ae3d79cdda9cf1db46c7782d78d0ecec8d45bfa3"
+      "sha256": "66b38c50c267ce21820c1517a8e20299ea4e6398abffc4d4e8dc7eb2bc787c52"
     },
     "tokens.ts": {
-      "sha256": "8f614f8805e530ac84c7caf560de57dee506c8c2402bc27f3093057fa835f7bb"
+      "sha256": "558dea7700152bf978438b83dfcc2576549095abf7a1968bdbff783e8c947dad"
     },
     "undoable.ts": {
       "sha256": "b85c15195c7bb4b3cbd05ab985bccc5e828a493cb99d41f557ab7c77bd7a4b66"

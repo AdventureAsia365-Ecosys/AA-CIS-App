@@ -58,7 +58,8 @@ export function nearestStep(px, steps) {
 
 /** Lengths the off-scale snap never moves: 36 px is the kit PageFrame's desktop inset (core/PageFrame.tsx, 28 / 36 / 56
  *  px), which split-page headers and inner panes repeat so their text lines up with every other page; snapping it to
- *  32 would misalign them. They stay raw until the kit exports the inset as a token. */
+ *  32 would misalign them. The codemod leaves them for a hand edit to the kit token FRAME_INSET (core/tokens.ts,
+ *  `isPhone ? SPACE.lg : FRAME_INSET`); negative margins likewise go by hand to negSpace(step) / NEG_HAIRLINE. */
 export const FRAME_ALIGNED_PX = new Set([36]);
 
 /** The SPACE expression for a positive spacing length in px, or null. `offScale` snaps any length (--off-scale)
