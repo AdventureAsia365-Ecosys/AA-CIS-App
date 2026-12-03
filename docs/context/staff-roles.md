@@ -364,7 +364,7 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
 limiter, the audit middleware and the route; `staff_authz._enforce` refuses it again (defence in depth). The secret alone
 is still the machine (`MACHINE_ROUTES` only). Before, whoever held the main secret could claim any role and any actor
 from the internet. Header trust comes back only together with the legacy login rollback below
-(`staff_authz.header_trust_enabled` reads `LEGACY_ADMIN_LOGIN_ENABLED`), because a legacy BFF session is exactly
+(`staff_header_trust.header_trust_enabled` reads `LEGACY_ADMIN_LOGIN_ENABLED`), because a legacy BFF session is exactly
 "secret + x-admin-role". Unit and integration tests keep header trust on through a conftest fixture; the refusal itself
 is tested with the marker `real_header_trust` (`tests/unit/test_aa1111_header_trust.py`). Agent scripts that need a
 staff role on the admin API sign in with Cognito (an E2E identity); the secret is for machine routes only.
