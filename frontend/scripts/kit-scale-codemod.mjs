@@ -366,21 +366,31 @@ export const codemodRule = {
   },
 };
 
+/** The command line: flags, `--exclude <path>` pairs, and the paths to rewrite. */
+function parseArgs(argv) {
+  const excludes = [];
+  const paths = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--exclude") excludes.push(argv[++i]);
+    else if (!argv[i].startsWith("--")) paths.push(argv[i]);
+  }
+  const has = (flag) => argv.includes(flag);
+  return { snap: !has("--no-snap"), offScale: has("--off-scale"), svg: has("--svg"), dry: has("--dry"), excludes, paths };
+}
+
+/** The run summary: files and values rewritten, each font move and off-scale spacing snap, and the skipped files. */
+function printStats(stats, dry) {
+  const fontTotal = Object.values(stats.font).reduce((a, b) => a + b, 0);
+  console.log(`kit-scale-codemod${dry ? " (dry run)" : ""}: ${stats.files.size} files, ${fontTotal} font sizes, ${stats.space} spacing values`);
+  for (const [k, n] of Object.entries(stats.font).sort()) console.log(`  font ${k}: ${n}`);
+  for (const [k, n] of Object.entries(stats.spaceSnaps).sort()) if (!SPACE_EXPR[Number.parseFloat(k)]) console.log(`  space ${k}: ${n}`);
+  for (const s of stats.skippedFiles) console.log(`  skipped: ${s}`);
+}
+
 async function main(argv) {
   const { ESLint } = await import("eslint");
   const tsParser = (await import("@typescript-eslint/parser")).default;
-  const args = [...argv];
-  const snap = !args.includes("--no-snap");
-  const offScale = args.includes("--off-scale");
-  const svg = args.includes("--svg");
-  const dry = args.includes("--dry");
-  const excludes = [];
-  const paths = [];
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--exclude") excludes.push(args[++i]);
-    else if (!args[i].startsWith("--")) paths.push(args[i]);
-  }
-  const stats = STATS;
+  const { snap, offScale, svg, dry, excludes, paths } = parseArgs(argv);
   const eslint = new ESLint({
     cwd: FRONTEND,
     overrideConfigFile: true,
@@ -398,11 +408,7 @@ async function main(argv) {
   });
   const results = await eslint.lintFiles(paths.length ? paths : ["app"]);
   if (!dry) await ESLint.outputFixes(results);
-  const fontTotal = Object.values(stats.font).reduce((a, b) => a + b, 0);
-  console.log(`kit-scale-codemod${dry ? " (dry run)" : ""}: ${stats.files.size} files, ${fontTotal} font sizes, ${stats.space} spacing values`);
-  for (const [k, n] of Object.entries(stats.font).sort()) console.log(`  font ${k}: ${n}`);
-  for (const [k, n] of Object.entries(stats.spaceSnaps).sort()) if (!SPACE_EXPR[Number.parseFloat(k)]) console.log(`  space ${k}: ${n}`);
-  for (const s of stats.skippedFiles) console.log(`  skipped: ${s}`);
+  printStats(STATS, dry);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
