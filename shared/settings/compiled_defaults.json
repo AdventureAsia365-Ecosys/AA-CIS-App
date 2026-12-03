@@ -2223,7 +2223,7 @@
    "app": "cis",
    "area": "content",
    "label": "Agency approval before AI tour text goes live",
-   "description": "Whether an agency must approve a tour text that AI wrote for it before the text is shown on the agency's trip planner site. On: a rewrite that passed the quality checks waits in the agency's Content studio as 'Waiting for your approval' and is shown on the site only after the agency clicks Show on my site (an owner or editor); the agency's own edits and the texts it approved are shown as before. Off: such a rewrite is shown on the site as soon as it passes the quality checks, with no click. A value for one agency overrides the platform value. Read by the database rule behind the trip planner's tour view (no cache) and by the Content studio's site status.",
+   "description": "Whether an agency must approve a tour text that AI wrote for it before the text is shown on the agency's trip planner site. On: a rewrite that passed the quality checks waits in the agency's Content studio as 'Waiting for your approval' and is shown on the site only after the agency clicks Show on my site (an owner or editor); the agency's own edits and the texts it approved are shown as before. Off: such a rewrite is shown on the site as soon as it passes the quality checks, with no click. A value for one agency overrides the platform value. Read by the database rule behind the trip planner's tour view and by the Content studio's site status; the trip planner refreshes its pages within 30 minutes, so a change shows there within 30 minutes.",
    "value_type": "bool",
    "unit": null,
    "min_value": null,
@@ -2241,16 +2241,16 @@
     "en": {
      "what": "Decides whether a tour text that AI wrote for an agency needs the agency's own approval before it appears on the agency's trip planner site. Texts the agency edited itself or approved are always shown.",
      "raise": "On: nothing AI wrote reaches the agency's site until someone at the agency (an owner or editor) reads it and clicks Show on my site. The agency sees each such tour as Waiting for your approval.",
-     "lower": "Off: a rewrite that passed the quality checks goes on the agency's site straight away, under the agency's brand, without anyone at the agency reading it first.",
+     "lower": "Off: a rewrite that passed the quality checks goes on the agency's site (within 30 minutes, when the trip planner refreshes its pages), under the agency's brand, without anyone at the agency reading it first.",
      "when": "Keep it on for every agency in production (the business owner's rule: each agency approves content in its own brand). Turn it off for one agency only when that agency asks in writing to publish without a click, or for a demo agency whose site must stay filled.",
-     "example": "With the default (on): a new rewrite of a 7-day trek is ready, but the agency's planner page does not list it until the agency's editor approves it. Turned off for that agency: the page lists it as soon as its quality checks pass."
+     "example": "With the default (on): a new rewrite of a 7-day trek is ready, but the agency's planner page does not list it until the agency's editor approves it. Turned off for that agency: the page lists it within 30 minutes of its quality checks passing."
     },
     "vi": {
      "what": "Quyết định một bài tour do AI viết cho đại lý có cần chính đại lý duyệt trước khi hiện trên trang lập lịch trình của đại lý hay không. Bài đại lý tự sửa hoặc đã duyệt thì luôn được hiện.",
      "raise": "Bật: không bài nào do AI viết lên trang của đại lý cho tới khi một người của đại lý (chủ tài khoản hoặc biên tập viên) đọc và bấm Hiện trên trang của tôi. Đại lý thấy mỗi tour như vậy ở trạng thái Chờ bạn duyệt.",
-     "lower": "Tắt: bài viết lại đã qua các bước kiểm chất lượng lên trang của đại lý ngay, dưới thương hiệu của đại lý, mà không ai bên đại lý đọc trước.",
+     "lower": "Tắt: bài viết lại đã qua các bước kiểm chất lượng lên trang của đại lý (trong vòng 30 phút, khi trang lập lịch trình làm mới), dưới thương hiệu của đại lý, mà không ai bên đại lý đọc trước.",
      "when": "Giữ bật cho mọi đại lý trên môi trường thật (quy tắc của chủ doanh nghiệp: mỗi đại lý tự duyệt nội dung mang thương hiệu của mình). Chỉ tắt cho một đại lý khi đại lý đó yêu cầu bằng văn bản được đăng không cần bấm duyệt, hoặc cho một đại lý demo cần trang luôn có nội dung.",
-     "example": "Với mặc định (bật): bài viết lại mới của một tour trek 7 ngày đã sẵn sàng, nhưng trang lập lịch trình của đại lý chưa liệt kê cho tới khi biên tập viên của đại lý duyệt. Khi tắt cho đại lý đó: trang liệt kê ngay khi bài qua các bước kiểm chất lượng."
+     "example": "Với mặc định (bật): bài viết lại mới của một tour trek 7 ngày đã sẵn sàng, nhưng trang lập lịch trình của đại lý chưa liệt kê cho tới khi biên tập viên của đại lý duyệt. Khi tắt cho đại lý đó: trang liệt kê trong vòng 30 phút sau khi bài qua các bước kiểm chất lượng."
     }
    }
   },
