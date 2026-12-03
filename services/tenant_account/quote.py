@@ -27,6 +27,9 @@ Rules (S282 decisions):
     stack, the larger discount applies (decision 6);
   * the annual figure is ``annual_paid_months`` x the monthly total (12 months for the price of 10 in option B);
   * a pilot is free while ``pilot_free`` is on (the totals are 0, the lines still show the list);
+  * launch pricing (AA-1370, CIS 520): while ``plan_fees_mode`` is ``reference_only`` every tenant that is not
+    ``internal`` is free the same way (``launch_free``: totals 0, the lines keep the list as a reference price); a pilot
+    that is free as a pilot shows ``pilot_free`` instead (the CIS 520 view's ``bill_free_reason`` rule);
   * ``fx_vnd_per_usd`` gives a reference equivalent only (never used to invoice).
 """
 from __future__ import annotations
@@ -37,6 +40,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable, Optional
 
 from services.tenant_account import currency as cur_
+from services.tenant_account import plan_fees
 from services.tenant_account import pricing_settings as ps
 
 LIVE = ("trialing", "active", "past_due")
@@ -94,6 +98,7 @@ class Quote:
     discount_kind: Optional[str] = None          # founding | combo | None
     discount_pct: Decimal = Decimal(0)
     pilot_free: bool = False
+    launch_free: bool = False                    # AA-1370: plan fees are reference only (launch pricing)
     terms: dict = field(default_factory=dict)
 
     @property
@@ -106,7 +111,11 @@ class Quote:
 
     @property
     def monthly_total(self) -> Decimal:
-        return Decimal(0) if self.pilot_free else self.subtotal - self.discount
+        return Decimal(0) if self.free else self.subtotal - self.discount
+
+    @property
+    def free(self) -> bool:
+        return self.pilot_free or self.launch_free
 
     def out(self) -> dict:
         c = self.currency
@@ -123,7 +132,9 @@ class Quote:
         return {"currency": c, "lines": [ln.out(c) for ln in self.lines],
                 "subtotal": str(_money(self.subtotal, c)), "discount_kind": self.discount_kind,
                 "discount_pct": str(self.discount_pct), "discount": str(_money(self.discount, c)),
-                "pilot_free": self.pilot_free, "monthly_total": str(_money(total, c)),
+                "pilot_free": self.pilot_free, "launch_free": self.launch_free,
+                "plan_fees_mode": self.terms.get(ps.PLAN_FEES_MODE) or plan_fees.CHARGE,
+                "monthly_total": str(_money(total, c)),
                 "annual_paid_months": months, "annual_total": str(_money(total * months, c)),
                 "reference": reference}
 
@@ -211,6 +222,7 @@ def build(tenant: dict, subscriptions: list[dict], terms: dict, *, today: date) 
     live_subs = [s for s in subscriptions if s.get("status") in LIVE]
     q.lines = [subscription_line(s, currency, today) for s in live_subs]
     q.pilot_free = bool(tenant.get("is_pilot")) and bool(terms.get(ps.PILOT_FREE))
+    q.launch_free = not q.pilot_free and plan_fees.launch_free(tenant.get("kind"), terms.get(ps.PLAN_FEES_MODE))
     # discounts: founding on eligible lines, combo on every line when every combo product is live; the larger wins
     founding_pct = _d(terms.get(ps.FOUNDING_DISCOUNT_PCT)) or Decimal(0)
     combo_pct = _d(terms.get(ps.COMBO_DISCOUNT_PCT)) or Decimal(0)

@@ -23,6 +23,7 @@ from typing import Any, Optional
 
 from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_log
 from services.tenant_account import currency as cur_
+from services.tenant_account import plan_fees
 from services.tenant_account import pricing_settings as ps
 from services.tenant_account import quote as qt
 
@@ -155,7 +156,8 @@ async def tenant_quote(conn, tenant_id: str, *, today: Optional[date] = None) ->
     if tenant is None:
         return None
     subs = [dict(r) for r in await conn.fetch(SUBS_SQL, tenant_id)]
-    terms = {**ps.snapshot(ps.COMMERCIAL), cur_.ENABLED_CURRENCIES: list(cur_.enabled())}
+    terms = {**ps.snapshot(ps.COMMERCIAL), cur_.ENABLED_CURRENCIES: list(cur_.enabled()),
+             ps.PLAN_FEES_MODE: plan_fees.mode()}       # AA-1370: launch pricing (reference only = totals 0)
     q = qt.build(dict(tenant), subs, terms, today=today or date.today()).out()
     q["subscriptions"] = [{"product": s["product"], "plan_key": s["plan_key"], "status": s["status"],
                            "billing_interval": s["billing_interval"],
@@ -349,7 +351,7 @@ PUBLIC_CONTENT_PLANS_SQL = """
      ORDER BY p.price_usd_monthly IS NULL, p.price_usd_monthly, p.plan_key
 """
 QUOTE_VIEW_KEYS = ("currency", "lines", "subtotal", "discount_kind", "discount_pct", "discount", "pilot_free",
-                   "monthly_total", "annual_paid_months", "annual_total")
+                   "launch_free", "monthly_total", "annual_paid_months", "annual_total")
 
 
 def plan_price(p: Any, currency: str) -> Optional[float]:

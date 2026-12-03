@@ -741,6 +741,8 @@ export interface QuoteSubscription {
 export interface TenantQuote {
   currency: "USD" | "VND"; lines: QuoteLine[]; subtotal: string; discount_kind: "founding" | "combo" | null;
   discount_pct: string; discount: string; pilot_free: boolean; monthly_total: string; annual_paid_months: number;
+  /** Launch pricing (Platform › Settings › Plan fees): reference only = every non-internal tenant totals 0. */
+  launch_free?: boolean; plan_fees_mode?: "charge" | "reference_only";
   annual_total: string; reference: { currency: string; monthly_total: string; fx_vnd_per_usd: string } | null;
   subscriptions: QuoteSubscription[];
 }

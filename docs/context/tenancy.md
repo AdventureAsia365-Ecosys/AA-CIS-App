@@ -107,7 +107,8 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
 - **Trials**: the saga's `trial_days` (1-60) starts the account in `trial` and the subscriptions `trialing`; the hourly
   job `tenant_account_tick` (`services/tenant_account/lifecycle.py`, queued by the api's ops sampler, key per UTC hour,
   `TENANT_ACCOUNT_TICK=off` stops it) moves an ended trial to `active` (finance recorded `paid_through` covering
-  today) or `past_due` (grace, service goes on) and the account out of `trial`, calls
+  today) or `past_due` (grace, service goes on; while the plan fees are reference only, see "Launch pricing" below,
+  an ended trial of a non-internal tenant always becomes `active`) and the account out of `trial`, calls
   `tenant_entitlement_sync_due()`, and reports a pilot past its end (no change). Until the tick moves it, an ended
   trial stays live in the resolver (CIS 361: source `trial`, `expires_at` in the past), so nothing (the AI budget
   included) drops at `trial_ends_at`; CIS 361 also takes a platform key from the content plan only (tie-break on
@@ -129,6 +130,18 @@ CIS `shared` is the master of the tenant account, lifecycle, plans, subscription
   account and live subscriptions; read only, `available: false` without the view; the Billing tab's rule:
   billing.read, or tenant.book.account.read on the own book) with "Open in Booking" (`lib/apps.ts
   bookingAgencyInvoicesUrl`).
+- **Launch pricing: plan fees at zero** (AA-1370, business owner 02/12/2026; CIS 520): one settings-registry key,
+  `cis.billing.plan_fees_mode` (Platform › Settings, area billing, maker-checker, audited; `charge` |
+  `reference_only`, default `reference_only`). Reader `services/tenant_account/plan_fees.py`. While it is
+  `reference_only`, every tenant whose `kind` is not `internal` uses the products free and the plan list (Plans &
+  add-ons, unchanged) is a reference price: the quote (`quote.py`, Tenant 360 and the Content studio `/v1` billing)
+  keeps the list lines and totals 0 with `launch_free` true (a free pilot shows `pilot_free` instead); Booking reads
+  `bill_free` / `bill_free_reason` (`launch`) on `catalog.v_tenant_billing_v1` and drafts the software fee at 0.00 with
+  the list price in each line; `tenant_account_tick` ends a trial `active`, never `past_due`; `tenant_billing_tick`
+  brings a `past_due` subscription of an `ok` tenant back to `active` (a zero-total period is never overdue: Booking's
+  view counts only invoices with a balance, so an overdue settlement invoice still warns and suspends). `charge`
+  restores the list billing everywhere (the next SaaS run drafts at list price). Internal tenants keep the payment
+  rule. AI budgets (plan `ai.budget_usd_monthly`, per-tenant budgets, overrides, the trial AI share) never read the key.
 - **Currency rule: USD only** (AA-1191, tech lead S295; CIS 497-498): one settings-registry key,
   `cis.billing.enabled_currencies` (Platform › Settings, area billing, maker-checker, audited; allowed `USD` / `VND`,
   default `["USD"]`), says which currencies the platform shows and accepts; USD is the base currency and always enabled.

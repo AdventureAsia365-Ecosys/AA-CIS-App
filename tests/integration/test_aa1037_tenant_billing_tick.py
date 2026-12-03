@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 from services.tenant_account import billing  # noqa: E402
+from services.tenant_account import plan_fees  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 # Copied from AA-Booking migrations/042_agency_billing_guards_status_view.sql (the view's columns and types).
@@ -35,6 +36,15 @@ class _Pool:
     @asynccontextmanager
     async def acquire(self):
         yield self._conn
+
+
+@pytest.fixture(autouse=True)
+def plan_fees_charged(monkeypatch):
+    """AA-1370: these cases read the payment rule (cis.billing.plan_fees_mode = charge); launch pricing is
+    tests/integration/test_aa1370_launch_pricing_pg.py."""
+    async def charge():
+        return plan_fees.CHARGE
+    monkeypatch.setattr(plan_fees, "amode", charge)
 
 
 @pytest_asyncio.fixture

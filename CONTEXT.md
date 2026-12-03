@@ -46,6 +46,10 @@ planner) and AA-CIS-Infra (the Terraform that provisions the AWS resources this 
 - **Currency**: USD only (tech lead S295, AA-1191). Which currencies the platform shows and accepts is the setting
   `cis.billing.enabled_currencies` (default USD only; USD always enabled); Booking and the partner CRM read it from
   CIS. Rule and readers: [tenancy](docs/context/tenancy.md), "Currency rule: USD only".
+- **Plan fees at launch**: no plan price list applies at launch (business owner 02/12/2026, AA-1370). The setting
+  `cis.billing.plan_fees_mode` (default `reference_only`) makes every non-internal tenant free while the list stays a
+  reference price; `charge` bills the list again. AI budgets never depend on it. Rule and readers:
+  [tenancy](docs/context/tenancy.md), "Launch pricing: plan fees at zero".
 
 ## Run it locally
 

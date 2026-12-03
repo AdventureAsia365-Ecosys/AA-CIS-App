@@ -9,7 +9,11 @@ software-fee period). CIS stays the only writer of the account and subscription 
 
 1. **Paid through.** A newer ``paid_through`` is written to the tenant's live subscriptions (``trialing``, ``active``,
    ``past_due``; never backwards). When Booking says ``ok``, a ``past_due`` subscription paid through today moves back
-   to ``active`` (the trial-end rule of ``lifecycle.py`` reads the same column).
+   to ``active`` (the trial-end rule of ``lifecycle.py`` reads the same column). Launch pricing (AA-1370, CIS 520):
+   while ``cis.billing.plan_fees_mode`` is ``reference_only`` an ``ok`` tenant's ``past_due`` subscriptions move back
+   to ``active`` whatever ``paid_through`` says (no plan fee is owed). The tick never suspends for a zero-total
+   period: Booking's view counts only issued invoices with a balance above 0, so a free software draft is never
+   overdue; an overdue settlement (booking) invoice still warns and suspends in both modes.
 2. **warn** (overdue past the warn days): an ``active`` account moves to ``past_due`` (the grace state: service goes
    on) and the tenant's bell gets ``tenant.billing.overdue`` (once per tenant and UTC day; staff admin and finance see
    it too).
@@ -43,7 +47,7 @@ import asyncpg
 import structlog
 
 from services.notifications import EventType, NotificationService
-from services.tenant_account import dev_guard
+from services.tenant_account import dev_guard, plan_fees
 
 logger = structlog.get_logger()
 
@@ -65,7 +69,7 @@ PAID_THROUGH_SQL = """
 """
 REACTIVATE_SUBSCRIPTIONS_SQL = """
     UPDATE shared.tenant_subscription SET status = 'active', updated_by = $2
-     WHERE tenant_id = $1::uuid AND status = 'past_due' AND paid_through >= current_date
+     WHERE tenant_id = $1::uuid AND status = 'past_due' AND (paid_through >= current_date OR $3::boolean)
 """
 CONTENT_STATUS_SQL = """
     SELECT status FROM shared.tenant_subscription WHERE tenant_id = $1::uuid AND product = 'content'
@@ -209,7 +213,7 @@ async def tenant_snapshot(conn, tenant_id: str) -> dict[str, Any]:
     }
 
 
-async def _apply(conn, row: dict[str, Any], actor: str, out: dict[str, Any]) -> None:
+async def _apply(conn, row: dict[str, Any], actor: str, out: dict[str, Any], free: bool = False) -> None:
     tid = str(row["tenant_id"])
     await conn.execute("SELECT set_config('aa.actor', $1, true)", actor)
     t = await conn.fetchrow(TENANT_LOCK_SQL, tid)
@@ -222,7 +226,7 @@ async def _apply(conn, row: dict[str, Any], actor: str, out: dict[str, Any]) -> 
         if moved and not moved.endswith(" 0"):
             out["paid_through_moved"] += 1
     if row["status"] == "ok":
-        await conn.execute(REACTIVATE_SUBSCRIPTIONS_SQL, tid, actor)
+        await conn.execute(REACTIVATE_SUBSCRIPTIONS_SQL, tid, actor, free)
     content = await conn.fetchval(CONTENT_STATUS_SQL, tid)
     move = decide(row["status"], t["account_status"], t["suspend_reason"], content)
     if move is None:
@@ -257,6 +261,8 @@ async def tick(pool, *, job_id: str) -> dict[str, Any]:
                                                                                        for r in rows])}
     actor = actor_for(job_id)
     dev = dev_guard.on_dev()
+    out["plan_fees_mode"] = await plan_fees.amode()
+    free = plan_fees.reference_only(out["plan_fees_mode"])   # the tick skips internal tenants below
     for row in rows:
         t = tenants.get(str(row["tenant_id"]))
         if t is None:
@@ -267,7 +273,7 @@ async def tick(pool, *, job_id: str) -> dict[str, Any]:
             continue
         try:
             async with pool.acquire() as conn, conn.transaction():
-                await _apply(conn, row, actor, out)
+                await _apply(conn, row, actor, out, free)
         except Exception as e:  # noqa: BLE001 — one tenant never holds the others; the next hour retries it
             out["failed"] += 1
             logger.warning("tenant_billing_tick_failed", tenant_id=str(row["tenant_id"]), error=str(e)[:300])

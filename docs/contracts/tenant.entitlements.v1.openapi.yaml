@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: tenant.entitlements.v1 (AA-CIS-App → AA-Partner CRM, AA-Booking, TripPlanner; tenant account and entitlements)
-  version: "1.12"
+  version: "1.13"
   description: >-
     CIS shared is the master of the tenant account: lifecycle status, data region, product subscriptions and the
     entitlements they give (root ADR 0019 d1, d2). This contract tells the other apps, per tenant, which feature keys
@@ -142,10 +142,20 @@ info:
     currency that is not enabled does not apply; Booking refuses a write in a currency that is not enabled. The VND
     columns keep their values (they come back when VND is enabled again). A reader that cannot see the view (42P01 /
     42501) keeps USD only. No personal data.
+    1.13 (AA-1370 launch pricing, additive; no HTTP shape change; CIS 520): bill_free on catalog.v_tenant_billing_v1
+    widens: true for a pilot while cis.billing.pilot_free is on (the 1.9 rule), OR for every tenant whose kind is not
+    internal while the new setting cis.billing.plan_fees_mode (charge | reference_only, Platform › Settings, default
+    reference_only: business owner 02/12/2026) is reference_only. The view appends bill_free_reason (text): pilot when
+    the pilot rule applies, else launch when the launch rule applies, else null. Booking drafts a free tenant at zero
+    with the list price in each line text (the 1.9 bill_free path; label "launch, free" for reason launch) and counts it
+    as free in the run summary; switching the setting back to charge makes the next run draft at list price. An
+    internal tenant keeps the 1.9 rule. The list prices and every AI budget column (catalog.v_tenant_ai_budget_v1) do
+    not depend on the setting. Readers name their columns; a reader that knows only the 1.10 columns keeps its rows
+    (and reads bill_free with its widened meaning). No personal data.
   x-aa-contract: tenant.entitlements.v1
   x-aa-producer: AA-CIS-App
   x-aa-consumers: [AA-Partner, AA-Booking, AA-TripPlanner-Web]
-  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1191]
+  x-aa-issues: [AA-1028, AA-1037, AA-1038, AA-1093, AA-1116, AA-1160, AA-1191, AA-1370]
 servers:
   - url: /tenant/v1
 security:

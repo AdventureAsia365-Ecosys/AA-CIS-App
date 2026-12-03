@@ -255,6 +255,7 @@ function Quote({ tenantId }: { tenantId: string }) {
           {line(t("subtotal"), money(d.subtotal, c))}
           {d.discount_kind && line(t(`discount_${d.discount_kind}`, d.discount_pct), `− ${money(d.discount, c)}`)}
           {d.pilot_free && <Badge tone="info">{t("pilotFree")}</Badge>}
+          {d.launch_free && <Badge tone="info">{t("launchFree")}</Badge>}
           {line(t("monthly"), money(d.monthly_total, c), true)}
           {line(t("annual", d.annual_paid_months), money(d.annual_total, c))}
           {d.reference && <p style={small}>{t("reference", money(d.reference.monthly_total, d.reference.currency))}</p>}
