@@ -26,7 +26,7 @@ import { STATEMENT } from "./costStatement.messages";
 const STATUS_WORD = { estimated: "statusEstimated", final: "statusFinal", closed: "statusClosed" } as const;
 const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
 const panelStyle: React.CSSProperties = {
-  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
+  background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`,
   fontFamily: sans, fontSize: TYPE.small, color: K.ink, minWidth: 0,
 };
 const num: React.CSSProperties = {
@@ -49,7 +49,7 @@ export default function CostStatement() {
     retry: false,
   });
   return (
-    <div data-testid="spend-cost-statement" style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+    <div data-testid="spend-cost-statement" style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
       <SkeletonStyle />
       <Header month={month} thisMonth={thisMonth} onMonth={setMonth} />
       {st.isError
@@ -61,7 +61,7 @@ export default function CostStatement() {
 
 function Skeleton() {
   return (
-    <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div style={{ ...panelStyle, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <SkeletonBar w="40%" h={16} />
       <SkeletonBar />
       <SkeletonBar w="85%" />
@@ -90,12 +90,12 @@ function Header({ month, thisMonth, onMonth }: { month: string; thisMonth: strin
         minWidth: 0 }}>
         <div style={{ ...noteStyle, fontSize: TYPE.small, flex: "1 1 320px", minWidth: 0 }}>{t("intro")}</div>
         <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
-          <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: TYPE.caption, color: K.muted,
+          <label style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.muted,
             fontFamily: sans }}>
             {t("month")}
             <Input type="month" value={month} max={thisMonth} aria-label={t("monthAria")}
               onChange={(e) => { if (validStatementMonth(e.target.value, thisMonth)) onMonth(e.target.value); }}
-              style={{ padding: "5px 8px", borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card,
+              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`, background: K.card,
                 color: K.ink, fontSize: TYPE.small, fontFamily: sans, maxWidth: "100%", minWidth: 0 }} />
           </label>
           <Button variant="secondary" size="sm" onClick={() => download("csv")} disabled={busy !== null}>
@@ -146,7 +146,7 @@ function ItemCell({ r }: { r: StatementRow }) {
 function BasisCell({ r, labels }: { r: StatementRow; labels: Statement["basis_labels"] }) {
   const t = useT(STATEMENT);
   return (
-    <span style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+    <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}>
       <span>{labels[r.basis] ?? r.basis_label}</span>
       {r.status && <Badge tone={statusTone(r.status)}>{t(STATUS_WORD[r.status])}</Badge>}
     </span>

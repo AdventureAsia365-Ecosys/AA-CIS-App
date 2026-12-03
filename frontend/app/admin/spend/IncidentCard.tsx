@@ -39,10 +39,10 @@ export interface IncidentView {
 }
 
 const cardStyle: React.CSSProperties = {
-  border: `1px solid ${K.dangerBorder}`, background: K.dangerTint, borderRadius: RADIUS.md, padding: "12px 14px",
-  marginBottom: 14, minWidth: 0,
+  border: `1px solid ${K.dangerBorder}`, background: K.dangerTint, borderRadius: RADIUS.md, padding: `${SPACE.md} ${SPACE.md}`,
+  marginBottom: SPACE.md, minWidth: 0,
 };
-const termStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, margin: "10px 0 2px" };
+const termStyle: React.CSSProperties = { fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, margin: `${SPACE.sm} 0 ${SPACE["2xs"]}` };
 const textStyle: React.CSSProperties = { fontSize: TYPE.small, color: K.ink, lineHeight: 1.5, margin: 0 };
 
 function Field({ term, children }: { term: string; children: React.ReactNode }) {
@@ -70,7 +70,7 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
       <div style={{ ...noteStyle, marginTop: SPACE.xs }}>
         {formatDateTime(incident.started_at)} → {formatDateTime(incident.ended_at)}
       </div>
-      <div style={{ ...statGrid, marginTop: 10 }}>
+      <div style={{ ...statGrid, marginTop: SPACE.sm }}>
         <Stat label={t("dfsSpend")} value={usd(dfs.cost_usd)} tone="danger"
               sub={t("callsLive", int(dfs.calls), int(dfs.live_calls))} />
         <Stat label={t("llmSameRun")} value={usd(llm.cost_usd)} sub={t("callsWith", int(llm.calls), llmSub)} />
@@ -79,9 +79,9 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
               sub={t("whereStopped")} />
       </div>
       {dfs.endpoints.length > 0 && (
-        <div style={{ ...noteStyle, marginTop: 6 }}>
+        <div style={{ ...noteStyle, marginTop: SPACE.xs }}>
           {dfs.endpoints.filter((e) => e.calls > 0).map((e) => (
-            <span key={e.endpoint} style={{ marginRight: 14, whiteSpace: "nowrap" }}>
+            <span key={e.endpoint} style={{ marginRight: SPACE.md, whiteSpace: "nowrap" }}>
               <span style={{ fontFamily: mono }}>{e.endpoint}</span>{" "}
               <span style={numStyle}>{int(e.calls)} · {usd(e.cost_usd, 2)}</span>
             </span>
@@ -94,12 +94,12 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
       <Field term={t("cause")}>{incident.cause}</Field>
       {incident.since_fixed.length > 0 && (
         <Field term={t("changedSince")}>
-          <ul style={{ margin: `${SPACE["2xs"]} 0 0`, paddingLeft: 18 }}>
+          <ul style={{ margin: `${SPACE["2xs"]} 0 0`, paddingLeft: SPACE.lg }}>
             {incident.since_fixed.map((f) => <li key={f}>{f}</li>)}
           </ul>
         </Field>
       )}
-      {incident.investigated && <div style={{ ...noteStyle, marginTop: 10 }}>{incident.investigated}</div>}
+      {incident.investigated && <div style={{ ...noteStyle, marginTop: SPACE.sm }}>{incident.investigated}</div>}
     </section>
   );
 }

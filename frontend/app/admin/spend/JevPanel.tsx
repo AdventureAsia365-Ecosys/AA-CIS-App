@@ -125,7 +125,7 @@ export default function JevPanel({ days }: { days: number }) {
           />
         </div>
       )}
-      <div style={{ ...noteStyle, marginTop: 10 }}>
+      <div style={{ ...noteStyle, marginTop: SPACE.sm }}>
         {t("jevFootnote")}
       </div>
     </div>

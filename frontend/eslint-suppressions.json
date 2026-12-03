@@ -490,68 +490,9 @@
       "count": 11
     }
   },
-  "app/admin/spend/AwsBillInvoice.tsx": {
+  "app/admin/spend/page.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 4
-    }
-  },
-  "app/admin/spend/AwsBills.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/spend/CeFreshness.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/spend/CostByApp.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 15
-    }
-  },
-  "app/admin/spend/CostStatement.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/spend/DfsRunsPanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/spend/ForecastPanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/spend/IncidentCard.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 8
-    }
-  },
-  "app/admin/spend/JevPanel.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/spend/costOpsUi.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/spend/page.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 3
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 45
     }
   },
   "app/admin/supply-content/SupplyContentDetail.tsx": {
