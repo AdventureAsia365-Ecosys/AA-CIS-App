@@ -129,6 +129,10 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     gallery opens with the scale. AA-1288: `frontend/scripts/kit-scale-codemod.mjs` rewrites reported literals into
     `TYPE` / `SPACE` / `space()` (on-scale values pixel-identical, the audit's half-step and 12 px floor snaps for font
     sizes, off-scale spacing left), run over the whole CIS admin and shell; then `npx eslint --prune-suppressions`.
+    Slice 2 (S303): its reviewed `--off-scale` mode snaps every remaining length to the nearest step (a tie to the
+    smaller step, never to 0; fonts clamp to 12..28) and `--svg` converts chart ticks / `<text fontSize>` (var()
+    resolves in an SVG presentation attribute), run area by area; what stays suppressed is only negative margins (no
+    negative kit token yet) and `app/global-error.tsx` (no global styles there).
     `lib/kitScaleCodemod.test.mjs` pins it and keeps the CIS shell's raw counts from growing.
     **AA-994 button variants (S260):** `Buttons.tsx` — every kind of button, re-exported by `primitives.tsx` (so
     every barrel that does `export * from "./core/primitives"` has them): `Button` (now with a `dashed` variant and
