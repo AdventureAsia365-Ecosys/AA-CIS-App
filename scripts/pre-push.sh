@@ -174,7 +174,7 @@ import_pattern() {
 }
 
 # unit_targets FILE...: test files to run in fast mode, from the test dirs CI runs (tests/unit, tests/acp):
-#   - a changed test_*.py: itself;
+#   - a changed test_*.py: itself, unless the change deleted it (AA-1111: a deleted file is never selected);
 #   - a changed conftest.py: every test file in its directory tree; the root conftest of tests/unit or tests/acp
 #     prints "WARN <reason>" instead (everything depends on it: --full);
 #   - any other changed file: the test files that name it (its file name), plus
@@ -190,7 +190,8 @@ unit_targets() {
   for f in "$@"; do
     name=${f##*/}; dir=.; [[ $f == */* ]] && dir=${f%/*}
     if [[ $f == tests/unit/* || $f == tests/acp/* ]]; then
-      if [[ $name == test_*.py ]]; then direct+=("$f"); continue; fi
+      # AA-1111 (S303): a test file the branch deleted is in the diff but cannot be run (pytest: "file not found").
+      if [[ $name == test_*.py ]]; then [[ -f $f ]] && direct+=("$f"); continue; fi
       if [[ $name == conftest.py ]]; then
         if [[ $dir == tests/unit || $dir == tests/acp ]]; then
           echo "WARN $f changed: every test under $dir depends on it"
@@ -402,6 +403,9 @@ self_test() {
   # module maps to its test file.
   got=$(MAX_TEST_FILES=1000 unit_targets tests/unit/test_aa926_lint.py services/quality/lint.py docs/x.md | tr '\n' ' ')
   r=0; [[ $got == *"tests/unit/test_aa926_lint.py"* && $got != *"docs/x.md"* ]] || r=1; verdict "unit targets for a changed module" "$got" "$r"
+  # AA-1111 (S303): a test file the branch deleted maps to nothing (pytest would stop on "file or directory not found").
+  got=$(unit_targets tests/unit/test_aa1111_deleted_by_this_branch.py tests/acp/test_aa1111_gone.py | tr '\n' ' ')
+  r=0; [[ -z $got ]] || r=1; verdict "unit targets: a deleted test file is not selected" "$got" "$r"
   got=$(MAX_TEST_FILES=0 unit_targets services/quality/lint.py | head -1)
   r=0; [[ $got == OVER* ]] || r=1; verdict "unit targets over the cap fall back to name matches" "$got" "$r"
   got=$(unit_targets tests/unit/conftest.py | tr '\n' ' ')
