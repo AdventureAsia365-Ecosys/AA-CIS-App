@@ -25,8 +25,8 @@ export function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <Section>
       <div style={{ textAlign: "center", padding: `${SPACE["3xl"]} ${space(5)}` }}>
-        <ClipboardList size={30} color={K.accent} style={{ marginBottom: 10 }} />
-        <div style={{ fontSize: 15, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{title}</div>
+        <ClipboardList size={30} color={K.accent} style={{ marginBottom: SPACE.sm }} />
+        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{title}</div>
         <div style={{ fontSize: TYPE.small, color: K.muted }}>{body}</div>
       </div>
     </Section>
@@ -38,9 +38,9 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry: () 
   return (
     <Section style={{ borderColor: K.dangerBorder }}>
       <div style={{ textAlign: "center", padding: `${SPACE["2xl"]} ${space(5)}` }}>
-        <AlertTriangle size={26} color={K.danger} style={{ marginBottom: 10 }} />
-        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: 6 }}>{t("panelFailed")}</div>
-        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: 14 }}>{message}</div>
+        <AlertTriangle size={26} color={K.danger} style={{ marginBottom: SPACE.sm }} />
+        <div style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>{t("panelFailed")}</div>
+        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.md }}>{message}</div>
         <Button variant="secondary" size="sm" onClick={onRetry}><RotateCw size={13} /> {t("retry")}</Button>
       </div>
     </Section>

@@ -9,7 +9,7 @@
 
 import { Check, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { K, sans, useT, SPACE, TYPE } from "../../_kit";
+import { K, sans, useT, SPACE, TYPE, space } from "../../_kit";
 import { M } from "./components.messages";
 
 type Step = { key: string; label: string; state: "pending" | "active" | "done" | "skipped" | "failed" };
@@ -135,9 +135,9 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
           }}
           style={{
             background: K.card, border: `1px solid ${K.line}`, borderRadius: 12,
-            padding: compact ? "14px 16px" : "18px 22px",
+            padding: compact ? `${SPACE.md} ${SPACE.lg}` : `${SPACE.lg} ${space(5)}`,
             maxHeight: compact ? 320 : 520, overflowY: "auto",
-            display: "flex", flexDirection: "column", gap: 14,
+            display: "flex", flexDirection: "column", gap: SPACE.md,
           }}
         >
           {sections.map((s) => {
@@ -146,12 +146,12 @@ export default function AdminLiveWriter({ jobId, active = true, title: titleProp
             return (
               <div key={s.key} style={{ minWidth: 0 }}>
                 {s.label && (
-                  <div style={{ fontSize: TYPE.caption, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted2, marginBottom: 5 }}>
+                  <div style={{ fontSize: TYPE.caption, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.12em", color: K.muted2, marginBottom: SPACE.xs }}>
                     {s.label}
                   </div>
                 )}
                 <div style={{
-                  fontSize: s.key === "name" ? 18 : 13.5, fontWeight: s.key === "name" ? 600 : 400,
+                  fontSize: s.key === "name" ? TYPE.h3 : TYPE.body, fontWeight: s.key === "name" ? 600 : 400,
                   color: K.body, lineHeight: 1.65, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
                 }}>
                   {text}
@@ -178,7 +178,7 @@ function StepRow({ state, label }: { state: Step["state"]; label: string }) {
     state === "active" ? <Loader2 size={13} color={K.accent} style={{ animation: "spin 1s linear infinite" }} /> :
     <span style={{ width: 9, height: 9, borderRadius: "50%", border: `1.5px solid ${K.line}`, display: "block" }} />;
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 9, fontSize: TYPE.small, color: state === "pending" ? K.muted2 : K.ink, fontWeight: state === "active" ? 600 : 400 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.small, color: state === "pending" ? K.muted2 : K.ink, fontWeight: state === "active" ? 600 : 400 }}>
       <span style={{ width: 16, height: 16, display: "grid", placeItems: "center", flexShrink: 0 }}>{icon}</span>
       {label}
     </div>

@@ -60,7 +60,7 @@ function commaToArray(text: string): string[] {
 }
 
 function FieldHint({ text }: { text?: string }) {
-  return text ? <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: 3 }}>{text}</div> : null;
+  return text ? <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{text}</div> : null;
 }
 
 /** AA-1146: the fields of the source tour the role changed and may write (price_raw only with reference_price.write). */
@@ -163,7 +163,7 @@ function EditableField({ label, initialValue, onSave, onChange, rows, charLimit,
   }
 
   const inputStyle: React.CSSProperties = {
-    width: "100%", padding: "7px 11px", borderRadius: 7,
+    width: "100%", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 7,
     border: `1px solid ${state === "error" ? K.danger : K.line}`,
     background: K.card, fontSize: TYPE.small, color: K.ink, fontFamily: sans,
     boxSizing: "border-box",
@@ -176,7 +176,7 @@ function EditableField({ label, initialValue, onSave, onChange, rows, charLimit,
   const statusColor = state === "saving" ? K.amber : state === "saved" ? K.success : state === "error" ? K.danger : "transparent";
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div style={{ marginBottom: SPACE.md }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: SPACE.xs }}>
         <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.1em" }}>
           {label}
@@ -184,7 +184,7 @@ function EditableField({ label, initialValue, onSave, onChange, rows, charLimit,
         <span style={{ fontSize: TYPE.caption, color: statusColor }}>{statusText}</span>
       </div>
       {charLimit && (
-        <div style={{ fontSize: TYPE.caption, textAlign: "right", marginBottom: 3, color: value.length > charLimit * 0.9 ? K.amber : K.muted2 }}>
+        <div style={{ fontSize: TYPE.caption, textAlign: "right", marginBottom: SPACE["2xs"], color: value.length > charLimit * 0.9 ? K.amber : K.muted2 }}>
           {value.length}/{charLimit}
         </div>
       )}
@@ -316,8 +316,8 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
     <div>
       {/* Header — seed + buyer market + fetched_at */}
       <div style={{
-        display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: "10px 14px",
-        background: K.bg, borderRadius: 8, marginBottom: 18, fontSize: TYPE.caption, color: K.muted,
+        display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`,
+        background: K.bg, borderRadius: 8, marginBottom: SPACE.lg, fontSize: TYPE.caption, color: K.muted,
       }}>
         <span>{t("seed")}: <strong style={{ color: K.ink }}>{data.seed || "—"}</strong></span>
         <span>
@@ -512,14 +512,14 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
     // AA-318: the prompt version (sha256[:8], AA-289) as a mono pill; a change between rows is the regression signal.
     { id: "prompt", header: t("hPrompt"), accessorFn: (h) => h.prompt_version ?? "", cell: ({ row: { original: h } }) => (
       h.prompt_version ? (
-        <span style={{ fontFamily: mono, fontSize: TYPE.caption, padding: "1px 6px", borderRadius: 8, background: K.line2, color: K.ink2 }} title={`prompt_version ${h.prompt_version}`}>
+        <span style={{ fontFamily: mono, fontSize: TYPE.caption, padding: `${SPACE["2xs"]} ${SPACE.xs}`, borderRadius: 8, background: K.line2, color: K.ink2 }} title={`prompt_version ${h.prompt_version}`}>
           {h.prompt_version}
         </span>
       ) : <span style={{ color: K.muted2 }}>—</span>
     ) },
     { id: "brandV", header: t("hBrandV"), enableSorting: false, cell: ({ row: { original: h } }) => (
       h.brand_rules_version != null
-        ? <span style={{ padding: "1px 6px", borderRadius: 8, background: K.accentTint, color: K.accentDeep, fontWeight: 600, fontSize: TYPE.caption }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
+        ? <span style={{ padding: `${SPACE["2xs"]} ${SPACE.xs}`, borderRadius: 8, background: K.accentTint, color: K.accentDeep, fontWeight: 600, fontSize: TYPE.caption }}>{h.brand_name ? `${h.brand_name} · v${h.brand_rules_version}` : `v${h.brand_rules_version}`}</span>
         : <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>—</span>
     ) },
     { id: "overall", header: t("hOverall"), accessorFn: (h) => h.score_overall ?? undefined, sortUndefined: "last", cell: ({ row: { original: h } }) => (
@@ -576,10 +576,10 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
       }}>
         {/* Header */}
         <div style={{ padding: `${SPACE.lg} ${SPACE.xl} 0`, borderBottom: `1px solid ${K.line}`, flexShrink: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: SPACE.sm }}>
             <div style={{ flex: 1, paddingRight: SPACE.md }}>
               {/* Badges */}
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
+              <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", marginBottom: SPACE.xs }}>
                 {raw?.country && <Badge tone="info">{raw.country}</Badge>}
                 {raw?.pipeline_status && (
                   <Badge tone={raw.pipeline_status === "published" ? "success" : "neutral"}>
@@ -593,7 +593,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 )}
               </div>
               {/* Name */}
-              <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 600, color: K.ink, lineHeight: 1.3, marginBottom: 5 }}>
+              <div style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 600, color: K.ink, lineHeight: 1.3, marginBottom: SPACE.xs }}>
                 {gen?.aa_name || tourName}
               </div>
               {/* Meta */}
@@ -671,7 +671,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
               <div>
                 {/* Info bar */}
                 <div style={{
-                  display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: "10px 14px",
+                  display: "flex", gap: SPACE.lg, flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`,
                   background: K.bg, borderRadius: 8, marginBottom: space(5), fontSize: TYPE.caption, color: K.muted,
                 }}>
                   <span>{t("model")}: <strong>{modelShort(gen.model_editorial)}</strong></span>
@@ -692,7 +692,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                   ];
                   return (
                     <div style={{ marginBottom: space(5) }}>
-                      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginBottom: capped ? SPACE.sm : 0 }}>
+                      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", marginBottom: capped ? SPACE.sm : 0 }}>
                         {rows.map(([label, sc]) => (
                           <span key={label} style={{ fontSize: TYPE.caption, color: K.muted }}>
                             {label}: <strong style={{ color: scoreColor(sc, bands) }}>{fmt(sc)}</strong>
@@ -701,10 +701,10 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                       </div>
                       {capped && <Badge tone="warning">{t("judgeCapped", fmt(vAvg))}</Badge>}
                       <div style={{ marginTop: SPACE.md, paddingTop: SPACE.md, borderTop: `1px solid ${K.line}` }}>
-                        <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
+                        <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: SPACE.xs }}>
                           {t("brandJudge")}
                         </div>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
                           {gen.judge ? (
                             <>
                               <Badge tone="accent">{t("fit", fmt(gen.judge.brand_fit))}</Badge>
@@ -757,7 +757,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 </>} />
                 {/* AA-923 WM-32 — the human label of this rewrite (the T9 piece label criteria), admin only */}
                 <div style={{ marginTop: space(5), paddingTop: SPACE.md, borderTop: `1px solid ${K.line}` }}>
-                  <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: 6 }}>
+                  <div style={{ fontSize: TYPE.caption, letterSpacing: "0.1em", textTransform: "uppercase", color: K.muted2, marginBottom: SPACE.xs }}>
                     {t("labelSection")}
                   </div>
                   <SubjectLabelSection subjectType="a1_content" subjectId={gen.id} />
@@ -790,11 +790,11 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 )}
                 {selectedVersion && !loadingVersion && (
                   <div style={{ marginTop: space(5), padding: `${SPACE.lg} ${space(5)}`, background: K.bg, borderRadius: 8, border: `1px solid ${K.line}` }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: SPACE.md }}>
                       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                         v{selectedVersion.version_num} — {modelShort(selectedVersion.model_id)}
                         {selectedVersion.quality_score != null && (
-                          <span style={{ marginLeft: 10, color: scoreColor(selectedVersion.quality_score, bands) }}>
+                          <span style={{ marginLeft: SPACE.sm, color: scoreColor(selectedVersion.quality_score, bands) }}>
                             ★ {selectedVersion.quality_score.toFixed(1)}
                           </span>
                         )}
@@ -819,7 +819,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                     {selectedVersion.aa_highlights.length > 0 && (
                       <div style={{ marginBottom: SPACE.md }}>
                         <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: SPACE.xs }}>{t("highlights")}</div>
-                        <ul style={{ margin: 0, paddingLeft: 18, fontSize: TYPE.small, color: K.body }}>
+                        <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.small, color: K.body }}>
                           {selectedVersion.aa_highlights.map((h, i) => <li key={i}>{h}</li>)}
                         </ul>
                       </div>
@@ -835,8 +835,8 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
             pub ? (
               <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
                 <div>
-                  <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 6 }}>{t("publishedName")}</div>
-                  <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 500, color: K.ink }}>{pub.aa_name}</div>
+                  <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>{t("publishedName")}</div>
+                  <div style={{ fontFamily: serif, fontSize: TYPE.h3, fontWeight: 500, color: K.ink }}>{pub.aa_name}</div>
                 </div>
                 {pub.aa_subtitle && (
                   <div>
@@ -846,7 +846,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                 )}
                 <div>
                   <div style={{ fontSize: TYPE.caption, color: K.muted, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: SPACE.xs }}>{t("qualityScore")}</div>
-                  <div style={{ fontFamily: mono, fontSize: 26, fontWeight: 700, color: scoreColor(pub.quality_score, bands) }}>
+                  <div style={{ fontFamily: mono, fontSize: TYPE.h1, fontWeight: 700, color: scoreColor(pub.quality_score, bands) }}>
                     {pub.quality_score?.toFixed(1) ?? "—"}
                   </div>
                 </div>
@@ -858,8 +858,8 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                   <a
                     href={`/admin/s1-rewrite?tour_id=${tourId}`}
                     style={{
-                      display: "inline-flex", alignItems: "center", gap: 6,
-                      padding: "9px 18px", borderRadius: 8,
+                      display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+                      padding: `${SPACE.sm} ${SPACE.lg}`, borderRadius: 8,
                       background: K.accent, border: `1px solid ${K.accent}`,
                       fontSize: TYPE.small, fontWeight: 600, color: KX.onAccent, textDecoration: "none",
                     }}

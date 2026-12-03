@@ -99,11 +99,11 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.lg }}>
       {confirmDialog}
       <div style={{ fontSize: TYPE.caption, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: K.muted,
-        marginBottom: 6 }}>{t("factTitle")}</div>
+        marginBottom: SPACE.xs }}>{t("factTitle")}</div>
       <FactNotes state={state} draft={draft} t={t} />
       <DataTable<FactField> tableId="tour-fact-draft" data={draft.fields} columns={columns} getRowId={f => f.field}
         searchable={false} paginate={false} compact />
-      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: 10 }}>
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: SPACE.sm }}>
         {can(role, "content.publish") || can(role, "review.act") ? (
           <Button variant="primary" disabled={publishOff} onClick={() => act("POST", t("factPublished"))}>
             {t("factPublish")}

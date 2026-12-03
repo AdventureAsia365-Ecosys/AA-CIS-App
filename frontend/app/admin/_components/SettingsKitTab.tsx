@@ -84,7 +84,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   return (
     <KitSection style={{ marginBottom: space(5) }}>
       <Eyebrow>{title}</Eyebrow>
-      <div style={{ marginTop: 10 }}>{children}</div>
+      <div style={{ marginTop: SPACE.sm }}>{children}</div>
     </KitSection>
   );
 }
@@ -176,7 +176,7 @@ function KitTabInner() {
           </Section>
 
           <Section title={t("secSkeleton")}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center" }}>
               <KitBtn onClick={() => setShowSkeleton((v) => !v)}>{t("toggle")}</KitBtn>
               {showSkeleton && (
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: SPACE.sm }}>

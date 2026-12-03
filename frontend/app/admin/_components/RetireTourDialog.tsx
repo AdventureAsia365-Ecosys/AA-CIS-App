@@ -125,7 +125,7 @@ export function RetireTourDialog({
   } else if (p) {
     const d = p.derivatives;
     body = (
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
         <div>
           <strong>{tourName}</strong>{t("stopsServed")}
         </div>
@@ -156,7 +156,7 @@ export function RetireTourDialog({
       body={
         <>
           {body}
-          {error && <div style={{ color: K.danger, marginTop: 10, fontSize: TYPE.small }}>{error}</div>}
+          {error && <div style={{ color: K.danger, marginTop: SPACE.sm, fontSize: TYPE.small }}>{error}</div>}
         </>
       }
     />

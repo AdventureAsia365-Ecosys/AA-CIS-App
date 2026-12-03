@@ -123,7 +123,7 @@ export function TenantSelect({
     </Select>
   );
   const loadError = error ? (
-    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption, color: K.danger }}>
+    <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap", fontSize: TYPE.caption, color: K.danger }}>
       {t("tenantListFailed", String(error))}
       <Button size="sm" variant="ghost" onClick={() => refetch()}>{t("retry")}</Button>
     </div>
@@ -131,7 +131,7 @@ export function TenantSelect({
 
   if (inline) {
     return (
-      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
+      <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}>
         {labelEl}{search}{select}{loadError}
       </div>
     );

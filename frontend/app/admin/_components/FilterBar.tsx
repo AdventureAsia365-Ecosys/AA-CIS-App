@@ -29,7 +29,7 @@ export function FilterBar({ search, onSearch, placeholder, filters, extra }: Fil
   return (
     <div style={{
       display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap",
-      padding: "10px 0", fontFamily: sans,
+      padding: `${SPACE.sm} 0`, fontFamily: sans,
     }}>
       <div style={{ position: "relative", minWidth: 220, flex: "0 0 auto" }}>
         <Search size={13} style={{
@@ -41,7 +41,7 @@ export function FilterBar({ search, onSearch, placeholder, filters, extra }: Fil
           onChange={e => onSearch(e.target.value)}
           placeholder={placeholder || t("search")}
           size="sm"
-          style={{ width: "100%", padding: "0 32px 0 30px" }}
+          style={{ width: "100%", padding: `0 ${SPACE["2xl"]} 0 ${SPACE["2xl"]}` }}
         />
         {search && (
           <IconButton
