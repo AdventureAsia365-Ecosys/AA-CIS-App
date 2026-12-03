@@ -109,7 +109,10 @@ export async function handleCallback(request: NextRequest, kind: StaffClientKind
   } catch (e) {
     const code = e instanceof CognitoAuthError ? e.code : "token_error";
     console.warn(`[auth] cognito callback refused: client=${kind} reason=${code}`);
-    const response = toLogin(request, code === "denied" ? "denied" : "signin_failed");
+    // AA-1366: a step-up whose sign-in was not fresh goes back to the Security page, which asks to confirm again.
+    const response = code === "stale_sign_in"
+      ? toSecurity("stale")
+      : toLogin(request, code === "denied" ? "denied" : "signin_failed");
     clearOAuthTx(response);
     return noStore(response);
   }

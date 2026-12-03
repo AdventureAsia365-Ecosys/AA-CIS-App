@@ -19,5 +19,5 @@ export default async function SecurityPage({
   const params = await searchParams;
   const status = typeof params.status === "string" ? params.status : "";
   const lang = langFromCookie((await cookies()).get(LANG_COOKIE)?.value);
-  return <SecurityPanel initialLang={lang} callbackStatus={status === "backend" || status === "no_access" ? status : null} />;
+  return <SecurityPanel initialLang={lang} callbackStatus={status === "backend" || status === "no_access" || status === "stale" ? status : null} />;
 }

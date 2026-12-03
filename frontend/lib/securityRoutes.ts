@@ -9,23 +9,23 @@
 //     message without a console error; 401 = no step-up session, 403 = cross-site or not allowed here.
 //   - passwords, codes and the setup key are never logged and never sent to the CIS API;
 //   - set up vs replace is decided ONCE, at totp/start, from the status before anything changed, and carried in an
-//     httpOnly mark bound to the step-up token (cis_sec_st, then cis_sec_vf). Later steps never re-read it from Cognito:
+//     httpOnly mark bound to the step-up token by an HMAC with a server-only key (cis_sec_st, then cis_sec_vf). Later steps never re-read it from Cognito:
 //     VerifySoftwareToken itself changes the TOTP state. A replace is complete (and audited) at verify, because
 //     Cognito drops the old authenticator the moment the new code is verified; only a first set-up has a finish step.
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { isCrossSiteWrite } from "./sameOrigin";
-import { revokeRefreshToken } from "./cognito";
 import {
-  SECURITY_PATH, checkStaff, clearSecurityCookies, cognitoUserApi, readStepUp, recordSecurityEvent,
-  type StepUp,
+  SECURITY_PATH, checkStaff, clearSecurityCookies, cognitoUserApi, readStepUp, recordSecurityEvent, revokeSealedRefresh,
+  revokeStepUp, securityKey, type StepUp,
 } from "./cognitoSelfService";
+import { KEY_LABELS } from "./securitySeal";
 import {
   CognitoApiError, auditOf, changePassword, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf, removeTotp,
   startTotp, unknownPassword, verifyTotp, type FlowResult, type SecurityEvent,
 } from "./securityFlows";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr";
-import { modeOf, startMark, stepMark, type TotpMode } from "./securityMarks";
+import { hasMark, modeOf, startMark, stepMark, type TotpMode } from "./securityMarks";
 
 const START_COOKIE = "cis_sec_st"; // "<mode>.<mark>": the mode chosen at totp/start
 const VERIFIED_COOKIE = "cis_sec_vf"; // <mark>: a first set-up whose code was verified (finish may run)
@@ -42,9 +42,8 @@ function json(body: unknown, status = 200): NextResponse {
 const randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n));
 const unknown = () => unknownPassword(randomBytes);
 
-function verifiedMark(token: string): string {
-  return stepMark(token, "verified:enrol");
-}
+const VERIFIED_LABEL = "verified:enrol";
+const markKey = () => securityKey(KEY_LABELS.securityMark);
 
 function markCookie(res: NextResponse, name: string, value: string, stepUp: StepUp): void {
   const maxAge = Math.max(0, Math.floor(stepUp.exp - Date.now() / 1000));
@@ -101,10 +100,20 @@ async function answer(stepUp: StepUp, result: FlowResult, event: SecurityEvent, 
 // ── GET /api/auth/security/status ─────────────────────────────────────────────────────────────────────────────────
 export async function handleStatus(request: NextRequest): Promise<NextResponse> {
   const stepUp = readStepUp(request);
-  if (!stepUp) return json({ kind: "signin_needed" });
+  if (!stepUp) {
+    // The access token expired (or the tab was closed and reopened): revoke the refresh token the session left behind,
+    // instead of letting it stay valid in Cognito for the rest of its 12 h.
+    const res = json({ kind: "signin_needed" });
+    if (await revokeStepUp(request)) {
+      clearSecurityCookies(res);
+      clearMarks(res);
+    }
+    return res;
+  }
   const who = await checkStaff(stepUp.token);
   if (!who.ok) {
     if (who.status === 0 || who.status >= 500) return json({ kind: "unavailable" });
+    await revokeStepUp(request);
     const res = json({ kind: "signin_needed" });
     clearSecurityCookies(res);
     return res;
@@ -124,6 +133,7 @@ export async function handleStatus(request: NextRequest): Promise<NextResponse> 
     });
   } catch (e) {
     if (reasonOf(e) === "session_expired") {
+      await revokeStepUp(request);
       const res = json({ kind: "signin_needed" });
       clearSecurityCookies(res);
       return res;
@@ -142,9 +152,11 @@ export async function handleTotpStart(request: NextRequest): Promise<NextRespons
     const secret = await startTotp(cognitoUserApi, g.stepUp.token);
     const uri = otpauthUri(status.email ?? g.stepUp.sub, secret, totpIssuer(TOTP_ENV));
     const mode: TotpMode = status.totpEnabled ? "reset" : "enrol";
+    const key = markKey();
+    if (!key) return json({ ok: false, reason: "failed" });
     const res = json({ ok: true, setupKey: groupedKey(secret), otpauthUri: uri, qr: qrDrawing(uri), replaces: mode === "reset" });
     clearMarks(res);
-    markCookie(res, START_COOKIE, startMark(g.stepUp.token, mode), g.stepUp);
+    markCookie(res, START_COOKIE, startMark(key, g.stepUp.token, mode), g.stepUp);
     return res;
   } catch (e) {
     console.warn(`[security] totp start failed (${e instanceof CognitoApiError ? e.type : "error"})`);
@@ -158,7 +170,8 @@ export async function handleTotpVerify(request: NextRequest, data: Record<string
   if (!g.ok) return g.response;
   const code = normaliseCode(data.code);
   if (!code) return json({ ok: false, reason: "code_format" });
-  const mode = modeOf(g.stepUp.token, request.cookies.get(START_COOKIE)?.value);
+  const key = markKey();
+  const mode = modeOf(key, g.stepUp.token, request.cookies.get(START_COOKIE)?.value);
   if (!mode) return json({ ok: false, reason: "start_again" });
   try {
     // Read BEFORE the code is verified (verifying changes the state): another window may have changed it since start.
@@ -189,7 +202,7 @@ export async function handleTotpVerify(request: NextRequest, data: Record<string
   // First set-up: nothing is switched on yet. The finish step needs this mark (same step-up session, ~minutes).
   const res = json({ ok: true, done: false });
   clearMarks(res);
-  markCookie(res, VERIFIED_COOKIE, verifiedMark(g.stepUp.token), g.stepUp);
+  if (key) markCookie(res, VERIFIED_COOKIE, stepMark(key, g.stepUp.token, VERIFIED_LABEL), g.stepUp);
   return res;
 }
 
@@ -199,7 +212,7 @@ export async function handleTotpFinish(request: NextRequest, data: Record<string
   if (!g.ok) return g.response;
   // Only a verified FIRST set-up carries this mark (a replace finished at verify), so the password the person typed
   // is always set here, never silently skipped.
-  if (request.cookies.get(VERIFIED_COOKIE)?.value !== verifiedMark(g.stepUp.token)) {
+  if (!hasMark(markKey(), g.stepUp.token, VERIFIED_LABEL, request.cookies.get(VERIFIED_COOKIE)?.value)) {
     return json({ ok: false, reason: "verify_first" });
   }
   const newPassword = field(data, "newPassword");
@@ -246,11 +259,14 @@ export async function handleTotpRemove(request: NextRequest, data: Record<string
 }
 
 // ── POST /api/auth/security/end ───────────────────────────────────────────────────────────────────────────────────
-/** Ends the step-up session: revokes its refresh token (and with it the access token) and clears the cookies. */
-export async function handleEnd(request: NextRequest, rt: string | undefined): Promise<NextResponse> {
+/**
+ * Ends the step-up session: revokes its refresh token (and with it the access token) and clears the cookies. Works
+ * after the access token expired too: the sealed refresh-token cookie lives as long as the refresh token.
+ */
+export async function handleEnd(request: NextRequest, sealedRt: string | undefined): Promise<NextResponse> {
   if (isCrossSiteWrite(request)) return json({ ok: false, reason: "cross_site" }, 403);
   const stepUp = readStepUp(request);
-  if (rt) await revokeRefreshToken("cis-admin", rt);
+  await revokeSealedRefresh(sealedRt);
   const res = json({ ok: true, hadSession: !!stepUp });
   clearSecurityCookies(res);
   clearMarks(res);

@@ -14,7 +14,9 @@
 //     cis-admin-preview are gone with the aa-cis-frontend project (root ADR 0006a A13). Per-PR checks run against
 //     `next start` in CI (visual.yml), which needs no staff sign-in.
 //   - state, nonce and the PKCE verifier live in one short-lived httpOnly cookie scoped to the
-//     callback path; the callback checks state against it and nonce against the ID token.
+//     callback path; the callback checks state against it and nonce against the ID token. AA-1366: the cookie is
+//     sealed (AES-256-GCM, lib/securitySeal.ts) with a key derived from the client's secret, so the browser can
+//     neither read nor forge it (a forged one could otherwise claim another purpose or client).
 //   - Token exchange, refresh and revoke authenticate with HTTP Basic (client id + secret).
 //   - Refresh is single-flight per refresh token on a warm instance, and a result is reused for a
 //     few seconds, so ~8 parallel calls never rotate the same refresh token 8 times (risk 8).
@@ -30,6 +32,7 @@ import {
   USER_COOKIE,
   decodeJwtPayload,
 } from "./staffSession";
+import { KEY_LABELS, deriveKey, seal, signedInRecently, unseal } from "./securitySeal";
 
 // ── Configuration (Dev pool; code constants with an optional env override, like the backend) ──
 // The values are public identifiers, not secrets. Only the two client SECRETS are set, in the task's secret
@@ -172,6 +175,14 @@ export const OAUTH_TX_COOKIE = "cis_oauth_tx";
 const OAUTH_TX_PATH = "/api/auth/callback";
 // Cognito's auth session is 3 min (auth_session_validity); allow a little more for the round trip.
 const OAUTH_TX_TTL_S = 5 * 60;
+/**
+ * AA-1366: a step-up must be a FRESH sign-in. prompt=login only asks Cognito for one; someone at an unlocked browser
+ * could drop it from the authorize URL and get a code silently from the managed-login session cookie. So the callback
+ * also requires the ID token's auth_time to be no older than the transaction itself can live: a sign-in that happened
+ * before "Confirm it's me" was clicked (older than this window) is refused. Bound to the transaction TTL on purpose,
+ * not a setting: widening it would let an old managed-login session pass as a fresh sign-in.
+ */
+export const STEP_UP_FRESH_S = OAUTH_TX_TTL_S;
 
 /**
  * AA-1366 (root ADR 0006d): why the flow runs. "signin" (absent in older cookies) = the everyday staff session, scopes
@@ -192,6 +203,11 @@ interface OAuthTx {
 
 function secureCookies(): boolean {
   return process.env.NODE_ENV === "production";
+}
+
+/** AA-1366: the key that seals the transaction cookie of `client` (null while its secret is not configured). */
+function txKey(client: StaffClient): Buffer | null {
+  return deriveKey(client.secret(), `${KEY_LABELS.oauthTx}:${client.kind}`);
 }
 
 /**
@@ -219,7 +235,9 @@ export async function startSignIn(
   });
   // AA-1366: the step-up always asks the person to sign in again, even inside a managed-login session (OIDC prompt).
   if (purpose === "security") params.set("prompt", "login");
-  const value = base64url(new TextEncoder().encode(JSON.stringify(tx)));
+  const key = txKey(client);
+  if (!key) throw new CognitoAuthError("not_configured");
+  const value = seal(key, JSON.stringify(tx), OAUTH_TX_COOKIE);
   return {
     authorizeUrl: `${COGNITO_DOMAIN}/oauth2/authorize?${params.toString()}`,
     setTxCookie: (response) =>
@@ -237,12 +255,12 @@ export function clearOAuthTx(response: NextResponse): void {
   response.cookies.set(OAUTH_TX_COOKIE, "", { path: OAUTH_TX_PATH, maxAge: 0 });
 }
 
-function readOAuthTx(request: NextRequest): OAuthTx | null {
-  const raw = request.cookies.get(OAUTH_TX_COOKIE)?.value;
-  if (!raw) return null;
+/** The transaction of this callback, opened with the callback client's key (an unsealed or foreign cookie is null). */
+function readOAuthTx(request: NextRequest, kind: StaffClientKind): OAuthTx | null {
+  const json = unseal(txKey(CLIENTS[kind]), request.cookies.get(OAUTH_TX_COOKIE)?.value, OAUTH_TX_COOKIE);
+  if (!json) return null;
   try {
-    const json = atob(raw.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(raw.length / 4) * 4, "="));
-    const tx = JSON.parse(new TextDecoder().decode(Uint8Array.from(json, (c) => c.charCodeAt(0))));
+    const tx = JSON.parse(json);
     if (
       tx && (tx.k === "cis-admin" || tx.k === "breakglass")
       && typeof tx.s === "string" && typeof tx.n === "string" && typeof tx.v === "string"
@@ -311,7 +329,7 @@ export async function completeSignIn(
   if (params.get("error")) throw new CognitoAuthError("denied");
   const code = params.get("code");
   const state = params.get("state");
-  const tx = readOAuthTx(request);
+  const tx = readOAuthTx(request, kind);
   if (!code || !state || !tx) throw new CognitoAuthError("state");
   if (tx.k !== kind || !timingSafeEqual(tx.s, state)) throw new CognitoAuthError("state");
 
@@ -336,6 +354,10 @@ export async function completeSignIn(
   }
   if (!tokens.refreshToken) throw new CognitoAuthError("token_error");
   const purpose: SignInPurpose = tx.p === "sec" ? "security" : "signin";
+  // AA-1366: the step-up must be a sign-in made just now, not a silent code from an older managed-login session.
+  if (purpose === "security" && !signedInRecently(id.auth_time, Date.now() / 1000, STEP_UP_FRESH_S)) {
+    throw new CognitoAuthError("stale_sign_in");
+  }
   // AA-1366: the everyday session never holds the self-service scope; the step-up always does.
   const scopes = typeof access.scope === "string" ? access.scope.split(" ") : [];
   if (scopes.includes(SELF_SERVICE_SCOPE) !== (purpose === "security")) throw new CognitoAuthError("token_error");

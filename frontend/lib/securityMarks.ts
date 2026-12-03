@@ -3,28 +3,34 @@
 // (lib/securityRoutes.ts): set up vs replace is decided once, at totp/start, and later steps read it from an httpOnly
 // cookie bound to the step-up token instead of re-reading Cognito (VerifySoftwareToken itself changes the TOTP state).
 // No Next.js import: testable with node --test.
-import { createHash } from "node:crypto";
+import { mark, sameText } from "./securitySeal.ts";
 
 /** Set up (no authenticator before totp/start) or replace (one was on). */
 export type TotpMode = "enrol" | "reset";
 
 /**
- * A mark bound to the step-up token and a label. The token sits only in an httpOnly cookie, so the browser cannot
- * compute the mark of another label (another mode) itself; no extra signing key is needed.
+ * A mark bound to the step-up token and a label: HMAC-SHA256 with a server-only key (lib/cognitoSelfService.ts
+ * securityKey, label security-step-mark). Even someone who holds the step-up token cannot compute the mark of another
+ * label (another mode): the key never leaves the server.
  */
-export function stepMark(token: string, label: string): string {
-  return createHash("sha256").update(`${label}\n${token}`).digest("hex").slice(0, 32);
+export function stepMark(key: Buffer, token: string, label: string): string {
+  return mark(key, `${label}\n${token}`);
 }
 
 /** The cookie value carrying the mode decided at totp/start. */
-export function startMark(token: string, mode: TotpMode): string {
-  return `${mode}.${stepMark(token, `start:${mode}`)}`;
+export function startMark(key: Buffer, token: string, mode: TotpMode): string {
+  return `${mode}.${stepMark(key, token, `start:${mode}`)}`;
 }
 
-/** The mode of a start mark, or null when it is missing, malformed or belongs to another step-up session. */
-export function modeOf(token: string, value: string | undefined): TotpMode | null {
-  if (!value) return null;
+/** The mode of a start mark, or null when it is missing, malformed or belongs to another step-up session or key. */
+export function modeOf(key: Buffer | null, token: string, value: string | undefined): TotpMode | null {
+  if (!key || !value) return null;
   const mode = value.slice(0, value.indexOf("."));
   if (mode !== "enrol" && mode !== "reset") return null;
-  return value === startMark(token, mode) ? mode : null;
+  return sameText(value, startMark(key, token, mode)) ? mode : null;
+}
+
+/** True when `value` is the mark of `label` for this token (constant-time). */
+export function hasMark(key: Buffer | null, token: string, label: string, value: string | undefined): boolean {
+  return !!key && !!value && sameText(value, stepMark(key, token, label));
 }

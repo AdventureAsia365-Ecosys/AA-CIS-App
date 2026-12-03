@@ -1,21 +1,29 @@
 // AA-1366 — the self-service Security page: the Cognito flows and their invariant (lib/securityFlows.ts), the
 // otpauth URI + QR drawing (lib/securityQr.ts), and the wiring the BFF relies on (step-up scope only on the step-up,
 // prompt=login, cookies scoped to /api/auth/security, links from the account menu and the mfa_required notice).
+// Review fixes: the step-up must be a fresh sign-in (auth_time), the OAuth transaction and step-up cookies are sealed
+// with server-only keys (lib/securitySeal.ts), marks are HMACs, and the BFF proves itself to the CIS API.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   CognitoApiError, auditOf, changePassword, errorName, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf,
   removeTotp, startTotp, unknownPassword, verifyTotp,
 } from "./securityFlows.ts";
-import { modeOf, startMark, stepMark } from "./securityMarks.ts";
+import { hasMark, modeOf, startMark, stepMark } from "./securityMarks.ts";
+import {
+  KEY_LABELS, bffProof, deriveKey, mark, sameText, seal, signedInRecently, unseal,
+} from "./securitySeal.ts";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(join(FRONTEND, p), "utf8");
 const TOKEN = "step-up-access-token";
+const KEY = deriveKey("test-client-secret", KEY_LABELS.securityMark);
+const OTHER_KEY = deriveKey("another-client-secret", KEY_LABELS.securityMark);
 
 /** A scripted Cognito: answers[op] is a value, an Error to throw, or a list consumed in order. */
 function fakeCognito(answers = {}) {
@@ -135,20 +143,84 @@ test("enrol after a remove: a password nobody knows ends as password_unknown, no
 });
 
 test("marks: set up vs replace is bound to the step-up token at start", () => {
-  const enrol = startMark(TOKEN, "enrol");
-  assert.equal(modeOf(TOKEN, enrol), "enrol");
-  assert.equal(modeOf(TOKEN, startMark(TOKEN, "reset")), "reset");
-  // the browser cannot flip the mode: the mark of the other mode needs the (httpOnly) token
-  assert.equal(modeOf(TOKEN, enrol.replace(/^enrol\./, "reset.")), null);
-  assert.equal(modeOf("another-step-up-token", enrol), null);
-  for (const bad of [undefined, "", "enrol", "admin.x", "reset."]) assert.equal(modeOf(TOKEN, bad), null);
-  assert.notEqual(stepMark(TOKEN, "start:enrol"), stepMark(TOKEN, "verified:enrol"));
+  const enrol = startMark(KEY, TOKEN, "enrol");
+  assert.equal(modeOf(KEY, TOKEN, enrol), "enrol");
+  assert.equal(modeOf(KEY, TOKEN, startMark(KEY, TOKEN, "reset")), "reset");
+  // the browser cannot flip the mode: the mark of the other mode needs the server key
+  assert.equal(modeOf(KEY, TOKEN, enrol.replace(/^enrol\./, "reset.")), null);
+  assert.equal(modeOf(KEY, "another-step-up-token", enrol), null);
+  for (const bad of [undefined, "", "enrol", "admin.x", "reset."]) assert.equal(modeOf(KEY, TOKEN, bad), null);
+  assert.notEqual(stepMark(KEY, TOKEN, "start:enrol"), stepMark(KEY, TOKEN, "verified:enrol"));
+});
+
+test("marks: an HMAC with the server key; the token holder cannot compute one", () => {
+  // the review's attack: whoever holds the token computes sha256(label\ntoken) (the old scheme)
+  const holderGuess = createHash("sha256").update(`start:reset\n${TOKEN}`).digest("hex").slice(0, 32);
+  assert.equal(modeOf(KEY, TOKEN, `reset.${holderGuess}`), null);
+  // another key (another server secret) gives another mark; no key = no mark accepted
+  assert.equal(modeOf(OTHER_KEY, TOKEN, startMark(KEY, TOKEN, "reset")), null);
+  assert.equal(modeOf(null, TOKEN, startMark(KEY, TOKEN, "reset")), null);
+  const verified = stepMark(KEY, TOKEN, "verified:enrol");
+  assert.equal(hasMark(KEY, TOKEN, "verified:enrol", verified), true);
+  assert.equal(hasMark(OTHER_KEY, TOKEN, "verified:enrol", verified), false);
+  assert.equal(hasMark(null, TOKEN, "verified:enrol", verified), false);
+  assert.equal(hasMark(KEY, TOKEN, "verified:enrol", undefined), false);
+});
+
+test("seal: AES-256-GCM, bound to its cookie name, refuses another key or any change", () => {
+  const key = deriveKey("test-client-secret", KEY_LABELS.securityCookie);
+  const sealed = seal(key, "eyJ.access.token", "cis_sec_at");
+  assert.ok(sealed.startsWith("v1."));
+  assert.doesNotMatch(sealed, /access/); // opaque to the browser
+  assert.notEqual(seal(key, "eyJ.access.token", "cis_sec_at"), sealed); // a fresh IV every time
+  assert.equal(unseal(key, sealed, "cis_sec_at"), "eyJ.access.token");
+  assert.equal(unseal(key, sealed, "cis_sec_rt"), null); // moved to another cookie
+  assert.equal(unseal(deriveKey("another-client-secret", KEY_LABELS.securityCookie), sealed, "cis_sec_at"), null);
+  assert.equal(unseal(deriveKey("test-client-secret", KEY_LABELS.securityMark), sealed, "cis_sec_at"), null);
+  const raw = Buffer.from(sealed.slice(3), "base64url");
+  raw[20] ^= 1;
+  assert.equal(unseal(key, `v1.${raw.toString("base64url")}`, "cis_sec_at"), null);
+  for (const bad of [undefined, null, "", "eyJ.access.token", "v1.", "v1.AAAA"]) assert.equal(unseal(key, bad, "cis_sec_at"), null);
+  assert.equal(unseal(null, sealed, "cis_sec_at"), null);
+});
+
+test("keys: HKDF per label; never a key from an empty secret", () => {
+  assert.equal(deriveKey("", KEY_LABELS.securityCookie), null);
+  assert.equal(deriveKey(undefined, KEY_LABELS.securityCookie), null);
+  const labels = Object.values(KEY_LABELS);
+  assert.equal(new Set(labels).size, labels.length);
+  const keys = labels.map((l) => deriveKey("s", l).toString("hex"));
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(deriveKey("s", KEY_LABELS.securityCookie).length, 32);
+  assert.ok(sameText("abc", "abc"));
+  assert.ok(!sameText("abc", "abd") && !sameText("abc", "abcd"));
+  assert.equal(mark(deriveKey("s", "x"), "m").length, 43);
+});
+
+test("freshness: a step-up sign-in counts only within its window", () => {
+  const now = 1_800_000_000;
+  assert.equal(signedInRecently(now - 300, now, 300), true);
+  assert.equal(signedInRecently(now - 301, now, 300), false);
+  assert.equal(signedInRecently(now + 30, now, 300), true); // small clock skew
+  assert.equal(signedInRecently(now + 3600, now, 300), false); // minted in the future
+  assert.equal(signedInRecently(String(now - 10), now, 300), true);
+  for (const bad of [undefined, null, "", "soon", 0, -5, NaN, true]) assert.equal(signedInRecently(bad, now, 300), false, String(bad));
+});
+
+test("BFF proof: the same value as the CIS API (api/core/staff_security.py)", () => {
+  const key = deriveKey("test-admin-secret", KEY_LABELS.bffProof);
+  // pinned in tests/unit/test_aa1366_staff_security.py test_proof_matches_the_bff_value
+  assert.equal(key.toString("hex"), "d270b2ab4fb5fc8e6d4663c6fa36f532539611e2e3d209fd2f2ee044230d00fa");
+  assert.equal(bffProof(key, '{"token":"t","event":"check"}', 1700000000),
+    "1700000000.c5b423457fe33f2c860e25300f894c8f6490e5a476190bd2b6f7c4b5266c0fb4");
+  assert.notEqual(bffProof(key, '{"token":"t","event":"totp_removed"}', 1700000000).split(".")[1],
+    bffProof(key, '{"token":"t","event":"check"}', 1700000000).split(".")[1]);
 });
 
 test("wiring: a replace is audited at verify; finish is first set-up only and never re-reads the TOTP state", () => {
   const src = read("lib/securityRoutes.ts");
   const verify = src.slice(src.indexOf("export async function handleTotpVerify"), src.indexOf("export async function handleTotpFinish"));
-  assert.match(verify, /modeOf\(g\.stepUp\.token, request\.cookies\.get\(START_COOKIE\)/);
+  assert.match(verify, /modeOf\(key, g\.stepUp\.token, request\.cookies\.get\(START_COOKIE\)/);
   // the state check runs before VerifySoftwareToken, the reset row right after it
   assert.ok(verify.indexOf("readStatus(") < verify.indexOf("verifyTotp("));
   assert.match(verify, /recordSecurityEvent\(g\.stepUp\.token, "totp_reset", "ok", detail\)/);
@@ -235,6 +307,45 @@ test("wiring: step-up cookies are httpOnly, SameSite=Strict and scoped to /api/a
   assert.match(src, /export const SECURITY_PATH = "\/api\/auth\/security"/);
   assert.match(src, /httpOnly: true, secure: secure\(\), sameSite: "strict" as const, path: SECURITY_PATH/);
   assert.match(src, /scopes\.includes\("aws\.cognito\.signin\.user\.admin"\)/);
+});
+
+test("wiring: step-up tokens are sealed; the refresh cookie outlives the access token so it can be revoked", () => {
+  const src = read("lib/cognitoSelfService.ts");
+  assert.match(src, /seal\(key, tokens\.accessToken, SECURITY_AT_COOKIE\)/);
+  assert.match(src, /seal\(key, tokens\.refreshToken, SECURITY_RT_COOKIE\)/);
+  assert.match(src, /\{ \.\.\.base, maxAge: staffClient\("cis-admin"\)\.refreshTtlS \}/);
+  assert.match(src, /const token = unseal\(cookieKey\(\), request\.cookies\.get\(SECURITY_AT_COOKIE\)\?\.value, SECURITY_AT_COOKIE\)/);
+  assert.doesNotMatch(src, /cookies\.set\(SECURITY_(AT|RT)_COOKIE, tokens\./); // never a plain token in a cookie
+  assert.match(src, /deriveKey\(staffClient\("cis-admin"\)\.secret\(\), label\)/);
+  const routes = read("lib/securityRoutes.ts");
+  const status = routes.slice(routes.indexOf("export async function handleStatus"), routes.indexOf("// ── POST /api/auth/security/totp/start"));
+  // an expired step-up leaves its refresh token behind: status revokes it
+  assert.match(status.slice(0, 600), /if \(!stepUp\) \{[\s\S]*await revokeStepUp\(request\)/);
+  assert.match(routes, /await revokeSealedRefresh\(sealedRt\)/);
+  assert.match(read("app/api/auth/security/end/route.ts"), /handleEnd\(req, req\.cookies\.get\(SECURITY_RT_COOKIE\)\?\.value\)/);
+});
+
+test("wiring: the step-up must be a fresh sign-in; the OAuth transaction cookie is sealed", () => {
+  const src = read("lib/cognito.ts");
+  assert.match(src, /export const STEP_UP_FRESH_S = OAUTH_TX_TTL_S;/);
+  assert.match(src, /if \(purpose === "security" && !signedInRecently\(id\.auth_time, Date\.now\(\) \/ 1000, STEP_UP_FRESH_S\)\) \{\s*throw new CognitoAuthError\("stale_sign_in"\)/);
+  // freshness is checked after the nonce / aud / iss checks of the same ID token
+  assert.ok(src.indexOf("signedInRecently(id.auth_time") > src.indexOf("id.iss !== WORKFORCE_ISSUER"));
+  assert.match(src, /const value = seal\(key, JSON\.stringify\(tx\), OAUTH_TX_COOKIE\)/);
+  assert.match(src, /unseal\(txKey\(CLIENTS\[kind\]\), request\.cookies\.get\(OAUTH_TX_COOKIE\)\?\.value, OAUTH_TX_COOKIE\)/);
+  assert.match(src, /const tx = readOAuthTx\(request, kind\)/);
+  assert.doesNotMatch(src, /atob\(raw/); // the old unsigned base64 JSON reader is gone
+  const routes = read("lib/cognitoRoutes.ts");
+  assert.match(routes, /code === "stale_sign_in"\s*\? toSecurity\("stale"\)/);
+  assert.match(read("app/security/page.tsx"), /status === "stale"/);
+});
+
+test("wiring: every CIS API call of the Security page carries the BFF proof", () => {
+  const src = read("lib/cognitoSelfService.ts");
+  assert.match(src, /deriveKey\(process\.env\.ADMIN_SECRET, KEY_LABELS\.bffProof\)/);
+  assert.match(src, /"X-Staff-Security-Proof": bffProof\(key, text, Date\.now\(\) \/ 1000\)/);
+  assert.match(src, /body: text,/); // the proof covers exactly the bytes sent
+  assert.equal((src.match(/\/auth\/staff-security`/g) ?? []).length, 1); // one sender only
 });
 
 test("wiring: every write route checks same origin first and nothing secret is logged", () => {

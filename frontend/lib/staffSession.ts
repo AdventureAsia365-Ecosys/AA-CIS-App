@@ -39,6 +39,8 @@ export interface StaffTokenClaims {
   sub?: unknown;
   scope?: unknown;
   amr?: unknown;
+  /** AA-1366: when the sign-in happened (unix seconds); the step-up callback requires it to be fresh (lib/cognito.ts). */
+  auth_time?: unknown;
 }
 
 /** The JWT payload, decoded WITHOUT checking the signature, or null when it is not a JWT. */

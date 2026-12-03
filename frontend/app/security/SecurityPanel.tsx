@@ -53,7 +53,7 @@ async function readSecurityStatus(): Promise<Status> {
   }
 }
 
-export default function SecurityPanel({ initialLang, callbackStatus }: { initialLang: Lang; callbackStatus: "backend" | "no_access" | null }) {
+export default function SecurityPanel({ initialLang, callbackStatus }: { initialLang: Lang; callbackStatus: "backend" | "no_access" | "stale" | null }) {
   return (
     <I18nProvider store={langStore} initialLang={initialLang}>
       <SecurityBody callbackStatus={callbackStatus} />
@@ -61,13 +61,14 @@ export default function SecurityPanel({ initialLang, callbackStatus }: { initial
   );
 }
 
-function SecurityBody({ callbackStatus }: { callbackStatus: "backend" | "no_access" | null }) {
+function SecurityBody({ callbackStatus }: { callbackStatus: "backend" | "no_access" | "stale" | null }) {
   const t = useT(M);
   const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
   useThemeChoice();
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   const [notice, setNotice] = useState<{ tone: "success" | "danger"; key: SecurityMessageKey; extra?: string | null } | null>(
-    callbackStatus === "backend" ? { tone: "danger", key: "backendDown" } : callbackStatus === "no_access" ? { tone: "danger", key: "noAccess" } : null,
+    callbackStatus === "backend" ? { tone: "danger", key: "backendDown" } : callbackStatus === "no_access" ? { tone: "danger", key: "noAccess" }
+      : callbackStatus === "stale" ? { tone: "danger", key: "staleSignIn" } : null,
   );
 
   const [tick, setTick] = useState(0);
