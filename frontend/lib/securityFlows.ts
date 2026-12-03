@@ -117,6 +117,40 @@ export function auditOf(result: FlowResult, event: SecurityEvent): { event: Secu
   return { event, outcome: result.rolledBack ? "rolled_back" : "failed" };
 }
 
+/** Audit reason codes (closed set): each value is a constant of this table, never a string read from a result. */
+const AUDIT_REASONS: Readonly<Record<string, string>> = {
+  code_refused: "code_refused",
+  current_password_wrong: "current_password_wrong",
+  password_unknown: "password_unknown",
+  password_rules: "password_rules",
+  rate_limited: "rate_limited",
+  session_expired: "session_expired",
+  failed: "failed",
+  preference_reapply_failed: "preference_reapply_failed",
+};
+
+/** Cognito exception names an audit row may name; any other name is recorded as "other". */
+const AUDIT_COGNITO_ERRORS: Readonly<Record<string, string>> = Object.fromEntries(
+  [
+    ...Object.keys(FIXED_REASONS), "NotAuthorizedException", "InvalidParameterException", "ResourceNotFoundException",
+    "UserNotFoundException", "SoftwareTokenMFANotFoundException", "InternalErrorException", "ForbiddenException",
+  ].map((name) => [name, name]),
+);
+
+/**
+ * The detail of an audit row (pure): the step, and for a failure its reason code and Cognito exception name, each
+ * taken from a fixed table. Nothing the person typed (a password, a code) and no free text (Cognito's message) can
+ * reach the row or the signed body sent to the CIS API.
+ */
+export function auditDetail(step: string, reason?: string | null, cognitoError?: string | null): Record<string, string> {
+  const detail: Record<string, string> = { step };
+  if (reason) detail.reason = Object.hasOwn(AUDIT_REASONS, reason) ? AUDIT_REASONS[reason] : "failed";
+  if (reason && cognitoError) {
+    detail.cognito_error = Object.hasOwn(AUDIT_COGNITO_ERRORS, cognitoError) ? AUDIT_COGNITO_ERRORS[cognitoError] : "other";
+  }
+  return detail;
+}
+
 // ── Reads ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 export async function readStatus(call: CognitoCall, accessToken: string): Promise<SecurityStatus> {
   const user = await call("GetUser", { AccessToken: accessToken });

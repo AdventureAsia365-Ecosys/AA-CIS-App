@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CognitoApiError, auditOf, changePassword, errorName, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf,
+  CognitoApiError, auditDetail, auditOf, changePassword, errorName, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf,
   removeTotp, startTotp, unknownPassword, verifyTotp,
 } from "./securityFlows.ts";
 import { hasMark, modeOf, startMark, stepMark } from "./securityMarks.ts";
@@ -415,4 +415,15 @@ test("wiring: every write route checks same origin first and nothing secret is l
 test("links: the account menu and the mfa_required notice open the Security page", () => {
   assert.match(read("app/_kit/Topbar.tsx"), /window\.location\.assign\("\/security"\)/);
   assert.match(read("app/login/LoginForm.tsx"), /initialError === "errMfaRequired"[\s\S]{0,200}href="\/security"/);
+});
+
+test("auditDetail keeps only fixed reason codes and known Cognito exception names", () => {
+  assert.deepEqual(auditDetail("password"), { step: "password" });
+  assert.deepEqual(auditDetail("password", "current_password_wrong", "NotAuthorizedException"),
+    { step: "password", reason: "current_password_wrong", cognito_error: "NotAuthorizedException" });
+  assert.deepEqual(auditDetail("verify", "preference_reapply_failed"), { step: "verify", reason: "preference_reapply_failed" });
+  // free text never reaches the row: an unknown reason becomes "failed", an unknown exception name "other"
+  assert.deepEqual(auditDetail("password", "some typed text", "Password did not conform"),
+    { step: "password", reason: "failed", cognito_error: "other" });
+  assert.deepEqual(auditDetail("code", null, "CodeMismatchException"), { step: "code" });
 });

@@ -21,7 +21,7 @@ import {
 } from "./cognitoSelfService";
 import { KEY_LABELS } from "./securitySeal";
 import {
-  CognitoApiError, auditOf, changePassword, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf, removeTotp,
+  CognitoApiError, auditDetail, auditOf, changePassword, finishTotp, normaliseCode, readStatus, reapplyTotp, reasonOf, removeTotp,
   startTotp, unknownPassword, verifyTotp, type FlowResult, type SecurityEvent,
 } from "./securityFlows";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr";
@@ -85,11 +85,7 @@ async function guardWrite(request: NextRequest): Promise<Guarded> {
 /** Writes the audit row of a finished step and answers the page. */
 async function answer(stepUp: StepUp, result: FlowResult, event: SecurityEvent, step: string): Promise<NextResponse> {
   const audit = auditOf(result, event);
-  const detail: Record<string, string> = { step };
-  if (!result.ok) {
-    detail.reason = result.reason;
-    if (result.cognitoError) detail.cognito_error = result.cognitoError;
-  }
+  const detail = result.ok ? auditDetail(step) : auditDetail(step, result.reason, result.cognitoError);
   const recorded = await recordSecurityEvent(stepUp.token, audit.event, audit.outcome, detail);
   const out = result.ok
     ? { ok: true, recorded }
@@ -196,10 +192,8 @@ export async function handleTotpVerify(request: NextRequest, data: Record<string
 /** A replace whose code was verified: the new authenticator already replaced the old one, so record it now. */
 async function finishReset(stepUp: StepUp): Promise<NextResponse> {
   const reapplied = await reapplyTotp(cognitoUserApi, stepUp.token);
-  const detail: Record<string, string> = { step: "verify" };
+  const detail = reapplied.ok ? auditDetail("verify") : auditDetail("verify", "preference_reapply_failed", reapplied.cognitoError);
   if (!reapplied.ok) {
-    detail.reason = "preference_reapply_failed";
-    if (reapplied.cognitoError) detail.cognito_error = reapplied.cognitoError;
     console.warn(`[security] totp reset: the setting was not re-applied (${reapplied.cognitoError ?? reapplied.reason})`);
   }
   const recorded = await recordSecurityEvent(stepUp.token, "totp_reset", "ok", detail);
