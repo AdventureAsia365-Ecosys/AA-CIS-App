@@ -5,9 +5,12 @@
   read on MAIN after the tenant block (the tenant pool cannot read the subscription or the settings tables).
   Informational: a failed read leaves both keys None and logs once; the list still answers.
 * ``refuse_unfinished``: PATCH /v1/tours/versions/{id} approve ("Show on my site", CIS 521 makes an approved version
-  publishable) / reject apply to a finished version only: one still being written by AI, or whose writing failed, has
-  no text to show (409 version_not_ready, before any change). The agency's own edit, a rejected and an approved version
-  may be decided.
+  publishable) / reject apply to a version AA's gate let through only (409 version_not_ready, before any change):
+  one still being written by AI, or whose writing failed, has no text to show; one AA's gate holds (needs_review, QA
+  not passed, a policy hold: site_state.gate_cleared) waits for AA's review, and approval adds the agency's step after
+  that gate, never instead of it. A held version that is already approved (before AA-1372) may still be rejected. The
+  same 409 for both, so the tenant never learns the QA verdict. The agency's own edit, and a rejected or approved
+  version that cleared the gate, may be decided.
 * ``audit_decision``: one tenant audit row per approve / reject, best effort on MAIN after the transaction (like the
   edit's row: a lost row is logged, the decision stands).
 
@@ -24,7 +27,15 @@ from services.tenant_account import site_state as _site_state
 
 logger = structlog.get_logger()
 
-VERSION_NOT_READY_DETAIL = "version_not_ready: this version is still being written or its writing failed"
+VERSION_NOT_READY_DETAIL = "version_not_ready: this version cannot go on your site yet"
+# The decision route's read of the caller's own version (v1_tours._VERSION_OWN_ROW_SQL, AA-859 W6; AA-1372 adds
+# qa_status and the policy_hold mark for refuse_unfinished, admin-only values that never leave the route).
+VERSION_OWN_ROW_SQL = """
+            SELECT id, published_tour_id, version_number, rewritten_content, status, edit_source, qa_status,
+                   COALESCE(judge_breakdown ? 'policy_hold', false) AS policy_hold
+            FROM gold_aa_internal.tenant_tour_versions
+            WHERE id = $1::uuid AND tenant_id = $2::uuid
+        """
 # The approve / reject statement of PATCH /v1/tours/versions/{id} (v1_tours._VERSION_STATUS_UPDATE_SQL, AA-859 W6),
 # text unchanged; the tenant filter is what keeps it on the caller's own version on the admin pool.
 VERSION_STATUS_UPDATE_SQL = """
@@ -52,9 +63,12 @@ async def with_site_state(pool, tenant_id, items: list) -> list:
 
 
 def refuse_unfinished(row) -> None:
-    """409 version_not_ready when the version (its own row: status, edit_source) has nothing to show yet."""
+    """409 version_not_ready when the version (its own row, VERSION_OWN_ROW_SQL) has nothing to show yet, or AA's gate
+    holds its text (an already approved version stays decidable, so the agency can still take it down)."""
     status, edit_source = row.get("status"), row.get("edit_source")
     if status == "failed" or (status == "pending" and edit_source != "tenant_edit"):
+        raise HTTPException(status_code=409, detail=VERSION_NOT_READY_DETAIL)
+    if status != "approved" and not _site_state.gate_cleared(row):
         raise HTTPException(status_code=409, detail=VERSION_NOT_READY_DETAIL)
 
 
@@ -75,5 +89,5 @@ async def audit_decision(pool, out: dict, tenant: dict, actor: str, version_id: 
                        error=str(exc)[:200])
 
 
-__all__ = ["VERSION_NOT_READY_DETAIL", "VERSION_STATUS_UPDATE_SQL", "audit_decision", "refuse_unfinished",
-           "with_site_state"]
+__all__ = ["VERSION_NOT_READY_DETAIL", "VERSION_OWN_ROW_SQL", "VERSION_STATUS_UPDATE_SQL", "audit_decision",
+           "refuse_unfinished", "with_site_state"]

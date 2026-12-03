@@ -1305,11 +1305,7 @@ class VersionActionRequest(_BM):
 AA859_TTV_LOCK_CLASS = 859
 VERSION_CONFLICT_DETAIL = "version_conflict: another edit of this tour was saved at the same time, reload and retry"
 
-_VERSION_OWN_ROW_SQL = """
-            SELECT id, published_tour_id, version_number, rewritten_content, status, edit_source
-            FROM gold_aa_internal.tenant_tour_versions
-            WHERE id = $1::uuid AND tenant_id = $2::uuid
-        """
+_VERSION_OWN_ROW_SQL = _aa.VERSION_OWN_ROW_SQL   # AA-1372 moved it beside the 409 check (+ qa_status, policy_hold)
 _VERSION_EDIT_LOCK_SQL = "SELECT pg_advisory_xact_lock($1::int, hashtext($2::text || ':' || $3::text))"
 _VERSION_NEXT_NUMBER_SQL = """
                 SELECT COALESCE(MAX(version_number), 0) + 1

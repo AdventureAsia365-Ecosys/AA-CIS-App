@@ -132,7 +132,11 @@ tours an agency has publishable text for, one row per catalogue key: its approve
 platform, then default; anything but JSON `false` = approval required). The Content studio shows, per version, where it
 stands on the site (`site_state` live / waiting_approval / not_shown + `site_reason`, `services/tenant_account/
 site_state.py`, the same rule in one MAIN read); Approve ("Show on my site") / Reject is `PATCH /v1/tours/versions/{id}`
-(owner and editor; a viewer gets 403; 409 `version_not_ready` on an unfinished version; one audit row each).
+(owner and editor; a viewer gets 403; one audit row each). Approval comes after AA's gate, never instead of it: 409
+`version_not_ready` on a version still being written or failed, and on text AA's gate holds (needs_review, QA not
+passed, a `judge_breakdown.policy_hold` mark: `site_state.gate_cleared`), which the studio shows as not_shown /
+not_ready, so the tenant never sees the QA verdict. TripPlanner caches these reads for up to 30 minutes (only a CIS
+lifecycle event purges them), so a decision or a setting change reaches the public site within 30 minutes.
 
 ### AA-authored content (AA-977, CRM-B5)
 

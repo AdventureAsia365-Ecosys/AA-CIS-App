@@ -3,11 +3,12 @@
 The Content studio (AA-Partner My Tours) shows, per version, one of:
 
 * ``live``             — this version is the text the agency's site serves for the tour (catalog.v_tenant_tour_v1);
-* ``waiting_approval`` — a finished AI rewrite the site does not serve; Approve ("Show on my site") would put it there;
+* ``waiting_approval`` — a finished AI rewrite AA's gate cleared that the site does not serve; Approve ("Show on my
+  site") would put it there;
 * ``not_shown``        — anything else, with ``site_reason``: ``no_site`` (no TripPlanner subscription, or the account
   is not in service), ``tour_not_live`` (Adventure Asia no longer serves or has paused the tour), ``rejected``,
   ``replaced`` (the agency's own text, but a newer approved or edited version of the tour is the one served),
-  ``not_ready`` (still being written, or the writing failed).
+  ``not_ready`` (still being written, the writing failed, or AA's gate holds the text: see ``gate_cleared``).
 
 The rule is the one the database applies (CIS 404's view under CIS 521's policy ``catalog_owner_tenant_text_read``),
 restated in one read-only SQL on the main pool (role cis_app: the tenant pool cannot read shared.tenants, the
@@ -25,9 +26,14 @@ subscription or the settings tables):
   subscription (the view's tenant filter); the tour is live when gold_aa_internal.v_tour_liveness says ``served`` for
   the key (the view joins catalog.v_tour, AA's live tours, on the same key).
 
-The QA verdict never reaches the tenant: a finished AI version the site does not serve reads ``waiting_approval``
-whatever its score or QA state (needs_review reads as ai_generated, AA-796), because an approval would serve it.
-Keep this SQL and CIS 521's policy text in step (docs/implementation-notes/AA-1372.md).
+Approval adds the agency's step after AA's gate, never instead of it (``gate_cleared``): only text AA's gate let
+through can be approved, i.e. the agency's own edit, or an AI rewrite whose T3 QA passed that is neither needs_review
+(below the pass line, a T3 hard code left, a policy hold) nor marked ``judge_breakdown.policy_hold``. The check reads
+the stored qa_status and the mark, which an approve or a reject never changes, so a held version stays held after a
+reject. A held version the site does not serve reads ``not_shown`` / ``not_ready``, the same words as one still being
+written, and the decision route refuses it with the same 409 version_not_ready: the QA verdict never reaches the
+tenant (needs_review reads as ai_generated in its lists, AA-796). Keep this SQL and CIS 521's policy text in step
+(docs/implementation-notes/AA-1372.md).
 """
 from __future__ import annotations
 
@@ -41,8 +47,6 @@ NOT_SHOWN = "not_shown"
 SITE_STATES = (LIVE, WAITING_APPROVAL, NOT_SHOWN)
 REASONS = ("no_site", "tour_not_live", "rejected", "replaced", "not_ready")
 
-# Stored statuses of a finished AI rewrite (the tenant sees both as ai_generated, AA-796).
-_FINISHED_AI = ("ai_generated", "needs_review")
 
 # $1 tenant id, $2 the version ids to classify (the page), $3 the setting key. Every table read is filtered on $1.
 SITE_STATE_SQL = """
@@ -81,7 +85,8 @@ page AS (
 ),
 cand AS (
     SELECT v.id, rt.source_key, v.status, v.edit_source, v.qa_status, v.created_at, v.version_number,
-           jsonb_typeof(v.rewritten_content) = 'object' AS has_text
+           jsonb_typeof(v.rewritten_content) = 'object' AS has_text,
+           COALESCE(v.judge_breakdown ? 'policy_hold', false) AS policy_hold
       FROM gold_aa_internal.tenant_tour_versions v
       JOIN gold_aa_internal.published_tours pt ON pt.id = v.published_tour_id
       JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = pt.tour_id
@@ -97,7 +102,7 @@ served AS (
      ORDER BY c.source_key, (c.status = 'approved' OR c.edit_source = 'tenant_edit') DESC,
               c.created_at DESC, c.version_number DESC, c.id
 )
-SELECT c.id::text AS id, c.status, c.edit_source, c.has_text,
+SELECT c.id::text AS id, c.status, c.edit_source, c.has_text, c.qa_status, c.policy_hold,
        (s.id IS NOT NULL) AS served,
        EXISTS (SELECT 1 FROM gold_aa_internal.v_tour_liveness l
                 WHERE l.source_id = c.source_key AND l.state = 'served') AS tour_live,
@@ -111,6 +116,15 @@ SELECT c.id::text AS id, c.status, c.edit_source, c.has_text,
 """
 
 
+def gate_cleared(row: Any) -> bool:
+    """True when AA's gate let this version's text through, so the agency may approve it: its own edit, or an AI
+    rewrite with qa_status passed that is not needs_review and carries no policy_hold mark. ``row`` has status,
+    edit_source, qa_status and policy_hold (a SITE_STATE_SQL row, or the decision route's own-row read)."""
+    if row.get("edit_source") == "tenant_edit":
+        return True
+    return row.get("qa_status") == "passed" and row.get("status") != "needs_review" and not row.get("policy_hold")
+
+
 def classify(row: Any) -> dict:
     """One SITE_STATE_SQL row -> {"site_state", "site_reason"} (reason None when live or waiting)."""
     if not row["has_site"]:
@@ -119,16 +133,19 @@ def classify(row: Any) -> dict:
         return _state(NOT_SHOWN, "tour_not_live")
     if row["served"]:
         return _state(LIVE)
-    return _not_served(row["status"], row["edit_source"], bool(row["has_text"]))
+    return _not_served(row)
 
 
-def _not_served(status: Optional[str], edit_source: Optional[str], has_text: bool) -> dict:
-    if status in _FINISHED_AI and has_text:
-        return _state(WAITING_APPROVAL)
-    if status == "rejected":
-        return _state(NOT_SHOWN, "rejected")
+def _not_served(row: Any) -> dict:
+    status, edit_source = row["status"], row["edit_source"]
     if status == "approved" or (status == "pending" and edit_source == "tenant_edit"):
         return _state(NOT_SHOWN, "replaced")
+    if not gate_cleared(row):
+        return _state(NOT_SHOWN, "not_ready")   # held by AA's gate, or not written yet: the same words for the tenant
+    if status == "rejected":
+        return _state(NOT_SHOWN, "rejected")
+    if status == "ai_generated" and row["has_text"]:
+        return _state(WAITING_APPROVAL)
     return _state(NOT_SHOWN, "not_ready")
 
 
@@ -147,4 +164,4 @@ async def site_states(conn: Any, tenant_id: str, version_ids: Iterable[Any]) -> 
 
 
 __all__ = ["LIVE", "NOT_SHOWN", "REASONS", "SITE_STATES", "SITE_STATE_SQL", "WAITING_APPROVAL", "classify",
-           "site_states"]
+           "gate_cleared", "site_states"]

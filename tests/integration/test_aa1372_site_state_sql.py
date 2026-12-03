@@ -4,7 +4,9 @@ versions TripPlanner serves (catalog.v_tenant_tour_v1 under CIS 521's policy), o
 Runs on test_aa1372_migration_521's state (404 + 521 applied in one rolled-back transaction); each test skips while that
 module is absent (this PR ships after the 521 migration PR, which brings it). The SQL runs as cis_app (the main pool
 role). Scenarios per agency: the default (approval on), the agency's value false, an AI version whose QA did not pass,
-a paused AA tour, a tenant without TripPlanner, a rejected version and a replaced one. Invented names only.
+text AA's gate holds (needs_review, a policy hold, a held version the agency rejected: never "waiting", so the studio
+offers no approve), a paused AA tour, a tenant without TripPlanner, a rejected version and a replaced one. Invented
+names only.
 """
 import os
 import sys
@@ -72,7 +74,7 @@ def test_agency_value_false_serves_ai_text(cur):
     states = _assert_parity(cur, cur.agency, [old, new, held])
     assert states[new]["site_state"] == "live"
     assert states[old]["site_state"] == "waiting_approval"     # an approve would serve it (agency text goes first)
-    assert states[held]["site_state"] == "waiting_approval"    # the QA verdict never reaches the tenant
+    assert states[held] == {"site_state": "not_shown", "site_reason": "not_ready"}   # held: no approve, no verdict
     other_ai = t521._ai(cur, cur.other, cur.tour_a, n=1)
     assert _assert_parity(cur, cur.other, [other_ai])[other_ai]["site_state"] == "waiting_approval", "no leak"
 
@@ -100,3 +102,21 @@ def test_paused_tour_and_no_site(cur):
 def test_other_tenants_ids_are_absent(cur):
     theirs = t521._ai(cur, cur.other, cur.tour_a, n=1)
     assert _states(cur, cur.agency, [theirs]) == {}
+
+
+def test_text_held_by_aas_gate_never_waits_for_approval(cur):
+    low = t404._version(cur, cur.agency, cur.tour_a, n=1, status="needs_review", qa_status="passed")
+    hold = t404._version(cur, cur.agency, cur.tour_b, n=1, status="needs_review", qa_status="escalated")
+    cur.execute("UPDATE gold_aa_internal.tenant_tour_versions SET judge_breakdown = %s::jsonb WHERE id = %s",
+                ('{"policy_hold": {"reason": "invented"}}', hold))
+    rejected_held = t404._version(cur, cur.agency, cur.tour_b, n=2, status="rejected", qa_status="escalated")
+    marked = t521._ai(cur, cur.agency, cur.tour_a, n=2)
+    cur.execute("UPDATE gold_aa_internal.tenant_tour_versions SET judge_breakdown = %s::jsonb WHERE id = %s",
+                ('{"policy_hold": {"reason": "invented"}}', marked))
+    for value in (None, False):   # approval on (default), then off for the agency: held text is never served
+        if value is not None:
+            t521._value(cur, value, tenant=cur.agency)
+        states = _assert_parity(cur, cur.agency, [low, hold, rejected_held, marked])
+        assert {vid for vid in (low, hold, rejected_held) if states[vid]["site_state"] != "not_shown"} == set()
+        assert {states[v]["site_reason"] for v in (low, hold, rejected_held)} == {"not_ready"}
+        assert states[marked]["site_state"] != "waiting_approval"

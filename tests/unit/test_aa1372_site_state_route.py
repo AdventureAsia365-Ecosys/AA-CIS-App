@@ -4,7 +4,8 @@
   is a parameter, never inlined; the rule restates CIS 521's policy);
 * GET /v1/tours/my-versions and /v1/tours/versions/{id}: each version gains site_state / site_reason from one MAIN read
   after the tenant block; a failed read leaves both None and the list still answers;
-* PATCH /v1/tours/versions/{id} approve / reject: a version still being written (or failed) is a 409 before any change;
+* PATCH /v1/tours/versions/{id} approve / reject: a version still being written (or failed), or one AA's gate holds
+  (needs_review, QA not passed, a policy hold), is a 409 before any change;
   every decision writes one audit row; a viewer is refused by the studio-role middleware (403), owner and editor pass.
 """
 from __future__ import annotations
@@ -31,6 +32,7 @@ VERSION_ID = str(uuid.uuid4())
 
 def _row(**over):
     row = {"id": VERSION_ID, "status": "ai_generated", "edit_source": "ai_generated", "has_text": True,
+           "qa_status": "passed", "policy_hold": False,
            "served": False, "tour_live": True, "has_site": True, "ai_without_approval": False}
     row.update(over)
     return row
@@ -42,7 +44,20 @@ def _row(**over):
     pytest.param({"served": True}, "live", None, id="served -> live"),
     pytest.param({"served": True, "status": "approved"}, "live", None, id="approved and served -> live"),
     pytest.param({}, "waiting_approval", None, id="finished AI not served -> waiting"),
-    pytest.param({"status": "needs_review"}, "waiting_approval", None, id="needs_review reads as AI (AA-796)"),
+    pytest.param({"status": "needs_review"}, "not_shown", "not_ready", id="needs_review is held: not ready"),
+    pytest.param({"status": "needs_review", "qa_status": "escalated", "policy_hold": True}, "not_shown", "not_ready",
+                 id="policy hold: not ready"),
+    pytest.param({"qa_status": "escalated"}, "not_shown", "not_ready", id="AI whose QA escalated: not ready"),
+    pytest.param({"qa_status": "failed"}, "not_shown", "not_ready", id="AI whose QA failed: not ready"),
+    pytest.param({"policy_hold": True}, "not_shown", "not_ready", id="policy_hold mark alone: not ready"),
+    pytest.param({"status": "rejected", "qa_status": "escalated"}, "not_shown", "not_ready",
+                 id="rejected held version stays held (no Show again)"),
+    pytest.param({"status": "rejected", "edit_source": "tenant_edit", "qa_status": "pending"}, "not_shown",
+                 "rejected", id="rejected own edit"),
+    pytest.param({"status": "approved", "qa_status": "escalated"}, "not_shown", "replaced",
+                 id="approved held (pre-AA-1372) and replaced"),
+    pytest.param({"served": True, "status": "approved", "qa_status": "escalated"}, "live", None,
+                 id="approved held and served -> live"),
     pytest.param({"has_text": False}, "not_shown", "not_ready", id="AI without text -> not ready"),
     pytest.param({"status": "pending"}, "not_shown", "not_ready", id="AI still writing -> not ready"),
     pytest.param({"status": "failed"}, "not_shown", "not_ready", id="failed -> not ready"),
@@ -88,6 +103,22 @@ def test_sql_restates_the_policy_rule():
     assert "sv.status = 'approved' AND sv.effective_from <= now()" in sql
     assert "ORDER BY eff.rank, eff.at DESC NULLS LAST, eff.version DESC NULLS LAST" in sql
     assert "l.state = 'served'" in sql and "s.product = 'tripplanner'" in sql
+    assert "COALESCE(v.judge_breakdown ? 'policy_hold', false) AS policy_hold" in sql
+    assert "c.qa_status, c.policy_hold," in sql, "classify reads the gate inputs (never returned to the tenant)"
+
+
+@pytest.mark.parametrize("over,cleared", [
+    pytest.param({}, True, id="AI, QA passed"),
+    pytest.param({"status": "rejected"}, True, id="rejected, QA passed"),
+    pytest.param({"status": "needs_review"}, False, id="needs_review even with QA passed"),
+    pytest.param({"qa_status": "escalated"}, False, id="QA escalated"),
+    pytest.param({"qa_status": "failed"}, False, id="QA failed"),
+    pytest.param({"qa_status": None}, False, id="QA unknown fails closed"),
+    pytest.param({"policy_hold": True}, False, id="policy hold mark"),
+    pytest.param({"edit_source": "tenant_edit", "status": "pending", "qa_status": "pending"}, True, id="own edit"),
+])
+def test_gate_cleared(over, cleared):
+    assert site_state.gate_cleared(_row(**over)) is cleared
 
 
 @pytest.mark.asyncio
@@ -155,9 +186,9 @@ def _audit_actions(request):
     return [c.args[3] for c in request.app.state.pool.execute.call_args_list if "acp_shared.audit_log" in c.args[0]]
 
 
-def _version(status, edit_source="ai_generated"):
+def _version(status, edit_source="ai_generated", qa_status="passed", policy_hold=False):
     return {"id": VERSION_ID, "published_tour_id": uuid.uuid4(), "version_number": 2, "rewritten_content": "{}",
-            "status": status, "edit_source": edit_source}
+            "status": status, "edit_source": edit_source, "qa_status": qa_status, "policy_hold": policy_hold}
 
 
 @pytest.mark.parametrize("action,expected,audit", [
@@ -177,7 +208,7 @@ async def test_decision_writes_one_audit_row(action, expected, audit):
 
 @pytest.mark.asyncio
 async def test_decision_audit_failure_keeps_the_decision():
-    request, _ = _decision_request(_version("needs_review"))
+    request, _ = _decision_request(_version("ai_generated"))
     request.app.state.pool.execute = AsyncMock(side_effect=RuntimeError("audit down"))
     with capture_logs() as logs:
         out = await _decide(request, "approve")
@@ -197,12 +228,42 @@ async def test_unfinished_version_is_409_before_any_change(status, edit_source, 
     assert _audit_actions(request) == []
 
 
-@pytest.mark.parametrize("status,edit_source", [("pending", "tenant_edit"), ("rejected", "ai_generated"),
-                                                ("approved", "ai_generated")])
+@pytest.mark.parametrize("over", [
+    pytest.param({"status": "needs_review"}, id="needs_review, QA passed"),
+    pytest.param({"status": "needs_review", "qa_status": "escalated", "policy_hold": True}, id="policy hold"),
+    pytest.param({"status": "ai_generated", "qa_status": "escalated"}, id="ai_generated, QA escalated"),
+    pytest.param({"status": "ai_generated", "qa_status": "failed"}, id="ai_generated, QA failed"),
+    pytest.param({"status": "ai_generated", "policy_hold": True}, id="policy_hold mark"),
+    pytest.param({"status": "rejected", "qa_status": "escalated"}, id="rejected held version (reject then approve)"),
+])
+@pytest.mark.parametrize("action", ["approve", "reject"])
 @pytest.mark.asyncio
-async def test_finished_versions_can_be_decided(status, edit_source):
-    request, _ = _decision_request(_version(status, edit_source))
-    assert (await _decide(request, "approve"))["status"] == "approved"
+async def test_held_version_is_409_before_any_change(over, action):
+    request, conn = _decision_request(_version(**{"status": "ai_generated", **over}))
+    with pytest.raises(HTTPException) as exc:
+        await _decide(request, action)
+    assert exc.value.status_code == 409 and exc.value.detail == _agency_approval.VERSION_NOT_READY_DETAIL
+    assert "qa" not in exc.value.detail.lower() and "review" not in exc.value.detail.lower(), "no QA verdict leaks"
+    assert not any(c.args[0] is v1_tours._VERSION_STATUS_UPDATE_SQL for c in conn.execute.call_args_list)
+    assert _audit_actions(request) == []
+
+
+@pytest.mark.parametrize("status,edit_source,qa_status", [
+    ("pending", "tenant_edit", "pending"), ("rejected", "ai_generated", "passed"), ("approved", "ai_generated", "passed"),
+    ("approved", "ai_generated", "escalated"),   # held text approved before AA-1372: still decidable (take it down)
+])
+@pytest.mark.parametrize("action,expected", [("approve", "approved"), ("reject", "rejected")])
+@pytest.mark.asyncio
+async def test_finished_versions_can_be_decided(status, edit_source, qa_status, action, expected):
+    request, _ = _decision_request(_version(status, edit_source, qa_status))
+    assert (await _decide(request, action))["status"] == expected
+
+
+def test_own_row_read_carries_the_gate_inputs_on_the_tenant_filter():
+    sql = _norm(v1_tours._VERSION_OWN_ROW_SQL)
+    assert v1_tours._VERSION_OWN_ROW_SQL is _agency_approval.VERSION_OWN_ROW_SQL
+    assert "qa_status" in sql and "COALESCE(judge_breakdown ? 'policy_hold', false) AS policy_hold" in sql
+    assert "WHERE id = $1::uuid AND tenant_id = $2::uuid" in sql
 
 
 @pytest.mark.parametrize("role,refused", [("viewer", True), ("editor", False), ("owner", False),

@@ -229,7 +229,9 @@ MID = str(uuid4())
 
 def _route_conn(base_row=None):
     conn = fc._conn(fetchrow=[{"id": VERSION_ID, "published_tour_id": PUBLISHED_TOUR_ID, "version_number": 2,
-                               "rewritten_content": json.dumps(PARENT)}, base_row or {"aa_itineraries": ITINERARY}])
+                               "rewritten_content": json.dumps(PARENT), "status": "ai_generated",
+                               "edit_source": "ai_generated", "qa_status": "passed", "policy_hold": False},
+                              base_row or {"aa_itineraries": ITINERARY}])
     conn.inserted = []
     new_id = uuid4()
 

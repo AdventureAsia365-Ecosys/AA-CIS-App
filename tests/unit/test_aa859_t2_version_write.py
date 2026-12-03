@@ -28,7 +28,8 @@ EVENT = "aa859_t2_version_write"
 
 def _version_row():
     return {"id": VERSION_ID, "published_tour_id": PUBLISHED_TOUR_ID, "version_number": 2,
-            "rewritten_content": "{}"}
+            "rewritten_content": "{}", "status": "ai_generated", "edit_source": "ai_generated",
+            "qa_status": "passed", "policy_hold": False}   # AA-1372: the own-row read's gate inputs
 
 
 async def _call_approve(request, tenant_id):
