@@ -25,7 +25,7 @@ import { GOVERNANCE } from "./governance.messages";
 
 const KEY = ["platform-compliance"];
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
+const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
 
 function useGT() {
   return useT(GOVERNANCE);
@@ -123,7 +123,7 @@ function ExceptionActions({ r, view, onDecide, t }: {
   const own = r.status === "proposed" && view.viewer === r.proposed_by;
   return (
     <WriteOnly>
-      <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+      <span style={{ display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap" }}>
         {can.approve && <Button size="sm" variant="primary" testId={`exception-approve-${r.exception_id}`}
           onClick={() => onDecide({ row: r, action: "approve" })}>{t("approve")}</Button>}
         {can.reject && <Button size="sm" variant="secondary"

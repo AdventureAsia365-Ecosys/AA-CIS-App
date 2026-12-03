@@ -24,8 +24,8 @@ import {
 import { CALENDAR } from "./calendar.messages";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
-const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))", gap: 10 } as const;
+const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
+const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 150px), 1fr))", gap: SPACE.sm } as const;
 const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 
 function useCalT() {
@@ -157,7 +157,7 @@ function Lines({ data, filter, onFilter, t }: { data: CalendarResp; filter: Cale
   onFilter: (f: string) => void; t: CalT }) {
   return (
     <Section title={t("tabCalendar")} testId="compliance-calendar-lines">
-      <div style={{ maxWidth: 320, marginBottom: 10 }}>
+      <div style={{ maxWidth: 320, marginBottom: SPACE.sm }}>
         <Field label={t("filter")}>
           <Select value={filter} onChange={(e) => onFilter(e.target.value)}
             options={(["attention", "dated", "all"] as const).map((k) => ({ value: k, label: t(`filter_${k}`) }))} />

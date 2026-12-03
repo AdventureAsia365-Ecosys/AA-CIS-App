@@ -92,7 +92,7 @@ function BookingLink({ id, label }: { id: string; label?: string }) {
       onClick={(e) => e.stopPropagation()}
       title={t("bookingLinkTitle")}
       style={{
-        display: "inline-flex", alignItems: "center", gap: 5, fontSize: TYPE.small, fontWeight: 600,
+        display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600,
         color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
       }}
     >
@@ -229,7 +229,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
       />
 
       {pageOutcome && (
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: SPACE.md }}>
           <OutcomeBanner outcome={pageOutcome} onRetried={setPageOutcome} />
         </div>
       )}
@@ -248,8 +248,8 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
             <div data-testid="staff-counts-by-role" style={{ ...chipStyle, flexWrap: "wrap", rowGap: SPACE["2xs"] }}>
               <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("activeByRole")}</span>
               {Object.entries(counts.active_by_role).map(([role, n]) => (
-                <span key={role} style={{ display: "inline-flex", alignItems: "baseline", gap: 5, whiteSpace: "nowrap" }}>
-                  <span style={{ fontSize: 15, fontWeight: 600, color: K.ink }}>{n}</span>
+                <span key={role} style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE.xs, whiteSpace: "nowrap" }}>
+                  <span style={{ fontSize: TYPE.body, fontWeight: 600, color: K.ink }}>{n}</span>
                   <span style={{ fontSize: TYPE.caption, color: K.muted }}>{roleLabel(role).toLowerCase()}</span>
                 </span>
               ))}
@@ -262,7 +262,7 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
 
       {disabledCount > 0 && (
         <label data-testid="staff-show-disabled"
-          style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, margin: "4px 0 10px", fontSize: TYPE.small, color: K.ink, cursor: "pointer", fontFamily: sans }}>
+          style={{ display: "inline-flex", alignItems: "center", gap: SPACE.sm, margin: `${SPACE.xs} 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.ink, cursor: "pointer", fontFamily: sans }}>
           <Checkbox checked={showDisabled} onChange={(e) => setShowDisabled(e.target.checked)} />
           {t("showDisabled", disabledCount)}
         </label>
@@ -303,14 +303,14 @@ export default function StaffDirectory({ initialId = null }: { initialId?: strin
 }
 
 const chipStyle: React.CSSProperties = {
-  display: "flex", alignItems: "baseline", gap: SPACE.sm, padding: "7px 12px", minWidth: 0,
+  display: "flex", alignItems: "baseline", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, minWidth: 0,
   background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, fontFamily: sans,
 };
 
 function CountChip({ label, value }: { label: string; value: number }) {
   return (
     <div style={chipStyle}>
-      <span style={{ fontSize: 17, fontWeight: 600, color: K.ink }}>{value}</span>
+      <span style={{ fontSize: TYPE.h3, fontWeight: 600, color: K.ink }}>{value}</span>
       <span style={{ fontSize: TYPE.caption, color: K.muted }}>{label}</span>
     </div>
   );
@@ -332,7 +332,7 @@ function NameCell({ s }: { s: StaffAccount }) {
   const t = useT(STAFF);
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
         <span style={{ fontWeight: 600, color: K.ink }}>{s.display_name || s.username}</span>
         <AccountMarks s={s} />
       </span>
@@ -375,13 +375,13 @@ function StaffDrawer({ id, fallback, onClose, canWrite, selfId, crmAvailable }: 
         <ErrorState message={(detail.error as Error)?.message || t("notFound")} />
       )}
       {s && (
-        <div data-testid="staff-detail-ready" style={{ display: "flex", flexDirection: "column", gap: 18, fontFamily: sans }}>
+        <div data-testid="staff-detail-ready" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans }}>
           <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
             <RoleBadge role={cisRoleOf(s)} />
             <ActiveBadge active={s.is_active} />
             <AccountMarks s={s} />
           </div>
-          <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "10px 18px", margin: 0, fontSize: TYPE.small }}>
+          <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: `${SPACE.sm} ${SPACE.lg}`, margin: 0, fontSize: TYPE.small }}>
             <Field label={t("fName")} value={s.display_name || "—"} />
             <Field label={t("fWorkEmail")} value={s.email || t("noCompanySignIn")} />
             <Field label={t("fUsername")} value={s.username} />
@@ -461,7 +461,7 @@ function AccountId({ id }: { id: string }) {
     <span style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0, flexWrap: "wrap", rowGap: SPACE.xs }}>
       <span ref={idRef} data-testid="staff-account-id" title={id} style={{
         fontFamily: mono, fontSize: TYPE.caption, color: K.ink2, whiteSpace: "nowrap", overflow: "hidden",
-        textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%", padding: "3px 7px", background: K.line2,
+        textOverflow: "ellipsis", minWidth: 0, maxWidth: "100%", padding: `${SPACE["2xs"]} ${SPACE.sm}`, background: K.line2,
         borderRadius: RADIUS.sm, userSelect: "all",
       }}>
         {id}

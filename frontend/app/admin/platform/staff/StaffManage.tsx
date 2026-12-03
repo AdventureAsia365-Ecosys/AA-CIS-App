@@ -249,10 +249,10 @@ export function OutcomeBanner({ outcome, onRetried }: { outcome: Outcome; onRetr
 
   return (
     <div role="status" aria-live="polite" data-testid={`staff-outcome-${outcome.kind}`} style={{
-      display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 12px", borderRadius: RADIUS.md,
+      display: "flex", gap: SPACE.sm, alignItems: "flex-start", padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md,
       background: tone.bg, color: tone.fg, fontSize: TYPE.small, lineHeight: 1.45, fontFamily: sans,
     }}>
-      <span style={{ flexShrink: 0, marginTop: 1 }}>{tone.icon}</span>
+      <span style={{ flexShrink: 0, marginTop: SPACE["2xs"] }}>{tone.icon}</span>
       <span style={{ flex: 1, minWidth: 0, color: K.ink }}>
         {outcome.kind === "pending" && <strong style={{ color: tone.fg }}>{m("pendingTitle")}</strong>}
         {outcome.message}
@@ -269,13 +269,13 @@ export function OutcomeBanner({ outcome, onRetried }: { outcome: Outcome; onRetr
 // ── Form bits ────────────────────────────────────────────────────────────────────────────────────
 
 const fieldStyle: React.CSSProperties = {
-  fontSize: TYPE.body, padding: "8px 10px", border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
+  fontSize: TYPE.body, padding: `${SPACE.sm} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: RADIUS.sm, background: K.card,
   color: K.ink, width: "100%", boxSizing: "border-box", fontFamily: sans, minHeight: 36,
 };
 
 function Label({ text, htmlFor, hint, children }: { text: string; htmlFor: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 }}>
       <label htmlFor={htmlFor} style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{text}</label>
       {children}
       {hint && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{hint}</span>}
@@ -345,7 +345,7 @@ function CrmRolesField({ idPrefix, value, onChange, disabled }: {
   };
   return (
     <Field as="div" label={m("crmRole")} hint={disabled ? m("crmUnavailable") : m("crmHint")} locked={disabled}>
-      <div data-testid={`${idPrefix}-crm`} style={{ display: "flex", gap: "6px 16px", flexWrap: "wrap" }}>
+      <div data-testid={`${idPrefix}-crm`} style={{ display: "flex", gap: `${SPACE.xs} ${SPACE.lg}`, flexWrap: "wrap" }}>
         {CRM_ROLES.map((r) => (
           <Checkbox key={r} id={`${idPrefix}-crm-${r}`} data-testid={`${idPrefix}-crm-${r}`} label={crm(r)}
             checked={value.includes(r)} disabled={disabled} onChange={(e) => toggle(r, e.target.checked)}
@@ -427,7 +427,7 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
         </>
       }>
       <form data-testid="staff-create-form" onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         <Label text={m("workEmail")} htmlFor="staff-create-email"
           hint={email && !domainOk ? m("onlyDomain", STAFF_DOMAIN) : m("emailHint")}>
           <Input id="staff-create-email" type="email" autoComplete="off" value={email} placeholder={`name${STAFF_DOMAIN}`}
@@ -439,9 +439,9 @@ export function CreateStaffModal({ open, onClose, onDone, crmAvailable = true }:
         </Label>
         <CreateRoleFields presets={presets} access={access} onAccess={setAccess} role={role} onRole={setRole} booking={booking}
           onBooking={setBooking} crmRoles={crmRoles} onCrmRoles={setCrmRoles} crmAvailable={crmAvailable} />
-        <label htmlFor="staff-create-invite" style={{ display: "flex", gap: 9, alignItems: "flex-start", cursor: "pointer" }}>
+        <label htmlFor="staff-create-invite" style={{ display: "flex", gap: SPACE.sm, alignItems: "flex-start", cursor: "pointer" }}>
           <Checkbox id="staff-create-invite" checked={sendInvite} data-testid="staff-create-invite"
-            onChange={(e) => setSendInvite(e.target.checked)} style={{ marginTop: 3, accentColor: K.accent }} />
+            onChange={(e) => setSendInvite(e.target.checked)} style={{ marginTop: SPACE["2xs"], accentColor: K.accent }} />
           <span style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>
             <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink3 }}>{m("sendInvite")}</span>
             <span style={{ fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 }}>{m("sendInviteNote")}</span>
@@ -482,7 +482,7 @@ function CreateRoleFields({ presets, access, onAccess, role, onRole, booking, on
       </Label>
       {custom && (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: SPACE.md }}>
             <Label text={m("cisRole")} htmlFor="staff-create-role">
               <CisRoleSelect id="staff-create-role" value={role} onChange={onRole} />
             </Label>
@@ -552,7 +552,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
 
   return (
     <section data-testid="staff-manage" aria-label={m("manageAria")} style={{
-      display: "flex", flexDirection: "column", gap: 14, padding: 14, border: `1px solid ${K.line}`,
+      display: "flex", flexDirection: "column", gap: SPACE.md, padding: SPACE.md, border: `1px solid ${K.line}`,
       borderRadius: RADIUS.lg, background: K.card, fontFamily: sans,
     }}>
       <div style={{ fontSize: TYPE.small, fontWeight: 700, color: K.ink }}>{m("manageAccess")}</div>
@@ -572,7 +572,7 @@ export function StaffManagePanel({ staff, selfId, onOutcome, crmAvailable = true
         </Button>
       </div>
       {showAll && (
-        <div data-testid="staff-all-roles" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div data-testid="staff-all-roles" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: SPACE.md }}>
             <Label text={m("cisRole")} htmlFor={`staff-role-${staff.id}`}
               hint={isSelf ? m("ownRole") : undefined}>
@@ -671,7 +671,7 @@ function isPreset(c: Confirm): c is { preset: StaffPreset } {
 
 function Note({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5, padding: "8px 10px", background: K.line2,
+    <div style={{ fontSize: TYPE.small, color: K.muted, lineHeight: 1.5, padding: `${SPACE.sm} ${SPACE.sm}`, background: K.line2,
       borderRadius: RADIUS.sm }}>
       {children}
     </div>

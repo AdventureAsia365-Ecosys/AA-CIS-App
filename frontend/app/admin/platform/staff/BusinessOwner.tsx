@@ -41,7 +41,7 @@ function BusinessOwnerRow({ holds, busy, onAsk }: { holds: boolean; busy: boolea
   const m = useT(MANAGE);
   return (
     <div data-testid="staff-business-owner" style={{
-      display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap", padding: "10px 12px", background: K.line2,
+      display: "flex", gap: SPACE.sm, alignItems: "flex-start", flexWrap: "wrap", padding: `${SPACE.sm} ${SPACE.md}`, background: K.line2,
       borderRadius: RADIUS.sm,
     }}>
       <span style={{ flex: "1 1 220px", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE["2xs"] }}>

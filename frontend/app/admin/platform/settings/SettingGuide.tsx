@@ -92,15 +92,15 @@ export function GuideDetails({ item, testId, valueOf }: { item: GuideItem; testI
   return (
     <div data-testid={testId} style={{ display: "grid", gap: SPACE.sm, minWidth: 0 }}>
       {guide ? (
-        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 6 }}>
+        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.xs }}>
           {parts.map((part) => (
-            <div key={part} style={{ display: "grid", gap: 1 }}>
+            <div key={part} style={{ display: "grid", gap: SPACE["2xs"] }}>
               <dt style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t(partKey(part, item))}</dt>
               <dd style={{ ...small, color: K.body, margin: 0 }}>{guide[part]}</dd>
             </div>
           ))}
           {now && (
-            <div style={{ display: "grid", gap: 1 }}>
+            <div style={{ display: "grid", gap: SPACE["2xs"] }}>
               <dt style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t("guideNow")}</dt>
               <dd style={{ ...small, color: K.body, margin: 0 }} data-testid={`settings-now-${item.key}`}>{now}</dd>
             </div>
@@ -131,7 +131,7 @@ export function SettingCell({ item, badges, extra, valueOf }: {
         </LinkButton>
       </span>
       {open && (
-        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 10, background: K.bg }}>
+        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, background: K.bg }}>
           <GuideDetails item={item} testId={`settings-guide-${item.key}`} valueOf={valueOf} />
         </div>
       )}

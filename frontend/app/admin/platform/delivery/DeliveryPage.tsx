@@ -46,7 +46,7 @@ import { DELIVERY } from "./messages";
 const KEY = ["platform-delivery"];
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
-const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
+const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
 const CARD_METRICS: MetricKey[] = [...DORA_KEYS, "ci_p95"];
 
 function useDeliveryT() {
@@ -89,7 +89,7 @@ function MetricLine({ app, metric, t }: { app: DeliveryApp; metric: MetricKey; t
       data-testid={`delivery-${app.id}-${metric}`}>
       {/* S282: the label wraps and the n note sits under the value, so a long note never pushes the value over the
           label (the Recovery p50 line overlapped on the CIS and Booking cards). */}
-      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: TYPE.small,
+      <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.small,
         color: K.ink2, minWidth: 0, overflowWrap: "anywhere" }}>
         <StatusDot status={status} /> {t(metric)} <InfoTip text={t(`tip${metric}` as Parameters<DT>[0])} />
       </span>
@@ -140,7 +140,7 @@ function Overview({ data, t, open }: { data: DeliveryResp; t: DT; open: (id: str
   return (
     <div style={grid}>
       <SortPicker value={sort} onChange={setSort} metrics={CARD_METRICS.map((m) => ({ key: m, label: t(m) }))} />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 14 }}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: SPACE.md }}
         data-testid="delivery-cards">
         {apps.map((a) => <AppCard key={a.id} app={a} t={t} open={open} />)}
       </div>
@@ -153,7 +153,7 @@ function Overview({ data, t, open }: { data: DeliveryResp; t: DT; open: (id: str
 
 function Kpis({ app, t }: { app: DeliveryApp; t: DT }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm }}>
       {[...CARD_METRICS, "main" as MetricKey].map((m) => (
         <KpiTile key={m} size="sm" label={t(m)} testId={`delivery-kpi-${m}`}
           value={m === "main" ? (app.ci.main.state === "red" ? t("mainRed", fmtHours(app.ci.main.red_hours))
@@ -209,10 +209,10 @@ function useDeployColumns(app: DeliveryApp, t: DT): ColumnDef<DeployRow, unknown
       cell: ({ row: { original: d } }) => <span style={small}>{d.failed.length
         ? (d.recovery_h === null ? t("recoveryOpen") : fmtHours(d.recovery_h)) : "—"}</span> },
     { id: "runs", header: t("colRuns"), cell: ({ row: { original: d } }) => (
-      <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
         {d.runs.map((r) => <Ext key={r.id} href={safeGithubUrl(r.url)}>{r.workflow}</Ext>)}</span>) },
     { id: "changes", header: t("colChanges"), cell: ({ row: { original: d } }) => (
-      <span style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }}>
         {d.changes.slice(0, 8).map((n) => <Ext key={n} href={prUrl(app.repo, n)}>#{n}</Ext>)}
         {d.changes.length > 8 && <span style={small}>+{d.changes.length - 8}</span>}</span>) },
   ], [app.repo, t, formatDateTime]);
@@ -247,8 +247,8 @@ function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
         <div style={{ width: "100%", height: Math.max(140, rows.length * 28 + 40) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}>
-              <XAxis type="number" tick={{ fontSize: 11, fill: c.axis }} unit=" h" />
-              <YAxis type="category" dataKey="label" width={70} tick={{ fontSize: 11, fill: c.axis }} />
+              <XAxis type="number" tick={{ fontSize: TYPE.caption, fill: c.axis }} unit=" h" />
+              <YAxis type="category" dataKey="label" width={70} tick={{ fontSize: TYPE.caption, fill: c.axis }} />
               <Tooltip {...CHART_TOOLTIP} formatter={(v, name) => [fmtHours(typeof v === "number" ? v : null), String(name)]} />
               {SEGMENTS.map((s, i) => <Bar key={s} dataKey={s} name={t(s)} stackId="lt" fill={colors[i]}
                 isAnimationActive={false} />)}
@@ -257,10 +257,10 @@ function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
         </div>
       )}
       {has && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: SPACE.sm }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.sm }}>
           {SEGMENTS.map((s, i) => {
             const stat = app.lead_time_segments.find((x) => x.segment === s);
-            return <span key={s} style={{ ...small, display: "inline-flex", gap: 6, alignItems: "center" }}>
+            return <span key={s} style={{ ...small, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
               <span aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: colors[i] }} />
               {t(s)}: {fmtHours(stat?.p50_h)} ({t("n", stat?.n ?? 0)})</span>;
           })}
@@ -355,7 +355,7 @@ function QueueSection({ app, t }: { app: DeliveryApp; t: DT }) {
   return (
     <Section title={t("secQueue")} testId="delivery-queue">
       <div style={grid}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm }}>
           {tiles.map(([label, value, hint]) => <KpiTile key={label} size="sm" label={label} value={value} hint={hint} />)}
         </div>
         <div style={{ ...small, fontWeight: 600 }}>{t("secBots")}</div>
@@ -370,7 +370,7 @@ function QueueSection({ app, t }: { app: DeliveryApp; t: DT }) {
 function AppTab({ app, t }: { app: DeliveryApp; t: DT }) {
   return (
     <div style={grid} data-testid={`delivery-app-${app.id}`}>
-      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+      <div style={{ ...small, display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
         <Ext href={repoUrl(app.repo)}><GitBranch size={12} /> {app.repo}</Ext>
         <WindowLabel window={app.window} testId={`delivery-window-${app.id}`} />
         {app.complete_since && <span>{t("historyFrom", app.complete_since)}</span>}
@@ -434,7 +434,7 @@ function Description({ data, t }: { data: DeliveryResp | undefined; t: DT }) {
 
 function HeaderActions({ t, busy, onRefresh }: { t: DT; busy: boolean; onRefresh: () => void }) {
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
       <a href={docHref(GUIDE_PATH)} style={linkStyle}><BookOpen size={13} /> {t("guide")}</a>
       <a href={SETTINGS_HREF} style={linkStyle}><SlidersHorizontal size={13} /> {t("thresholds")}</a>
       <span title={t("refreshHint")}>

@@ -49,9 +49,9 @@ import { CALENDAR } from "./calendar.messages";
 
 const KEY = ["platform-compliance"];
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 } as const;
+const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
 const cards = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: SPACE.md } as const;
-const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 } as const;
+const tiles = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm } as const;
 const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
 
 function useCT() {
@@ -98,8 +98,8 @@ function Trend({ data, t }: { data: OverviewResp; t: CT }) {
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
               <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="date" tick={{ fontSize: 11, fill: c.axis }} />
-              <YAxis domain={[0, 100]} width={36} tick={{ fontSize: 11, fill: c.axis }} />
+              <XAxis dataKey="date" tick={{ fontSize: TYPE.caption, fill: c.axis }} />
+              <YAxis domain={[0, 100]} width={36} tick={{ fontSize: TYPE.caption, fill: c.axis }} />
               <Tooltip {...CHART_TOOLTIP} />
               <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
               {series.map((f, i) => (
@@ -180,7 +180,7 @@ function Collectors({ beats, ingest, t }: { beats: Heartbeat[]; ingest: IngestSt
         {sealed.length > 0 && <div style={{ display: "grid", gap: SPACE.xs }} data-testid="compliance-sealed">
           <span style={{ ...small, fontWeight: 600 }}>{g("sealed")}</span>
           {sealed.map(([source, s]) => (
-            <span key={source} style={{ ...small, display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            <span key={source} style={{ ...small, display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
               <span style={{ fontFamily: mono }}>{source}</span>
               <Badge tone={sealedTone(s.state)}>{sealedText(s, g)}</Badge>
               {s.sha256 && <span style={{ fontFamily: mono }} title={s.object ?? undefined}>{s.sha256.slice(0, 12)}</span>}
@@ -287,12 +287,12 @@ function ControlDrawer({ id, onClose, info, t }: { id: string | null; onClose: (
             <strong>{d.title}</strong>
             {d.intent && <p style={{ ...small, margin: `${SPACE.xs} 0 0` }}>{t("intent")}: {d.intent}</p>}
             <p style={{ ...small, margin: `${SPACE.xs} 0 0` }}>{d.domain} · {d.owner_role} · {d.frequency} · {d.test_type}</p>
-            {d.exception && <p style={{ ...small, margin: "6px 0 0" }} data-testid="compliance-control-exception">
+            {d.exception && <p style={{ ...small, margin: `${SPACE.xs} 0 0` }} data-testid="compliance-control-exception">
               <Badge tone="purple" dot={false}>{g("acceptedUntil", formatDate(d.exception.expires_on))}</Badge>{" "}
               #{d.exception.exception_id} {d.exception.title}</p>}
           </div>
           <Section title={t("requirements")}>
-            <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
+            <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }}>
               {d.requirements.map((r) => (
                 <li key={`${r.framework}-${r.ref}`} style={small}>
                   <span style={{ fontFamily: mono }}>{frameworkName(r.framework, info)} {r.ref}</span>
@@ -315,7 +315,7 @@ function ControlDrawer({ id, onClose, info, t }: { id: string | null; onClose: (
                   </div>
                   {c.reason && <p style={{ ...small, margin: `${SPACE["2xs"]} 0 0` }}>{c.reason}</p>}
                   {!c.history.length ? <p style={{ ...small, margin: `${SPACE["2xs"]} 0 0` }}>{t("noHistory")}</p> : (
-                    <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
+                    <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
                       {c.history.map((h) => {
                         const href = safeLink(h.link);
                         return (
@@ -366,7 +366,7 @@ function RefreshResult({ state, error, t }: { state: IngestState | null; error: 
   const tone = error ? "error" : refreshCounts(state).tone;
   return (
     <div role="status" data-testid="compliance-refresh-result" data-tone={tone} style={{ ...small, display: "grid",
-      gap: SPACE["2xs"], marginBottom: 10 }}>
+      gap: SPACE["2xs"], marginBottom: SPACE.sm }}>
       <span><Badge tone={tone === "ok" ? "success" : tone === "warning" ? "warning" : "danger"}>
         {error ? t("refreshFailed") : tone === "ok" ? t("refresh") : tone === "warning" ? t("refreshWarnings")
           : t("refreshProblems")}</Badge></span>
@@ -439,7 +439,7 @@ export default function CompliancePage() {
       />
       <RefreshResult state={refresh.data?.ingest ?? null} error={refresh.error ? (refresh.error as Error).message : null}
         t={t} />
-      <div role="note" data-testid="compliance-banner" style={{ ...small, marginBottom: 14, display: "grid", gap: SPACE.xs }}>
+      <div role="note" data-testid="compliance-banner" style={{ ...small, marginBottom: SPACE.md, display: "grid", gap: SPACE.xs }}>
         <span><Badge tone="warning">{t("banner")}</Badge></span>
         <span>{t("bannerNote")}</span>
       </div>

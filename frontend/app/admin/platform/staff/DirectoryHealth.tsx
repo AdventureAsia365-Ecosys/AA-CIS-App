@@ -197,10 +197,10 @@ export default function DirectoryHealth() {
 
   return (
     <section data-testid="directory-health" style={{
-      background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: "12px 14px",
+      background: K.card, border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, padding: `${SPACE.md} ${SPACE.md}`,
       marginBottom: SPACE.lg, fontFamily: sans, fontSize: TYPE.small, color: K.ink,
     }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
         <span style={{ fontWeight: 600, fontSize: TYPE.body }}>{t("title")}</span>
         <Badge tone={tone}>{label}</Badge>
         {readiness && (
@@ -212,7 +212,7 @@ export default function DirectoryHealth() {
         <CheckNow running={running} onCheck={() => run.mutate()} t={t} />
       </div>
 
-      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: 6 }}>
+      <div style={{ color: K.muted, fontSize: TYPE.caption, marginTop: SPACE.xs }}>
         {data?.latest
           ? `${t("lastCompared", formatDateTime(data.latest.finished_at))}${report?.trigger === "schedule" ? t("daily") : ""}${t("asOfThen")}`
           : t("comparesDaily")}
@@ -235,7 +235,7 @@ export default function DirectoryHealth() {
       )}
 
       {(report || readiness) && (
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, marginTop: SPACE.sm }}>
           {readiness && (
           <div data-testid="directory-readiness" style={{ lineHeight: 1.5 }}>
             <span style={{ fontWeight: 500 }}>{t("readiness")}</span>
@@ -267,7 +267,7 @@ export default function DirectoryHealth() {
             <div data-testid="directory-e2e-exceptions" style={{ lineHeight: 1.5 }}>
               <span style={{ fontWeight: 500 }}>{t("e2eTitle")}</span>
               <span style={{ color: K.muted }}>{t("e2eNote")}</span>
-              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: 18, overflowWrap: "anywhere" }}>
+              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, overflowWrap: "anywhere" }}>
                 {known.map((k) => (
                   <li key={k.email ?? k.username}>
                     <Badge tone="info" dot={false}>{k.clause}</Badge>{" "}
@@ -283,7 +283,7 @@ export default function DirectoryHealth() {
               <summary style={{ cursor: "pointer", fontWeight: 500 }}>
                 {t("findings", lines.length)}
               </summary>
-              <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.6, overflowWrap: "anywhere" }}>
+              <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, lineHeight: 1.6, overflowWrap: "anywhere" }}>
                 {lines.map((l, i) => <li key={i}>{l}</li>)}
               </ul>
             </details>

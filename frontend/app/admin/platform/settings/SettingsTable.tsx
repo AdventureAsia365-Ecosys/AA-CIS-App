@@ -20,7 +20,7 @@
 import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, ButtonGroup, ChipButton, DataTable, Input, K, Tabs, useT, type ColumnDef, TYPE,
+  Badge, ButtonGroup, ChipButton, DataTable, Input, K, Tabs, useT, type ColumnDef, TYPE, SPACE,
 } from "../../../_kit";
 import {
   groupByArea, matchesInArea, searchAreaCounts, searchAreaPicked, searchSettings, type SettingApp, type SettingItem,
@@ -37,7 +37,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
       <Search size={14} aria-hidden style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
         color: K.muted, pointerEvents: "none" }} />
       <Input type="search" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("searchLabel")}
-        placeholder={t("searchPlaceholder")} style={{ width: "100%", paddingLeft: 30 }}
+        placeholder={t("searchPlaceholder")} style={{ width: "100%", paddingLeft: SPACE["2xl"] }}
         data-testid="settings-search" />
     </div>
   );

@@ -5,7 +5,7 @@
 // included. Nothing for any other key or scope (lib platformSwitchWarning).
 // Imports the kit core directly (useT, K) so lib/settingsScopeWarning.test.mjs renders it with react-dom/server.
 
-import { K, TYPE } from "../../../_kit/core/tokens";
+import { K, TYPE, SPACE } from "../../../_kit/core/tokens";
 import { useT } from "../../../_kit/core/useI18n";
 import { platformSwitchWarning, type ScopeChoice, type SettingDefinition } from "@/lib/settingsRegistry";
 import { SETTINGS } from "./messages";
@@ -18,7 +18,7 @@ export function PlatformSwitchWarning({ item, scope }: {
   return (
     <div role="alert" data-testid="settings-scope-platform-warning"
       style={{ fontSize: TYPE.caption, lineHeight: 1.45, color: K.body, background: K.amberSoft,
-        border: `1px solid ${K.amber}`, borderRadius: 8, padding: "8px 10px" }}>
+        border: `1px solid ${K.amber}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.sm}` }}>
       {t("platformSwitchWarn")}
     </div>
   );

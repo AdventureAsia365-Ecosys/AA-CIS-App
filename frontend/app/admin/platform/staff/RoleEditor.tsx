@@ -52,7 +52,7 @@ export function RoleEditor() {
           <Plus size={13} /> {t("newRole")}
         </Button>
       )}
-      bodyStyle={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      bodyStyle={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <EditorStatus outcome={write.outcome} onOutcome={write.setOutcome} loading={q.isLoading} error={q.error}
         unavailable={!!view && !view.custom_available} empty={!!view && view.custom.length === 0}
         words={{ loading: t("loading"), unavailable: t("unavailable"), none: t("none") }} />
@@ -195,7 +195,7 @@ function RoleForm({ view, role, busy, onClose, onSubmit }: {
           {busy ? t("saving") : t(isNew ? "create" : "save")}
         </Button>
       </>}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
         {isNew && <NewRoleFields code={code} onCode={setCode} basedOn={basedOn} onBase={pickBase} view={view} />}
         <Field label={t("label")} hint={t("labelHint")} required>
           <Input data-testid="role-editor-label" value={label} maxLength={80} autoComplete="off"
@@ -242,7 +242,7 @@ function CapabilityChecks({ view, value, onChange }: {
   const toggle = (c: string, on: boolean) => onChange(on ? [...new Set([...value, c])] : value.filter((x) => x !== c));
   return (
     <Field as="div" label={t("capabilitiesTitle")} hint={t("capabilitiesHint")}>
-      <div data-testid="role-editor-caps" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div data-testid="role-editor-caps" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
         {assignableByArea(view).map(([area, names]) => (
           <div key={area} style={{ display: "flex", flexDirection: "column", gap: SPACE.xs }}>
             <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, textTransform: "capitalize" }}>{area}</span>

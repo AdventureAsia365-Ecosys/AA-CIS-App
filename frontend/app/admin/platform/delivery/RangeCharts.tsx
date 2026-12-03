@@ -25,7 +25,7 @@ import {
 import { RANGE } from "./range.messages";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
-const row = { display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" } as const;
+const row = { display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" } as const;
 // AA-1135 follow-up: the DORA trend series (lib/deliveryRange SERIES_VARS: six hues apart in both themes)
 const SERIES = SERIES_VARS;
 // the custom range's two date boxes: the kit control look, the width of their 150 px wrapper
@@ -135,7 +135,7 @@ export function RangeBar({ meta, error }: { meta: RangeMeta | null; error?: stri
   const options = [...PRESETS.map((p) => ({ value: p, label: t("preset", Number(p.slice(0, -1))) })),
     { value: "custom", label: t("custom") }];
   return (
-    <div style={{ display: "grid", gap: 6 }} data-testid="delivery-range">
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="delivery-range">
       <div style={row}>
         <SegmentedControl<string> label={t("rangePicker")} size="sm" value={mode} onChange={pick}
           testId="delivery-range-picker" options={options} />
@@ -154,7 +154,7 @@ export function SortPicker({ value, metrics, onChange }: {
 }) {
   const t = useRangeT();
   return (
-    <span style={{ ...row, gap: 6 }} data-testid="delivery-sort">
+    <span style={{ ...row, gap: SPACE.xs }} data-testid="delivery-sort">
       <span style={small}>{t("sortLabel")}</span>
       <Select size="sm" aria-label={t("sortLabel")} value={value} onChange={(e) => onChange(e.target.value)}
         style={{ width: "auto", minWidth: 170 }}
@@ -181,7 +181,7 @@ function TrendChart({ rows, series, height = 220 }: {
     <div style={{ width: "100%", height }} aria-hidden>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={{ top: 6, right: 10, bottom: 4, left: Y_AXIS.marginLeft }}>
-          <XAxis dataKey="label" tick={{ fontSize: 10, fill: axis }} interval="preserveStartEnd" minTickGap={10} />
+          <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: axis }} interval="preserveStartEnd" minTickGap={10} />
           <YAxis tick={{ fontSize: Y_AXIS.fontSize, fill: axis }} width={Y_AXIS.width} />
           <Tooltip {...CHART_TOOLTIP} />
           {series.length > 1 && <Legend wrapperStyle={{ fontSize: TYPE.caption }} />}
@@ -254,7 +254,7 @@ export function AppTrend({ app }: { app: DeliveryApp }) {
 // ── delivery flow ────────────────────────────────────────────────────────────────────────────────────────────────
 
 function FlowPointChip({ label }: { label: string }) {
-  return <span style={{ display: "inline-flex", padding: "6px 10px", borderRadius: 999, border: `1px solid ${K.line}`,
+  return <span style={{ display: "inline-flex", padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 999, border: `1px solid ${K.line}`,
     background: K.card, fontSize: TYPE.small, fontWeight: 600, color: K.ink, whiteSpace: "nowrap" }}>{label}</span>;
 }
 
@@ -267,7 +267,7 @@ export function FlowDiagram({ app, stepLabel }: { app: DeliveryApp; stepLabel: (
   return (
     <Section title={t("secFlow")} description={t("secFlowDesc")} testId="delivery-flow">
       {!any ? <span style={small}>{t("flowNone")}</span> : (
-        <div style={{ display: "grid", gap: 10 }}>
+        <div style={{ display: "grid", gap: SPACE.sm }}>
           {slow && <span style={{ ...small, color: K.ink2 }} data-testid="delivery-flow-summary">
             {t("flowSummary", stepLabel(slow.segment), fmtHours(slow.p50_h), fmtHours(slow.p95_h))}</span>}
           <ol aria-label={t("secFlow")} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex",
@@ -276,7 +276,7 @@ export function FlowDiagram({ app, stepLabel }: { app: DeliveryApp; stepLabel: (
             {steps.map((s) => (
               <li key={s.segment} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" }}>
                 <span data-testid={`delivery-flow-${s.segment}`} data-slowest={s.slowest || undefined}
-                  style={{ display: "grid", gap: 3, minWidth: 128, padding: "6px 10px", borderRadius: 8,
+                  style={{ display: "grid", gap: SPACE["2xs"], minWidth: 128, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8,
                     border: `${s.slowest ? 2 : 1}px solid ${s.slowest ? K.amber : K.line2}`,
                     background: s.slowest ? K.amberSoft : "transparent" }}>
                   <span style={{ ...small, color: K.ink2 }}>→ {stepLabel(s.segment)}</span>
@@ -309,14 +309,14 @@ function SmallBars({ rows, dataKey, name, color, height = 180, vertical }: {
       <ResponsiveContainer width="100%" height="100%">
         {vertical ? (
           <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}>
-            <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: axis }} />
-            <YAxis type="category" dataKey="label" width={120} tick={{ fontSize: 10, fill: axis }} />
+            <XAxis type="number" allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: axis }} />
+            <YAxis type="category" dataKey="label" width={120} tick={{ fontSize: TYPE.caption, fill: axis }} />
             <Tooltip {...CHART_TOOLTIP} />
             <Bar dataKey={dataKey} name={name} fill={color} isAnimationActive={false} />
           </BarChart>
         ) : (
           <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: Y_AXIS.marginLeft }}>
-            <XAxis dataKey="label" tick={{ fontSize: 10, fill: axis }} interval={0} angle={-20} textAnchor="end"
+            <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: axis }} interval={0} angle={-20} textAnchor="end"
               height={42} />
             <YAxis allowDecimals={false} tick={{ fontSize: Y_AXIS.fontSize, fill: axis }} width={Y_AXIS.width} />
             <Tooltip {...CHART_TOOLTIP} />
@@ -329,7 +329,7 @@ function SmallBars({ rows, dataKey, name, color, height = 180, vertical }: {
 }
 
 function TextList({ items }: { items: string[] }) {
-  return <ul style={{ ...small, margin: "6px 0 0", paddingLeft: 18 }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
+  return <ul style={{ ...small, margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>{items.map((x) => <li key={x}>{x}</li>)}</ul>;
 }
 
 /** Wait histogram, ejection reasons and the weekly ejection rate of one repo's merge queue. */
@@ -341,7 +341,7 @@ export function QueueCharts({ queue, reasonLabel }: {
   const hist = histRows(queue.wait_histogram);
   const reasons = (queue.reasons ?? []).map((r) => ({ label: reasonLabel(r), n: r.n }));
   const weeks = weeklyRows(queue.weekly);
-  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: 14 };
+  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))", gap: SPACE.md };
   return (
     <div style={grid} data-testid="queue-charts">
       <Section title={t("secHist")} description={t("secHistDesc")} testId="queue-histogram">
@@ -391,14 +391,14 @@ export function ChurnTreemap({ win, dir, onPick }: {
           {rects.map((r) => {
             const label = t("treemapItem", r.item.path, r.item.churn, r.item.commits);
             const box = { position: "absolute", left: `${(r.x / TREE_W) * 100}%`, top: `${(r.y / TREE_H) * 100}%`,
-              width: `${(r.w / TREE_W) * 100}%`, height: `${(r.h / TREE_H) * 100}%`, padding: 1,
+              width: `${(r.w / TREE_W) * 100}%`, height: `${(r.h / TREE_H) * 100}%`, padding: SPACE["2xs"],
               boxSizing: "border-box" } as const;
             const inner = (
               <span style={{ position: "relative", display: "block", width: "100%", height: "100%", borderRadius: 4,
                 overflow: "hidden", background: K.card, border: `1px solid ${K.line}`, textAlign: "left" }}>
                 <span aria-hidden style={{ position: "absolute", inset: 0, background: K.accent,
                   opacity: 0.12 + 0.5 * (r.item.churn / max) }} />
-                <span style={{ position: "relative", display: "block", padding: "3px 5px", fontSize: TYPE.caption, color: K.ink,
+                <span style={{ position: "relative", display: "block", padding: `${SPACE["2xs"]} ${SPACE.xs}`, fontSize: TYPE.caption, color: K.ink,
                   overflowWrap: "anywhere", lineHeight: 1.25 }}>{r.item.path} <span style={{ color: K.muted }}>
                   {r.item.churn}</span></span>
               </span>

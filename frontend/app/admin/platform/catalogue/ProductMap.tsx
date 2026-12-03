@@ -99,13 +99,13 @@ function ConditionDetail({ c, data }: { c: Conditions; data: CatalogueResp }) {
       {kinds.map((k) => (
         <div key={k} style={{ display: "grid", gap: SPACE.xs }}>
           <span style={{ ...small, fontWeight: 600 }}>{t(COND_LABEL[k])}</span>
-          <span style={{ display: "grid", gap: 3 }}>
+          <span style={{ display: "grid", gap: SPACE["2xs"] }}>
             {(c[k] as string[]).map((name) => {
               const href = k === "settings" ? settingHref(name, data.settings) : null;
               return (
-                <span key={name} style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                <span key={name} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, flexWrap: "wrap" }}>
                   <Code>{name}</Code>
-                  {href && <a href={href} style={{ ...small, color: K.accentDeep, display: "inline-flex", gap: 3,
+                  {href && <a href={href} style={{ ...small, color: K.accentDeep, display: "inline-flex", gap: SPACE["2xs"],
                     alignItems: "center" }}><SlidersHorizontal size={11} /> {t("openSetting")}</a>}
                 </span>
               );
@@ -131,8 +131,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function IdChip({ id, onClick }: { id: string; onClick?: () => void }) {
   return onClick
     ? <LinkButton size="sm" onClick={onClick} testId={`catalogue-open-${id}`}
-      style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px", fontFamily: mono }}>{id}</LinkButton>
-    : <span style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: "2px 7px", fontFamily: mono,
+      style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE["2xs"]} ${SPACE.sm}`, fontFamily: mono }}>{id}</LinkButton>
+    : <span style={{ border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE["2xs"]} ${SPACE.sm}`, fontFamily: mono,
       fontSize: TYPE.caption, color: K.ink }}>{id}</span>;
 }
 
@@ -146,7 +146,7 @@ function AppsTab({ data, go }: { data: CatalogueResp; go: (tab: Tab, app: string
       {data.apps.map((a) => (
         <Section key={a.id} testId={`catalogue-app-${a.id}`} title={localName(a, lang)}
           description={a.repo ? <Code>{a.repo}</Code> : undefined}
-          bodyStyle={{ display: "grid", gap: 10 }}>
+          bodyStyle={{ display: "grid", gap: SPACE.sm }}>
           <div style={{ fontSize: TYPE.small, color: K.ink, lineHeight: 1.55 }}>{localSummary(a, lang)}</div>
           <div style={small}>{t("featuresOf", a.features ?? 0, a.live ?? 0)}
             {a.surface ? <> · {t("surfaceOf", a.surface)}</> : null}</div>
@@ -208,7 +208,7 @@ function FeatureDrawer({ f, data, onClose, openFeature, openLink }: {
         )}
         {f.guide && (
           <Field label={t("guide")}>
-            <a href={docHref(f.guide)} style={{ color: K.accentDeep, display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <a href={docHref(f.guide)} style={{ color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
               <BookOpen size={13} /> {t("openGuide")}</a>
           </Field>
         )}
@@ -279,14 +279,14 @@ function LinkDrawer({ i, data, onClose, openFeature }: {
           {i.personal_data && <Badge tone="warning">{t("colPersonal")}</Badge>}
         </div>
         <Field label={t("colFromTo")}>
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", flexWrap: "wrap" }}>
             <strong><AppName id={i.producer} data={data} /></strong> <ArrowRight size={13} />
             {i.consumers.map((c, n) => <span key={c}><AppName id={c} data={data} />{n < i.consumers.length - 1 && ","}</span>)}
           </span>
         </Field>
         <Field label={t("contracts")}>
           {i.contracts.length
-            ? <span style={{ display: "grid", gap: 3 }}>
+            ? <span style={{ display: "grid", gap: SPACE["2xs"] }}>
               {i.contracts.map((c) => <span key={c.file}><Code>{c.file}</Code> <span style={small}>v{c.version}</span></span>)}
               <span style={small}>{t("contractsWhere")}</span>
             </span>
@@ -328,7 +328,7 @@ function LinksTab({ data, onOpen }: { data: CatalogueResp; onOpen: (id: string) 
       cell: ({ row: { original: i } }) => <span style={small}>{t(KIND_LABEL[i.kind] ?? "kindm2m")}</span> },
     { id: "contract", header: t("colContract"), accessorFn: (i) => i.contracts.map((c) => c.file).join(" "),
       cell: ({ row: { original: i } }) => i.contracts.length
-        ? <span style={{ display: "grid", gap: 1 }}>{i.contracts.slice(0, 2).map((c) => <Code key={c.file}>{c.file}</Code>)}
+        ? <span style={{ display: "grid", gap: SPACE["2xs"] }}>{i.contracts.slice(0, 2).map((c) => <Code key={c.file}>{c.file}</Code>)}
           {i.contracts.length > 2 && <span style={small}>+{i.contracts.length - 2}</span>}</span>
         : <span style={small}>—</span> },
     { id: "needs", header: t("colNeeds"), enableSorting: false,
@@ -370,7 +370,7 @@ function JourneysTab({ data, openFeature, openLink }: {
           title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }}><Code nowrap>{j.id}</Code>
             {localName(j, lang)}</span>}
           description={localSummary(j, lang)} bodyStyle={{ display: "grid", gap: SPACE.md }}>
-          <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: 10 }}>
+          <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: SPACE.sm }}>
             {j.steps.map((s, n) => (
               <li key={n} style={{ fontSize: TYPE.small, color: K.ink }}>
                 <div style={{ fontWeight: 600, marginBottom: SPACE.xs }}>{localName(s, lang)}</div>
@@ -440,7 +440,7 @@ function GraphTab({ data }: { data: CatalogueResp }) {
                 <path d={`M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`} fill="none" stroke={K.muted} strokeWidth={1.4}
                   markerEnd="url(#catalogue-arrow)" />
                 <circle cx={mx} cy={my} r={10} fill={K.card} stroke={K.line} />
-                <text x={mx} y={my + 4} textAnchor="middle" fontSize={11} fontFamily={mono} fill={K.ink}>{e.ids.length}</text>
+                <text x={mx} y={my + 4} textAnchor="middle" fontSize={TYPE.caption} fontFamily={mono} fill={K.ink}>{e.ids.length}</text>
               </g>
             );
           })}
@@ -450,7 +450,7 @@ function GraphTab({ data }: { data: CatalogueResp }) {
               <g key={n}>
                 <rect x={p.x - 62} y={p.y - 20} width={124} height={40} rx={10}
                   fill={n === EXTERNAL ? K.panel : K.accentTint} stroke={n === EXTERNAL ? K.line : K.accentBorder} />
-                <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize={12} fontWeight={600} fill={K.ink}>
+                <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize={TYPE.caption} fontWeight={600} fill={K.ink}>
                   {label(n)}</text>
               </g>
             );
@@ -461,7 +461,7 @@ function GraphTab({ data }: { data: CatalogueResp }) {
         <div style={{ display: "grid" }}>
           {edges.map((e) => (
             <div key={`${e.from}-${e.to}`} style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center",
-              padding: "8px 14px", borderTop: `1px solid ${K.line}`, fontSize: TYPE.small }}>
+              padding: `${SPACE.sm} ${SPACE.md}`, borderTop: `1px solid ${K.line}`, fontSize: TYPE.small }}>
               <strong>{label(e.from)}</strong> <ArrowRight size={12} /> <strong>{label(e.to)}</strong>
               <span style={chipRow}>{e.ids.map((id) => <IdChip key={id} id={id} />)}</span>
             </div>
@@ -476,7 +476,7 @@ function GraphTab({ data }: { data: CatalogueResp }) {
 
 function Kpis({ counts, t }: { counts: ReturnType<typeof summaryCounts>; t: CT }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm }}>
       <KpiTile label={t("kpiApps")} value={counts.apps} testId="catalogue-kpi-apps" />
       <KpiTile label={t("kpiFeatures")} value={counts.features} hint={t("kpiLive", counts.live)} hintTone="success"
         testId="catalogue-kpi-features" />
@@ -524,7 +524,7 @@ function Content({ data, t }: { data: CatalogueResp; t: CT }) {
   const changeTab = (next: string) => setMany({ tab: next === "apps" ? null : next, q: null, app: null, status: null,
     role: null, cond: null, kind: null });
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <Kpis counts={counts} t={t} />
       <Tabs ariaLabel={t("title")} active={tab} onChange={changeTab} testId="catalogue-tabs" tabs={[
         { key: "apps", label: t("tabApps"), count: counts.apps },
