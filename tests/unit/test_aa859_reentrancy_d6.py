@@ -13,7 +13,8 @@ from api.routers import v1_tours
 from tests.unit.test_aa859_tenant_pool_reentrancy import TENANT_ID, _conn, _ReentrancyGuardPool, _request
 
 VERSION_ID = str(uuid4())
-_ROW = {"id": VERSION_ID, "published_tour_id": uuid4(), "version_number": 1, "rewritten_content": "{}"}
+_ROW = {"id": VERSION_ID, "published_tour_id": uuid4(), "version_number": 1, "rewritten_content": "{}",
+        "status": "ai_generated", "edit_source": "ai_generated", "qa_status": "passed", "policy_hold": False}
 
 
 def _version_conn():

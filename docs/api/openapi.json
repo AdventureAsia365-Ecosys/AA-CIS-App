@@ -73415,7 +73415,7 @@
     },
     "/v1/tours/my-versions": {
       "get": {
-        "description": "List tenant's own rewritten versions.\n\nAA-990: each row also carries `master_updated_at` (when Adventure Asia last changed the Master text of the\ntour) and `master_newer` (true when that is later than the version's `created_at`). Read-only, informational:\nnothing in the tenant's version is changed.",
+        "description": "List tenant's own rewritten versions.\n\nAA-990: each row also carries `master_updated_at` (when Adventure Asia last changed the Master text of the\ntour) and `master_newer` (true when that is later than the version's `created_at`). Read-only, informational:\nnothing in the tenant's version is changed. AA-1372: and `site_state` / `site_reason` (_agency_approval.py).",
         "operationId": "list_my_versions_v1_tours_my_versions_get",
         "parameters": [
           {
@@ -73764,7 +73764,7 @@
     },
     "/v1/tours/versions/{version_id}": {
       "get": {
-        "description": "Get version detail with AA original for before/after diff.\n\nAA-990: also `master_updated_at` and `master_newer` (see GET /v1/tours/my-versions).",
+        "description": "Get version detail with AA original for before/after diff.\n\nAA-990 / AA-1372: also `master_updated_at`, `master_newer`, `site_state`, `site_reason` (see /my-versions).",
         "operationId": "get_version_v1_tours_versions__version_id__get",
         "parameters": [
           {
@@ -73808,7 +73808,7 @@
         ]
       },
       "patch": {
-        "description": "Approve, reject, or inline-edit a tenant tour version (AA-859 W6: tenant pool behind its flag).",
+        "description": "Approve, reject, or inline-edit a tenant tour version (AA-859 W6 tenant pool; AA-1372: _agency_approval.py).",
         "operationId": "update_version_v1_tours_versions__version_id__patch",
         "parameters": [
           {

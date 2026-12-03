@@ -78,9 +78,11 @@ def _request(conn, flag_on):
 
 
 async def _version(conn, tid, pt, number, status="approved", name="v"):
+    # qa_status passed: AA-1372 lets the agency decide only text AA's gate cleared (the T2 job's normal output)
     return await conn.fetchval(
-        f"INSERT INTO {TTV} (tenant_id, published_tour_id, version_number, rewritten_content, status) "
-        "VALUES ($1, $2, $3, $4::jsonb, $5) RETURNING id", tid, pt, number, json.dumps({"name": name}), status)
+        f"INSERT INTO {TTV} (tenant_id, published_tour_id, version_number, rewritten_content, status, qa_status) "
+        "VALUES ($1, $2, $3, $4::jsonb, $5, 'passed') RETURNING id", tid, pt, number, json.dumps({"name": name}),
+        status)
 
 
 async def _patch(conn, tid, version_id, flag_on, action, content=None):

@@ -31,6 +31,7 @@ from services.photos import covers as _covers
 from services.photos.sync import public_base
 from services.quality import final_contract  # AA-1047 W1 (REPORT-mode exit contract)
 from services.content_generation import t2_fact_lock  # AA-1144 D8: an agency edit keeps the tour facts
+from api.routers import _agency_approval as _aa  # AA-1372: site state, 409 on an unfinished version, decision audit
 from api.routers._tenant_projection import (
     project_billing, project_raw, project_tour, project_version,
     tenant_status_filter, tenant_version_status,
@@ -775,7 +776,7 @@ async def list_my_versions(
 
     AA-990: each row also carries `master_updated_at` (when Adventure Asia last changed the Master text of the
     tour) and `master_newer` (true when that is later than the version's `created_at`). Read-only, informational:
-    nothing in the tenant's version is changed."""
+    nothing in the tenant's version is changed. AA-1372: and `site_state` / `site_reason` (_agency_approval.py)."""
     tenant_id = tenant["sub"]
     offset = (page - 1) * page_size
 
@@ -806,8 +807,9 @@ async def list_my_versions(
         rows = await _with_job_status(request.app.state.pool, rows, "_job_id")
 
     return {
-        "data": [_with_allowance({**project_version(r), **{k: v for k, v in sv.items() if k != "tour_id"}})
-                 for r, sv in zip(rows, served)],
+        "data": await _aa.with_site_state(request.app.state.pool, tenant_id, [
+            _with_allowance({**project_version(r), **{k: v for k, v in sv.items() if k != "tour_id"}})
+            for r, sv in zip(rows, served)]),
         "pagination": {"page": page, "page_size": page_size,
                        "total": total, "pages": -(-total // page_size)},
     }
@@ -1069,7 +1071,7 @@ async def get_version(
 ):
     """Get version detail with AA original for before/after diff.
 
-    AA-990: also `master_updated_at` and `master_newer` (see GET /v1/tours/my-versions)."""
+    AA-990 / AA-1372: also `master_updated_at`, `master_newer`, `site_state`, `site_reason` (see /my-versions)."""
     tenant_id = tenant["sub"]
     _require_uuid(version_id, "Version not found")
 
@@ -1094,11 +1096,11 @@ async def get_version(
 
     # AA-770 (S233) — scores and QA state stay admin-side (/admin/content-quality).
     # AA-796 — and the score-derived needs_review status reads as ai_generated.
-    return _with_allowance({
+    return (await _aa.with_site_state(request.app.state.pool, tenant_id, [_with_allowance({
         **project_version(row),
         **{k: v for k, v in served.items() if k != "tour_id"},
         "version_history": [project_version(h) for h in history],
-    })
+    })]))[0]
 
 
 # AA-566 Phần B.2 — tenant-facing DOCX export, one version at a time (matches Admin Master
@@ -1303,11 +1305,7 @@ class VersionActionRequest(_BM):
 AA859_TTV_LOCK_CLASS = 859
 VERSION_CONFLICT_DETAIL = "version_conflict: another edit of this tour was saved at the same time, reload and retry"
 
-_VERSION_OWN_ROW_SQL = """
-            SELECT id, published_tour_id, version_number, rewritten_content
-            FROM gold_aa_internal.tenant_tour_versions
-            WHERE id = $1::uuid AND tenant_id = $2::uuid
-        """
+_VERSION_OWN_ROW_SQL = _aa.VERSION_OWN_ROW_SQL   # AA-1372 moved it beside the 409 check (+ qa_status, policy_hold)
 _VERSION_EDIT_LOCK_SQL = "SELECT pg_advisory_xact_lock($1::int, hashtext($2::text || ':' || $3::text))"
 _VERSION_NEXT_NUMBER_SQL = """
                 SELECT COALESCE(MAX(version_number), 0) + 1
@@ -1324,11 +1322,7 @@ _VERSION_EDIT_INSERT_SQL = """
                         'tenant_edit', NOW(), $6)
                 RETURNING id
             """
-_VERSION_STATUS_UPDATE_SQL = """
-                UPDATE gold_aa_internal.tenant_tour_versions
-                SET status = $1, edited_at = NOW()
-                WHERE id = $2::uuid AND tenant_id = $3::uuid
-            """
+_VERSION_STATUS_UPDATE_SQL = _aa.VERSION_STATUS_UPDATE_SQL   # approve / reject (AA-1372 moved it, unchanged)
 
 
 @router.patch("/versions/{version_id}")
@@ -1338,7 +1332,7 @@ async def update_version(
     request: Request,
     tenant=Depends(get_tenant),
 ):
-    """Approve, reject, or inline-edit a tenant tour version (AA-859 W6: tenant pool behind its flag)."""
+    """Approve, reject, or inline-edit a tenant tour version (AA-859 W6 tenant pool; AA-1372: _agency_approval.py)."""
     tenant_id = tenant["sub"]
     _require_uuid(version_id, "Version not found")
 
@@ -1367,6 +1361,7 @@ async def update_version(
     if "changes" in out:
         await t2_fact_lock.audit(request.app.state.pool, **audit, details={
             "membership_id": tenant.get("mid"), "new_version_id": out["new_version_id"], "changes": out.pop("changes")})
+    await _aa.audit_decision(request.app.state.pool, out, tenant, editor, version_id)
     return out
 
 
@@ -1406,6 +1401,7 @@ async def _apply_version_action(conn, tenant_id, version_id: str, body: VersionA
         return {"status": "edited", "new_version_id": str(new_id), "version_number": next_ver,
                 "changes": t2_fact_lock.audit_changes(parent, content)}   # the route pops it into the audit row
 
+    _aa.refuse_unfinished(row)   # AA-1372: 409 when there is nothing to show yet
     new_status = "approved" if body.action == "approve" else "rejected"
     await conn.execute(_VERSION_STATUS_UPDATE_SQL, new_status, version_id, tenant_id)
     if new_status == "approved":   # AA-1047 W1: the tenant's approve is an exit too (REPORT mode, log only)
@@ -1417,7 +1413,6 @@ async def _apply_version_action(conn, tenant_id, version_id: str, body: VersionA
                 rc = {}
         final_contract.log_tenant_edit(final_contract.T2, "tenant_approve", content=rc, actual="approved")
     return {"status": new_status, "version_id": version_id}
-# P3 complete Tue May  5 11:42:07 +07 2026
 
 
 # AA-859 (PR-D6): PATCH /v1/tours/{tour_id}/approve removed. No caller in frontend/ (its last one,

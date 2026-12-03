@@ -229,7 +229,9 @@ MID = str(uuid4())
 
 def _route_conn(base_row=None):
     conn = fc._conn(fetchrow=[{"id": VERSION_ID, "published_tour_id": PUBLISHED_TOUR_ID, "version_number": 2,
-                               "rewritten_content": json.dumps(PARENT)}, base_row or {"aa_itineraries": ITINERARY}])
+                               "rewritten_content": json.dumps(PARENT), "status": "ai_generated",
+                               "edit_source": "ai_generated", "qa_status": "passed", "policy_hold": False},
+                              base_row or {"aa_itineraries": ITINERARY}])
     conn.inserted = []
     new_id = uuid4()
 
@@ -306,7 +308,8 @@ async def test_route_status_change_writes_no_edit_audit():
     body = v1_tours.VersionActionRequest(action="approve")
     out = await v1_tours.update_version(VERSION_ID, body, request, tenant={"sub": str(fc.TENANT_ID)})
     assert out == {"status": "approved", "version_id": VERSION_ID}
-    assert _audit_rows(request) == []
+    # AA-1372: an approve writes its own decision row (who put the text on the site), never an edit row.
+    assert [row[3] for row in _audit_rows(request)] == [TenantAuditAction.TOUR_VERSION_APPROVED]
 
 
 def test_audit_actions():

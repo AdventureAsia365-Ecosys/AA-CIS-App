@@ -121,6 +121,16 @@ def _sqls(conn):
     return [c.args[0] for m in (conn.fetch, conn.fetchrow, conn.fetchval) for c in m.call_args_list]
 
 
+@pytest.fixture(autouse=True)
+def _no_site_state(monkeypatch):
+    """AA-1372's site-state annotation is its own best-effort MAIN read after the tenant block, covered in
+    test_aa1372_site_state_route.py; here it is a pass-through so "MAIN untouched by the tenant data path" stays
+    exact."""
+    async def passthrough(pool, tenant_id, items):
+        return items
+    monkeypatch.setattr(v1_tours._aa, "with_site_state", passthrough)
+
+
 # ── fail-closed matrix ────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("call,row,route", ROUTES)

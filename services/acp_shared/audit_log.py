@@ -56,6 +56,10 @@ class TenantAuditAction:
     # old / new sha256) and an edit refused because it changed a tour fact (details: locked fields, no text)
     TOUR_VERSION_EDITED = "tenant_tour_version.edited"
     TOUR_VERSION_EDIT_REFUSED = "tenant_tour_version.edit_refused"
+    # AA-1372 — the agency approved a T2 version ("Show on my site": publishable on its TripPlanner site, CIS 521) or
+    # rejected it; details: membership_id, status
+    TOUR_VERSION_APPROVED = "tenant_tour_version.approved"
+    TOUR_VERSION_REJECTED = "tenant_tour_version.rejected"
     CONTENT_UNPUBLISHED = "content_piece.unpublished"  # AA-815 — tenant removed a published post
     # AA-1039 (option A) — tenant clicked "Put back online" on a page the tour retirement moved to draft; details: the
     # outcome (published / already_online / changed_on_wordpress) and the WordPress status read before acting
