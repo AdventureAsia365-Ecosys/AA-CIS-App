@@ -598,7 +598,7 @@ export default function BrandIdentityEditor() {
           </div>
 
           {/* Right panel — form */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: `${SPACE.xl} ${SPACE["2xl"]} ${SPACE["4xl"]}` }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "28px 36px 56px" /* the kit PageFrame padding: raw until the kit exports it */ }}>
             {!isNew && !selected ? (
               <div style={{ paddingTop: SPACE["5xl"], textAlign: "center", color: K.muted, fontSize: TYPE.body }}>
                 {t("selectBefore")}<strong>{t("new")}</strong>{t("selectAfter")}

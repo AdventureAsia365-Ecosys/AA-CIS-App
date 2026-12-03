@@ -49,7 +49,8 @@ def test_phone_shows_only_the_current_label_and_keeps_the_others_accessible():
 
 def test_phone_pills_and_connectors_are_compact():
     src = _stepper()
-    assert 'padding: isPhone ? "7px 8px" : "7px 14px"' in src
+    # AA-1288: on the kit spacing scale (8 px all round on a phone, 8 / 12 px on a desktop).
+    assert 'padding: isPhone ? `${SPACE.sm} ${SPACE.sm}` : `${SPACE.sm} ${SPACE.md}`' in src
     assert "width: isPhone ? 8 : 20" in src
 
 

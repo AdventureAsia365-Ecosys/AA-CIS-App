@@ -50,7 +50,8 @@ test("on a phone only the current step shows its label; the others keep it for s
 
 test("the phone pills and connectors are compact (five steps fit 358 px)", () => {
   const src = stepper();
-  assert.match(src, /padding: isPhone \? "7px 8px" : "7px 14px"/);
+  // AA-1288: on the kit spacing scale (8 px all round on a phone, 8 / 12 px on a desktop).
+  assert.match(src, /padding: isPhone \? `\$\{SPACE\.sm\} \$\{SPACE\.sm\}` : `\$\{SPACE\.sm\} \$\{SPACE\.md\}`/);
   assert.match(src, /width: isPhone \? 8 : 20/);
   // A label is one line; a step never shrinks its number dot.
   assert.match(src, /whiteSpace: "nowrap"/);

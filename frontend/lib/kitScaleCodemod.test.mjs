@@ -160,6 +160,10 @@ test("off-scale snap: nearest step, a tie goes to the smaller step, never to 0, 
     "SPACE.lg", "space(5)", "SPACE.xl", "SPACE.xl", 'SPACE["2xl"]', 'SPACE["5xl"]',
   ]);
   assert.equal(spaceExpr(6), null, "default mode: on-scale only");
+  assert.equal(spaceExpr(36, true), null, "36 px is the kit frame inset: never snapped");
+  assert.equal(run('import { K } from "../../_kit";\nexport const s = { padding: isPhone ? "12px 16px" : "14px 36px", c: K.ink };\n',
+    { offScale: true }).split("\n")[1], 'export const s = { padding: isPhone ? "12px 16px" : "14px 36px", c: K.ink };',
+    "a frame-aligned shorthand stays whole (both branches)");
   assert.equal(spaceExpr(0, true), null, "0 is not a spacing token");
   const font = (px) => fontExpr(px, true, true);
   assert.deepEqual([9, 11, 12.5, 13.5, 14.5, 15, 17, 18, 22, 26, 36].map(font), [

@@ -63,7 +63,8 @@ test("F2: the Master Content table sits at the header's inset (36 px, 16 px on a
 test("F2: every DataTable on the Upload page sits in the card inset (TableInset)", () => {
   const src = code("upload/page.tsx");
   assert.match(src, /function TableInset\(/);
-  assert.match(src, /padding: "10px 20px 16px"/);
+  // AA-1288: the inset is on the kit spacing scale (8 / 20 / 16 px); 20 px matches the card padding.
+  assert.match(src, /padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`/);
   // ReadyToursTable's own DataTable is wrapped where ReadyToursTable is used, so its body is skipped.
   const rtStart = src.indexOf("function ReadyToursTable(");
   const rtEnd = src.indexOf("\nfunction ", rtStart + 1);

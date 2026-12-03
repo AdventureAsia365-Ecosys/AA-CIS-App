@@ -675,7 +675,7 @@ function S1RewritePageInner() {
         {/* ── Sticky Config Panel ─────────────────────────────────────────── */}
         <PageFrameHeader style={{
           position: "sticky", top: 0, zIndex: 20, background: K.card,
-          padding: `${SPACE.md} ${SPACE["2xl"]}`,
+          padding: "12px 36px", /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */
         }}>
           {/* S252 — flex-wrap, not a fixed 4-column grid: at phone width the three selects and the buttons stack. */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-end" }}>

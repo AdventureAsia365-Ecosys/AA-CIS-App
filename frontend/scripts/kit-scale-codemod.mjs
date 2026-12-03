@@ -22,7 +22,8 @@
 // The reviewed mode (AA-1288 slice 2), --off-scale: every positive spacing length snaps to the nearest SPACE step and
 // every font size to the nearest TYPE step, a tie going to the SMALLER step (6 -> 4, 10 -> 8, 14 -> 12, 18 -> 16 px;
 // font 15 -> 14, 18 -> 16, 22 -> 20, 26 -> 24). A smaller step never adds overflow, and one rule for both scales keeps
-// the result predictable. A non-zero length never snaps to 0 (1 px -> 2); font sizes under 12 px go up to the 12 px
+// the result predictable. 36 px, the kit frame inset, is never snapped (FRAME_ALIGNED_PX: a split-page header repeats
+// it to line up with the frame). A non-zero length never snaps to 0 (1 px -> 2); font sizes under 12 px go up to the 12 px
 // floor and above 28 px down to 28 (metric). The audit's half-step table (FONT_SNAP: 12.5 -> 13, 13.5 -> 14) keeps
 // precedence, so slice 1 and slice 2 agree. --svg also rewrites SVG presentation attributes (a chart's tick fontSize,
 // `<text fontSize={11}>`): var() resolves in a presentation attribute in current browsers (checked in Chromium: font-size
@@ -55,10 +56,17 @@ export function nearestStep(px, steps) {
   return best;
 }
 
-/** The SPACE expression for a positive spacing length in px, or null. `offScale` snaps any length (--off-scale). */
+/** Lengths the off-scale snap never moves: 36 px is the kit PageFrame's desktop inset (core/PageFrame.tsx, 28 / 36 / 56
+ *  px), which split-page headers and inner panes repeat so their text lines up with every other page; snapping it to
+ *  32 would misalign them. They stay raw until the kit exports the inset as a token. */
+export const FRAME_ALIGNED_PX = new Set([36]);
+
+/** The SPACE expression for a positive spacing length in px, or null. `offScale` snaps any length (--off-scale)
+ *  except the frame-aligned ones. */
 export function spaceExpr(px, offScale = false) {
   if (!(px > 0)) return null;
-  return SPACE_EXPR[px] ?? (offScale ? SPACE_EXPR[nearestStep(px, SPACE_PX)] : null);
+  if (SPACE_EXPR[px]) return SPACE_EXPR[px];
+  return offScale && !FRAME_ALIGNED_PX.has(px) ? SPACE_EXPR[nearestStep(px, SPACE_PX)] : null;
 }
 
 const FONT_KEYS = new Set(["fontSize", "font-size"]);

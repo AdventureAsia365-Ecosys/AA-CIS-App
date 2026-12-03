@@ -1,4 +1,9 @@
 {
+  "app/admin/_components/BrandIdentityEditor.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
   "app/admin/_components/CompareModal.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
@@ -26,7 +31,7 @@
   },
   "app/admin/master-content/page.tsx": {
     "aa-kit/no-raw-spacing": {
-      "count": 1
+      "count": 5
     }
   },
   "app/admin/overview/_components/AppHealthStrip.tsx": {
@@ -40,6 +45,11 @@
     }
   },
   "app/admin/platform/staff/StaffDirectory.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 1
+    }
+  },
+  "app/admin/s1-rewrite/page.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
     }
