@@ -1,8 +1,8 @@
 """AA-1372 — the Content studio's site state (services/tenant_account/site_state.py) says "live" for exactly the
 versions TripPlanner serves (catalog.v_tenant_tour_v1 under CIS 521's policy), on real Postgres.
 
-Runs on test_aa1372_migration_521's state (404 + 521 applied in one rolled-back transaction); skipped while that module
-is absent (this file can merge only after the 521 migration PR, which brings it). The SQL runs as cis_app (the main pool
+Runs on test_aa1372_migration_521's state (404 + 521 applied in one rolled-back transaction); each test skips while that
+module is absent (this PR ships after the 521 migration PR, which brings it). The SQL runs as cis_app (the main pool
 role). Scenarios per agency: the default (approval on), the agency's value false, an AI version whose QA did not pass,
 a paused AA tour, a tenant without TripPlanner, a rejected version and a replaced one. Invented names only.
 """
@@ -13,7 +13,10 @@ import pytest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(__file__))
-t521 = pytest.importorskip("test_aa1372_migration_521")
+try:
+    import test_aa1372_migration_521 as t521  # noqa: E402  (arrives with the CIS 521 migration PR)
+except ImportError:  # pragma: no cover - this PR is rebased on main once 521 merged; until then every test skips
+    t521 = None
 import test_aa712_migration_228 as t228  # noqa: E402  (seed helpers only)
 import test_aa1094_migration_404 as t404  # noqa: E402
 from test_aa860_migration_245 import rds_like_245  # noqa: E402,F401  (module fixture)
@@ -22,7 +25,12 @@ from test_aa990_migration_289 import migration_255  # noqa: E402,F401  (module a
 from services.tenant_account import site_state  # noqa: E402
 from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL  # noqa: E402
 
-cur = t521.cur   # the fixture (pytest collects it from this module's namespace)
+if t521 is not None:
+    cur = t521.cur   # the fixture (pytest collects it from this module's namespace)
+else:
+    @pytest.fixture
+    def cur():
+        pytest.skip("needs tests/integration/test_aa1372_migration_521.py (the CIS 521 migration PR)")
 
 _PSYCOPG_SQL = (site_state.SITE_STATE_SQL.replace("$1", "%(t)s").replace("$2", "%(ids)s").replace("$3", "%(k)s"))
 
