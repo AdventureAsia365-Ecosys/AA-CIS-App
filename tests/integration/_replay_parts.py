@@ -37,6 +37,10 @@ PARTS = {
     # recipe. Its settings-seed block only: cis.billing.plan_fees_mode, a compiled default the settings tests compare
     # with (test_aa1370_migration_520 applies the whole file).
     "520_": ("-- settings-seed:begin", "-- settings-seed:end"),
+    # AA-1372 (S303): 521 narrows CIS 404's catalog_owner_tenant_text_read (404 is skipped by the replay) and reads
+    # catalog.v_tenant_tour_v1 as catalog_owner. Its settings-seed block only: cis.content.t2_requires_agency_approval,
+    # a compiled default the settings tests compare with (test_aa1372_migration_521 applies the whole file).
+    "521_": ("-- settings-seed:begin", "-- settings-seed:end"),
 }
 
 
