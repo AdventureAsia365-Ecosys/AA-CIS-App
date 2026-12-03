@@ -106,7 +106,7 @@ function Marks({ sig, view, c, top }: { sig: Signals; view: View; c: Colors; top
       {marks.map((a) => (
         <ReferenceLine key={`a${a.id}`} x={Date.parse(a.t)} stroke={(c as Record<string, string>)[a.type] ?? c.deploy}
           strokeDasharray={CHANGE_DASH[a.type] ?? "2 3"} ifOverflow="hidden"
-          label={{ value: CHANGE_LETTER[a.type] ?? "?", position: "top", fontSize: 9, fill: c.axis }} />
+          label={{ value: CHANGE_LETTER[a.type] ?? "?", position: "top", fontSize: TYPE.caption, fill: c.axis }} />
       ))}
     </>
   );
@@ -165,7 +165,7 @@ function Chart({ spec, rows, hidden, onHidden, sig, view, setView, c, spanS }: {
   const top = chartTop(spec, shown);
   const prev = view.compare ? shown.filter((s) => s.previous) : [];
   return (
-    <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid={`status-chart-${spec.id}`}>
+    <div style={{ display: "grid", gap: SPACE.xs, minWidth: 0 }} data-testid={`status-chart-${spec.id}`}>
       <div style={{ fontWeight: 600, color: K.ink, fontSize: TYPE.small }}>{spec.title}</div>
       {spec.sub && <div style={small}>{spec.sub}</div>}
       <Legend spec={spec} hidden={hidden} onHidden={onHidden} />
@@ -176,9 +176,9 @@ function Chart({ spec, rows, hidden, onHidden, sig, view, setView, c, spanS }: {
             onMouseMove={(st) => { const b = at(st); if (drag && b != null) setDrag({ ...drag, b }); }}
             onMouseUp={endDrag} onMouseLeave={() => setDrag(null)}>
             <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={{ fontSize: 10,
+            <XAxis dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tick={{ fontSize: TYPE.caption,
               fill: c.axis }} tickFormatter={(v: number) => tickLabel(v, spanS, lang)} minTickGap={40} />
-            <YAxis width={44} tick={{ fontSize: 10, fill: c.axis }} domain={[0, top]}
+            <YAxis width={44} tick={{ fontSize: TYPE.caption, fill: c.axis }} domain={[0, top]}
               tickFormatter={(v: number) => fmtNum(v, 1)} />
             <Tooltip {...CHART_TOOLTIP} labelFormatter={(v) => tickLabel(Number(v), spanS, lang)}
               formatter={(v) => spec.fmt(typeof v === "number" ? v : null)} />
@@ -273,7 +273,7 @@ export function SignalsCard({ data, view, setView }: {
       {sig.status !== "ok" && <NotMeasured reason={sig.message ?? sig.reason} testId="status-signals-down" />}
       <AnnotationLegend view={view} setView={setView} counts={annCounts(sig, view)} />
       <span style={small}>{t("annShape")} {t("zoomHint")}</span>
-      <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" }}>
+      <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))" }}>
         {all.map((spec) => (
           <Chart key={spec.id} spec={spec} hidden={view.hide[spec.id] ?? []} onHidden={(h) => setHidden(spec.id, h)}
             rows={chartRows(data.buckets, spec.series)} sig={sig} view={view} setView={setView} c={c}

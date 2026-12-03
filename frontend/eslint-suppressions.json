@@ -196,145 +196,19 @@
       "count": 1
     }
   },
-  "app/admin/overview/_components/AlertList.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
   "app/admin/overview/_components/AppHealthStrip.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
     "aa-kit/no-raw-spacing": {
-      "count": 6
+      "count": 1
     }
   },
   "app/admin/overview/_components/BookingFunnelCard.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/overview/_components/CostByAppCard.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/overview/_components/TripPlannerCard.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/overview/_components/opsUi.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/overview/_status/Ack.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/overview/_status/Agencies.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/overview/_status/Apps.tsx": {
     "aa-kit/no-raw-spacing": {
       "count": 1
-    }
-  },
-  "app/admin/overview/_status/Assist.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 7
-    }
-  },
-  "app/admin/overview/_status/AssistLookup.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/overview/_status/AssistOutcome.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/overview/_status/Capacity.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/overview/_status/External.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/overview/_status/Incidents.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 4
-    }
-  },
-  "app/admin/overview/_status/Panels.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 2
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/overview/_status/Services.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/overview/_status/Signals.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 3
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/overview/_status/Slo.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/overview/_status/Timeline.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 1
-    }
-  },
-  "app/admin/overview/_status/Toolbar.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
-    }
-  },
-  "app/admin/overview/_status/Verdict.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
     }
   },
   "app/admin/overview/_status/ui.tsx": {
     "aa-kit/no-raw-font-size": {
       "count": 1
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 2
-    }
-  },
-  "app/admin/overview/page.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 3
     }
   },
   "app/admin/photos/page.tsx": {

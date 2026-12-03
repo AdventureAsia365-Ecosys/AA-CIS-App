@@ -72,7 +72,7 @@ function BookingBody({ data }: { data: BookingData }) {
           data-testid="ops-booking-attention"
           style={{
             marginBottom: SPACE.md,
-            padding: "10px 12px",
+            padding: `${SPACE.sm} ${SPACE.md}`,
             borderRadius: 10,
             background: K.amberSoft,
             color: K.amber,
@@ -91,7 +91,7 @@ function BookingBody({ data }: { data: BookingData }) {
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 130px), 1fr))",
           gap: SPACE.sm,
-          marginBottom: 14,
+          marginBottom: SPACE.md,
         }}
       >
         {STEPS.map((s, i) => {
@@ -104,14 +104,14 @@ function BookingBody({ data }: { data: BookingData }) {
                 background: K.bg,
                 border: `1px solid ${K.line}`,
                 borderRadius: 10,
-                padding: "10px 12px",
+                padding: `${SPACE.sm} ${SPACE.md}`,
               }}
             >
               <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
                 {i + 1}. {t(s.label)}
                 <SourceHint source={BOOKING_SRC.steps[s.key]} />
               </div>
-              <div style={{ fontSize: 22, fontWeight: 600, color: K.ink, fontVariantNumeric: "tabular-nums" }}>
+              <div style={{ fontSize: TYPE.h2, fontWeight: 600, color: K.ink, fontVariantNumeric: "tabular-nums" }}>
                 {fmtInt(data.totals[s.key])}
               </div>
               <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("in8Weeks")}</div>
@@ -145,12 +145,12 @@ function BookingBody({ data }: { data: BookingData }) {
         />
       </div>
 
-      <div style={{ marginTop: 14 }}>
-        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6, display: "flex", alignItems: "center" }}>
+      <div style={{ marginTop: SPACE.md }}>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs, display: "flex", alignItems: "center" }}>
           {t("openCasesNow")} <b style={{ color: K.ink, marginLeft: SPACE.xs }}>{fmtInt(data.open_cases)}</b>
           <SourceHint source={BOOKING_SRC.openCases} />
         </div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }} data-testid="ops-booking-status">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs }} data-testid="ops-booking-status">
           {openStatuses.length === 0 && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noOpenCases")}</span>}
           {openStatuses.map((s) => (
             <StatusChip key={s.status} label={statusLabel(s.status)} n={s.n} />
@@ -170,8 +170,8 @@ function StatusChip({ label, n, muted }: { label: string; n: number; muted?: boo
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 6,
-        padding: "4px 10px",
+        gap: SPACE.xs,
+        padding: `${SPACE.xs} ${SPACE.sm}`,
         borderRadius: 999,
         fontSize: TYPE.caption,
         border: `1px solid ${K.line}`,

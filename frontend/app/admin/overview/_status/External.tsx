@@ -9,7 +9,7 @@
 // a glyph.
 
 import Link from "next/link";
-import { Badge, DataTable, K, useFormat, type ColumnDef, type Tone } from "../../../_kit";
+import { Badge, DataTable, K, useFormat, type ColumnDef, type Tone, SPACE } from "../../../_kit";
 import { fmtNum, inApps, levelTone, type Section, type View } from "@/lib/opsStatus";
 import { externalRowId, externalRowLevel, type External, type ExternalRow, type ExternalSourceInfo }
   from "@/lib/opsStatusP2";
@@ -28,7 +28,7 @@ function ExtStrip({ cells }: { cells: string[] }) {
   const label = t("stripLabel", up, down, cells.length - up - down);
   return (
     <span role="img" aria-label={label} title={label}
-      style={{ display: "inline-flex", gap: 1, alignItems: "stretch", height: 14, width: 200, maxWidth: "100%" }}>
+      style={{ display: "inline-flex", gap: SPACE["2xs"], alignItems: "stretch", height: 14, width: 200, maxWidth: "100%" }}>
       {cells.map((s, i) => <span key={i} style={{ flex: "1 1 0", minWidth: 1, background: CELL[s] ?? K.line,
         borderRadius: 1 }} />)}
     </span>
@@ -71,13 +71,13 @@ function columns(t: PT, app: (id: string) => string): ColumnDef<ExternalRow>[] {
   return [
     { id: "target", header: t("colTarget"), accessorFn: (r) => r.host,
       cell: ({ row }) => (
-        <span style={{ display: "grid", gap: 1 }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
           <b style={{ color: K.ink, overflowWrap: "anywhere" }}>{row.original.host}</b>
           <span style={small}>{app(row.original.app)}</span>
         </span>) },
     { id: "source", header: t("colSource"), accessorFn: (r) => r.source ?? "github",
       cell: ({ row }) => (
-        <span style={{ display: "grid", gap: 1 }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span>{sourceWord(row.original.source, t)}</span>
           {row.original.stale && <span style={{ ...small, color: K.amber }}>{t("srcStopped")}</span>}
         </span>) },
@@ -88,7 +88,7 @@ function columns(t: PT, app: (id: string) => string): ColumnDef<ExternalRow>[] {
       } },
     { id: "http", header: t("colHttp"), accessorFn: (r) => r.http_status ?? null,
       cell: ({ row }) => (
-        <span style={{ display: "grid", gap: 1 }}>
+        <span style={{ display: "grid", gap: SPACE["2xs"] }}>
           <span>{whyCell(row.original, t)}</span>
           {row.original.error && <span style={{ ...small, overflowWrap: "anywhere" }}>{row.original.error}</span>}
         </span>) },

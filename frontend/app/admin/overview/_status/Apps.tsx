@@ -97,7 +97,7 @@ function Tile({ tile, sig, compare }: { tile: AppTile; sig: Signals; compare: bo
   const w = useWords();
   return (
     <div data-testid={`status-app-${tile.app}`} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.md,
-      padding: SPACE.md, background: K.card, display: "grid", gap: 10, minWidth: 0 }}>
+      padding: SPACE.md, background: K.card, display: "grid", gap: SPACE.sm, minWidth: 0 }}>
       <div style={{ ...rowWrap, justifyContent: "space-between" }}>
         <span style={{ fontWeight: 700, color: K.ink }}>{w.app(tile.app)}</span>
         <span title={tile.overall.reason}>

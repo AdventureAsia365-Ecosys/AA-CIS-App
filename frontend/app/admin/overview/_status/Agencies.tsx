@@ -10,7 +10,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
-import { DataTable, K, Select, apiGet, useFormat, useLang, useUrlFilters, type ColumnDef, TYPE } from "../../../_kit";
+import { DataTable, K, Select, apiGet, useFormat, useLang, useUrlFilters, type ColumnDef, TYPE, SPACE } from "../../../_kit";
 import { fmtNum, type View } from "@/lib/opsStatus";
 import { agencyLabel, tenantParam, tenantsQuery, type AgencyRef, type TenantsResp } from "@/lib/opsStatusP2";
 import { fmtUsd } from "@/lib/numberFormat";
@@ -18,7 +18,7 @@ import { Card, NotMeasured, rowWrap, small } from "./ui";
 import { useP2 } from "./Slo";
 
 type PT = ReturnType<typeof useP2>;
-const grid = { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" };
+const grid = { display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" };
 
 function nameCell(a: AgencyRef) {
   return <b style={{ color: K.ink, overflowWrap: "anywhere" }}>{agencyLabel(a)}</b>;
@@ -28,7 +28,7 @@ function Ranking<T extends AgencyRef>({ title, rows, cols, testId, t }: {
   title: string; rows: T[]; cols: ColumnDef<T>[]; testId: string; t: PT;
 }) {
   return (
-    <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid={testId}>
+    <div style={{ display: "grid", gap: SPACE.xs, minWidth: 0 }} data-testid={testId}>
       <b style={{ color: K.ink, fontSize: TYPE.small }}>{title}</b>
       {rows.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
         <DataTable<T> tableId={testId} data={rows} columns={cols} getRowId={(r) => r.tenant_id} searchable={false}
@@ -96,7 +96,7 @@ function ServerErrors({ a, t }: { a: Agency; t: PT }) {
   if (!rows) return null;
   const pct = a.server_error_pct == null ? "—" : `${fmtNum(a.server_error_pct)} %`;
   return (
-    <div style={{ display: "grid", gap: 6, minWidth: 0 }} data-testid="status-agency-5xx">
+    <div style={{ display: "grid", gap: SPACE.xs, minWidth: 0 }} data-testid="status-agency-5xx">
       <b style={{ color: K.ink, fontSize: TYPE.small }}>{t("agServer")}</b>
       <span style={small}>{t("agServerTotals", a.server_errors ?? 0, a.api_calls ?? 0, pct)}</span>
       {rows.length === 0 ? <span style={small}>{t("agEmpty")}</span> : (
@@ -133,7 +133,7 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
   type Stage = (typeof a.by_stage)[number];
   type Cls = (typeof a.ai_errors)[number];
   type Kind = (typeof a.failed_jobs)[number];
-  const box = { display: "grid", gap: 6, minWidth: 0 } as const;
+  const box = { display: "grid", gap: SPACE.xs, minWidth: 0 } as const;
   return (
     <>
       {!a.known && <span style={small}>{t("agUnknown")}</span>}

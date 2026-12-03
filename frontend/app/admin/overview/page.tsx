@@ -24,7 +24,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import {
-  Button, ErrorState, LoadingScreen, PageFrame, PageHeader, ToastProvider, apiGet, useFormat, useUrlFilters,
+  Button, ErrorState, LoadingScreen, PageFrame, PageHeader, ToastProvider, apiGet, useFormat, useUrlFilters, SPACE,
 } from "../../_kit";
 import { usePathname } from "next/navigation";
 import {
@@ -103,12 +103,12 @@ function Countdown({ updatedAt, live }: { updatedAt: number; live: boolean }) {
 
 function Body({ data, view, setView }: { data: StatusResp; view: View; setView: SetView }) {
   const s = data.sections;
-  const grid2 = { display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))" };
+  const grid2 = { display: "grid", gap: SPACE.lg, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 460px), 1fr))" };
   const fresh = { factor: data.thresholds.stale_factor?.value ?? null, nowMs: Date.parse(data.generated_at) };
   const p2 = p2Sections(data);
   return (
     <Freshness.Provider value={fresh}>
-    <div style={{ display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }} data-testid="status-body">
+    <div style={{ display: "grid", gap: SPACE.lg, gridTemplateColumns: "minmax(0, 1fr)" }} data-testid="status-body">
       <AnomalyBanner section={s.anomaly} view={view} />
       <VerdictCard verdict={data.verdict} view={view} setView={setView} rules={data.acks?.rules}
         canAck={!!data.viewer?.can_ack} trail={data.acks?.recent ?? []} />
@@ -177,7 +177,7 @@ function StatusPage() {
   return (
     <PageFrame>
       <PageHeader title={t("title")} description={t("description")}
-        actions={<span style={{ display: "inline-flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        actions={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
           <Countdown updatedAt={res.dataUpdatedAt} live={live} />
           <Button variant="ghost" onClick={() => res.refetch()}>{res.isFetching ? t("refreshing") : t("refresh")}</Button>
         </span>} />

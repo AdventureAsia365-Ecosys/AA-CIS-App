@@ -163,7 +163,7 @@ function CostBody({ data }: { data: CostData }) {
   return (
     <>
       {!data.has_aws_data && (
-        <div style={{ fontSize: TYPE.caption, color: K.amber, marginBottom: 10 }}>
+        <div style={{ fontSize: TYPE.caption, color: K.amber, marginBottom: SPACE.sm }}>
           {t("noAwsYet")}
         </div>
       )}
@@ -179,7 +179,7 @@ function CostBody({ data }: { data: CostData }) {
           tableMinWidth={520}
         />
       </div>
-      <ul style={{ margin: "10px 0 0", paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.muted, display: "grid", gap: SPACE["2xs"] }}>
+      <ul style={{ margin: `${SPACE.sm} 0 0`, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.muted, display: "grid", gap: SPACE["2xs"] }}>
         {data.notes.map((n) => (
           <li key={n}>{n}</li>
         ))}

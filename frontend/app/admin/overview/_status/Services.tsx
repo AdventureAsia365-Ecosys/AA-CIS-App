@@ -25,7 +25,7 @@ function Strip({ cells }: { cells: string[] | undefined }) {
   const label = t("stripLabel", String(up), String(down), String(cells.length - up - down));
   return (
     <span role="img" aria-label={label} title={label}
-      style={{ display: "inline-flex", gap: 1, alignItems: "stretch", height: 14, maxWidth: 220 }}>
+      style={{ display: "inline-flex", gap: SPACE["2xs"], alignItems: "stretch", height: 14, maxWidth: 220 }}>
       {cells.map((s, i) => {
         const tone = CELL[s];
         const bg = tone === "success" ? K.success : tone === "warning" ? K.amber : tone === "danger" ? K.danger

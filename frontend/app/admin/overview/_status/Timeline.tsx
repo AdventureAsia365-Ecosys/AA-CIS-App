@@ -183,7 +183,7 @@ function Pipelines({ rows }: { rows: PipelineRow[] }) {
       cell: ({ row }) => stateBadge(row.original.state, row.original.reason, t) },
   ];
   return (
-    <div style={{ display: "grid", gap: 6 }} data-testid="status-pipelines">
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="status-pipelines">
       <div style={{ fontWeight: 600, fontSize: TYPE.small, color: K.ink }}>{t("pipelinesTitle")}</div>
       <span style={small}>{t("pipelinesNote")}</span>
       <DataTable<PipelineRow> tableId="status-pipelines" data={rows} columns={columns} getRowId={(r) => r.key}

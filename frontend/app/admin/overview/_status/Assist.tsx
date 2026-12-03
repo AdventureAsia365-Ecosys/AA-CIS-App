@@ -53,7 +53,7 @@ function Field({ name, children }: { name: string; children: React.ReactNode }) 
 
 function EvidenceLinks({ items }: { items: Evidence[] }) {
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
+    <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
       {items.map((e) => (
         <li key={e.id} style={small}>
           <Link href={e.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{e.label}</Link>: {e.value}
@@ -66,7 +66,7 @@ function EvidenceLinks({ items }: { items: Evidence[] }) {
 function Predictions({ card }: { card: ActionCard }) {
   const t = useAT();
   return (
-    <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE.xs }}>
+    <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE.xs }}>
       {card.predictions.map((p, i) => (
         <li key={i}>
           <Badge tone={confidenceTone(p.confidence)} dot={false}>{t(CONF_KEY[p.confidence])}</Badge>{" "}
@@ -207,7 +207,7 @@ function LlmLine({ answer, running }: { answer: AssistAnswer; running: boolean }
 function EvidenceTab({ answer }: { answer: AssistAnswer }) {
   const t = useAT();
   return (
-    <div style={{ display: "grid", gap: 6 }} data-testid="assist-evidence">
+    <div style={{ display: "grid", gap: SPACE.xs }} data-testid="assist-evidence">
       <EvidenceLinks items={answer.evidence} />
       {answer.evidence.filter((e) => e.untrusted_detail).map((e) => (
         <div key={e.id} style={small}><b>{t("untrusted")}:</b> {e.untrusted_detail}</div>
@@ -219,13 +219,13 @@ function EvidenceTab({ answer }: { answer: AssistAnswer }) {
 function CardsTab({ answer, cards, now, at }: { answer: AssistAnswer; cards: ActionCard[]; now: Date; at: At }) {
   const t = useAT();
   return (
-    <div role="list" style={{ display: "grid", gap: 10 }} data-testid="assist-cards">
+    <div role="list" style={{ display: "grid", gap: SPACE.sm }} data-testid="assist-cards">
       {cards.map((c) => <Card key={c.id} card={c} evidence={answer.evidence} now={now} at={at} />)}
       {cards.length === 0 && <span style={small}>{t("noCards")}</span>}
       {answer.not_proposed.length > 0 && (
         <details data-testid="assist-not-proposed">
           <summary style={{ ...small, cursor: "pointer" }}>{t("notProposed")}</summary>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18, ...small }}>
+          <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, ...small }}>
             {answer.not_proposed.map((n) => <li key={n.action}><b>{n.title}</b>: {n.why}</li>)}
           </ul>
         </details>
@@ -401,7 +401,7 @@ export function AssistSignals({ attentionIds, range }: { attentionIds: string[];
   const extra = extraSignals(res.data?.signals ?? [], attentionIds);
   if (extra.length === 0) return <><TrackRecord /><AssistLookup /></>;
   return (
-    <div data-testid="assist-signals" style={{ display: "grid", gap: 6 }}>
+    <div data-testid="assist-signals" style={{ display: "grid", gap: SPACE.xs }}>
       <span style={label}>{t("signalsTitle")}</span>
       {extra.map((s) => (
         <div key={s.id} style={{ ...rowWrap, padding: `${SPACE.sm} ${SPACE.md}`, border: `1px dashed ${K.line}`, borderRadius: 8 }}

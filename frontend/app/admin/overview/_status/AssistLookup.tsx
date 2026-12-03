@@ -118,7 +118,7 @@ export function AssistLookup() {
   const t = useT(ASSIST);
   const { records, ai, win, windows, setChosen, phrased, ask } = useLookup();
   return (
-    <div data-testid="assist-lookup" style={{ display: "grid", gap: SPACE.sm, padding: "10px 12px", minWidth: 0,
+    <div data-testid="assist-lookup" style={{ display: "grid", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, minWidth: 0,
       border: `1px solid ${K.line}`, borderRadius: 8, background: K.card }}>
       <LookHeader win={win} windows={windows} onPick={setChosen} busy={ai.isFetching || !records.data}
         onPhrase={ask} />

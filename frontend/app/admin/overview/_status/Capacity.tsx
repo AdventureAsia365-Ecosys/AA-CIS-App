@@ -44,10 +44,10 @@ function daysCell(r: ForecastRow, t: ST) {
 function CacheLimit({ r, t }: { r: ForecastRow; t: ST }) {
   const { formatDateTime } = useFormat();
   return (
-    <span style={{ ...rowWrap, gap: 6 }}>
+    <span style={{ ...rowWrap, gap: SPACE.xs }}>
       <span style={small}>{t("fcCacheLimit", `${fmtNum(r.limit_gb ?? 0)} GB`)}</span>
       {r.as_of && (
-        <span data-testid="status-forecast-cache-asof" style={{ ...small, fontSize: TYPE.caption, padding: "0 6px",
+        <span data-testid="status-forecast-cache-asof" style={{ ...small, fontSize: TYPE.caption, padding: `0 ${SPACE.xs}`,
           borderRadius: 8, border: `1px solid ${K.line}`, color: r.stale ? K.muted : K.ink }}>
           {r.stale ? `${t("fcCacheStale")} · ` : ""}{t("fcCacheAsOf", formatDateTime(r.as_of))}
         </span>)}
@@ -116,12 +116,12 @@ export function AnomalyBanner({ section, view }: { section: Section<Anomaly> | u
   const usd = (v: number) => fmtUsd(v, lang);
   return (
     <div role="alert" data-testid="status-anomaly" style={{ border: `1px solid ${K.dangerBorder}`,
-      background: K.dangerTint, borderRadius: 10, padding: "10px 14px", display: "grid", gap: 6 }}>
+      background: K.dangerTint, borderRadius: 10, padding: `${SPACE.sm} ${SPACE.md}`, display: "grid", gap: SPACE.xs }}>
       <span style={{ ...rowWrap, fontWeight: 700, color: K.danger }}>
         <LevelGlyph level="crit" />{t("anomalyTitle")}
         <Link href="/admin/ai-gateway" style={{ ...small, color: K.accentDeep, fontWeight: 600 }}>{t("lAi")}</Link>
       </span>
-      <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: SPACE["2xs"] }}>
+      <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
         {rows.map((r) => (
           <li key={`${r.app}${r.route}${r.hour}`} style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>
             {t("anomalyLine", w.app(r.app), r.route, usd(r.usd), formatDateTime(r.hour),
