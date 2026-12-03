@@ -118,6 +118,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "s1_seo_prefetch": None,
     "source_fanout": None,       # AA-1052 W6: the source-change fan-out marks (database reads and upserts only)
     "staff_directory_reconcile": None, "staff_invite_email": None, "supply_media_purge": None,
+    "staff_security_notice_email": None,   # AA-1373: the sign-in reset notice (SES only, no LLM call)
     "tenant_account_tick": None, "tenant_billing_tick": None, "tenant_provision": None,
     "tenant_backup": None,       # per-tenant CIS backup and restore drill (database + S3 only, no LLM call)
     "tenant_erasure_saga": None,  # the offboarding erasure saga (database reads / writes, queues CIS jobs; no LLM)

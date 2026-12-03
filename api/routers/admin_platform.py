@@ -9,6 +9,8 @@
   POST  /admin/platform/staff/{staff_id}/enable     (C6)
   POST  /admin/platform/staff/{staff_id}/sign-out   "reset": end every session, re-enable if disabled (C6)
   POST  /admin/platform/staff/{staff_id}/sync       retry the Cognito half after a 502 saved_cognito_pending (C6)
+  POST  /admin/platform/staff/{staff_id}/reset-sign-in   AA-1373: authenticator off + signed out everywhere, for a
+                                                    person who lost it (another owner, reason, audited; root ADR 0006e)
   POST  /admin/platform/staff/{staff_id}/invite     queue another invitation e-mail (S242; rate-limited, 429)
   PUT   /admin/platform/staff/{staff_id}/business-owner   set / clear the business-owner marker (AA-1155, owners only,
                                                     audited before and after)
@@ -58,7 +60,7 @@ from api.core import staff_roles, staff_view_as
 from api.core.staff_authz import STAFF_ROLES, request_staff_identity, staff_policy
 from api.core.staff_read_only import request_session_read_only
 from api.routers.admin import verify_admin_secret
-from api.services import staff_custom_roles, staff_directory, staff_invite, staff_presets
+from api.services import staff_custom_roles, staff_directory, staff_invite, staff_presets, staff_sign_in_reset
 from api.services.staff_directory import CognitoDirectory, StaffDirectoryError, WriteResult, get_cognito
 
 router = APIRouter(prefix="/admin/platform", tags=["admin-platform"],
@@ -314,6 +316,41 @@ async def sign_out_staff(staff_id: str, request: Request, cognito: CognitoDirect
 @router.post("/staff/{staff_id}/sync", summary="Retry: make Cognito match the directory row")
 async def sync_staff(staff_id: str, request: Request, cognito: CognitoDirectory = Depends(get_cognito)):
     return await _simple(request, cognito, staff_id, staff_directory.sync_staff)
+
+
+class ResetSignInBody(BaseModel):
+    """AA-1373: why (at least staff_sign_in_reset.REASON_MIN characters after cleaning; the service checks it)."""
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(..., max_length=2000)
+
+
+async def _reset_response(request: Request, result: staff_sign_in_reset.ResetResult) -> JSONResponse:
+    body: dict[str, Any] = {
+        "status": "ok", "operation": staff_sign_in_reset.OPERATION, "steps": result.steps, "notice": result.notice,
+        "staff": await _read_one(request.app.state.pool, uuid.UUID(result.staff_id)),
+    }
+    if result.outcome == staff_sign_in_reset.OUTCOME_NOT_CONFIGURED:
+        body.update(status="reset_not_configured", detail=staff_sign_in_reset.NOT_CONFIGURED_DETAIL)
+        return JSONResponse(body, status_code=503)
+    if result.outcome == staff_sign_in_reset.OUTCOME_FAILED:
+        body.update(status="reset_failed", failed_step=result.failed_step, error_code=result.error_code,
+                    detail=staff_sign_in_reset.FAILED_DETAIL.format(step=result.failed_step, code=result.error_code,
+                                                                     done=", ".join(result.steps) or "none"))
+        return JSONResponse(body, status_code=502)
+    return JSONResponse(body, status_code=200)
+
+
+@router.post("/staff/{staff_id}/reset-sign-in",
+             summary="Reset a person's sign-in: authenticator off, signed out everywhere (another owner)")  # AA-1373
+async def reset_staff_sign_in(staff_id: str, body: ResetSignInBody, request: Request,
+                              cognito: CognitoDirectory = Depends(get_cognito)):
+    sid = _uuid_or_404(staff_id)
+    try:
+        result = await staff_sign_in_reset.reset_sign_in(request.app.state.pool, cognito, actor_id=_actor_id(request),
+                                                         staff_id=str(sid), reason=body.reason)
+    except StaffDirectoryError as exc:
+        raise _refused(exc) from None
+    return await _reset_response(request, result)
 
 
 @router.post("/staff/{staff_id}/invite", status_code=202,

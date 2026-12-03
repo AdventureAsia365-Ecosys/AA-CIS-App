@@ -3,7 +3,9 @@
 The CIS admin Security page (``frontend/app/security``) lets a staff member change their password and enrol, reset or
 remove an authenticator app (TOTP). The Amazon Cognito calls themselves happen in the CIS frontend server (the BFF)
 with the person's own step-up access token; the CIS API holds no Cognito admin right for this (AA-CIS-Infra
-``identity_iam.tf`` denies ``AdminSetUserPassword`` / ``AdminSetUserMFAPreference`` to the CIS task role on purpose).
+``identity_iam.tf`` denies ``AdminSetUserPassword`` to the CIS task role on purpose; ``AdminSetUserMFAPreference`` is
+allowed only for an owner's "Reset sign-in" of another person, api/services/staff_sign_in_reset.py, AA-1373, which
+writes ``staff.security.reset_by_admin`` itself: it is not an event of this route).
 This module is what the BFF asks the CIS API:
 
 - ``check``: who is this token, and may this person change their own sign-in settings here? Never writes a row.
