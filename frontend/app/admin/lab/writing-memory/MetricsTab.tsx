@@ -34,7 +34,7 @@ import { useWmText } from "./useWmText";
 type KpiRow = { writer: Writer; b: WriterBlock };
 
 function H({ children }: { children: React.ReactNode }) {
-  return <h2 style={{ fontSize: TYPE.body, margin: "6px 0 6px" }}>{children}</h2>;
+  return <h2 style={{ fontSize: TYPE.body, margin: `${SPACE.xs} 0 ${SPACE.xs}` }}>{children}</h2>;
 }
 
 function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: () => void }) {
@@ -64,7 +64,7 @@ function KeepModal({ target, onClose }: { target: ReleaseStops | null; onClose: 
   return (
     <Modal open={!!target} onClose={onClose} title={target ? t("keepTitle", target.release_no) : ""}
       footer={<Button variant="primary" onClick={save} disabled={busy || reason.trim().length < 3}>{t("keep")}</Button>}>
-      <div style={{ display: "grid", gap: 10, fontSize: TYPE.small }}>
+      <div style={{ display: "grid", gap: SPACE.sm, fontSize: TYPE.small }}>
         <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>{codes.length ? codes.join(", ") : t("keepAll")}</div>
         <Field label={t("keepReason")} required>
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
@@ -108,7 +108,7 @@ function Queue({ canAdmin }: { canAdmin: boolean }) {
     { accessorKey: "human_label", header: t("colHuman") },
     { id: "act", header: "", enableSorting: false,
       cell: (c) => canAdmin ? (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", justifyContent: "flex-end" }}>
           {(["judge_right", "human_right", "unclear"] as const).map((res) => (
             <Button key={res} size="sm" variant={res === "unclear" ? "ghost" : "secondary"}
               disabled={busy === c.row.original.item_id} onClick={() => resolve(c.row.original, res)}>
@@ -220,7 +220,7 @@ export default function MetricsTab() {
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
         {canAdmin && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
             <Button variant="ghost" onClick={measure} disabled={busy} title={t("runDryTitle")}>
               <Gauge size={14} /> {t("runDry")}</Button>
             <Button onClick={runNow} disabled={busy} title={t("runNowTitle")}><Play size={14} /> {t("runNow")}</Button>
@@ -236,7 +236,7 @@ export default function MetricsTab() {
               <strong style={{ fontSize: TYPE.body }}>{t("week", report.week_start)}</strong>
               {dry && <Badge tone="warning" dot={false}>{t("dryRunBadge")}</Badge>}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: 10 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm }}>
               <KpiTile size="sm" label={t("spend")} value={usd(spend?.month_spent_usd ?? null)}
                 hint={`/ ${usd(spend?.month_cap_usd ?? 25)}`} />
             </div>

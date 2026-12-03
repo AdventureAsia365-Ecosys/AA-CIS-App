@@ -25,7 +25,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, K, Modal, TableSkeleton, apiGet,
   mono, useFormat, useT, useToast, type ColumnDef,
-  Input, Select, Textarea,
+  Input, Select, Textarea, SPACE, TYPE, space,
 } from "../../../_kit";
 import { TenantSelect, useTenants } from "../../_components/TenantSelect";
 import {
@@ -43,11 +43,11 @@ import { useWmText } from "./useWmText";
 const SLOTS = [["r0", "slotR0"], ["eval", "slotEval"], ["shadow", "slotShadow"]] as const;
 
 const inputStyle: React.CSSProperties = {
-  width: "100%", fontSize: 13, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`,
+  width: "100%", fontSize: TYPE.small, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`,
   background: K.card, color: K.ink, boxSizing: "border-box",
 };
 const selectStyle: React.CSSProperties = {
-  fontSize: 12, padding: "6px 8px", borderRadius: 8, border: `1px solid ${K.line}`, background: K.card,
+  fontSize: TYPE.caption, padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, background: K.card,
   color: K.ink, maxWidth: "100%", minWidth: 0,
 };
 
@@ -60,7 +60,7 @@ function EvidenceBadges({ r }: { r: Release }) {
   const evWord = useT(EVIDENCE_WORD_MESSAGES);
   const need = EVIDENCE_NEEDED[r.content_class] ?? [];
   return (
-    <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+    <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
       {SLOTS.map(([slot, label]) => {
         const run = r.evidence?.[slot] ?? null;
         if (!run && !need.includes(slot)) return null;
@@ -122,7 +122,7 @@ function WritersPanel({ active, canAdmin }: { active: ActiveReleases | undefined
     { id: "actions", header: "", enableSorting: false,
       cell: (c) => { const w = c.row.original.w;
         return canAdmin ? (
-          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", flexWrap: "wrap" }}
+          <div style={{ display: "flex", gap: SPACE.xs, justifyContent: "flex-end", flexWrap: "wrap" }}
             onClick={(e) => e.stopPropagation()}>
             <Button size="sm" variant={w.memory_enabled ? "danger" : "secondary"} onClick={() => setFlip(w)}>
               {w.memory_enabled ? t("turnMemoryOff") : t("turnMemoryOn")}</Button>
@@ -133,8 +133,8 @@ function WritersPanel({ active, canAdmin }: { active: ActiveReleases | undefined
 
   return (
     <section>
-      <h2 style={{ fontSize: 15, margin: "0 0 4px" }}>{t("writersTitle")}</h2>
-      <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 8 }}>{t("writersHelp")}</div>
+      <h2 style={{ fontSize: TYPE.body, margin: `0 0 ${SPACE.xs}` }}>{t("writersTitle")}</h2>
+      <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>{t("writersHelp")}</div>
       <DataTable tableId="wm-writers" data={rows} columns={writerCols} getRowId={(x) => x.w.writer}
         paginate={false} tableMinWidth={760} compact emptyTitle={t("writersEmpty")}
         emptyDescription={t("writersEmptyDesc")} />
@@ -143,17 +143,17 @@ function WritersPanel({ active, canAdmin }: { active: ActiveReleases | undefined
         confirmLabel={flip?.memory_enabled ? t("turnMemoryOff") : t("turnMemoryOn")}
         onConfirm={() => flip && patch(flip.writer, { memory_enabled: !flip.memory_enabled },
           flip.memory_enabled ? t("memoryOffDone", flip.writer) : t("memoryOnDone", flip.writer))}
-        body={<div style={{ fontSize: 13, lineHeight: 1.5 }}>
+        body={<div style={{ fontSize: TYPE.small, lineHeight: 1.5 }}>
           {flip?.memory_enabled ? t("memoryOffBody") : t("memoryOnBody")}
         </div>} />
       <Modal open={!!closing} onClose={() => setClosing(null)} title={t("closeTrainTitle", closing ?? "")}
-        footer={<div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+        footer={<div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
           <Button variant="ghost" onClick={() => setClosing(null)}>{t("cancel")}</Button>
           <Button variant="primary" disabled={!closeMonth || busy}
             onClick={() => closing && closeMonth && patch(closing, { train_closed_month: closeMonth },
               t("trainClosed", month, closing))}>{t("closeMonth")}</Button>
         </div>}>
-        <div style={{ display: "grid", gap: 8, fontSize: 13, lineHeight: 1.5 }}>
+        <div style={{ display: "grid", gap: SPACE.sm, fontSize: TYPE.small, lineHeight: 1.5 }}>
           <div>{t("closeMonthHelp")}</div>
           <label>{t("month")}
             <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={inputStyle} /></label>
@@ -193,11 +193,11 @@ function NewDraftModal({ open, onClose, onCreated }: { open: boolean; onClose: (
 
   return (
     <Modal open={open} onClose={onClose} title={t("newDraftTitle")} width={520}
-      footer={<div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+      footer={<div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
         <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
         <Button variant="primary" disabled={bad || busy} onClick={create}>{t("createDraft")}</Button>
       </div>}>
-      <div style={{ display: "grid", gap: 10, fontSize: 13 }}>
+      <div style={{ display: "grid", gap: SPACE.sm, fontSize: TYPE.small }}>
         <label>{t("writer")}
           <Select value={f.writer} onChange={(e) => setF({ ...f, writer: e.target.value as Writer })} style={inputStyle}>
             {WRITERS.map((w) => <option key={w} value={w}>{w}</option>)}
@@ -211,11 +211,11 @@ function NewDraftModal({ open, onClose, onCreated }: { open: boolean; onClose: (
           onChange={(tenant) => setF({ ...f, tenant })} />}
         <label>{t("ruleIds")}
           <Textarea value={f.rules} onChange={(e) => setF({ ...f, rules: e.target.value })} rows={3}
-            style={{ ...inputStyle, fontFamily: mono, fontSize: 12 }} /></label>
+            style={{ ...inputStyle, fontFamily: mono, fontSize: TYPE.caption }} /></label>
         <label>{t("notes")}
           <Input value={f.notes} maxLength={1000} onChange={(e) => setF({ ...f, notes: e.target.value })}
             style={inputStyle} /></label>
-        <div style={{ color: K.muted, fontSize: 12 }}>{t("newDraftHelp")}</div>
+        <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("newDraftHelp")}</div>
       </div>
     </Modal>
   );
@@ -227,11 +227,11 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
   const t = useT(R);
   const { formatDateTime } = useFormat();
   if (!id) return (
-    <div style={{ border: `1px dashed ${K.line}`, borderRadius: 8, padding: 8, color: K.muted, fontSize: 12.5 }}>
+    <div style={{ border: `1px dashed ${K.line}`, borderRadius: 8, padding: SPACE.sm, color: K.muted, fontSize: TYPE.small }}>
       {t("noRunAttached", label)}</div>
   );
   if (!run) return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 8, fontSize: 12.5, color: K.danger }}>
+    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, fontSize: TYPE.small, color: K.danger }}>
       {t("runLead", label)}<span style={{ fontFamily: mono }}>{short(id)}</span>{t("runNotFound")}</div>
   );
   const s = run.summary || {};
@@ -242,8 +242,8 @@ function RunCard({ label, run, id }: { label: string; run: ReleaseRun | null; id
   if (s.stored_hashes) facts.push(t("factHashes", s.stored_hash_match ?? 0, s.stored_hashes));
   if (s.errors) facts.push(t("factErrors", s.errors));
   return (
-    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 8, display: "grid", gap: 4, fontSize: 12.5 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+    <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
+      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
         <b>{label}</b><Badge dot={false}>{run.run_kind}</Badge>
         <Badge tone={run.verdict === "pass" || run.verdict === "baseline" ? "success" : "danger"}>{run.verdict ?? "—"}</Badge>
         <span style={{ fontFamily: mono, color: K.muted }}>{short(run.id)}</span>
@@ -290,9 +290,9 @@ function KappaStrata({ s }: { s: ReleaseRun["summary"] }) {
   const t = useT(R);
   const rows = (s.kappa_strata ?? []).filter((r) => r.dim !== "all");
   return (
-    <details style={{ fontSize: 12 }}>
+    <details style={{ fontSize: TYPE.caption }}>
       <summary style={{ cursor: "pointer", color: K.muted }}>{t("kappaStrataTitle")}</summary>
-      <ul style={{ margin: "4px 0 0", paddingLeft: 18, display: "grid", gap: 2 }}>
+      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
         {rows.map((r) => (
           <li key={`${r.dim}:${r.value}`} style={{ color: r.below ? K.danger : r.measurable ? undefined : K.muted }}>
             {t("kappaStratumRow", stratumLabel(r), r.kappa == null ? "–" : r.kappa.toFixed(3), r.n, r.labels.pass,
@@ -300,7 +300,7 @@ function KappaStrata({ s }: { s: ReleaseRun["summary"] }) {
           </li>))}
       </ul>
       {(s.kappa_strata_below ?? []).length > 0 && (
-        <div style={{ color: K.danger, marginTop: 4 }}>{t("kappaBelow", kappaBar(s), (s.kappa_strata_below ?? []).join(", "))}</div>)}
+        <div style={{ color: K.danger, marginTop: SPACE.xs }}>{t("kappaBelow", kappaBar(s), (s.kappa_strata_below ?? []).join(", "))}</div>)}
     </details>
   );
 }
@@ -326,15 +326,15 @@ function PostActivationCheck({ r }: { r: Release }) {
 
   const codes = Object.entries(report?.violation_codes ?? {});
   return (
-    <div style={{ display: "grid", gap: 6, fontSize: 12.5 }}>
-      <h3 style={{ fontSize: 13, margin: 0 }}>{t("checkTitle")}</h3>
-      <div style={{ color: K.muted, fontSize: 12 }}>{t("checkHelp")}</div>
+    <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
+      <h3 style={{ fontSize: TYPE.small, margin: 0 }}>{t("checkTitle")}</h3>
+      <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("checkHelp")}</div>
       <div><Button size="sm" variant="secondary" disabled={busy} onClick={run}>
         {busy ? t("checking") : t("checkNow")}</Button></div>
       {report && (
-        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: 8, display: "grid", gap: 4 }}
+        <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: SPACE.sm, display: "grid", gap: SPACE.xs }}
           aria-live="polite">
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={checkTone(report.verdict)}>
               {report.verdict in CHECK_VERDICT.en ? verdict(report.verdict) : report.verdict}</Badge>
             <span style={{ color: K.muted }}>{t("cost", Number(report.cost_usd ?? 0).toFixed(2))}</span>
@@ -346,7 +346,7 @@ function PostActivationCheck({ r }: { r: Release }) {
           {codes.length > 0 && <div style={{ color: K.danger }}>{codes.map(([c, n]) =>
             `${label(c)}: ${n}`).join(" · ")}</div>}
           {(report.violating_refs ?? []).length > 0 && (
-            <div style={{ display: "grid", gap: 2 }}>
+            <div style={{ display: "grid", gap: SPACE["2xs"] }}>
               {(report.violating_refs ?? []).slice(0, 10).map((v) => (
                 <div key={`${v.source}-${v.ref}`} style={{ overflowWrap: "anywhere" }}>
                   <span style={{ color: K.muted }}>{v.source}</span>{" "}
@@ -412,8 +412,8 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
       title={r ? t("releaseTitle", r.release_no, r.writer, ownerOf(r)) : t("release")}>
       {q.isLoading || !r ? (q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />
         : <TableSkeleton rows={5} cols={2} />) : (
-        <div style={{ display: "grid", gap: 14, fontSize: 13 }}>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
             <Badge tone={releaseTone(r.status)}>{status(r.status)}</Badge>
             <Badge dot={false}>{r.content_class}</Badge>
             <Badge dot={false}>{t("rulesCount", r.rule_ids.length)}</Badge>
@@ -421,11 +421,11 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
             {r.reverify && <Badge tone="warning">{t("reverifyBecause", r.reverify_reasons.join(", ") || t("flagged"))}</Badge>}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
-            gap: 6, color: K.muted, fontSize: 12.5 }}>
+            gap: SPACE.xs, color: K.muted, fontSize: TYPE.small }}>
             <div>{t("drafted", formatDateTime(r.created_at), actorLabel(r.created_by))}</div>
             {r.tenant_id && <div style={{ overflowWrap: "anywhere" }}>{t("ownerLabel")} <span style={{ color: K.ink }}>
               {ownerOf(r)}</span>
-              <div style={{ fontFamily: mono, fontSize: 11.5 }}>{r.tenant_id}</div></div>}
+              <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>{r.tenant_id}</div></div>}
             <div>{t("approvedLine")} {r.approved_at
               ? t("approvedBy", formatDateTime(r.approved_at), actorLabel(r.approved_by)) : "—"}</div>
             <div>{t("activatedLine")} {r.activated_at ? formatDateTime(r.activated_at) : "—"}</div>
@@ -439,9 +439,9 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
           </div>
           {r.notes && <div style={{ color: K.ink }}>{r.notes}</div>}
 
-          <div style={{ display: "grid", gap: 6 }}>
-            <h3 style={{ fontSize: 13, margin: 0 }}>{t("evidence")}</h3>
-            <div style={{ color: K.muted, fontSize: 12 }}>{t("needs", r.content_class, need.map((n) =>
+          <div style={{ display: "grid", gap: SPACE.xs }}>
+            <h3 style={{ fontSize: TYPE.small, margin: 0 }}>{t("evidence")}</h3>
+            <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("needs", r.content_class, need.map((n) =>
               n === "r0" ? t("needR0") : n === "eval" ? (r.content_class === "empty"
                 ? t("needEvalEmpty") : t("needEval")) : t("needShadow")).join(t("and")))}
             </div>
@@ -450,8 +450,8 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
                 id={slot === "r0" ? r.r0_run_id : slot === "eval" ? r.eval_run_id : r.shadow_run_id} />))}
           </div>
 
-          <div style={{ display: "grid", gap: 4, fontSize: 12.5, color: K.muted }}>
-            <h3 style={{ fontSize: 13, margin: 0, color: K.ink }}>{t("fingerprint")}</h3>
+          <div style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.small, color: K.muted }}>
+            <h3 style={{ fontSize: TYPE.small, margin: 0, color: K.ink }}>{t("fingerprint")}</h3>
             <div>{t("goldenSet", r.fingerprint?.golden_set ?? "—", String(r.fingerprint?.gate_taxonomy ?? "—"))}</div>
             <div>{t("models", r.fingerprint?.writer_route?.model_id ?? "—", r.fingerprint?.judge_route?.model_id ?? "—")}</div>
             <div>{t("promptLabel")} <span style={{ fontFamily: mono }}>{r.fingerprint?.prompt_sha256
@@ -463,16 +463,16 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
           {canAdmin && r.activated_at && <PostActivationCheck key={r.release_id} r={r} />}
 
           {canAdmin && allowed && (
-            <div style={{ display: "grid", gap: 12, borderTop: `1px solid ${K.line}`, paddingTop: 12 }}>
+            <div style={{ display: "grid", gap: SPACE.md, borderTop: `1px solid ${K.line}`, paddingTop: SPACE.md }}>
               {allowed.evidence && (
-                <div style={{ display: "grid", gap: 6 }}>
-                  <h3 style={{ fontSize: 13, margin: 0 }}>{t("attachEvidence")}</h3>
+                <div style={{ display: "grid", gap: SPACE.xs }}>
+                  <h3 style={{ fontSize: TYPE.small, margin: 0 }}>{t("attachEvidence")}</h3>
                   {need.map((slot) => (
-                    <label key={slot} style={{ fontSize: 12.5 }}>{slot === "r0" ? t("r0RunId") : slot === "eval"
+                    <label key={slot} style={{ fontSize: TYPE.small }}>{slot === "r0" ? t("r0RunId") : slot === "eval"
                       ? t("evalRunId") : t("shadowRunId")}
                       <Input value={ev[slot]} onChange={(e) => setEv({ ...ev, [slot]: e.target.value })}
-                        style={{ ...inputStyle, fontFamily: mono, fontSize: 12 }} /></label>))}
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        style={{ ...inputStyle, fontFamily: mono, fontSize: TYPE.caption }} /></label>))}
+                  <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                     {platform && platform.release_id !== r.release_id && r.content_class === "empty" && (
                       <Button size="sm" variant="ghost"
                         onClick={() => setEv({ r0: platform.r0_run_id ?? "", eval: platform.eval_run_id ?? "",
@@ -487,8 +487,8 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
                 </div>
               )}
               {allowed.approve && (
-                <div style={{ display: "grid", gap: 6 }}>
-                  <h3 style={{ fontSize: 13, margin: 0 }}>{t("approve")}</h3>
+                <div style={{ display: "grid", gap: SPACE.xs }}>
+                  <h3 style={{ fontSize: TYPE.small, margin: 0 }}>{t("approve")}</h3>
                   <Input placeholder={t("approvalRefPlaceholder")} value={ref}
                     maxLength={300} onChange={(e) => setRef(e.target.value)} style={inputStyle}
                     aria-label={t("approvalRefAria")} />
@@ -499,25 +499,25 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
                 </div>
               )}
               {allowed.activate && (
-                <div style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: SPACE.xs }}>
                   <div><Button variant="primary" disabled={!!r.activation || busy} onClick={() => setConfirm("activate")}
                     title={r.activation?.detail || t("activateTitle")}>{t("activate")}</Button></div>
-                  {r.activation && <div style={{ color: K.muted, fontSize: 12 }}>{t("notActivatable")}{" "}
+                  {r.activation && <div style={{ color: K.muted, fontSize: TYPE.caption }}>{t("notActivatable")}{" "}
                     {r.activation.detail}</div>}
                 </div>
               )}
               {(allowed.rollback || allowed.reject || r.status === "active") && (
-                <div style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: SPACE.xs }}>
                   <Input placeholder={allowed.rollback ? t("whyRollback") : t("whyReject")} value={reason}
                     onChange={(e) => setReason(e.target.value)} style={inputStyle} maxLength={400}
                     aria-label={allowed.rollback ? t("rollbackAria") : t("rejectAria")} />
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
                     {allowed.rollback && <Button variant="danger" disabled={reason.trim().length < 3 || busy}
                       onClick={() => setConfirm("rollback")}>{t("rollBack")}</Button>}
                     {allowed.reject && <Button variant="danger" disabled={reason.trim().length < 3 || busy}
                       onClick={() => act("reject", { reason: reason.trim() }, () => t("releaseRejected"))}>{t("reject")}</Button>}
                   </div>
-                  {r.status === "active" && !r.previous_release_id && <div style={{ color: K.muted, fontSize: 12 }}>
+                  {r.status === "active" && !r.previous_release_id && <div style={{ color: K.muted, fontSize: TYPE.caption }}>
                     {t("noPrevious")}</div>}
                 </div>
               )}
@@ -526,11 +526,11 @@ function ReleaseDrawer({ releaseId, onClose, canAdmin, active, ownerOf }: { rele
           <ConfirmModal open={confirm === "activate"} onClose={() => setConfirm(null)} busy={busy}
             title={t("activateConfirmTitle", r.release_no, r.writer)} confirmLabel={t("activate")}
             onConfirm={() => act("activate", undefined, (d) => t("activeNow", d.release_no))}
-            body={<div style={{ fontSize: 13, lineHeight: 1.5 }}>{t("activateBody")}</div>} />
+            body={<div style={{ fontSize: TYPE.small, lineHeight: 1.5 }}>{t("activateBody")}</div>} />
           <ConfirmModal open={confirm === "rollback"} onClose={() => setConfirm(null)} busy={busy} destructive
             title={t("rollbackConfirmTitle", r.release_no, r.writer)} confirmLabel={t("rollBack")}
             onConfirm={() => act("rollback", { reason: reason.trim() }, (d) => t("rolledBack", d.release_no))}
-            body={<div style={{ fontSize: 13, lineHeight: 1.5 }}>{t("rollbackBody")}</div>} />
+            body={<div style={{ fontSize: TYPE.small, lineHeight: 1.5 }}>{t("rollbackBody")}</div>} />
         </div>
       )}
     </Drawer>
@@ -585,22 +585,22 @@ export default function ReleasesTab() {
     { accessorKey: "release_no", header: t("colNo"), cell: (c) => `#${c.row.original.release_no}` },
     { accessorKey: "status", header: t("colStatus"),
       cell: (c) => { const r = c.row.original;
-        return <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+        return <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
           <Badge tone={releaseTone(r.status)}>{status(r.status)}</Badge>
           {r.reverify && <Badge tone="warning" dot={false}>{status("reverify")}</Badge>}</div>; } },
     { id: "content", accessorFn: (r) => r.rule_ids.length, header: t("colContent"),
-      cell: (c) => <span style={{ fontSize: 12 }}>{t("contentLine", c.row.original.content_class, c.row.original.rule_ids.length)}</span> },
+      cell: (c) => <span style={{ fontSize: TYPE.caption }}>{t("contentLine", c.row.original.content_class, c.row.original.rule_ids.length)}</span> },
     { id: "evidence", header: t("colEvidence"), enableSorting: false, cell: (c) => <EvidenceBadges r={c.row.original} /> },
     { id: "who", accessorFn: (r) => r.approved_by ?? "", header: t("colWho"),
-      cell: (c) => <span style={{ fontSize: 12 }}>{actorLabel(c.row.original.created_by)} /{" "}
+      cell: (c) => <span style={{ fontSize: TYPE.caption }}>{actorLabel(c.row.original.created_by)} /{" "}
         {actorLabel(c.row.original.approved_by)}</span> },
     { accessorKey: "created_at", header: t("colCreated"),
-      cell: (c) => <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
+      cell: (c) => <span style={{ fontSize: TYPE.caption, whiteSpace: "nowrap" }}>{formatDateTime(c.row.original.created_at)}</span> },
     { accessorKey: "activated_at", header: t("colActivated"),
-      cell: (c) => <span style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+      cell: (c) => <span style={{ fontSize: TYPE.caption, whiteSpace: "nowrap" }}>
         {c.row.original.activated_at ? formatDateTime(c.row.original.activated_at) : "—"}</span> },
     { id: "prompt", header: t("colPrompt"), enableSorting: false,
-      cell: (c) => <span style={{ fontFamily: mono, fontSize: 12, color: K.muted }}>
+      cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted }}>
         {c.row.original.fingerprint?.prompt_sha256 ? c.row.original.fingerprint.prompt_sha256.slice(0, 12) : "—"}</span> },
   ], [ownerOf, t, status, formatDateTime]);
 
@@ -612,19 +612,19 @@ export default function ReleasesTab() {
   // widened the column for both sections and pushed the Writers actions and the toolbar's Columns button off the
   // right edge. Capping the track at the column width keeps each table inside its card, scrolling there.
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 20 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: space(5) }}>
       {active.error ? <ErrorState message={(active.error as Error).message} onRetry={() => active.refetch()} />
         : active.isLoading ? <TableSkeleton rows={4} cols={5} /> : <WritersPanel active={active.data} canAdmin={canAdmin} />}
       <section>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 4 }}>
-          <h2 style={{ fontSize: 15, margin: 0, flex: "1 1 auto" }}>{t("releasesTitle")}</h2>
+        <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap", marginBottom: SPACE.xs }}>
+          <h2 style={{ fontSize: TYPE.body, margin: 0, flex: "1 1 auto" }}>{t("releasesTitle")}</h2>
           {canAdmin && <>
             <Button variant="ghost" onClick={scan} disabled={scanning} title={t("reverifyScanTitle")}>
               {t("reverifyScan")}</Button>
             <Button variant="primary" onClick={() => setCreating(true)}><Plus size={14} /> {t("newDraft")}</Button>
           </>}
         </div>
-        <div style={{ fontSize: 12.5, color: K.muted, marginBottom: 8 }}>
+        <div style={{ fontSize: TYPE.small, color: K.muted, marginBottom: SPACE.sm }}>
           {t("releasesHelp")}
           {shown < total ? t("showing", shown, total) : ""}
         </div>
@@ -632,7 +632,7 @@ export default function ReleasesTab() {
           <DataTable tableId="wm-releases" data={list.data?.items ?? []} columns={cols} getRowId={(r) => r.release_id}
             loading={list.isLoading} onRowClick={(r) => setOpen(r.release_id)} tableMinWidth={1100}
             emptyTitle={t("releasesEmpty")} emptyDescription={t("releasesEmptyDesc")}
-            toolbarExtra={<div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            toolbarExtra={<div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
               <Select value={writer} onChange={(e) => setWriter(e.target.value)} aria-label={t("writerAria")}
                 style={selectStyle}>
                 <option value="">{t("everyWriter")}</option>

@@ -99,7 +99,7 @@ export default function EvalRuns() {
           <Button variant="ghost" size="sm" onClick={() => qc.invalidateQueries({ queryKey: ["eval-runs"] })}>
             <RefreshCw size={14} /> {t("refresh")}</Button>
         } />
-      <div style={{ marginBottom: 14 }} data-testid="eval-runs-tabs">
+      <div style={{ marginBottom: SPACE.md }} data-testid="eval-runs-tabs">
         <Tabs tabs={tabs} active={tab} onChange={setTab} variant="underline" />
       </div>
       {tab === "runs" && (
@@ -122,7 +122,7 @@ function QueryError({ error, onRetry, t }: { error: unknown; onRetry: () => void
 
 const muted = (text: React.ReactNode) => <div style={{ fontSize: TYPE.small, color: K.muted }}>{text}</div>;
 const label = (text: React.ReactNode) => <span style={{ color: K.muted }}>{text}: </span>;
-const inline: React.CSSProperties = { display: "inline-flex", gap: 6, flexWrap: "wrap", alignItems: "center" };
+const inline: React.CSSProperties = { display: "inline-flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" };
 
 // ── runs ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -410,13 +410,13 @@ function ShadowFindings({ findings, t }: { findings: string[]; t: T }) {
 function ClaimList({ claims, t }: { claims: ItemResult["claims"]; t: T }) {
   return (
     <div>
-      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: 6 }}>
+      <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs }}>
         {t("claimsTitle", claims.length)}</div>
       {claims.length === 0 ? muted(t("noClaims")) : (
-        <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: 6, fontSize: TYPE.small }}>
+        <ol style={{ margin: 0, paddingLeft: space(5), display: "grid", gap: SPACE.xs, fontSize: TYPE.small }}>
           {claims.map((c, i) => (
             <li key={i} data-testid="eval-claim">
-              <span style={{ background: markTone(i), borderRadius: 4, padding: "0 3px" }}>{c.claim}</span>{" "}
+              <span style={{ background: markTone(i), borderRadius: 4, padding: `0 ${SPACE["2xs"]}` }}>{c.claim}</span>{" "}
               <Badge tone="warning">{c.policy_class}</Badge> {code(c.field)}
               {c.why && <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("claimWhy")}: {c.why}</div>}
             </li>
@@ -443,10 +443,10 @@ function OutputFields({ r, t }: { r: ItemResult; t: T }) {
   return (
     <div>
       {r.output_source === "scored" && (
-        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: 6 }}>{t("scoredFrom")}</div>
+        <div style={{ fontSize: TYPE.caption, color: K.muted, marginBottom: SPACE.xs }}>{t("scoredFrom")}</div>
       )}
       {r.output_fields.length === 0 ? muted(t("noOutput")) : r.output_fields.map((f) => (
-        <div key={f.field} style={{ marginBottom: 10 }}>
+        <div key={f.field} style={{ marginBottom: SPACE.sm }}>
           <div style={{ fontFamily: mono, fontSize: TYPE.caption, color: K.muted2, marginBottom: SPACE["2xs"] }}>{f.field}</div>
           <MarkedText text={f.text} claims={r.claims} />
         </div>
@@ -569,11 +569,11 @@ function LookupTab({ t }: { t: T }) {
               onChange={(e) => setWorkflow(e.target.value as LineageWorkflow)} />
           </Field>
         </IdForm>
-        {shown && <div style={{ marginTop: 14 }}><LineageView workflow={shown.workflow} objectId={shown.id} t={t} /></div>}
+        {shown && <div style={{ marginTop: SPACE.md }}><LineageView workflow={shown.workflow} objectId={shown.id} t={t} /></div>}
       </Section>
       <Section title={t("fanoutTitle")} description={t("fanoutHelp")} testId="lineage-fanout">
         <IdForm fieldLabel={t("tourId")} onShow={setTourShown} t={t} />
-        {tourShown && <div style={{ marginTop: 14 }}><FanoutView tourId={tourShown} t={t} /></div>}
+        {tourShown && <div style={{ marginTop: SPACE.md }}><FanoutView tourId={tourShown} t={t} /></div>}
       </Section>
     </div>
   );
@@ -625,7 +625,7 @@ function LineageView({ workflow, objectId, t }: { workflow: LineageWorkflow; obj
   if (!q.data) return <QueryError error={q.error} onRetry={() => q.refetch()} t={t} />;
   const l = q.data;
   return (
-    <div style={{ display: "grid", gap: 10 }} data-testid="lineage-view">
+    <div style={{ display: "grid", gap: SPACE.sm }} data-testid="lineage-view">
       <div style={{ ...inline, fontSize: TYPE.small }}>
         <Badge tone={l.complete ? "success" : "warning"}>{l.complete ? t("complete") : t("incomplete")}</Badge>
         {!l.complete && <span>{t("missingFields", l.missing.join(", "))}</span>}

@@ -350,47 +350,6 @@
       "count": 2
     }
   },
-  "app/admin/lab/WritingLabStage.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 9
-    }
-  },
-  "app/admin/lab/eval-runs/EvalRuns.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 10
-    }
-  },
-  "app/admin/lab/writing-memory/ClaimLabelsTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 23
-    }
-  },
-  "app/admin/lab/writing-memory/ExemplarsTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 6
-    }
-  },
-  "app/admin/lab/writing-memory/MetricsTab.tsx": {
-    "aa-kit/no-raw-spacing": {
-      "count": 5
-    }
-  },
-  "app/admin/lab/writing-memory/ReleasesTab.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 38
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 43
-    }
-  },
-  "app/admin/lab/writing-memory/WritingMemory.tsx": {
-    "aa-kit/no-raw-font-size": {
-      "count": 3
-    },
-    "aa-kit/no-raw-spacing": {
-      "count": 11
-    }
-  },
   "app/admin/master-content/page.tsx": {
     "aa-kit/no-raw-font-size": {
       "count": 2

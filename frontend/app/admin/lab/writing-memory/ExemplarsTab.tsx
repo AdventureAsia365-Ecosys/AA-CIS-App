@@ -106,14 +106,14 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
     <Drawer open={!!ex} onClose={close} width={560} title={ex ? t("drawerTitle", ex.writer, ex.channel) : ""}>
       {ex && (
         <div style={{ display: "grid", gap: SPACE.md, fontSize: TYPE.small }}>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={ex.scope === "platform" ? "purple" : "info"}>{ownerOf(ex)}</Badge>
             <Badge tone={exemplarTone(ex.status)} dot={false}>{status(ex.status)}</Badge>
             {ex.in_next_draft && <Badge tone="success" dot={false}>{t("inNextDraft")}</Badge>}
             <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("words", ex.word_count)}</span>
           </div>
           <div style={{ lineHeight: 1.55, overflowWrap: "anywhere", background: K.panel, borderRadius: 8,
-            padding: 10 }}>{ex.masked_text}</div>
+            padding: SPACE.sm }}>{ex.masked_text}</div>
           <div style={{ fontSize: TYPE.caption, color: K.muted }}>
             {t("source")}: {ex.source_table} <span style={{ fontFamily: mono }}>{short(ex.source_id)}</span>
             {" · "}{formatDateTime(ex.created_at)}
@@ -129,7 +129,7 @@ function ExemplarDrawer({ ex, onClose, canAdmin, ownerOf }: {
               <Field label={t("reasonLabel")} required hint={t("reasonHint")}>
                 <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
               </Field>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
                 {exemplarActions(ex.status).map((a) => (
                   <Button key={a} size="sm" variant={a === "never" ? "danger" : a === "pin" ? "primary" : "secondary"}
                     disabled={reason.trim().length < 3 || !!busy} onClick={() => act(a)}>{label[a]}</Button>
@@ -199,11 +199,11 @@ export default function ExemplarsTab() {
 
   // minmax(0, 1fr): an `auto` track grows to the exemplar table's min-content width once it has rows (S260 F3).
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
         <div style={{ fontSize: TYPE.small, color: K.muted, maxWidth: 760 }}>{t("help")}</div>
         {canAdmin && (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap" }}>
             <Button variant="ghost" onClick={() => refresh(true)} disabled={busy} title={t("refreshDryRunTitle")}>
               <Search size={14} /> {t("refreshDryRun")}</Button>
             <Button onClick={() => refresh(false)} disabled={busy} title={t("refreshTitle")}>
@@ -216,7 +216,7 @@ export default function ExemplarsTab() {
         <DataTable tableId="wm-exemplars" data={list.data?.items ?? []} columns={cols}
           getRowId={(e) => e.exemplar_id} loading={list.isLoading} onRowClick={(e) => setOpen(e)} tableMinWidth={980}
           emptyTitle={t("emptyTitle")} emptyDescription={t("emptyDesc")}
-          toolbarExtra={<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          toolbarExtra={<div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <Select size="sm" value={writer} onChange={(e) => setWriter(e.target.value)} aria-label={t("writerAria")}
               placeholder={t("everyWriter")} options={EXEMPLAR_WRITERS.map((w) => ({ value: w, label: w }))} />
             <Select size="sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
