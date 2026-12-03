@@ -42,7 +42,7 @@ import { fetchJson, EmptyState, ErrorState } from "../../_components/auditPanels
 
 /** A badge or label holding one long token (a check id, a gate key): it may break anywhere and never outgrows its
  *  row. */
-const tokenBadge: React.CSSProperties = { maxWidth: "100%", overflowWrap: "anywhere" };
+const tokenBadge: React.CSSProperties = { maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" };
 const tokenText: React.CSSProperties = { minWidth: 0, overflowWrap: "anywhere" };
 
 // ── Types — match GET /admin/a4/review-log, /admin/a4/platform-stats ───────────────────────────

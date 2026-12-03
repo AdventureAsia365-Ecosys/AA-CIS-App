@@ -105,6 +105,8 @@ export const TONE: Record<Tone, { bg: string; fg: string }> = {
 // AA-1199 (S300 audit Q11): sentence case by default ("Ready", "Needs review"), as the text is written; `caps` turns on
 // the brand upper case with tracking, for public pages only. A plain lower-case machine token as the child
 // ("held_volume", "ingested") is shown through enumLabel ("Held volume", "Ingested"), as the upper case used to hide it.
+// One line (nowrap), never wider than its container: a text label that does not fit ends in an ellipsis and keeps its
+// full text as the tooltip. A page whose long machine tokens should break passes `style={{ whiteSpace: "normal" }}`.
 export function Badge({
   children,
   tone = "neutral",
@@ -120,12 +122,15 @@ export function Badge({
   style?: React.CSSProperties;
 }) {
   const t = TONE[tone];
+  const label = typeof children === "string" ? enumLabel(children) : null;
   return (
     <span
+      title={label ?? undefined}
       style={{
         display: "inline-flex",
         alignItems: "center",
         gap: 5,
+        whiteSpace: "nowrap", maxWidth: "100%", minWidth: 0, // one line, never wider than its container (AA-1111)
         fontSize: TYPE.caption,
         fontWeight: 600,
         padding: "3px 9px",
@@ -149,7 +154,7 @@ export function Badge({
           }}
         />
       )}
-      {typeof children === "string" ? enumLabel(children) : children}
+      {label !== null ? <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{label}</span> : children}
     </span>
   );
 }
