@@ -122,6 +122,18 @@ adhoc_aa900`, label `adhoc_aa900`, per-run cap <= 10 USD, the 25 USD writing-mem
 in the PR (template section "LLM change"). The route and model table is generated in the root repo
 (`docs/generated/llm-routes.md`).
 
+### Agency tour text on TripPlanner sites (AA-1094, AA-1372)
+
+`catalog.v_tenant_tour_v1` (CIS 404, contract `catalog.tenant_tour.v1`, SELECT to `tripplanner` only) lists the live AA
+tours an agency has publishable text for, one row per catalogue key: its approved version, its own edit (pending,
+`tenant_edit`), and AI text (ai_generated, QA passed) **only when the agency does not require approval**. CIS 521
+(AA-1372, root ADR 0019 d10 S303 amendment) narrows the policy `catalog_owner_tenant_text_read` to the settings key
+`cis.content.t2_requires_agency_approval` (default on, per agency, Platform › Settings; value in force = tenant, then
+platform, then default; anything but JSON `false` = approval required). The Content studio shows, per version, where it
+stands on the site (`site_state` live / waiting_approval / not_shown + `site_reason`, `services/tenant_account/
+site_state.py`, the same rule in one MAIN read); Approve ("Show on my site") / Reject is `PATCH /v1/tours/versions/{id}`
+(owner and editor; a viewer gets 403; 409 `version_not_ready` on an unfinished version; one audit row each).
+
 ### AA-authored content (AA-977, CRM-B5)
 
 AA staff write "Before you go" prep packs (R38), starter templates (R9) and campaign content blocks (R14) in CIS;

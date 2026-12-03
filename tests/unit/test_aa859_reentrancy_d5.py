@@ -1,8 +1,8 @@
 """AA-859 PR-D5a — reentrancy stub entries for the W5 T2 version reads (see test_aa859_tenant_pool_reentrancy.py).
 
-These handlers also read shared.job on MAIN (plan D2), so the admin pool here is allowed, but only once the
-request holds no tenant connection: a MAIN acquire inside the tenant block would hold the tenant connection
-across it.
+These handlers also read shared.job on MAIN (plan D2) and, since AA-1372, the version's site state on MAIN, so the
+admin pool here is allowed, but only once the request holds no tenant connection: a MAIN acquire inside the tenant
+block would hold the tenant connection across it.
 """
 import asyncio
 import uuid
@@ -77,11 +77,11 @@ async def _version(request):
     return await v1_tours.get_version(str(uuid.uuid4()), request, {"sub": TENANT_ID})
 
 
-# (handler, row its queries return, tenant-pool acquires, MAIN acquires (job status))
+# (handler, row its queries return, tenant-pool acquires, MAIN acquires (job status, then the AA-1372 site state))
 HANDLERS = [
     pytest.param(_pool, None, 1, 0, id="GET /v1/tours/pool"),
-    pytest.param(_my_versions, _version_row(), 1, 1, id="GET /v1/tours/my-versions"),
-    pytest.param(_version, _version_row(), 1, 1, id="GET /v1/tours/versions/{id}"),
+    pytest.param(_my_versions, _version_row(), 1, 2, id="GET /v1/tours/my-versions"),
+    pytest.param(_version, _version_row(), 1, 2, id="GET /v1/tours/versions/{id}"),
 ]
 
 

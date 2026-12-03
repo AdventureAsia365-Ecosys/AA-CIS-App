@@ -306,7 +306,8 @@ async def test_route_status_change_writes_no_edit_audit():
     body = v1_tours.VersionActionRequest(action="approve")
     out = await v1_tours.update_version(VERSION_ID, body, request, tenant={"sub": str(fc.TENANT_ID)})
     assert out == {"status": "approved", "version_id": VERSION_ID}
-    assert _audit_rows(request) == []
+    # AA-1372: an approve writes its own decision row (who put the text on the site), never an edit row.
+    assert [row[3] for row in _audit_rows(request)] == [TenantAuditAction.TOUR_VERSION_APPROVED]
 
 
 def test_audit_actions():
