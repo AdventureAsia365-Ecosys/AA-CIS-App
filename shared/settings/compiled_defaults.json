@@ -547,14 +547,14 @@
      "raise": "charge (the stricter choice): the next monthly software draft of every agency bills its plan at the list price, discounts and agreed prices included, and an ended trial without a recorded payment becomes past due. Tell agencies before switching.",
      "lower": "reference_only (the looser choice): no agency is billed a plan fee; the drafts total 0 with the list price in each line, and an ended trial becomes active. AI budgets and plan limits stay exactly as they are.",
      "when": "Keep reference only during the launch, while usage data is collected; switch to charge only when the business owner decides the price list applies.",
-     "example": "With the default reference only, an agency on the Growth plan sees the Growth list price as a reference price, a monthly total of 0 and Free at launch, and its software invoice draft totals 0."
+     "example": "With the default reference_only, an agency on the Growth plan sees the Growth list price as a reference price, a monthly total of 0 and Free at launch, and its software invoice draft totals 0."
     },
     "vi": {
      "what": "Đại lý có phải trả phí gói hay không. Chỉ tham khảo: mọi đại lý dùng sản phẩm miễn phí, thấy bảng giá là giá tham khảo với tổng 0 (Free at launch); thu phí: hoá đơn phần mềm nháp hằng tháng tính theo bảng giá.",
      "raise": "charge (lựa chọn chặt hơn): hoá đơn phần mềm nháp tháng sau của mọi đại lý tính gói theo bảng giá, kể cả giảm giá và giá thoả thuận, và đại lý hết dùng thử mà chưa ghi nhận thanh toán chuyển sang quá hạn. Cần báo trước cho đại lý.",
      "lower": "reference_only (lựa chọn nới hơn): không đại lý nào bị tính phí gói; hoá đơn nháp có tổng 0 và ghi giá niêm yết trong từng dòng, đại lý hết dùng thử chuyển sang hoạt động. Ngân sách AI và hạn mức gói giữ nguyên.",
      "when": "Giữ chỉ tham khảo trong giai đoạn ra mắt, khi đang thu số liệu dùng thật; chỉ chuyển sang thu phí khi chủ doanh nghiệp quyết định áp bảng giá.",
-     "example": "Với mặc định chỉ tham khảo, đại lý dùng gói Growth thấy giá Growth là giá tham khảo, tổng tháng 0 và Free at launch, và hoá đơn phần mềm nháp của họ có tổng 0."
+     "example": "Với mặc định reference_only (chỉ tham khảo), đại lý dùng gói Growth thấy giá Growth là giá tham khảo, tổng tháng 0 và Free at launch, và hoá đơn phần mềm nháp của họ có tổng 0."
     }
    }
   },
