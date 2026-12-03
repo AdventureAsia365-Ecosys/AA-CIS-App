@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.25.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.24.0...v0.25.0) (2026-12-03)
+
+
+### Features
+
+* card-level LoadError with Retry in the UI kit core ([#1791](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1791)) ([04b8eda](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/04b8eda52114b8bf9df535114510c3f77bff0ea0))
+* change guard notes-present blocks, kit core copies exempt ([#1793](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1793)) ([1a0fc0b](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1a0fc0bbde1f142f4368e8896cdf32cdcd7fd7a7))
+* codemod the CIS admin onto the kit type and spacing scales ([#1799](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1799)) ([010303f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/010303fe6c225db2c012c5486108421666f6aaa4))
+* Content studio site state and approve/reject guard for agency approval ([#1806](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1806)) ([062a178](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/062a1786882bae0547256fe23005a68675eca342))
+* kit productive type, spacing and radius scale with shrink-only scale lint ([#1796](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1796)) ([7cad9d1](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/7cad9d18bf5b876a1abfcdc739c54e0222a11590))
+* launch pricing, plan fees at zero while reference only (quote, trial end, billing tick) ([#1804](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1804)) ([c02c65e](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c02c65e41070cba9cccc1ea508764209151309d6))
+* plan fees mode setting and launch-free billing view (CIS 520) ([#1803](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1803)) ([fbdd8df](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/fbdd8df0d0f77ecc6175e03c348972f5051df244))
+* reset a staff member's sign-in from Platform &gt; Staff (another owner, audited) ([#1810](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1810)) ([4bf8fd8](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/4bf8fd8c66c59cb8527e5b338dfd0b670d0e381d))
+* Security in the sidebar and a show-password toggle on the Security page ([#1808](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1808)) ([313a7f6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/313a7f60efa49d3d22e94002c6f19b96938a2647))
+* self-service Security page with authenticator QR enrolment ([#1801](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1801)) ([11904fa](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/11904fa06a5461bc932782a17f4705ee565f500b))
+* warn when a kit consumer falls behind the kit sync SLA ([#1795](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1795)) ([ef40665](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/ef4066519ae8f8de67d969696a5babb69a011526))
+* writing-memory R1 record as a pinned judge calibration run, calibration bar as settings ([#1794](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1794)) ([4997f15](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/4997f1504e92222e7877a3d6debe126fd1a4cf32))
+
+
+### Bug Fixes
+
+* no header trust for the main admin secret, one-line kit Badge, pre-push skips deleted tests ([#1807](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1807)) ([38d9eaa](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/38d9eaa1bb540f0890f89c01571321078e29029a))
+* T9 blog claim-check lines from the r7 panel (t9_write v14), prereg w5-t9-r8 ([#1798](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1798)) ([a5690d8](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a5690d83873bb34ae0ab5e0fd253dcc799e4e804))
+* T9 blog writer back to t9_write v13 after the r8 W5 proof failed ([#1800](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1800)) ([0d83085](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0d830857f89b84649f55e8d65fd62e120a8962c5))
+
 ## [0.24.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.23.0...v0.24.0) (2026-12-02)
 
 
