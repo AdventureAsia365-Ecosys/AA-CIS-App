@@ -60,7 +60,7 @@ import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Checkbox, Input, Select,
   K, mono, sans, Section, Badge, LoadingScreen,
   type Tone,
-  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE,
+  DataTable, IconButton, KX, LinkButton, ListButton, Pressable, useConfirm, useIsPhone, type ColumnDef, SPACE, TYPE, negSpace, NEG_HAIRLINE,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { AT } from "./messages";
@@ -426,7 +426,7 @@ function AtomizeSection({ summary, summaryLoading, selectedTour, onTourChange, o
                   is "active" — this note is computed from the real, currently-loaded Tours list
                   (not hardcoded), so it disappears on its own the day a non-active tour exists. */}
               {(summary?.by_tour.length ?? 0) > 0 && (summary?.by_tour ?? []).every(x => x.lifecycle_stage === "active") && (
-                <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: -8, marginBottom: SPACE.md }}>
+                <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: negSpace(2), marginBottom: SPACE.md }}>
                   {t("allActive", summary?.by_tour.length ?? 0)}
                 </div>
               )}
@@ -1032,7 +1032,7 @@ function RouteDayBreakdown({ routeId }: { routeId: string }) {
   const error = q.isError ? String((q.error as Error).message || q.error) : null;
 
   return (
-    <Section style={{ marginTop: -1, borderTop: "none" }} bodyStyle={{ borderTopLeftRadius: 0, borderTopRightRadius: 0, padding: `${SPACE.md} ${SPACE.lg}` }}>
+    <Section style={{ marginTop: NEG_HAIRLINE, borderTop: "none" }} bodyStyle={{ borderTopLeftRadius: 0, borderTopRightRadius: 0, padding: `${SPACE.md} ${SPACE.lg}` }}>
       {loading ? <div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("loadingDays")}</div> :
         error ? <div style={{ fontSize: TYPE.caption, color: K.danger }}>{t("daysError", error)}</div> :
         (!data || !data.found || data.days.length === 0) ? (

@@ -12,7 +12,7 @@ import {
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, type ColumnDef,
-  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space,
+  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -1256,11 +1256,11 @@ function MasterContentPageInner() {
         {/* ── Section 2: Rewritten Tours (flex, scrollable) ───────────────── */}
         <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", borderBottom: `2px solid ${K.line}` }}>
           {/* Master status tabs */}
-          <div style={{ borderBottom: `1px solid ${K.line}`, background: K.card, flexShrink: 0, padding: isPhone ? "0 16px" : "0 36px" /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */ }}>
+          <div style={{ borderBottom: `1px solid ${K.line}`, background: K.card, flexShrink: 0, padding: `0 ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */ }}>
             <Tabs
               variant="underline"
               ariaLabel={t("rewrittenTours")}
-              style={{ marginBottom: -1 }}
+              style={{ marginBottom: NEG_HAIRLINE }}
               active={masterStatusFilter}
               onChange={(k) => { setMasterStatusFilter(k); setPage(1); }}
               tabs={[
@@ -1276,7 +1276,7 @@ function MasterContentPageInner() {
           {/* Sticky inner header */}
           <div style={{
             position: "sticky", top: 0, zIndex: 5, background: K.card,
-            padding: isPhone ? "10px 16px 8px" : "10px 36px 8px" /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */, borderBottom: `1px solid ${K.line}`,
+            padding: `${SPACE.sm} ${isPhone ? SPACE.lg : FRAME_INSET} ${SPACE.sm}` /* the kit frame inset */, borderBottom: `1px solid ${K.line}`,
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, flexShrink: 0,
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
@@ -1354,7 +1354,7 @@ function MasterContentPageInner() {
               // (36 px, 16 px on a phone): full-bleed, the Columns button touched the right edge of the frame.
               // F4: the previous page's rows are dimmed while the next page loads.
               <div data-testid="master-content-table" aria-busy={isPlaceholderData || undefined}
-                style={{ padding: isPhone ? "12px 16px" : "14px 36px" /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */, opacity: isPlaceholderData ? 0.6 : 1, transition: "opacity 120ms" }}>
+                style={{ padding: `${SPACE.md} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */, opacity: isPlaceholderData ? 0.6 : 1, transition: "opacity 120ms" }}>
                 <DataTable<MasterRow>
                   tableId="master-content-tours"
                   data={paginated}
@@ -1367,7 +1367,7 @@ function MasterContentPageInner() {
               </div>
             )}
             {serverTotal > 0 && (
-              <div style={{ padding: isPhone ? "12px 16px" : "12px 36px" /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */, borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md, flexWrap: "wrap" }}>
+              <div style={{ padding: `${SPACE.md} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */, borderTop: `1px solid ${K.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.md, flexWrap: "wrap" }}>
                 {/* AA-739: choose rows per page; AA-718: paginate against the real server total. */}
                 <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.sm }}>
                   {t("range", shown.from, shown.to, serverTotal)}

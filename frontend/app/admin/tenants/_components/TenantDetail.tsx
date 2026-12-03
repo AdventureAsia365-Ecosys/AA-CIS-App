@@ -13,7 +13,7 @@ import {
   K, serif, mono, sans, Badge,
   DataTable, type ColumnDef,
   type Tone,
-  useAdminIdentity, SPACE, TYPE, space,
+  useAdminIdentity, SPACE, TYPE, space, NEG_HAIRLINE,
 } from "../../../_kit";
 import { can, isStaffRole } from "@/lib/rbac";
 import { Tenant360Settings } from "./Tenant360Settings";
@@ -613,7 +613,7 @@ export function TenantDetail({ tenant, onChanged }: {
       <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: SPACE.md }}>
         <Tabs variant="underline" gap={18} ariaLabel={tr("detailTabsLabel")} testId={`tenant-detail-tabs-${tenantId}`}
           tabs={TABS.map((x) => ({ key: x.key, label: x.label }))} active={tab} onChange={(k) => setTab(k as DTab)}
-          style={{ marginBottom: -1 }} />
+          style={{ marginBottom: NEG_HAIRLINE }} />
       </div>
       {tab === "tours"    && <ToursTabContent    tours={data.rewritten_tours} toursView={data.summary.tours_view}
                                                  page={toursPage} total={toursTotal(data)} onPage={setToursPage} />}

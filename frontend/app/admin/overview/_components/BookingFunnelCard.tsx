@@ -8,7 +8,7 @@
 // Data: booking.v_ops_funnel_daily + booking.v_ops_case_status (Booking's own aggregate views, no customer data);
 // the on-screen source texts (plain words) are in ./sources.ts.
 import type { ColumnDef } from "@tanstack/react-table";
-import { DataTable, K, useLang, useT, SPACE, TYPE } from "../../../_kit";
+import { DataTable, K, useLang, useT, SPACE, TYPE, negSpace } from "../../../_kit";
 import { BOOKING_ADMIN_URL } from "../../../../lib/apps";
 import { SourceHint } from "./SourceHint";
 import { CASE_STATUS, OPS } from "./ops.messages";
@@ -119,7 +119,7 @@ function BookingBody({ data }: { data: BookingData }) {
           );
         })}
       </div>
-      <div data-testid="ops-booking-count-note" style={{ fontSize: TYPE.caption, color: K.muted, margin: "-6px 0 12px", lineHeight: 1.5 }}>
+      <div data-testid="ops-booking-count-note" style={{ fontSize: TYPE.caption, color: K.muted, margin: `${negSpace(1)} 0 ${SPACE.md}`, lineHeight: 1.5 }}>
         {t("countNote")}
       </div>
 

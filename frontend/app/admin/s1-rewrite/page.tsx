@@ -11,7 +11,7 @@ import { Play, RefreshCw, ArrowRight, Search, CheckCircle, XCircle, Loader2, Che
 import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, type Translator, Checkbox, Input, Select,
   K, sans, mono, Section, Badge, LoadingScreen,
-  DataTable, Drawer, LinkButton, Modal, type ColumnDef, ToastProvider, useToast, useIsPhone, SPACE, TYPE, space,
+  DataTable, Drawer, LinkButton, Modal, type ColumnDef, ToastProvider, useToast, useIsPhone, SPACE, TYPE, space, FRAME_INSET,
 } from "../../_kit";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { TourDetailPanelV2 } from "../_components/TourDetailPanelV2";
@@ -675,7 +675,7 @@ function S1RewritePageInner() {
         {/* ── Sticky Config Panel ─────────────────────────────────────────── */}
         <PageFrameHeader style={{
           position: "sticky", top: 0, zIndex: 20, background: K.card,
-          padding: "12px 36px", /* the kit frame inset (PageFrame: 36 px desktop, 16 px phone), not a SPACE step: raw until the kit exports it */
+          padding: `${SPACE.md} ${FRAME_INSET}`, /* the kit frame inset (16 px on a phone: the pane rule) */
         }}>
           {/* S252 — flex-wrap, not a fixed 4-column grid: at phone width the three selects and the buttons stack. */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.md, alignItems: "flex-end" }}>

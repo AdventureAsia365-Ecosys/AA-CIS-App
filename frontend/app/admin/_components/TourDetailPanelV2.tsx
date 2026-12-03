@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { X, ChevronRight } from "lucide-react";
 import {
   K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
-  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space,
+  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space, NEG_HAIRLINE,
 } from "../../_kit";
 import { tourTraceHref } from "@/lib/aiGateway";
 import { M } from "./tour.messages";
@@ -617,7 +617,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
             variant="underline"
             ariaLabel={t("tabsLabel")}
             gap={8}
-            style={{ marginBottom: -1 }}
+            style={{ marginBottom: NEG_HAIRLINE }}
             active={tab}
             onChange={(k) => openTab(k as typeof tab)}
             tabs={[

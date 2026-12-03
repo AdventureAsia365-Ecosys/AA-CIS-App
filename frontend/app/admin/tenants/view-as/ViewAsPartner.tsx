@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, LogOut } from "lucide-react";
 import {
   Badge, Button, DataTable, DateText, EmptyState, ErrorState, K, KpiTile, PageHeader, Section, Tabs, useT,
-  type ColumnDef, SPACE, TYPE,
+  type ColumnDef, SPACE, TYPE, NEG_HAIRLINE,
 } from "../../../_kit";
 import {
   VIEW_AS_API, VIEW_AS_QUERY_KEY, formatCountdown, pickText, rowsOf, secondsLeft, viewAsReadUrl,
@@ -233,7 +233,7 @@ export default function ViewAsPartner() {
       {header}
       <div style={{ borderBottom: `1px solid ${K.line}`, marginBottom: SPACE.md }}>
         <Tabs variant="underline" gap={18} ariaLabel={t("title")} testId="view-as-tabs" tabs={tabs} active={tab}
-          onChange={(k) => setTab(k as TabKey)} style={{ marginBottom: -1 }} />
+          onChange={(k) => setTab(k as TabKey)} style={{ marginBottom: NEG_HAIRLINE }} />
       </div>
       {tab === "overview" ? <Overview onEnded={onEnded} allowed={allowed} />
         : <Section padded={false}><ReadList key={tab} spec={specs[tab]} onEnded={onEnded} /></Section>}

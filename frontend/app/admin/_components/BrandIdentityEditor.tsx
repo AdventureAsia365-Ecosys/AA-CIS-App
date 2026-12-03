@@ -15,7 +15,7 @@ import { can } from "@/lib/rbac";
 import { M } from "./BrandIdentityEditor.messages";
 import {
   Badge, Button, IconButton, K, KX, LinkButton, Pressable, Section, alpha, sans, serif, Input, Textarea, useConfirm,
-  useAdminIdentity, useT, SPACE, TYPE, space,
+  useAdminIdentity, useT, SPACE, TYPE, space, FRAME_PADDING,
 } from "../../_kit";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -598,7 +598,7 @@ export default function BrandIdentityEditor() {
           </div>
 
           {/* Right panel — form */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "28px 36px 56px" /* the kit PageFrame padding: raw until the kit exports it */ }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: FRAME_PADDING /* the kit PageFrame padding: this pane scrolls on its own */ }}>
             {!isNew && !selected ? (
               <div style={{ paddingTop: SPACE["5xl"], textAlign: "center", color: K.muted, fontSize: TYPE.body }}>
                 {t("selectBefore")}<strong>{t("new")}</strong>{t("selectAfter")}

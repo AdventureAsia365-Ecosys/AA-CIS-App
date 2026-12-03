@@ -36,7 +36,7 @@ import {
   useT,
   type ColumnDef,
   type Tone, PageFrame,
-  Checkbox, useCanWrite, SPACE, TYPE, space,
+  Checkbox, useCanWrite, SPACE, TYPE, space, negSpace,
 } from "../../../_kit";
 import { canWriteStaff, type StaffViewer } from "@/lib/rbac";
 import { cisRoleOf } from "@/lib/rolesMatrix";
@@ -485,7 +485,7 @@ function Field({ label, value, hint, wide = false }: { label: string; value: Rea
   const span = wide ? { gridColumn: "1 / -1" } : undefined;
   return (
     <>
-      <dt style={{ color: K.muted, fontWeight: 500, ...span, ...(wide ? { marginBottom: -6 } : null) }}>{label}</dt>
+      <dt style={{ color: K.muted, fontWeight: 500, ...span, ...(wide ? { marginBottom: negSpace(1) } : null) }}>{label}</dt>
       <dd style={{ margin: 0, color: K.ink, minWidth: 0, ...span }} title={hint}>{value}</dd>
     </>
   );

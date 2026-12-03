@@ -7,7 +7,7 @@
 // api/services/app_health.py, worst of the app's own health check and this traffic), with the same words.
 // AA-1127 C3: the Partner CRM tile (kind "probe") has no traffic numbers: its health check and alarms only.
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE } from "../../../_kit";
+import { CHART_TOOLTIP, K, useLang, useT, SPACE, TYPE, negSpace } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { BOOKING_ADMIN_URL, TRIPPLANNER_URL } from "../../../../lib/apps";
 import { basisText } from "../../../../lib/platform";
@@ -77,7 +77,7 @@ function AlarmList({ alarms, app }: { alarms: AlarmBucket | null; app: AppHealth
   }
   return (
     <ul style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.caption, color: K.danger }}>
-      <li style={{ listStyle: "none", marginLeft: -16, color: K.muted, fontSize: TYPE.caption }}>
+      <li style={{ listStyle: "none", marginLeft: negSpace(4), color: K.muted, fontSize: TYPE.caption }}>
         {t("checksFiring", alarms.firing.length, alarms.total)}
         <SourceHint source={HEALTH_SRC.alarms(app)} size={11} />
       </li>

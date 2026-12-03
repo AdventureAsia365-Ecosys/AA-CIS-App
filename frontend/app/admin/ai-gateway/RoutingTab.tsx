@@ -24,7 +24,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import {
   Badge, Button, ConfirmModal, DataTable, EmptyState, ErrorState, K, LoadingScreen, Section, Select, Spinner, apiGet, apiSend,
-  mono, useFormat, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE,
+  mono, useFormat, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE, negSpace,
 } from "../../_kit";
 import {
   accountRouteMatters, actorLabel, invariantByStage, stagesByDataClass, type Invariant, type InvariantStage,
@@ -370,7 +370,7 @@ export default function RoutingTab() {
         if (stages.length === 0) return null;
         return (
           <Section key={group.key} title={groupLabels[group.key] ?? group.label}>
-            <div style={{ marginTop: -12 }}>
+            <div style={{ marginTop: negSpace(3) }}>
               {stages.map((stage) => (
                 <ModelRow key={stage} row={byStage[stage]} showAccount={showAccount} domain={domains[stage]} />
               ))}

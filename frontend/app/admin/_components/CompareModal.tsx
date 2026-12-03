@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { scoreColor } from "./TourDetailPanelV2";
 import { overSeoMax, scoreTone, seoMaxLabel, type ScoreBands } from "@/lib/qualityThresholds";
 import { useScoreBands, useSeoBands } from "./useQualityThresholds";
-import { K, Badge, IconButton, Tabs, mono, serif, useT, type Tone, SPACE, TYPE } from "../../_kit";
+import { K, Badge, IconButton, Tabs, mono, serif, useT, type Tone, SPACE, TYPE, negSpace } from "../../_kit";
 import { M } from "./tour.messages";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -222,7 +222,7 @@ export function CompareModal({ tourIds, onClose }: {
                   {/* Quality scores */}
                   <ScoreRow label={t("sOverall")} score={gen?.score_overall ?? null} />
                   {judgeCapped && (
-                    <div style={{ marginTop: -3, marginBottom: SPACE.sm }}>
+                    <div style={{ marginTop: negSpace(0.5), marginBottom: SPACE.sm }}>
                       <Badge tone="warning">{t("judgeCapped", fmtScore(vAvg))}</Badge>
                     </div>
                   )}
