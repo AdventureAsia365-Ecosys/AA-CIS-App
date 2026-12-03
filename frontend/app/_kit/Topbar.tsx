@@ -4,7 +4,7 @@
 // AA-883: the nav section, Platform or CIS Content, "Admin" for pages outside the nav).
 // Centre: the global search trigger (a pill that opens the ⌘K palette, with a ⌘K / Ctrl K hint).
 // Right: the language switch (AA-994: EN | VI, the only one in the admin), theme switch (moved from the sidebar),
-// notifications bell + dropdown (moved as-is), and the account menu (avatar initial + name → Settings, Sign out — the existing admin-logout). No
+// notifications bell + dropdown (moved as-is), and the account menu (avatar initial + name → Settings, Security (AA-1366), Sign out — the existing admin-logout). No
 // environment label.
 //
 // S241 (Vercel Fluid CPU): the unread count is a react-query poll every 120 s (was a window
@@ -17,7 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, Bell, Sun, Moon, Monitor, Settings, LogOut, ChevronDown, Menu as MenuIcon } from "lucide-react";
+import { Search, Bell, Sun, Moon, Monitor, Settings, LogOut, ChevronDown, Menu as MenuIcon, ShieldCheck } from "lucide-react";
 import { K, sans, serif, alpha, SPACE, TYPE } from "./core/tokens";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { useThemeChoice } from "./useTheme";
@@ -334,6 +334,8 @@ function AccountMenu() {
             <div style={{ fontSize: TYPE.caption, color: K.muted }}>{isStaffRole(role) ? roleLabel(role) : roleName}</div>
           </div>
           <MenuRow icon={<Settings size={15} />} label={t("settings")} onClick={() => { setOpen(false); router.push("/admin/settings"); }} />
+          {/* AA-1366: the self-service Security page (password, authenticator app); outside the admin shell. */}
+          <MenuRow icon={<ShieldCheck size={15} />} label={t("security")} onClick={() => { setOpen(false); window.location.assign("/security"); }} />
           <MenuRow icon={<LogOut size={15} />} label={t("signOut")} onClick={logout} />
         </div>
       )}

@@ -83,7 +83,7 @@ test("changed-pages: a folder touches its pages, shared files every page, a back
 
 test("selectPages: public vs staff, the gallery only in a gallery build, the planted pages only in the self-test", () => {
   const pub = selectPages(PAGES, { auth: "public", slugs: "all", gallery: false, selftest: false }).map((p) => p.slug);
-  assert.deepEqual(pub.sort(), ["home", "login", "not-found"]);
+  assert.deepEqual(pub.sort(), ["home", "login", "not-found", "security"]);   // AA-1366: + the Security page
   const pr = selectPages(PAGES, { auth: "public", slugs: "", gallery: true, selftest: false }).map((p) => p.slug);
   assert.deepEqual(pr, ["kit-gallery"], "a PR that changes no public page still captures the gallery");
   const staff = selectPages(PAGES, { auth: "staff", slugs: "jobs,login", gallery: true, selftest: false }).map((p) => p.slug);

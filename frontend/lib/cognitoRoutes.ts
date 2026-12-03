@@ -16,6 +16,7 @@ import {
   staffClient,
   startSignIn,
   type StaffClientKind,
+  type StaffTokens,
 } from "./cognito";
 import { adminVerifyCache, verifyStaffToken } from "./auth-server";
 import { isTransientStatus, loginErrorFor } from "./loginErrors";
@@ -32,6 +33,7 @@ import {
   tokenExpiresSoon,
 } from "./staffSession";
 import { redirectToPath } from "./redirect";
+import { SECURITY_PAGE, checkStaff, recordSecurityEvent, setSecurityCookies } from "./cognitoSelfService";
 
 // AA-911: relative Location (lib/redirect.ts): behind the ALB request.url names the server's bind address.
 function toLogin(_request: NextRequest, error?: string): NextResponse {
@@ -56,6 +58,46 @@ export async function handleSignIn(request: NextRequest, kind: StaffClientKind):
   return noStore(response);
 }
 
+/**
+ * GET /api/auth/security/start — AA-1366: the Security page's step-up sign-in (cis-admin only): a fresh managed-login
+ * sign-in with the self-service scope. Works without an everyday session, so an administrator refused with
+ * mfa_required can still reach the authenticator set-up from the sign-in page.
+ */
+export async function handleSecurityStart(request: NextRequest): Promise<NextResponse> {
+  const origin = allowedOriginForRequest(request, "cis-admin");
+  if (!origin) return toLogin(request, "cognito_host");
+  if (!staffClient("cis-admin").secret()) return toLogin(request, "cognito_config");
+  const { authorizeUrl, setTxCookie } = await startSignIn("cis-admin", origin, "security");
+  const response = NextResponse.redirect(authorizeUrl, { status: 303 });
+  setTxCookie(response);
+  return noStore(response);
+}
+
+function toSecurity(status?: string): NextResponse {
+  const query = status ? `?${new URLSearchParams({ status }).toString()}` : "";
+  return redirectToPath(`${SECURITY_PAGE}${query}`);
+}
+
+/**
+ * AA-1366: the callback half of the step-up. The tokens go to the Security cookies only (never the everyday session:
+ * that keeps its own cookies untouched). The CIS API must know the person (an active staff row); it is asked without
+ * the administrator MFA check, so the page also works for an administrator who still has to enrol.
+ */
+async function completeSecurityStepUp(tokens: StaffTokens): Promise<NextResponse> {
+  const who = await checkStaff(tokens.accessToken);
+  if (!who.ok) {
+    console.warn(`[security] step-up refused by the CIS API: status=${who.status}`);
+    const response = toSecurity(who.status === 0 || who.status >= 500 ? "backend" : "no_access");
+    clearOAuthTx(response);
+    return noStore(response);
+  }
+  await recordSecurityEvent(tokens.accessToken, "step_up", "ok");
+  const response = toSecurity();
+  clearOAuthTx(response);
+  setSecurityCookies(response, tokens);
+  return noStore(response);
+}
+
 /** GET /api/auth/callback/<client> — exchanges the code, verifies the staff user, sets the session. */
 export async function handleCallback(request: NextRequest, kind: StaffClientKind): Promise<NextResponse> {
   const origin = allowedOriginForRequest(request, kind);
@@ -71,6 +113,7 @@ export async function handleCallback(request: NextRequest, kind: StaffClientKind
     clearOAuthTx(response);
     return noStore(response);
   }
+  if (tokens.purpose === "security") return completeSecurityStepUp(tokens);
 
   // The backend decides who this is (admin_users row via iss+sub, first-link by email) and the role
   // (highest cis-* group). A user without a cis-* group, or with an inactive row, is refused here.

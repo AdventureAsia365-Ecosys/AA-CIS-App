@@ -173,11 +173,21 @@ const OAUTH_TX_PATH = "/api/auth/callback";
 // Cognito's auth session is 3 min (auth_session_validity); allow a little more for the round trip.
 const OAUTH_TX_TTL_S = 5 * 60;
 
+/**
+ * AA-1366 (root ADR 0006d): why the flow runs. "signin" (absent in older cookies) = the everyday staff session, scopes
+ * openid email profile. "security" = the step-up sign-in of the Security page: a fresh sign-in (prompt=login) with the
+ * extra scope aws.cognito.signin.user.admin, whose tokens are kept only in the Security cookies (lib/cognitoSelfService.ts),
+ * never in the everyday session. cis-admin only.
+ */
+export type SignInPurpose = "signin" | "security";
+export const SELF_SERVICE_SCOPE = "aws.cognito.signin.user.admin";
+
 interface OAuthTx {
   k: StaffClientKind; // which client started the flow
   s: string;          // state
   n: string;          // nonce
   v: string;          // PKCE code verifier
+  p?: "sec";          // AA-1366: present for the Security step-up
 }
 
 function secureCookies(): boolean {
@@ -191,19 +201,24 @@ function secureCookies(): boolean {
 export async function startSignIn(
   kind: StaffClientKind,
   origin: string,
+  purpose: SignInPurpose = "signin",
 ): Promise<{ authorizeUrl: string; setTxCookie: (response: NextResponse) => void }> {
   const client = CLIENTS[kind];
+  if (purpose === "security" && kind !== "cis-admin") throw new CognitoAuthError("not_configured");
   const tx: OAuthTx = { k: kind, s: randomToken(24), n: randomToken(24), v: randomToken(48) };
+  if (purpose === "security") tx.p = "sec";
   const params = new URLSearchParams({
     response_type: "code",
     client_id: client.clientId,
     redirect_uri: origin + client.callbackPath,
-    scope: "openid email profile",
+    scope: purpose === "security" ? `openid email profile ${SELF_SERVICE_SCOPE}` : "openid email profile",
     state: tx.s,
     nonce: tx.n,
     code_challenge: await pkceChallenge(tx.v),
     code_challenge_method: "S256",
   });
+  // AA-1366: the step-up always asks the person to sign in again, even inside a managed-login session (OIDC prompt).
+  if (purpose === "security") params.set("prompt", "login");
   const value = base64url(new TextEncoder().encode(JSON.stringify(tx)));
   return {
     authorizeUrl: `${COGNITO_DOMAIN}/oauth2/authorize?${params.toString()}`,
@@ -231,6 +246,7 @@ function readOAuthTx(request: NextRequest): OAuthTx | null {
     if (
       tx && (tx.k === "cis-admin" || tx.k === "breakglass")
       && typeof tx.s === "string" && typeof tx.n === "string" && typeof tx.v === "string"
+      && (tx.p === undefined || tx.p === "sec")
     ) {
       return tx as OAuthTx;
     }
@@ -290,7 +306,7 @@ export async function completeSignIn(
   request: NextRequest,
   kind: StaffClientKind,
   origin: string,
-): Promise<StaffTokens> {
+): Promise<StaffTokens & { purpose: SignInPurpose }> {
   const params = request.nextUrl.searchParams;
   if (params.get("error")) throw new CognitoAuthError("denied");
   const code = params.get("code");
@@ -319,7 +335,11 @@ export async function completeSignIn(
     throw new CognitoAuthError("token_error");
   }
   if (!tokens.refreshToken) throw new CognitoAuthError("token_error");
-  return tokens;
+  const purpose: SignInPurpose = tx.p === "sec" ? "security" : "signin";
+  // AA-1366: the everyday session never holds the self-service scope; the step-up always does.
+  const scopes = typeof access.scope === "string" ? access.scope.split(" ") : [];
+  if (scopes.includes(SELF_SERVICE_SCOPE) !== (purpose === "security")) throw new CognitoAuthError("token_error");
+  return { ...tokens, purpose };
 }
 
 // ── Refresh (single-flight) ────────────────────────────────────────────────────────────────────

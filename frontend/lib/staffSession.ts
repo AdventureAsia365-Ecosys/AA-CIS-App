@@ -35,6 +35,10 @@ export interface StaffTokenClaims {
   token_use?: unknown;
   nonce?: unknown;
   aud?: unknown;
+  /** AA-1366: the Security page reads these from its step-up token (lib/cognitoSelfService.ts). */
+  sub?: unknown;
+  scope?: unknown;
+  amr?: unknown;
 }
 
 /** The JWT payload, decoded WITHOUT checking the signature, or null when it is not a JWT. */
