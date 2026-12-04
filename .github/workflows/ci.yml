@@ -134,7 +134,7 @@ jobs:
           python3 .github/scripts/ci_scope.py --event "$EVENT" \
             --area integration=api/migrations/,tests/integration/ \
             --area docker=Dockerfile,.dockerignore,requirements.txt,.trivyignore,.url-wheels/ \
-            --area frontend=frontend/ | tee -a "$GITHUB_STEP_SUMMARY"
+            --area frontend=frontend/,tests/e2e/smoke/axe-baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -913,6 +913,27 @@ jobs:
           node app/_kit/core/check-kit-copy.mjs --suppressions "$BASE_FILE" eslint-suppressions.json --base-files "$BASE_LIST" \
             ${NEW_RULES:+--new-rules "$NEW_RULES"}
 
+      # AA-1201 scope 4: the UI smoke's accessibility baseline (axe findings per page, tests/e2e/smoke/axe-baseline.json)
+      # only shrinks: a page of the base file gains no finding; a page new in this change may seed its baseline once.
+      - name: Accessibility baseline only shrinks (axe)
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          case "$BASE_SHA" in
+            ""|0000000000000000000000000000000000000000)
+              echo "::notice::No base commit for this event: accessibility baseline check skipped."
+              exit 0 ;;
+          esac
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          BASE_FILE="$RUNNER_TEMP/base-axe-baseline.json"
+          if ! git show "$BASE_SHA:tests/e2e/smoke/axe-baseline.json" > "$BASE_FILE" 2>/dev/null; then
+            echo "::notice::The base commit has no tests/e2e/smoke/axe-baseline.json (this change creates it): check skipped."
+            exit 0
+          fi
+          node app/_kit/core/axe-gate.mjs shrink "$BASE_FILE" ../tests/e2e/smoke/axe-baseline.json
+          node app/_kit/core/axe-gate.mjs counts ../tests/e2e/smoke/axe-baseline.json
+
       - name: No inline disable of a kit rule
         if: ${{ !cancelled() }}
         run: node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit
@@ -939,7 +960,7 @@ jobs:
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
           node app/_kit/core/check-kit-copy.mjs --copy-text .
-          node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs
+          node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs lib/axeGate.test.mjs
           node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit, pull request)
@@ -988,7 +1009,7 @@ jobs:
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
           node app/_kit/core/check-kit-copy.mjs --copy-text .
-          node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs
+          node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs lib/axeGate.test.mjs
 
       - name: Install dependencies
         run: npm ci
