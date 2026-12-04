@@ -12,6 +12,13 @@ name: UI Smoke
 #     and concurrency group as e2e-cognito.yml). Only on the Cognito callback host https://aa-cis.lumiguides.it.com
 #     (the E2E user is a reviewer: read-only checks only). Uploads screenshots only: the HTML report would name the
 #     typed code in a `fill` step.
+#
+# AA-1201 scope 4 (accessibility in CI): every page check of both jobs also runs axe (WCAG 2.x A + AA rules,
+# tests/e2e/smoke/axe.ts) and writes a record per page; the step "Accessibility gate (axe)" compares the records with
+# tests/e2e/smoke/axe-baseline.json (kit core ratchet frontend/app/_kit/core/axe-gate.mjs). A new serious / critical
+# finding fails that step only (continue-on-error): the job, and so the caller's rollback condition, stay green; the
+# workflow output `a11y` carries the outcome and the caller's `a11y` job turns the deploy run red (no rollback for an
+# accessibility finding: it can come from live data, and rolling back would not remove it).
 on:
   workflow_call:
     inputs:
@@ -29,6 +36,10 @@ on:
         required: false
         type: boolean
         default: false
+    outputs:
+      a11y:
+        description: "AA-1201: the accessibility gate of both jobs (failure = a new serious or critical axe finding)"
+        value: ${{ (jobs.smoke.outputs.a11y == 'failure' || jobs.smoke-staff.outputs.a11y == 'failure') && 'failure' || 'success' }}
     secrets:
       # the read-only mailbox role of the E2E sign-in (the caller passes `secrets: inherit`; declared so the called
       # workflow names every secret it reads, actionlint G15)
@@ -67,6 +78,8 @@ jobs:
     runs-on: ubuntu-24.04
     # Both triggers carry inputs.base_url (the caller only calls after a verified deploy).
     if: inputs.base_url != ''
+    outputs:
+      a11y: ${{ steps.a11y.outcome }}
     env:
       BASE_URL: ${{ inputs.base_url }}
     steps:
@@ -94,15 +107,27 @@ jobs:
       - name: Run the public UI smoke project (no session)
         run: npx playwright test --project=smoke-public -c playwright.config.ts
 
-      - name: Upload smoke artifacts (screenshots + HTML report only — NO auth state)
+      # AA-1201 scope 4: the axe records of this run against the baseline (only shrinks). continue-on-error: a finding
+      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`.
+      - name: Accessibility gate (axe)
+        id: a11y
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: >-
+          node frontend/app/_kit/core/axe-gate.mjs check --baseline tests/e2e/smoke/axe-baseline.json
+          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload smoke artifacts (screenshots + HTML report + axe records only — NO auth state)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-smoke-${{ github.run_id }}
-          # Only screenshots and the HTML report. Never upload tests/e2e/.auth (session cookies).
+          # Only screenshots, the HTML report and the axe records (rule, selector, hash: no page text). Never upload
+          # tests/e2e/.auth (session cookies).
           path: |
             tests/e2e/results/smoke/**/*.png
             tests/e2e/results/smoke/playwright-report/
+            tests/e2e/results/smoke/a11y/
           if-no-files-found: warn
           retention-days: 14
 
@@ -163,6 +188,8 @@ jobs:
     if: inputs.base_url != '' && inputs.staff_session && github.ref == 'refs/heads/main'
     environment: e2e
     timeout-minutes: 30
+    outputs:
+      a11y: ${{ steps.a11y.outcome }}
     permissions:
       contents: read
       pull-requests: write
@@ -214,13 +241,26 @@ jobs:
       - name: Run the signed-in UI smoke (+ the public specs)
         run: npx playwright test --project=smoke --project=smoke-public -c playwright.config.ts
 
-      # Screenshots only. NOT the HTML/JSON reports: a `fill` step title would carry the typed sign-in code.
+      # AA-1201 scope 4: the axe records of this run against the baseline (only shrinks). continue-on-error: a finding
+      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`.
+      - name: Accessibility gate (axe)
+        id: a11y
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: >-
+          node frontend/app/_kit/core/axe-gate.mjs check --baseline tests/e2e/smoke/axe-baseline.json
+          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY"
+
+      # Screenshots and the axe records only. NOT the HTML/JSON reports: a `fill` step title would carry the typed
+      # sign-in code. The axe records hold rule, normalised selector and hash only (the input of `axe-gate.mjs update`).
       - name: Upload smoke screenshots (NO report, NO auth state)
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ui-smoke-staff-${{ github.run_id }}
-          path: tests/e2e/results/smoke/**/*.png
+          path: |
+            tests/e2e/results/smoke/**/*.png
+            tests/e2e/results/smoke/a11y/
           if-no-files-found: warn
           retention-days: 14
 

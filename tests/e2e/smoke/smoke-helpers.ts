@@ -8,6 +8,7 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { canSeePage } from '../../../frontend/lib/rbac';
+import { recordAxe } from './axe';
 
 export const SMOKE_RESULTS_DIR = 'tests/e2e/results/smoke';
 // Auth storage state holds LIVE session cookies — keep it OUT of the results dir that CI uploads
@@ -629,6 +630,9 @@ export async function runPageCheck(
     // AA-601 — mobile layout guard (admin only): no page-level horizontal overflow at 390px and the
     // sidebar takes no width (off-canvas drawer). Runs before the screenshot matrix so the viewport
     // is restored to desktop first.
+    // AA-1201 scope 4: axe on the loaded page (1440, light), recorded for the post-deploy accessibility gate.
+    await recordAxe(page, spec.path);
+
     if (opts.checkMobileLayout) {
       await assertMobileLayout(page, spec.label);
     }

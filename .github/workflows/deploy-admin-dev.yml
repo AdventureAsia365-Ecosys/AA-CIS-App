@@ -250,6 +250,27 @@ jobs:
       staff_session: true
     secrets: inherit
 
+  # AA-1201 scope 4 (accessibility in CI): ui-smoke.yml runs axe on every page it opens and compares the findings with
+  # tests/e2e/smoke/axe-baseline.json; its output `a11y` is `failure` when a page has a new serious or critical finding.
+  # This job turns the run red then. It is not a need of `rollback`: an accessibility finding never rolls the deploy
+  # back (it can come from live data, and the previous revision would not remove it); fix forward.
+  a11y:
+    name: Accessibility gate (axe, production)
+    needs: smoke-production
+    if: always() && (needs.smoke-production.result == 'success' || needs.smoke-production.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: No new serious or critical axe finding
+        env:
+          A11Y: ${{ needs.smoke-production.outputs.a11y }}
+        run: |
+          if [ "$A11Y" = "failure" ]; then
+            echo "::error::A page of the UI smoke has a new serious or critical axe finding: see the 'Accessibility gate (axe)' step summary of the UI smoke jobs. Fix it; the baseline only shrinks."
+            exit 1
+          fi
+          echo "Accessibility gate: ${A11Y:-not run}"
+
   # AA-1008 (root ADR 0016 decision 9) — after the smoke: the visual run (visual.yml job `deployed`) of the pages the
   # push changed, signed in as the Cognito E2E user. Report-only: the `result` verdict does not wait on it.
   visual-production:
