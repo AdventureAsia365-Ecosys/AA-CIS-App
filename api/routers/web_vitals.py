@@ -1,6 +1,6 @@
 """AA-1201 (S304, the Web Vitals slice; CIS 522) — the Web Vitals ingest and the admin page Platform › Web Vitals.
 
-  POST /web-vitals/public/v1/samples   PUBLIC: one report of one page view (called by each app's own server route,
+  POST /content/web-vitals/v1/samples   PUBLIC: one report of one page view (called by each app's own server route,
                                        never by a browser); rate limited per caller address and app, size capped,
                                        origin checked, sampled (api/services/web_vitals.py)
   GET  /admin/platform/web-vitals      the 75th percentile per app, per app and day, per route        ops.read (admin)
@@ -109,7 +109,7 @@ def _app_of(request: Request) -> str:
     return app if app in wv.APPS else "other"
 
 
-@public_router.post("/web-vitals/public/v1/samples", status_code=202,
+@public_router.post("/content/web-vitals/v1/samples", status_code=202,
                     responses={202: {"model": IngestAnswer},
                                **{c: {"model": IngestRefusal} for c in (403, 413, 422, 429, 503)}},
                     summary="Web Vitals of one page view from an app's server route (public, rate limited, sampled)")

@@ -13,9 +13,13 @@ this PR is the code and needs 522 applied (readiness lists it).
   `navigator.sendBeacon`, fetch keepalive as the fallback). Both are in the tokens profile too, so TripPlanner gets them.
 - **No browser calls CIS.** Each app has its own server route (CIS admin and Booking `/api/web-vitals`, partner web
   `/web-vitals`, TripPlanner `/api/web-vitals`); it checks the request is from its own site, adds the app id, its site
-  origin and its commit (never from the browser) and posts to `POST /web-vitals/public/v1/samples`. No CORS, no secret.
+  origin and its commit (never from the browser) and posts to `POST /content/web-vitals/v1/samples`. No CORS, no secret.
 - **The routes always answer 204** (403 only to another site): a refused report must never be a console error, the
   UI smokes count console errors (lessons: "Route BFF chỉ để hiển thị trạng thái phải luôn trả 200").
+- **The ingest lives under `/content/`** (`POST /content/web-vitals/v1/samples`): the CIS REST API Gateway has one
+  resource per path prefix (AA-CIS-Infra `modules/api_gateway`), and `/content/{content_proxy+}` already forwards public
+  routes (photos, tour previews) with authorization NONE and its own throttle; a new `/web-vitals` prefix would need an
+  Infra change and a Terraform apply for no gain.
 - **Ingest checks, every limit a setting** (`shared/web_vitals_settings.py`): per-minute count per caller address and
   app (Redis window, in-process fallback, the academy verify pattern), body size, shape, metric count, origin host
   allow-list, then the sample. 429 / 413 / 422 / 403 / 202 / 503.

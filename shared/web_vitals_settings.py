@@ -1,7 +1,7 @@
 """AA-1201 (S304, the Web Vitals slice; CIS 522) — the limits of the Web Vitals ingest and the thresholds of the admin
 page Platform › Web Vitals, on Platform › Settings (area "web_vitals", the retention window in area "retention").
 
-The ingest (``POST /web-vitals/public/v1/samples``, api/routers/web_vitals.py) reads the sample share, the per-minute
+The ingest (``POST /content/web-vitals/v1/samples``, api/routers/web_vitals.py) reads the sample share, the per-minute
 limit, the body and metric caps and the allowed site hosts; the page (``GET /admin/platform/web-vitals``) colours the
 75th percentile of each metric with its good / poor pair and greys a value with fewer samples than ``min_samples``
 (tech lead S279: a threshold or limit is a setting, never a code literal). The defaults are the web.dev Web Vitals

@@ -4,7 +4,7 @@ Flow. The kit core reporter (frontend/app/_kit/core/WebVitalsReporter.tsx, synce
 partner CRM web and TripPlanner) collects LCP, INP, CLS, FCP and TTFB of a page view in the browser and sends one report
 to its own app's server route (``/api/web-vitals`` or ``/bff/web-vitals``). That route checks the browser is on its own
 site, adds the app id, its site origin and the commit it runs, and forwards the report to
-``POST /web-vitals/public/v1/samples`` (api/routers/web_vitals.py). No browser calls CIS and no secret is shared.
+``POST /content/web-vitals/v1/samples`` (api/routers/web_vitals.py). No browser calls CIS and no secret is shared.
 
 What the ingest checks, in order (each limit is a setting, shared/web_vitals_settings.py):
   1. the per-minute report count of the caller address and app (``ingest_requests_per_minute``) -> 429;

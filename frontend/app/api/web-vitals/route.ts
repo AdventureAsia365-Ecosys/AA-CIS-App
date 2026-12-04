@@ -2,7 +2,7 @@
 // (app/_kit/core/WebVitalsReporter.tsx, mounted in app/layout.tsx) sends one report per route when a page is hidden;
 // this route refuses a cross-site write (lib/crossSiteGuard.ts), adds the app id, the public origin of this site and the
 // commit it runs (the browser never picks them; kit forwardBody) and forwards it to the CIS ingest
-// POST /web-vitals/public/v1/samples, which checks origin, size, shape and rate and samples the page view. It answers
+// POST /content/web-vitals/v1/samples, which checks origin, size, shape and rate and samples the page view. It answers
 // the browser 204 whatever CIS says: a dropped report must never be a console error of the page. No session, no cookie
 // read, no secret: the ingest is public. Outside proxy.ts (its matcher is /admin/* and /login only).
 import { NextRequest } from "next/server";

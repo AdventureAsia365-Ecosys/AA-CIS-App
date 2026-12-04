@@ -215,7 +215,7 @@ The 30-day `audit_log` check before the removal found only synthetic E2E tenants
 
 ### Web Vitals ingest (AA-1201, CIS 522)
 
-`POST /web-vitals/public/v1/samples` (public; `api/routers/web_vitals.py`, `api/services/web_vitals.py`). Callers: the
+`POST /content/web-vitals/v1/samples` (public; `api/routers/web_vitals.py`, `api/services/web_vitals.py`). Callers: the
 server route of each Next.js app (CIS admin `/api/web-vitals`, Booking staff admin `/api/web-vitals`, partner web
 `/web-vitals` on its partner, client and academy hosts, TripPlanner `/api/web-vitals` also on agency domains), never a
 browser; each forwards the kit reporter's report through the

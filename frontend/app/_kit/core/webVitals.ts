@@ -5,7 +5,7 @@
 // Flow. WebVitalsReporter collects LCP, INP, CLS, FCP and TTFB of a page view (next/web-vitals) into a queue and, when
 // the page is hidden, sends ONE report per route to its own app's server route with navigator.sendBeacon. That route
 // calls forwardBody() (it adds the app id, its own site origin and the commit it runs; the browser never chooses them)
-// and posts the result to the CIS ingest POST /web-vitals/public/v1/samples. CIS checks the origin, the size, the
+// and posts the result to the CIS ingest POST /content/web-vitals/v1/samples. CIS checks the origin, the size, the
 // shape and the rate, samples the page view (setting cis.web_vitals.sample_pct) and stores the numbers; the CIS admin
 // page Platform › Web Vitals shows the 75th percentile per app, route and day.
 //
@@ -26,7 +26,7 @@ const ROUTE_MAX_SEGMENTS = 12;
  * CIS applies itself (a smaller value there refuses the report). */
 export const FORWARD_MAX_BYTES = 16384;
 /** The CIS ingest path, under the CIS API base URL of each app. */
-export const WEB_VITALS_INGEST_PATH = "/web-vitals/public/v1/samples";
+export const WEB_VITALS_INGEST_PATH = "/content/web-vitals/v1/samples";
 /** The header that names the app to the CIS rate limiter before the body is read. */
 export const WEB_VITALS_APP_HEADER = "X-Web-Vitals-App";
 export type WebVitalsApp = "cis" | "booking" | "crm" | "tripplanner";

@@ -1,6 +1,6 @@
 """AA-1201 (S304, the Web Vitals slice; CIS 522) — the Web Vitals ingest and the admin summary, without a database.
 
-The ingest (POST /web-vitals/public/v1/samples) stores a report only when it is under the per-minute limit of its
+The ingest (POST /content/web-vitals/v1/samples) stores a report only when it is under the per-minute limit of its
 address and app, under the body cap, of a known shape, from an allowed site and in the sample; every limit is a setting
 (shared/web_vitals_settings.py). The route is normalised so no id reaches the table. The summary rates each 75th
 percentile with the thresholds in force. Invented routes and hosts only."""
@@ -182,7 +182,7 @@ def _serve(monkeypatch, **values):
     monkeypatch.setattr(settings, "get", get)
 
 
-PATH = "/web-vitals/public/v1/samples"
+PATH = "/content/web-vitals/v1/samples"
 
 
 def test_ingest_stores_a_report(client):
