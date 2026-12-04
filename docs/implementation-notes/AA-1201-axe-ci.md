@@ -26,9 +26,10 @@ TripPlanner get the same ratchet through the next Kit Sync, then their own smoke
   as the job output `a11y`; `ui-smoke.yml` exports `a11y` (failure when either job's gate failed) and
   `deploy-admin-dev.yml` job `a11y` turns the run red. It is not a need of `rollback` (AA-1119): a finding can come
   from live data, and the previous revision would not remove it. Fix forward.
-- **Where CIS runs axe**: every page of the staff smoke's page check (`runPageCheck`, 1440, light: the 48 admin pages
+- **Where CIS runs axe**: every page of the staff smoke's page check (`runPageCheck`, 1440, light: the admin pages
   of `ADMIN_PAGES` the smoke role may open) and `/login` in both colour schemes (the public job, and the staff job's
-  public specs). Axe runs once per page check, before the phone and theme checks resize the page.
+  public specs), plus the two detail checks (a staff account, a made-up Supply id: their ids become `:id`). Axe runs
+  once per page check, before the phone and theme checks resize the page.
 - **Seeding**: the baseline holds what could be measured without a session: `/login` and `/login [dark]`, both clean
   (0 findings, measured on the live admin host, S304). A checked page the baseline does not list is "unseeded": the
   gate reports its findings and passes. The staff pages are seeded from the first signed-in run on main
@@ -71,8 +72,8 @@ TripPlanner get the same ratchet through the next Kit Sync, then their own smoke
   "only shrinks" honest from then on.
 - **Selector normalisation can merge two elements** of one rule into one key (two rows' links). That is the price of
   stable keys on live data; a fix of the element pattern clears every row at once anyway.
-- **Light theme only on staff pages**: axe in both themes would double the staff run's axe time (48 pages); `/login`
-  runs both. Dark-only contrast on staff pages is covered by the kit's contrast matrix test (`tokensContrast`).
+- **Light theme only on staff pages**: axe in both themes would double the staff run's axe time (about 50 page
+  checks); `/login` runs both. Dark-only contrast on staff pages is covered by the kit's contrast matrix test (`tokensContrast`).
 
 ## Should know
 
