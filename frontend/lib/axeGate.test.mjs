@@ -201,3 +201,10 @@ test("CLI: check exit codes, update writes, shrink and counts", (t) => {
   writeFileSync(join(dir, "bad.json"), "{");
   assert.equal(main(["counts", join(dir, "bad.json")]), 2);
 });
+
+test("axe-gate.mjs stays loadable by Playwright's CommonJS spec loader (no import.meta)", () => {
+  // S304: the CIS and Booking specs run under Playwright's CJS transform, which fails on `import.meta` in an imported
+  // .mjs ("Cannot use 'import.meta' outside a module"); the CLI guard compares the script's base name instead.
+  const src = readFileSync(new URL("../app/_kit/core/axe-gate.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(src.replace(/^\s*\/\/.*$/gm, ""), /import\.meta/);
+});
