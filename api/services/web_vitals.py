@@ -115,6 +115,38 @@ def check_origin(origin: Any, allowed: list[str], environment: Optional[str] = N
     return host
 
 
+def _metrics(raw: Any, max_metrics: int) -> tuple[tuple[str, float], ...]:
+    """The checked (name, value) pairs of a report, else Refused 422. Pure."""
+    if not isinstance(raw, list) or not raw:
+        raise Refused(422, "no_metrics")
+    if len(raw) > max_metrics:
+        raise Refused(422, "too_many_metrics")
+    out = []
+    for m in raw:
+        if not isinstance(m, dict) or m.get("name") not in METRICS:
+            raise Refused(422, "unknown_metric")
+        v = m.get("value")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= MAX_VALUE:
+            raise Refused(422, "bad_value")
+        out.append((m["name"], float(v)))
+    return tuple(out)
+
+
+def _field(data: dict, key: str, ok, reason: str) -> Any:
+    """``data[key]`` when ``ok(value)``, else Refused 422 ``reason``. Pure."""
+    value = data.get(key)
+    if not ok(value):
+        raise Refused(422, reason)
+    return value
+
+
+def _optional(value: Any, allowed) -> Optional[str]:
+    """A known optional value (navigation type, commit sha) or None: an unknown one never drops the page view."""
+    if isinstance(value, str) and allowed(value.strip().lower()):
+        return value.strip().lower()
+    return None
+
+
 def parse_report(body: bytes, *, max_metrics: int, allowed_hosts: list[str],
                  environment: Optional[str] = None) -> Report:
     """A checked report, else Refused (422 shape, 403 origin). Pure."""
@@ -124,41 +156,15 @@ def parse_report(body: bytes, *, max_metrics: int, allowed_hosts: list[str],
         raise Refused(422, "not_json") from None
     if not isinstance(data, dict):
         raise Refused(422, "not_an_object")
-    app = data.get("app")
-    if app not in APPS:
-        raise Refused(422, "unknown_app")
-    nav_id = data.get("nav_id")
-    if not isinstance(nav_id, str) or not NAV_ID.match(nav_id):
-        raise Refused(422, "bad_nav_id")
-    route = data.get("route")
-    if not isinstance(route, str) or not route.startswith("/") or len(route) > 2048:
-        raise Refused(422, "bad_route")
-    device = data.get("device")
-    if device not in DEVICES:
-        raise Refused(422, "bad_device")
-    nav_type = data.get("nav_type")
-    if nav_type is not None and nav_type not in NAV_TYPES:
-        nav_type = None   # a new browser navigation type is not a reason to drop the page view
-    sha = data.get("build_sha")
-    sha = sha.strip().lower() if isinstance(sha, str) else None
-    if sha is not None and not SHA.match(sha):
-        sha = None
-    metrics = data.get("metrics")
-    if not isinstance(metrics, list) or not metrics:
-        raise Refused(422, "no_metrics")
-    if len(metrics) > max_metrics:
-        raise Refused(422, "too_many_metrics")
-    out = []
-    for m in metrics:
-        if not isinstance(m, dict) or m.get("name") not in METRICS:
-            raise Refused(422, "unknown_metric")
-        v = m.get("value")
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= MAX_VALUE:
-            raise Refused(422, "bad_value")
-        out.append((m["name"], float(v)))
+    app = _field(data, "app", lambda v: v in APPS, "unknown_app")
+    nav_id = _field(data, "nav_id", lambda v: isinstance(v, str) and bool(NAV_ID.match(v)), "bad_nav_id")
+    route = _field(data, "route", lambda v: isinstance(v, str) and v.startswith("/") and len(v) <= 2048, "bad_route")
+    device = _field(data, "device", lambda v: v in DEVICES, "bad_device")
+    metrics = _metrics(data.get("metrics"), max_metrics)
     host = check_origin(data.get("origin"), allowed_hosts, environment)
     return Report(app=app, origin_host=host, nav_id=nav_id, route=normalize_route(route), device=device,
-                  nav_type=nav_type, build_sha=sha, metrics=tuple(out))
+                  nav_type=_optional(data.get("nav_type"), lambda v: v in NAV_TYPES),
+                  build_sha=_optional(data.get("build_sha"), lambda v: bool(SHA.match(v))), metrics=metrics)
 
 
 def sampled(nav_id: str, pct: float) -> bool:
