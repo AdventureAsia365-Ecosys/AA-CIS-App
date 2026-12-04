@@ -86,18 +86,22 @@ export function selectorHash(selector) {
 
 const byRuleThenHash = (a, b) => (a.rule === b.rule ? (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : 0) : a.rule < b.rule ? -1 : 1);
 
+/** The gated nodes of one axe violation as entries (a node rated below the gate inside a gated rule is dropped). */
+function violationEntries(v) {
+  if (!GATED_IMPACTS.includes(v.impact)) return [];
+  return (v.nodes || [])
+    .filter((node) => !node.impact || GATED_IMPACTS.includes(node.impact))
+    .map((node) => {
+      const selector = normalizeSelector(node.target);
+      return { rule: v.id, impact: node.impact || v.impact, hash: selectorHash(selector), selector };
+    });
+}
+
 /** The gated findings of one axe run (its `violations`), one per rule + normalised selector, sorted. */
 export function entriesFromAxe(axeResults) {
   const seen = new Map();
   for (const v of (axeResults && axeResults.violations) || []) {
-    if (!GATED_IMPACTS.includes(v.impact)) continue;
-    for (const node of v.nodes || []) {
-      if (node.impact && !GATED_IMPACTS.includes(node.impact)) continue;
-      const selector = normalizeSelector(node.target);
-      const hash = selectorHash(selector);
-      const key = `${v.id}|${hash}`;
-      if (!seen.has(key)) seen.set(key, { rule: v.id, impact: node.impact || v.impact, hash, selector });
-    }
+    for (const e of violationEntries(v)) if (!seen.has(`${e.rule}|${e.hash}`)) seen.set(`${e.rule}|${e.hash}`, e);
   }
   return [...seen.values()].sort(byRuleThenHash);
 }
@@ -274,58 +278,71 @@ function usage() {
   return 2;
 }
 
-/** The CLI (exported for the unit test). Returns the exit code. */
-export function main(argv) {
-  const [cmd, ...rest] = argv;
+/** `--name value` options and positional arguments; null when an option has no value. */
+function parseArgs(rest) {
   const opt = {};
   const pos = [];
   for (let i = 0; i < rest.length; i += 1) {
-    if (rest[i].startsWith("--")) {
-      if (i + 1 >= rest.length) return usage();
-      opt[rest[i].slice(2)] = rest[i + 1];
-      i += 1;
-    } else pos.push(rest[i]);
+    if (!rest[i].startsWith("--")) {
+      pos.push(rest[i]);
+      continue;
+    }
+    if (i + 1 >= rest.length) return null;
+    opt[rest[i].slice(2)] = rest[i + 1];
+    i += 1;
   }
+  return { opt, pos };
+}
+
+function cmdUpdate({ opt }) {
+  if (!opt.baseline || !opt.results) return usage();
+  writeFileSync(opt.baseline, baselineText(updatedBaseline(readBaseline(opt.baseline), readResults(opt.results))));
+  const c = baselineCounts(readBaseline(opt.baseline));
+  console.log(`axe-gate: wrote ${opt.baseline}: ${c.pages} page(s), ${c.findings} finding(s)`);
+  return 0;
+}
+
+function cmdCheck({ opt }) {
+  if (!opt.baseline || !opt.results) return usage();
+  const cmp = compare(readBaseline(opt.baseline), readResults(opt.results));
+  const md = reportMarkdown(cmp);
+  console.log(md);
+  if (opt.summary) appendFileSync(opt.summary, `${md}\n`);
+  if (cmp.checked === 0) console.log("::warning::axe-gate: no accessibility record in the results folder (the smoke wrote none)");
+  for (const r of cmp.regressions) console.log(`::error::axe ${r.rule} (${r.impact}) on ${r.page}: ${r.selector}`);
+  return cmp.regressions.length ? 1 : 0;
+}
+
+function cmdShrink({ pos }) {
+  if (pos.length !== 2) return usage();
+  const problems = shrinkProblems(readBaseline(pos[0]), readBaseline(pos[1]));
+  for (const p of problems) console.error(`axe-gate: ${p}`);
+  if (!problems.length) console.log("axe-gate: the accessibility baseline does not grow: OK");
+  return problems.length ? 1 : 0;
+}
+
+function cmdCounts({ pos }) {
+  if (pos.length !== 1) return usage();
+  const c = baselineCounts(readBaseline(pos[0]));
+  console.log(`pages ${c.pages} (clean ${c.clean}), findings ${c.findings}`);
+  for (const [rule, n] of Object.entries(c.perRule).sort(([a], [b]) => (a < b ? -1 : 1))) console.log(`  ${rule}: ${n}`);
+  return 0;
+}
+
+const COMMANDS = { check: cmdCheck, update: cmdUpdate, shrink: cmdShrink, counts: cmdCounts };
+
+/** The CLI (exported for the unit test). Returns the exit code. */
+export function main(argv) {
+  const [cmd, ...rest] = argv;
+  const args = parseArgs(rest);
+  const run = Object.hasOwn(COMMANDS, cmd) ? COMMANDS[cmd] : null;
+  if (!run || !args) return usage();
   try {
-    if (cmd === "check" || cmd === "update") {
-      if (!opt.baseline || !opt.results) return usage();
-      const baseline = readBaseline(opt.baseline);
-      const results = readResults(opt.results);
-      if (cmd === "update") {
-        writeFileSync(opt.baseline, baselineText(updatedBaseline(baseline, results)));
-        const c = baselineCounts(readBaseline(opt.baseline));
-        console.log(`axe-gate: wrote ${opt.baseline}: ${c.pages} page(s), ${c.findings} finding(s)`);
-        return 0;
-      }
-      const cmp = compare(baseline, results);
-      const md = reportMarkdown(cmp);
-      console.log(md);
-      if (opt.summary) appendFileSync(opt.summary, `${md}\n`);
-      if (cmp.checked === 0) console.log("::warning::axe-gate: no accessibility record in the results folder (the smoke wrote none)");
-      for (const r of cmp.regressions) {
-        console.log(`::error::axe ${r.rule} (${r.impact}) on ${r.page}: ${r.selector}`);
-      }
-      return cmp.regressions.length ? 1 : 0;
-    }
-    if (cmd === "shrink") {
-      if (pos.length !== 2) return usage();
-      const problems = shrinkProblems(readBaseline(pos[0]), readBaseline(pos[1]));
-      for (const p of problems) console.error(`axe-gate: ${p}`);
-      if (!problems.length) console.log("axe-gate: the accessibility baseline does not grow: OK");
-      return problems.length ? 1 : 0;
-    }
-    if (cmd === "counts") {
-      if (pos.length !== 1) return usage();
-      const c = baselineCounts(readBaseline(pos[0]));
-      console.log(`pages ${c.pages} (clean ${c.clean}), findings ${c.findings}`);
-      for (const [rule, n] of Object.entries(c.perRule).sort(([a], [b]) => (a < b ? -1 : 1))) console.log(`  ${rule}: ${n}`);
-      return 0;
-    }
+    return run(args);
   } catch (err) {
     console.error(`axe-gate: ${err.message}`);
     return 2;
   }
-  return usage();
 }
 
 // No `import.meta` here: Playwright's TypeScript loader (CJS in CIS and Booking) also loads this file for the specs.
