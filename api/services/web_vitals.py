@@ -1,0 +1,267 @@
+"""AA-1201 (S304, the Web Vitals slice; CIS 522) — the Web Vitals ingest and the admin page summary.
+
+Flow. The kit core reporter (frontend/app/_kit/core/WebVitalsReporter.tsx, synced to the Booking staff admin, the
+partner CRM web and TripPlanner) collects LCP, INP, CLS, FCP and TTFB of a page view in the browser and sends one report
+to its own app's server route (``/api/web-vitals`` or ``/bff/web-vitals``). That route checks the browser is on its own
+site, adds the app id, its site origin and the commit it runs, and forwards the report to
+``POST /web-vitals/public/v1/samples`` (api/routers/web_vitals.py). No browser calls CIS and no secret is shared.
+
+What the ingest checks, in order (each limit is a setting, shared/web_vitals_settings.py):
+  1. the per-minute report count of the caller address and app (``ingest_requests_per_minute``) -> 429;
+  2. the body size (``max_body_bytes``) -> 413;
+  3. the shape (:func:`parse_report`): app, origin, page view id, route, device, navigation type, commit, metrics (at
+     most ``max_metrics_per_report``, known names, finite values in range) -> 422;
+  4. the origin: https and a host of ``allowed_origin_hosts`` or a sub-domain of one (``localhost`` only outside the
+     deployed environments) -> 403;
+  5. the sample: the page view is kept when a hash of its random id falls under ``sample_pct`` (all metrics of one page
+     view kept or dropped together) -> 202 with ``stored`` 0 when dropped.
+The page view id is never stored. The route is normalised again here (:func:`normalize_route`, the same rules as the
+kit's ``normalizeRoute``): no query string, id-like segments as ``:id``.
+
+The summary (:func:`summary`) reads the 75th percentile per app, per app and day, and per route over the window, and
+rates each against the thresholds in force (good / needs_improvement / poor, or few under ``min_samples``).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+from urllib.parse import urlsplit
+
+from shared import web_vitals_settings as wv
+
+APPS = ("cis", "booking", "crm", "tripplanner")
+METRICS = wv.METRICS
+DEVICES = ("mobile", "tablet", "desktop")
+NAV_TYPES = ("navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore")
+MAX_VALUE = 600_000.0   # technical-constant: the table's CHECK (CIS 522); a value above it is a broken clock, not data
+ROUTE_MAX_CHARS = 200   # technical-constant: the table's CHECK (CIS 522)
+ROUTE_MAX_SEGMENTS = 12   # technical-constant: deeper paths are cut and end in "/…" (no app route is deeper)
+LOCAL_ENVIRONMENTS = ("test", "local")   # where http://localhost may report (a developer machine, CI)
+
+NAV_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
+DIGITS = re.compile(r"^\d+$")
+HEX_ID = re.compile(r"^(?=.*\d)[0-9a-f]{8,}$", re.I)
+LONG_TOKEN = re.compile(r"^(?=.*\d)[A-Za-z0-9_.~-]{20,}$")
+
+
+class Refused(Exception):
+    """A report the ingest will not store: ``status`` (403 / 422) and a short machine reason."""
+
+    def __init__(self, status: int, reason: str):
+        super().__init__(status, reason)
+        self.status = status
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class Report:
+    app: str
+    origin_host: str
+    nav_id: str
+    route: str
+    device: str
+    nav_type: Optional[str]
+    build_sha: Optional[str]
+    metrics: tuple[tuple[str, float], ...]
+
+
+def _id_like(segment: str) -> bool:
+    return bool(UUID.match(segment) or DIGITS.match(segment) or HEX_ID.match(segment)
+                or LONG_TOKEN.match(segment) or "@" in segment or "%" in segment)
+
+
+def normalize_route(path: Any) -> str:
+    """The route of a page path: no query or fragment, id-like segments (UUID, digits, hex ids, long tokens, anything
+    with "@" or "%") as ":id", at most ROUTE_MAX_SEGMENTS segments and ROUTE_MAX_CHARS characters. Pure; mirrors the
+    kit's normalizeRoute."""
+    text = str(path or "/").split("?", 1)[0].split("#", 1)[0]
+    parts = [p for p in text.split("/") if p]
+    cut = len(parts) > ROUTE_MAX_SEGMENTS
+    parts = [":id" if _id_like(p) else p for p in parts[:ROUTE_MAX_SEGMENTS]]
+    route = "/" + "/".join(parts) + ("/…" if cut else "")
+    return route if len(route) <= ROUTE_MAX_CHARS else route[:ROUTE_MAX_CHARS - 1] + "…"
+
+
+def host_allowed(host: str, allowed: list[str]) -> bool:
+    host = host.lower().rstrip(".")
+    return any(host == a or host.endswith("." + a) for a in allowed if a)
+
+
+def check_origin(origin: Any, allowed: list[str], environment: Optional[str] = None) -> str:
+    """The host of an allowed report origin, else Refused 403. https and an allowed host (or a sub-domain); http(s)
+    localhost only in LOCAL_ENVIRONMENTS. Pure."""
+    env = (environment if environment is not None else os.getenv("ENVIRONMENT", "dev")).strip().lower()
+    if not isinstance(origin, str) or len(origin) > 200:
+        raise Refused(403, "origin_refused")
+    try:
+        parts = urlsplit(origin)
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        raise Refused(403, "origin_refused") from None
+    if parts.path not in ("", "/") or parts.query or parts.username:
+        raise Refused(403, "origin_refused")
+    if host == "localhost" and env in LOCAL_ENVIRONMENTS and parts.scheme in ("http", "https"):
+        return host
+    if parts.scheme != "https" or not host_allowed(host, allowed):
+        raise Refused(403, "origin_refused")
+    return host
+
+
+def parse_report(body: bytes, *, max_metrics: int, allowed_hosts: list[str],
+                 environment: Optional[str] = None) -> Report:
+    """A checked report, else Refused (422 shape, 403 origin). Pure."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        raise Refused(422, "not_json") from None
+    if not isinstance(data, dict):
+        raise Refused(422, "not_an_object")
+    app = data.get("app")
+    if app not in APPS:
+        raise Refused(422, "unknown_app")
+    nav_id = data.get("nav_id")
+    if not isinstance(nav_id, str) or not NAV_ID.match(nav_id):
+        raise Refused(422, "bad_nav_id")
+    route = data.get("route")
+    if not isinstance(route, str) or not route.startswith("/") or len(route) > 2048:
+        raise Refused(422, "bad_route")
+    device = data.get("device")
+    if device not in DEVICES:
+        raise Refused(422, "bad_device")
+    nav_type = data.get("nav_type")
+    if nav_type is not None and nav_type not in NAV_TYPES:
+        nav_type = None   # a new browser navigation type is not a reason to drop the page view
+    sha = data.get("build_sha")
+    sha = sha.strip().lower() if isinstance(sha, str) else None
+    if sha is not None and not SHA.match(sha):
+        sha = None
+    metrics = data.get("metrics")
+    if not isinstance(metrics, list) or not metrics:
+        raise Refused(422, "no_metrics")
+    if len(metrics) > max_metrics:
+        raise Refused(422, "too_many_metrics")
+    out = []
+    for m in metrics:
+        if not isinstance(m, dict) or m.get("name") not in METRICS:
+            raise Refused(422, "unknown_metric")
+        v = m.get("value")
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or not 0 <= v <= MAX_VALUE:
+            raise Refused(422, "bad_value")
+        out.append((m["name"], float(v)))
+    host = check_origin(data.get("origin"), allowed_hosts, environment)
+    return Report(app=app, origin_host=host, nav_id=nav_id, route=normalize_route(route), device=device,
+                  nav_type=nav_type, build_sha=sha, metrics=tuple(out))
+
+
+def sampled(nav_id: str, pct: float) -> bool:
+    """True when the page view is kept: the first 4 bytes of sha256(nav_id) as a share of 2**32, under pct %. The same
+    page view always gets the same answer, so its late INP / CLS report follows its first one. Pure."""
+    if pct <= 0:
+        return False
+    if pct >= 100:
+        return True
+    bucket = int.from_bytes(hashlib.sha256(nav_id.encode()).digest()[:4], "big") / 2 ** 32
+    return bucket < pct / 100
+
+
+INSERT_SQL = """
+    INSERT INTO acp_shared.web_vital_sample (app, metric, value, route, device, nav_type, build_sha)
+    SELECT $1, m.metric, m.value, $2, $3, $4, $5
+      FROM unnest($6::text[], $7::float8[]) AS m(metric, value)
+"""
+
+
+async def store(conn, report: Report) -> int:
+    names = [n for n, _ in report.metrics]
+    values = [v for _, v in report.metrics]
+    await conn.execute(INSERT_SQL, report.app, report.route, report.device, report.nav_type, report.build_sha,
+                       names, values)
+    return len(names)
+
+
+# ── admin summary ───────────────────────────────────────────────────────────────────────────────────────────────
+
+_FILTER = "received_at >= $1 AND ($2::text IS NULL OR app = $2) AND ($3::text IS NULL OR route = $3)"
+APPS_SQL = f"""
+    SELECT app, metric, percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75, count(*) AS n
+      FROM acp_shared.web_vital_sample WHERE {_FILTER}
+     GROUP BY app, metric
+"""
+DAILY_SQL = f"""
+    SELECT (received_at AT TIME ZONE 'UTC')::date AS day, app, metric,
+           percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75, count(*) AS n
+      FROM acp_shared.web_vital_sample WHERE {_FILTER}
+     GROUP BY 1, app, metric
+     ORDER BY 1, app, metric
+"""
+ROUTES_SQL = f"""
+    SELECT app, route, metric, percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75, count(*) AS n
+      FROM acp_shared.web_vital_sample WHERE {_FILTER}
+     GROUP BY app, route, metric
+"""
+
+
+def rating(p75: Optional[float], n: int, limits: dict, min_n: int) -> str:
+    """good / needs_improvement / poor against the metric's pair; few under min_n samples. Pure."""
+    if p75 is None or n < min_n:
+        return "few"
+    if p75 <= limits["good"]:
+        return "good"
+    return "needs_improvement" if p75 <= limits["poor"] else "poor"
+
+
+def _cell(p75, n, metric, limits, min_n) -> dict:
+    value = None if p75 is None else round(float(p75), 4 if metric == "CLS" else 1)
+    return {"p75": value, "n": int(n), "rating": rating(value, int(n), limits[metric], min_n)}
+
+
+def window(days: int, now: Optional[datetime] = None) -> tuple[datetime, datetime]:
+    """[start of the UTC day days-1 back, now]: ``days`` whole UTC days including today. Pure."""
+    now = now or datetime.now(timezone.utc)
+    start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return start, now
+
+
+async def summary(conn, *, days: int, app: Optional[str] = None, route: Optional[str] = None,
+                  now: Optional[datetime] = None) -> dict:
+    """The page body: thresholds in force, p75 per app, per app and day, per route over the window."""
+    limits = wv.thresholds()
+    min_n = wv.min_samples()
+    start, end = window(days, now)
+    args = (start, app, normalize_route(route) if route else None)
+    apps: dict[str, dict] = {}
+    for r in await conn.fetch(APPS_SQL, *args):
+        a = apps.setdefault(r["app"], {"app": r["app"], "samples": 0, "metrics": {}})
+        a["metrics"][r["metric"]] = _cell(r["p75"], r["n"], r["metric"], limits, min_n)
+        a["samples"] = max(a["samples"], int(r["n"]))
+    daily: dict[tuple[str, str], dict] = {}
+    for r in await conn.fetch(DAILY_SQL, *args):
+        d = daily.setdefault((r["day"].isoformat(), r["app"]), {"day": r["day"].isoformat(), "app": r["app"],
+                                                                 "metrics": {}})
+        d["metrics"][r["metric"]] = _cell(r["p75"], r["n"], r["metric"], limits, min_n)
+    routes: dict[tuple[str, str], dict] = {}
+    for r in await conn.fetch(ROUTES_SQL, *args):
+        x = routes.setdefault((r["app"], r["route"]), {"app": r["app"], "route": r["route"], "samples": 0,
+                                                       "metrics": {}})
+        x["metrics"][r["metric"]] = _cell(r["p75"], r["n"], r["metric"], limits, min_n)
+        x["samples"] = max(x["samples"], int(r["n"]))
+    return {
+        "window": {"days": days, "from": start.isoformat(), "to": end.isoformat(), "max_days": wv.retention_days()},
+        "filter": {"app": app, "route": args[2]},
+        "apps_known": list(APPS),
+        "metrics": list(METRICS),
+        "thresholds": limits,
+        "min_samples": min_n,
+        "sample_pct": wv.sample_pct(),
+        "apps": sorted(apps.values(), key=lambda a: APPS.index(a["app"])),
+        "daily": [daily[k] for k in sorted(daily)],
+        "routes": sorted(routes.values(), key=lambda x: (-x["samples"], x["app"], x["route"])),
+    }

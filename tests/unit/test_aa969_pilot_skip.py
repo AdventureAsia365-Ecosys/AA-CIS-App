@@ -19,7 +19,7 @@ def test_retention_of_tenant_rows_leaves_the_pilot_out():
 def test_platform_tables_have_no_pilot_guard():
     # shared.job, shared.decision_log and the cost snapshot hold no tenant data
     for kind in ("retention_job", "retention_decision_log", "retention_cost_explorer_snapshot", "retention_ops_sample",
-                 "retention_ops_event", "retention_ops_external_check"):
+                 "retention_ops_event", "retention_ops_external_check", "retention_web_vital_sample"):
         assert all("is_pilot" not in p.where for p in policy.SPECS[kind].parts), kind
 
 

@@ -871,6 +871,10 @@
     "capability": "staff.read",
     "module": "api.routers.admin_platform"
   },
+  "GET /admin/platform/web-vitals": {
+    "capability": "ops.read",
+    "module": "api.routers.web_vitals"
+  },
   "GET /admin/progress/s1/{job_id}": {
     "capability": null,
     "module": "api.routers.admin_pipeline"

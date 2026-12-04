@@ -208,8 +208,10 @@
     ENDED (retention column `ended_at`: an open event is never a candidate), setting `cis.retention.ops_event_days`,
     events inside any incident's timeline kept (`IN_INCIDENT_TIMELINE`), never below `cis.ops.status_history_days`),
     `retention_ops_external_check` (S299, CIS 507: `acp_shared.ops_external_check`, 14 d, setting
-    `cis.retention.ops_external_check_days`, never below `cis.ops.status_history_days`); no archive, no rollup for
-    either. The two tenant-row
+    `cis.retention.ops_external_check_days`, never below `cis.ops.status_history_days`),
+    `retention_web_vital_sample` (AA-1201, CIS 522: the Web Vitals samples `acp_shared.web_vital_sample`, 30 d, setting
+    `cis.retention.web_vital_days`, also the longest range of Platform › Web Vitals, keyset on `sample_id`); no
+    archive, no rollup for any of them. The two tenant-row
     kinds skip the pilot tenant (`NOT_PILOT`, AA-969 d16); the cassette does not (a replay cache, not tenant state: its
     30 days are a privacy promise).
     Policies in `services/retention/policy.py`. Rollups are written before raw rows are deleted;

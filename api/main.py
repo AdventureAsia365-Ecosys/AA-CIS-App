@@ -127,6 +127,8 @@ from api.routers.tenant_session import router as tenant_session_router  # AA-979
 from api.routers.learn import problem_handler as learn_problem_handler  # AA-1105 — AA Academy (/learn)
 from api.routers.learn import public_router as learn_public_router
 from api.routers.learn import router as learn_router
+from api.routers.web_vitals import public_router as web_vitals_public_router  # AA-1201 — Web Vitals ingest
+from api.routers.web_vitals import router as admin_web_vitals_router  # AA-1201 — Platform › Web Vitals
 from services.learn.academy import Problem as LearnProblem
 from api.middleware.tenant_role import tenant_role_middleware  # AA-979 P2b — Content studio roles (csr)
 from api.middleware.view_as import ViewAsGateMiddleware  # AA-1035 R2 slice 2 — read-only view-as tokens
@@ -465,6 +467,8 @@ app.include_router(tenant_erasure_router)  # AA-1093 L2 — /tenant/v1 erasure r
 app.include_router(tenant_session_router)  # AA-979 P2b — /auth/tenant-session, /auth/tenant-memberships (partner pool)
 app.include_router(learn_router)  # AA-1105 — /learn/v1 (WORKFORCE academy-web only)
 app.include_router(learn_public_router)  # AA-1105 — /learn/public/v1/certificates/{code} (public, rate limited)
+app.include_router(web_vitals_public_router)  # AA-1201 — POST /web-vitals/public/v1/samples (public, rate limited)
+app.include_router(admin_web_vitals_router)  # AA-1201 — GET /admin/platform/web-vitals (no include prefix)
 
 app.middleware("http")(rate_limit_middleware)
 # AA-979 P2b — registered after the rate limiter so it wraps it: a viewer / editor token refused for its Content studio

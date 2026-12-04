@@ -65,6 +65,7 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
                           "retention_llm_cassette",   # AA-1186
                           "retention_ops_sample",     # S299 AA-838
                           "retention_ops_event", "retention_ops_external_check",   # S299 AA-838 (CIS 507)
+                          "retention_web_vital_sample",   # AA-1201 (CIS 522)
                           # AA-816 C7 staff directory reconcile (report only, daily)
                           "staff_directory_reconcile",
                           # AA-839 data erasure (DRY RUN by default, manual only)

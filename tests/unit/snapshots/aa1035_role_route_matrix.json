@@ -218,6 +218,7 @@
     "GET /admin/platform/staff",
     "GET /admin/platform/staff-directory/health",
     "GET /admin/platform/staff/{staff_id}",
+    "GET /admin/platform/web-vitals",
     "GET /admin/progress/s1/{job_id}",
     "GET /admin/quality/funnel",
     "GET /admin/quality/lineage/coverage",

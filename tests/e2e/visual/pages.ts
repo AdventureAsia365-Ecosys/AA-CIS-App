@@ -81,6 +81,7 @@ export const PAGES: VisualPage[] = [
   { slug: "platform-infra", route: "/admin/platform/infra", path: "/admin/platform/infra", auth: "staff" },
   { slug: "platform-catalogue", route: "/admin/platform/catalogue", path: "/admin/platform/catalogue", auth: "staff" },
   { slug: "platform-delivery", route: "/admin/platform/delivery", path: "/admin/platform/delivery", auth: "staff" },
+  { slug: "platform-web-vitals", route: "/admin/platform/web-vitals", path: "/admin/platform/web-vitals", auth: "staff" },
   { slug: "platform-delivery-queue", route: "/admin/platform/delivery", path: "/admin/platform/delivery?app=merge-queue", auth: "staff" },
   { slug: "platform-delivery-git", route: "/admin/platform/delivery", path: "/admin/platform/delivery?app=git-map", auth: "staff" },
   // AA-1135: an app tab on the 7-day preset (flow diagram, DORA trend) and a queue repo on 90 days (queue charts)
