@@ -135,8 +135,11 @@ site_state.py`, the same rule in one MAIN read); Approve ("Show on my site") / R
 (owner and editor; a viewer gets 403; one audit row each). Approval comes after AA's gate, never instead of it: 409
 `version_not_ready` on a version still being written or failed, and on text AA's gate holds (needs_review, QA not
 passed, a `judge_breakdown.policy_hold` mark: `site_state.gate_cleared`), which the studio shows as not_shown /
-not_ready, so the tenant never sees the QA verdict. TripPlanner caches these reads for up to 30 minutes (only a CIS
-lifecycle event purges them), so a decision or a setting change reaches the public site within 30 minutes.
+not_ready, so the tenant never sees the QA verdict. A decision (approve, reject, edit) and an approved change of the
+setting enqueue one `tripplanner_purge` job with a `tenant_text` payload (S304 finding; `catalog.tour.lifecycle.v1`
+minor 1.1 notice `{"tenant_text": [{tenant_id, reason}]}`, `tenant_id` null = the platform value), and TripPlanner
+drops that agency's cached tour text in seconds. If the notice is lost, TripPlanner never serves an agency tour answer
+older than 30 minutes, so the public site follows within 30 minutes at worst.
 
 ### AA-authored content (AA-977, CRM-B5)
 

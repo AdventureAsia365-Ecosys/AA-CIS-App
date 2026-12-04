@@ -29,6 +29,17 @@ and one warning line, so an environment without the secret never piles up failed
 
 Payload: ``{"event_key": "<tour_lifecycle_event.idempotency_key>", "trigger": "after_commit" | "publish" | "sweep"}``.
 
+AA-1372 (contract minor 1.1): an agency's served tour text also changes without a lifecycle event, when the agency
+approves, rejects or edits a version in the Content studio (PATCH /v1/tours/versions/{id}) or an administrator changes
+``cis.content.t2_requires_agency_approval`` (Platform › Settings, per agency or platform-wide). TripPlanner served such
+a page from its cache for 78+ minutes (S304). Those paths enqueue a job with payload
+``{"tenant_text": {"tenant_id": "<uuid>" | null, "reason": <TENANT_TEXT_REASONS>}, "trigger": ...}`` (null = the
+platform value: every agency), and the job sends ``{"contract": ..., "tenant_text": [{tenant_id, reason}]}``;
+TripPlanner drops that agency's cache tag. No outbox row and no sweep: the enqueue is best-effort after the commit, and
+when it (or every delivery attempt) is lost, TripPlanner's own bound (it never serves an agency tour answer older than
+30 minutes, AA-1372 TripPlanner half) is what the setting guide promises. TripPlanner must accept 1.1 before CIS sends
+one (a 1.0 route answers 400, final here).
+
 Observable: the job row (Jobs page: status, attempts, result with HTTP status and latency), the AA/Jobs/CIS
 CloudWatch metrics every kind gets, and one log line per attempt (``tripplanner_purge_delivered`` /
 ``tripplanner_purge_failed`` / ``tripplanner_purge_not_configured``). No secret, no payload body in logs.
@@ -42,6 +53,7 @@ import json
 import os
 import threading
 import time
+import uuid
 from typing import Any, Iterable, Optional
 
 import structlog
@@ -74,6 +86,10 @@ _SECRET_TTL_S = 600  # technical-constant: re-read the secret every 10 min (a ro
 _SECRET_FAILURE_TTL_S = 60  # technical-constant: back-off after a failed cache read
 _SM_CONNECT_TIMEOUT_S = 2
 _SM_READ_TIMEOUT_S = 3
+
+# AA-1372: why an agency's served tour text changed (TripPlanner lib/catalogPurge.ts TENANT_TEXT_REASONS).
+TENANT_TEXT_REASONS = ("version_approved", "version_rejected", "version_edited", "approval_setting")
+TENANT_TEXT_KEY_PREFIX = f"{KEY_PREFIX}tenant_text:"
 
 # 4xx answers a retry cannot fix (TripPlanner refused the signature, the payload or the route). 408 / 425 / 429 and
 # every 5xx (503 = TripPlanner's secret not set yet) are retried.
@@ -197,6 +213,27 @@ def encode_body(events: list[dict]) -> bytes:
     return json.dumps({"contract": CONTRACT, "events": events}, separators=(",", ":"), sort_keys=True).encode()
 
 
+def encode_tenant_text_body(changes: list[dict]) -> bytes:
+    """AA-1372: the 1.1 notice of agencies whose served tour text changed (``[{tenant_id, reason}]``)."""
+    return json.dumps({"contract": CONTRACT, "tenant_text": changes}, separators=(",", ":"), sort_keys=True).encode()
+
+
+def tenant_text_change(payload: Any) -> dict:
+    """The ``tenant_text`` part of a job payload, checked (NonRetryable when malformed: waiting will not fix it)."""
+    change = payload.get("tenant_text") if isinstance(payload, dict) else None
+    if not isinstance(change, dict):
+        raise NonRetryable("payload needs tenant_text")
+    tenant_id, reason = change.get("tenant_id"), change.get("reason")
+    if tenant_id is not None:
+        try:
+            tenant_id = str(uuid.UUID(str(tenant_id)))
+        except ValueError:
+            raise NonRetryable("tenant_text.tenant_id is not a uuid") from None
+    if reason not in TENANT_TEXT_REASONS:
+        raise NonRetryable(f"tenant_text.reason must be one of {', '.join(TENANT_TEXT_REASONS)}")
+    return {"tenant_id": tenant_id, "reason": reason}
+
+
 def sign(secret: str, body: bytes, timestamp: int) -> str:
     """The X-AA-Signature value: ``t=<timestamp>,v1=<hex hmac_sha256(secret, f"{t}.{body}")>``."""
     mac = hmac.new(secret.encode(), f"{timestamp}.".encode() + body, hashlib.sha256).hexdigest()
@@ -213,11 +250,21 @@ async def _post(url: str, body: bytes, headers: dict) -> tuple[int, str]:
 async def deliver(row: Any, *, secret: str, url: str, post=None, now: Optional[float] = None) -> dict:
     """POST one event. Returns the result dict on 2xx; raises NonRetryable on a final 4xx, RuntimeError otherwise.
     `post` defaults to the module's _post, looked up per call (tests patch it)."""
+    return await _send(encode_body([event_body(row)]), row["idempotency_key"], secret=secret, url=url, post=post,
+                       now=now)
+
+
+async def deliver_tenant_text(change: dict, *, key: str, secret: str, url: str, post=None,
+                              now: Optional[float] = None) -> dict:
+    """AA-1372: POST one agency text change (``{tenant_id, reason}``), same answers as :func:`deliver`."""
+    return await _send(encode_tenant_text_body([change]), key, secret=secret, url=url, post=post, now=now)
+
+
+async def _send(body: bytes, event_key: str, *, secret: str, url: str, post=None, now: Optional[float] = None) -> dict:
     post = post or _post
-    body = encode_body([event_body(row)])
     ts = int(now if now is not None else time.time())
     headers = {"content-type": "application/json", SIGNATURE_HEADER: sign(secret, body, ts),
-               "x-aa-event-key": row["idempotency_key"]}
+               "x-aa-event-key": event_key}
     started = time.monotonic()
     try:
         status, text = await post(url, body, headers)
@@ -239,6 +286,8 @@ async def deliver(row: Any, *, secret: str, url: str, post=None, now: Optional[f
 
 @job_kind(KIND, concurrency=1, max_attempts=MAX_ATTEMPTS, expected_seconds=60)
 async def run(ctx: JobContext) -> dict:
+    if isinstance(ctx.payload, dict) and "tenant_text" in ctx.payload:
+        return await _run_tenant_text(ctx)
     key = (ctx.payload or {}).get("event_key")
     if not key or not isinstance(key, str):
         raise NonRetryable("payload needs event_key")
@@ -257,6 +306,29 @@ async def run(ctx: JobContext) -> dict:
 
     try:
         result = await deliver(row, secret=secret, url=url)
+    except Exception as e:
+        logger.warning("tripplanner_purge_failed", job_id=ctx.job_id, attempt=ctx.job.attempt,
+                       error=str(e)[:300], **base)
+        raise
+    logger.info("tripplanner_purge_delivered", job_id=ctx.job_id, attempt=ctx.job.attempt,
+                status=result["status"], ms=result["ms"], **base)
+    return {**base, **result}
+
+
+async def _run_tenant_text(ctx: JobContext) -> dict:
+    """AA-1372: one agency text change (no outbox row to read: the payload is the whole notice)."""
+    change = tenant_text_change(ctx.payload)
+    base = {"tenant_text": change["reason"], "tenant_id": change["tenant_id"],
+            "trigger": (ctx.payload or {}).get("trigger")}
+    url = target_url()
+    secret = await hmac_secret() if url else None
+    if not url or not secret:
+        logger.warning("tripplanner_purge_not_configured", job_id=ctx.job_id, url_set=bool(url),
+                       secret=secret_name(), **base)
+        return {**base, "delivered": False, "skipped": "not_configured"}
+    try:
+        result = await deliver_tenant_text(change, key=f"{TENANT_TEXT_KEY_PREFIX}{ctx.job_id}", secret=secret,
+                                           url=url)
     except Exception as e:
         logger.warning("tripplanner_purge_failed", job_id=ctx.job_id, attempt=ctx.job.attempt,
                        error=str(e)[:300], **base)
@@ -287,6 +359,27 @@ async def enqueue_for_events(db, events: Iterable[dict], *, trigger: str = "afte
             logger.warning("tripplanner_purge_enqueue_failed", lifecycle_event=e.get("event"),
                            error=type(exc).__name__)
     return created
+
+
+async def enqueue_tenant_text(db, tenant_id: Optional[str], *, reason: str, ref: str, trigger: str,
+                              created_by: str) -> bool:
+    """AA-1372: one purge job for an agency whose served tour text changed (``tenant_id`` None = the platform value,
+    every agency). ``ref`` makes the key unique per change (a setting value id; a version id plus a fresh token, since
+    the same version may be approved, rejected and approved again). Best-effort like :func:`enqueue_for_events`:
+    never raises (the change is committed already); TripPlanner's 30-minute bound covers a lost job. Returns whether a
+    job was created."""
+    if reason not in TENANT_TEXT_REASONS:
+        logger.warning("tripplanner_purge_enqueue_failed", tenant_text=reason, error="unknown_reason")
+        return False
+    tenant = str(tenant_id) if tenant_id else None
+    payload = {"tenant_text": {"tenant_id": tenant, "reason": reason}, "trigger": trigger}
+    try:
+        _, new = await queue.enqueue(db, KIND, payload, idempotency_key=f"{TENANT_TEXT_KEY_PREFIX}{reason}:{ref}",
+                                     max_attempts=MAX_ATTEMPTS, created_by=created_by)
+        return bool(new)
+    except Exception as exc:
+        logger.warning("tripplanner_purge_enqueue_failed", tenant_text=reason, error=type(exc).__name__)
+        return False
 
 
 async def sweep(db, *, window_s: int = SWEEP_WINDOW_S, lag_s: int = SWEEP_LAG_S) -> int:
