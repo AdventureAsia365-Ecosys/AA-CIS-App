@@ -48,8 +48,9 @@ TripPlanner get the same ratchet through the next Kit Sync, then their own smoke
 
 - `frontend/app/_kit/core/axe-gate.mjs`, `axe-gate.d.mts` (new); `check-kit-copy.mjs` `TOKENS_PROFILE` lists both;
   `MANIFEST.json` regenerated.
-- `frontend/lib/axeGate.test.mjs` (new, 11 tests): page keys, selector normalisation, impact filter, record merge,
-  compare / update / shrink, the CLI exit codes. Added to both dependency-free kit test lists in `ci.yml`.
+- `frontend/lib/axeGate.test.mjs` (new, 12 tests): page keys, selector normalisation, impact filter, record merge,
+  compare / update / shrink, the CLI exit codes, no `import.meta`. Added to both dependency-free kit test lists in
+  `ci.yml`.
 - `tests/e2e/smoke/axe.ts` (new), `smoke-helpers.ts` (`runPageCheck` records), `ui-smoke.spec.ts` (`/login` both
   schemes), `tests/e2e/smoke/axe-baseline.json` (new).
 - `.github/workflows/ui-smoke.yml`: gate step + job output in both jobs, workflow output `a11y`, the records in both
