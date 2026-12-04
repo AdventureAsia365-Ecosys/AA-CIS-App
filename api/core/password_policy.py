@@ -98,8 +98,9 @@ class PolicyReader:
         with self._lock:
             if self._policy is not None:
                 return self._policy
+            pool_id = self._pool_id or identity_config.workforce_pool_id()
             try:
-                answer = self._cognito().describe_user_pool(UserPoolId=self._pool_id or identity_config.workforce_pool_id())
+                answer = self._cognito().describe_user_pool(UserPoolId=pool_id)
             except Exception as exc:  # noqa: BLE001 — any failure means "rules unknown", the page has a fallback
                 logger.warning("password_policy_unavailable", error=_error_name(exc))
                 return None
