@@ -182,10 +182,8 @@ export function emptyBaseline() {
   return { _about: BASELINE_ABOUT, version: BASELINE_VERSION, impacts: [...GATED_IMPACTS], pages: {} };
 }
 
-/** Read a baseline file (a missing file is an empty baseline). Throws on a malformed one. */
-export function readBaseline(path) {
-  if (!existsSync(path)) return emptyBaseline();
-  const b = JSON.parse(readFileSync(path, "utf8"));
+/** Throws when `b` (read from `path`) is not a baseline of this kit's version. */
+function assertBaseline(path, b) {
   if (!b || typeof b !== "object" || typeof b.pages !== "object" || Array.isArray(b.pages)) {
     throw new Error(`${path}: not an axe baseline (no "pages" object)`);
   }
@@ -200,6 +198,13 @@ export function readBaseline(path) {
       throw new Error(`${path}: page "${page}" must list { rule, hash } entries`);
     }
   }
+}
+
+/** Read a baseline file (a missing file is an empty baseline). Throws on a malformed one. */
+export function readBaseline(path) {
+  if (!existsSync(path)) return emptyBaseline();
+  const b = JSON.parse(readFileSync(path, "utf8"));
+  assertBaseline(path, b);
   return b;
 }
 
