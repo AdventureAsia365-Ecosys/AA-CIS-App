@@ -75,12 +75,12 @@ function normalizePart(sel) {
   return String(sel)
     .replace(/:nth-(child|last-child|of-type|last-of-type)\(\d+\)/g, ":nth-$1(n)")
     // React useId / Radix / any id with a digit, an escaped colon or the «» guillemets is generated.
-    .replace(/#((?:\\.|[^\s>+~.#:[\]()])+)/g, (m, id) => (/[0-9«»]|\\:/.test(id) ? "#<id>" : m))
+    .replace(/#((?:\\.|[^\s>+~.#:[\]()\\])+)/g, (m, id) => (/[0-9«»]|\\:/.test(id) ? "#<id>" : m))
     // CSS-module class names carry a content hash (`page-module__AbC12__title`, `styles_title__x1Y2z`).
     .replace(/(\.[A-Za-z0-9_-]+?-module__)[A-Za-z0-9_-]+?(__[A-Za-z0-9_-]+)/g, "$1*$2")
     .replace(/(\.[A-Za-z][A-Za-z0-9-]*_[A-Za-z0-9-]+__)[A-Za-z0-9_-]{5}\b/g, "$1*")
     // An attribute value names content (a tour slug in an href, an image file, a label): keep the attribute only.
-    .replace(/\[(href|src|alt|title|aria-label|value|data-[A-Za-z0-9_-]+)([~|^$*]?=)("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\]]*)\]/g, "[$1]")
+    .replace(/\[(href|src|alt|title|aria-label|value|data-[A-Za-z0-9_-]+)([~|^$*]?=)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\]]*)\]/g, "[$1]")
     .replace(UUID, "<uuid>")
     .replace(/\d{3,}/g, "<n>")
     .trim();
@@ -294,7 +294,7 @@ export function baselineCounts(baseline) {
   return { pages, clean, findings, perRule };
 }
 
-const row = (e) => `| \`${e.page}\` | ${e.rule} | ${e.impact || ""} | \`${(e.selector || "").replace(/\|/g, "\\|")}\` | ${e.hash} |`;
+const row = (e) => `| \`${e.page}\` | ${e.rule} | ${e.impact || ""} | \`${(e.selector || "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|")}\` | ${e.hash} |`;
 
 /** The Markdown report of a comparison (job summary). */
 export function reportMarkdown(cmp) {
