@@ -142,3 +142,43 @@ async def test_the_runtime_role_can_enqueue_read_and_sweep(conn):
     finally:
         await conn.execute("RESET ROLE")
     assert row is not None and row["event"] == "paused"
+
+
+# ── AA-1372 (S304): an agency's text change, no outbox row ────────────────────────────────────────────────────────
+
+TENANT = "0b6c1f7e-1a2b-4c3d-8e9f-0123456789ab"
+
+
+@pytest.mark.asyncio
+async def test_a_tenant_text_change_is_one_job_and_the_handler_sends_it(conn):
+    """AA-1372: enqueue_tenant_text writes one keyed job on real shared.job (as cis_app, the api login) and the handler
+    sends the tenant_text notice from the payload alone; the same change enqueued again creates nothing."""
+    await conn.execute("GRANT USAGE ON SCHEMA shared TO cis_app")
+    await conn.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON shared.job TO cis_app")
+    await conn.execute("SET LOCAL ROLE cis_app")
+    try:
+        assert await tp.enqueue_tenant_text(conn, TENANT, reason="approval_setting", ref="aa1372-it-1",
+                                            trigger="setting_change", created_by="system:setting") is True
+        assert await tp.enqueue_tenant_text(conn, TENANT, reason="approval_setting", ref="aa1372-it-1",
+                                            trigger="setting_change", created_by="system:setting") is False
+    finally:
+        await conn.execute("RESET ROLE")
+    row = await conn.fetchrow(
+        "SELECT id::text AS id, kind, payload, max_attempts, created_by FROM shared.job WHERE idempotency_key = $1",
+        "tripplanner_purge:tenant_text:approval_setting:aa1372-it-1")
+    assert row["kind"] == tp.KIND and row["max_attempts"] == tp.MAX_ATTEMPTS and row["created_by"] == "system:setting"
+    payload = json.loads(row["payload"])
+    assert payload == {"tenant_text": {"tenant_id": TENANT, "reason": "approval_setting"}, "trigger": "setting_change"}
+
+    sent = {}
+
+    async def post(url, body, headers):
+        sent.update(body=body, headers=headers)
+        return 200, json.dumps({"ok": True, "purged": {"tags": [f"tp-tenant:{TENANT}"]}})
+
+    ctx = SimpleNamespace(payload=payload, pool=conn, job_id=row["id"], job=SimpleNamespace(attempt=1))
+    with patch.object(tp, "_post", post):
+        result = await tp.run(ctx)
+    assert result["delivered"] is True and result["tenant_text"] == "approval_setting"
+    assert json.loads(sent["body"]) == {"contract": tp.CONTRACT,
+                                        "tenant_text": [{"tenant_id": TENANT, "reason": "approval_setting"}]}

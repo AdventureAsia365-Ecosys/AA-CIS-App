@@ -25,7 +25,9 @@ api/routers/admin_settings_registry.py; reader shared/settings).
 
 Every write leaves one acp_shared.audit_log row in its transaction (settings.value_proposed / _approved / _rejected,
 tenant_id = the row's tenant or NULL, details: before / after / reason / evidence). The reader of this process is
-invalidated after an approval; other processes see it within one cache window (30 s).
+invalidated after an approval; other processes see it within one cache window (30 s). AA-1372 (S304): an approved
+change of the agency approval switch also enqueues a TripPlanner purge (``_after_approved``), so the agency's cached
+tour pages follow it in seconds rather than within TripPlanner's 30-minute bound.
 """
 from __future__ import annotations
 
@@ -39,6 +41,7 @@ import asyncpg
 import structlog
 
 from services.acp_shared.audit_log import PlatformAuditAction, write_audit_log
+from services.tenant_account.agency_approval_settings import T2_REQUIRES_AGENCY_APPROVAL
 from shared import settings
 from shared.settings.reader import Definition
 
@@ -472,6 +475,7 @@ async def propose(pool: Any, key: str, *, value: Any, reason: str, actor: str, b
         raise SettingsError(503, NOT_MIGRATED, "not_migrated") from None
     if out["status"] == "approved":
         settings.READER.invalidate()
+        await _after_approved(pool, out)
     return out
 
 
@@ -499,7 +503,28 @@ async def decide(pool: Any, value_id: str, *, actor: str, approve: bool, note: O
         raise SettingsError(503, NOT_MIGRATED, "not_migrated") from None
     if out["status"] == "approved":
         settings.READER.invalidate()
+        await _after_approved(pool, out)
     return out
+
+
+# AA-1372 (S304): keys whose approved change alters what an agency's TripPlanner site serves -> the TripPlanner purge
+# reason. The database reads the value itself at once; TripPlanner's cached pages need the purge.
+_TRIPPLANNER_PURGE_KEYS = {T2_REQUIRES_AGENCY_APPROVAL: "approval_setting"}
+
+
+async def _after_approved(pool: Any, out: dict) -> None:
+    """After an approved change (committed): one TripPlanner purge job for a key in _TRIPPLANNER_PURGE_KEYS (the
+    tenant of the value, None = the platform value: every agency). Best effort, never raises."""
+    reason = _TRIPPLANNER_PURGE_KEYS.get(out.get("key"))
+    if reason is None:
+        return
+    try:
+        from services.jobs.tripplanner_purge_job import enqueue_tenant_text
+
+        await enqueue_tenant_text(pool, out.get("tenant_id"), reason=reason, ref=str(out["id"]),
+                                  trigger="setting_change", created_by=f"system:{RESOURCE}"[:64])
+    except Exception as exc:  # noqa: BLE001 - the change is committed; TripPlanner's 30-min bound still holds
+        logger.warning("settings_tripplanner_purge_failed", key=out.get("key"), error=type(exc).__name__)
 
 
 _PUBLISH_TWO_PERSON_KEY = "cis.content.publish_two_person"   # api/services/content_publish_gate.py

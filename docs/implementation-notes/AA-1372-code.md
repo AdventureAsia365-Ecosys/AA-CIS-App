@@ -36,6 +36,9 @@ lesson "PR song song cùng sửa một file ghi chú"). This file covers the cod
   a CIS lifecycle event purges them, so a decision reaches the public site within 30 minutes. Purging on a decision
   needs a new purge event type in the `catalog.tour.lifecycle.v1` outbox (a CHECK change, a TripPlanner route change
   and a migration number this issue does not hold); the docs and the studio say "within 30 minutes" instead.
+  **Superseded (S304):** the S304 live check found the cached page outliving 30 minutes (78+ min); a decision and a
+  setting change now enqueue a TripPlanner purge without an outbox or a migration (`AA-1372-purge.md`), and TripPlanner
+  bounds the fallback to 30 minutes.
 - **One audit row per decision** (`tenant_tour_version.approved` / `.rejected`, actor = the member in the token), best
   effort on MAIN after the transaction, like the edit's audit row.
 - **Roles: no new code.** `api/middleware/tenant_role.py` already refuses every non-read method to a viewer (403

@@ -13,11 +13,17 @@
   version that cleared the gate, may be decided.
 * ``audit_decision``: one tenant audit row per approve / reject, best effort on MAIN after the transaction (like the
   edit's row: a lost row is logged, the decision stands).
+* ``purge_site`` (S304 finding): an approve, a reject or an edit changes what the agency's TripPlanner tour page may
+  show, so one ``tripplanner_purge`` job tells TripPlanner to drop that agency's cached tour text (a tenant_text
+  notice, services/jobs/tripplanner_purge_job.py), best effort on MAIN after the transaction; without it the page kept
+  the old text for 78+ minutes.
 
 The Content studio role check (owner / editor may decide, a viewer gets 403 studio_role_forbidden) is
 api/middleware/tenant_role.py, enforced again by the route's get_tenant dependency.
 """
 from __future__ import annotations
+
+import uuid
 
 import structlog
 from fastapi import HTTPException
@@ -89,5 +95,21 @@ async def audit_decision(pool, out: dict, tenant: dict, actor: str, version_id: 
                        error=str(exc)[:200])
 
 
+# The route's result status -> the reason of the TripPlanner notice (TENANT_TEXT_REASONS).
+_PURGE_REASON = {"approved": "version_approved", "rejected": "version_rejected", "edited": "version_edited"}
+
+
+async def purge_site(pool, out: dict, tenant_id, version_id: str) -> bool:
+    """One TripPlanner purge job for the tenant when ``out`` (the route's result) changed what its site may show.
+    Never raises (enqueue_tenant_text is best effort); returns whether a job was created."""
+    reason = _PURGE_REASON.get(out.get("status"))
+    if reason is None:
+        return False
+    from services.jobs.tripplanner_purge_job import enqueue_tenant_text
+
+    return await enqueue_tenant_text(pool, str(tenant_id), reason=reason, ref=f"{version_id}:{uuid.uuid4().hex}",
+                                     trigger="version_decision", created_by=f"tenant:{tenant_id}"[:64])
+
+
 __all__ = ["VERSION_NOT_READY_DETAIL", "VERSION_OWN_ROW_SQL", "VERSION_STATUS_UPDATE_SQL", "audit_decision",
-           "refuse_unfinished", "with_site_state"]
+           "purge_site", "refuse_unfinished", "with_site_state"]

@@ -1300,7 +1300,8 @@ class VersionActionRequest(_BM):
 #   3. approve / reject: status UPDATE.
 # AA-1144 (D8): an edit lays its wording fields over the version and may not change a tour fact (422 fact_locked,
 # services/content_generation/t2_fact_lock.py); edited_by_user is the member in the token. One audit row per edit or
-# refusal, on MAIN after the transaction (best effort). No enqueue, no external call.
+# refusal, on MAIN after the transaction (best effort). AA-1372 (S304): then one `tripplanner_purge` job (tenant_text
+# notice) on MAIN, best effort, so the agency's TripPlanner page drops its cached text; no external call in the route.
 # SQL in module constants so tests can mutate them (forgotten-WHERE, lock removed).
 AA859_TTV_LOCK_CLASS = 859
 VERSION_CONFLICT_DETAIL = "version_conflict: another edit of this tour was saved at the same time, reload and retry"
@@ -1362,6 +1363,7 @@ async def update_version(
         await t2_fact_lock.audit(request.app.state.pool, **audit, details={
             "membership_id": tenant.get("mid"), "new_version_id": out["new_version_id"], "changes": out.pop("changes")})
     await _aa.audit_decision(request.app.state.pool, out, tenant, editor, version_id)
+    await _aa.purge_site(request.app.state.pool, out, tenant_id, version_id)   # AA-1372 S304: TripPlanner drops it
     return out
 
 

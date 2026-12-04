@@ -195,6 +195,11 @@ event from `gold_aa_internal.tour_lifecycle_event` and POSTs it, HMAC-signed (`X
 `TRIPPLANNER_REVALIDATE_URL` (default `https://tripplanner.lumiguides.it.com/api/revalidate/catalog`, the public host
 served by the TripPlanner web ECS service behind CloudFront since AA-1038 retired its Vercel project; Infra sets the
 same value), which purges the TripPlanner ISR / CDN caches. 4 attempts with backoff; not configured = succeeded `skipped: not_configured`.
+AA-1372 (S304): the same job kind also carries an agency's text change (payload `tenant_text: {tenant_id, reason}`,
+reasons `version_approved` / `version_rejected` / `version_edited` / `approval_setting`; key
+`tripplanner_purge:tenant_text:<reason>:<ref>`), enqueued best effort by `PATCH /v1/tours/versions/{id}` and by an
+approved change of `cis.content.t2_requires_agency_approval`; no outbox row and no sweep (TripPlanner's own 30-minute
+bound covers a lost one). TripPlanner drops the agency's cache tag `tp-tenant:<tenant id>`.
 Tenant fan-out (AA-1039 R6, root ADR 0019 d20; CIS 360): every `retired` / `restored` event also gets one
 `tour_retirement_fanout` job (`services/tour_lifecycle/fanout.py`, `services/jobs/tour_retirement_jobs.py`; same
 after-commit enqueue + 2 h sweep). `retired`: each live post of the key's tours gets a `tour_retired` row in
