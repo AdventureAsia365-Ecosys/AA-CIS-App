@@ -26,6 +26,7 @@ import {
 } from "./securityFlows";
 import { groupedKey, otpauthUri, qrDrawing, totpIssuer } from "./securityQr";
 import { hasMark, modeOf, startMark, stepMark, type TotpMode } from "./securityMarks";
+import { refusedRules, type PasswordPolicy } from "./passwordRules";
 
 const START_COOKIE = "cis_sec_st"; // "<mode>.<mark>": the mode chosen at totp/start
 const VERIFIED_COOKIE = "cis_sec_vf"; // <mark>: a first set-up whose code was verified (finish may run)
@@ -66,7 +67,7 @@ function field(data: Record<string, unknown>, key: string): string {
   return typeof v === "string" && v.length <= MAX_FIELD ? v : "";
 }
 
-type Guarded = { ok: true; stepUp: StepUp } | { ok: false; response: NextResponse };
+type Guarded = { ok: true; stepUp: StepUp; policy: PasswordPolicy | null } | { ok: false; response: NextResponse };
 
 /** Same-origin + live step-up + the CIS API allows this person to change their settings here. */
 async function guardWrite(request: NextRequest): Promise<Guarded> {
@@ -79,17 +80,28 @@ async function guardWrite(request: NextRequest): Promise<Guarded> {
     return { ok: false, response: json({ ok: false, reason }, reason === "backend" ? 503 : 401) };
   }
   if (!who.allowed) return { ok: false, response: json({ ok: false, reason: who.reason ?? "not_allowed" }, 403) };
-  return { ok: true, stepUp };
+  return { ok: true, stepUp, policy: who.passwordPolicy };
 }
 
-/** Writes the audit row of a finished step and answers the page. */
-async function answer(stepUp: StepUp, result: FlowResult, event: SecurityEvent, step: string): Promise<NextResponse> {
+/**
+ * S304 follow-up: the rules a refused new password broke (`failedRules`), so the page lists each one next to the
+ * field instead of one generic sentence. Empty for any other answer.
+ */
+function failedRulesOf(result: FlowResult, policy: PasswordPolicy | null, password: string): Record<string, unknown> {
+  if (result.ok || result.reason !== "password_rules") return {};
+  return { failedRules: refusedRules(policy, password, result.message, result.cognitoError) };
+}
+
+/** Writes the audit row of a finished step and answers the page (`extra` joins a refusal's answer). */
+async function answer(
+  stepUp: StepUp, result: FlowResult, event: SecurityEvent, step: string, extra: Record<string, unknown> = {},
+): Promise<NextResponse> {
   const audit = auditOf(result, event);
   const detail = result.ok ? auditDetail(step) : auditDetail(step, result.reason, result.cognitoError);
   const recorded = await recordSecurityEvent(stepUp.token, audit.event, audit.outcome, detail);
   const out = result.ok
     ? { ok: true, recorded }
-    : { ok: false, reason: result.reason, message: result.message ?? null, rolledBack: result.rolledBack ?? null, recorded };
+    : { ok: false, reason: result.reason, message: result.message ?? null, rolledBack: result.rolledBack ?? null, recorded, ...extra };
   return json(out);
 }
 
@@ -126,6 +138,7 @@ export async function handleStatus(request: NextRequest): Promise<NextResponse> 
       expiresAt: stepUp.exp,
       allowed: who.allowed,
       reason: who.reason,
+      passwordPolicy: who.passwordPolicy,
     });
   } catch (e) {
     if (reasonOf(e) === "session_expired") {
@@ -213,10 +226,12 @@ export async function handleTotpFinish(request: NextRequest, data: Record<string
   }
   const newPassword = field(data, "newPassword");
   if (!newPassword) return json({ ok: false, reason: "password_needed" });
+  const currentPassword = field(data, "currentPassword");
+  if (currentPassword && currentPassword === newPassword) return json({ ok: false, reason: "password_same" });
   const result = await finishTotp(cognitoUserApi, g.stepUp.token, {
-    newPassword, currentPassword: field(data, "currentPassword") || undefined, unknownPassword: unknown,
+    newPassword, currentPassword: currentPassword || undefined, unknownPassword: unknown,
   });
-  const res = await answer(g.stepUp, result, "totp_enrolled", "finish");
+  const res = await answer(g.stepUp, result, "totp_enrolled", "finish", failedRulesOf(result, g.policy, newPassword));
   if (result.ok) clearMarks(res);
   return res;
 }
@@ -228,6 +243,8 @@ export async function handlePassword(request: NextRequest, data: Record<string, 
   const current = field(data, "currentPassword");
   const next = field(data, "newPassword");
   if (!current || !next) return json({ ok: false, reason: "password_needed" });
+  // Nothing to change (and nothing to audit): the page says so next to the new password.
+  if (current === next) return json({ ok: false, reason: "password_same" });
   try {
     // A password without an authenticator would sign in on its own: set the password in the authenticator step.
     if (!(await readStatus(cognitoUserApi, g.stepUp.token)).totpEnabled) return json({ ok: false, reason: "needs_totp_first" });
@@ -235,7 +252,7 @@ export async function handlePassword(request: NextRequest, data: Record<string, 
     return json({ ok: false, reason: reasonOf(e) });
   }
   const result = await changePassword(cognitoUserApi, g.stepUp.token, current, next);
-  return answer(g.stepUp, result, "password_changed", "password");
+  return answer(g.stepUp, result, "password_changed", "password", failedRulesOf(result, g.policy, next));
 }
 
 // ── POST /api/auth/security/totp/remove { currentPassword, confirm: true } ────────────────────────────────────────

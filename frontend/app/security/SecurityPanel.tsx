@@ -17,6 +17,8 @@ import { langStore } from "../_kit/i18n";
 import { useThemeChoice } from "../_kit/useTheme";
 import { Badge, Button, Field, Input, K, Modal, PageFrame, RADIUS, SPACE, Section, TYPE, mono } from "../_kit";
 import { PasswordField } from "../_kit/PasswordField";
+import { readPasswordPolicy, type PasswordPolicy } from "@/lib/passwordRules";
+import { FormError, PasswordFields, usePasswordForm } from "./PasswordRules";
 import { logoutNavigationTarget, LOGIN_PATH } from "@/lib/staffLogout";
 import { SECURITY_MESSAGES as M, reasonMessage, type SecurityMessageKey } from "./messages";
 
@@ -27,10 +29,14 @@ type Status =
   | {
       kind: "ready"; email: string | null; name: string | null; totpEnabled: boolean; totpPreferred: boolean;
       signedInWith: string[]; expiresAt: number; allowed: boolean; reason: string | null;
+      /** The pool's password rules (S304 follow-up), or null when the CIS API could not read them. */
+      passwordPolicy?: unknown;
     };
 
 interface Answer {
   ok: boolean; reason?: string | null; rolledBack?: boolean | null; message?: string | null; recorded?: boolean; done?: boolean;
+  /** password_rules: the rules the refused password broke (lib/passwordRules.ts RefusedRule). */
+  failedRules?: string[];
 }
 
 async function post(path: string, body: Record<string, unknown> = {}): Promise<Answer & Record<string, unknown>> {
@@ -181,15 +187,16 @@ function Ready({ status, reload, show, onEnd, clearNotice }: {
   const [removing, setRemoving] = useState(false);
   const [justEnrolled, setJustEnrolled] = useState(false);
   const locked = !status.allowed;
+  const policy = readPasswordPolicy(status.passwordPolicy);
 
   return (
     <>
       <AccountSection status={status} locked={locked} onEnd={onEnd} />
-      <TotpSection status={status} locked={locked} reload={reload} show={show} clearNotice={clearNotice}
+      <TotpSection status={status} locked={locked} policy={policy} reload={reload} show={show} clearNotice={clearNotice}
         justEnrolled={justEnrolled} setJustEnrolled={setJustEnrolled} onRemove={() => setRemoving(true)} />
       <Section title={t("passwordSectionTitle")} testId="security-password">
         {status.totpEnabled ? (
-          <PasswordForm locked={locked} onDone={(a) => show(a, "passwordChanged")} />
+          <PasswordForm locked={locked} policy={policy} clearNotice={clearNotice} onDone={(a) => show(a, "passwordChanged")} />
         ) : (
           <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("passwordNeedsTotp")}</p>
         )}
@@ -227,8 +234,8 @@ function AccountSection({ status, locked, onEnd }: { status: Ready; locked: bool
   );
 }
 
-function TotpSection({ status, locked, reload, show, clearNotice, justEnrolled, setJustEnrolled, onRemove }: {
-  status: Ready; locked: boolean; reload: () => void; show: (a: Answer, ok: SecurityMessageKey) => void;
+function TotpSection({ status, locked, policy, reload, show, clearNotice, justEnrolled, setJustEnrolled, onRemove }: {
+  status: Ready; locked: boolean; policy: PasswordPolicy | null; reload: () => void; show: (a: Answer, ok: SecurityMessageKey) => void;
   clearNotice: () => void; justEnrolled: boolean; setJustEnrolled: (v: boolean) => void; onRemove: () => void;
 }) {
   const t = useT(M);
@@ -244,7 +251,7 @@ function TotpSection({ status, locked, reload, show, clearNotice, justEnrolled, 
         </div>
       )}
       {enrolling ? (
-        <EnrolFlow
+        <EnrolFlow policy={policy}
           onCancel={() => setEnrolling(false)}
           onDone={async (a) => {
             show(a, on ? "replaceDone" : "enrolDone");
@@ -298,15 +305,15 @@ function QrCode({ size, path, label }: { size: number; path: string; label: stri
   );
 }
 
-function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
-  onCancel: () => void; onDone: (a: Answer) => void; onError: (a: Answer) => void; clearNotice: () => void;
+function EnrolFlow({ policy, onCancel, onDone, onError, clearNotice }: {
+  policy: PasswordPolicy | null; onCancel: () => void; onDone: (a: Answer) => void; onError: (a: Answer) => void; clearNotice: () => void;
 }) {
   const t = useT(M);
   const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
   const [setup, setSetup] = useState<{ setupKey: string; qr: { size: number; path: string } } | null>(null);
   const [code, setCode] = useState("");
   const [verified, setVerified] = useState(false);
-  const [pw, setPw] = useState({ current: "", next: "", again: "" });
+  const pw = usePasswordForm(policy, false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fieldError, setFieldError] = useState<SecurityMessageKey | null>(null);
@@ -326,10 +333,6 @@ function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one secret per opening of the flow
   }, []);
 
-  const finish = async (body: Record<string, unknown>) => {
-    const a = await post("totp/finish", body);
-    onDone(a);
-  };
 
   const verify = async () => {
     clearNotice();
@@ -353,12 +356,15 @@ function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
 
   const turnOn = async () => {
     clearNotice();
-    setFieldError(null);
-    if (!pw.next) { setFieldError("errPasswordNeeded"); return; }
-    if (pw.next !== pw.again) { setFieldError("errPasswordMismatch"); return; }
+    if (!pw.check()) return;
     setBusy(true);
-    await finish({ newPassword: pw.next, ...(pw.current ? { currentPassword: pw.current } : {}) });
+    const { current, next } = pw.value;
+    const a = await post("totp/finish", { newPassword: next, ...(current ? { currentPassword: current } : {}) });
     setBusy(false);
+    // A refusal about the password (rules, wrong or unknown current password, too many attempts) stays next to the
+    // fields: the verified code is still good, so the person fixes the password and presses the button again.
+    if (!a.ok && !a.rolledBack && pw.refused(a.reason, a.failedRules)) return;
+    onDone(a);
   };
 
   if (!setup) return <p style={{ color: K.muted, fontSize: TYPE.small }}>{t("loading")}</p>;
@@ -398,12 +404,9 @@ function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
           <h3 style={{ margin: `0 0 ${SPACE.xs}`, fontSize: TYPE.body }}>{t("passwordTitle")}</h3>
           <p style={{ margin: `0 0 ${SPACE.sm}`, fontSize: TYPE.small, color: K.muted }}>{t("passwordBody")}</p>
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, maxWidth: 420 }}>
-            <PasswordField label={t("currentPasswordOptional")} hint={t("currentPasswordHint")} testId="security-totp-current"
-              autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-            <PasswordField label={t("newPassword")} required error={fieldError ? say(fieldError) : undefined} testId="security-totp-new"
-              autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-            <PasswordField label={t("repeatPassword")} required testId="security-totp-again"
-              autoComplete="new-password" value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
+            <PasswordFields form="totp" value={pw.value} onChange={pw.onChange} errors={pw.errors} policy={policy}
+              currentLabel={t("currentPasswordOptional")} currentHint={t("currentPasswordHint")} currentRequired={false} />
+            <FormError error={pw.errors.form} policy={policy} testId="security-totp-form-error" />
             <div style={{ display: "flex", gap: SPACE.sm }}>
               <Button variant="primary" disabled={busy} onClick={() => void turnOn()}>{t("turnOn")}</Button>
               <Button variant="ghost" disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
@@ -415,31 +418,29 @@ function EnrolFlow({ onCancel, onDone, onError, clearNotice }: {
   );
 }
 
-function PasswordForm({ locked, onDone }: { locked: boolean; onDone: (a: Answer) => void }) {
+function PasswordForm({ locked, policy, clearNotice, onDone }: {
+  locked: boolean; policy: PasswordPolicy | null; clearNotice: () => void; onDone: (a: Answer) => void;
+}) {
   const t = useT(M);
-  const say = (key: SecurityMessageKey) => (t as unknown as (k: string) => string)(key);
-  const [pw, setPw] = useState({ current: "", next: "", again: "" });
+  const pw = usePasswordForm(policy, true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<SecurityMessageKey | null>(null);
+  // The Save button stays enabled: pressing it with something missing shows every inline error at once.
   const save = async () => {
-    setError(null);
-    if (!pw.current || !pw.next) { setError("errPasswordNeeded"); return; }
-    if (pw.next !== pw.again) { setError("errPasswordMismatch"); return; }
+    clearNotice();
+    if (!pw.check()) return;
     setBusy(true);
-    const a = await post("password", { currentPassword: pw.current, newPassword: pw.next });
+    const a = await post("password", { currentPassword: pw.value.current, newPassword: pw.value.next });
     setBusy(false);
-    if (a.ok) setPw({ current: "", next: "", again: "" });
+    if (!a.ok && pw.refused(a.reason, a.failedRules)) return;
+    if (a.ok) pw.reset();
     onDone(a);
   };
   return (
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.sm, maxWidth: 420 }}>
       <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{t("passwordSectionBody")}</p>
-      <PasswordField label={t("currentPassword")} required testId="security-password-current"
-        autoComplete="current-password" disabled={locked} value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-      <PasswordField label={t("newPassword")} required error={error ? say(error) : undefined} testId="security-password-new"
-        autoComplete="new-password" disabled={locked} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-      <PasswordField label={t("repeatPassword")} required testId="security-password-again"
-        autoComplete="new-password" disabled={locked} value={pw.again} onChange={(e) => setPw({ ...pw, again: e.target.value })} />
+      <PasswordFields form="password" value={pw.value} onChange={pw.onChange} errors={pw.errors} policy={policy}
+        disabled={locked} currentLabel={t("currentPassword")} currentRequired />
+      <FormError error={pw.errors.form} policy={policy} testId="security-password-form-error" />
       <div><Button variant="primary" disabled={busy || locked} onClick={() => void save()}>{t("savePassword")}</Button></div>
     </div>
   );
@@ -453,12 +454,13 @@ function RemoveDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
   const [error, setError] = useState<SecurityMessageKey | null>(null);
   const confirm = async () => {
     setError(null);
-    if (!current) { setError("errPasswordNeeded"); return; }
+    if (!current) { setError("errCurrentNeeded"); return; }
     setBusy(true);
     const a = await post("totp/remove", { currentPassword: current, confirm: true });
     setBusy(false);
     setCurrent("");
     if (!a.ok && a.reason === "current_password_wrong") { setError("errCurrentPassword"); return; }
+    if (!a.ok && a.reason === "rate_limited") { setError("errRateLimited"); return; }
     onDone(a);
   };
   return (
