@@ -1,8 +1,9 @@
 // frontend/lib/axeGate.test.mjs
 // AA-1201 scope 4 (accessibility in CI): the kit core accessibility ratchet (app/_kit/core/axe-gate.mjs). Page keys
-// and selector normalisation are stable across live data, only serious / critical findings count, the post-deploy
-// check fails on a finding the baseline does not hold (never on an unseeded page), `update` only prunes and seeds, and
-// the pull-request ratchet refuses growth. Dependency-free: CI runs it in the kit core self-check, before npm ci.
+// and finding keys are stable across live data (the key hashes the structural ancestry path, not axe's data-shaped
+// target selector), only serious / critical findings count, the post-deploy check fails on a finding the baseline
+// does not hold (on an unseeded page only with --strict), `update` only prunes and seeds, and the pull-request ratchet
+// refuses growth. Dependency-free: CI runs it in the kit core self-check, before npm ci.
 // Run: npm run test:unit (or node --test lib/axeGate.test.mjs).
 
 import assert from "node:assert/strict";
@@ -12,8 +13,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
-  AXE_TAGS, GATED_IMPACTS, baselineCounts, baselineText, compare, emptyBaseline, entriesFromAxe, main,
-  normalizeSelector, pageKey, readBaseline, readResults, recordFileName, reportMarkdown, selectorHash,
+  AXE_TAGS, BASELINE_VERSION, GATED_IMPACTS, axeRunOptions, baselineCounts, baselineText, compare, emptyBaseline,
+  entriesFromAxe, main, nodeKeySource, normalizeAncestry, normalizeSelector, pageKey, readBaseline, readResults, recordFileName, reportMarkdown, selectorHash,
   shrinkProblems, updatedBaseline, writeAxeRecord,
 } from "../app/_kit/core/axe-gate.mjs";
 
@@ -76,6 +77,49 @@ test("normalizeSelector blanks row indexes, generated ids, hashed classes and da
   assert.match(selectorHash("x"), /^[0-9a-f]{16}$/);
 });
 
+test("axeRunOptions: the WCAG tags + ancestry, a fresh object each call", () => {
+  const a = axeRunOptions();
+  assert.deepEqual(a, { ancestry: true, runOnly: { type: "tag", values: AXE_TAGS } });
+  a.runOnly.values.push("best-practice");
+  assert.deepEqual(axeRunOptions().runOnly.values, AXE_TAGS, "a caller cannot change the next run's options");
+});
+
+test("normalizeAncestry drops sibling positions; no ancestry falls back to the target", () => {
+  assert.equal(normalizeAncestry(["html > body > div:nth-child(2) > main > ul > li:nth-child(14) > a"]),
+    "html > body > div > main > ul > li > a");
+  assert.equal(normalizeAncestry(["html > body > iframe:nth-child(3)", "html > body > p"]),
+    "html > body > iframe >>> html > body > p", "frames join");
+  assert.equal(normalizeAncestry([":root"]), "", "axe without the option reports :root");
+  assert.equal(normalizeAncestry(undefined), "");
+  assert.equal(nodeKeySource({ target: ["#search"], ancestry: [":root"] }), "#search");
+  assert.equal(nodeKeySource({ target: ["#search"], ancestry: ["html > body > input:nth-child(1)"] }), "html > body > input");
+});
+
+test("the same element keeps one key when live data changes its target shape (S304 review)", () => {
+  // A catalog card link: axe's target picks the least common feature of the document, so with other cards on the
+  // page the same link is `a[href="..."]`, `a[aria-label="..."]` or `.aspect-card.lift[href]`; its ancestry differs
+  // only in sibling positions (and whether a position is written at all: one card vs several).
+  const shapes = [
+    ['a[href="/tours/lantern-river-walk"]', "html > body > div:nth-child(1) > main > section:nth-child(2) > div > a:nth-child(1)"],
+    ['a[aria-label="Open Lantern River Walk"]', "html > body > div:nth-child(1) > main > section:nth-child(2) > div > a:nth-child(7)"],
+    [".aspect-card.lift[href]", "html > body > div:nth-child(1) > main > section:nth-child(4) > div > a"],
+  ];
+  const keys = shapes.map(([target, ancestry]) =>
+    entriesFromAxe({ violations: [{ id: "label-content-name-mismatch", impact: "serious",
+      nodes: [{ target: [target], ancestry: [ancestry], impact: "serious" }] }] }));
+  assert.equal(new Set(keys.map((k) => k[0].hash)).size, 1, "one key for the three target shapes");
+  assert.equal(keys.length, 3);
+  // All three in one run: one entry, the alphabetically first label.
+  const one = entriesFromAxe({ violations: [{ id: "label-content-name-mismatch", impact: "serious",
+    nodes: shapes.map(([target, ancestry]) => ({ target: [target], ancestry: [ancestry], impact: "serious" })) }] });
+  assert.equal(one.length, 1);
+  assert.equal(one[0].selector, ".aspect-card.lift[href]");
+  // Another place in the markup is another key.
+  const other = entriesFromAxe({ violations: [{ id: "label-content-name-mismatch", impact: "serious",
+    nodes: [{ target: ["a[href]"], ancestry: ["html > body > div > footer > a"], impact: "serious" }] }] });
+  assert.notEqual(other[0].hash, one[0].hash);
+});
+
 test("entriesFromAxe keeps serious/critical, one entry per rule + selector, sorted", () => {
   const entries = entriesFromAxe(run(
     ["color-contrast", "serious", "tr:nth-child(1) > td"],
@@ -133,6 +177,18 @@ test("compare: new finding on a listed page fails; fixed, unseeded and unchecked
   assert.equal(compare(base, new Map([["/login", [E("label", "#email")]]])).regressions.length, 0);
 });
 
+test("compare --strict: an unseeded page with a finding fails, a clean unseeded page passes", () => {
+  const base = baselineWith({ "/login": [] });
+  const results = new Map([["/login", []], ["/clean-new", []], ["/new-page", [E("label", "#q")]]]);
+  assert.deepEqual(compare(base, results).unseededFailures, [], "off by default");
+  const cmp = compare(base, results, { strict: true });
+  assert.deepEqual(cmp.regressions, []);
+  assert.deepEqual(cmp.unseededFailures.map((r) => [r.page, r.rule]), [["/new-page", "label"]]);
+  const md = reportMarkdown(cmp);
+  assert.match(md, /new findings/);
+  assert.match(md, /Findings on pages not in the baseline/);
+});
+
 test("updatedBaseline prunes fixed, seeds unseeded, never adds to a listed page; text is stable", () => {
   const base = baselineWith({ "/login": [E("label", "#email"), E("color-contrast", ".hint")], "/gone": [E("label", "#x")] });
   const results = new Map([
@@ -164,6 +220,11 @@ test("readBaseline: a missing file is empty, a malformed one throws", (t) => {
   assert.throws(() => readBaseline(join(dir, "bad.json")), /rule, hash/);
   writeFileSync(join(dir, "list.json"), JSON.stringify({ pages: [] }));
   assert.throws(() => readBaseline(join(dir, "list.json")), /not an axe baseline/);
+  // A version 1 file hashed the target selector: its keys mean something else, re-seed it.
+  assert.equal(BASELINE_VERSION, 2);
+  writeFileSync(join(dir, "v1.json"), JSON.stringify({ version: 1, pages: { "/x": [] } }));
+  assert.throws(() => readBaseline(join(dir, "v1.json")), /version 1.*delete the file/);
+  assert.equal(readBaseline(join(dir, "none.json")).version, 2);
 });
 
 test("baselineCounts per page and rule", () => {
@@ -196,6 +257,14 @@ test("CLI: check exit codes, update writes, shrink and counts", (t) => {
   assert.equal(main(["shrink", baseline, grown]), 1);
   assert.equal(main(["shrink", grown, baseline]), 0);
   assert.equal(main(["counts", baseline]), 0);
+  // --strict: an unseeded page with a finding fails; the seeded page alone (no new finding) passes.
+  const strictResults = join(dir, "a11y-strict");
+  writeAxeRecord(strictResults, "/login", run(["label", "critical", "#email"]));
+  assert.equal(main(["check", "--baseline", baseline, "--results", strictResults, "--strict"]), 0);
+  writeAxeRecord(strictResults, "/help", run(["label", "critical", "#q"]));
+  assert.equal(main(["check", "--baseline", baseline, "--results", strictResults]), 0);
+  assert.equal(main(["check", "--strict", "--baseline", baseline, "--results", strictResults]), 1);
+  assert.ok(out.some((l) => l.includes("not in the baseline, --strict")));
   assert.equal(main(["check", "--baseline", baseline]), 2);
   assert.equal(main(["nope"]), 2);
   writeFileSync(join(dir, "bad.json"), "{");

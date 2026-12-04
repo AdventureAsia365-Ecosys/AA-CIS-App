@@ -108,14 +108,16 @@ jobs:
         run: npx playwright test --project=smoke-public -c playwright.config.ts
 
       # AA-1201 scope 4: the axe records of this run against the baseline (only shrinks). continue-on-error: a finding
-      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`.
+      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`. --strict: every
+      # page this job opens is in the baseline (the public pages), so a page added without a baseline entry and with
+      # a finding fails too.
       - name: Accessibility gate (axe)
         id: a11y
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: >-
           node frontend/app/_kit/core/axe-gate.mjs check --baseline tests/e2e/smoke/axe-baseline.json
-          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY"
+          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY" --strict
 
       - name: Upload smoke artifacts (screenshots + HTML report + axe records only — NO auth state)
         if: always()
@@ -242,7 +244,9 @@ jobs:
         run: npx playwright test --project=smoke --project=smoke-public -c playwright.config.ts
 
       # AA-1201 scope 4: the axe records of this run against the baseline (only shrinks). continue-on-error: a finding
-      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`.
+      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`. Not --strict yet:
+      # the signed-in pages are seeded from the first run on main (`axe-gate.mjs update` on this job's artifact); the
+      # seed change adds --strict here, so from then on a page the smoke opens is never outside the ratchet.
       - name: Accessibility gate (axe)
         id: a11y
         if: ${{ !cancelled() }}

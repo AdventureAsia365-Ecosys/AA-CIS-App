@@ -23,18 +23,33 @@ export interface AxeComparison {
   fixed: (AxeEntry & { page: string })[];
   unseeded: AxeRecord[];
   unchecked: string[];
+  strict: boolean;
+  /** --strict only: the findings of unseeded pages (they fail the check). */
+  unseededFailures: (AxeEntry & { page: string })[];
+}
+/** The axe run options every smoke passes to AxeBuilder.options(): the WCAG A/AA tags + ancestry. */
+export interface AxeRunOptions {
+  ancestry: true;
+  runOnly: { type: "tag"; values: string[] };
 }
 /** The part of an axe run (@axe-core/playwright `analyze()`) the gate reads. */
 export interface AxeRunLike {
-  violations?: { id: string; impact?: string | null; nodes?: { target: unknown; impact?: string | null }[] }[];
+  violations?: {
+    id: string;
+    impact?: string | null;
+    nodes?: { target: unknown; ancestry?: unknown; impact?: string | null }[];
+  }[];
 }
 
 export const AXE_TAGS: string[];
 export const GATED_IMPACTS: string[];
 export const BASELINE_VERSION: number;
 export const BASELINE_ABOUT: string;
+export function axeRunOptions(): AxeRunOptions;
 export function pageKey(urlOrPath: string, variant?: string): string;
 export function normalizeSelector(target: unknown): string;
+export function normalizeAncestry(ancestry: unknown): string;
+export function nodeKeySource(node: { target?: unknown; ancestry?: unknown }): string;
 export function selectorHash(selector: string): string;
 export function entriesFromAxe(axeResults: AxeRunLike): AxeEntry[];
 export function recordFileName(page: string): string;
@@ -43,7 +58,11 @@ export function readResults(dir: string): Map<string, AxeEntry[]>;
 export function emptyBaseline(): AxeBaseline;
 export function readBaseline(path: string): AxeBaseline;
 export function baselineText(baseline: AxeBaseline): string;
-export function compare(baseline: AxeBaseline, results: Map<string, AxeEntry[]>): AxeComparison;
+export function compare(
+  baseline: AxeBaseline,
+  results: Map<string, AxeEntry[]>,
+  options?: { strict?: boolean },
+): AxeComparison;
 export function updatedBaseline(baseline: AxeBaseline, results: Map<string, AxeEntry[]>): AxeBaseline;
 export function shrinkProblems(base: AxeBaseline, head: AxeBaseline): string[];
 export function baselineCounts(baseline: AxeBaseline): {

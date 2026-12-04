@@ -2,18 +2,23 @@
 // app/_kit/core/axe-gate.mjs — the accessibility ratchet of the UI smoke runs (AA-1201 scope 4, S300 UI audit M15).
 // Dependency-free Node (>= 18) module + CLI, vendored with the core into every consumer app (tokens profile too).
 //
-// Each app's UI smoke runs axe (@axe-core/playwright, WCAG 2.x A + AA rules) on the pages it already opens and writes one
-// record per page with `writeAxeRecord`. A finding is kept only when axe rates it serious or critical, and is keyed by
-// rule id + page + a hash of the normalised target selector (row indexes, generated ids, hashed CSS-module class names
-// and data-driven attribute values are blanked first, so the same element on a live page with other rows keeps its key).
-// The app's axe-baseline.json lists the known findings per page; it can only shrink:
+// Each app's UI smoke runs axe (@axe-core/playwright, WCAG 2.x A + AA rules) on the pages it already opens, with
+// `axeRunOptions()` (the tags + `ancestry: true`), and writes one record per page with `writeAxeRecord`. A finding is
+// kept only when axe rates it serious or critical, and is keyed by rule id + page + a hash of the element's STRUCTURAL
+// path: axe's `ancestry` (`html > body > div:nth-child(2) > main > a:nth-child(5)`) with every sibling position
+// dropped (`html > body > div > main > a`). That path depends on the page's markup only, not on its data: axe's
+// readable `target` selector is built from the classes, attributes and tags that are least common in the whole
+// document, so its very shape changes when the number of cards or rows or their labels change (S304 review); it is
+// kept as a label (`selector`, normalised) only. A node without an ancestry (axe run without the option) falls back
+// to its normalised target. The app's axe-baseline.json lists the known findings per page; it can only shrink:
 //
-//   node <core>/axe-gate.mjs check --baseline <axe-baseline.json> --results <dir> [--summary <file.md>]
+//   node <core>/axe-gate.mjs check --baseline <axe-baseline.json> --results <dir> [--summary <file.md>] [--strict]
 //       the post-deploy gate: exit 1 when a checked page that the baseline lists has a finding the baseline does not
 //       hold. A finding the baseline holds but the page no longer has is reported as fixed (prune it with `update`).
-//       A checked page the baseline does not list yet is "unseeded": reported with its findings, never a failure,
-//       until a change adds the page to the baseline (with `update`). --summary appends the Markdown report
-//       (GitHub $GITHUB_STEP_SUMMARY).
+//       A checked page the baseline does not list yet is "unseeded": reported with its findings; without --strict it
+//       never fails (the first run of a smoke whose signed-in pages only CI can open), with --strict an unseeded page
+//       with a finding fails too (every page the smoke opens is then under the ratchet: switch it on once the
+//       baseline is seeded). --summary appends the Markdown report (GitHub $GITHUB_STEP_SUMMARY).
 //   node <core>/axe-gate.mjs update --baseline <axe-baseline.json> --results <dir>
 //       rewrites the baseline from a run's records: prunes fixed findings and seeds unseeded pages. It never adds a
 //       finding to a page the baseline already lists (a new finding there is a regression to fix, not to freeze).
@@ -33,10 +38,18 @@ import { basename, join } from "node:path";
 export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** The axe impact levels that count; minor and moderate findings are not gated. */
 export const GATED_IMPACTS = ["serious", "critical"];
-export const BASELINE_VERSION = 1;
+/** 2: keys hash the structural ancestry path (1 hashed the target selector; a version 1 file must be re-seeded). */
+export const BASELINE_VERSION = 2;
 export const BASELINE_ABOUT =
   "Known serious/critical axe findings per page of the UI smoke (AA-1201). Only shrinks: fix a finding, then run " +
   "`node <kit core>/axe-gate.mjs update --baseline <this file> --results <a11y records>`. Never add an entry by hand.";
+
+/** The axe run options of every smoke: the WCAG A/AA tags and `ancestry` (the structural path the keys hash). Pass
+ *  them whole (`new AxeBuilder({ page }).options(axeRunOptions())`): AxeBuilder.options() replaces earlier options,
+ *  so a later `.withTags()` would be needed again. A fresh object per call (AxeBuilder keeps a reference). */
+export function axeRunOptions() {
+  return { ancestry: true, runOnly: { type: "tag", values: [...AXE_TAGS] } };
+}
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -79,6 +92,22 @@ export function normalizeSelector(target) {
   return flat.map(normalizePart).join(" >>> ");
 }
 
+/** axe's `node.ancestry` (one string per frame / shadow root, nested arrays allowed) as a structural path: every
+ *  `:nth-child(k)` dropped (axe writes it only when the parent has more than one child, so even its presence follows
+ *  the data), whitespace collapsed. Empty when the node has no ancestry (axe without the option reports `:root`). */
+export function normalizeAncestry(ancestry) {
+  const flat = Array.isArray(ancestry) ? ancestry.flat(Infinity) : ancestry ? [ancestry] : [];
+  if (!flat.length || flat.every((part) => String(part).trim() === ":root")) return "";
+  return flat
+    .map((part) => String(part).replace(/:nth-child\(\d+\)/g, "").replace(/\s+/g, " ").trim())
+    .join(" >>> ");
+}
+
+/** What a node's key hashes: its structural path, else (no ancestry) its normalised target. */
+export function nodeKeySource(node) {
+  return normalizeAncestry(node && node.ancestry) || normalizeSelector(node && node.target);
+}
+
 /** The baseline key of a selector: the first 16 hex of its sha256. */
 export function selectorHash(selector) {
   return createHash("sha256").update(selector).digest("hex").slice(0, 16);
@@ -91,17 +120,23 @@ function violationEntries(v) {
   if (!GATED_IMPACTS.includes(v.impact)) return [];
   return (v.nodes || [])
     .filter((node) => !node.impact || GATED_IMPACTS.includes(node.impact))
-    .map((node) => {
-      const selector = normalizeSelector(node.target);
-      return { rule: v.id, impact: node.impact || v.impact, hash: selectorHash(selector), selector };
-    });
+    .map((node) => ({
+      rule: v.id,
+      impact: node.impact || v.impact,
+      hash: selectorHash(nodeKeySource(node)),
+      selector: normalizeSelector(node.target),
+    }));
 }
 
-/** The gated findings of one axe run (its `violations`), one per rule + normalised selector, sorted. */
+/** The gated findings of one axe run (its `violations`), one per rule + structural path, sorted. Nodes that share a
+ *  key keep the alphabetically first label, so the record does not depend on the order axe lists them in. */
 export function entriesFromAxe(axeResults) {
   const seen = new Map();
   for (const v of (axeResults && axeResults.violations) || []) {
-    for (const e of violationEntries(v)) if (!seen.has(`${e.rule}|${e.hash}`)) seen.set(`${e.rule}|${e.hash}`, e);
+    for (const e of violationEntries(v)) {
+      const k = `${e.rule}|${e.hash}`;
+      if (!seen.has(k) || e.selector < seen.get(k).selector) seen.set(k, e);
+    }
   }
   return [...seen.values()].sort(byRuleThenHash);
 }
@@ -154,6 +189,12 @@ export function readBaseline(path) {
   if (!b || typeof b !== "object" || typeof b.pages !== "object" || Array.isArray(b.pages)) {
     throw new Error(`${path}: not an axe baseline (no "pages" object)`);
   }
+  if (b.version !== undefined && b.version !== BASELINE_VERSION) {
+    throw new Error(
+      `${path}: baseline version ${b.version}, this kit reads version ${BASELINE_VERSION} (its keys hash another ` +
+        "path): delete the file and run `update` on a fresh run's records",
+    );
+  }
   for (const [page, list] of Object.entries(b.pages)) {
     if (!Array.isArray(list) || list.some((e) => !e || typeof e.rule !== "string" || typeof e.hash !== "string")) {
       throw new Error(`${path}: page "${page}" must list { rule, hash } entries`);
@@ -175,8 +216,9 @@ export function baselineText(baseline) {
 
 const keyOf = (e) => `${e.rule}|${e.hash}`;
 
-/** Compare one run (Map page -> entries) with the baseline. */
-export function compare(baseline, results) {
+/** Compare one run (Map page -> entries) with the baseline. `strict`: an unseeded page with a finding fails too
+ *  (listed in `unseededFailures`). */
+export function compare(baseline, results, { strict = false } = {}) {
   const regressions = [];
   const fixed = [];
   const unseeded = [];
@@ -194,7 +236,10 @@ export function compare(baseline, results) {
     for (const e of known) if (!foundKeys.has(keyOf(e))) fixed.push({ page, ...e });
   }
   const unchecked = Object.keys(baseline.pages).filter((p) => !results.has(p)).sort();
-  return { checked, regressions, fixed, unseeded, unchecked };
+  const unseededFailures = strict
+    ? unseeded.flatMap((u) => u.entries.map((e) => ({ page: u.page, ...e })))
+    : [];
+  return { checked, regressions, fixed, unseeded, unchecked, strict, unseededFailures };
 }
 
 /** The baseline after a run: fixed findings pruned, unseeded pages seeded; never a new finding on a listed page. */
@@ -248,8 +293,9 @@ const row = (e) => `| \`${e.page}\` | ${e.rule} | ${e.impact || ""} | \`${(e.sel
 
 /** The Markdown report of a comparison (job summary). */
 export function reportMarkdown(cmp) {
+  const failing = cmp.regressions.length + (cmp.unseededFailures || []).length;
   const lines = [
-    `### Accessibility (axe, WCAG A/AA, serious + critical): ${cmp.regressions.length ? "new findings" : "no new finding"}`,
+    `### Accessibility (axe, WCAG A/AA, serious + critical): ${failing ? "new findings" : "no new finding"}`,
     "",
     `Pages checked: ${cmp.checked}. New: ${cmp.regressions.length}. Fixed (prune the baseline): ${cmp.fixed.length}. ` +
       `Pages not in the baseline yet: ${cmp.unseeded.length}. Baseline pages not opened in this run: ${cmp.unchecked.length}.`,
@@ -260,17 +306,19 @@ export function reportMarkdown(cmp) {
     lines.push(`#### ${title}`, "", "| Page | Rule | Impact | Target | Hash |", "|---|---|---|---|---|", ...list.map(row), "");
   };
   table("New findings (fix them; the baseline only shrinks)", cmp.regressions);
+  table("Findings on pages not in the baseline (--strict: fix them, or seed the page with `axe-gate.mjs update` in a change)",
+    cmp.unseededFailures || []);
   table("Fixed since the baseline (run `axe-gate.mjs update` to prune)", cmp.fixed);
-  for (const u of cmp.unseeded) {
+  for (const u of cmp.strict ? [] : cmp.unseeded) {
     lines.push(`- Not in the baseline yet: \`${u.page}\` (${u.entries.length} finding(s)); seed it with \`axe-gate.mjs update\`.`);
   }
-  if (cmp.unseeded.length) lines.push("");
+  if (!cmp.strict && cmp.unseeded.length) lines.push("");
   return lines.join("\n");
 }
 
 function usage() {
   console.error(
-    "usage: axe-gate.mjs check --baseline <file> --results <dir> [--summary <file>]\n" +
+    "usage: axe-gate.mjs check --baseline <file> --results <dir> [--summary <file>] [--strict]\n" +
       "       axe-gate.mjs update --baseline <file> --results <dir>\n" +
       "       axe-gate.mjs shrink <base.json> <head.json>\n" +
       "       axe-gate.mjs counts <baseline.json>",
@@ -278,13 +326,19 @@ function usage() {
   return 2;
 }
 
-/** `--name value` options and positional arguments; null when an option has no value. */
+const FLAGS = new Set(["strict"]);
+
+/** `--name value` options, `--flag` switches and positional arguments; null when an option has no value. */
 function parseArgs(rest) {
   const opt = {};
   const pos = [];
   for (let i = 0; i < rest.length; i += 1) {
     if (!rest[i].startsWith("--")) {
       pos.push(rest[i]);
+      continue;
+    }
+    if (FLAGS.has(rest[i].slice(2))) {
+      opt[rest[i].slice(2)] = true;
       continue;
     }
     if (i + 1 >= rest.length) return null;
@@ -304,13 +358,16 @@ function cmdUpdate({ opt }) {
 
 function cmdCheck({ opt }) {
   if (!opt.baseline || !opt.results) return usage();
-  const cmp = compare(readBaseline(opt.baseline), readResults(opt.results));
+  const cmp = compare(readBaseline(opt.baseline), readResults(opt.results), { strict: opt.strict === true });
   const md = reportMarkdown(cmp);
   console.log(md);
   if (opt.summary) appendFileSync(opt.summary, `${md}\n`);
   if (cmp.checked === 0) console.log("::warning::axe-gate: no accessibility record in the results folder (the smoke wrote none)");
   for (const r of cmp.regressions) console.log(`::error::axe ${r.rule} (${r.impact}) on ${r.page}: ${r.selector}`);
-  return cmp.regressions.length ? 1 : 0;
+  for (const r of cmp.unseededFailures) {
+    console.log(`::error::axe ${r.rule} (${r.impact}) on ${r.page} (not in the baseline, --strict): ${r.selector}`);
+  }
+  return cmp.regressions.length || cmp.unseededFailures.length ? 1 : 0;
 }
 
 function cmdShrink({ pos }) {
