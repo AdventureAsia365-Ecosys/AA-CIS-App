@@ -47,7 +47,8 @@ THRESHOLD_KEYS: dict[str, tuple[str, str, str]] = {
 }
 
 ALL = (SAMPLE_PCT, INGEST_REQUESTS_PER_MINUTE, INGEST_GLOBAL_PER_MINUTE, MAX_BODY_BYTES, MAX_METRICS_PER_REPORT,
-       ALLOWED_ORIGIN_HOSTS, MIN_SAMPLES, MAX_ROUTES_SHOWN, *(k for good, poor, _ in THRESHOLD_KEYS.values() for k in (good, poor)), RETENTION_DAYS)
+       ALLOWED_ORIGIN_HOSTS, MIN_SAMPLES, MAX_ROUTES_SHOWN,
+       *(k for good, poor, _ in THRESHOLD_KEYS.values() for k in (good, poor)), RETENTION_DAYS)
 
 
 def sample_pct() -> float:

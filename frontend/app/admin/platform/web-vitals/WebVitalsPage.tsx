@@ -149,11 +149,9 @@ function ThresholdsSection({ data, t }: { data: VitalsResp; t: VT }) {
   );
 }
 
-export default function WebVitalsPage() {
-  const t = useVitalsT();
-  const { get, set, setMany } = useUrlFilters();
-  // The longest range is the retention setting (window.max_days of the last answer); a URL asking for more is cut to
-  // it, and the API reads a longer range as that many days, so a stale link never fails.
+/** The page query from the URL. The longest range is the retention setting (window.max_days of the last answer): a URL
+ * asking for more is cut to it, and the API reads a longer range as that many days, so a stale link never fails. */
+function useVitals(get: (key: string) => string) {
   const [maxDays, setMaxDays] = useState<number | null>(null);
   const days = clampDays(get("days"), maxDays);
   const app = (VITAL_APPS as readonly string[]).includes(get("app")) ? (get("app") as VitalApp) : null;
@@ -164,9 +162,39 @@ export default function WebVitalsPage() {
     queryFn: () => apiGet<VitalsResp>(`${VITALS_PATH}?${query}`),
     staleTime: 60_000, retry: false,
   });
-  const data = q.data;
   // Keep the setting from the last answer (state from a previous render, no effect): the next render clamps the range.
-  if (data && data.window.max_days !== maxDays) setMaxDays(data.window.max_days);
+  const answered = q.data?.window.max_days;
+  if (answered !== undefined && answered !== maxDays) setMaxDays(answered);
+  return { q, route, rangeMax: maxDays ?? days };
+}
+
+/** The range and app pickers (range choices up to the retention setting) and the picked route, if any. */
+function Filters({ t, maxDays, route, clearRoute }: { t: VT; maxDays: number; route: string | null; clearRoute: () => void }) {
+  return (
+    <>
+      <FilterBar testId="vitals-filters" extraKeys={["route"]} selects={[
+        { key: "days", label: t("days"), allLabel: t("lastDays", DEFAULT_DAYS),
+          options: dayChoices(maxDays).filter((d) => d !== DEFAULT_DAYS)
+            .map((d) => ({ value: String(d), label: t("lastDays", d) })) },
+        { key: "app", label: t("app"), allLabel: t("allApps"),
+          options: VITAL_APPS.map((a) => ({ value: a, label: appLabel(t, a) })) },
+      ]} />
+      {route && (
+        <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }} data-testid="vitals-route-filter">
+          <Badge tone="accent">{t("routeFilter", route)}</Badge>
+          <Button size="sm" variant="secondary" onClick={clearRoute} testId="vitals-route-clear">
+            <X size={13} /> {t("clearRoute")}</Button>
+        </span>
+      )}
+    </>
+  );
+}
+
+export default function WebVitalsPage() {
+  const t = useVitalsT();
+  const { get, set, setMany } = useUrlFilters();
+  const { q, route, rangeMax } = useVitals(get);
+  const data = q.data;
   const pick = useMemo(() => (r: string, a: VitalApp) => setMany({ route: r, app: a }), [setMany]);
   return (
     <PageFrame>
@@ -177,20 +205,7 @@ export default function WebVitalsPage() {
         actions={<a href={WEB_VITALS_SETTINGS_HREF} style={linkStyle}><SlidersHorizontal size={13} /> {t("thresholds")}</a>}
       />
       <div style={grid}>
-        <FilterBar testId="vitals-filters" extraKeys={["route"]} selects={[
-          { key: "days", label: t("days"), allLabel: t("lastDays", DEFAULT_DAYS),
-            options: dayChoices(maxDays ?? days).filter((d) => d !== DEFAULT_DAYS)
-              .map((d) => ({ value: String(d), label: t("lastDays", d) })) },
-          { key: "app", label: t("app"), allLabel: t("allApps"),
-            options: VITAL_APPS.map((a) => ({ value: a, label: appLabel(t, a) })) },
-        ]} />
-        {route && (
-          <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center" }} data-testid="vitals-route-filter">
-            <Badge tone="accent">{t("routeFilter", route)}</Badge>
-            <Button size="sm" variant="secondary" onClick={() => set("route", null)} testId="vitals-route-clear">
-              <X size={13} /> {t("clearRoute")}</Button>
-          </span>
-        )}
+        <Filters t={t} maxDays={rangeMax} route={route} clearRoute={() => set("route", null)} />
         {q.error && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
         {!data && !q.error && <KpiTile label="LCP" value={undefined} />}
         {data && (
