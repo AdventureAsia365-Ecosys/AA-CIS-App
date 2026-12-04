@@ -6429,7 +6429,7 @@
         "type": "object"
       },
       "IngestRefusal": {
-        "description": "403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, unknown_app, rate_limited ...).",
+        "description": "403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, rate_limited ...).",
         "properties": {
           "error": {
             "title": "Error",

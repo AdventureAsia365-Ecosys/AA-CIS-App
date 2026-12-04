@@ -48,7 +48,7 @@ class IngestAnswer(BaseModel):
 
 
 class IngestRefusal(BaseModel):
-    """403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, unknown_app, rate_limited ...)."""
+    """403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, rate_limited ...)."""
     error: str
 
 
