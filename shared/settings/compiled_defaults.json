@@ -17719,6 +17719,42 @@
    }
   },
   {
+   "key": "cis.web_vitals.ingest_global_per_minute",
+   "app": "cis",
+   "area": "web_vitals",
+   "label": "Web Vitals: reports accepted per minute, all callers",
+   "description": "How many reports the public Web Vitals ingest (POST /content/web-vitals/v1/samples) accepts per minute from all callers together, whatever their address or app; more answer 429 and are dropped. It bounds the rows any number of callers can write, on top of the limit per caller address and app.",
+   "value_type": "int",
+   "unit": "requests",
+   "min_value": 100,
+   "max_value": 100000,
+   "allowed_values": null,
+   "default_value": 6000,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many speed reports the platform accepts per minute from everyone together.",
+     "raise": "Busy minutes lose fewer reports, but a flood from many addresses can write more rows.",
+     "lower": "The table is better protected from a flood, but real reports are refused in busy minutes.",
+     "when": "Raise it when the real traffic of all apps together comes near it (the logs show web_vitals_throttled with scope all); lower it if a flood appears.",
+     "example": "With the default of 6000, the 6001st report within one minute is refused, whoever sends it."
+    },
+    "vi": {
+     "what": "Số báo cáo tốc độ cả nền tảng nhận mỗi phút, tính chung mọi nơi gửi.",
+     "raise": "Phút cao điểm mất ít báo cáo hơn, nhưng một đợt dội từ nhiều địa chỉ ghi được nhiều dòng hơn.",
+     "lower": "Bảng được che chắn tốt hơn trước đợt dội, nhưng báo cáo thật bị từ chối ở phút đông.",
+     "when": "Tăng khi lưu lượng thật của mọi app cộng lại gần tới mức này (nhật ký có web_vitals_throttled với scope all); giảm nếu thấy bị dội báo cáo.",
+     "example": "Với mặc định 6000, báo cáo thứ 6001 trong một phút bị từ chối, bất kể ai gửi."
+    }
+   }
+  },
+  {
    "key": "cis.web_vitals.ingest_requests_per_minute",
    "app": "cis",
    "area": "web_vitals",
@@ -17971,6 +18007,42 @@
    }
   },
   {
+   "key": "cis.web_vitals.max_routes_shown",
+   "app": "cis",
+   "area": "web_vitals",
+   "label": "Web Vitals: most routes listed on the page",
+   "description": "On Platform › Web Vitals (/admin/platform/web-vitals) the route table lists at most this many routes, those with the most samples in the range; the page says when more routes exist.",
+   "value_type": "int",
+   "unit": "routes",
+   "min_value": 10,
+   "max_value": 2000,
+   "allowed_values": null,
+   "default_value": 200,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many routes the Web Vitals page lists, busiest first.",
+     "raise": "More quiet routes show, and the page loads more slowly.",
+     "lower": "The page loads faster and lists only the busiest routes.",
+     "when": "Raise it when a route you need is missing from the list; lower it if the page gets slow.",
+     "example": "With the default of 200, the 201st busiest route of the range is not listed."
+    },
+    "vi": {
+     "what": "Trang Web Vitals liệt kê tối đa bao nhiêu route, route đông nhất trước.",
+     "raise": "Hiện thêm các route ít lượt, và trang tải chậm hơn.",
+     "lower": "Trang tải nhanh hơn và chỉ liệt kê các route đông nhất.",
+     "when": "Tăng khi một route cần xem không có trong danh sách; giảm nếu trang chậm.",
+     "example": "Với mặc định 200, route đông thứ 201 trong khoảng ngày không được liệt kê."
+    }
+   }
+  },
+  {
    "key": "cis.web_vitals.min_samples",
    "app": "cis",
    "area": "web_vitals",
@@ -18010,8 +18082,8 @@
    "key": "cis.web_vitals.sample_pct",
    "app": "cis",
    "area": "web_vitals",
-   "label": "Web Vitals: share of page views measured",
-   "description": "The share of page views whose Web Vitals are kept by the public Web Vitals ingest (POST /content/web-vitals/v1/samples, called by each app's own server route). A page view is kept or dropped as a whole, by a hash of its random page view id, and the apps stop sending dropped views after the first answer. 0 stops collection.",
+   "label": "Web Vitals: share of page views stored",
+   "description": "The share of page views whose Web Vitals the public Web Vitals ingest (POST /content/web-vitals/v1/samples, called by each app's own server route) stores. A page view is kept or dropped as a whole, by a hash of its random page view id. Every page view is still sent by the browser and forwarded by its app's server route: this share decides only what CIS stores, not how many reports are sent. 0 stops storing.",
    "value_type": "pct",
    "unit": "%",
    "min_value": 0,
@@ -18027,18 +18099,18 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "How many page views, out of every hundred, have their speed numbers (Web Vitals) recorded.",
-     "raise": "More page views are measured, so the numbers are steadier, and the table grows faster.",
-     "lower": "Fewer page views are measured and stored; the numbers move more from day to day. 0 stops collecting.",
+     "what": "How many page views, out of every hundred, have their speed numbers (Web Vitals) stored.",
+     "raise": "More page views are stored, so the numbers are steadier, and the table grows faster.",
+     "lower": "Fewer page views are stored and the numbers move more from day to day. The apps still send every report, so the number of requests does not drop. 0 stops storing.",
      "when": "Lower it when real traffic grows and the table gets large; raise it when a route shows too few samples.",
-     "example": "With the default of 100, every page view is measured."
+     "example": "With the default of 100, every page view is stored."
     },
     "vi": {
-     "what": "Trong mỗi trăm lượt xem trang, bao nhiêu lượt được ghi số đo tốc độ (Web Vitals).",
-     "raise": "Đo nhiều lượt hơn nên số liệu ổn định hơn, và bảng lớn nhanh hơn.",
-     "lower": "Đo và lưu ít lượt hơn; số liệu dao động nhiều hơn giữa các ngày. 0 là ngừng thu.",
+     "what": "Trong mỗi trăm lượt xem trang, bao nhiêu lượt được lưu số đo tốc độ (Web Vitals).",
+     "raise": "Lưu nhiều lượt hơn nên số liệu ổn định hơn, và bảng lớn nhanh hơn.",
+     "lower": "Lưu ít lượt hơn và số liệu dao động nhiều hơn giữa các ngày. Các app vẫn gửi mọi báo cáo, nên số request không giảm. 0 là ngừng lưu.",
      "when": "Giảm khi lưu lượng thật tăng và bảng lớn; tăng khi một route có quá ít mẫu.",
-     "example": "Với mặc định 100, mọi lượt xem trang đều được đo."
+     "example": "Với mặc định 100, mọi lượt xem trang đều được lưu."
     }
    }
   },

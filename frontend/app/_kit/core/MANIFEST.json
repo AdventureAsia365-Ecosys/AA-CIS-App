@@ -114,7 +114,7 @@
       "sha256": "6b1da1e270d6193a3805595c07250360d2f1835d90e988f7c325e481b28dcbca"
     },
     "WebVitalsReporter.tsx": {
-      "sha256": "406d289592c68b0ff3d2ba84e71b61ca7462ab43b3674646a4e4b6776a37616b"
+      "sha256": "e4efeef0565d9a394f5cf9006198cde699ae089fd2b8353727db3d08af0c91fb"
     },
     "aiNotice.messages.ts": {
       "sha256": "4e14c790280b0d8a99b09db5dd7a90fd12721ff70c324bc24da277b8c6ede525"
@@ -216,7 +216,7 @@
       "sha256": "a5866120d8aca082a3d9f12e406ec319fed71658104d1cf9a133db591a07e774"
     },
     "webVitals.ts": {
-      "sha256": "5df01c4a78ecf0d73fe85846982658f1f7ab948f54d7afef37585f980dc75a34"
+      "sha256": "3f692bb1c66852b09dbcc2522ae15c6d3f6bd24e7f885efef1d62aebddbc66c7"
     }
   }
 }

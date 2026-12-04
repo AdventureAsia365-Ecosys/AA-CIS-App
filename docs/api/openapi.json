@@ -48375,13 +48375,13 @@
         "operationId": "get_web_vitals_admin_platform_web_vitals_get",
         "parameters": [
           {
-            "description": "whole UTC days including today, at most cis.retention.web_vital_days",
+            "description": "whole UTC days including today; above cis.retention.web_vital_days it reads as that many (window.days of the answer)",
             "in": "query",
             "name": "days",
             "required": false,
             "schema": {
               "default": 7,
-              "description": "whole UTC days including today, at most cis.retention.web_vital_days",
+              "description": "whole UTC days including today; above cis.retention.web_vital_days it reads as that many (window.days of the answer)",
               "minimum": 1,
               "title": "Days",
               "type": "integer"

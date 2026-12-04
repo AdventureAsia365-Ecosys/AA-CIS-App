@@ -13,19 +13,19 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Gauge, SlidersHorizontal, X } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Badge, Button, DataTable, EmptyState, ErrorState, FilterBar, InfoTip, K, KpiTile, PageFrame, PageHeader, Section,
   apiGet, mono, useT, useUrlFilters, type ColumnDef, RADIUS, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  VITALS_PATH, VITAL_APPS, WEB_VITALS_SETTINGS_HREF, fmtVital, ratingTone, vitalsQuery,
+  DEFAULT_DAYS, VITALS_PATH, VITAL_APPS, WEB_VITALS_SETTINGS_HREF, clampDays, dayChoices, fmtVital, ratingTone,
+  vitalsQuery,
   type VitalApp, type VitalCell, type VitalMetricName, type VitalsResp,
 } from "@/lib/webVitals";
 import { VITALS } from "./messages";
 
 const METRICS: VitalMetricName[] = ["LCP", "INP", "CLS", "FCP", "TTFB"];
-const DAY_CHOICES = [1, 7, 14, 30];
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const grid = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md } as const;
 const linkStyle = { color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption } as const;
@@ -119,6 +119,9 @@ function RoutesSection({ data, t, pick }: { data: VitalsResp; t: VT; pick: (rout
   ], [t, pick]);
   return (
     <Section title={t("secRoutes")} description={t("secRoutesDesc")} testId="vitals-routes">
+      {data.routes_total > data.routes.length && (
+        <span style={small} data-testid="vitals-routes-capped">{t("routesCapped", data.routes.length, data.routes_total)}</span>
+      )}
       <DataTable<RouteRow> tableId="vitals-routes" data={data.routes} columns={columns}
         getRowId={(r) => `${r.app}-${r.route}`} tableMinWidth={1040} emptyTitle={t("noSamples")} />
     </Section>
@@ -149,7 +152,10 @@ function ThresholdsSection({ data, t }: { data: VitalsResp; t: VT }) {
 export default function WebVitalsPage() {
   const t = useVitalsT();
   const { get, set, setMany } = useUrlFilters();
-  const days = DAY_CHOICES.includes(Number(get("days"))) ? Number(get("days")) : 7;
+  // The longest range is the retention setting (window.max_days of the last answer); a URL asking for more is cut to
+  // it, and the API reads a longer range as that many days, so a stale link never fails.
+  const [maxDays, setMaxDays] = useState<number | null>(null);
+  const days = clampDays(get("days"), maxDays);
   const app = (VITAL_APPS as readonly string[]).includes(get("app")) ? (get("app") as VitalApp) : null;
   const route = get("route") || null;
   const query = vitalsQuery({ days, app, route });
@@ -159,6 +165,8 @@ export default function WebVitalsPage() {
     staleTime: 60_000, retry: false,
   });
   const data = q.data;
+  // Keep the setting from the last answer (state from a previous render, no effect): the next render clamps the range.
+  if (data && data.window.max_days !== maxDays) setMaxDays(data.window.max_days);
   const pick = useMemo(() => (r: string, a: VitalApp) => setMany({ route: r, app: a }), [setMany]);
   return (
     <PageFrame>
@@ -170,8 +178,9 @@ export default function WebVitalsPage() {
       />
       <div style={grid}>
         <FilterBar testId="vitals-filters" extraKeys={["route"]} selects={[
-          { key: "days", label: t("days"), allLabel: t("lastDays", 7),
-            options: DAY_CHOICES.filter((d) => d !== 7).map((d) => ({ value: String(d), label: t("lastDays", d) })) },
+          { key: "days", label: t("days"), allLabel: t("lastDays", DEFAULT_DAYS),
+            options: dayChoices(maxDays ?? days).filter((d) => d !== DEFAULT_DAYS)
+              .map((d) => ({ value: String(d), label: t("lastDays", d) })) },
           { key: "app", label: t("app"), allLabel: t("allApps"),
             options: VITAL_APPS.map((a) => ({ value: a, label: appLabel(t, a) })) },
         ]} />

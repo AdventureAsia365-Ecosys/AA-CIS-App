@@ -23,7 +23,7 @@ export const VITALS = defineMessages(
     routeFilter: (r: string) => `Route ${r}`,
     clearRoute: "Show every route",
     sampleNote: (pct: number, min: number) =>
-      `${pct}% of page views are measured. A value from fewer than ${min} samples is shown grey.`,
+      `${pct}% of page views are stored (every page view is sent; CIS keeps this share). A value from fewer than ${min} samples is shown grey.`,
     secApps: "Per app",
     secAppsDesc: "The 75th percentile over the range. Green is good, amber needs improvement, red is poor.",
     noSamples: "No samples in this range yet. They appear after people open pages of the app.",
@@ -31,7 +31,10 @@ export const VITALS = defineMessages(
     secDaily: "Per day",
     secDailyDesc: "The 75th percentile of each UTC day.",
     secRoutes: "Per route",
-    secRoutesDesc: "The 75th percentile of each route over the range, most measured first. Pick a route to see its days.",
+    secRoutesDesc:
+      "The 75th percentile of each route over the range, most measured first. A page load counts for the route it opened on (its landing route): INP and CLS cover the whole page load, including later moves inside the app. Pick a route to see its days.",
+    routesCapped: (shown: number, total: number) =>
+      `The ${shown} busiest of ${total} routes are listed; the number is a setting (Web Vitals: most routes listed on the page).`,
     secThresholds: "Thresholds in force",
     secThresholdsDesc: "Edit them on Platform › Settings (area web_vitals); the defaults follow the web.dev guidance.",
     colDay: "Day",
@@ -70,7 +73,7 @@ export const VITALS = defineMessages(
     routeFilter: (r: string) => `Route ${r}`,
     clearRoute: "Xem mọi route",
     sampleNote: (pct: number, min: number) =>
-      `${pct}% lượt xem trang được đo. Giá trị từ ít hơn ${min} mẫu được tô xám.`,
+      `${pct}% lượt xem trang được lưu (mọi lượt đều được gửi; CIS giữ phần này). Giá trị từ ít hơn ${min} mẫu được tô xám.`,
     secApps: "Theo app",
     secAppsDesc: "Phân vị 75 trong khoảng thời gian. Xanh là tốt, vàng cần cải thiện, đỏ là kém.",
     noSamples: "Chưa có mẫu trong khoảng này. Mẫu xuất hiện sau khi có người mở trang của app.",
@@ -78,7 +81,10 @@ export const VITALS = defineMessages(
     secDaily: "Theo ngày",
     secDailyDesc: "Phân vị 75 của mỗi ngày (giờ UTC).",
     secRoutes: "Theo route",
-    secRoutesDesc: "Phân vị 75 của mỗi route trong khoảng thời gian, route nhiều mẫu nhất ở trên. Chọn một route để xem theo ngày.",
+    secRoutesDesc:
+      "Phân vị 75 của mỗi route trong khoảng thời gian, route nhiều mẫu nhất ở trên. Một lượt tải trang tính cho route nó mở ra đầu tiên (route vào trang): INP và CLS tính cho cả lượt tải, kể cả khi chuyển trang bên trong app sau đó. Chọn một route để xem theo ngày.",
+    routesCapped: (shown: number, total: number) =>
+      `Liệt kê ${shown} route đông nhất trong ${total} route; con số này là một cài đặt (Web Vitals: most routes listed on the page).`,
     secThresholds: "Ngưỡng đang áp dụng",
     secThresholdsDesc: "Sửa ở Platform › Settings (nhóm web_vitals); mặc định theo khuyến nghị của web.dev.",
     colDay: "Ngày",

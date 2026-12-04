@@ -1,9 +1,10 @@
 """AA-1201 (S304, the Web Vitals slice; CIS 522) — the ingest INSERT, the admin summary SQL and the retention kind on a
 real Postgres (conftest replays every migration).
 
-- store() writes one row per metric of a report, as cis_app (the api's runtime role);
+- store() writes one row per metric of a report, as cis_app (the api's runtime role), and a later report of the same
+  page-view metric (same metric_key) replaces its value instead of adding a row;
 - summary() reads the 75th percentile per app, per app and day and per route, filtered by app and route, rated with the
-  default thresholds and the minimum sample count;
+  default thresholds and the minimum sample count, and lists at most max_routes_shown routes (the busiest);
 - retention_web_vital_sample: a DRY RUN deletes nothing, a manual live run deletes only samples older than the window
   (cis.retention.web_vital_days, 30), the first scheduled run is a DRY RUN.
 Invented routes only (prefix /zz-aa1201)."""
@@ -41,15 +42,22 @@ async def pool():
     await p.close()
 
 
-def report(app="cis", route=MARK + "/page", metrics=(("LCP", 1000.0),), device="desktop"):
-    return wv.Report(app=app, origin_host="zz.test", nav_id="zzpageview0001", route=route, device=device,
-                     nav_type="navigate", build_sha="0123abcd", metrics=tuple(metrics))
+_seq = iter(range(1, 1_000_000))
+
+
+def report(app="cis", route=MARK + "/page", metrics=(("LCP", 1000.0),), device="desktop", nav_id=None):
+    """A checked report; each call is a new page view unless nav_id is given (metric id = the metric name)."""
+    nav = nav_id or f"zzpageview{next(_seq):06d}"
+    return wv.Report(app=app, origin_host="zz.test", nav_id=nav, route=route, device=device,
+                     nav_type="navigate", build_sha="0123abcd",
+                     metrics=tuple((n, v, wv.metric_key(app, nav, n, "v5-" + n)) for n, v in metrics))
 
 
 async def _old(p, age_days: float, route=MARK + "/old") -> int:
     return int(await p.fetchval(
-        "INSERT INTO acp_shared.web_vital_sample (received_at, app, metric, value, route, device) "
-        "VALUES (now() - make_interval(secs => $1 * 86400), 'crm', 'LCP', 900, $2, 'mobile') RETURNING sample_id",
+        "INSERT INTO acp_shared.web_vital_sample (received_at, app, metric, value, route, device, metric_key) "
+        "VALUES (now() - make_interval(secs => $1 * 86400), 'crm', 'LCP', 900, $2, 'mobile', md5(random()::text)) "
+        "RETURNING sample_id",
         age_days, route))
 
 
@@ -74,6 +82,23 @@ async def test_store_writes_one_row_per_metric_as_cis_app(pool):
 
 
 @pytest.mark.asyncio
+async def test_a_later_value_of_the_same_page_view_metric_replaces_the_first(pool):
+    await pool.execute("GRANT USAGE ON SCHEMA acp_shared TO cis_app")   # Dev has it; the replay does not
+    route = MARK + "/upsert"
+    async with pool.acquire() as conn:
+        await conn.execute("SET ROLE cis_app")
+        try:
+            await wv.store(conn, report(route=route, nav_id="zzupsertview1", metrics=(("CLS", 0.02), ("LCP", 900.0))))
+            await wv.store(conn, report(route=route, nav_id="zzupsertview1", metrics=(("CLS", 0.31), ("INP", 240.0))))
+            await wv.store(conn, report(route=route, nav_id="zzupsertview2", metrics=(("CLS", 0.05),)))
+        finally:
+            await conn.execute("RESET ROLE")
+    rows = await pool.fetch("SELECT metric AS m, value AS v FROM acp_shared.web_vital_sample WHERE route = $1 "
+                            "ORDER BY metric, value", route)
+    assert [(r["m"], r["v"]) for r in rows] == [("CLS", 0.05), ("CLS", 0.31), ("INP", 240.0), ("LCP", 900.0)]
+
+
+@pytest.mark.asyncio
 async def test_summary_reads_p75_per_app_day_and_route(pool):
     async with pool.acquire() as conn:
         for v in (1000.0, 2000.0, 3000.0, 4000.0, 5000.0):
@@ -92,6 +117,24 @@ async def test_summary_reads_p75_per_app_day_and_route(pool):
         only = await wv.summary(conn, days=1, app="crm", route=MARK + "/bff")
         assert [a["app"] for a in only["apps"]] == ["crm"] and only["apps"][0]["metrics"]["INP"]["n"] == 2
         assert {r["route"] for r in only["routes"]} == {MARK + "/bff"}
+        assert only["routes_total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_summary_lists_only_the_busiest_routes(pool, monkeypatch):
+    from shared import settings
+    from shared import web_vitals_settings as cfg
+    real = settings.get
+    monkeypatch.setattr(settings, "get", lambda key, tenant_id=None: 10 if key == cfg.MAX_ROUTES_SHOWN
+                        else real(key, tenant_id))
+    async with pool.acquire() as conn:
+        for i in range(12):
+            for _ in range(i + 1):
+                await wv.store(conn, report(app="tripplanner", route=f"{MARK}/r{i:02d}"))
+        out = await wv.summary(conn, days=1, app="tripplanner")
+    mine = [r["route"] for r in out["routes"] if r["route"].startswith(MARK)]
+    assert out["routes_limit"] == 10 and out["routes_total"] >= 12 and len(out["routes"]) == 10
+    assert mine == [f"{MARK}/r{i:02d}" for i in range(11, 1, -1)]   # the two quietest are left out
 
 
 async def _run(p, payload):

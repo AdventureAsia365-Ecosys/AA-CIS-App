@@ -34,6 +34,25 @@ export interface VitalsResp {
   apps: { app: VitalApp; samples: number; metrics: Partial<Record<VitalMetricName, VitalCell>> }[];
   daily: { day: string; app: VitalApp; metrics: Partial<Record<VitalMetricName, VitalCell>> }[];
   routes: { app: VitalApp; route: string; samples: number; metrics: Partial<Record<VitalMetricName, VitalCell>> }[];
+  routes_total: number;
+  routes_limit: number;
+}
+
+/** The default range of the page, in whole UTC days. */
+export const DEFAULT_DAYS = 7;
+const DAY_STEPS = [1, DEFAULT_DAYS, 14, 30];
+
+/** The range choices of the page: the usual steps up to the retention setting (window.max_days of the answer), plus
+ * the setting itself, so a longer window is reachable and a shorter one never offers a range the API cuts. */
+export function dayChoices(maxDays: number): number[] {
+  return [...new Set([...DAY_STEPS.filter((d) => d <= maxDays), maxDays])].sort((a, b) => a - b);
+}
+
+/** The range from the URL: a positive whole number of days (else the default), at most maxDays once it is known. */
+export function clampDays(raw: string | null | undefined, maxDays: number | null): number {
+  const n = Number(raw);
+  const days = Number.isInteger(n) && n >= 1 ? n : DEFAULT_DAYS;
+  return maxDays === null ? days : Math.min(days, maxDays);
 }
 
 /** The kit Badge tone of a rating. */

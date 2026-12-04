@@ -1,5 +1,5 @@
 {
- "_note": "AA-1201: normalizeRoute (frontend/app/_kit/core/webVitals.ts) and normalize_route (api/services/web_vitals.py) give these routes; read by tests/unit/test_aa1201_web_vitals.py and frontend/lib/webVitals.test.mjs. Invented paths only.",
+ "_note": "AA-1201: normalizeRoute (frontend/app/_kit/core/webVitals.ts) and normalize_route (api/services/web_vitals.py) give these routes; read by tests/unit/test_aa1201_web_vitals.py and frontend/lib/webVitals.test.mjs. Includes digit-free tokens and capability prefixes (review S304). Invented paths only.",
  "cases": [
   [
    "/",
@@ -52,6 +52,54 @@
   [
    "/a/b/c/d/e/f/g/h/i/j/k/l/m/n",
    "/a/b/c/d/e/f/g/h/i/j/k/l/…"
+  ],
+  [
+   "/s/AbcdefGhijKlmnopQrstuv",
+   "/s/:id"
+  ],
+  [
+   "/x/abcdefghij_klmnopq",
+   "/x/:id"
+  ],
+  [
+   "/academy/lessons/intro-to-zz-travel-sales",
+   "/academy/lessons/intro-to-zz-travel-sales"
+  ],
+  [
+   "/verify/abcdefghijklmnopqrstuv",
+   "/verify/:id"
+  ],
+  [
+   "/verify",
+   "/verify"
+  ],
+  [
+   "/c/f/abcdefghijklmnopqrstuv",
+   "/c/f/:id"
+  ],
+  [
+   "/c/a/zz-short",
+   "/c/a/:id"
+  ],
+  [
+   "/c/f",
+   "/c/f"
+  ],
+  [
+   "/preview/tours/abcdefghijklmnopqrstuvwxyzabcdefghijklmnopq",
+   "/preview/tours/:id"
+  ],
+  [
+   "/preview/zz",
+   "/preview/zz"
+  ],
+  [
+   "/trip/zz-tour?ref=x",
+   "/trip/:id"
+  ],
+  [
+   "/zz/verify/abc",
+   "/zz/verify/abc"
   ],
   [
    "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

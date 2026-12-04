@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   FORWARD_MAX_BYTES, createVitalsQueue, deviceClass, forwardBody, newNavId, normalizeRoute,
 } from "../app/_kit/core/webVitals.ts";
-import { fmtVital, ratingTone, vitalsQuery } from "./webVitals.ts";
+import { clampDays, dayChoices, fmtVital, ratingTone, vitalsQuery } from "./webVitals.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROUTES = JSON.parse(readFileSync(join(HERE, "..", "..", "tests", "fixtures", "aa1201_web_vital_routes.json"),
@@ -30,25 +30,35 @@ test("newNavId is 32 hex characters from the random source", () => {
   assert.match(newNavId(), /^[0-9a-f]{32}$/);
 });
 
-test("the queue sends one report per route, only the five metrics, and never a metric id twice", () => {
+test("the queue sends one report for the landing route, only the five metrics, newest value per metric id", () => {
   const q = createVitalsQueue("zznav0001");
-  q.add({ name: "LCP", value: 1800, id: "m1", navigationType: "navigate" }, "/admin/tenants/123", "desktop");
-  q.add({ name: "TTFB", value: 300, id: "m2", navigationType: "navigate" }, "/admin/tenants/456", "desktop");
-  q.add({ name: "CLS", value: 0.01, id: "m3", navigationType: "soft" }, "/admin/zz", "mobile");
-  q.add({ name: "Next.js-hydration", value: 5, id: "m4" }, "/admin/zz", "desktop");
-  q.add({ name: "INP", value: -1, id: "m5" }, "/admin/zz", "desktop");
-  q.add({ name: "LCP", value: 1900, id: "m1", navigationType: "navigate" }, "/admin/tenants/123", "desktop");
+  assert.equal(q.report(), null);
+  q.add({ name: "TTFB", value: 300, id: "v5-1-1", navigationType: "navigate" }, "/admin/tenants/123", "desktop");
+  q.add({ name: "LCP", value: 1800, id: "v5-1-2", navigationType: "navigate" }, "/admin/tenants/123", "desktop");
+  q.add({ name: "Next.js-hydration", value: 5, id: "v5-1-3" }, "/admin/zz", "desktop");
+  q.add({ name: "INP", value: -1, id: "v5-1-4" }, "/admin/zz", "desktop");
+  q.add({ name: "FCP", value: 10, id: "bad id with spaces" }, "/admin/zz", "desktop");
+  // a later metric after a client-side navigation still counts for the landing route and device
+  q.add({ name: "CLS", value: 0.01, id: "v5-1-5", navigationType: "navigate" }, "/admin/zz", "mobile");
+  q.add({ name: "LCP", value: 1900, id: "v5-1-2", navigationType: "navigate" }, "/admin/zz", "desktop");
   assert.equal(q.size, 3);
-  const reports = q.reports();
-  assert.deepEqual(reports, [
-    { nav_id: "zznav0001", route: "/admin/tenants/:id", device: "desktop", nav_type: "navigate",
-      metrics: [{ name: "LCP", value: 1900 }, { name: "TTFB", value: 300 }] },
-    { nav_id: "zznav0001", route: "/admin/zz", device: "mobile", nav_type: null, metrics: [{ name: "CLS", value: 0.01 }] },
-  ]);
+  assert.deepEqual(q.report(), {
+    nav_id: "zznav0001", route: "/admin/tenants/:id", device: "desktop", nav_type: "navigate",
+    metrics: [{ name: "TTFB", value: 300, id: "v5-1-1" }, { name: "CLS", value: 0.01, id: "v5-1-5" },
+      { name: "LCP", value: 1900, id: "v5-1-2" }],
+  });
   assert.equal(q.size, 0);
-  q.add({ name: "LCP", value: 2500, id: "m1" }, "/admin/zz", "desktop");
-  assert.equal(q.size, 0);
-  assert.deepEqual(q.reports(), []);
+  assert.equal(q.report(), null);
+});
+
+test("a CLS or INP that grew after a page hide is sent again with the same id (CIS keeps the final value)", () => {
+  const q = createVitalsQueue("zznav0002");
+  q.add({ name: "CLS", value: 0.02, id: "v5-2-1", navigationType: "soft" }, "/x", "desktop");
+  assert.deepEqual(q.report()?.metrics, [{ name: "CLS", value: 0.02, id: "v5-2-1" }]);
+  q.add({ name: "CLS", value: 0.3, id: "v5-2-1" }, "/y", "desktop");
+  q.add({ name: "INP", value: 240, id: "v5-2-2" }, "/y", "desktop");
+  assert.deepEqual(q.report(), { nav_id: "zznav0002", route: "/x", device: "desktop", nav_type: null,
+    metrics: [{ name: "CLS", value: 0.3, id: "v5-2-1" }, { name: "INP", value: 240, id: "v5-2-2" }] });
 });
 
 test("forwardBody keeps only the report fields and takes app, origin and commit from the server", () => {
@@ -72,4 +82,17 @@ test("page helpers: tone per rating, value format and query", () => {
   assert.equal(fmtVital("TTFB", null), "—");
   assert.equal(vitalsQuery({ days: 7, app: null, route: null }), "days=7");
   assert.equal(vitalsQuery({ days: 14, app: "crm", route: "/bff/zz" }), "days=14&app=crm&route=%2Fbff%2Fzz");
+});
+
+test("range choices follow the retention setting and a URL value is clamped to it", () => {
+  assert.deepEqual(dayChoices(30), [1, 7, 14, 30]);
+  assert.deepEqual(dayChoices(14), [1, 7, 14]);
+  assert.deepEqual(dayChoices(10), [1, 7, 10]);
+  assert.deepEqual(dayChoices(90), [1, 7, 14, 30, 90]);
+  assert.equal(clampDays("", 30), 7);
+  assert.equal(clampDays("abc", 30), 7);
+  assert.equal(clampDays("0", 30), 7);
+  assert.equal(clampDays("60", 30), 30);
+  assert.equal(clampDays("60", null), 60);
+  assert.equal(clampDays("14", 90), 14);
 });

@@ -2,8 +2,9 @@
 page Platform › Web Vitals, on Platform › Settings (area "web_vitals", the retention window in area "retention").
 
 The ingest (``POST /content/web-vitals/v1/samples``, api/routers/web_vitals.py) reads the sample share, the per-minute
-limit, the body and metric caps and the allowed site hosts; the page (``GET /admin/platform/web-vitals``) colours the
-75th percentile of each metric with its good / poor pair and greys a value with fewer samples than ``min_samples``
+limits (per caller address and app, and for all callers together), the body and metric caps and the allowed site
+hosts; the page (``GET /admin/platform/web-vitals``) lists at most ``max_routes_shown`` routes, colours the 75th
+percentile of each metric with its good / poor pair and greys a value with fewer samples than ``min_samples``
 (tech lead S279: a threshold or limit is a setting, never a code literal). The defaults are the web.dev Web Vitals
 thresholds.
 
@@ -17,10 +18,12 @@ from shared import settings
 
 SAMPLE_PCT = "cis.web_vitals.sample_pct"
 INGEST_REQUESTS_PER_MINUTE = "cis.web_vitals.ingest_requests_per_minute"
+INGEST_GLOBAL_PER_MINUTE = "cis.web_vitals.ingest_global_per_minute"
 MAX_BODY_BYTES = "cis.web_vitals.max_body_bytes"
 MAX_METRICS_PER_REPORT = "cis.web_vitals.max_metrics_per_report"
 ALLOWED_ORIGIN_HOSTS = "cis.web_vitals.allowed_origin_hosts"
 MIN_SAMPLES = "cis.web_vitals.min_samples"
+MAX_ROUTES_SHOWN = "cis.web_vitals.max_routes_shown"
 LCP_GOOD_MS = "cis.web_vitals.lcp_good_ms"
 LCP_POOR_MS = "cis.web_vitals.lcp_poor_ms"
 INP_GOOD_MS = "cis.web_vitals.inp_good_ms"
@@ -43,8 +46,8 @@ THRESHOLD_KEYS: dict[str, tuple[str, str, str]] = {
     "TTFB": (TTFB_GOOD_MS, TTFB_POOR_MS, "ms"),
 }
 
-ALL = (SAMPLE_PCT, INGEST_REQUESTS_PER_MINUTE, MAX_BODY_BYTES, MAX_METRICS_PER_REPORT, ALLOWED_ORIGIN_HOSTS,
-       MIN_SAMPLES, *(k for good, poor, _ in THRESHOLD_KEYS.values() for k in (good, poor)), RETENTION_DAYS)
+ALL = (SAMPLE_PCT, INGEST_REQUESTS_PER_MINUTE, INGEST_GLOBAL_PER_MINUTE, MAX_BODY_BYTES, MAX_METRICS_PER_REPORT,
+       ALLOWED_ORIGIN_HOSTS, MIN_SAMPLES, MAX_ROUTES_SHOWN, *(k for good, poor, _ in THRESHOLD_KEYS.values() for k in (good, poor)), RETENTION_DAYS)
 
 
 def sample_pct() -> float:
@@ -53,6 +56,11 @@ def sample_pct() -> float:
 
 def ingest_requests_per_minute() -> int:
     return int(settings.get(INGEST_REQUESTS_PER_MINUTE))
+
+
+def ingest_global_per_minute() -> int:
+    """Reports accepted per minute from all callers together (bounds the rows a flood from many addresses writes)."""
+    return int(settings.get(INGEST_GLOBAL_PER_MINUTE))
 
 
 def max_body_bytes() -> int:
@@ -71,6 +79,11 @@ def allowed_origin_hosts() -> list[str]:
 
 def min_samples() -> int:
     return int(settings.get(MIN_SAMPLES))
+
+
+def max_routes_shown() -> int:
+    """The most routes the admin page lists (the busiest of the range)."""
+    return int(settings.get(MAX_ROUTES_SHOWN))
 
 
 def retention_days() -> int:
