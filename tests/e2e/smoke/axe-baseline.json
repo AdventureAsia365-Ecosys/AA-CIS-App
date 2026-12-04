@@ -1,5 +1,5 @@
 {
-  "_about": "Known serious/critical axe findings per page of the UI smoke (AA-1201). Only shrinks: fix a finding, then run `node <kit core>/axe-gate.mjs update --baseline <this file> --results <a11y records>`. Never add an entry by hand.",
+  "_about": "Known serious/critical axe findings per page of the UI smoke. Only shrinks: fix a finding, then run `node <kit core>/axe-gate.mjs update --baseline <this file> --results <a11y records>`. Never add an entry by hand.",
   "version": 2,
   "impacts": [
     "serious",

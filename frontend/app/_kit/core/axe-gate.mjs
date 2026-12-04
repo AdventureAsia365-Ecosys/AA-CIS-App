@@ -41,7 +41,7 @@ export const GATED_IMPACTS = ["serious", "critical"];
 /** 2: keys hash the structural ancestry path (1 hashed the target selector; a version 1 file must be re-seeded). */
 export const BASELINE_VERSION = 2;
 export const BASELINE_ABOUT =
-  "Known serious/critical axe findings per page of the UI smoke (AA-1201). Only shrinks: fix a finding, then run " +
+  "Known serious/critical axe findings per page of the UI smoke. Only shrinks: fix a finding, then run " +
   "`node <kit core>/axe-gate.mjs update --baseline <this file> --results <a11y records>`. Never add an entry by hand.";
 
 /** The axe run options of every smoke: the WCAG A/AA tags and `ancestry` (the structural path the keys hash). Pass
