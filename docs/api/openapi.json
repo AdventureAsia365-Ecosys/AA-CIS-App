@@ -8241,6 +8241,39 @@
         "title": "PartnerTenantSession",
         "type": "object"
       },
+      "PasswordPolicyView": {
+        "properties": {
+          "min_length": {
+            "title": "Min Length",
+            "type": "integer"
+          },
+          "require_lowercase": {
+            "title": "Require Lowercase",
+            "type": "boolean"
+          },
+          "require_numbers": {
+            "title": "Require Numbers",
+            "type": "boolean"
+          },
+          "require_symbols": {
+            "title": "Require Symbols",
+            "type": "boolean"
+          },
+          "require_uppercase": {
+            "title": "Require Uppercase",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "min_length",
+          "require_uppercase",
+          "require_lowercase",
+          "require_numbers",
+          "require_symbols"
+        ],
+        "title": "PasswordPolicyView",
+        "type": "object"
+      },
       "PathList": {
         "properties": {
           "bundle_sha": {
@@ -13017,6 +13050,16 @@
               }
             ],
             "title": "Email"
+          },
+          "password_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PasswordPolicyView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reason": {
             "anyOf": [

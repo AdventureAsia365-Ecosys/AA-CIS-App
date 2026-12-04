@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import api.main as main_mod
-from api.core import identity_config, staff_identity, staff_mfa, staff_security
+from api.core import identity_config, password_policy, staff_identity, staff_mfa, staff_security
 from api.main import app, get_pool
 from api.routers.auth_staff_security import get_security_pool
 from tests.unit.aa854_cognito_staff import DROP, ISS, SUB, Directory, install_issuer
@@ -63,8 +63,35 @@ def rows(monkeypatch):
 ADMIN_SECRET = "test-admin-secret"
 
 
+class _PoolClient:
+    """A fake cognito-idp client: DescribeUserPool answers the pool's password rules (S304 follow-up)."""
+
+    def __init__(self, answer=None, error=None):
+        self.answer = answer
+        self.error = error
+        self.calls = 0
+
+    def describe_user_pool(self, UserPoolId):  # noqa: N803 — boto3 keyword
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.answer
+
+
+POOL_RULES = {"UserPool": {"Id": "us-west-1_example", "Policies": {"PasswordPolicy": {
+    "MinimumLength": 16, "RequireUppercase": True, "RequireLowercase": True, "RequireNumbers": True,
+    "RequireSymbols": True, "TemporaryPasswordValidityDays": 7}}, "LambdaConfig": {}}}
+
+
 @pytest.fixture
-def client(directory, issuer, monkeypatch):
+def pool_client(monkeypatch):
+    fake = _PoolClient(answer=POOL_RULES)
+    monkeypatch.setattr(password_policy, "_reader", password_policy.PolicyReader(client=fake, pool_id="us-west-1_example"))
+    return fake
+
+
+@pytest.fixture
+def client(directory, issuer, pool_client, monkeypatch):
     monkeypatch.setenv("ADMIN_SECRET", ADMIN_SECRET)
     return TestClient(app)
 
@@ -96,7 +123,9 @@ def test_check_answers_who_and_allowed_without_a_row(client, directory, issuer, 
     res = _post(client, token=_tok(issuer), event="check")
     assert res.status_code == 200, res.text
     assert res.json() == {"admin_id": uid, "recorded": False, "email": "staff@adventure.asia",
-                          "display_name": "Staff One", "allowed": True, "reason": None}
+                          "display_name": "Staff One", "allowed": True, "reason": None,
+                          "password_policy": {"min_length": 16, "require_uppercase": True, "require_lowercase": True,
+                                              "require_numbers": True, "require_symbols": True}}
     assert rows == []
 
 
@@ -290,3 +319,73 @@ def test_proof_matches_the_bff_value():
     assert key.hex() == "d270b2ab4fb5fc8e6d4663c6fa36f532539611e2e3d209fd2f2ee044230d00fa"
     assert staff_security.bff_proof(key, b'{"token":"t","event":"check"}', 1700000000) == (
         "1700000000.c5b423457fe33f2c860e25300f894c8f6490e5a476190bd2b6f7c4b5266c0fb4")
+
+
+# ── S304 follow-up: the pool's password rules in the check answer ─────────────────────────────────────────────────
+
+
+def test_check_reads_the_pool_rules_once_and_keeps_them(client, directory, issuer, rows, pool_client):
+    directory.add(role="admin", iss=ISS, sub=SUB)
+    for _ in range(3):
+        assert _post(client, token=_tok(issuer), event="check").json()["password_policy"]["min_length"] == 16
+    assert pool_client.calls == 1
+
+
+def test_check_without_the_grant_answers_null_rules_and_tries_again(client, directory, issuer, rows, pool_client):
+    from botocore.exceptions import ClientError
+
+    directory.add(role="admin", iss=ISS, sub=SUB)
+    pool_client.error = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no"}}, "DescribeUserPool")
+    res = _post(client, token=_tok(issuer), event="check")
+    assert res.status_code == 200, res.text
+    assert res.json()["password_policy"] is None and res.json()["allowed"] is True
+    pool_client.error = None  # the grant applied: the next status read gets the rules, no restart
+    assert _post(client, token=_tok(issuer), event="check").json()["password_policy"]["require_symbols"] is True
+    assert pool_client.calls == 2
+
+
+def test_events_other_than_check_never_read_the_pool(client, directory, issuer, rows, pool_client):
+    directory.add(role="admin", iss=ISS, sub=SUB)
+    res = _post(client, token=_tok(issuer), event="password_changed", outcome="ok", detail={"step": "password"})
+    assert res.status_code == 200, res.text
+    assert "password_policy" not in res.json() or res.json()["password_policy"] is None
+    assert pool_client.calls == 0
+
+
+@pytest.mark.parametrize("answer, expected", [
+    (POOL_RULES, password_policy.PasswordPolicy(16, True, True, True, True)),
+    ({"UserPool": {"Policies": {"PasswordPolicy": {"MinimumLength": 8}}}},
+     password_policy.PasswordPolicy(8, False, False, False, False)),
+    ({"UserPool": {"Policies": {"PasswordPolicy": {"MinimumLength": 0}}}}, None),
+    ({"UserPool": {"Policies": {"PasswordPolicy": {"MinimumLength": True}}}}, None),
+    ({"UserPool": {"Policies": {"PasswordPolicy": {"MinimumLength": "16"}}}}, None),
+    ({"UserPool": {"Policies": {}}}, None),
+    ({"UserPool": {}}, None),
+    ({}, None),
+    (None, None),
+])
+def test_parse_policy(answer, expected):
+    assert password_policy.parse_policy(answer) == expected
+
+
+def test_reader_keeps_only_the_rules_and_does_not_keep_an_answer_without_them():
+    fake = _PoolClient(answer={"UserPool": {"Policies": {}}})
+    reader = password_policy.PolicyReader(client=fake, pool_id="us-west-1_example")
+    assert reader.read() is None and reader.read() is None
+    assert fake.calls == 2
+    fake.answer = POOL_RULES
+    policy = reader.read()
+    assert policy.as_dict() == {"min_length": 16, "require_uppercase": True, "require_lowercase": True,
+                                "require_numbers": True, "require_symbols": True}
+    assert reader.read() is policy and fake.calls == 3
+
+
+def test_get_policy_never_raises(monkeypatch):
+    import asyncio
+
+    class Broken(password_policy.PolicyReader):
+        def read(self):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(password_policy, "_reader", Broken())
+    assert asyncio.run(password_policy.get_policy()) is None
