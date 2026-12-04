@@ -73,7 +73,8 @@ TripPlanner get the same ratchet through the next Kit Sync, then their own smoke
 - **Selector normalisation can merge two elements** of one rule into one key (two rows' links). That is the price of
   stable keys on live data; a fix of the element pattern clears every row at once anyway.
 - **Light theme only on staff pages**: axe in both themes would double the staff run's axe time (about 50 page
-  checks); `/login` runs both. Dark-only contrast on staff pages is covered by the kit's contrast matrix test (`tokensContrast`).
+  checks); `/login` runs both. Dark-only contrast on staff pages is covered by the kit's contrast matrix test
+  (`tokensContrast`).
 
 ## Should know
 
