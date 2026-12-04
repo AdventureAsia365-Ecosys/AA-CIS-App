@@ -6409,6 +6409,39 @@
         "title": "ImportBody",
         "type": "object"
       },
+      "IngestAnswer": {
+        "description": "202: how many metric values were stored (0 when the page view is outside the sample).",
+        "properties": {
+          "sampled": {
+            "title": "Sampled",
+            "type": "boolean"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stored",
+          "sampled"
+        ],
+        "title": "IngestAnswer",
+        "type": "object"
+      },
+      "IngestRefusal": {
+        "description": "403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, unknown_app, rate_limited ...).",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "IngestRefusal",
+        "type": "object"
+      },
       "IngestS3Request": {
         "properties": {
           "bucket": {
@@ -74325,10 +74358,62 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IngestAnswer"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         },
         "summary": "Web Vitals of one page view from an app's server route (public, rate limited, sampled)",

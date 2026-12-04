@@ -27,6 +27,7 @@ import asyncpg
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from api.core import login_throttle
 from api.core.staff_authz import staff_policy
@@ -38,6 +39,18 @@ logger = structlog.get_logger()
 public_router = APIRouter(tags=["web-vitals"])
 router = APIRouter(prefix="/admin/platform/web-vitals", tags=["admin-platform-web-vitals"],
                    dependencies=[Depends(staff_policy)])
+
+
+class IngestAnswer(BaseModel):
+    """202: how many metric values were stored (0 when the page view is outside the sample)."""
+    stored: int
+    sampled: bool
+
+
+class IngestRefusal(BaseModel):
+    """403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, unknown_app, rate_limited ...)."""
+    error: str
+
 
 NO_STORE = {"Cache-Control": "no-store"}
 ACQUIRE_TIMEOUT_S = 5.0  # technical-constant: pool acquire bound, as the other public routes
@@ -97,6 +110,8 @@ def _app_of(request: Request) -> str:
 
 
 @public_router.post("/web-vitals/public/v1/samples", status_code=202,
+                    responses={202: {"model": IngestAnswer},
+                               **{c: {"model": IngestRefusal} for c in (403, 413, 422, 429, 503)}},
                     summary="Web Vitals of one page view from an app's server route (public, rate limited, sampled)")
 async def ingest_samples(request: Request) -> JSONResponse:
     app = _app_of(request)
