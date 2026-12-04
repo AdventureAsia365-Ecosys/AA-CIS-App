@@ -17,6 +17,7 @@ import { CognitoApiError, type CognitoCall, type SecurityEvent, type SecurityOut
 import { WORKFORCE_ISSUER, revokeRefreshToken, staffClient, type StaffTokens } from "./cognito";
 import { decodeJwtPayload, type StaffTokenClaims } from "./staffSession";
 import { KEY_LABELS, bffProof, deriveKey, seal, unseal } from "./securitySeal";
+import { parsePasswordPolicy, type PasswordPolicy } from "./passwordRules";
 
 const API_URL = process.env.API_URL ?? "https://api-cis.lumiguides.it.com";
 
@@ -147,7 +148,11 @@ function amrOf(amr: unknown): string[] {
 export type { SecurityEvent, SecurityOutcome } from "./securityFlows";
 
 export type SecurityCheck =
-  | { ok: true; adminId: string; email: string | null; name: string | null; allowed: boolean; reason: string | null }
+  | {
+      ok: true; adminId: string; email: string | null; name: string | null; allowed: boolean; reason: string | null;
+      /** The WORKFORCE pool's password rules (CIS API, read from Cognito), or null when they could not be read. */
+      passwordPolicy: PasswordPolicy | null;
+    }
   | { ok: false; status: number; detail?: string };
 
 /** Thrown when ADMIN_SECRET is not set: the BFF cannot prove itself to the CIS API (treated as "CIS did not answer"). */
@@ -170,7 +175,10 @@ async function postSecurity(body: Record<string, unknown>): Promise<Response> {
   });
 }
 
-/** Who the step-up token belongs to in CIS, and whether they may change their sign-in settings here. */
+/**
+ * Who the step-up token belongs to in CIS, whether they may change their sign-in settings here, and the pool's
+ * password rules (S304 follow-up: the page shows them before the person types).
+ */
 export async function checkStaff(token: string): Promise<SecurityCheck> {
   try {
     const res = await postSecurity({ token, event: "check" });
@@ -183,6 +191,7 @@ export async function checkStaff(token: string): Promise<SecurityCheck> {
       name: typeof data.display_name === "string" ? data.display_name : null,
       allowed: data.allowed === true,
       reason: typeof data.reason === "string" ? data.reason : null,
+      passwordPolicy: parsePasswordPolicy(data.password_policy),
     };
   } catch (e) {
     if (e instanceof ProofNotConfigured) console.error("[security] ADMIN_SECRET is not set: the CIS API cannot be asked");

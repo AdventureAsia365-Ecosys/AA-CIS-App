@@ -136,18 +136,17 @@ test("3. CIS-local, one input element whatever the state; the Security page uses
   assert.match(src, /type=\{view\.type\}/);
   assert.match(src, /setShown\(\(s\) => !s\)/);
 
+  // S304: the current / new / again trio of both password forms (change password; the authenticator set-up's password
+  // step) is PasswordFields in app/security/PasswordRules.tsx; the remove dialog keeps its own current-password field.
   const panel = read("app/security/SecurityPanel.tsx");
-  assert.doesNotMatch(panel, /type="password"/, "no raw password input left");
-  const uses = panel.match(/<PasswordField\b[\s\S]*?\/>/g) ?? [];
-  // enrol: current (optional), new, again; change password: current, new, again; remove: current
-  assert.equal(uses.length, 7);
-  const auto = uses.map((u) => u.match(/autoComplete="([^"]+)"/)?.[1]);
-  assert.deepEqual(auto, [
-    "current-password", "new-password", "new-password",
-    "current-password", "new-password", "new-password",
-    "current-password",
-  ]);
-  for (const u of uses) assert.match(u, /label=\{t\("[a-zA-Z]+"\)\}/, "labelled from the page's messages");
+  const fields = read("app/security/PasswordRules.tsx");
+  for (const src of [panel, fields]) assert.doesNotMatch(src, /type="password"/, "no raw password input left");
+  const trio = fields.match(/<PasswordField\b[\s\S]*?\/>/g) ?? [];
+  assert.deepEqual(trio.map((u) => u.match(/autoComplete="([^"]+)"/)?.[1]), ["current-password", "new-password", "new-password"]);
+  assert.equal((panel.match(/<PasswordFields\b/g) ?? []).length, 2, "both password forms use the trio");
+  const own = panel.match(/<PasswordField\b[\s\S]*?\/>/g) ?? [];
+  assert.deepEqual(own.map((u) => u.match(/autoComplete="([^"]+)"/)?.[1]), ["current-password"], "remove: current");
+  for (const u of [...trio.slice(1), ...own]) assert.match(u, /label=\{t\("[a-zA-Z]+"\)\}/, "labelled from the page's messages");
   // Security page text stays free of issue ids
   for (const f of ["app/_kit/passwordField.messages.ts", "app/security/messages.ts"]) {
     const strings = read(f).match(/"[^"\n]*"|`[^`\n]*`/g) ?? [];

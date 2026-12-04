@@ -83,7 +83,8 @@ test("messages: the refusal reasons map to the same keys as before the table ref
   assert.deepEqual(pairs, {
     code_refused: "errCodeRefused", code_format: "errCodeFormat", current_password_wrong: "errCurrentPassword",
     password_unknown: "errPasswordUnknown", state_changed: "errStartAgain", start_again: "errStartAgain",
-    password_rules: "errPasswordRules", password_needed: "errPasswordNeeded", rate_limited: "errRateLimited",
+    password_rules: "errPasswordRules", password_needed: "errPasswordNeeded", password_same: "errSameAsCurrent",
+    rate_limited: "errRateLimited",
     session_expired: "errSessionExpired", signin_needed: "errSessionExpired", verify_first: "errVerifyFirst",
     needs_totp_first: "errNeedsTotp", test_account: "testAccount", preview_session: "previewSession", backend: "backendDown",
   });

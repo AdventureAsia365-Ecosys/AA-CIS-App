@@ -7,7 +7,10 @@ access token in the body, like ``/auth/verify-admin``. Rules: :mod:`api.core.sta
   key derived from ``ADMIN_SECRET``): 401 ``bff_proof_required`` without it, 403 ``bff_proof_invalid`` when wrong or
   older than two minutes, 503 ``bff_proof_not_configured`` when the server has no ``ADMIN_SECRET``.
 
-- ``{"token": ..., "event": "check"}`` -> 200 ``{"admin_id", "email", "display_name", "allowed", "reason"}``; no row.
+- ``{"token": ..., "event": "check"}`` -> 200 ``{"admin_id", "email", "display_name", "allowed", "reason",
+  "password_policy"}``; no row. ``password_policy`` is the WORKFORCE pool's password rules read from Cognito
+  (:mod:`api.core.password_policy`: ``min_length`` and the four ``require_*`` flags), or null when they could not be
+  read (the page then shows a fallback text).
 - ``{"token": ..., "event": "<event>", "outcome": "ok|refused|failed|rolled_back", "detail": {...}}`` -> 200
   ``{"recorded": true, "admin_id"}`` after one ``acp_shared.audit_log`` row ``staff.security.<event>``.
 - 401 / 403 / 503 as ``/auth/verify-admin`` for the token (no administrator MFA check here, by design); 403
@@ -23,7 +26,7 @@ import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from api.core import staff_identity, staff_security
+from api.core import password_policy, staff_identity, staff_security
 
 logger = structlog.get_logger()
 
@@ -37,6 +40,14 @@ class StaffSecurityRequest(BaseModel):
     detail: Optional[dict[str, Any]] = None
 
 
+class PasswordPolicyView(BaseModel):
+    min_length: int
+    require_uppercase: bool
+    require_lowercase: bool
+    require_numbers: bool
+    require_symbols: bool
+
+
 class StaffSecurityResponse(BaseModel):
     admin_id: str
     recorded: bool = False
@@ -44,6 +55,7 @@ class StaffSecurityResponse(BaseModel):
     display_name: Optional[str] = None
     allowed: Optional[bool] = None
     reason: Optional[str] = None
+    password_policy: Optional[PasswordPolicyView] = None
 
 
 def get_security_pool(request: Request) -> asyncpg.Pool:
@@ -74,8 +86,10 @@ async def staff_security_event(body: StaffSecurityRequest, request: Request,
     try:
         if event == staff_security.CHECK:
             found = await staff_security.check(db, body.token)
+            policy = await password_policy.get_policy()
             return StaffSecurityResponse(admin_id=found.admin_id, email=found.email, display_name=found.display_name,
-                                         allowed=found.allowed, reason=found.reason)
+                                         allowed=found.allowed, reason=found.reason,
+                                         password_policy=PasswordPolicyView(**policy.as_dict()) if policy else None)
         admin_id = await staff_security.record(db, body.token, event, body.outcome, body.detail)
     except staff_identity.StaffAuthError as exc:
         logger.warning("staff_security_refused", status=exc.status, reason=exc.reason, security_event=event)
