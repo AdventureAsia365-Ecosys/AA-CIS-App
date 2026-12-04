@@ -326,6 +326,11 @@ AA-Booking) + `api/core/identity_config.py` (CIS surface) + `api/core/staff_iden
   `acp_shared.audit_log` row per change, `action` `staff.security.<event>` (`step_up`, `totp_enrolled`, `totp_reset`,
   `totp_removed`, `password_changed`, `totp_code_refused`, `password_refused`), visible on Platform › Audit with the
   filter `staff.security.`. Never a password, code or setup key in a row or a log.
+  Password rules (S304 follow-up): `check` also answers `password_policy`, the WORKFORCE pool's own rules read with
+  `DescribeUserPool` once per process (`api/core/password_policy.py`; null when the read fails, retried next time).
+  Both password forms show them as a live checklist under New password (`app/security/PasswordRules.tsx`, no number in
+  the page) and every missing or wrong field gets its own inline message on Save; a Cognito refusal lists the broken
+  rules (`failedRules`), a wrong current password, a reused password and too many attempts are said in place.
 - **Reset sign-in (AA-1373, root ADR 0006e; `api/services/staff_sign_in_reset.py`, `frontend/app/admin/platform/staff/ResetSignIn.tsx`).**
   For a person who lost the phone with their authenticator app: on Platform › Staff (manage panel) a platform owner
   (`staff.write`: owner + admin on a Cognito session) presses **Reset sign-in**, gives a reason (at least 20
