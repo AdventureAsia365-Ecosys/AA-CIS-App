@@ -159,18 +159,24 @@ def _safari_is_a_ride(text: str, m: "re.Match[str]", country: Optional[str]) -> 
     return (country or "").strip().lower() not in JEEP_SAFARI_COUNTRIES
 
 
-def riding_mentions(text: str, country: Optional[str] = None) -> list[str]:
-    """Every elephant-riding mention in ``text`` that is not negated in its clause (the matched words).
-    ``country`` (the tour's) decides a bare "elephant safari" (``JEEP_SAFARI_COUNTRIES``)."""
-    out: list[str] = []
+def riding_spans(text: str, country: Optional[str] = None) -> list[tuple[int, int, str]]:
+    """(start, end, matched words) of every elephant-riding mention in ``text`` that is not negated in its clause.
+    ``country`` (the tour's) decides a bare "elephant safari" (``JEEP_SAFARI_COUNTRIES``). AA-1375: the Review Queue
+    highlights these spans (display only)."""
+    out: list[tuple[int, int, str]] = []
     text = text or ""
     for m in ELEPHANT_RIDING_RE.finditer(text):
         if _is_negated(text, m):
             continue
         if m.group("safari") and not _safari_is_a_ride(text, m, country):
             continue
-        out.append(m.group(0))
+        out.append((m.start(), m.end(), m.group(0)))
     return out
+
+
+def riding_mentions(text: str, country: Optional[str] = None) -> list[str]:
+    """Every elephant-riding mention in ``text`` that is not negated in its clause (the matched words)."""
+    return [words for _s, _e, words in riding_spans(text, country)]
 
 
 def mentions_riding(text: str, country: Optional[str] = None) -> bool:

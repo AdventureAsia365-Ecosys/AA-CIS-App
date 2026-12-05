@@ -331,6 +331,32 @@
     only while the version's `edited_at` is the one it read (a save during the run rolls the verdict back, result
     `stale`). **Waves**: a tour skipped for its lock (or left out of the batch) is the terminal wave state `locked`
     (who, when, why on the report row), so a wave holding one can complete.
+  - **Review Queue per day, Publish to Master on a person's attestation** (AA-1375 / AA-1376 / AA-1377, S305; CIS 523;
+    business owner request of 04/12/2026, tech lead option A). `GET /admin/review-queue/{id}/findings`
+    (`api/routers/admin_pipeline/review_days.py`, `services/quality/review_days.py`, no model call) reads the review's
+    CURRENT text (the person's open draft of the review's version, else the version), cuts the itinerary with the
+    canonical day heading regex ("Day 4-5 —" is one block) into pieces that concatenate back byte for byte, and returns
+    every finding with its day and exact span (code points): `block` (empty day, a source day missing, days out of
+    order, an unreadable heading, broken markup, the SEO lengths and the other hard codes re-measured), `confirm`
+    (elephant riding, always; forbidden words and a meal or clock line the source does not back — the deterministic
+    part of the brand audit's meal check — while `cis.content.human_attest_confirm_codes` lists them, else `block`)
+    and `warning` (stored source-check sentences, never re-asked); each day also carries `source_facts`, the spans of
+    its fact lines copied verbatim from the source day (marked as copied in the drawer, not findings). The drawer shows
+    only the flagged days, highlighted, each editable under its locked heading, the source day beside it; text before
+    the first heading, or the whole itinerary when no canonical heading can be read (or it is empty), is edited as one
+    block, so a tour with a legacy itinerary can be fixed there too; a save is the draft
+    save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
+    its audit row keeps the before / after text of each changed day. `POST /admin/review-queue/{id}/publish`
+    (`content.publish | review.act`) publishes that draft through the **human-attest gate**
+    (`api/routers/admin_pipeline/_publish.py human_attest_gate`): 409 `human_attest_off` / `stale_text` /
+    `no_human_draft`, 422 `structural_errors` / `confirmation_required` with the findings; no AI judge, brand audit,
+    score floor or Jev; the draft gets `metadata.human_attest` {by, at, text_sha, confirmed, review_id,
+    base_version_num} (never `revalidate_passed`), the review row is superseded and an approved row is filed for the
+    published version (so the elephant-riding guard sees the person's approval), then `process_export` exit
+    `human_publish` locks the Master and A3 re-reads only the changed days. The human-edit rule of every publish route
+    is now one function, `services/quality/human_attest.cleared` (a passing re-validation, or a valid attestation of
+    the current text while `cis.content.human_attest_publish` is on, default on); off brings back the re-validation
+    gate everywhere. The two-person switch applies on top, unchanged.
   - **Content workspace: hand-made tours tied to an AA supplier** (AA-1148, S290; CIS 478, Booking bk-073).
     `/admin/content-workspace` (AA Catalogue): a supplier that sends one tour by e-mail or PDF is entered as a form
     instead of an Excel row. **Create** (`POST /admin/content-workspace/tours`, content.write) starts a new catalog key

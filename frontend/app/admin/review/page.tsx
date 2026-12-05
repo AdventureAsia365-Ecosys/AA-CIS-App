@@ -620,6 +620,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             onRevalidated={() => invalidate()}
             readOnly={!can(role, "content.write")}
             canLabel={canAct}
+            canPublish={canAct || can(role, "content.publish")}
           />
         )}
       </Drawer>

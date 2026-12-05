@@ -5,6 +5,7 @@
 
 import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
+import type { ReviewWorkspace } from "@/lib/reviewDays";
 
 export type ReviewRaw = Record<string, unknown> & {
   id: string | number;
@@ -200,4 +201,37 @@ export function labelReviewClaim(
     body: { subject_key: subjectKey, unsupported },
     admin: true,
   });
+}
+
+// AA-1375 / AA-1376 / AA-1377 — the per-day editor. The findings read is the review's CURRENT text (the edited copy
+// when one is saved) cut into days, with every finding's day and span; a save is the draft save of the review's
+// version (a new human version, never an overwrite of the AI one); Publish to Master is the human-attest publish.
+export function fetchReviewFindings(reviewId: string): Promise<ReviewWorkspace> {
+  return apiGet<ReviewWorkspace>(`/api/admin/review-queue/${reviewId}/findings`, { admin: true });
+}
+
+export function saveReviewDraft(
+  tourId: string,
+  baseVersionNum: number,
+  fields: Record<string, unknown>,
+  reason: string,
+): Promise<unknown> {
+  return apiSend(`/api/admin/tours/${tourId}/draft`, {
+    method: "PUT",
+    body: { fields, reason, base_version_num: baseVersionNum },
+    admin: true,
+  });
+}
+
+export function publishReview(reviewId: string, textSha: string, confirm: string[]): Promise<unknown> {
+  return apiSend(`/api/admin/review-queue/${reviewId}/publish`, {
+    method: "POST",
+    body: { text_sha: textSha, confirm },
+    admin: true,
+  });
+}
+
+/** The switch-off path: the edited copy's own publish, which needs its checks to have passed. */
+export function publishCheckedDraft(tourId: string): Promise<unknown> {
+  return apiSend(`/api/admin/tours/${tourId}/draft/publish`, { method: "POST", admin: true });
 }
