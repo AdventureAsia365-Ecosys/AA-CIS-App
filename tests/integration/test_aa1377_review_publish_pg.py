@@ -37,8 +37,8 @@ SRC = ("Day 1: Arrive in Quillmoor, meet at the Brindle Inn.\n"
 ITIN = ("Day 1 — Arrive in Quillmoor\nMeet your guide at the Brindle Inn and walk the old wharf lanes.\n\n"
         "Day 2 — Ferns of the Larkspur valley\nA stunning walk through fern gullies to the Larkspur falls.\n\n"
         "Day 3 — Depart\nTransfer to the Quillmoor station for your onward train.")
-META = ("Walk the Quillmoor coast over three easy days, from the old wharf lanes to the fern gullies and the falls of "
-        "the Larkspur valley.")
+META = ("Walk the Quillmoor coast over three easy days, from the old wharf lanes to the fern gullies and the quiet "
+        "falls of the Larkspur valley.")
 
 
 async def _review(conn):
