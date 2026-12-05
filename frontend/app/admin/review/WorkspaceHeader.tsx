@@ -7,7 +7,8 @@
 
 import { ArrowLeft, ChevronDown, ChevronUp } from "lucide-react";
 import {
-  Badge, Button, IconButton, K, NEG_HAIRLINE, PageFrameHeader, PageHeader, SPACE, StatusBadge, TYPE, Tabs, negSpace, useIsPhone, useT,
+  Badge, Button, IconButton, K, NEG_HAIRLINE, PageFrameHeader, PageHeader, SPACE, StatusBadge, TYPE, Tabs, negSpace,
+  useIsPhone, useT, type Translator,
 } from "../../_kit";
 import { D } from "./days.messages";
 import { W } from "./workspace.messages";
@@ -17,20 +18,10 @@ import { progress, severityCounts } from "@/lib/reviewWorkspace";
 
 export type WorkspaceTab = "days" | "fields" | "source";
 
-export function WorkspaceHeader({
-  ws, name, country, readOnly, navCount, activeIndex, onPrev, onNext, onBack, tab, onTab, dayFindings, fieldFindings,
-}: {
-  ws: ReviewWorkspace; name: string; country: string | null; readOnly: boolean; navCount: number;
-  activeIndex: number; onPrev: () => void; onNext: () => void; onBack: () => void;
-  tab: WorkspaceTab; onTab: (t: WorkspaceTab) => void; dayFindings: number; fieldFindings: number;
-}) {
+function MetaLine({ ws, country, readOnly }: { ws: ReviewWorkspace; country: string | null; readOnly: boolean }) {
   const t = useT(W);
   const td = useT(D);
-  const sev = useSevLabel();
-  const phone = useIsPhone();
-  const p = progress(ws);
-  const counts = severityCounts(ws.findings);
-  const meta = (
+  return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE["2xs"]} ${SPACE.sm}` }}>
       {country && <span>{country}</span>}
       <span aria-hidden>·</span>
@@ -42,34 +33,67 @@ export function WorkspaceHeader({
       {readOnly && <Badge tone="neutral">{t("readOnly")}</Badge>}
     </span>
   );
-  const nav = (
+}
+
+function navText(t: Translator<typeof W.en>, count: number, active: number): string {
+  if (count === 0) return t("progressNone");
+  return active >= 0 ? t("findingOf", active + 1, count) : t("findingCount", count);
+}
+
+function FindingNav({ count, active, onPrev, onNext }: { count: number; active: number; onPrev: () => void; onNext: () => void }) {
+  const t = useT(W);
+  return (
     <div role="group" aria-label={t("keysHint")} title={t("keysHint")}
       style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
-      <IconButton label={t("prevFinding")} title={`${t("prevFinding")} (K)`} disabled={navCount === 0} onClick={onPrev}>
+      <IconButton label={t("prevFinding")} title={`${t("prevFinding")} (K)`} disabled={count === 0} onClick={onPrev}>
         <ChevronUp size={14} />
       </IconButton>
       <span aria-live="polite" style={{ fontSize: TYPE.small, color: K.ink, minWidth: 110, textAlign: "center",
         fontVariantNumeric: "tabular-nums" }}>
-        {navCount === 0 ? t("progressNone") : activeIndex >= 0 ? t("findingOf", activeIndex + 1, navCount) : t("findingCount", navCount)}
+        {navText(t, count, active)}
       </span>
-      <IconButton label={t("nextFinding")} title={`${t("nextFinding")} (J)`} disabled={navCount === 0} onClick={onNext}>
+      <IconButton label={t("nextFinding")} title={`${t("nextFinding")} (J)`} disabled={count === 0} onClick={onNext}>
         <ChevronDown size={14} />
       </IconButton>
     </div>
   );
+}
+
+function ProgressLine({ ws }: { ws: ReviewWorkspace }) {
+  const t = useT(W);
+  const sev = useSevLabel();
+  const p = progress(ws);
+  const counts = severityCounts(ws.findings);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE.xs} ${SPACE.sm}`,
+      marginTop: negSpace(3), marginBottom: SPACE.sm, fontSize: TYPE.small, color: K.ink }}>
+      <strong>{p.findings === 0 ? t("progressNone") : t("progress", p.days, p.findings)}</strong>
+      {(["block", "confirm", "warning"] as Severity[]).filter((s) => counts[s] > 0).map((s) => (
+        <Badge key={s} tone={SEV_TONE[s]} style={{ flexShrink: 0 }}>{`${sev(s)} · ${counts[s]}`}</Badge>
+      ))}
+    </div>
+  );
+}
+
+export function WorkspaceHeader({
+  ws, name, country, readOnly, navCount, activeIndex, onPrev, onNext, onBack, tab, onTab, dayFindings, fieldFindings,
+}: {
+  ws: ReviewWorkspace; name: string; country: string | null; readOnly: boolean; navCount: number;
+  activeIndex: number; onPrev: () => void; onNext: () => void; onBack: () => void;
+  tab: WorkspaceTab; onTab: (t: WorkspaceTab) => void; dayFindings: number; fieldFindings: number;
+}) {
+  const t = useT(W);
+  const td = useT(D);
+  const phone = useIsPhone();
   return (
     <PageFrameHeader sticky={!phone} style={{ paddingTop: SPACE.md, paddingBottom: 0 }}>
       <Button variant="ghost" size="sm" onClick={onBack} style={{ marginBottom: SPACE.xs, marginLeft: negSpace(2) }}>
         <ArrowLeft size={13} /> {t("backToQueue")}
       </Button>
-      <PageHeader title={name} documentTitle={name} section={td("daysTitle")} description={meta} actions={nav} />
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE.xs} ${SPACE.sm}`,
-        marginTop: negSpace(3), marginBottom: SPACE.sm, fontSize: TYPE.small, color: K.ink }}>
-        <strong>{p.findings === 0 ? t("progressNone") : t("progress", p.days, p.findings)}</strong>
-        {(["block", "confirm", "warning"] as Severity[]).filter((s) => counts[s] > 0).map((s) => (
-          <Badge key={s} tone={SEV_TONE[s]} style={{ flexShrink: 0 }}>{`${sev(s)} · ${counts[s]}`}</Badge>
-        ))}
-      </div>
+      <PageHeader title={name} documentTitle={name} section={td("daysTitle")}
+        description={<MetaLine ws={ws} country={country} readOnly={readOnly} />}
+        actions={<FindingNav count={navCount} active={activeIndex} onPrev={onPrev} onNext={onNext} />} />
+      <ProgressLine ws={ws} />
       <Tabs variant="underline" ariaLabel={t("tabsAria")} active={tab} onChange={(k) => onTab(k as WorkspaceTab)}
         style={{ marginBottom: NEG_HAIRLINE }}
         tabs={[

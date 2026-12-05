@@ -52,14 +52,16 @@ days. This lane reworks the UI only; the API is unchanged.
 
 ## Changed
 
-- New: `app/admin/review/[id]/page.tsx`, `ReviewWorkspace.tsx`, `WorkspaceHeader.tsx`, `DayEditor.tsx`,
-  `HighlightTextarea.tsx`, `ActionBar.tsx`, `PublishDialog.tsx`, `PlainFields.tsx`, `useReviewActions.ts`,
-  `workspace.messages.ts` (EN + VI); `lib/reviewWorkspace.ts` + `lib/reviewWorkspace.test.mjs`.
+- New: `app/admin/review/[id]/page.tsx`, `ReviewWorkspace.tsx` (data + composition), `WorkspaceHeader.tsx`,
+  `DaysTab.tsx`, `DayEditor.tsx`, `HighlightTextarea.tsx`, `ActionBar.tsx`, `PublishDialog.tsx`, `PlainFields.tsx`,
+  `useReviewActions.ts`, `useWorkspaceEdits.ts` (edit state, real changes only), `useFindingNav.ts` (finding order,
+  select, J / K), `workspace.messages.ts` (EN + VI); `lib/reviewWorkspace.ts` + `lib/reviewWorkspace.test.mjs`. Every
+  function stays under the TypeScript complexity limit of 10 (code-health ratchet), hence the small components.
 - Removed: `ReviewEditor.tsx`, `ReviewDays.tsx` (the drawer editor); `page.tsx` drops the Drawer, rows open the page
   (`rowTestId` "review-row" for the visual run); `days.messages.ts` keeps only the words still used.
 - Registries: `lib/adminIa.test.mjs` (UNLISTED `/admin/review/[id]`), `tests/e2e/visual/pages.ts` (`review-item`,
   `openFirst` on the queue's first row) and `lib/visualPages.test.mjs`; `lib/kitAiNotice.test.mjs` now checks the
-  staff AI notice on `ReviewWorkspace.tsx`.
+  staff AI notice on `DaysTab.tsx`.
 - Docs: `docs/context/pipeline-stages.md` (the Review Queue bullet describes the page), `docs/calibration/
   a1_claim_supported.md` (where the Source check lives).
 

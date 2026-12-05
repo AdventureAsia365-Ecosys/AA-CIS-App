@@ -221,22 +221,30 @@ function lcsPieces(a: string[], b: string[]): WordPiece[] {
   if (!a.length || !b.length || a.length * b.length > MAX_CELLS) {
     return [...a.map((text) => ({ text, kind: "del" as const })), ...b.map((text) => ({ text, kind: "add" as const }))];
   }
-  const n = a.length;
-  const m = b.length;
-  const dp: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  return walkTable(a, b, lcsTable(a, b));
+}
+
+/** dp[i][j] = the length of the longest common run of a[i..] and b[j..]. */
+function lcsTable(a: string[], b: string[]): Uint32Array[] {
+  const dp: Uint32Array[] = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
   }
+  return dp;
+}
+
+/** The pieces along the table: kept, removed (from a) and added (from b) tokens in order. */
+function walkTable(a: string[], b: string[], dp: Uint32Array[]): WordPiece[] {
   const out: WordPiece[] = [];
   let i = 0;
   let j = 0;
-  while (i < n && j < m) {
+  while (i < a.length && j < b.length) {
     if (a[i] === b[j]) { out.push({ text: a[i], kind: "same" }); i++; j++; }
     else if (dp[i + 1][j] >= dp[i][j + 1]) out.push({ text: a[i++], kind: "del" });
     else out.push({ text: b[j++], kind: "add" });
   }
-  while (i < n) out.push({ text: a[i++], kind: "del" });
-  while (j < m) out.push({ text: b[j++], kind: "add" });
+  for (; i < a.length; i++) out.push({ text: a[i], kind: "del" });
+  for (; j < b.length; j++) out.push({ text: b[j], kind: "add" });
   return out;
 }
 

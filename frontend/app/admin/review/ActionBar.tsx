@@ -6,14 +6,42 @@
 // it stays disabled and the reason is written next to it (never a silent grey button).
 
 import { Check, Save, Send } from "lucide-react";
-import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT } from "../../_kit";
+import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT, type Translator } from "../../_kit";
 import { W } from "./workspace.messages";
 import type { Busy } from "./useReviewActions";
 import type { PublishBlock, StepState } from "@/lib/reviewWorkspace";
 
-const SR_ONLY = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } as const;
+type T = Translator<typeof W.en>;
+
+export const SR_ONLY = {
+  position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap",
+} as const;
 
 type Steps = { fix: StepState; save: StepState; confirm: StepState; publish: StepState };
+
+const STEP_TONE: Record<StepState, { bg: string; fg: string }> = {
+  done: { bg: K.successSoft, fg: K.success },
+  current: { bg: K.accentTint, fg: K.accentDeep },
+  todo: { bg: K.neutralBg, fg: K.muted },
+};
+const STEP_WORD = { done: "stepDone", current: "stepCurrent", todo: "stepTodo" } as const;
+
+function Step({ n, label, state }: { n: number; label: string; state: StepState }) {
+  const t = useT(W);
+  const tone = STEP_TONE[state];
+  return (
+    <li aria-current={state === "current" ? "step" : undefined}
+      style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption,
+        fontWeight: state === "current" ? 700 : 500, color: state === "todo" ? K.muted : K.ink }}>
+      <span aria-hidden style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20,
+        height: 20, borderRadius: RADIUS.pill, background: tone.bg, color: tone.fg, fontWeight: 700 }}>
+        {state === "done" ? <Check size={12} /> : n}
+      </span>
+      {label}
+      <span style={SR_ONLY}>({t(STEP_WORD[state])})</span>
+    </li>
+  );
+}
 
 function StepList({ steps, attest }: { steps: Steps; attest: boolean }) {
   const t = useT(W);
@@ -21,30 +49,70 @@ function StepList({ steps, attest }: { steps: Steps; attest: boolean }) {
     ["fix", t("stepFix")], ["save", t("stepSave")], ["confirm", attest ? t("stepConfirm") : t("stepConfirmChecks")],
     ["publish", t("stepPublish")],
   ];
-  const stateWord = (s: StepState) => (s === "done" ? t("stepDone") : s === "current" ? t("stepCurrent") : t("stepTodo"));
   return (
     <ol aria-label={t("stepsAria")} style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE["2xs"]} ${SPACE.md}`,
       listStyle: "none", margin: 0, padding: 0 }}>
-      {items.map(([k, label], i) => {
-        const s = steps[k];
-        const tone = s === "done" ? { bg: K.successSoft, fg: K.success } : s === "current" ? { bg: K.accentTint, fg: K.accentDeep }
-          : { bg: K.neutralBg, fg: K.muted };
-        return (
-          <li key={k} aria-current={s === "current" ? "step" : undefined}
-            style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption,
-              fontWeight: s === "current" ? 700 : 500, color: s === "todo" ? K.muted : K.ink }}>
-            <span aria-hidden style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 20,
-              height: 20, borderRadius: RADIUS.pill, background: tone.bg, color: tone.fg, fontWeight: 700 }}>
-              {s === "done" ? <Check size={12} /> : i + 1}
-            </span>
-            {label}
-            <span style={SR_ONLY}>
-              ({stateWord(s)})
-            </span>
-          </li>
-        );
-      })}
+      {items.map(([k, label], i) => <Step key={k} n={i + 1} label={label} state={steps[k]} />)}
     </ol>
+  );
+}
+
+const BLOCK_KEY = {
+  unsaved: "blockUnsaved", noDraft: "blockNoDraft", confirm: "blockConfirmBar", attestOff: "blockAttestOff",
+} as const;
+
+/** The line next to "Review and publish": why it is not ready yet, or that it is. */
+export function barReason(t: T, block: PublishBlock, mustFix: number): string {
+  if (block === "mustFix") return t("blockMustFix", mustFix);
+  return block ? t(BLOCK_KEY[block]) : t("readyToPublish");
+}
+
+/** The save state: unsaved changes, the saved draft, or nothing edited yet. */
+function saveStatus(t: T, dirtyCount: number, draftVersion: number | null): string {
+  if (dirtyCount > 0) return t("unsaved", dirtyCount);
+  return draftVersion != null ? t("savedAs", draftVersion) : t("noEdits");
+}
+
+/** "Review and publish" opens once only the confirm step (or the checks) is left. */
+function reviewOpens(block: PublishBlock): boolean {
+  return block === null || block === "confirm" || block === "attestOff";
+}
+
+function WhyField({ reason, reasonOk, onReason }: { reason: string; reasonOk: boolean; onReason: (v: string) => void }) {
+  const t = useT(W);
+  return (
+    <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+      <label htmlFor="rv-why" style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.ink,
+        marginBottom: SPACE["2xs"] }}>{t("whyLabel")}</label>
+      <Input id="rv-why" value={reason} invalid={!reasonOk} maxLength={500} aria-describedby="rv-why-help"
+        onChange={(e) => onReason(e.target.value)} style={{ width: "100%" }} />
+    </div>
+  );
+}
+
+function SaveButton({ primary, busy, canSave, onSave }: { primary: boolean; busy: Busy; canSave: boolean; onSave: () => void }) {
+  const t = useT(W);
+  const saving = busy === "save";
+  return (
+    <Button variant={primary ? "primary" : "secondary"} disabled={!canSave} onClick={onSave}>
+      {saving ? <Spinner size={12} color="currentColor" /> : <Save size={13} />}
+      {saving ? t("saving") : t("saveDraft")}
+    </Button>
+  );
+}
+
+function StatusLine({ phone, reasonOk, status, dirty, reason }: {
+  phone: boolean; reasonOk: boolean; status: string; dirty: boolean; reason: string | null;
+}) {
+  const t = useT(W);
+  // On a phone the help is read by screen readers only (the bar keeps to three short rows), unless it is wrong.
+  const helpStyle = phone && reasonOk ? SR_ONLY : { color: reasonOk ? K.muted : K.danger };
+  return (
+    <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", fontSize: TYPE.caption }}>
+      <span id="rv-why-help" style={helpStyle}>{t("whyHelp")}</span>
+      <span style={{ color: dirty ? K.ink : K.muted, fontWeight: dirty ? 600 : 400 }}>{status}</span>
+      {reason != null && <span id="rv-bar-why" role="status" style={{ color: K.ink }}>{reason}</span>}
+    </div>
   );
 }
 
@@ -58,41 +126,24 @@ export function ActionBar({
 }) {
   const t = useT(W);
   const phone = useIsPhone();
-  const status = dirtyCount > 0 ? t("unsaved", dirtyCount) : draftVersion != null ? t("savedAs", draftVersion) : t("noEdits");
-  const reviewOpen = block === null || block === "confirm" || block === "attestOff";
-  const why = block === "unsaved" ? t("blockUnsaved") : block === "noDraft" ? t("blockNoDraft")
-    : block === "mustFix" ? t("blockMustFix", mustFix) : block === "confirm" ? t("blockConfirmBar")
-      : block === "attestOff" ? t("blockAttestOff") : t("readyToPublish");
+  const saveFirst = steps.save === "current";
   return (
     <div role="region" aria-label={t("stepsAria")} data-testid="review-action-bar"
       style={{ position: "sticky", bottom: 0, zIndex: 4, background: K.card, borderTop: `1px solid ${K.line}`,
-        boxShadow: K.shadowMd, padding: phone ? SPACE.md : `${SPACE.md} ${SPACE.xl}`,
-        display: "grid", gap: SPACE.sm }}>
+        boxShadow: K.shadowMd, padding: phone ? SPACE.md : `${SPACE.md} ${SPACE.xl}`, display: "grid", gap: SPACE.sm }}>
       {!phone && <StepList steps={steps} attest={attest} />}
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-          <label htmlFor="rv-why" style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.ink,
-            marginBottom: SPACE["2xs"] }}>{t("whyLabel")}</label>
-          <Input id="rv-why" value={reason} invalid={!reasonOk} maxLength={500} aria-describedby="rv-why-help"
-            onChange={(e) => onReason(e.target.value)} style={{ width: "100%" }} />
-        </div>
-        <Button variant={steps.save === "current" ? "primary" : "secondary"} disabled={!canSave} onClick={onSave}>
-          {busy === "save" ? <Spinner size={12} color="currentColor" /> : <Save size={13} />}
-          {busy === "save" ? t("saving") : t("saveDraft")}
-        </Button>
+        <WhyField reason={reason} reasonOk={reasonOk} onReason={onReason} />
+        <SaveButton primary={saveFirst} busy={busy} canSave={canSave} onSave={onSave} />
         {mayPublish && (
-          <Button variant={steps.save === "current" ? "secondary" : "primary"} disabled={busy !== null || !reviewOpen}
+          <Button variant={saveFirst ? "secondary" : "primary"} disabled={busy !== null || !reviewOpens(block)}
             onClick={onReview} aria-describedby="rv-bar-why">
             <Send size={13} /> {t("reviewPublish")}
           </Button>
         )}
       </div>
-      <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap", fontSize: TYPE.caption }}>
-        {/* on a phone the help is read by screen readers only (the bar keeps to three short rows) */}
-        <span id="rv-why-help" style={phone && reasonOk ? SR_ONLY : { color: reasonOk ? K.muted : K.danger }}>{t("whyHelp")}</span>
-        <span style={{ color: dirtyCount > 0 ? K.ink : K.muted, fontWeight: dirtyCount > 0 ? 600 : 400 }}>{status}</span>
-        {mayPublish && <span id="rv-bar-why" role="status" style={{ color: K.ink }}>{why}</span>}
-      </div>
+      <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
+        reason={mayPublish ? barReason(t, block, mustFix) : null} />
     </div>
   );
 }

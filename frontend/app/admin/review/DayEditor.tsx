@@ -14,6 +14,7 @@ import {
   Badge, Button, K, ListButton, RADIUS, SPACE, TYPE, sans, useMediaQuery, useT, type Tone,
 } from "../../_kit";
 import { HighlightTextarea, type Mark } from "./HighlightTextarea";
+import { SR_ONLY } from "./ActionBar";
 import { D } from "./days.messages";
 import { W } from "./workspace.messages";
 import {
@@ -140,67 +141,101 @@ function SourcePane({ ws, day, folded }: { ws: ReviewWorkspace; day: ReviewDay; 
   );
 }
 
+function DayHeader({ headingId, label, live, edited, readOnly, onUndo }: {
+  headingId: string; label: string; live: ReviewFinding[]; edited: boolean; readOnly: boolean; onUndo: () => void;
+}) {
+  const t = useT(W);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
+      <h3 id={headingId} style={{ margin: 0, fontSize: TYPE.h3, color: K.ink, fontWeight: 700, flexShrink: 0 }}>{label}</h3>
+      <Badge tone={toneOf(live)} style={{ flexShrink: 0 }}>{live.length ? t("findingCount", live.length) : t("noFindings")}</Badge>
+      {edited && <Badge tone="accent" style={{ flexShrink: 0 }}>{t("edited")}</Badge>}
+      <div style={{ flex: 1 }} />
+      {edited && !readOnly && (
+        <Button variant="ghost" size="sm" onClick={onUndo}><RotateCcw size={12} /> {t("undo")}</Button>
+      )}
+    </div>
+  );
+}
+
+/** The locked "Day N —" prefix and the one-line title editor after it, with the heading's findings marked. */
+function TitleRow({ id, prefix, title, readOnly, marks, onTitle, register }: {
+  id: string; prefix: string; title: string; readOnly: boolean; marks: Mark[]; onTitle: (v: string) => void;
+  register: (el: HTMLTextAreaElement | null) => void;
+}) {
+  const t = useT(W);
+  const td = useT(D);
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: SPACE.sm,
+      marginBottom: SPACE.md }}>
+      <span title={td("headingLocked")} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+        fontFamily: sans, fontSize: TYPE.body, color: K.muted, whiteSpace: "nowrap" }}>
+        <Lock size={12} aria-hidden /> {prefix}
+      </span>
+      <div style={{ minWidth: 0 }}>
+        <label htmlFor={id} style={SR_ONLY}>{t("titleLabel", prefix)}</label>
+        <HighlightTextarea id={id} value={title} onChange={onTitle} readOnly={readOnly} singleLine
+          invalid={!readOnly && title.trim() === ""} marks={marks} textareaRef={register} />
+      </div>
+    </div>
+  );
+}
+
+/** The day's text: its editor with the findings marked, the fact legend, the findings, the folded source on narrow
+ * screens. */
+function BodyEditor({ ws, day, id, label, value, readOnly, marks, facts, list, links, wide, onEdit }: {
+  ws: ReviewWorkspace; day: ReviewDay; id: string; label: string; value: string; readOnly: boolean; marks: Mark[];
+  facts: Span[]; list: Located[]; links: EditorLinks; wide: boolean; onEdit: (v: string) => void;
+}) {
+  const t = useT(W);
+  const legend = facts.length > 0;
+  return (
+    <div style={{ minWidth: 0 }}>
+      <label htmlFor={id} style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted,
+        marginBottom: SPACE["2xs"] }}>
+        {t("editorLabel", label)}
+      </label>
+      <HighlightTextarea id={id} value={value} onChange={onEdit} readOnly={readOnly} facts={facts} marks={marks}
+        describedBy={legend ? `${id}-f` : undefined} textareaRef={(el) => links.register(`body:${day.index}`, el)}
+        minRows={4} />
+      {legend && <p id={`${id}-f`} style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 0` }}>{t("factLegend")}</p>}
+      <FindingRows list={list} activeKey={links.activeKey} onSelect={links.onSelect} />
+      {!wide && <SourcePane ws={ws} day={day} folded />}
+    </div>
+  );
+}
+
+/** Where the title starts inside the heading (after the locked prefix and its spaces). */
+function titleStart(day: ReviewDay): number {
+  const rest = day.heading.slice(day.heading_prefix.length);
+  return day.heading_prefix.length + (rest.length - rest.trimStart().length);
+}
+
 export function DayEditor({ ws, day, value, title, edited, readOnly, links, onEdit, onTitle, onUndo }: {
   ws: ReviewWorkspace; day: ReviewDay; value: string; title: string; edited: boolean; readOnly: boolean;
   links: EditorLinks; onEdit: (v: string) => void; onTitle: (v: string) => void; onUndo: () => void;
 }) {
-  const t = useT(W);
   const td = useT(D);
   const sev = useSevLabel();
   const id = useId();
   const wide = useMediaQuery("(min-width: 1024px)");
   const label = td("dayLabel", day.day, day.last_day);
-  const original = headingTitle(day);
-  const rest = day.heading.slice(day.heading_prefix.length);
-  const titleStart = day.heading_prefix.length + (rest.length - rest.trimStart().length);
   const inBody = locate(dayFindings(ws.findings, day.index), day.body, value, links.keyOf);
-  const inTitle = locate(headingFindings(ws.findings, day.index), original, title, links.keyOf, titleStart);
+  const inTitle = locate(headingFindings(ws.findings, day.index), headingTitle(day), title, links.keyOf, titleStart(day));
   const facts = relocateSpans(day.body, value, day.source_facts ?? []).filter((s): s is Span => s != null);
   const all = [...inTitle, ...inBody];
-  const live = all.filter((l) => !l.gone).map((l) => l.finding);
   const editor = (
-    <div style={{ minWidth: 0 }}>
-      <label htmlFor={`${id}-b`} style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted,
-        marginBottom: SPACE["2xs"] }}>
-        {t("editorLabel", label)}
-      </label>
-      <HighlightTextarea id={`${id}-b`} value={value} onChange={onEdit} readOnly={readOnly} facts={facts}
-        marks={marksOf(inBody, links.activeKey, sev)} describedBy={facts.length ? `${id}-f` : undefined}
-        textareaRef={(el) => links.register(`body:${day.index}`, el)} minRows={4} />
-      {facts.length > 0 && (
-        <p id={`${id}-f`} style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 0` }}>{t("factLegend")}</p>
-      )}
-      <FindingRows list={all} activeKey={links.activeKey} onSelect={links.onSelect} />
-      {!wide && <SourcePane ws={ws} day={day} folded />}
-    </div>
+    <BodyEditor ws={ws} day={day} id={`${id}-b`} label={label} value={value} readOnly={readOnly} facts={facts}
+      marks={marksOf(inBody, links.activeKey, sev)} list={all} links={links} wide={wide} onEdit={onEdit} />
   );
   return (
     <section aria-labelledby={`${id}-h`} data-day-index={day.index}
       style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: SPACE.lg, minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
-        <h3 id={`${id}-h`} style={{ margin: 0, fontSize: TYPE.h3, color: K.ink, fontWeight: 700, flexShrink: 0 }}>{label}</h3>
-        <Badge tone={toneOf(live)} style={{ flexShrink: 0 }}>{live.length ? t("findingCount", live.length) : t("noFindings")}</Badge>
-        {edited && <Badge tone="accent" style={{ flexShrink: 0 }}>{t("edited")}</Badge>}
-        <div style={{ flex: 1 }} />
-        {edited && !readOnly && (
-          <Button variant="ghost" size="sm" onClick={onUndo}><RotateCcw size={12} /> {t("undo")}</Button>
-        )}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: SPACE.sm,
-        marginBottom: SPACE.md }}>
-        <span title={td("headingLocked")} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs,
-          fontFamily: sans, fontSize: TYPE.body, color: K.muted, whiteSpace: "nowrap" }}>
-          <Lock size={12} aria-hidden /> {day.heading_prefix.trim()}
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <label htmlFor={`${id}-t`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
-            {t("titleLabel", day.heading_prefix.trim())}
-          </label>
-          <HighlightTextarea id={`${id}-t`} value={title} onChange={onTitle} readOnly={readOnly} singleLine
-            invalid={!readOnly && title.trim() === ""} marks={marksOf(inTitle, links.activeKey, sev)}
-            textareaRef={(el) => links.register(`title:${day.index}`, el)} />
-        </div>
-      </div>
+      <DayHeader headingId={`${id}-h`} label={label} live={all.filter((l) => !l.gone).map((l) => l.finding)}
+        edited={edited} readOnly={readOnly} onUndo={onUndo} />
+      <TitleRow id={`${id}-t`} prefix={day.heading_prefix.trim()} title={title} readOnly={readOnly}
+        marks={marksOf(inTitle, links.activeKey, sev)} onTitle={onTitle}
+        register={(el) => links.register(`title:${day.index}`, el)} />
       {wide ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)", gap: SPACE.lg, alignItems: "start" }}>
           <SourcePane ws={ws} day={day} folded={false} />

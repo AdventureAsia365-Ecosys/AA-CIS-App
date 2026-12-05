@@ -8,7 +8,7 @@
 
 import { Send, ShieldCheck } from "lucide-react";
 import {
-  Button, Checkbox, K, Modal, RADIUS, SPACE, Spinner, TYPE, sans, useIsPhone, useT,
+  Button, Checkbox, K, Modal, RADIUS, SPACE, Spinner, TYPE, sans, useIsPhone, useT, type Translator,
 } from "../../_kit";
 import { D, CONFIRM_KEYS } from "./days.messages";
 import { FIELD } from "./messages";
@@ -120,6 +120,52 @@ function ConfirmList({ ws, codes, ticked, onTick }: {
   );
 }
 
+const DIALOG_BLOCK_KEY = { attestOff: "blockAttestOff", unsaved: "blockUnsaved", noDraft: "blockNoDraft" } as const;
+
+/** The footer line: why Publish to Master is not ready yet, or what it does. */
+function dialogReason(ws: ReviewWorkspace, block: PublishBlock, missing: number, t: Translator<typeof W.en>,
+  td: Translator<typeof D.en>): string {
+  if (block === "confirm") return t("blockConfirm", missing);
+  if (block === "mustFix") return t("blockMustFix", ws.findings.filter((f) => f.severity === "block").length);
+  return block ? t(DIALOG_BLOCK_KEY[block]) : td("publishHelp");
+}
+
+function PublishFooter({ reason, blocked, busy, attest, onClose, onPublish }: {
+  reason: string; blocked: boolean; busy: Busy; attest: boolean; onClose: () => void; onPublish: () => void;
+}) {
+  const t = useT(W);
+  const td = useT(D);
+  const publishing = busy === "publish";
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", width: "100%" }}>
+      <span id="rv-publish-why" role="status" style={{ flex: "1 1 220px", minWidth: 0, fontSize: TYPE.caption,
+        color: blocked ? K.ink : K.muted }}>{reason}</span>
+      <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
+      <Button variant="primary" disabled={busy !== null || blocked} onClick={onPublish} aria-describedby="rv-publish-why">
+        {publishing ? <Spinner size={12} color="currentColor" /> : <Send size={12} />}
+        {publishing ? td("publishing") : td(attest ? "publish" : "publishChecked")}
+      </Button>
+    </div>
+  );
+}
+
+function ChecksStep({ ws, busy, onChecks }: { ws: ReviewWorkspace; busy: Busy; onChecks: (draftId: string) => void }) {
+  const t = useT(W);
+  const td = useT(D);
+  const running = busy === "checks";
+  return (
+    <section style={{ display: "grid", gap: SPACE.sm }}>
+      <h3 style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{t("checksTitle")}</h3>
+      <div>
+        <Button variant="secondary" disabled={busy !== null || !ws.draft} onClick={() => ws.draft && onChecks(ws.draft.id)}>
+          {running ? <Spinner size={12} color="currentColor" /> : <ShieldCheck size={12} />}
+          {running ? td("checksRunning") : td("runChecks")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function PublishDialog({
   open, onClose, ws, days, fields, codes, ticked, onTick, block, busy, onPublish, onChecks,
 }: {
@@ -133,20 +179,9 @@ export function PublishDialog({
   const td = useT(D);
   const attest = ws.human_attest_publish;
   const missing = codes.filter((c) => !ticked.has(c)).length;
-  const reason = block === "confirm" ? t("blockConfirm", missing) : block === "attestOff" ? t("blockAttestOff")
-    : block === "mustFix" ? t("blockMustFix", ws.findings.filter((f) => f.severity === "block").length)
-      : block === "unsaved" ? t("blockUnsaved") : block === "noDraft" ? t("blockNoDraft") : td("publishHelp");
   const footer = (
-    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", width: "100%" }}>
-      <span id="rv-publish-why" role="status" style={{ flex: "1 1 220px", minWidth: 0, fontSize: TYPE.caption,
-        color: block ? K.ink : K.muted }}>{reason}</span>
-      <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
-      <Button variant="primary" disabled={busy !== null || block !== null} onClick={onPublish}
-        aria-describedby="rv-publish-why">
-        {busy === "publish" ? <Spinner size={12} color="currentColor" /> : <Send size={12} />}
-        {busy === "publish" ? td("publishing") : attest ? td("publish") : td("publishChecked")}
-      </Button>
-    </div>
+    <PublishFooter reason={dialogReason(ws, block, missing, t, td)} blocked={block !== null} busy={busy} attest={attest}
+      onClose={onClose} onPublish={onPublish} />
   );
   return (
     <Modal open={open} onClose={onClose} title={t("dialogTitle")} width={960} pinFooter moreLabel={t("dialogMore")}
@@ -154,17 +189,7 @@ export function PublishDialog({
       <div style={{ display: "grid", gap: SPACE.xl }}>
         <Changes days={days} fields={fields} />
         {attest && codes.length > 0 && <ConfirmList ws={ws} codes={codes} ticked={ticked} onTick={onTick} />}
-        {!attest && (
-          <section style={{ display: "grid", gap: SPACE.sm }}>
-            <h3 style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{t("checksTitle")}</h3>
-            <div>
-              <Button variant="secondary" disabled={busy !== null || !ws.draft} onClick={() => ws.draft && onChecks(ws.draft.id)}>
-                {busy === "checks" ? <Spinner size={12} color="currentColor" /> : <ShieldCheck size={12} />}
-                {busy === "checks" ? td("checksRunning") : td("runChecks")}
-              </Button>
-            </div>
-          </section>
-        )}
+        {!attest && <ChecksStep ws={ws} busy={busy} onChecks={onChecks} />}
       </div>
     </Modal>
   );
