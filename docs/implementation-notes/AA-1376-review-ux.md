@@ -88,7 +88,6 @@ days. This lane reworks the UI only; the API is unchanged.
   `docs/audits/2026-12-05-S305-session/l14-review-ux/` (before = the drawer, after = the page, the J navigation, edits
   in progress, the confirm dialog). Live screenshots on Dev are a step after deploy (staff pages have no pre-merge
   capture, AA-911).
-- Built on the fixes branch of AA-1376 (heading title edit, `part`, `heading_prefix`); if that PR is still open when
-  this one ships, this one goes second.
+- Builds on the AA-1376 fixes already on main (heading title edit, `part`, `heading_prefix`).
 - Tests: `lib/reviewWorkspace.test.mjs` (span follow, finding order, steps, word and day diff); the existing
   `lib/reviewDays.test.mjs` is unchanged.
