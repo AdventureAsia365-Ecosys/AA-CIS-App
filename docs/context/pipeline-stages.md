@@ -192,7 +192,7 @@
     missing from the output) blocks Master — `graph.V2_HARD_BLOCK_CODES`, read through `graph.hard_block_codes(state)`
     by `_is_publishable` and the human-edit gate; v1 drafts and tenant rewrites keep the soft structure deduction. A
     meal fact line that copies the same source day's meal list ("Meals: dinner." from "(D)" / "Meals included:
-    Dinner") is source-backed in the A1 brand pre-audit and is not sent to Jev. A page meal line where a negation sits
+    Dinner", or a "Meals: Dinner" label after the day's prose on the same source line, AA-1376) is source-backed in the A1 brand pre-audit and is not sent to Jev. A page meal line where a negation sits
     next to a claimed meal ("dinner and no lunch"), or that names no meal and only says "included" / "all meals", is
     not source-backed and goes to Jev.
   - **AA-740 fitter**: `fit_seo_meta_final` no longer cuts a too-long meta mid-clause; it salvages at a
@@ -340,13 +340,17 @@
     order, an unreadable heading, broken markup, the SEO lengths and the other hard codes re-measured), `confirm`
     (elephant riding, always; forbidden words and a meal or clock line the source does not back — the deterministic
     part of the brand audit's meal check — while `cis.content.human_attest_confirm_codes` lists them, else `block`)
-    and `warning` (stored source-check sentences, never re-asked); each day also carries `source_facts`, the spans of
-    its fact lines copied verbatim from the source day (marked as copied in the drawer, not findings). The drawer shows
-    only the flagged days, highlighted, each editable under its locked heading, the source day beside it; text before
+    and `warning` (stored source-check sentences, never re-asked); a forbidden word or riding phrase in a day heading
+    is a finding too (`part: "heading"`, its span inside the heading); each day also carries `source_facts`, the spans
+    of its fact clauses that state a fact of the same source day ("Overnight: hut. Meals: breakfast, lunch." matched
+    clause by clause wherever it sits in a line, case and end stop aside, "Accommodation" / "Hotel" / "Overnight" as
+    one fact, meals by their set; marked as copied in the drawer, not findings). The drawer shows only the flagged
+    days, highlighted, each body editable and the heading's title editable after its locked "Day N — " prefix (the day
+    number never changes), the source day beside it; text before
     the first heading, or the whole itinerary when no canonical heading can be read (or it is empty), is edited as one
     block, so a tour with a legacy itinerary can be fixed there too; a save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
-    its audit row keeps the before / after text of each changed day. `POST /admin/review-queue/{id}/publish`
+    its audit row keeps the before / after text of each changed day (and its heading when the title changed). `POST /admin/review-queue/{id}/publish`
     (`content.publish | review.act`) publishes that draft through the **human-attest gate**
     (`api/routers/admin_pipeline/_publish.py human_attest_gate`): 409 `human_attest_off` / `stale_text` /
     `no_human_draft`, 422 `structural_errors` / `confirmation_required` with the findings; no AI judge, brand audit,

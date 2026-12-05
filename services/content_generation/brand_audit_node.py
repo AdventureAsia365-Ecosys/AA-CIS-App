@@ -267,6 +267,15 @@ def source_day_meal_blocks(tour: dict, itin_text: str) -> dict:
 _SRC_MEAL_LABEL_RE = re.compile(r"^\s*[-\u2022*]?\s*meals?(?:\s+included)?\b\s*(?P<sep>[:\-\u2013\u2014])?\s*"
                                 r"(?P<v>\S.*)$", re.IGNORECASE)
 _SRC_MEAL_HEADER_RE = re.compile(r"^\s*meals?(?:\s+included)?\s*:?\s*$", re.IGNORECASE)
+# AA-1376 (S305): the label inside a line, after the prose ("... overnight at the Hotel Meals: Breakfast, Dinner").
+# Read only with a separator and a value that starts with a meal word or code, and cut at the sentence end, so prose
+# ("hearty meals - the chef ...") is never read as the day's list. Before, only a line-start label was read, and the
+# Review Queue flagged a page meal line the source day does state.
+_SRC_MEAL_INLINE_RE = re.compile(
+    r"(?<![\w-])meals?(?:\s+included)?\s*[:\-\u2013\u2014]\s*"
+    r"(?P<v>(?:(?:breakfasts?|brunch|lunch(?:es)?|dinners?|suppers?|full\s+board|half\s+board|none|nil|no|not)\b"
+    r"|(?:BB|HB|FB|B|L|D)(?![a-z]))[^\n]*)", re.IGNORECASE)
+_SENTENCE_END_RE = re.compile(r"(?<!\d)\.(?:\s|$)")
 _SRC_BULLET_RE = re.compile(r"^\s*[-\u2022*\u00b7]\s*\S")
 _SRC_CODE = r"(?:BB|HB|FB|B|L|D|[-\u2013\u2014x\u00d7])"
 _SRC_MEAL_CODE_RE = re.compile(r"\((?=[^()]*[BLDHF])\s*(?P<v>" + _SRC_CODE + r"(?:\s*(?:[,/&+|\u00b7]|and)\s*"
@@ -280,8 +289,9 @@ def _is_bare_meal_list(value: str) -> bool:
 
 
 def _source_day_meals(block: str) -> set[str]:
-    """Meals the source day lists in its own meal line(s) or meal-code group(s) — never a meal its prose mentions
-    ("after breakfast, drive to …" is not a meal list)."""
+    """Meals the source day lists in its own meal line(s), a meal label inside a line ("… at the Hotel Meals:
+    Breakfast, Dinner") or meal-code group(s) — never a meal its prose mentions ("after breakfast, drive to …" is not
+    a meal list)."""
     out: set[str] = set()
     lines = (block or "").splitlines()
     for i, line in enumerate(lines):
@@ -296,6 +306,11 @@ def _source_day_meals(block: str) -> set[str]:
             # "Meal times are flexible; dinner on the boat." is not the day's meal list.
             if m and len(line) <= 200 and (m.group("sep") or _is_bare_meal_list(m.group("v"))):
                 out |= meal_set(m.group("v"))
+            elif not m:
+                for inline in _SRC_MEAL_INLINE_RE.finditer(line):
+                    value = _SENTENCE_END_RE.split(inline.group("v"), maxsplit=1)[0]
+                    if len(value) <= 200:
+                        out |= meal_set(value)
         for c in _SRC_MEAL_CODE_RE.finditer(line):
             out |= meal_set(c.group("v"))
     return out

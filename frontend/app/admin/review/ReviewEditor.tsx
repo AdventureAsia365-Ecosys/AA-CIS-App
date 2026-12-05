@@ -172,17 +172,18 @@ function WorkspaceForm({ ws, item, readOnly, canLabel, mayPublish, onChanged, qu
   const [plain, setPlain] = useState<Record<string, string>>(() => toDraft(ws.fields));
   const [plainDirty, setPlainDirty] = useState<Set<string>>(new Set());
   const [edits, setEdits] = useState<Record<number, string>>({});
+  const [titles, setTitles] = useState<Record<number, string>>({});
   const [reason, setReason] = useState<string>(() => ws.draft?.reason || t("reasonDefault"));
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const act = useWorkspaceActions(ws, item, onChanged, queryKey);
-  const dirty = plainDirty.size > 0 || Object.keys(edits).length > 0;
+  const dirty = plainDirty.size > 0 || Object.keys(edits).length > 0 || Object.keys(titles).length > 0;
   const reasonOk = reason.trim().length >= 3 && reason.trim().length <= 500;
 
   function save() {
     if (!reasonOk) return toast.error(t("reasonShort"));
     const body: Record<string, unknown> = {};
     for (const f of plainDirty) body[f] = draftToPatchValue(f, plain[f]);
-    return act.save(draftFields(ws, edits, body), reason.trim());
+    return act.save(draftFields(ws, edits, body, titles), reason.trim());
   }
 
   return (
@@ -198,9 +199,14 @@ function WorkspaceForm({ ws, item, readOnly, canLabel, mayPublish, onChanged, qu
         <ReviewDays
           ws={ws}
           edits={edits}
+          titles={titles}
           readOnly={readOnly}
           onEdit={(i, v) => setEdits((e) => ({ ...e, [i]: v }))}
-          onUndo={(i) => setEdits((e) => withoutKey(e, i))}
+          onTitle={(i, v) => setTitles((e) => ({ ...e, [i]: v }))}
+          onUndo={(i) => {
+            setEdits((e) => withoutKey(e, i));
+            setTitles((e) => withoutKey(e, i));
+          }}
         />
       </div>
       <ClaimChecks reviewId={item.id} canLabel={canLabel} />

@@ -10,18 +10,21 @@
 //   7. draftFields rebuilds the itinerary only when a day changed;
 //   8. the preamble: shown when no day can be read, when text sits before Day 1, or once edited; its edit becomes the
 //      whole itinerary when there is no day, else keeps a blank line before Day 1; its findings are its own;
-//   9. highlight marks fact lines copied from the source under the findings (a finding inside one stays visible).
+//   9. highlight marks fact lines copied from the source under the findings (a finding inside one stays visible);
+//  10. a day title is edited after its locked "Day N — " prefix (an empty title keeps the heading); heading findings
+//      are their own, never mixed with the body's.
 // Invented text only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  PREAMBLE, canPublish, confirmCodes, dayFindings, draftFields, highlight, joinDays, preambleFindings, showPreamble,
-  sourceFor, tourFindings, visibleDays,
+  PREAMBLE, canPublish, confirmCodes, dayFindings, draftFields, editedHeading, headingFindings, headingTitle, highlight,
+  joinDays, preambleFindings, showPreamble, sourceFor, tourFindings, visibleDays,
 } from "./reviewDays.ts";
 
 const day = (index, n, heading, lead, body, trail, findings = 0, last = n) => ({
-  index, day: n, last_day: last, title: heading.split("— ")[1] ?? "", heading, lead, body, trail, findings,
+  index, day: n, last_day: last, title: heading.split("— ")[1] ?? "", heading,
+  heading_prefix: heading.slice(0, heading.indexOf("— ") + 2), lead, body, trail, findings,
 });
 const PRE = "Intro.\n\n";
 const DAYS = [
@@ -117,4 +120,25 @@ test("highlight marks source fact lines under the findings", () => {
     ["Walk on.\n", null, false], ["Overnight: ", null, true], ["Otterbrook", "FORBIDDEN_WORD", true],
     [" hut", null, true], ["\nEnd.", null, false]]);
   assert.equal(pieces.map((p) => p.text).join(""), text);
+});
+
+test("a day title is edited after its locked prefix", () => {
+  assert.equal(headingTitle(DAYS[2]), "Merrow island");
+  assert.equal(editedHeading(DAYS[2], "  Merrow   cliffs \n"), "Day 4-5 — Merrow cliffs");
+  assert.equal(editedHeading(DAYS[1], "   "), "Day 2 — Larkspur ferns");               // empty: the heading stays
+  assert.equal(editedHeading({ heading: "Day 2 — Ferns\r", heading_prefix: "Day 2 — " }, "Calm ferns"), "Day 2 — Calm ferns\r");
+  assert.equal(joinDays(PRE, DAYS, {}, { 1: "Calm ferns" }), TEXT.replace("Day 2 — Larkspur ferns", "Day 2 — Calm ferns"));
+  assert.equal(joinDays(PRE, DAYS, { 1: "A calm walk." }, { 1: "Calm ferns" }),
+    TEXT.replace("Day 2 — Larkspur ferns\nA stunning fern walk.", "Day 2 — Calm ferns\nA calm walk."));
+  const out = draftFields({ preamble: PRE, days: DAYS }, {}, {}, { 0: "Arrive" });
+  assert.equal(out.aa_itineraries, TEXT.replace("Day 1 — Arrive in Quillmoor", "Day 1 — Arrive"));
+});
+
+test("heading findings are their own", () => {
+  const all = [f({ day_index: 1, part: "heading", start: 8, end: 16, severity: "confirm" }),
+    f({ day_index: 1, start: 2, end: 10, severity: "block" })];
+  assert.deepEqual(headingFindings(all, 1).map((x) => x.severity), ["confirm"]);
+  assert.deepEqual(dayFindings(all, 1).map((x) => x.severity), ["block"]);
+  const pieces = highlight(DAYS[1].heading, headingFindings(all, 1));
+  assert.deepEqual(pieces.map((p) => p.text), ["Day 2 — ", "Larkspur", " ferns"]);
 });
