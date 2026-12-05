@@ -38,7 +38,10 @@ alert. Only the DEFAULTS of future runs change.
 
 - Code: `services/ground_truth/{r1,instrument_eval,fresh_pool,r1_fire,two_step}.py`, `services/quality/claim_shadow.py`,
   `services/writer_proof/{instrument,power,fire_share}.py`.
-- Tests: fakes that answered as the twin now answer as the default (`r1.EXPERIMENT_CANDIDATE`); the default-id
+- Tests: fakes that answered as the twin now answer as the default (`r1.EXPERIMENT_CANDIDATE`), the integration
+  copy too (`tests/integration/test_aa1050_claim_shadow_store.py` builds its reply from `cs.DEFAULT_INSTRUMENT`;
+  review fix: a twin reply fails the identity check, every vote is dropped and the verdict reads `unverified`. The
+  PR run skips the integration suite when no integration file changed, the merge queue runs it); the default-id
   assertions read acc1; `tests/unit/test_aa1212_experiments_acc1_first.py` covers the defaults, the explicit twin,
   the recorded-votes fallback, the sample manifest's recorded instrument, the registered two-step candidate and the
   W5 fire on its registered candidate.
