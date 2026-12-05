@@ -45,7 +45,7 @@ async def _review(conn):
     tour_id = uuid.uuid4()
     await conn.execute(
         "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, duration, "
-        "src_itineraries) VALUES ($1, $2, $3, 'Quillmoor Ferns 3D', 'Invented Land', '3 days', $4)",
+        "src_itineraries) VALUES ($1, $2, $3, 'Quillmoor Ferns 3D', 'Thailand', '3 days', $4)",
         tour_id, MASTER, BATCH_ID, SRC)
     version = await conn.fetchval(
         "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_subtitle, "
