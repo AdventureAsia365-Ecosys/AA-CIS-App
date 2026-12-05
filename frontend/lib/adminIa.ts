@@ -34,7 +34,7 @@ export type NavIcon =
   | "aiGateway" | "spend" | "usage"
   | "lab" | "writingMemory" | "evalRuns" | "decisions"
   | "staff" | "roles" | "security" | "audit" | "jobs" | "alerts" | "infra" | "apiDocs" | "dataModel" | "docs" | "uiKit" | "productMap"
-  | "delivery" | "readiness"
+  | "delivery" | "readiness" | "webVitals"
   | "bookingAdmin" | "agencyBilling" | "agencyTiers" | "b2bDesk";
 
 export interface IaItem {
@@ -166,6 +166,8 @@ export const ADMIN_IA: IaGroup[] = [
     { href: "/admin/platform/infra", label: "Infra limits", icon: "infra" },
     // AA-1108: CI/CD and DORA per app (deploys, lead time, failures, recovery, CI health), from the root collector.
     { href: "/admin/platform/delivery", label: "Delivery", icon: "delivery" },
+    // AA-1201: Web Vitals p75 per app, route and day from the kit reporter of the four Next.js apps (0 USD).
+    { href: "/admin/platform/web-vitals", label: "Web Vitals", icon: "webVitals" },
     // AA-1170: readiness per security / AI framework (Evidenced %), the controls and their evidence (Dev, not a
     // certification).
     { href: "/admin/platform/compliance", label: "Compliance readiness", icon: "readiness" },

@@ -213,6 +213,25 @@ keeps it so (410 for any body, no key route, a source guard over `api/`, `servic
 sets `shared.tenants.api_key_hash` NULL; the column DROP is a separate destructive migration (DRY RUN, tech lead).
 The 30-day `audit_log` check before the removal found only synthetic E2E tenants signing in with a key.
 
+### Web Vitals ingest (AA-1201, CIS 522)
+
+`POST /content/web-vitals/v1/samples` (public; `api/routers/web_vitals.py`, `api/services/web_vitals.py`). Callers: the
+server route of each Next.js app (CIS admin `/api/web-vitals`, Booking staff admin `/api/web-vitals`, partner web
+`/web-vitals` on its partner, client and academy hosts, TripPlanner `/api/web-vitals` also on agency domains), never a
+browser; each forwards the kit reporter's report through the
+kit's `forwardBody()` (`frontend/app/_kit/core/webVitals.ts`), which keeps only `nav_id`, `route`, `device`, `nav_type`,
+`metrics[{name, value}]` and adds `app` (`cis` / `booking` / `crm` / `tripplanner`), `origin` (the site the browser was
+on, checked same-origin by the route) and `build_sha` (the commit the app runs), with header `X-Web-Vitals-App`. CIS
+checks, in order: the per-minute count of the caller address and app (`cis.web_vitals.ingest_requests_per_minute`,
+Redis window, in-process fallback) 429; the body size (`cis.web_vitals.max_body_bytes`) 413; the shape (known app,
+device and metric names, at most `cis.web_vitals.max_metrics_per_report` values, finite 0-600,000) 422; the origin
+(https and a host of `cis.web_vitals.allowed_origin_hosts` or its sub-domain; localhost only when `ENVIRONMENT` is
+`test` / `local`) 403; then the sample (`cis.web_vitals.sample_pct`, a hash of the random page view id: the whole page
+view kept or dropped). 202 `{stored, sampled}`; 503 when the database is down. The routes always answer the browser 204,
+so a refused report is never a console error. No personal data: no user or session id, IP, user agent or query string;
+the route has id-like segments replaced by `:id` in the browser and again here (one fixture,
+`tests/fixtures/aa1201_web_vital_routes.json`, tests both sides). The page view id is never stored.
+
 ### AA Academy learning API (AA-1105, root ADR 0022, contract learn.http.v1)
 
 `/learn/v1/*` (`api/routers/learn.py`, logic `services/learn/`) serves the AA Academy host of the AA-Partner CRM web

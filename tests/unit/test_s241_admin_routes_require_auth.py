@@ -114,6 +114,9 @@ ALLOWED_PUBLIC: dict[tuple[str, str], str] = {
     ("GET", "/v1/angle-gate/goals"): "AA-449: static list of content goals",
     ("GET", "/learn/public/v1/certificates/{code}"):
         "AA-1105: public certificate verify view by its 128-bit code (SHA-256 lookup), rate limited per client address",
+    ("POST", "/content/web-vitals/v1/samples"):
+        "AA-1201: Web Vitals of one page view from an app's own server route; stores only checked numbers (no personal "
+        "data), rate limited per caller address and app, size capped (settings), origin host allow-list, sampled",
 }
 
 # Routes whose auth is an inline check the scan cannot prove (it branches). (METHOD, path) -> reason.

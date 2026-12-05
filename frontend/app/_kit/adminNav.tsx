@@ -100,6 +100,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   uiKit: <Palette size={16} />,
   productMap: <MapIcon size={16} />,
   delivery: <GitBranch size={16} />,
+  webVitals: <Gauge size={16} />,
   readiness: <ClipboardCheck size={16} />,   // AA-1170
   bookingAdmin: <CalendarCheck size={16} />,
   agencyBilling: <Receipt size={16} />,

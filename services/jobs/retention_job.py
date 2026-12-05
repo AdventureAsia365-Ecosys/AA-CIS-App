@@ -11,6 +11,7 @@
   retention_ops_event                30 d after an event of the status page's timeline ENDED (S299, AA-838; open
                                      events and an incident's timeline kept), never below the longest range
   retention_ops_external_check       14 d external check results (S299, AA-838), never below the longest range
+  retention_web_vital_sample         30 d Web Vitals samples of the four Next.js apps (AA-1201), no archive, no rollup
 
 Payload: {"trigger": "schedule" | "manual" | "manual_override", "dry_run": bool, "max_rows": int,
           "batch_size": int, "pause_ms": int, "older_than": "YYYY-MM-DD" (manual_override only)}
