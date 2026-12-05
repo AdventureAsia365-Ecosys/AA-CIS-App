@@ -64,7 +64,7 @@ cost of the writer's last 50 candidate items x 1.3).
 1. Confirm the account.
 
    ```bash
-   aws sts get-caller-identity --profile aa365-admin
+   aws sts get-caller-identity --profile aa365-sso
    ```
 
    Expected: the acc2 account of the account map. Abort on any other account.
@@ -72,7 +72,7 @@ cost of the writer's last 50 candidate items x 1.3).
 2. Confirm the change is live: api and worker run the same image, and it contains the PR's merge commit.
 
    ```bash
-   aws ecs describe-services --cluster aa-cis-dev-cluster --services aa-cis-dev-api aa-cis-dev-worker --profile aa365-admin --region us-west-1 --query "services[].[serviceName,taskDefinition,deployments[0].rolloutState]" --output text
+   aws ecs describe-services --cluster aa-cis-dev-cluster --services aa-cis-dev-api aa-cis-dev-worker --profile aa365-sso --region us-west-1 --query "services[].[serviceName,taskDefinition,deployments[0].rolloutState]" --output text
    ```
 
    Expected: both rollouts `COMPLETED` on task definitions whose image tag is `dev-<merge-sha>`. Abort while a
@@ -81,13 +81,13 @@ cost of the writer's last 50 candidate items x 1.3).
 3. Get a task to run the DRY RUN in.
 
    ```bash
-   TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-worker --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
+   TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-worker --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
    ```
 
 4. DRY RUN: print the plan and the estimate. It reads only, 0 USD. Replace `t9_blog` with the writer of the row.
 
    ```bash
-   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "python3 -m services.writing_memory.r2 --writer t9_blog --goal non_inferior --stage adhoc_aa900 --cap-usd 10 --requested-by aa900-<pr-number>" --profile aa365-admin --region us-west-1
+   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "python3 -m services.writing_memory.r2 --writer t9_blog --goal non_inferior --stage adhoc_aa900 --cap-usd 10 --requested-by aa900-<pr-number>" --profile aa365-sso --region us-west-1
    ```
 
    Expected: JSON with `plan`, `calibrated_possible: true`, `controls.found` equal to `controls.planned`,
@@ -112,7 +112,7 @@ cost of the writer's last 50 candidate items x 1.3).
    never runs inside the exec session (a long paid run dies with the session).
 
    ```bash
-   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "python3 -m services.writing_memory.r2 --writer t9_blog --goal non_inferior --stage adhoc_aa900 --cap-usd <cap> --requested-by aa900-<pr-number> --enqueue" --profile aa365-admin --region us-west-1  # WRITE
+   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "python3 -m services.writing_memory.r2 --writer t9_blog --goal non_inferior --stage adhoc_aa900 --cap-usd <cap> --requested-by aa900-<pr-number> --enqueue" --profile aa365-sso --region us-west-1  # WRITE
    ```
 
    Expected: a second JSON line `{"enqueued": "writing_memory_r2", "job_id": "<job-id>", "created": true}`.
@@ -128,9 +128,9 @@ cost of the writer's last 50 candidate items x 1.3).
    use it only when you know no other change eval of that writer finished after yours.
 
    ```bash
-   aws s3 cp scripts/llm_ops/eval_run_report.py s3://<bronze-bucket>/scripts/eval_run_report.py --profile aa365-admin --region us-west-1  # WRITE
-   URL=$(aws s3 presign s3://<bronze-bucket>/scripts/eval_run_report.py --profile aa365-admin --region us-west-1 --expires-in 300)
-   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/r.py && python3 /tmp/r.py <run-id>'" --profile aa365-admin --region us-west-1
+   aws s3 cp scripts/llm_ops/eval_run_report.py s3://<bronze-bucket>/scripts/eval_run_report.py --profile aa365-sso --region us-west-1  # WRITE
+   URL=$(aws s3 presign s3://<bronze-bucket>/scripts/eval_run_report.py --profile aa365-sso --region us-west-1 --expires-in 300)
+   aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container worker --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/r.py && python3 /tmp/r.py <run-id>'" --profile aa365-sso --region us-west-1
    ```
 
    Expected: the block between `--- AA900 EVAL RUN ---` and `--- END ---` with `run.run_id`, `run.verdict`,

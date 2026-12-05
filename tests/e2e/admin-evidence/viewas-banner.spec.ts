@@ -2,7 +2,7 @@
 // the banner is screenshotted, and the view is ended from the banner. Evidence for the Done-when "view-as opens
 // read-only with a banner and an audit row" (the audit rows are read separately in the container). Agent-only, NEVER CI:
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 TENANT_A=<synthetic tenant uuid> npx playwright test --project admin-evidence viewas-banner
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 TENANT_A=<synthetic tenant uuid> npx playwright test --project admin-evidence viewas-banner
 //
 // Writes on Dev: one shared.staff_view_as_session row (5 minutes, ended by the run) and its audit rows (expected).
 import { test, expect } from '@playwright/test';

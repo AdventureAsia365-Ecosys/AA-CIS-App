@@ -13,7 +13,7 @@
 // Agent-only, NEVER CI (gated on E2EOWNER=1 like owner-live.spec.ts; tests/unit/test_aa1198_status_leftovers.py checks
 // that no workflow sets E2EOWNER):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EOWNER=1 E2EOWNER_INCIDENT=1 \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EOWNER=1 E2EOWNER_INCIDENT=1 \
 //     npx playwright test --project=admin-evidence incident-live
 //
 // E2EOWNER_INCIDENT_ID=<id> re-records an incident declared earlier (steps 2-4 skipped, nothing written): the timeline

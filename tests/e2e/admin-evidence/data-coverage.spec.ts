@@ -1,8 +1,8 @@
 // tests/e2e/admin-evidence/data-coverage.spec.ts
 // AA-992 — live evidence of /admin/data-coverage as the Dev-only E2E CIS admin (A10b, root ADR 0006a). Agent-only,
-// NEVER CI (the sign-in code lands under inbound-admin/, readable only by the MFA admin role), like admin-pages.spec.ts:
+// NEVER CI (the sign-in code lands under inbound-admin/, readable only by the admin profile), like admin-pages.spec.ts:
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 npx playwright test --project admin-evidence \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 npx playwright test --project admin-evidence \
 //     tests/e2e/admin-evidence/data-coverage.spec.ts
 //
 // Steps: sign in (company email → managed login → code) → API check through the BFF with the session cookie
@@ -47,7 +47,7 @@ function idLikeKeys(value: unknown, found: Set<string> = new Set()): Set<string>
 }
 
 test.describe('AA-992 — data coverage evidence as the Dev-only E2E CIS admin', () => {
-  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-admin (MFA admin role)');
+  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-sso (the admin profile)');
 
   test.afterEach(async ({ page }, testInfo: TestInfo) => {
     if (testInfo.status === testInfo.expectedStatus) return;

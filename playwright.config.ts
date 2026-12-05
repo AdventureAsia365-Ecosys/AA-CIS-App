@@ -24,8 +24,8 @@ import { defineConfig, devices } from '@playwright/test';
 // AA-816 A10b (S252, root ADR 0006a A10b): one more, agent-only:
 //   • "admin-evidence" — tests/e2e/admin-evidence/*.spec.ts, the Dev-only E2E CIS admin (e2e-cis-admin@) signs in on
 //     the production admin host and screenshots the admin-only pages. Skipped unless E2EADMIN=1, which no workflow
-//     sets (unit guard tests/unit/test_aa816_e2e_cis_admin.py); its code mail is readable only by the MFA admin role,
-//     so the orchestrator runs it locally with AWS_PROFILE=aa365-admin. Same hygiene as "cognito".
+//     sets (unit guard tests/unit/test_aa816_e2e_cis_admin.py); its code mail is readable only by the admin profile,
+//     so the orchestrator runs it locally with AWS_PROFILE=aa365-sso. Same hygiene as "cognito".
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60000,

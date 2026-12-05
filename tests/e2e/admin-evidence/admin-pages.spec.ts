@@ -1,10 +1,10 @@
 // tests/e2e/admin-evidence/admin-pages.spec.ts
 // AA-816 A10b (S252, root ADR 0006a A10b) — agent-only evidence run as the Dev-only E2E CIS admin
 // (e2e-cis-admin@e2e-mail.lumiguides.it.com, cis-admin only). NEVER CI: the code mail lands under inbound-admin/,
-// which only the MFA admin role can read (bucket policy Deny for every other principal), so this runs on the
+// which only the admin profile can read (bucket policy Deny for every other principal), so this runs on the
 // orchestrator's machine with the 8 h MFA session:
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 npx playwright test --project admin-evidence
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 npx playwright test --project admin-evidence
 //
 // Steps: /login → "Sign in with company email" → managed login → the admin address → code from inbound-admin/ →
 // back under /admin (cis_admin_token cookie, Account menu) → the PAGES below (Tenant QA quality and compliance,
@@ -134,7 +134,7 @@ async function waitForPageData(page: Page) {
 }
 
 test.describe('AA-816 A10b — admin evidence as the Dev-only E2E CIS admin', () => {
-  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-admin (MFA admin role)');
+  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-sso (the admin profile)');
 
   test.afterEach(async ({ page }, testInfo: TestInfo) => {
     if (testInfo.status === testInfo.expectedStatus) return;

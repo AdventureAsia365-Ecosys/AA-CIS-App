@@ -1,7 +1,7 @@
 // AA-1176 (root ADR 0006a A10h): the Dev-only E2E owner e2e-owner@ (cis-admin + booking-admin, owner marker, NOT
 // read-only) runs the owner-only live checks the tech lead asked for, in ONE browser (one company sign-in):
 //
-//   1. CIS sign-in by e-mail code (codes in inbound-admin/, MFA admin role only) — CIS FIRST: it links the Cognito sub,
+//   1. CIS sign-in by e-mail code (codes in inbound-admin/, admin only) — CIS FIRST: it links the Cognito sub,
 //      which Booking needs to see the owner marker (shared.v_staff_booking_grant lists linked rows only);
 //   2. CIS view as Content (POST /api/view-as/roles 201), banner screenshot, Back (DELETE);
 //   3. Platform > Compliance > Refresh (POST /admin/platform/compliance/refresh 200; the CRM evidence must not be
@@ -16,7 +16,7 @@
 //
 // Agent-only, NEVER CI (no workflow sets E2EOWNER; tests/unit/test_aa816_e2e_cis_admin.py checks it):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EOWNER=1 [E2EOWNER_INVITE=1] [BOOKING_SYNTHETIC_PLAN=<id>] \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EOWNER=1 [E2EOWNER_INVITE=1] [BOOKING_SYNTHETIC_PLAN=<id>] \
 //     npx playwright test --project=admin-evidence owner-live
 //
 // Writes on Dev: two view-as sessions (started and ended), one compliance refresh, optionally one staff row + invite job

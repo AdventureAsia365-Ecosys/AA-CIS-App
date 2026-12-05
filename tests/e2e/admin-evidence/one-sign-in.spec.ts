@@ -1,8 +1,8 @@
 // AA-1150 (lean staff roles step 1): ONE company sign-in opens CIS /admin and then the Booking staff app, with no second
 // sign-in prompt (the WORKFORCE managed-login session is reused; root ADR 0006 "one identity, every staff app").
-// Agent-only, NEVER CI (codes land in inbound-admin/, which only the MFA admin role reads; no workflow sets E2ECS):
+// Agent-only, NEVER CI (codes land in inbound-admin/, which only the admin profile reads; no workflow sets E2ECS):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2ECS=1 npx playwright test --project=admin-evidence one-sign-in
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2ECS=1 npx playwright test --project=admin-evidence one-sign-in
 //
 // Identity: the Dev-only non-admin E2E account e2e-cis-cs@ (CIS customer_success; root ADR 0006a A10d). Read-only in
 // CIS, its Booking reads are plain staff reads. Its Booking role is NOT permanent: it holds Booking contracting only
@@ -20,7 +20,7 @@
 //
 // E2E account at rest (no preset):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2ECS=1 EXPECT_BOOKING=refused \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2ECS=1 EXPECT_BOOKING=refused \
 //     npx playwright test --project=admin-evidence one-sign-in
 //
 // Real-account repeat (Done-when, the content + operations staff member): a person signs in by hand in a headed browser
@@ -79,7 +79,7 @@ test.describe('AA-1150 — one sign-in opens CIS and Booking', () => {
       tracing = false;
     }
   });
-  test.skip(process.env.E2ECS !== '1', 'opt-in, agent-only: E2ECS=1, AWS_PROFILE=aa365-admin (or ONE_SIGN_IN_EMAIL, headed)');
+  test.skip(process.env.E2ECS !== '1', 'opt-in, agent-only: E2ECS=1, AWS_PROFILE=aa365-sso (or ONE_SIGN_IN_EMAIL, headed)');
 
   test('sign in once on CIS, then Booking opens without a second prompt', async ({ page, context }) => {
     test.setTimeout(MANUAL_EMAIL ? 600000 : 300000);

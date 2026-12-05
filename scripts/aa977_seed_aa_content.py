@@ -25,13 +25,13 @@ what --apply would create and what --publish would publish. Nothing is written.
 Runs inside the CIS api container with its DATABASE_URL (role cis_app: SELECT / INSERT / UPDATE on the two tables,
 CIS 275), not a job, so no wave gap is needed. The image has `services/` under /app but no `scripts/` or `data/`, so
 both files are fetched next to each other (S3-mediated ECS exec, one line per command):
-  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-admin --query Account --output text)
-  aws s3 cp scripts/aa977_seed_aa_content.py s3://$BRONZE/scripts/aa977_seed.py --profile aa365-admin --region us-west-1
-  aws s3 cp data/aa_content/seed_v1.json s3://$BRONZE/scripts/aa977_seed_v1.json --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://$BRONZE/scripts/aa977_seed.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  SEED=$(aws s3 presign s3://$BRONZE/scripts/aa977_seed_v1.json --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  dry run: aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && curl -s \"$SEED\" -o /tmp/seed.json && cd /app && python3 /tmp/s.py --seed /tmp/seed.json'" --profile aa365-admin --region us-west-1
+  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-sso --query Account --output text)
+  aws s3 cp scripts/aa977_seed_aa_content.py s3://$BRONZE/scripts/aa977_seed.py --profile aa365-sso --region us-west-1
+  aws s3 cp data/aa_content/seed_v1.json s3://$BRONZE/scripts/aa977_seed_v1.json --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://$BRONZE/scripts/aa977_seed.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  SEED=$(aws s3 presign s3://$BRONZE/scripts/aa977_seed_v1.json --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  dry run: aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && curl -s \"$SEED\" -o /tmp/seed.json && cd /app && python3 /tmp/s.py --seed /tmp/seed.json'" --profile aa365-sso --region us-west-1
   apply:   same command with 'python3 /tmp/s.py --seed /tmp/seed.json --apply --expect 28 --publish'
   E check: same command with 'python3 /tmp/s.py --seed /tmp/seed.json --edit-demo prep-pack-vietnam:en'
 The output prints `seed_sha256`; compare it with `sha256sum data/aa_content/seed_v1.json` to be sure the right file

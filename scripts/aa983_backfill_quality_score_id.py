@@ -37,11 +37,11 @@ row and (when a revalidate job exists) equals the job's quality_score_id with pu
 Runs inside the CIS api container with its DATABASE_URL (role cis_app: SELECT/UPDATE on both tables, SELECT on
 shared.job, policies USING (true)); ssl=require. ECS exec + S3 pattern, one line per command
 (skill/aa-cis-schema/references/ecs-exec.md):
-  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-admin --query Account --output text)
-  aws s3 cp scripts/aa983_backfill_quality_score_id.py s3://$BRONZE/scripts/aa983_backfill.py --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://$BRONZE/scripts/aa983_backfill.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  dry run: aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/b.py && python3 /tmp/b.py'" --profile aa365-admin --region us-west-1
+  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-sso --query Account --output text)
+  aws s3 cp scripts/aa983_backfill_quality_score_id.py s3://$BRONZE/scripts/aa983_backfill.py --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://$BRONZE/scripts/aa983_backfill.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  dry run: aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/b.py && python3 /tmp/b.py'" --profile aa365-sso --region us-west-1
   apply:   same command with 'python3 /tmp/b.py --apply --expect <N from the dry run> --restore-file /tmp/aa983_restore.json'
   check:   same command with 'python3 /tmp/b.py --tour <tour_id>'
 Output: the JSON summary between the lines AA983-JSON-BEGIN and AA983-JSON-END, so it can be cut out of an ECS exec

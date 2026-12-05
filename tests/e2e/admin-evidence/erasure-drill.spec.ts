@@ -1,8 +1,8 @@
 // AA-1093 (S279) — live DRY RUN drill of the tenant offboarding erasure saga (admin › Data erasure › Tenant
 // offboarding) as the Dev-only E2E CIS admin (A10b, root ADR 0006a). Agent-only, NEVER CI (the sign-in code lands
-// under inbound-admin/, readable only by the MFA admin role):
+// under inbound-admin/, readable only by the admin profile):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 [DRILL_SLUGS=audit-wildkind-travel,audit-trail-pulse] \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 [DRILL_SLUGS=audit-wildkind-travel,audit-trail-pulse] \
 //     [EVIDENCE_DIR=<dir>] [E2E_DRILL_FULL=1] npx playwright test --project admin-evidence erasure-drill
 //
 // Always (read-only, plus write PROBES that cannot change anything):
@@ -91,7 +91,7 @@ async function detail(page: Page, id: string): Promise<Req> {
 }
 
 test('AA-1093 erasure saga: DRY RUN drill of a synthetic tenant (never approve, never apply)', async ({ page }) => {
-  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-admin');
+  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-sso');
   test.setTimeout(20 * 60 * 1000);
   page.on('dialog', (d) => void d.accept());   // the Stop confirm (only reached in the full drill)
 

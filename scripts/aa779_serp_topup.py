@@ -20,13 +20,13 @@ Never wired to a tenant action, a router or a job (AA-646).
 
 Run inside the CIS api container (ECS exec + S3 pattern, one line per command; see
 skill/aa-cis-schema/references/ecs-exec.md). The image must carry this change:
-  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-admin --query Account --output text)
-  aws s3 cp scripts/aa779_serp_topup.py s3://$BRONZE/scripts/aa779_topup.py --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://$BRONZE/scripts/aa779_topup.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  dry run:  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/t.py && cd /app && python3 /tmp/t.py'" --profile aa365-admin --region us-west-1
+  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-sso --query Account --output text)
+  aws s3 cp scripts/aa779_serp_topup.py s3://$BRONZE/scripts/aa779_topup.py --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://$BRONZE/scripts/aa779_topup.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  dry run:  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/t.py && cd /app && python3 /tmp/t.py'" --profile aa365-sso --region us-west-1
   real run: same command with 'python3 /tmp/t.py --run' (or '--run --cap 1' for a smaller run)
-  aws s3 cp s3://$BRONZE/scripts/aa779-serp-topup.json .tmp-session/aa779-serp-topup.json --profile aa365-admin --region us-west-1
+  aws s3 cp s3://$BRONZE/scripts/aa779-serp-topup.json .tmp-session/aa779-serp-topup.json --profile aa365-sso --region us-west-1
 """
 from __future__ import annotations
 
