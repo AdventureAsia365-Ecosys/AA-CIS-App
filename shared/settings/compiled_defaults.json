@@ -15590,7 +15590,7 @@
    "app": "cis",
    "area": "spend",
    "label": "LLM cost reconciliation: smallest gap that can be a mismatch (USD)",
-   "description": "In the nightly LLM cost reconciliation (job llm_cost_reconcile), a gap between a day's logged cost and the provider's figure below this many USD is never a mismatch, whatever its percent: providers round tiny amounts. At or above it, the percent rule of cis.spend.llm_reconcile_tolerance_pct decides. Replaces the old fixed rule (a gap up to 0.05 USD always passed), under which a small day 1,924 % off was reported ok. 0-10 USD.",
+   "description": "In the nightly LLM cost reconciliation (job llm_cost_reconcile), a gap between a day's logged cost and the provider's figure below this many USD is never a mismatch, whatever its percent: providers round tiny amounts. At or above it, the percent rule of cis.spend.llm_reconcile_tolerance_pct decides; below it, only the ratio rule (cis.spend.llm_reconcile_ratio_limit, cis.spend.llm_reconcile_ratio_floor_usd) can flag the day. Replaces the old fixed rule (a gap up to 0.05 USD always passed), under which a small day 1,924 % off was reported ok. 0-10 USD.",
    "value_type": "usd",
    "unit": "USD",
    "min_value": 0,
@@ -15607,17 +15607,89 @@
    "guide": {
     "en": {
      "what": "The smallest gap, in USD, between a day's logged AI cost and the provider's figure that the reconciliation may call a mismatch.",
-     "raise": "Small days are never checked by percent: fewer bells, but a day that is many times off yet only cents in size passes as ok.",
+     "raise": "Small days are never checked by percent (only by the ratio rule): fewer bells, but a day a few times off yet only cents in size passes as ok.",
      "lower": "Even a fraction of a cent counts: tiny rounding differences may show as mismatches.",
      "when": "Keep the default of 0.01 USD. Raise it if days of a few cents keep ringing the bell on rounding alone.",
      "example": "With the default 0.01 USD, a day logged at 0.028 USD that the provider billed 0.0014 USD is a mismatch (gap 0.027 USD, far over 5 %); a gap of 0.004 USD is ok."
     },
     "vi": {
      "what": "Khoảng chênh nhỏ nhất (USD) giữa chi phí AI ghi trong sổ của một ngày và số nhà cung cấp tính mà đối soát được phép coi là lệch.",
-     "raise": "Ngày chi nhỏ không bao giờ bị xét theo phần trăm: ít chuông hơn, nhưng một ngày lệch nhiều lần mà chỉ vài cent vẫn được coi là khớp.",
+     "raise": "Ngày chi nhỏ không bao giờ bị xét theo phần trăm (chỉ theo quy tắc tỉ lệ): ít chuông hơn, nhưng một ngày lệch vài lần mà chỉ vài cent vẫn được coi là khớp.",
      "lower": "Chênh một phần nhỏ của cent cũng tính: chênh do làm tròn có thể hiện là lệch.",
      "when": "Giữ mặc định 0,01 USD. Tăng nếu các ngày vài cent cứ làm chuông kêu chỉ vì làm tròn.",
      "example": "Với mặc định 0,01 USD, một ngày sổ ghi 0,028 USD mà nhà cung cấp tính 0,0014 USD là lệch (chênh 0,027 USD, vượt xa 5 %); chênh 0,004 USD là khớp."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.llm_reconcile_ratio_floor_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "LLM cost reconciliation: smallest gap the ratio rule may flag (USD)",
+   "description": "In the nightly LLM cost reconciliation (job llm_cost_reconcile), the ratio rule (cis.spend.llm_reconcile_ratio_limit) flags a small day only when its gap between the logged cost and the provider's figure is at least this many USD, so micro-amounts that providers round never ring the bell. 0-10 USD.",
+   "value_type": "usd",
+   "unit": "USD",
+   "min_value": 0,
+   "max_value": 10,
+   "allowed_values": null,
+   "default_value": 0.0005,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The smallest gap, in USD, between a small day's logged AI cost and the provider's figure that the ratio rule may call a mismatch.",
+     "raise": "Fewer small days are checked by ratio: fewer bells, but a day many times off yet worth a fraction of a cent passes as ok.",
+     "lower": "Even the tiniest amounts are checked by ratio: rounding of micro-amounts may show as mismatches.",
+     "when": "Keep the default of 0.0005 USD. Raise it if days worth a fraction of a cent keep ringing the bell on rounding alone.",
+     "example": "With the default 0.0005 USD, a day logged at 0.001 USD that the provider billed 0.00005 USD is a mismatch (gap 0.00095 USD, 20 times); a gap of 0.0003 USD is never flagged by ratio."
+    },
+    "vi": {
+     "what": "Khoảng chênh nhỏ nhất (USD) giữa chi phí AI ghi trong sổ của một ngày chi nhỏ và số nhà cung cấp tính mà quy tắc tỉ lệ được phép coi là lệch.",
+     "raise": "Ít ngày chi nhỏ bị xét theo tỉ lệ hơn: ít chuông hơn, nhưng một ngày lệch nhiều lần mà chỉ đáng một phần nhỏ của cent vẫn được coi là khớp.",
+     "lower": "Cả số tiền rất nhỏ cũng bị xét theo tỉ lệ: làm tròn số tiền siêu nhỏ có thể hiện là lệch.",
+     "when": "Giữ mặc định 0,0005 USD. Tăng nếu các ngày chỉ đáng một phần nhỏ của cent cứ làm chuông kêu chỉ vì làm tròn.",
+     "example": "Với mặc định 0,0005 USD, một ngày sổ ghi 0,001 USD mà nhà cung cấp tính 0,00005 USD là lệch (chênh 0,00095 USD, gấp 20 lần); chênh 0,0003 USD không bao giờ bị báo theo tỉ lệ."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.llm_reconcile_ratio_limit",
+   "app": "cis",
+   "area": "spend",
+   "label": "LLM cost reconciliation: ratio that flags a small day (x)",
+   "description": "In the nightly LLM cost reconciliation (job llm_cost_reconcile), a day whose gap is below cis.spend.llm_reconcile_noise_floor_usd is still a mismatch when one figure (the logged cost or the provider's figure) is at least this many times the other and the gap is at least cis.spend.llm_reconcile_ratio_floor_usd. Catches small days that are many times off (a day logged at about 20 times its Cost Explorer figure, gap under one cent) without ringing the bell on rounding. 1.5-100.",
+   "value_type": "numeric",
+   "unit": "x",
+   "min_value": 1.5,
+   "max_value": 100,
+   "allowed_values": null,
+   "default_value": 2,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many times bigger one figure of a small day (the logged AI cost or the provider's figure) may be than the other before the reconciliation calls the day a mismatch, even when the gap is under the noise floor.",
+     "raise": "Only days that are further off are flagged: fewer bells, but a small day that is a few times off passes as ok.",
+     "lower": "Days that are less far off are flagged too: errors on small days show sooner, and late or rounded provider figures may ring the bell.",
+     "when": "Keep the default of 2. Raise it if small days keep ringing the bell on known rounding; lower it before billing tenants from the ledger.",
+     "example": "With the defaults (2 and a floor of 0.0005 USD), a day logged at 0.002 USD that the provider billed 0.0001 USD is a mismatch (20 times, gap 0.0019 USD); 0.0012 against 0.0010 USD is ok."
+    },
+    "vi": {
+     "what": "Một trong hai số của một ngày chi nhỏ (chi phí AI ghi trong sổ hoặc số nhà cung cấp tính) được lớn gấp bao nhiêu lần số kia trước khi đối soát coi ngày đó là lệch, kể cả khi khoảng chênh dưới ngưỡng nhiễu.",
+     "raise": "Chỉ những ngày lệch nhiều hơn mới bị báo: ít chuông hơn, nhưng một ngày chi nhỏ lệch vài lần vẫn được coi là khớp.",
+     "lower": "Cả những ngày lệch ít hơn cũng bị báo: lỗi ở ngày chi nhỏ lộ ra sớm hơn, nhưng số nhà cung cấp về muộn hoặc làm tròn có thể làm chuông kêu.",
+     "when": "Giữ mặc định 2. Tăng nếu các ngày chi nhỏ cứ làm chuông kêu vì làm tròn đã biết; giảm trước khi tính tiền đại lý theo sổ ghi.",
+     "example": "Với mặc định (2 và ngưỡng 0,0005 USD), một ngày sổ ghi 0,002 USD mà nhà cung cấp tính 0,0001 USD là lệch (gấp 20 lần, chênh 0,0019 USD); 0,0012 so với 0,0010 USD là khớp."
     }
    }
   },

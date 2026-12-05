@@ -1,4 +1,4 @@
-"""AA-1279 (CIS 524) — the four settings of the nightly LLM cost reconciliation as compiled from the migration seed, and
+"""AA-1279 (CIS 524) — the six settings of the nightly LLM cost reconciliation as compiled from the migration seed, and
 the shape check / parse of the payer-change key (services/llm_cost/reconcile_settings.py). No DB; invented values."""
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from shared import settings
 EXPECTED = {
     rs.TOLERANCE_PCT: ("pct", 5, 0, 100, "medium"),
     rs.NOISE_FLOOR_USD: ("usd", 0.01, 0, 10, "medium"),
+    rs.RATIO_LIMIT: ("numeric", 2, 1.5, 100, "medium"),
+    rs.RATIO_FLOOR_USD: ("usd", 0.0005, 0, 10, "medium"),
     rs.NIGHTLY_DAYS: ("int", 7, 1, 31, "low"),
     rs.VIEW_CHANGES: ("json", None, None, None, "low"),
 }
