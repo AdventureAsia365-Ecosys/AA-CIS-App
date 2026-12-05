@@ -8,14 +8,16 @@
 //   4. publishBlock gives one reason in step order; stepStates marks the first step not done as current;
 //   5. wordDiff marks an appended stray word as added and keeps the rest the same;
 //   6. dayChanges pairs days by their number (a renamed day is one change), skips unchanged days and trailing blank
-//      lines, and lists a removed day; fieldChanges compares lists item by item.
+//      lines, and lists a removed day; fieldChanges compares lists item by item;
+//   7. workspaceAccess opens only a pending review for editing and publishing (a published, superseded, approved or
+//      rejected review is read only, whatever the role).
 // Invented text only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   cpToUnit, dayBlocks, dayChanges, fieldChanges, fieldText, navFindings, progress, publishBlock, relocateSpans,
-  stepIndex, stepStates, wordDiff,
+  reviewClosed, stepIndex, stepStates, wordDiff, workspaceAccess,
 } from "./reviewWorkspace.ts";
 
 const f = (o) => ({ day: null, day_index: null, field: "aa_itineraries", item: null, start: null, end: null,
@@ -128,4 +130,19 @@ test("1b. relocateSpans: one of two flagged words rewritten keeps the other; two
   assert.deepEqual(relocateSpans(orig, "A stunning walk to the lake.", spans), [{ start: 2, end: 10 }, null]);
   const same = [{ start: 2, end: 10 }, { start: 2, end: 10 }];
   assert.deepEqual(relocateSpans(orig, `${orig} More.`, same), same);
+});
+
+test("7. workspaceAccess: only a pending review is editable", () => {
+  const editor = { canWrite: true, canAct: true, canPublish: true, draftConflict: false, reviewStatus: "pending" };
+  assert.deepEqual(workspaceAccess(editor), { readOnly: false, closed: false, canLabel: true, mayPublish: true });
+  for (const status of ["superseded", "approved", "rejected", "dismissed"]) {
+    assert.equal(reviewClosed(status), true);
+    assert.deepEqual(workspaceAccess({ ...editor, reviewStatus: status }),
+      { readOnly: true, closed: true, canLabel: true, mayPublish: false });
+  }
+  assert.equal(reviewClosed("pending"), false);
+  assert.equal(workspaceAccess({ ...editor, canWrite: false }).readOnly, true);
+  assert.equal(workspaceAccess({ ...editor, draftConflict: true }).readOnly, true);
+  assert.equal(workspaceAccess({ ...editor, canAct: false, canPublish: false }).mayPublish, false);
+  assert.equal(workspaceAccess({ ...editor, canAct: false }).mayPublish, true);
 });

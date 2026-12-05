@@ -49,6 +49,15 @@ days. This lane reworks the UI only; the API is unchanged.
 - **Layout**: side by side from 1024 px (source 5 : editor 7); below that the panes stack and the source day folds
   under the editor; on a phone the header scrolls away (the bottom bar stays) and the bar drops the step list and the
   help line (screen readers keep it).
+- **A closed review is read only; a publish ends on a published state** (review fix pass): the page opens editable
+  only while the review is pending (`workspaceAccess` in `lib/reviewWorkspace.ts`). Why: a publish marks the review
+  `superseded` and adds an approved row, and GET findings then answers the closed review with the version's AI text
+  (`text_from = version`); reloading that into the form hid the published edits and a Save draft would have started a
+  new draft from the stale AI text. Now a successful publish shows "Published to Master" (what went live, Back to the
+  queue) and does not fetch the review again; a closed review opened by its link (an approved or rejected row of the
+  "all" filter, or a superseded one) shows a "This review is closed" note, its editors are read only and the action
+  bar is hidden. Not a redirect to the queue with a toast: each admin page has its own ToastProvider, so the toast
+  would not survive the navigation.
 
 ## Changed
 
@@ -82,7 +91,7 @@ days. This lane reworks the UI only; the API is unchanged.
 ## Should know
 
 - **Stray text on a published tour** (the tech lead's test publish of 05/12 left a word at the end of a day of a live
-  tour): once published, the review leaves the queue, so this page no longer opens it. Remove the word on the Master
+  tour): once published, the review leaves the queue and this page opens it read only (closed note, no action bar). Remove the word on the Master
   edit path: Master Content → the tour → Rewrite tab (`TourDraftEditor`, AA-1146; the same editor sits in the Content
   workspace tour page) → delete it at the end of that day → Save draft (with a reason) → check the diff → Run checks →
   Publish. That writes its own audited human version; the new confirm step here is what stops it next time.
@@ -91,5 +100,6 @@ days. This lane reworks the UI only; the API is unchanged.
   in progress, the confirm dialog). Live screenshots on Dev are a step after deploy (staff pages have no pre-merge
   capture, AA-911).
 - Builds on the AA-1376 fixes already on main (heading title edit, `part`, `heading_prefix`).
-- Tests: `lib/reviewWorkspace.test.mjs` (span follow, finding order, steps, word and day diff); the existing
+- Tests: `lib/reviewWorkspace.test.mjs` (span follow, finding order, steps, word and day diff, access: only a pending
+  review is editable or publishable); the existing
   `lib/reviewDays.test.mjs` is unchanged.

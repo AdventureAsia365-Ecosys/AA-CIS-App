@@ -12,8 +12,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import {
-  Button, K, PageFrame, PageFrameBody, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang, useT, useToast,
+  Button, EmptyState, K, PageFrame, PageFrameBody, RADIUS, SPACE, Spinner, TYPE, useAdminIdentity, useConfirm, useLang,
+  useT, useToast,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import { ActionBar } from "./ActionBar";
@@ -32,7 +34,7 @@ import { useWorkspaceEdits, type WorkspaceEdits } from "./useWorkspaceEdits";
 import { W } from "./workspace.messages";
 import { WorkspaceHeader, type WorkspaceTab } from "./WorkspaceHeader";
 import { confirmCodes, draftFields, type ReviewWorkspace } from "@/lib/reviewDays";
-import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates } from "@/lib/reviewWorkspace";
+import { dayChanges, fieldChanges, fieldText, publishBlock, stepStates, workspaceAccess } from "@/lib/reviewWorkspace";
 
 /** The queue row of a review (name, country and the AI text of its version), looked up by its tour. */
 async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Promise<ReviewItem | null> {
@@ -41,14 +43,46 @@ async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Pr
   return raw ? mapRow(raw, { untitledTour: "", unknownCountry: "", lang }) : null;
 }
 
-/** What the signed-in role may do on this review (the BFF and the API check every call again). */
+/** What the signed-in role may do on this review (the BFF and the API check every call again); a review that is no
+ * longer pending (published, superseded, approved, rejected) opens read only, without the action bar. */
 function accessOf(role: string, ws: ReviewWorkspace) {
-  const canAct = can(role, "review.act");
-  return {
-    readOnly: !can(role, "content.write") || !!ws.draft_conflict,
-    canLabel: canAct,
-    mayPublish: canAct || can(role, "content.publish"),
-  };
+  return workspaceAccess({
+    canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
+    draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status,
+  });
+}
+
+/** What the page shows after a Publish to Master from it. */
+type Published = { name: string; draftVersion: number | null };
+
+/** After a publish the review is closed (superseded by the approved row): the page never reloads it into the form,
+ * which would show the closed version's AI text again. It says what went live and leads back to the queue. */
+function PublishedState({ done }: { done: Published }) {
+  const t = useT(W);
+  const router = useRouter();
+  return (
+    <PageFrame>
+      <div role="status" data-testid="review-published">
+        <EmptyState icon={<CheckCircle2 size={28} color={K.success} />} title={t("publishedTitle")}
+          description={t("publishedBody", done.name, done.draftVersion)}
+          action={<Button variant="primary" onClick={() => router.push("/admin/review")}>
+            <ArrowLeft size={13} /> {t("backToQueue")}</Button>} />
+      </div>
+    </PageFrame>
+  );
+}
+
+/** The line above a closed review: it is read only and why. */
+function ClosedNotice() {
+  const t = useT(W);
+  return (
+    <div role="note" data-testid="review-closed"
+      style={{ border: `1px solid ${K.line}`, background: K.neutralBg, borderRadius: RADIUS.md, padding: SPACE.md,
+        fontSize: TYPE.small, color: K.ink, display: "grid", gap: SPACE["2xs"] }}>
+      <strong>{t("closedTitle")}</strong>
+      <span style={{ color: K.muted }}>{t("closedBody")}</span>
+    </div>
+  );
 }
 
 function LoadState({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
@@ -72,21 +106,30 @@ export function ReviewWorkspace({ reviewId }: { reviewId: string }) {
   const lang = useLang();
   const qc = useQueryClient();
   const { role } = useAdminIdentity();
+  const [done, setDone] = useState<Published | null>(null);
   const key = useMemo(() => ["review-findings", reviewId], [reviewId]);
-  const { data: ws, isError, refetch } = useQuery({ queryKey: key, queryFn: () => fetchReviewFindings(reviewId) });
+  // Once published the page shows its published state and does not fetch the closed review again.
+  const { data: ws, isError, refetch } = useQuery({
+    queryKey: key, queryFn: () => fetchReviewFindings(reviewId), enabled: done === null,
+  });
   const tourId = ws?.tour_id ?? null;
   const { data: row } = useQuery({
     queryKey: ["review-row", reviewId, tourId, lang],
     queryFn: () => fetchRow(reviewId, tourId as string, lang),
     enabled: !!tourId,
   });
+  if (done) return <PublishedState done={done} />;
   if (!ws) return <LoadState failed={isError} onRetry={() => refetch()} />;
-  // A new text (saved draft, published) remounts the form with fresh state; no reset-in-effect (React Compiler rule).
+  // A new text (saved draft) remounts the form with fresh state; no reset-in-effect (React Compiler rule).
   return (
     <WorkspaceForm key={`${ws.text_from}:${ws.text_sha}`} ws={ws} row={row ?? null} {...accessOf(role, ws)} queryKey={key}
       onChanged={async () => {
         await qc.invalidateQueries({ queryKey: ["review-queue"] });
         await refetch();
+      }}
+      onPublished={async (p) => {
+        setDone(p);
+        await qc.invalidateQueries({ queryKey: ["review-queue"] });
       }} />
   );
 }
@@ -156,9 +199,10 @@ function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
   return next;
 }
 
-function WorkspaceForm({ ws, row, readOnly, canLabel, mayPublish, onChanged, queryKey }: {
-  ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; canLabel: boolean; mayPublish: boolean;
-  onChanged: () => Promise<void>; queryKey: readonly unknown[];
+function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, onChanged, onPublished, queryKey }: {
+  ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; closed: boolean; canLabel: boolean;
+  mayPublish: boolean; onChanged: () => Promise<void>; onPublished: (p: Published) => Promise<void>;
+  queryKey: readonly unknown[];
 }) {
   const t = useT(W);
   const td = useT(D);
@@ -171,7 +215,9 @@ function WorkspaceForm({ ws, row, readOnly, canLabel, mayPublish, onChanged, que
   const [tab, setTab] = useState<WorkspaceTab>("days");
   const [showAll, setShowAll] = useState(false);
   const [dialog, setDialog] = useState(false);
-  const act = useReviewActions(ws, onChanged, queryKey);
+  const name = tourName(row, ws, tm("untitledTour"));
+  const act = useReviewActions(ws, onChanged, queryKey,
+    () => onPublished({ name, draftVersion: ws.draft?.version_num ?? null }));
   const fnav = useFindingNav(ws, ed, showAll, setTab, setShowAll);
   useUnloadGuard(ed.dirty);
 
@@ -205,11 +251,12 @@ function WorkspaceForm({ ws, row, readOnly, canLabel, mayPublish, onChanged, que
   return (
     <PageFrame variant="split">
       {confirmDialog}
-      <WorkspaceHeader ws={ws} name={tourName(row, ws, tm("untitledTour"))}
+      <WorkspaceHeader ws={ws} name={name}
         country={row?.country || null} readOnly={readOnly} navCount={fnav.nav.length} activeIndex={fnav.activeIndex}
         onPrev={() => fnav.step(-1)} onNext={() => fnav.step(1)} onBack={back} tab={tab} onTab={setTab}
         dayFindings={itinFindings} fieldFindings={ws.findings.length - itinFindings} />
       <PageFrameBody style={{ flex: 1 }}>
+        {closed && <ClosedNotice />}
         <TabBody tab={tab} ws={ws} ed={ed} readOnly={readOnly} canLabel={canLabel} links={links} showAll={showAll}
           onToggleAll={() => setShowAll((v) => !v)} />
       </PageFrameBody>

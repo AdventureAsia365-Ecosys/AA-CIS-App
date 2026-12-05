@@ -1,7 +1,8 @@
 "use client";
 // app/admin/review/useReviewActions.ts — AA-1376 / AA-1377: the save / publish / checks actions of one review
 // workspace with their busy state (moved out of the old drawer editor unchanged: PUT draft, POST publish on a person's
-// confirmation, or the checks of the saved copy then the checked publish when that setting is off).
+// confirmation, or the checks of the saved copy then the checked publish when that setting is off). After a publish
+// the page shows its published state (onPublished) and never reloads the closed review into the editable form.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -12,7 +13,8 @@ import type { ReviewWorkspace } from "@/lib/reviewDays";
 
 export type Busy = "save" | "publish" | "checks" | null;
 
-export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<void>, queryKey: readonly unknown[]) {
+export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<void>, queryKey: readonly unknown[],
+  onPublished: () => Promise<void>) {
   const t = useT(D);
   const toast = useToast();
   const qc = useQueryClient();
@@ -47,8 +49,10 @@ export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<v
       fail(e, t("publishFailed"));
     } finally {
       setBusy(null);
-      await onChanged();
     }
+    // Published: the review is closed now (superseded), so it is not reloaded into the editable form; the page shows
+    // the published state instead. Refused: reload, the review or the draft may have moved on.
+    await (ok ? onPublished() : onChanged());
     return ok;
   }
 

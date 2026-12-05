@@ -6,6 +6,7 @@
 //   - cpToUnit: a code-point offset as a UTF-16 offset (textarea selection);
 //   - navFindings: every finding in reading order with where it sits (heading, day text, text before Day 1, field),
 //     for the next / previous buttons and the J / K keys;
+//   - workspaceAccess: who may edit / publish; a review that is no longer pending is read only;
 //   - publishBlock / stepStates: the steps of the action bar (fix -> save -> confirm -> publish) and the one reason
 //     Publish to Master is not ready;
 //   - dayChanges / fieldChanges / wordDiff: the before / after of each changed day and field, shown in the confirm
@@ -139,6 +140,38 @@ export function severityCounts(findings: ReviewFinding[]): Record<Severity, numb
   const out: Record<Severity, number> = { block: 0, confirm: 0, warning: 0 };
   for (const f of findings) out[f.severity] += 1;
   return out;
+}
+
+// ── Access ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type AccessInput = {
+  /** content.write: may edit and save a draft. */
+  canWrite: boolean;
+  /** review.act: may label the source check and publish. */
+  canAct: boolean;
+  /** content.publish: may publish. */
+  canPublish: boolean;
+  /** Another person's open draft holds the tour. */
+  draftConflict: boolean;
+  /** The review's status (pending, approved, rejected, superseded, dismissed, ...). */
+  reviewStatus: string;
+};
+
+/** A review the API has closed (published, approved, rejected, superseded, dismissed) is never edited again: a save
+ * on it would start a new draft from the closed version's text, so only a pending review opens editable. */
+export function reviewClosed(status: string): boolean {
+  return status !== "pending";
+}
+
+/** What the signed-in person may do on this review (the BFF and the API check every call again). */
+export function workspaceAccess(a: AccessInput): { readOnly: boolean; closed: boolean; canLabel: boolean; mayPublish: boolean } {
+  const closed = reviewClosed(a.reviewStatus);
+  return {
+    readOnly: closed || !a.canWrite || a.draftConflict,
+    closed,
+    canLabel: a.canAct,
+    mayPublish: !closed && (a.canAct || a.canPublish),
+  };
 }
 
 // ── Steps of the action bar ──────────────────────────────────────────────────────────────────────────────────────

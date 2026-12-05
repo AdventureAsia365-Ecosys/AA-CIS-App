@@ -85,6 +85,12 @@ export const W = defineMessages(
     leaveConfirm: "Leave",
     otherFieldsHelp: "Name, summary, highlights and SEO text of this version.",
     readOnly: "View only",
+    closedTitle: "This review is closed",
+    closedBody: "It was already published, approved or rejected. You can read it here but not edit or publish it. The text "
+      + "shown is the version this review checked, which may differ from the live text on Master.",
+    publishedTitle: "Published to Master",
+    publishedBody: (name: string, v: number | null) =>
+      `${name}: ${v != null ? `draft v${v}` : "your draft"} is now the live text on Master. This review is closed.`,
   },
   {
     backToQueue: "Về hàng chờ duyệt",
@@ -164,5 +170,11 @@ export const W = defineMessages(
     leaveConfirm: "Rời trang",
     otherFieldsHelp: "Tên, tóm tắt, điểm nổi bật và chữ SEO của phiên bản này.",
     readOnly: "Chỉ xem",
+    closedTitle: "Bài duyệt này đã đóng",
+    closedBody: "Bài đã được đưa lên, duyệt hoặc từ chối. Bạn có thể đọc ở đây nhưng không sửa hay đưa lên được. Nội dung "
+      + "hiện ở đây là phiên bản bài duyệt đã kiểm, có thể khác nội dung đang chạy trên Master.",
+    publishedTitle: "Đã đưa lên Master",
+    publishedBody: (name: string, v: number | null) =>
+      `${name}: ${v != null ? `bản nháp v${v}` : "bản nháp của bạn"} giờ là nội dung đang chạy trên Master. Bài duyệt này đã đóng.`,
   },
 );
