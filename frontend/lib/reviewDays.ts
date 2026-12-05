@@ -68,21 +68,22 @@ export type ReviewWorkspace = {
 /** The itinerary with `edits` ({day index: new body}, PREAMBLE: new preamble) put back
  * (services/quality/review_days.join_days). An edited preamble keeps a blank line before the first heading. */
 export function joinDays(preamble: string, days: ReviewDay[], edits: Record<number, string> = {}): string {
-  let out = preamble;
-  if (PREAMBLE in edits) {
-    const next = (edits[PREAMBLE] ?? "").trim();
-    out = next && days.length ? `${next}\n\n` : next;
-  }
-  for (const d of days) {
-    if (!(d.index in edits)) {
-      out += d.heading + d.lead + d.body + d.trail;
-      continue;
-    }
-    const next = (edits[d.index] ?? "").trim();
-    if (d.body || !next) out += d.heading + d.lead + next + d.trail;
-    else out += d.heading + "\n" + next + (d.lead.includes("\n") ? d.lead : d.lead ? "\n\n" : "");
-  }
+  let out = PREAMBLE in edits ? editedPreamble(edits[PREAMBLE], days.length > 0) : preamble;
+  for (const d of days) out += d.index in edits ? editedDay(d, edits[d.index]) : d.heading + d.lead + d.body + d.trail;
   return out;
+}
+
+/** An edited preamble, trimmed, with a blank line before the first heading when there is one. */
+function editedPreamble(value: string | undefined, hasDays: boolean): string {
+  const next = (value ?? "").trim();
+  return next && hasDays ? `${next}\n\n` : next;
+}
+
+/** One day with an edited body (trimmed); a day whose stored body was empty gets it on the line under the heading. */
+function editedDay(d: ReviewDay, value: string | undefined): string {
+  const next = (value ?? "").trim();
+  if (d.body || !next) return d.heading + d.lead + next + d.trail;
+  return d.heading + "\n" + next + (d.lead.includes("\n") ? d.lead : d.lead ? "\n\n" : "");
 }
 
 /** The findings of one day, most severe first, then in text order. */
@@ -120,24 +121,32 @@ export function showPreamble(ws: Pick<ReviewWorkspace, "preamble" | "days">, edi
 /** A piece of text: plain, highlighted for a finding, and / or inside a fact line copied from the source. */
 export type Piece = { text: string; finding: ReviewFinding | null; fact: boolean };
 
-/** `text` cut into pieces (code-point offsets). Findings: overlapping spans keep the first, most severe. Fact spans
- * are a background layer under the findings (a finding inside a fact line stays visible). */
-export function highlight(text: string, findings: ReviewFinding[], facts: Span[] = []): Piece[] {
-  const chars = Array.from(text);
-  const n = chars.length;
-  const clip = (s: number, e: number) => ({ s: Math.max(0, s), e: Math.min(n, e) });
+type Cut = { s: number; e: number };
+
+/** The finding spans to mark, clipped to the text: overlapping spans keep the first (earliest, then longest). */
+function shownSpans(findings: ReviewFinding[], clip: (s: number, e: number) => Cut): (Cut & { f: ReviewFinding })[] {
   const spans = findings
     .filter((f) => f.start != null && f.end != null && f.end > f.start)
     .map((f) => ({ ...clip(f.start as number, f.end as number), f }))
     .filter((x) => x.e > x.s)
     .sort((a, b) => a.s - b.s || b.e - a.e);
-  const shown: { s: number; e: number; f: ReviewFinding }[] = [];
+  const shown: (Cut & { f: ReviewFinding })[] = [];
   let at = 0;
   for (const sp of spans) {
     if (sp.s < at) continue;                       // overlaps a span already shown
     shown.push(sp);
     at = sp.e;
   }
+  return shown;
+}
+
+/** `text` cut into pieces (code-point offsets). Findings: overlapping spans keep the first, most severe. Fact spans
+ * are a background layer under the findings (a finding inside a fact line stays visible). */
+export function highlight(text: string, findings: ReviewFinding[], facts: Span[] = []): Piece[] {
+  const chars = Array.from(text);
+  const n = chars.length;
+  const clip = (s: number, e: number) => ({ s: Math.max(0, s), e: Math.min(n, e) });
+  const shown = shownSpans(findings, clip);
   const factSpans = facts.map((x) => clip(x.start, x.end)).filter((x) => x.e > x.s);
   const cuts = [...new Set([0, n, ...shown.flatMap((x) => [x.s, x.e]), ...factSpans.flatMap((x) => [x.s, x.e])])]
     .sort((a, b) => a - b);

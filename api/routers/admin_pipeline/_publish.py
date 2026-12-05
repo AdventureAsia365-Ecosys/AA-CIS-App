@@ -175,8 +175,8 @@ async def human_attest_gate(conn: Any, *, tour_id: str, version: Any, text_sha_i
     transaction. Refusals: 409 ``human_attest_off`` (cis.content.human_attest_publish is off: re-validate instead),
     409 ``stale_text`` (the text changed since the person read it), 422 ``structural_errors`` and 422
     ``confirmation_required``, each with the findings (day + position); which findings a tick may clear is the setting
-cis.content.human_attest_confirm_codes, read here (a finding it leaves out is a structural error). Returns the attestation to stamp on the
-    version (metadata.human_attest); never writes revalidate_passed."""
+    cis.content.human_attest_confirm_codes, read here (a finding it leaves out is a structural error). Returns the
+    attestation to stamp on the version (metadata.human_attest); never writes revalidate_passed."""
     from services.quality import human_attest, review_days
     if not await human_attest.attest_on(conn):
         raise HTTPException(status_code=409, headers={"X-Error-Code": "human_attest_off"}, detail={

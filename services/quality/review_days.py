@@ -295,20 +295,23 @@ def _markup_findings(content, days, preamble: str) -> list[dict]:
     return out
 
 
+def _no_heading_findings(itinerary: str) -> list[dict]:
+    """An itinerary with text but no canonical heading: each line that looks like a heading, marked in the
+    whole-itinerary editor (the preamble), or one finding without a place when no line does."""
+    out = [_finding(DAY_HEADING_UNREADABLE, BLOCK,
+                    "This line looks like a day heading but cannot be read as one (write 'Day N — Title' on its own "
+                    "line)", field="aa_itineraries", start=m.start(), end=m.end())
+           for m in _DAYISH_LINE_RE.finditer(itinerary)]
+    return out or [_finding(DAY_HEADING_UNREADABLE, BLOCK,
+                            "No day heading can be read: each day starts with a line like 'Day 1 — Title'",
+                            field="aa_itineraries")]
+
+
 def _structure_findings(preamble: str, days: list[Day], itinerary: str, source: Mapping[str, Any]) -> list[dict]:
     from services.content_generation.graph import itinerary_day_gap
-    out = []
     if itinerary.strip() and not days:
-        lines = list(_DAYISH_LINE_RE.finditer(itinerary))
-        for m in lines:     # the lines that look like a heading, marked in the whole-itinerary editor (the preamble)
-            out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK,
-                                "This line looks like a day heading but cannot be read as one (write 'Day N — Title' "
-                                "on its own line)", field="aa_itineraries", start=m.start(), end=m.end()))
-        if not lines:
-            out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK,
-                                "No day heading can be read: each day starts with a line like 'Day 1 — Title'",
-                                field="aa_itineraries"))
-        return out
+        return _no_heading_findings(itinerary)
+    out = []
     previous_last = 0
     for d in days:
         if not d.body.strip():
