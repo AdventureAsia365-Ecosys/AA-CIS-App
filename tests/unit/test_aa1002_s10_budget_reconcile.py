@@ -395,7 +395,7 @@ def test_the_usage_key_is_refused_outside_aa_llm_before_any_read(monkeypatch):
 
 # ── reconcile: one run against a fake database ────────────────────────────────────────────────────────────────────
 
-def _anthropic_conn(enabled=False):
+def _anthropic_conn(enabled=True):
     return ProviderConnection(connection_key="anthropic-direct", kind="anthropic", auth_mode="api_key",
                               label="anthropic", data_scope="vendor_direct", enabled=enabled,
                               secret_name="aa-llm/dev/anthropic-direct", base_url="https://api.anthropic.com")
@@ -451,11 +451,14 @@ class Pool:
         return self._acq()
 
 
-def _ce(service, day, usage, fetched_at, credit=None, account="444455556666", split=True):
-    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw)."""
+def _ce(service, day, usage, fetched_at, credit=None, account="444455556666", split=True, usage_types=None):
+    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw). An "Amazon Bedrock"
+    row carries its usage-type split (AA-1279) unless ``usage_types`` is False."""
     net = Decimal(usage) + Decimal(credit or 0)
     types = {"Usage": float(usage), **({"Credit": float(credit)} if credit is not None else {})}
     raw = {"Keys": [service], **({"record_types": types} if split else {})}
+    if service == "Amazon Bedrock" and usage_types is not False:
+        raw["usage_types"] = usage_types or {}
     return {"account_id": account, "service": service, "period_start": day, "amount_usd": net,
             "raw": json.dumps(raw), "fetched_at": fetched_at}
 
@@ -598,6 +601,7 @@ def test_the_ce_fetch_keeps_the_net_amount_and_the_record_types(monkeypatch):
          "NextPageToken": "t1"},
         {"ResultsByTime": [{"TimePeriod": period, "Groups": [group("Amazon Bedrock", "Credit", "-2.5"),
                                                              group("Amazon EC2", "Usage", "1")]}]},
+        {"ResultsByTime": [{"TimePeriod": period, "Groups": []}]},       # AA-1279: the Bedrock usage types
     ]
     monkeypatch.setattr(ce_mod, "_get_ce_client", lambda account: client)
     rows = {r["service"]: r for r in ce_mod._fetch_one_account_cost("acc2", "2026-10-28", "2026-10-29")}
@@ -622,7 +626,7 @@ def test_a_failing_source_is_that_connections_error_only(monkeypatch):
 
 def test_an_azure_connection_has_no_source():
     db = ReconcileDB(conns=[ProviderConnection(connection_key="azure-1", kind="azure_openai", auth_mode="api_key",
-                                               label="a", data_scope="vendor_direct",
+                                               label="a", data_scope="vendor_direct", enabled=True,
                                                secret_name="aa-llm/dev/azure-1")])
     asyncio.run(reconcile.reconcile(Pool(db), days=1, today=TODAY))
     row = _upserts(db)[("azure-1", date(2026, 10, 29))]
@@ -662,7 +666,7 @@ def test_the_nightly_run_is_queued_once_a_day_from_02_utc(monkeypatch):
     assert asyncio.run(job.enqueue_nightly(pool, now=late)) == ("j-1", True, TODAY)
     kw = enqueue.await_args.kwargs
     assert kw["idempotency_key"] == "llm_cost_reconcile:2026-10-30"
-    assert enqueue.await_args.args[2] == {"trigger": "schedule", "days": 3, "end_day": "2026-10-29"}
+    assert enqueue.await_args.args[2] == {"trigger": "schedule", "days": 7, "end_day": "2026-10-29"}
     pool.fetchval = AsyncMock(return_value=True)
     assert asyncio.run(job.enqueue_nightly(pool, now=late))[1] is False
 
@@ -811,7 +815,7 @@ def test_costs_shows_budgets_and_the_latest_reconcile(monkeypatch):
     ])
     out = asyncio.run(llm_connections.costs(conn, days=14))
     rows = {r["connection_key"]: r for r in out["connections"]}
-    assert out["schema_ready"] and out["tolerance"] == {"usd": 0.05, "pct": 5.0}
+    assert out["schema_ready"] and out["tolerance"] == {"usd": 0.01, "pct": 5.0, "rule": "noise_floor_then_pct"}
     assert rows["acc3"]["budget"]["state"] == "alert" and rows["acc3"]["budget"]["month_calls"] == 7
     assert rows["acc3"]["reconcile"]["last"]["provider_usd"] == 1.01
     assert rows["anthropic-direct"]["budget"] is None

@@ -334,16 +334,29 @@
   `LLM_DEPLOYMENT_ROUTING=off` (Converse on the satellite, `openai_chat`; an Anthropic deployment over budget falls
   through to the satellite unless that is over budget too). At `alert_pct` one admin bell +
   ops e-mail per connection per 24 h. Job kind `llm_cost_reconcile` (`services/llm_cost/reconcile.py`, nightly from
-  02:00 UTC via the ops metrics sampler, last 3 days, `LLM_COST_RECONCILE=off`; manual
+  02:00 UTC via the ops metrics sampler, the last `cis.spend.llm_reconcile_nightly_days` days (default 7),
+  `LLM_COST_RECONCILE=off`; manual
   `POST /admin/llm-connections/reconcile`) writes one `shared.llm_cost_reconcile` row per connection and UTC day:
   logged cost vs the provider's figure — Bedrock from the STORED Cost Explorer snapshot of the connection's account (no
   live CE call; the GROSS usage from the snapshot's RECORD_TYPE split, since the net amount has credits netted in:
   acc3 is billed against a credit; a day stored before the split, or any figure below zero, is `no_data`, never
   alerted; one connection's failure never stops the others), Anthropic Admin API cost report / OpenAI organization costs only with a read-only usage key NAMED in
   the policy (`usage_secret_name`, `aa-llm/` only, read by `connections.resolve_usage_key`; hosts are code
-  constants), Azure unsupported. Tolerance max($0.05, 5 %); a settled mismatch raises one bell per 24 h; rows older
-  than 400 days are pruned by the job. Admin: `GET /admin/llm-connections/costs`, the policy fields in the same
-  PATCH; UI: Connections tab (Budget column, drawer "Budget and cost check").
+  constants), Azure unsupported. Rule (AA-1279, CIS 524 settings): a gap below `cis.spend.llm_reconcile_noise_floor_usd`
+  (0.01 USD) is ok, else ok only within `cis.spend.llm_reconcile_tolerance_pct` (5 %) of the provider figure (the old
+  max($0.05, 5 %) passed a day 1,924 % off); a settled mismatch raises one bell per 24 h; rows older than 400 days are
+  pruned by the job. AA-1279 also: switched-off connections write no row (their spend counts in an enabled peer on the
+  same AWS account, or in a row of their own when they have spend); the Cost Explorer check stores the "Amazon
+  Bedrock" usage by usage type and the figure compared leaves out Guardrail units (the CRM scrub; a row stored before
+  that split is a mismatch only when the ledger is above even the gross figure, else `no_data`); the LLM serving
+  account is fetched through its Cost Explorer reader role, filtered on its own account (it is the payer of the LLM
+  fallback account); `cis.spend.llm_reconcile_billing_view_changes` names accounts that changed payer (a day before the
+  change is compared only with a fetch from before it, or `trust_after_days` after it); the job result carries
+  `coverage` (share of the window's logged spend compared / matched). Gateway status: each anthropic / openai row of
+  `GET /admin/ai-gateway/providers` carries `vendor_cost` (`services/llm_cost/vendor_status.py`: `not_connected`
+  without a usage key, the vendor's month-to-date figure, the credit left on the vendor's figures; stored rows only).
+  Admin: `GET /admin/llm-connections/costs`, the policy fields in the same PATCH; UI: Connections tab (Budget column,
+  drawer "Budget and cost check").
 - **Reliability part 1** (AA-1018, no migration): a **connection-level circuit** derived from the deployment rows of
   `shared.llm_provider_health` (`breaker.connection_health`, shown as `model_key "*"`; not stored, because
   `model_key` references the catalog). It trips only on account-wide signals newer than the connection's last answered

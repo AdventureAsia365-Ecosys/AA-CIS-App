@@ -1,0 +1,757 @@
+{
+ "object": "page",
+ "data": [
+  {
+   "object": "bucket",
+   "start_time": 1793491200,
+   "end_time": 1793577600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1793577600,
+   "end_time": 1793664000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1793664000,
+   "end_time": 1793750400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1793750400,
+   "end_time": 1793836800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1793836800,
+   "end_time": 1793923200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1793923200,
+   "end_time": 1794009600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794009600,
+   "end_time": 1794096000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794096000,
+   "end_time": 1794182400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794182400,
+   "end_time": 1794268800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794268800,
+   "end_time": 1794355200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794355200,
+   "end_time": 1794441600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794441600,
+   "end_time": 1794528000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794528000,
+   "end_time": 1794614400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794614400,
+   "end_time": 1794700800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794700800,
+   "end_time": 1794787200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794787200,
+   "end_time": 1794873600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794873600,
+   "end_time": 1794960000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1794960000,
+   "end_time": 1795046400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795046400,
+   "end_time": 1795132800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795132800,
+   "end_time": 1795219200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795219200,
+   "end_time": 1795305600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795305600,
+   "end_time": 1795392000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795392000,
+   "end_time": 1795478400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795478400,
+   "end_time": 1795564800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795564800,
+   "end_time": 1795651200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795651200,
+   "end_time": 1795737600,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.2,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795737600,
+   "end_time": 1795824000,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.23,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795824000,
+   "end_time": 1795910400,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.26,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795910400,
+   "end_time": 1795996800,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.29,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  },
+  {
+   "object": "bucket",
+   "start_time": 1795996800,
+   "end_time": 1796083200,
+   "results": [
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.32,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, input",
+     "project_id": "proj_zz"
+    },
+    {
+     "object": "organization.costs.result",
+     "amount": {
+      "value": 0.05,
+      "currency": "usd"
+     },
+     "line_item": "zz-model, output",
+     "project_id": "proj_zz"
+    }
+   ]
+  }
+ ],
+ "has_more": false,
+ "next_page": null
+}

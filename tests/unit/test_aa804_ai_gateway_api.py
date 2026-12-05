@@ -322,6 +322,7 @@ def stubs(monkeypatch):
     # AA-1025 B3 / B5: no provider circuit row and no credit ledger connection (tests in test_aa1025_b3b5_*.py)
     monkeypatch.setattr(gw, "_read_circuits", no_rows)
     monkeypatch.setattr(gw, "_read_credit", no_rows)
+    monkeypatch.setattr(gw, "_read_vendor_costs", no_rows)      # AA-1279 (tests in test_aa1279_vendor_status.py)
 
 
 def test_read_providers_lists_every_paid_source(stubs):

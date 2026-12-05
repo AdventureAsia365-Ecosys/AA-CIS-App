@@ -306,6 +306,8 @@ def test_read_providers_lays_the_circuit_and_the_balance_on_the_rows(monkeypatch
     monkeypatch.setattr(gw, "_read_circuits", lambda pool, now: fixed({"dataforseo": {"state": "open"}}))
     monkeypatch.setattr(gw, "_read_credit", lambda pool: fixed(
         {"openai-direct": {"usd": 4.0, "below_threshold": True, "threshold_usd": 5.0}}))
+    monkeypatch.setattr(gw, "_read_vendor_costs", lambda pool, now: fixed(
+        {"openai-direct": {"state": "not_connected"}}))
     out = asyncio.run(gw.read_providers(base._provider_pool(), now=base.NOW))
     by = {p["key"]: p for p in out["providers"]}
     assert by["dataforseo"]["status"] == "open" and by["dataforseo"]["circuit"] == {"state": "open"}

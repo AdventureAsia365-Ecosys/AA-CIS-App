@@ -314,12 +314,16 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     line non-empty and one line, one hashtag; the disclosure can be reworded, never blanked.
     ``cis.spend.fixed_plan_costs_usd`` (AA-1197, CIS 503): plans with usd 0..100000 and a from / to month window.
     ``cis.spend.aws_monthly_budgets_usd`` / ``aws_app_monthly_budgets_usd`` / ``aws_credits_usd`` (AA-1197 item 4,
-    CIS 506): known account keys or well-formed App tags, a credit entry ``{"usd", "expires_on"}``."""
+    CIS 506): known account keys or well-formed App tags, a credit entry ``{"usd", "expires_on"}``.
+    ``cis.spend.llm_reconcile_billing_view_changes`` (AA-1279, CIS 524): connection keys with a ``changed_on`` date and
+    an optional ``trust_after_days``."""
     from api.services import aws_budget_settings, cost_statement_settings
     from services.acp_content_writing import ai_disclosure_setting
+    from services.llm_cost import reconcile_settings
 
     checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
               cost_statement_settings.KEY: cost_statement_settings.value_problem,
+              reconcile_settings.VIEW_CHANGES: reconcile_settings.value_problem,
               **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None

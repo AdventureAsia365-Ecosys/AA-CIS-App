@@ -597,8 +597,15 @@ async def costs(conn, *, days: int = 14) -> dict:
                           "last": history[0] if history else None, "days": history},
         })
     return {"schema_ready": policies is not None and recent is not None, "connections": rows,
-            "tolerance": {"usd": cost_reconcile.TOLERANCE_USD, "pct": cost_reconcile.TOLERANCE_PCT},
+            "tolerance": _tolerance_view(),
             "window_days": days}
+
+
+def _tolerance_view() -> dict:
+    """AA-1279: the reconciliation rule in force (CIS 524 settings): ``usd`` = the noise floor (a smaller gap is never a
+    mismatch), ``pct`` = the tolerance in percent of the provider figure."""
+    policy = cost_reconcile.read_policy()
+    return {"usd": policy.noise_floor_usd, "pct": policy.tolerance_pct, "rule": "noise_floor_then_pct"}
 
 
 async def start_reconcile(pool, *, days: int, end_day, actor: str) -> dict:

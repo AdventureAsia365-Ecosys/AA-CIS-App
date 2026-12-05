@@ -143,7 +143,7 @@ export const CONNECTIONS = defineMessages(
     reconcileLast: "Last check",
     reconcileNever: "Not checked yet",
     reconcileNote: (gap: string, pct: number) =>
-      `A day differs when the gap is above ${gap} or ${pct}% of the provider's figure. Provisional days (the provider may still revise them) never raise an alert.`,
+      `A day differs when the gap is ${gap} or more and above ${pct}% of the provider's figure. Provisional days (the provider may still revise them) never raise an alert.`,
     stOk: "Matches",
     stMismatch: "Differs",
     stNotConfigured: "Not configured",
@@ -306,7 +306,7 @@ export const CONNECTIONS = defineMessages(
     reconcileLast: "Lần đối soát gần nhất",
     reconcileNever: "Chưa đối soát",
     reconcileNote: (gap: string, pct: number) =>
-      `Một ngày bị coi là lệch khi chênh lệch lớn hơn ${gap} hoặc ${pct}% số của nhà cung cấp. Ngày tạm tính (nhà cung cấp có thể còn sửa số) không bao giờ gửi cảnh báo.`,
+      `Một ngày bị coi là lệch khi chênh lệch từ ${gap} trở lên và lớn hơn ${pct}% số của nhà cung cấp. Ngày tạm tính (nhà cung cấp có thể còn sửa số) không bao giờ gửi cảnh báo.`,
     stOk: "Khớp",
     stMismatch: "Lệch",
     stNotConfigured: "Chưa cấu hình",
