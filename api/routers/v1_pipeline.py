@@ -575,13 +575,7 @@ async def approve_review(
         held_restore = gate_row is not None and await lifecycle_policy.held_master_version(conn, review_id)
         from api.routers.admin_pipeline._publish import lock_kw, review_publish_gate
         await review_publish_gate(conn, request, review_id, tenant_id)   # AA-1146 D1: the two-person rule
-        # AA-1377: the one human-edit rule (services/quality/human_attest.cleared): a human-edited version passes with a
-        # passing re-validation, or with the person's attestation of this very text while the switch is on. The claim
-        # below re-checks it in its WHERE (attest_ok holds only while edited_at is the one this check read).
-        attest_ok = bool(gate_row is not None and gate_row["human_edited"]
-                         and gate_row.get("revalidate_passed") is not True
-                         and await human_attest.cleared_in(conn, gate_row))
-        attest_edited_at = gate_row.get("edited_at") if attest_ok else None
+        attest_ok, attest_edited_at = await human_attest.claim_args(conn, gate_row)   # AA-1377: the human-edit rule
         if held_restore:
             policy_keep = True
         elif gate_row is not None and not gate_row["human_edited"]:
@@ -632,11 +626,8 @@ async def approve_review(
                         headers={"X-Error-Code": SOURCE_NOT_LIVE},
                     )
             if pending and pending["blocked"] and not attest_ok:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Human-edited content must pass re-validation before approve "
-                           "(revalidate_passed is not TRUE). Run re-validate and retry.",
-                )
+                raise HTTPException(status_code=409, detail="Human-edited content must pass re-validation (or carry a "
+                                    "valid attestation) before approve. Run re-validate and retry.")
             raise HTTPException(status_code=409, detail="Review already processed or not found")
 
         generated_content_id = str(claimed["generated_content_id"])

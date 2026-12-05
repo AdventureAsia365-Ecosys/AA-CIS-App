@@ -480,12 +480,10 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/run-tour"): CONTENT_WRITE, ("POST", "/admin/run-tour-async"): CONTENT_WRITE,
     ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
     # admin_pipeline — Review Queue + tour edits, every staff role
-    ("POST", "/admin/review-queue/{review_id}/approve"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
+    **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
+       for a in ("approve", "publish")},
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT for a in ("reject", "dismiss", "supersede")},
-    # AA-845 — a reviewer marks one sentence "unsupported" (a1_claim_supported truth=False)
-    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT,
-    # AA-1377 — Publish to Master of a human-edited version: the roles that approve today
-    ("POST", "/admin/review-queue/{review_id}/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
+    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT,   # AA-845: one sentence "unsupported"
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

@@ -28,7 +28,8 @@ from api.routers.admin_pipeline._shared import _as_list, _is_uuid, router
 from api.routers.admin_pipeline.drafts import AttestBody, publish_open_draft
 from api.services import content_publish_gate as gate
 from services.content_generation import tour_draft as td
-from services.quality import human_attest, review_days
+from services.quality import human_attest
+from services.quality import review_days as day_checks
 
 _REVIEW_SQL = f"""
     SELECT rq.id::text AS review_id, rq.tour_id::text AS tour_id, rq.review_status::text AS review_status,
@@ -53,7 +54,7 @@ _OPEN_DRAFT_SQL = f"""
 """
 
 
-def _json(value: Any, default):
+def _jsonish(value: Any, default):
     if value is None:
         return default
     if isinstance(value, (dict, list)):
@@ -68,7 +69,7 @@ def _json(value: Any, default):
 def _notes(failure_summary: Optional[str], issues: Any) -> list[str]:
     """The tour-level remarks: the review's reason line and the AI judge's general issues (text only)."""
     out = [failure_summary.strip()] if failure_summary and failure_summary.strip() else []
-    for i in _json(issues, []):
+    for i in _jsonish(issues, []):
         text = i if isinstance(i, str) else (i.get("issue") or i.get("message") or i.get("detail")
                                               if isinstance(i, dict) else None)
         if text and str(text).strip() and str(text).strip() not in out:
@@ -82,7 +83,7 @@ async def _unsupported(conn: Any, source: dict, current: dict, stored_meta: Any)
     sentence the person rewrote has a new key and no verdict), and the reviewer's own 'not in the source' marks."""
     from services.content_generation import grounding as gr
     out: list[dict] = []
-    grounding = _json(stored_meta, {}).get("grounding")
+    grounding = _jsonish(stored_meta, {}).get("grounding")
     for v in (grounding.get("violations") or []) if isinstance(grounding, dict) else []:
         if isinstance(v, dict) and v.get("sentence"):
             out.append({"field": v.get("field"), "day": v.get("day"), "sentence": v["sentence"],
@@ -129,7 +130,7 @@ async def _workspace(conn: Any, review_id: str) -> dict:
     current = draft if mine else row
     source, words, country = await attest_inputs(conn, row["tour_id"])
     fields = td.fields_of(current)
-    view = review_days.findings(fields, source=source, forbidden_words=words, country=country,
+    view = day_checks.findings(fields, source=source, forbidden_words=words, country=country,
                                 unsupported=await _unsupported(conn, source, fields, row["metadata"]))
     return {
         "review_id": row["review_id"], "tour_id": row["tour_id"], "review_status": row["review_status"],

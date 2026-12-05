@@ -104,6 +104,16 @@ async def cleared_in(conn: Any, row: Any) -> bool:
     return cleared(row, attest_on=await attest_on(conn))
 
 
+async def claim_args(conn: Any, row: Any) -> tuple[bool, Any]:
+    """(attested, edited_at) for the Review Queue approve (api/routers/v1_pipeline.approve_review): ``attested`` = a
+    human-edited version without a passing re-validation is cleared by its attestation; its claim UPDATE re-checks it
+    in the WHERE only while ``edited_at`` is the one read here (an edit in between voids it)."""
+    if row is None or not _get(row, "human_edited") or _get(row, "revalidate_passed") is True:
+        return False, None
+    ok = await cleared_in(conn, row)
+    return ok, (_get(row, "edited_at") if ok else None)
+
+
 def _default() -> bool:
     try:
         from shared import settings
