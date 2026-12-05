@@ -31,7 +31,7 @@
   rewritten sentence by sentence against the source (one `s1_flag_fix` call); what is still
   unsupported after revalidate → `manual_check` (A2). Master content is the one place this check
   exists — T3 grounds tenant rewrites against master content, not the raw source.
-  Ground truth for the Jev Question (AA-845): in the Review Queue drawer ("Source check") a reviewer
+  Ground truth for the Jev Question (AA-845): in a Review Queue review ("Source check" tab) a reviewer
   marks single sentences unsupported (`decision_log.outcome` truth=false for that sentence only); a
   Review approve stamps truth=true on the rest, a Review reject stamps nothing (it judges the whole
   version). `GET /admin/decisions/claim-sample` rebuilds a stratified sentence sample (+ the source
@@ -344,9 +344,17 @@
     is a finding too (`part: "heading"`, its span inside the heading); each day also carries `source_facts`, the spans
     of its fact clauses that state a fact of the same source day ("Overnight: hut. Meals: breakfast, lunch." matched
     clause by clause wherever it sits in a line, case and end stop aside, "Accommodation" / "Hotel" / "Overnight" as
-    one fact, meals by their set; marked as copied in the drawer, not findings). The drawer shows only the flagged
-    days, highlighted, each body editable and the heading's title editable after its locked "Day N — " prefix (the day
-    number never changes), the source day beside it; text before
+    one fact, meals by their set; marked as copied in the editor, not findings). A queue row opens the review as its
+    own full-width page, `/admin/review/[id]` (S305 UX rework; it replaced a 760 px drawer): a sticky header (tour,
+    country, version, "2 days to fix · 3 findings", previous / next finding and the J / K keys, tabs Days / Other
+    fields / Source check), then only the flagged days, each with the source day on the left (read only) and ONE editor
+    for the day's text on the right with the finding spans highlighted inside it (they follow the words while the
+    person types and drop out once rewritten), the findings listed under it with full labels ("Must fix", "Needs your
+    confirmation", "Check against the source"), the heading's title editable after its locked "Day N — " prefix (the
+    day number never changes); a sticky bottom bar follows the steps fix → save draft → confirm → publish ("Why you
+    edited", Save draft, "Review and publish"), and the confirm step shows the before / after of every changed day and
+    field (the review's version against the saved draft) next to the confirmations, so stray text is seen before it
+    goes live; text before
     the first heading, or the whole itinerary when no canonical heading can be read (or it is empty), is edited as one
     block, so a tour with a legacy itinerary can be fixed there too; a save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
