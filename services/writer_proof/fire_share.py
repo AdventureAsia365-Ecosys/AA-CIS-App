@@ -8,7 +8,7 @@ For the S1 writer (a1) that put the `w5-s1` DRY plan at 15.078 USD against its 8
 (S285 C1) a small paid run of the fire step alone on the proof's own outputs to measure it first.
 
 What it runs. The fire step only, exactly as `instrument.judge_output` runs it (the R1 extraction instrument the fresh
-pools were fired with, `fresh_pool.FIRE_CANDIDATE`, prompt v1, on the pinned candidate; one call per field per vote,
+pools were fired with, `instrument.fire_instrument`: prompt v1 on the pinned candidate; one call per field per vote,
 `votes` of the pinned registration), on the stored control output (arm A) of every sample item of the
 pre-registration, read through `eval_judge.evidence_view` as the run reads it. No step 1 / step 2 call, no writer call.
 Each call goes through the Model Gateway (`r1.gateway_call`) and writes one shared.llm_call_log row
@@ -244,7 +244,7 @@ async def read_inputs(pool, pre: pr.Prereg) -> dict:
     else:
         try:
             p = wi.pinned(str(judge["instrument"]))
-            fire = wi.fire_instrument()
+            fire = wi.fire_instrument(p)
         except wi.InstrumentRefused as e:
             blocking.append(str(e))
     out: dict[str, Any] = {"golden_set": None if gs is None else f"{gs['name']}@{gs['version']}", "samples": samples,

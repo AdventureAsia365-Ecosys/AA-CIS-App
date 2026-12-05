@@ -30,7 +30,7 @@ def _item(n, claim, label="ok", writer="t9_blog", source=SOURCE, field_text=FIEL
                    field_text, source, ("Day 2: Climb to the top of Mount Selk.",), "held_out")
 
 
-def _resp(content, model="gpt-6-luna-openai", conn="openai-direct", cost=0.0004):
+def _resp(content, model=r1.EXPERIMENT_CANDIDATE[0], conn=r1.EXPERIMENT_CANDIDATE[1], cost=0.0004):
     return types.SimpleNamespace(content=content, model_used=model, connection_key=conn, satellite_account=None,
                                  cost_usd=cost, input_tokens=100, output_tokens=20, provider="openai",
                                  stop_reason="stop", fallback_used=False)
@@ -47,7 +47,8 @@ def test_v1_stays_the_default_and_keeps_its_ids_and_texts():
     assert inst.prompt == pr.DEFAULT == "v1" and inst.id == "gpt-6-luna-openai@openai-direct:entailment"
     assert r1.ENTAILMENT_SYSTEM is pr.ENTAILMENT_SYSTEM and "SOURCE LINES" in r1.calls([_item(1, "x y z")], inst)[0][0]
     assert r1.calls([_item(1, "x y z")], inst)[0][0] == r1.entailment_prompt(_item(1, "x y z"))
-    assert [i.id for i in r1.instruments()][0] == "gpt-6-luna-openai@openai-direct:entailment"
+    # AA-1212 (tech lead S305): the default candidate is GPT-6 Luna on acc1; the twin is still named explicitly
+    assert [i.id for i in r1.instruments()][0] == "gpt-6-luna@acc1:entailment"
 
 
 def test_v2_is_selectable_has_its_own_id_and_reads_the_whole_source_and_context():

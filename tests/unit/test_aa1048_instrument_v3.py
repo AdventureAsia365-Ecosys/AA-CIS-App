@@ -11,7 +11,7 @@ from services.ground_truth import prompts as pr
 from services.ground_truth import r1
 from tests.unit.test_aa1048_instrument_v2 import LIM, _h, _item, _pool, _resp
 
-GPT = ("gpt-6-luna-openai", "openai-direct")
+GPT = r1.EXPERIMENT_CANDIDATE                 # AA-1212: the default candidate (acc1)
 
 
 def _inst(prompt):
@@ -31,7 +31,7 @@ def test_earlier_versions_keep_the_hash_their_records_name():
 
 def test_v3_is_selectable_with_its_own_id_and_v2_user_prompts():
     v3, v2 = _inst("v3"), _inst("v2")
-    assert v3.id == "gpt-6-luna-openai@openai-direct:entailment#v3"
+    assert v3.id == "gpt-6-luna@acc1:entailment#v3"
     assert v3.prompt_version.tag.startswith("aa1048-r1-v3@")
     item = _item(1, "Reach the summit of Mount Selk.")
     assert r1.calls([item], v3)[0][0] == r1.calls([item], v2)[0][0]                           # same user prompt
@@ -102,7 +102,7 @@ def test_exclude_drops_the_earlier_subset_but_keeps_the_relabels():
 
 def _report(subset, votes_for, **kw):
     votes = {p.item.claim_hash[:16]: votes_for(p) for p in subset}
-    return {"mode": "live", "run_id": "0123456789ab", "instrument": "gpt-6-luna-openai@openai-direct:entailment#v2",
+    return {"mode": "live", "run_id": "0123456789ab", "instrument": _inst("v2").id,
             "prompt_version": pr.get("v2").tag, "calls": 3 * len(subset), "spent_usd": 0.0003 * len(subset),
             "stopped": None, "votes": votes, **kw}
 

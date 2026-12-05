@@ -35,6 +35,8 @@ the v7 run needs a new fresh pool whose manifest excludes it and every shaping r
   python -m services.ground_truth.two_step run --pool <pool.jsonl> (--fresh <manifest.json> | --exclude <report> ...)
       [--steps v6] [--candidate <model>@<connection>] [--trial N | --limit N] [--live --confirm-spend] [--cap USD]
       [--measured <two-step report>] [--with-reasons] [--out <json>]
+      --candidate defaults to the step set's registered candidate (v5-v7: the OpenAI API twin they were registered
+      on), else gpt-6-luna@acc1 (AA-1212, tech lead S305: a new registration names acc1 first).
       DRY RUN by default: the subset, the plan and its cost estimate (step 2 priced as if every claim reached it), the
       pre-registration check and the out-of-sample check; no client, no call. A paid run needs --live, --confirm-spend
       and exactly one of --trial / --limit within the settings below, the committed pre-registration matching the
@@ -128,6 +130,16 @@ def step_limits() -> StepLimits:
         route_tp_min=float(settings.get("cis.quality.claim_two_step_route_tp_min_pct")) / 100.0,
         judge_tp_keep_min=float(settings.get("cis.quality.claim_two_step_judge_tp_keep_min_pct")) / 100.0,
         judge_fp_drop_min=float(settings.get("cis.quality.claim_two_step_judge_fp_drop_min_pct")) / 100.0)
+
+
+def run_candidate(candidate: Optional[str], prereg: dict) -> str:
+    """The candidate of a run: the one named (--candidate), else the one its pre-registration recorded (a registered
+    step set keeps the instrument it was registered on: v5-v7 name the OpenAI API twin), else the experiment default
+    instrument_eval.DEFAULT_CANDIDATE (GPT-6 Luna on acc1, AA-1212)."""
+    if candidate:
+        return candidate
+    registered = prereg.get("candidate")
+    return registered if isinstance(registered, str) and registered else ev.DEFAULT_CANDIDATE
 
 
 def instruments(candidate: str, steps: str = DEFAULT_STEP_SET) -> dict[str, r1.Instrument]:
@@ -683,11 +695,11 @@ def cmd_run(a: argparse.Namespace) -> tuple[int, dict]:
     fresh = ev.refresh_settings() if a.live else None
     lim, slim = ev.limits(), step_limits()
     n = ev.gate(a, lim)
-    insts = instruments(a.candidate, sset.id)
-    pool_text = _read(a.pool)
-    pool_digest = pool_sha256(pool_text)[:16]
     prereg_path = Path(a.preregistration) if a.preregistration else sset.preregistration
     prereg_file = load_preregistration(prereg_path)
+    insts = instruments(run_candidate(a.candidate, prereg_file), sset.id)
+    pool_text = _read(a.pool)
+    pool_digest = pool_sha256(pool_text)[:16]
     full, hold = held_out(prereg_file, ev.read_pool(pool_text), pool_digest)
     pool, excluded, oos, manifest = _out_of_sample(a, full, hold, pool_text, insts)
     sha = file_sha256(prereg_path)
@@ -743,7 +755,8 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--fresh", help="the fresh pool's manifest (fresh_pool.py import): out of sample by construction")
     r.add_argument("--exclude", action="append", default=[],
                    help="leave out the claims of this run report (an older pool): out of sample for those runs")
-    r.add_argument("--candidate", default=ev.DEFAULT_CANDIDATE)
+    r.add_argument("--candidate", help="<model>@<connection> (default: the step set's registered candidate, else "
+                   f"{ev.DEFAULT_CANDIDATE}); naming the OpenAI API twin for a new run needs the tech lead's yes")
     r.add_argument("--steps", default=DEFAULT_STEP_SET, choices=sorted(STEP_SETS),
                    help=f"the step set (prompts + pre-registration); default {DEFAULT_STEP_SET}")
     r.add_argument("--votes", type=int, default=r1.VOTES)

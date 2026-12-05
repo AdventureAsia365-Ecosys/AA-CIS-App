@@ -261,8 +261,12 @@ def prereg_power(pre: Any, r1_report: dict, *, instrument: Optional[str] = None,
     if (pre.doc.get("judge") or {}).get("instrument"):
         if two_step_report is None:
             raise PowerRefused("a claim instrument judge needs the two-step gated report too (--two-step-report)")
-        from services.writer_proof.instrument import fire_instrument
-        rates = chain_rates(votes_of(r1_report, fire_instrument().id), step_votes_of(two_step_report))
+        from services.writer_proof import instrument as wi
+        try:
+            fire = wi.fire_instrument(wi.pinned(str(pre.doc["judge"]["instrument"])))
+        except wi.InstrumentRefused as e:
+            raise PowerRefused(str(e)) from e
+        rates = chain_rates(votes_of(r1_report, fire.id), step_votes_of(two_step_report))
         return check_prereg(pre, {}, rates=rates)
     return check_prereg(pre, votes_of(r1_report, instrument))
 

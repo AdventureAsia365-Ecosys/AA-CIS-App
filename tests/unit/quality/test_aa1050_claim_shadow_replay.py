@@ -38,7 +38,7 @@ class _Conn:
     async def fetchrow(self, sql, *args):
         if args[0] in self.cached_keys:
             return {"verdict": "supported", "reason": "supported:clear", "shadow_action": "none", "details": "{}",
-                    "pinned": True, "answered_model": "gpt-6-luna-openai", "max_rung": 0}
+                    "pinned": True, "answered_model": "gpt-6-luna", "max_rung": 0}
         return None
 
     async def fetchval(self, sql, *args):
@@ -58,8 +58,9 @@ class _Pool:
 
 
 def _reply(cost=0.001):
-    return SimpleNamespace(content=json.dumps({"claims": []}), model_used="gpt-6-luna-openai",
-                           connection_key="openai-direct", cost_usd=cost, attempt_no=1, stop_reason="stop",
+    return SimpleNamespace(content=json.dumps({"claims": []}), model_used=cs.DEFAULT_INSTRUMENT.model_key,
+                           connection_key=cs.DEFAULT_INSTRUMENT.connection, cost_usd=cost, attempt_no=1,
+                           stop_reason="stop",
                            route_position=0, provider="openai", input_tokens=500, output_tokens=100,
                            satellite_account=None, fallback_used=False)
 

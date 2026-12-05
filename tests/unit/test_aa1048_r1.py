@@ -32,20 +32,20 @@ def _tour_in(split):
     return next(f"tour-{n}" for n in range(1000) if cl.split_of(f"tour_id:tour-{n}") == split)
 
 
-def _resp(content, model="gpt-6-luna-openai", conn="openai-direct", cost=0.0004):
+def _resp(content, model=r1.EXPERIMENT_CANDIDATE[0], conn=r1.EXPERIMENT_CANDIDATE[1], cost=0.0004):
     return types.SimpleNamespace(content=content, model_used=model, connection_key=conn, satellite_account=None,
                                  cost_usd=cost, input_tokens=100, output_tokens=20, provider="openai",
                                  stop_reason="stop", fallback_used=False)
 
 
-LUNA = r1.Instrument("gpt-6-luna-openai", "openai-direct", "entailment")
-LUNA_X = r1.Instrument("gpt-6-luna-openai", "openai-direct", "extraction")
+# AA-1212 (tech lead S305): the default candidate is GPT-6 Luna on Bedrock acc1, no longer the OpenAI API twin
+LUNA = r1.Instrument("gpt-6-luna", "acc1", "entailment")
+LUNA_X = r1.Instrument("gpt-6-luna", "acc1", "extraction")
 
 
 def test_instruments_and_plan():
     insts = r1.instruments()
-    assert [i.id for i in insts] == ["gpt-6-luna-openai@openai-direct:entailment",
-                                     "gpt-6-luna-openai@openai-direct:extraction",
+    assert [i.id for i in insts] == ["gpt-6-luna@acc1:entailment", "gpt-6-luna@acc1:extraction",
                                      "llama4-maverick@acc2:entailment", "llama4-maverick@acc2:extraction"]
     plan = r1.plan(_items(), insts)
     rows = {r["instrument"]: r for r in plan["instruments"]}
@@ -179,7 +179,7 @@ def test_live_logging_passes_billed_fields(monkeypatch):
     r1._log(resp, {"run_id": "zz"}, {}, None)
     r1._log(resp, {"run_id": "zz"}, None, ValueError("x"))
     assert seen["ok"]["stage"] == r1.STAGE == "adhoc_aa1048" and seen["ok"]["role"] == "judge"
-    assert seen["ok"]["pricing_mode"] == "list" and seen["ok"]["connection_key"] == "openai-direct"
+    assert seen["ok"]["pricing_mode"] == "list" and seen["ok"]["connection_key"] == "acc1"
     assert seen["bad"]["stage"] == r1.STAGE
 
 

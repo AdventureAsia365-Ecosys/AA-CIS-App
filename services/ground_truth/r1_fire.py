@@ -3,9 +3,10 @@ instrument (services/ground_truth/fresh_pool.py, two_step.py).
 
 Why. The fresh pool labels the claims R1 fired on. scripts/aa1048/r1_calibrate.py fires only on labelled claims
 (r1.items_from), and the train split holds 126 of them with 8 violations: too few for the 20 violations and 25 false
-positives a 50-claim subset needs. This run fires the same instrument (gpt-6-luna-openai@openai-direct, extraction,
-prompt v1: fresh_pool.FIRE_CANDIDATE) on a capped sample of the eligible claims whatever their label, and writes a fire
-report that `fresh_pool sample --votes` reads, so the agent panel labels only what R1 fired.
+positives a 50-claim subset needs. This run fires the R1 extraction instrument (prompt v1, fresh_pool.FIRE_CANDIDATE:
+gpt-6-luna@acc1 since AA-1212, tech lead S305; the S281-S285 fires ran on the OpenAI API twin) on a capped sample of the
+eligible claims whatever their label, and writes a fire report that `fresh_pool sample --votes` reads, so the agent
+panel labels only what R1 fired.
 
   python -m services.ground_truth.r1_fire --eligible <eligible.jsonl> --manifest <eligible-manifest.json>
       [--size N] [--trial N] [--expect-sample <digest>] [--measured <fire report>] [--cap USD]
