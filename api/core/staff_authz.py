@@ -484,6 +484,8 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT for a in ("reject", "dismiss", "supersede")},
     # AA-845 — a reviewer marks one sentence "unsupported" (a1_claim_supported truth=False)
     ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT,
+    # AA-1377 — Publish to Master of a human-edited version: the roles that approve today
+    ("POST", "/admin/review-queue/{review_id}/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

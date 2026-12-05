@@ -927,6 +927,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/review-queue/{review_id}/findings": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/s1-batch/{job_id}": {
     "capability": null,
     "module": "api.routers.admin_pipeline"
@@ -1985,6 +1989,10 @@
   },
   "POST /admin/review-queue/{review_id}/dismiss": {
     "capability": "review.act",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/review-queue/{review_id}/publish": {
+    "capability": "content.publish|review.act",
     "module": "api.routers.admin_pipeline"
   },
   "POST /admin/review-queue/{review_id}/reject": {

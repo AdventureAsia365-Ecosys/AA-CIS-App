@@ -245,12 +245,14 @@ async def admin_review_queue(
         policy_gate: dict = {}
         from api.routers.v1_pipeline import _APPROVE_GATE_SQL
         gate_sql = _APPROVE_GATE_SQL.format(live=live_source_exists_sql("rq.tour_id"))
+        from services.quality import human_attest
+        attest = await human_attest.attest_on(conn)   # AA-1377: the one human-edit rule
         for r in rows:
             if r.get("is_policy_review") and r["review_status"] == "pending" and not (
                     r.get("policy_held") and r.get("is_master_version")):
                 g = await conn.fetchrow(gate_sql, r["id"], tenant_id)
                 policy_gate[str(r["id"])] = bool(g) and (
-                    r["revalidate_passed"] is True if g["human_edited"] else not approve_gate.blockers(g))
+                    human_attest.cleared(g, attest_on=attest) if g["human_edited"] else not approve_gate.blockers(g))
         # AA-739 (from AA-738): mark the brand's own forbidden words too, not only the AA core list.
         brand_words = await conn.fetchval("""
             SELECT forbidden_words FROM shared.tenant_brand_rules

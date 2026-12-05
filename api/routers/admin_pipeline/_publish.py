@@ -140,3 +140,60 @@ async def approve_export(pool: Any, request: Request, review_id: str, version_id
 def lock_kw(request: Request) -> dict:
     """Who published, for the hand-edit lock process_export sets on a hand-edited version."""
     return {"lock_by": request_actor(request)}
+
+
+# ── AA-1377: the human-attest publish gate (structural checks only, no AI re-validation) ────────────────────────────
+
+_ATTEST_SOURCE_SQL = """
+    SELECT rt.src_name, rt.src_subtitle, rt.src_summary, rt.src_description, rt.src_highlights, rt.src_itineraries,
+           rt.country, rt.duration, rt.price_raw, rt.inclusions, rt.exclusions
+      FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid
+"""
+_BRAND_WORDS_SQL = """
+    SELECT forbidden_words FROM shared.tenant_brand_rules
+     WHERE tenant_id = $1::uuid AND is_active
+     ORDER BY (brand_name = 'default') DESC, version DESC LIMIT 1
+"""
+MASTER_TENANT_ID = "00000000-0000-0000-0000-000000000001"
+
+
+async def attest_inputs(conn: Any, tour_id: str) -> tuple[dict, list, Optional[str]]:
+    """(raw source in grounding.tour_from_row shape, forbidden words (AA list + the brand's own), country) of a tour."""
+    from services.content_generation import grounding as gr
+    from services.content_generation.forbidden_words import VALIDATE_FORBIDDEN
+    from api.routers.admin_pipeline._shared import _as_list
+    row = await conn.fetchrow(_ATTEST_SOURCE_SQL, str(tour_id))
+    source = gr.tour_from_row(row) if row is not None else {}
+    brand = _as_list(await conn.fetchval(_BRAND_WORDS_SQL, MASTER_TENANT_ID))
+    words = list(VALIDATE_FORBIDDEN) + [str(w) for w in brand]
+    return source, words, source.get("country")
+
+
+async def human_attest_gate(conn: Any, *, tour_id: str, version: Any, text_sha_in: str, confirm: Iterable[str],
+                            actor: str, review_id: Optional[str], base_version_num: Optional[int]) -> dict:
+    """The structural gate of a human-edited version (services/quality/review_days.publish_check), read in the publish
+    transaction. Refusals: 409 ``human_attest_off`` (cis.content.human_attest_publish is off: re-validate instead),
+    409 ``stale_text`` (the text changed since the person read it), 422 ``structural_errors`` and 422
+    ``confirmation_required``, each with the findings (day + position). Returns the attestation to stamp on the
+    version (metadata.human_attest); never writes revalidate_passed."""
+    from services.quality import human_attest, review_days
+    if not await human_attest.attest_on(conn):
+        raise HTTPException(status_code=409, headers={"X-Error-Code": "human_attest_off"}, detail={
+            "code": "human_attest_off",
+            "message": "Publishing an edited tour without the AI checks is switched off: run the checks first"})
+    if (text_sha_in or "") != human_attest.text_sha(version):
+        raise HTTPException(status_code=409, headers={"X-Error-Code": "stale_text"}, detail={
+            "code": "stale_text", "message": "The text changed since you opened it: reload and check it again"})
+    source, words, country = await attest_inputs(conn, tour_id)
+    check = review_days.publish_check(version, source=source, forbidden_words=words, country=country,
+                                      confirmed=confirm)
+    if check["blockers"]:
+        raise HTTPException(status_code=422, headers={"X-Error-Code": "structural_errors"}, detail={
+            "code": "structural_errors", "message": "Fix these problems before you publish",
+            "findings": check["blockers"]})
+    if check["unconfirmed"]:
+        raise HTTPException(status_code=422, headers={"X-Error-Code": "confirmation_required"}, detail={
+            "code": "confirmation_required", "message": "Confirm these points before you publish",
+            "findings": check["unconfirmed"]})
+    return human_attest.stamp(actor=actor, fields=version, confirmed=check["confirm_codes"], review_id=review_id,
+                              base_version_num=base_version_num)

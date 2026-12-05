@@ -90,7 +90,8 @@ EXITS: dict[str, dict[str, tuple[str, ...]]] = {
         "api/routers/admin_pipeline/drafts.py::put_tour_draft": ("human_edit",),
         # AA-1148: the first wording draft of a hand-made tour (a person's text, recorded like a draft save)
         "services/content_workspace/store.py::create_tour": ("human_edit",),
-        "api/routers/admin_pipeline/drafts.py::publish_tour_draft": ("human_publish",),
+        # AA-1377: the publish of the open draft, from its route or the Review Queue's Publish to Master
+        "api/routers/admin_pipeline/drafts.py::publish_open_draft": ("human_publish",),
         # every publish of a Master (auto publish after a run, review approve, promote, the legacy Lambda); each
         # caller names its exit (contract_exit=)
         "services/export/handler.py::process_export": ("auto_publish", "approve", "promote", "lambda", "recompose",

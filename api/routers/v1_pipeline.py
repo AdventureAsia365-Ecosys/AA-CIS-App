@@ -510,7 +510,8 @@ class ReviewApproveBody(BaseModel):
 # the raw source are read for the elephant-riding policy only (approve_gate.is_policy_keep runs the detector on them).
 _APPROVE_GATE_SQL = """
     SELECT gc.id::text AS generated_content_id, COALESCE(gc.human_edited, false) AS human_edited,
-           gc.fix_pass_applied, gc.metadata,
+           gc.fix_pass_applied, gc.metadata, gc.revalidate_passed, gc.edited_at,
+           gc.mobile_card_text, gc.seo_keywords_used::text AS seo_keywords_used, gc.og_tags::text AS og_tags,
            qs.score_overall::float AS score_overall, qs.failure_codes, qs.brand_audit_status, qs.brand_audit_codes,
            gc.aa_name, gc.aa_subtitle, gc.aa_summary, gc.aa_description, gc.aa_highlights::text AS aa_highlights,
            gc.aa_itineraries, gc.seo_title, gc.seo_meta,
@@ -560,7 +561,7 @@ async def approve_review(
     # review fetch is deferred to ACP.
     tenant_id = "00000000-0000-0000-0000-000000000001"
 
-    from services.quality import approve_gate
+    from services.quality import approve_gate, human_attest
     override = approve_gate.valid_override(body.override_reason if body else None)
     blockers: list = []
     policy_keep = False
@@ -574,6 +575,13 @@ async def approve_review(
         held_restore = gate_row is not None and await lifecycle_policy.held_master_version(conn, review_id)
         from api.routers.admin_pipeline._publish import lock_kw, review_publish_gate
         await review_publish_gate(conn, request, review_id, tenant_id)   # AA-1146 D1: the two-person rule
+        # AA-1377: the one human-edit rule (services/quality/human_attest.cleared): a human-edited version passes with a
+        # passing re-validation, or with the person's attestation of this very text while the switch is on. The claim
+        # below re-checks it in its WHERE (attest_ok holds only while edited_at is the one this check read).
+        attest_ok = bool(gate_row is not None and gate_row["human_edited"]
+                         and gate_row.get("revalidate_passed") is not True
+                         and await human_attest.cleared_in(conn, gate_row))
+        attest_edited_at = gate_row.get("edited_at") if attest_ok else None
         if held_restore:
             policy_keep = True
         elif gate_row is not None and not gate_row["human_edited"]:
@@ -597,10 +605,11 @@ async def approve_review(
             WHERE rq.id = $1::uuid AND rq.tenant_id = $2::uuid
               AND rq.review_status = 'pending'
               AND gc.id = rq.generated_content_id
-              AND NOT (COALESCE(gc.human_edited, false) AND gc.revalidate_passed IS NOT TRUE)
+              AND (NOT COALESCE(gc.human_edited, false) OR gc.revalidate_passed IS TRUE
+                   OR ($3::bool AND gc.edited_at IS NOT DISTINCT FROM $4::timestamptz))
               AND {live_source_exists_sql("rq.tour_id")}
             RETURNING rq.generated_content_id, rq.step_fn_task_token
-        """, review_id, tenant_id)
+        """, review_id, tenant_id, attest_ok, attest_edited_at)
 
         if not claimed:
             # Disambiguate: a still-pending row that failed to claim has a source that is not live
@@ -622,7 +631,7 @@ async def approve_review(
                         detail=source_not_live_message(src, "approve this review"),
                         headers={"X-Error-Code": SOURCE_NOT_LIVE},
                     )
-            if pending and pending["blocked"]:
+            if pending and pending["blocked"] and not attest_ok:
                 raise HTTPException(
                     status_code=409,
                     detail="Human-edited content must pass re-validation before approve "
