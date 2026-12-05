@@ -136,6 +136,7 @@ async def _workspace(conn: Any, review_id: str) -> dict:
         "version": {"id": row["version_id"], "version_num": row["version_num"]},
         "draft": ({"id": draft["id"], "version_num": draft["version_num"],
                    "base_version_num": draft["parent_version_num"], "reason": draft["edit_reason"],
+                   "checks_passed": draft["revalidate_passed"],
                    "edited_at": draft["edited_at"].isoformat() if draft["edited_at"] else None} if mine else None),
         # another person's open draft of a different version blocks saving here (PUT answers 409 draft_other_base)
         "draft_conflict": ({"version_num": draft["version_num"], "base_version_num": draft["parent_version_num"]}

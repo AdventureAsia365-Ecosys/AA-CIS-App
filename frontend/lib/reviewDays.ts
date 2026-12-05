@@ -1,0 +1,138 @@
+// frontend/lib/reviewDays.ts — AA-1375 / AA-1376 / AA-1377: the Review Queue's per-day editor, the pure parts.
+// The API (GET /admin/review-queue/{id}/findings, services/quality/review_days.py) cuts the itinerary into pieces that
+// concatenate back to the exact text: preamble + for each day heading + lead + body + trail. Only the body is edited
+// here; joinDays puts edited bodies back the way the API's join_days does, so an unedited tour is the same string.
+// Finding spans are character offsets in Python code points: highlight() slices by code points (Array.from), never
+// by UTF-16 units, so an emoji or another astral character before a span does not shift it.
+
+export type Severity = "block" | "confirm" | "warning";
+
+export type ReviewDay = {
+  index: number;
+  day: number;
+  last_day: number;
+  title: string;
+  heading: string;
+  lead: string;
+  body: string;
+  trail: string;
+  findings: number;
+};
+
+export type ReviewFinding = {
+  day: number | null;
+  day_index: number | null;
+  field: string;
+  item: number | null;
+  start: number | null;
+  end: number | null;
+  code: string;
+  severity: Severity;
+  message: string;
+};
+
+export type SourceDay = { day: number; last_day: number; text: string };
+
+export type ReviewWorkspace = {
+  review_id: string;
+  tour_id: string;
+  review_status: string;
+  version: { id: string; version_num: number };
+  draft: {
+    id: string; version_num: number; base_version_num: number; reason: string | null; edited_at: string | null;
+    checks_passed: boolean | null;
+  } | null;
+  draft_conflict: { version_num: number; base_version_num: number } | null;
+  text_from: "draft" | "version";
+  text_sha: string;
+  fields: Record<string, unknown>;
+  preamble: string;
+  days: ReviewDay[];
+  findings: ReviewFinding[];
+  counts: Record<Severity, number>;
+  source_days: SourceDay[];
+  notes: string[];
+  human_attest_publish: boolean;
+  two_person_publish: boolean;
+};
+
+/** The itinerary with `edits` ({day index: new body}) put back (services/quality/review_days.join_days). */
+export function joinDays(preamble: string, days: ReviewDay[], edits: Record<number, string> = {}): string {
+  let out = preamble;
+  for (const d of days) {
+    if (!(d.index in edits)) {
+      out += d.heading + d.lead + d.body + d.trail;
+      continue;
+    }
+    const next = (edits[d.index] ?? "").trim();
+    if (d.body || !next) out += d.heading + d.lead + next + d.trail;
+    else out += d.heading + "\n" + next + (d.lead.includes("\n") ? d.lead : d.lead ? "\n\n" : "");
+  }
+  return out;
+}
+
+/** The findings of one day, most severe first, then in text order. */
+export function dayFindings(findings: ReviewFinding[], index: number): ReviewFinding[] {
+  const rank: Record<Severity, number> = { block: 0, confirm: 1, warning: 2 };
+  return findings
+    .filter((f) => f.field === "aa_itineraries" && f.day_index === index)
+    .sort((a, b) => rank[a.severity] - rank[b.severity] || (a.start ?? -1) - (b.start ?? -1));
+}
+
+/** The days the editor shows: only those with a finding (or edited), unless showAll. */
+export function visibleDays(days: ReviewDay[], showAll: boolean, edited: Set<number> = new Set()): ReviewDay[] {
+  return showAll ? days : days.filter((d) => d.findings > 0 || edited.has(d.index));
+}
+
+/** The findings that are about the tour, not one day's text (a missing source day, an unreadable itinerary). */
+export function tourFindings(findings: ReviewFinding[]): ReviewFinding[] {
+  return findings.filter((f) => f.field === "aa_itineraries" && f.day_index === null);
+}
+
+export type Piece = { text: string; finding: ReviewFinding | null };
+
+/** `text` cut into plain and highlighted pieces (code-point offsets; overlapping spans keep the first, most severe). */
+export function highlight(text: string, findings: ReviewFinding[]): Piece[] {
+  const chars = Array.from(text);
+  const spans = findings
+    .filter((f) => f.start != null && f.end != null && f.end > f.start)
+    .map((f) => ({ s: Math.max(0, f.start as number), e: Math.min(chars.length, f.end as number), f }))
+    .filter((x) => x.e > x.s)
+    .sort((a, b) => a.s - b.s || b.e - a.e);
+  const out: Piece[] = [];
+  let at = 0;
+  for (const sp of spans) {
+    if (sp.s < at) continue;                       // overlaps a span already shown
+    if (sp.s > at) out.push({ text: chars.slice(at, sp.s).join(""), finding: null });
+    out.push({ text: chars.slice(sp.s, sp.e).join(""), finding: sp.f });
+    at = sp.e;
+  }
+  if (at < chars.length || out.length === 0) out.push({ text: chars.slice(at).join(""), finding: null });
+  return out;
+}
+
+/** The source days that cover a written day block (a ranged "Day 4-5" shows source days 4 and 5). */
+export function sourceFor(sources: SourceDay[], day: ReviewDay): SourceDay[] {
+  return sources.filter((s) => s.last_day >= day.day && s.day <= day.last_day);
+}
+
+/** The codes the person must tick before Publish to Master, each once, in the API's order. */
+export function confirmCodes(findings: ReviewFinding[]): string[] {
+  return [...new Set(findings.filter((f) => f.severity === "confirm").map((f) => f.code))];
+}
+
+/** Can Publish to Master be pressed: the switch is on, an edited copy exists, nothing blocks, every code is ticked. */
+export function canPublish(ws: Pick<ReviewWorkspace, "human_attest_publish" | "draft" | "findings">,
+  ticked: Set<string>, dirty: boolean): boolean {
+  if (!ws.human_attest_publish || !ws.draft || dirty) return false;
+  if (ws.findings.some((f) => f.severity === "block")) return false;
+  return confirmCodes(ws.findings).every((c) => ticked.has(c));
+}
+
+/** The `fields` body of a draft save: the edited plain fields and the itinerary rebuilt from its days. */
+export function draftFields(ws: Pick<ReviewWorkspace, "preamble" | "days">, edits: Record<number, string>,
+  plain: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...plain };
+  if (Object.keys(edits).length) out.aa_itineraries = joinDays(ws.preamble, ws.days, edits);
+  return out;
+}
