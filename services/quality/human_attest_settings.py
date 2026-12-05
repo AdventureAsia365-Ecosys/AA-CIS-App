@@ -9,7 +9,8 @@ publish share). Off: a human-edited version needs a passing re-validation, as be
 may clear with a tick (:data:`CONFIRMABLE`, the setting's allowed values); a finding left out blocks the publish until
 the text is fixed. Elephant riding is not on the list: the business owner's policy keeps such a tour as it is with a
 person's confirmation, so it is always a tick. The keys equal the CIS 523 seed
-(tests/unit/test_aa1377_human_attest_setting.py and the settings-lint reader check, tests/unit/test_s279_settings_lint.py).
+(tests/unit/test_aa1377_human_attest_setting.py and the settings-lint reader check,
+tests/unit/test_s279_settings_lint.py).
 """
 from __future__ import annotations
 
