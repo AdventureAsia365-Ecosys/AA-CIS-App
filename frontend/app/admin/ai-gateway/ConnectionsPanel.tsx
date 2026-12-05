@@ -388,6 +388,19 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
   );
 }
 
+/** The reconciliation rule in force (the percent rule, then the small-day ratio rule when the API sends it). */
+function ReconcileRule({ tolerance, t }: { tolerance: CostsResp["tolerance"]; t: T }) {
+  if (!tolerance) return null;
+  return (
+    <>
+      <span style={small}>{t("reconcileNote", usd(tolerance.usd), tolerance.pct)}</span>
+      {tolerance.ratio != null && tolerance.ratio_usd != null && (
+        <span style={small}>{t("reconcileRatioNote", tolerance.ratio, usd(tolerance.ratio_usd))}</span>
+      )}
+    </>
+  );
+}
+
 function CostPanel({ cost, tolerance, ready, loadError, t }: {
   cost?: ConnectionCost; tolerance: CostsResp["tolerance"]; ready: boolean; loadError: string; t: T;
 }) {
@@ -466,10 +479,7 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
           emptyTitle={t("reconcileNever")}
         />
       )}
-      {tolerance && <span style={small}>{t("reconcileNote", usd(tolerance.usd), tolerance.pct)}</span>}
-      {tolerance?.ratio != null && tolerance.ratio_usd != null && (
-        <span style={small}>{t("reconcileRatioNote", tolerance.ratio, usd(tolerance.ratio_usd))}</span>
-      )}
+      <ReconcileRule tolerance={tolerance} t={t} />
       {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {mayRun && (
         <div>

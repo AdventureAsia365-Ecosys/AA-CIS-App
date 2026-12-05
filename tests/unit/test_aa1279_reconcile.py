@@ -189,6 +189,13 @@ def test_the_rule_reads_the_settings_in_force(monkeypatch):
     assert reconcile.compare(0.4, 0.05)[0] == "ok"                   # 8 times: under a ratio limit of 10
 
 
+def test_the_admin_costs_view_names_the_rule_in_force(monkeypatch):
+    from api.services import llm_connections
+    monkeypatch.setattr(reconcile, "read_policy", lambda: POLICY)
+    assert llm_connections._tolerance_view() == {"usd": 0.01, "pct": 5.0, "ratio": 2.0, "ratio_usd": 0.0005,
+                                                 "rule": "noise_floor_then_pct_ratio_below"}
+
+
 def test_an_unreadable_or_out_of_bounds_setting_falls_back_to_the_seed_default(monkeypatch):
     def get(key, tenant_id=None):
         if key == rs.TOLERANCE_PCT:

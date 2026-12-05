@@ -452,8 +452,7 @@ class Pool:
 
 
 def _ce(service, day, usage, fetched_at, credit=None, account="444455556666", split=True):
-    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw; AA-1279 usage
-    types)."""
+    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw; AA-1279 usage types)."""
     net = Decimal(usage) + Decimal(credit or 0)
     types = {"Usage": float(usage), **({"Credit": float(credit)} if credit is not None else {})}
     raw = {"Keys": [service], **({"record_types": types} if split else {}), "usage_types": {}}
@@ -812,8 +811,7 @@ def test_costs_shows_budgets_and_the_latest_reconcile(monkeypatch):
     ])
     out = asyncio.run(llm_connections.costs(conn, days=14))
     rows = {r["connection_key"]: r for r in out["connections"]}
-    assert out["schema_ready"] and out["tolerance"] == {"usd": 0.01, "pct": 5.0, "ratio": 2.0, "ratio_usd": 0.0005,
-                                                         "rule": "noise_floor_then_pct_ratio_below"}
+    assert out["schema_ready"] and out["tolerance"]["rule"] == "noise_floor_then_pct_ratio_below"
     assert rows["acc3"]["budget"]["state"] == "alert" and rows["acc3"]["budget"]["month_calls"] == 7
     assert rows["acc3"]["reconcile"]["last"]["provider_usd"] == 1.01
     assert rows["anthropic-direct"]["budget"] is None
