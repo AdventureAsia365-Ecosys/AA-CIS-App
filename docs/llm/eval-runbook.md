@@ -42,6 +42,27 @@ reverting on a failed verdict is the accepted order.
 R2 writers: `a1` (S1 graph), `t2` (tenant rewrite + T3 repair rounds), `t9_blog`, `t9_social` (first draft only:
 the T10 gate and repair loop is not run, so a T9 candidate can only look worse than its stored final control).
 
+## Which model an experiment runs on
+
+Experiment, calibration and judge runs follow the pipeline design (tech lead decision S305, 05/12/2026; it reverses the
+S303 pin to the OpenAI API): GPT-6 Luna is called by the model key `gpt-6-luna`, which the gateway serves on Bedrock
+acc1 first, then acc3 (skipped while AWS refuses it), with the OpenAI API twin `gpt-6-luna-openai` (connection
+`openai-direct`) only as the fallback the route order already gives. The cost control is the existing hard caps per
+connection, app and model; there is no extra alert for experiments.
+
+- R2 runs use the `writing_memory_eval` route unless `--judge-model` is given, so they follow the route as it is.
+- The claim instruments of `services/ground_truth/` (`instrument_eval`, `r1_fire`, `fresh_pool`, `two_step`,
+  `scripts/aa1048/r1_calibrate.py`) and the claim shadow (`services/quality/claim_shadow.py`) default to
+  `gpt-6-luna@acc1`: the acc1 deployment goes first and a reply from another connection is not a vote (root ADR 0020
+  D7, "a miss is unverified"). `scripts/aa1000_adjudicate_calibrate.py` defaults to the model key `gpt-6-luna`.
+- A run that was registered or recorded keeps the instrument it recorded: the AA-1048 two-step registrations v5 to v7
+  and the W5 pinned chain (`aa1048-two-step-v7`) stay on the OpenAI API twin, and a votes file or fire report of an
+  older run is read without a flag (the reader falls back to the instrument those runs used).
+- Naming the twin for a new paid run (`--candidate gpt-6-luna-openai@openai-direct`, `--judge-model
+  gpt-6-luna-openai`, or `CLAIM_SHADOW_INSTRUMENT`) needs the tech lead's yes first.
+- Check after a run (read only): its `shared.llm_call_log` rows on the run's stage show `account` `acc1` (a Bedrock
+  reply stores its connection key there), not `openai-direct`.
+
 ## Cost
 
 | Limit | Value | Where it is enforced |
@@ -104,7 +125,8 @@ cost of the writer's last 50 candidate items x 1.3).
    Calibrate first (cents): the same command with `--calibrate-only --enqueue` judges only the labelled frozen items
    and stops (verdict `informative`, `details.calibration_gate: calibrate_only`). Read its `judge_kappa`; start the
    paid run only when the judge counts. To pin the judge (one catalog model, no route, no fallback) add
-   `--judge-model <key>` (and `--judge-connection <key>` for one connection of it) to both runs: the pin is in the
+   `--judge-model <key>` (and `--judge-connection <key>` for one connection of it) to both runs (pinning the OpenAI
+   API twin needs the tech lead's yes, see "Which model an experiment runs on"): the pin is in the
    run's `prompt_version`, the family rule checks it against every rung of the writer route, and a run whose verdicts
    come from two models or connections ends `invalid` (`details.error: judge_model_mixed`).
 

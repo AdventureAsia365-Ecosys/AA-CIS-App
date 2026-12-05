@@ -11,7 +11,7 @@ violations left. A new measurement needs claims from pieces none of that touched
       The export lines whose piece (content_sha256) holds no claim of an excluded pool and no claim of an excluded run
       (a run report's hash prefixes are located through the pools and exports given; a prefix found nowhere is
       refused: it cannot be kept out). With --labels it also prints the plan of the R1 firing run on those claims
-      (gpt-6-luna-openai extraction, prompt v1: the instrument whose false positives are being measured) on the
+      (GPT-6 Luna on acc1, extraction, prompt v1, AA-1212: the instrument whose false positives are measured) on the
       labelled claims (scripts/aa1048/r1_calibrate.py). services/ground_truth/r1_fire.py fires the same instrument on
       a capped sample of the eligible claims whatever their label (paid, its own yes): its report is a --votes file.
   python -m services.ground_truth.fresh_pool sample --eligible <eligible.jsonl> --manifest <eligible-manifest.json>
@@ -52,8 +52,10 @@ from services.ground_truth import prompts as pr
 from services.ground_truth import r1
 from shared import settings
 
-FIRE_INSTRUMENT = ev.R1_INSTRUMENT                       # gpt-6-luna-openai@openai-direct:extraction (prompt v1)
-FIRE_CANDIDATE = ("gpt-6-luna-openai", "openai-direct")
+# AA-1212 (tech lead S305): a new fire runs GPT-6 Luna on Bedrock acc1 (gpt-6-luna@acc1:extraction, prompt v1); the
+# S281-S285 fire reports were fired on the OpenAI API twin and still read without --instrument (read_fire_votes).
+FIRE_INSTRUMENT = ev.R1_INSTRUMENT
+FIRE_CANDIDATE = r1.EXPERIMENT_CANDIDATE
 LABELS = ("violation", "ok", "unsure")
 OK_REASONS = {"paraphrase": "fp_paraphrase", "verbatim": "fp_verbatim", "background": "fp_background",
               "other": "fp_other"}
@@ -162,22 +164,30 @@ def cmd_eligible(a: argparse.Namespace) -> dict:
 # ── sample ($0) ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def read_fire_votes(text: str, instrument: str = FIRE_INSTRUMENT) -> dict[str, list[Optional[bool]]]:
-    """hash (or prefix) -> votes of `instrument`: from scripts/aa1048/r1_calibrate.py's report ("votes": {instrument
-    id: {claim_hash: [true|false|null, ...]}}) or from instrument_eval.read_votes' formats (an R1 log, a votes
-    object)."""
+def read_fire_votes_of(text: str, instrument: Optional[str] = None) -> tuple[str, dict[str, list[Optional[bool]]]]:
+    """(the instrument read, hash (or prefix) -> its votes): from scripts/aa1048/r1_calibrate.py's or r1_fire.py's
+    report ("votes": {instrument id: {claim_hash: [true|false|null, ...]}}) or from instrument_eval.read_votes' formats
+    (an R1 log, a votes object). Without `instrument`: FIRE_INSTRUMENT, then the recorded instruments of older fires
+    (instrument_eval.votes_instruments), the first the file holds."""
     try:
         obj = json.loads(text)
     except ValueError:
         obj = None
     votes = obj.get("votes") if isinstance(obj, dict) else None
-    if isinstance(votes, dict) and isinstance(votes.get(instrument), dict):
-        return {str(h): [v if isinstance(v, bool) else None for v in vs] for h, vs in votes[instrument].items()
-                if isinstance(vs, list)}
+    if isinstance(votes, dict):
+        for inst in ev.votes_instruments(instrument):
+            if isinstance(votes.get(inst), dict):
+                return inst, {str(h): [v if isinstance(v, bool) else None for v in vs]
+                              for h, vs in votes[inst].items() if isinstance(vs, list)}
     try:
-        return ev.read_votes(text, instrument)
+        return ev.read_votes_of(text, instrument)
     except ev.EvalRefused as e:
         raise PoolRefused(str(e)) from e
+
+
+def read_fire_votes(text: str, instrument: Optional[str] = None) -> dict[str, list[Optional[bool]]]:
+    """hash (or prefix) -> votes of `instrument` (read_fire_votes_of)."""
+    return read_fire_votes_of(text, instrument)[1]
 
 
 def fire_report_check(text: str, manifest: dict) -> dict:
@@ -240,7 +250,8 @@ def cmd_sample(a: argparse.Namespace) -> dict:
     lines = pn.read_jsonl(text)
     votes_text = _read(a.votes)
     fire = fire_report_check(votes_text, manifest)
-    votes = ev.by_prefix([e["claim_hash"] for e in lines], read_fire_votes(votes_text, a.instrument))
+    voted_by, raw = read_fire_votes_of(votes_text, a.instrument)
+    votes = ev.by_prefix([e["claim_hash"] for e in lines], raw)
     if not votes:
         raise PoolRefused("the votes cover none of the eligible claims (fire the eligible claims first)")
     fired = [e for e in lines if r1.majority(votes.get(e["claim_hash"]) or []) is True]
@@ -256,7 +267,7 @@ def cmd_sample(a: argparse.Namespace) -> dict:
     _write_jsonl(out("sheet.jsonl"), (sheet_row(n, e) for n, e in enumerate(chosen, 1)))
     sources = {piece(e)[:16]: e.get("source_text") or "" for e in chosen}
     _write_jsonl(out("sources.jsonl"), ({"piece": k, "source": v} for k, v in sorted(sources.items())))
-    sample = {"kind": "fresh_sample", "issue": "AA-1048", "salt": salt, "instrument": a.instrument,
+    sample = {"kind": "fresh_sample", "issue": "AA-1048", "salt": salt, "instrument": voted_by,
               "eligible_sha256": manifest["eligible_sha256"], "votes_sha256": _sha(votes_text)[:16], **fire,
               "voted": len(votes), "fired": len(fired),
               "size": size, "claims": len(chosen), "pieces": len(sources),
@@ -400,7 +411,8 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--eligible", required=True)
     s.add_argument("--manifest", required=True)
     s.add_argument("--votes", required=True)
-    s.add_argument("--instrument", default=FIRE_INSTRUMENT)
+    s.add_argument("--instrument", help=f"the fire instrument id of the votes (default {FIRE_INSTRUMENT}, then the "
+                   "recorded ones of older fires)")
     s.add_argument("--size", type=int)
     s.add_argument("--out-dir", required=True)
     i = sub.add_parser("import", help="$0: the filled sheet(s) -> the fresh pool and its manifest")

@@ -12,7 +12,8 @@ The chain is the one v7 was measured on, nothing more:
   claims   every sentence of >= 3 words of each labelled OUTPUT field (claims.sentence_spans, the AA-1048 claim unit),
            the field labels mapped back to the output keys the AA-1048 claims carry (BODY -> content_text, ...), the
            same sentence twice in one field judged once;
-  fire     the R1 extraction instrument the fresh pools were fired with (fresh_pool.FIRE_CANDIDATE, prompt v1), one
+  fire     the R1 extraction instrument (prompt v1) on the registration's candidate, the one the v7 fresh pool was
+           fired with (fire_instrument; AA-1212 moved fresh_pool.FIRE_CANDIDATE, the default of NEW fires, to acc1), one
            call per field per vote: a claim is fired unless the vote majority clears it (an unsure fire never clears,
            recall first as in two_step.routed). A cleared claim is supported and costs no further call;
   step 1   v7c, `votes` calls per fired claim: restatement of the SOURCE or new claim (the specifics listed);
@@ -102,17 +103,26 @@ class Pinned:
         return f"{self.id}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:12]}"
 
 
-def fire_instrument():
-    """The R1 extraction instrument the AA-1048 fresh pools were fired with (fresh_pool.FIRE_CANDIDATE, prompt v1)."""
-    from services.ground_truth import fresh_pool as fp
+def _fire_on(model_key: str, connection: str):
     from services.ground_truth import r1
-    return r1.instruments([fp.FIRE_CANDIDATE], ["extraction"])[0]
+    return r1.instruments([(model_key, connection)], ["extraction"])[0]
+
+
+def fire_instrument(p: Optional["Pinned"] = None):
+    """The R1 extraction instrument (prompt v1) of a pinned chain, on its REGISTERED candidate (the one its fresh pool
+    was fired with): a pinned instrument keeps what it recorded (AA-1212: fresh_pool.FIRE_CANDIDATE, the default of new
+    fires, is acc1 now). Without `p`: the pinned instrument when exactly one is pinned."""
+    if p is None:
+        if len(PINNED) != 1:
+            raise InstrumentRefused(f"name the pinned instrument ({', '.join(sorted(PINNED))})")
+        p = pinned(next(iter(PINNED)))
+    return _fire_on(p.model_key, p.connection)
 
 
 def instruments(p: "Pinned") -> dict:
     """step -> r1.Instrument of the pinned chain (fire, classify, judge)."""
     from services.ground_truth import two_step as ts
-    return {"fire": fire_instrument(), **ts.instruments(p.candidate, p.step_set)}
+    return {"fire": fire_instrument(p), **ts.instruments(p.candidate, p.step_set)}
 
 
 def _problems(instrument_id: str, reg: dict, tags: dict, fire) -> list[str]:
@@ -148,7 +158,8 @@ def pinned(instrument_id: str) -> Pinned:
     reg = json.loads(sset.preregistration.read_text(encoding="utf-8"))
     try:
         steps = ts.instruments(reg["candidate"], sset.id)
-        fire = fire_instrument()
+        model, _, conn = str(reg["candidate"]).partition("@")
+        fire = _fire_on(model, conn)
     except Exception as e:  # noqa: BLE001 — an unpriced or malformed candidate: refused, nothing called
         raise InstrumentRefused(f"{instrument_id}: {e}") from e
     tags = {s: steps[s].prompt_version.tag for s in ts.STEPS}

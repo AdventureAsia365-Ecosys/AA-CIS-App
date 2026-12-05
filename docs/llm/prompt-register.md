@@ -41,6 +41,10 @@ Change a prompt, a model or a route only with an eval run ID in the PR. The proc
   - `Q0` / `Q2` / `R0` / `Q3` = the quality-system tier for the file in `services/quality/paths.yaml`
     (Q0 cases in CI, Q2 judge re-score before merge, R0 replay on stored output, Q3 writer train).
   - `none` = no eval exists for this prompt yet: a change states its manual check in the PR.
+- **Model of an eval**: experiment, calibration and judge runs use the model the pipeline uses, GPT-6 Luna on Bedrock
+  acc1 first (`gpt-6-luna`, claim instruments `gpt-6-luna@acc1`), with the OpenAI API twin only as the route's fallback
+  (tech lead decision S305). A registered run keeps the instrument it recorded; naming the twin for a new paid run
+  needs the tech lead's yes. Details: [eval runbook](eval-runbook.md), "Which model an experiment runs on".
 
 ## Version register and CI gate
 

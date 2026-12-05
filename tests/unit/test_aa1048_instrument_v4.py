@@ -11,7 +11,7 @@ from services.ground_truth import prompts as pr
 from services.ground_truth import r1
 from tests.unit.test_aa1048_instrument_v2 import LIM, _item, _pool, _resp
 
-GPT = ("gpt-6-luna-openai", "openai-direct")
+GPT = r1.EXPERIMENT_CANDIDATE                 # AA-1212: the default candidate (acc1)
 V2_RUN, V3_RUN = "3018008d", "33835b87"
 
 
@@ -34,7 +34,7 @@ def test_earlier_versions_keep_the_hash_their_records_name():
 
 def test_v4_is_selectable_with_its_own_id_tag_and_v3_user_prompts():
     v4, v3 = _inst("v4"), _inst("v3")
-    assert v4.id == "gpt-6-luna-openai@openai-direct:entailment#v4"
+    assert v4.id == "gpt-6-luna@acc1:entailment#v4"
     assert v4.prompt_version.tag == f"aa1048-r1-v4@{pr.get('v4').sha}"
     assert len({pr.get(v).sha for v in ("v1", "v2", "v3", "v4")}) == 4
     item = _item(1, "Reach the summit of Mount Selk.")
@@ -137,7 +137,7 @@ def test_out_of_sample_lists_the_missing_runs():
 
 
 def _report(subset, run_id):
-    return {"mode": "live", "run_id": run_id, "instrument": "gpt-6-luna-openai@openai-direct:entailment#v3",
+    return {"mode": "live", "run_id": run_id, "instrument": _inst("v3").id,
             "prompt_version": pr.get("v3").tag, "calls": 3 * len(subset), "spent_usd": 0.0003 * len(subset),
             "stopped": None, "votes": {p.item.claim_hash[:16]: [True] * 3 for p in subset}}
 

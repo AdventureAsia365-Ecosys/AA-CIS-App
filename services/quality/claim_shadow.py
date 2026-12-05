@@ -73,7 +73,9 @@ HARD_CAP_USD = 0.50                     # Done-when: total W4 spend < $0.50; no 
 DEFAULT_WINDOW_DAYS = 30
 VOTES = r1.VOTES
 MODE = "extraction"                     # live objects have no labelled claim: one call per field, as R1 extraction
-DEFAULT_INSTRUMENT = r1.Instrument("gpt-6-luna-openai", "openai-direct", MODE)
+# AA-1212 (tech lead S305): the default is GPT-6 Luna on Bedrock acc1 (r1.EXPERIMENT_CANDIDATE), no longer the
+# OpenAI API twin; CLAIM_SHADOW_INSTRUMENT may still name the twin (with the tech lead's yes).
+DEFAULT_INSTRUMENT = r1.Instrument(*r1.EXPERIMENT_CANDIDATE, MODE)
 SURFACES = ("t9_blog", "t9_social", "t2")
 WARN, ENFORCE = "warn", "enforce"
 # The fields the shadow reads, in reading order (claims.FIELD_ORDER names). T2: the prose fields a reader sees

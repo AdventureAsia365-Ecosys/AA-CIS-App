@@ -49,7 +49,7 @@ def _obj(**over) -> cs.ShadowObject:
     return cs.ShadowObject(**kw)
 
 
-def _reply(*quotes, cls="fact.inclusion", model="gpt-6-luna-openai", conn="openai-direct", cost=0.001, stop="stop"):
+def _reply(*quotes, cls="fact.inclusion", model=INST.model_key, conn=INST.connection, cost=0.001, stop="stop"):
     content = json.dumps({"claims": [{"quote": q, "class": cls, "why": "not in the source"} for q in quotes]})
     return SimpleNamespace(content=content, model_used=model, connection_key=conn, cost_usd=cost, attempt_no=1,
                            stop_reason=stop, route_position=0, provider="openai", input_tokens=900,
@@ -337,6 +337,16 @@ def test_cap_and_window_come_from_the_env_within_bounds(monkeypatch):
         assert cs.cap_usd() == cs.DEFAULT_CAP_USD
 
 
+def test_the_default_instrument_is_gpt_6_luna_on_acc1(monkeypatch):
+    # AA-1212 (tech lead S305): the shadow measures GPT-6 Luna on Bedrock acc1 first; the OpenAI API twin is named only
+    # through the env (with the tech lead's yes) and still parses
+    monkeypatch.delenv(cs.INSTRUMENT_ENV, raising=False)
+    assert cs.instrument().id == "gpt-6-luna@acc1:extraction" == cs.DEFAULT_INSTRUMENT.id
+    twin = "@".join(r1.RECORDED_CANDIDATE) + ":extraction"
+    monkeypatch.setenv(cs.INSTRUMENT_ENV, twin)
+    assert cs.instrument().id == twin
+
+
 def test_the_instrument_env_must_name_a_priced_extraction_instrument(monkeypatch):
     monkeypatch.setenv(cs.INSTRUMENT_ENV, "llama4-maverick@acc2:extraction")
     assert cs.instrument().id == "llama4-maverick@acc2:extraction"
@@ -350,7 +360,7 @@ def test_the_instrument_env_must_name_a_priced_extraction_instrument(monkeypatch
 
 def test_a_cache_hit_makes_no_call_and_writes_a_zero_cost_row():
     hit = {"verdict": "supported", "reason": "supported:clear", "shadow_action": "none",
-           "details": json.dumps({"fields": []}), "pinned": True, "answered_model": "gpt-6-luna-openai",
+           "details": json.dumps({"fields": []}), "pinned": True, "answered_model": "gpt-6-luna",
            "max_rung": 0}
     conn = _Conn(cached=hit)
     caller = _Caller()

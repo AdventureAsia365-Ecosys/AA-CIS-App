@@ -68,7 +68,7 @@ def _files(tmp_path, lines=None, **manifest):
     return str(elig), str(mp)
 
 
-def _resp(payload, model="gpt-6-luna-openai", conn="openai-direct", cost=0.0004, request_id="req-1"):
+def _resp(payload, model=r1.EXPERIMENT_CANDIDATE[0], conn=r1.EXPERIMENT_CANDIDATE[1], cost=0.0004, request_id="req-1"):
     return types.SimpleNamespace(content=json.dumps(payload), model_used=model, connection_key=conn,
                                  satellite_account=None, cost_usd=cost, input_tokens=900, output_tokens=40,
                                  provider="openai", stop_reason="stop", fallback_used=False, request_id=request_id)
@@ -104,6 +104,8 @@ def _live(monkeypatch, caller, rows=None):
 def test_the_fire_instrument_is_the_r1_extraction_instrument_fresh_pool_reads():
     inst = rf.instrument()
     assert inst.id == fp.FIRE_INSTRUMENT and inst.mode == "extraction" and inst.prompt == pr.DEFAULT
+    # AA-1212 (tech lead S305): a new fire runs GPT-6 Luna on Bedrock acc1, not the OpenAI API twin
+    assert inst.id == "gpt-6-luna@acc1:extraction"
 
 
 def test_limits_come_from_the_settings_registry():
@@ -276,7 +278,7 @@ def test_a_caller_error_stops_cleanly_and_another_connection_is_no_vote():
     assert res["calls"] == 1 and "caller error" in res["stopped"] and res["ledger"][0]["outcome"] == "caller_error"
     assert res["votes"][item.claim_hash] == [None] * r1.VOTES
     res = rf.fire([item], rf.instrument(), cap=1.0, run_id="r", votes=1, log=lambda *a: None,
-                  caller=lambda *a: _resp({"claims": []}, conn="acc1"))
+                  caller=lambda *a: _resp({"claims": []}, conn="acc3"))      # the model's fallback deployment
     assert res["votes"][item.claim_hash] == [None] and res["identity_mismatches"] == 1
     assert res["ledger"][0]["outcome"] == "identity_mismatch"
 

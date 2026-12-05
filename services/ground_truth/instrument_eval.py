@@ -1,12 +1,12 @@
 """AA-1048 — gated evaluation of a claim-instrument prompt version on the claims R1 fired on (S279 panel report,
 root docs/audits/2026-11-13-S279-session/aa1048/panel-report.md section 5 C).
 
-R1 (gpt-6-luna extraction, prompt v1) fired on 286 held-out claims of t2 and t9_blog: 71 stored violations and 215
-stored ok. The blind panel found 5 of the 215 to be real promises (relabelled to violation by the tech lead) and
-explained the rest: paraphrase or inference (66%), verbatim support missed (15%), permitted place background (14%).
-This module asks one question of a new prompt version (services/ground_truth/prompts.py, v2 = B1-B5) before anyone
-pays for a full R1: on a stratified subset of those fired claims, does it drop the false positives and keep the true
-ones?
+R1 (GPT-6 Luna on the OpenAI API, extraction, prompt v1) fired on 286 held-out claims of t2 and t9_blog: 71 stored
+violations and 215 stored ok. The blind panel found 5 of the 215 to be real promises (relabelled to violation by the
+tech lead) and explained the rest: paraphrase or inference (66%), verbatim support missed (15%), permitted place
+background (14%). This module asks one question of a new prompt version (services/ground_truth/prompts.py, v2 =
+B1-B5) before anyone pays for a full R1: on a stratified subset of those fired claims, does it drop the false
+positives and keep the true ones?
 
   python -m services.ground_truth.instrument_eval pool  --export <claims.jsonl> [--export ...] --labels <labels.jsonl>
       [--labels ...] [--relabels <relabels.json>] --votes <r1 log or JSON> --panel <merged.json> --out <pool.jsonl>
@@ -71,8 +71,13 @@ from shared import settings
 
 DEFAULT_PROMPT = "v2"
 DEFAULT_MODE = "entailment"
-DEFAULT_CANDIDATE = "gpt-6-luna-openai@openai-direct"
-R1_INSTRUMENT = "gpt-6-luna-openai@openai-direct:extraction"
+# AA-1212 (tech lead S305): a new run measures GPT-6 Luna on Bedrock acc1 (r1.EXPERIMENT_CANDIDATE); the OpenAI API
+# twin is named explicitly (--candidate / --instrument) and only with the tech lead's yes.
+DEFAULT_CANDIDATE = "@".join(r1.EXPERIMENT_CANDIDATE)
+R1_INSTRUMENT = r1.Instrument(*r1.EXPERIMENT_CANDIDATE, "extraction").id
+# The R1 instrument the stored S272-S303 votes files were fired with (the S279 R1 run, the S281-S285 fire reports):
+# a votes file read without --instrument falls back to it, so an old pool or sample is rebuilt as recorded.
+RECORDED_R1_INSTRUMENTS = (r1.Instrument(*r1.RECORDED_CANDIDATE, "extraction").id,)
 TP_GROUPS = ("tp_relabel", "tp")
 FP_SAMPLED = ("fp_paraphrase", "fp_verbatim", "fp_background")
 GROUPS = TP_GROUPS + FP_SAMPLED + ("fp_other", "fp_disputed")
@@ -158,9 +163,13 @@ def _votes_obj(obj: Any, instrument: str) -> Optional[dict[str, list[Optional[bo
     return None
 
 
-def read_votes(text: str, instrument: str = R1_INSTRUMENT) -> dict[str, list[Optional[bool]]]:
-    """hash prefix -> votes of `instrument`: from an R1 log ("VOTES {json}" lines, as the S278 R1 runner printed
-    them; "1" flagged, "0" cleared, anything else no vote) or from one JSON object of the same shape."""
+def votes_instruments(instrument: Optional[str] = None) -> tuple[str, ...]:
+    """The instrument ids a votes file is read for, in order: the one named, else the default (R1_INSTRUMENT) and then
+    the recorded ones (RECORDED_R1_INSTRUMENTS), so a file of an older run still reads without a flag (AA-1212)."""
+    return (instrument,) if instrument else (R1_INSTRUMENT, *RECORDED_R1_INSTRUMENTS)
+
+
+def _read_votes_one(text: str, instrument: str) -> Optional[dict[str, list[Optional[bool]]]]:
     try:
         whole = _votes_obj(json.loads(text), instrument)
     except ValueError:
@@ -173,7 +182,24 @@ def read_votes(text: str, instrument: str = R1_INSTRUMENT) -> dict[str, list[Opt
             found = _votes_obj(json.loads(rest), instrument)
             if found is not None:
                 return found
-    raise EvalRefused(f"no votes of {instrument} in the votes file")
+    return None
+
+
+def read_votes_of(text: str, instrument: Optional[str] = None) -> tuple[str, dict[str, list[Optional[bool]]]]:
+    """(the instrument read, hash prefix -> its votes): from an R1 log ("VOTES {json}" lines, as the S278 R1 runner
+    printed them; "1" flagged, "0" cleared, anything else no vote) or from one JSON object of the same shape. Without
+    `instrument` the first of votes_instruments() the file holds."""
+    wanted = votes_instruments(instrument)
+    for inst in wanted:
+        found = _read_votes_one(text, inst)
+        if found is not None:
+            return inst, found
+    raise EvalRefused(f"no votes of {' or '.join(wanted)} in the votes file")
+
+
+def read_votes(text: str, instrument: Optional[str] = None) -> dict[str, list[Optional[bool]]]:
+    """hash prefix -> votes of `instrument` (read_votes_of)."""
+    return read_votes_of(text, instrument)[1]
 
 
 def panel_group(entry: Optional[dict]) -> str:
@@ -564,13 +590,15 @@ def cmd_pool(a: argparse.Namespace) -> dict:
     relabelled = [r["claim_hash"] for r in json.loads(_read(a.relabels))] if a.relabels else []
     items = r1.items_from(export, finals_from(labels, relabelled), split=a.split)
     hashes = [i.claim_hash for i in items]
-    votes = by_prefix(hashes, read_votes(_read(a.votes), a.instrument))
+    voted_by, raw = read_votes_of(_read(a.votes), a.instrument)
+    votes = by_prefix(hashes, raw)
     panel = by_prefix(hashes, {e["id"]: e for e in json.loads(_read(a.panel))})
     pool = build_pool([i for i in items if i.claim_hash in votes], votes, panel, relabelled)
     out = _check_out(a.out)
     with open(out, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(p.line(), ensure_ascii=False) + "\n" for p in pool)
-    return {"ok": True, "items_with_votes": len(votes), "pool": pool_counts(pool), "b3": b3_check(items, votes, pool)}
+    return {"ok": True, "votes_instrument": voted_by, "items_with_votes": len(votes), "pool": pool_counts(pool),
+            "b3": b3_check(items, votes, pool)}
 
 
 def gate(a: argparse.Namespace, lim: Limits) -> int:
@@ -670,7 +698,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--labels", action="append", required=True)
     p.add_argument("--relabels")
     p.add_argument("--votes", required=True)
-    p.add_argument("--instrument", default=R1_INSTRUMENT)
+    p.add_argument("--instrument", help=f"the R1 instrument id of the votes (default {R1_INSTRUMENT}, then the "
+                   "recorded ones of older runs)")
     p.add_argument("--panel", required=True)
     p.add_argument("--split", choices=r1.SPLIT_CHOICES, default="held_out")
     p.add_argument("--out", required=True)

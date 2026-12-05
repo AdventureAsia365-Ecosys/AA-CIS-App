@@ -91,9 +91,20 @@ PRICES = {
     "gpt-6-luna": (0.10, 0.50),
     "kimi-k3": (3.30, 16.50),
 }
-# D7: GPT-6 Luna on the OpenAI API plus one acc2 non-Claude model.
+# AA-1212 (tech lead S305 05/12/2026, reverses the S303 pin): experiment and judge runs follow the pipeline design,
+# GPT-6 Luna on Bedrock acc1 first (route-control v11: GPT = acc1, then acc3, then the OpenAI API twin). The twin
+# (gpt-6-luna-openai on openai-direct) keeps its price and can still be named with --candidate, but naming it for a
+# paid run needs the tech lead's yes.
+EXPERIMENT_CANDIDATE = ("gpt-6-luna", "acc1")
+# The candidate the stored S272-S303 records (votes files, fire reports, the AA-1048 two-step registrations) were run
+# on: read back from those records, never a default for a new run.
+RECORDED_CANDIDATE = (
+    "gpt-6-luna-openai",
+    "openai-direct",
+)
+# D7: GPT-6 Luna (acc1 first, AA-1212) plus one acc2 non-Claude model.
 DEFAULT_CANDIDATES = (
-    ("gpt-6-luna-openai", "openai-direct"),
+    EXPERIMENT_CANDIDATE,
     ("llama4-maverick", "acc2"),
 )
 # The instrument bar (root audit README "Gate honesty"; sample_size.BARS[0]) and its extra conditions.
@@ -754,8 +765,9 @@ def report(items: list[Item], run_result: dict, insts: list[Instrument], *,
             "reserved_attempts": run_result.get("reserved_attempts")}
 
 
-__all__ = ["DEFAULT_CANDIDATES", "ENTAILMENT_SYSTEM", "EXTRACTION_SYSTEM", "HARD_CAP_USD", "Instrument", "Item",
-           "MAX_TOKENS", "MODES", "PRICES", "R1Refused", "SPLIT_CHOICES", "STAGE", "UNVERIFIED_MAX", "VOTES",
+__all__ = ["DEFAULT_CANDIDATES", "ENTAILMENT_SYSTEM", "EXPERIMENT_CANDIDATE", "EXTRACTION_SYSTEM", "HARD_CAP_USD",
+           "Instrument", "Item", "MAX_TOKENS", "MODES", "PRICES", "R1Refused", "RECORDED_CANDIDATE", "SPLIT_CHOICES",
+           "STAGE", "UNVERIFIED_MAX", "VOTES",
            "LEDGER_SQL", "billed_cost", "calls", "ceiling", "expected_out", "flags_from_reply", "instruments",
            "items_from", "ledger_probe",
            "majority", "measure", "plan", "report", "retry_ceiling", "route_attempts", "run", "split_of_line",
