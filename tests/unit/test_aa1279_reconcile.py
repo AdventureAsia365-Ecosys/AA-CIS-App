@@ -415,3 +415,18 @@ def test_a_run_without_days_uses_the_policy_window():
     db = DB(conns=[_vendor("zz-vendor")])
     out = _run(db, days=None, end_day=date(2026, 11, 30))
     assert out["window"] == {"start": "2026-11-24", "end": "2026-11-30", "days": 7}
+
+
+def test_the_admin_run_without_days_takes_the_nightly_window(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from api.routers import admin_llm_ops as ops
+    from tests.unit.test_aa1002_s2_admin_switch import _request
+
+    enqueue = AsyncMock(return_value=("j-zz", True))
+    monkeypatch.setattr(job, "enqueue_manual", enqueue)
+    monkeypatch.setattr(ops, "verify_admin_secret", lambda s: None)
+    monkeypatch.setattr(reconcile, "nightly_days", lambda: 9)
+    out = asyncio.run(ops.post_llm_cost_reconcile(_request(MagicMock()), None, x_admin_secret="s",
+                                                  x_admin_user_id="u-zz"))
+    assert out["days"] == 9 and enqueue.await_args.kwargs["days"] == 9
