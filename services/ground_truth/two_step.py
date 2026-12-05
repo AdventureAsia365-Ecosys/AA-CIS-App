@@ -133,13 +133,10 @@ def step_limits() -> StepLimits:
 
 
 def run_candidate(candidate: Optional[str], prereg: dict) -> str:
-    """The candidate of a run: the one named (--candidate), else the one its pre-registration recorded (a registered
-    step set keeps the instrument it was registered on: v5-v7 name the OpenAI API twin), else the experiment default
-    instrument_eval.DEFAULT_CANDIDATE (GPT-6 Luna on acc1, AA-1212)."""
-    if candidate:
-        return candidate
+    """The run's candidate: --candidate, else the one its pre-registration recorded (a registered step set keeps its
+    instrument: v5-v7 name the OpenAI API twin), else instrument_eval.DEFAULT_CANDIDATE (gpt-6-luna@acc1, AA-1212)."""
     registered = prereg.get("candidate")
-    return registered if isinstance(registered, str) and registered else ev.DEFAULT_CANDIDATE
+    return candidate or (registered if isinstance(registered, str) and registered else ev.DEFAULT_CANDIDATE)
 
 
 def instruments(candidate: str, steps: str = DEFAULT_STEP_SET) -> dict[str, r1.Instrument]:
