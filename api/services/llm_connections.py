@@ -608,10 +608,12 @@ def _tolerance_view() -> dict:
     return {"usd": policy.noise_floor_usd, "pct": policy.tolerance_pct, "rule": "noise_floor_then_pct"}
 
 
-async def start_reconcile(pool, *, days: int, end_day, actor: str) -> dict:
-    """``POST /admin/llm-connections/reconcile``: queue one llm_cost_reconcile run ($0; see the job's docstring)."""
+async def start_reconcile(pool, *, days: Optional[int], end_day, actor: str) -> dict:
+    """``POST /admin/llm-connections/reconcile``: queue one llm_cost_reconcile run ($0; see the job's docstring).
+    ``days`` None = the nightly window setting (AA-1279, cis.spend.llm_reconcile_nightly_days)."""
     from services.jobs.llm_cost_reconcile_job import KIND, enqueue_manual
 
+    days = cost_reconcile.nightly_days() if days is None else days
     cost_reconcile.window(days, end_day)          # ValueError (422) before anything is queued
     job_id, created = await enqueue_manual(pool, days=days, end_day=end_day, actor=actor)
     return {"job_id": job_id, "created": created, "kind": KIND, "days": days,

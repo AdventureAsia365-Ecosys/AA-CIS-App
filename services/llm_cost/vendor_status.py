@@ -1,6 +1,6 @@
 """AA-1279 part 2 (S305; root ecosystem audit S300 section 7.1, risk 8) — what the provider says about the direct vendor
-APIs (Anthropic, OpenAI), for the gateway status (``GET /admin/ai-gateway/providers``, field ``vendor_cost`` of each
-LLM row of kind anthropic / openai).
+APIs (Anthropic, OpenAI), for the gateway status: ``GET /admin/ai-gateway/providers``, ``balance.vendor_cost`` of each
+LLM row whose balance comes from the credit ledger (the anthropic / openai rows, migration 343; ``credit_blocks``).
 
 Where the figures come from. The nightly reconciliation (services/llm_cost/reconcile.py) reads the Anthropic Admin API
 cost report (``GET /v1/organizations/cost_report``) and the OpenAI organization costs API (``GET
@@ -173,3 +173,19 @@ async def read(db, now: Optional[datetime] = None) -> dict[str, dict]:
         async with db.acquire() as conn:
             return await run(conn)
     return await run(db)
+
+
+async def credit_blocks(pool) -> dict[str, dict]:
+    """The providers page's ``balance`` blocks (shared/provider_credit.balances), each with ``vendor_cost`` (None when
+    the connection is not an anthropic / openai row). A failed vendor read never costs the balances: the blocks then
+    carry ``{"state": "unreadable"}``."""
+    from shared import provider_credit
+
+    blocks = await provider_credit.balances(pool)
+    try:
+        vendor = await read(pool)
+    except Exception as e:  # noqa: BLE001 — the balance stays; the vendor part says it could not be read
+        import structlog
+        structlog.get_logger().warning("vendor_cost_status_unreadable", error=str(e)[:300])
+        vendor = {k: {"state": "unreadable"} for k in blocks}
+    return {k: {**b, "vendor_cost": vendor.get(k)} for k, b in blocks.items()}

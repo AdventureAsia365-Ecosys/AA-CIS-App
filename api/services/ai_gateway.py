@@ -60,11 +60,6 @@ AA-1025 B3 / B5: the Jev / DataForSEO / Geoapify rows carry ``circuit`` (their s
 it is switched off), and every LLM connection whose ``balance_source`` is ``topups_minus_spend`` (the vendor APIs,
 migration 343) carries ``balance`` estimated from the credit ledger (shared/provider_credit.balances: recorded balance
 minus the spend logged since), "low" below its ``low_balance_usd``.
-
-AA-1279 part 2: every LLM connection of kind anthropic / openai carries ``vendor_cost``
-(services/llm_cost/vendor_status.py): whether its read-only admin cost report is connected (``not_connected`` without a
-usage key, which is today's state), the vendor's month-to-date figure next to the ledger's, and the credit left on the
-vendor's own figures. Read from the stored reconciliation rows only: a page view never calls a vendor.
 """
 from __future__ import annotations
 
@@ -765,20 +760,9 @@ async def _read_circuits(pool, now: datetime) -> dict:
 
 
 async def _read_credit(pool) -> dict:
-    from shared import provider_credit
+    from services.llm_cost import vendor_status    # AA-1279: each block also carries the vendor's cost report state
 
-    return await provider_credit.balances(pool)
-
-
-async def _read_vendor_costs(pool, now: datetime) -> dict:
-    from services.llm_cost import vendor_status
-
-    return await vendor_status.read(pool, now)
-
-
-def with_vendor_cost(row: dict, vendor_cost: Optional[dict]) -> dict:
-    """AA-1279: an LLM connection row with what its vendor's cost report says (None: not a vendor connection). Pure."""
-    return row if vendor_cost is None else {**row, "vendor_cost": vendor_cost}
+    return await vendor_status.credit_blocks(pool)
 
 
 async def _read_budgets(pool) -> dict:
@@ -830,18 +814,15 @@ async def read_providers(pool, *, now: Optional[datetime] = None, crm_usage_rows
         _guard("Provider circuits", lambda: _read_circuits(pool, now)),
         _guard("Provider credit", lambda: _read_credit(pool)),
         _guard("AI spend", lambda: platform_cost.ai_spend_by_provider(pool, None, now)),
-        _guard("Vendor cost reports", lambda: _read_vendor_costs(pool, now)),
     )
     (conns, conns_err), (ledger, ledger_err), (budgets, budgets_err), (jev, jev_err), (dfs, dfs_err), \
         (geo, geo_err), (llm_stats, llm_stats_err), (dfs_stats, dfs_stats_err), (geo_stats, geo_stats_err), \
-        (crm, crm_err), (circuits, circuits_err), (credit, credit_err), (ai_spend, ai_spend_err), \
-        (vendor_costs, vendor_costs_err) = results
+        (crm, crm_err), (circuits, circuits_err), (credit, credit_err), (ai_spend, ai_spend_err) = results
     errors = [{"source": s, "error": e} for s, e in (
         ("llm_connections", conns_err), ("llm_ledger", ledger_err), ("spend_budgets", budgets_err),
         ("jev", jev_err), ("dataforseo", dfs_err), ("geoapify", geo_err), ("llm_stats", llm_stats_err),
         ("dataforseo_stats", dfs_stats_err), ("geoapify_stats", geo_stats_err), ("crm", crm_err),
-        ("provider_circuits", circuits_err), ("provider_credit", credit_err), ("ai_spend", ai_spend_err),
-        ("vendor_cost", vendor_costs_err)) if e]
+        ("provider_circuits", circuits_err), ("provider_credit", credit_err), ("ai_spend", ai_spend_err)) if e]
 
     ledger = ledger or []
     by_account = ledger_by_account(ledger)
@@ -867,7 +848,6 @@ async def read_providers(pool, *, now: Optional[datetime] = None, crm_usage_rows
                 r["spend"], r["error"] = None, ledger_err
         providers = [stats_of(r, llm_stats.get(r["connection_key"]), llm_stats_err) for r in providers]
         providers = [with_credit(r, (credit or {}).get(r["connection_key"])) for r in providers]
-        providers = [with_vendor_cost(r, (vendor_costs or {}).get(r["connection_key"])) for r in providers]
     else:
         providers.append(stats_unreadable(failed_row("llm", "llm", "llm", "LLM connections", conns_err)))
     if jev is not None:

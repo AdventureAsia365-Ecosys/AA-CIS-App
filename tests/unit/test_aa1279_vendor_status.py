@@ -207,7 +207,24 @@ def test_read_connected_with_a_recorded_balance():
     assert after and after[0][2] == NOW
 
 
-def test_the_providers_page_lays_vendor_cost_on_the_vendor_rows():
-    row = {"connection_key": "zz-openai", "status": "ok"}
-    assert gw.with_vendor_cost(row, None) is row
-    assert gw.with_vendor_cost(row, {"state": "not_connected"})["vendor_cost"] == {"state": "not_connected"}
+def test_the_providers_page_balance_carries_the_vendor_cost(monkeypatch):
+    from shared import provider_credit
+
+    async def balances(pool):
+        return {"zz-openai": {"usd": 4.0, "source": "topups_minus_logged_spend"}}
+
+    async def read(pool, now=None):
+        return {"zz-openai": {"state": "not_connected"}}
+
+    monkeypatch.setattr(provider_credit, "balances", balances)
+    monkeypatch.setattr(vendor_status, "read", read)
+    out = asyncio.run(gw._read_credit(object()))
+    assert out == {"zz-openai": {"usd": 4.0, "source": "topups_minus_logged_spend",
+                                 "vendor_cost": {"state": "not_connected"}}}
+
+    async def broken(pool, now=None):
+        raise RuntimeError("zz down")
+
+    monkeypatch.setattr(vendor_status, "read", broken)
+    out = asyncio.run(gw._read_credit(object()))
+    assert out["zz-openai"]["usd"] == 4.0 and out["zz-openai"]["vendor_cost"] == {"state": "unreadable"}

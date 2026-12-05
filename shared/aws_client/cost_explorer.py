@@ -39,6 +39,7 @@ import structlog
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.aws_client import bronze
+from shared.aws_client.ce_bedrock_split import BEDROCK_SERVICE, add_usage_types, guardrail_usage
 from shared.llm_client.bedrock_satellite import ACC3_ACCOUNT_ID
 
 logger = structlog.get_logger()
@@ -167,33 +168,6 @@ def _get_ce_client(account: str):
 USAGE_RECORD_TYPES = frozenset({"Usage", "DiscountedUsage", "SavingsPlanCoveredUsage"})
 
 
-# AA-1279: the SERVICE line of first-party Bedrock usage. Its usage types include the Guardrail policy units (the CRM's
-# scrub, e.g. "<region>-Guardrail-SensitiveInformationPolicyPaidUnitsConsumed"), which are not model spend; the check
-# keeps that line's gross usage per usage type in ``raw.usage_types`` (one more request per account, only when the line
-# has usage in the window).
-BEDROCK_SERVICE = "Amazon Bedrock"
-GUARDRAIL_USAGE_MARK = "guardrail"
-
-
-def _raw_dict(raw: Any) -> Optional[dict]:
-    if isinstance(raw, str):
-        try:
-            raw = json.loads(raw)
-        except ValueError:
-            return None
-    return raw if isinstance(raw, dict) else None
-
-
-def guardrail_usage(raw: Any) -> Optional[float]:
-    """The Guardrail part of a stored "Amazon Bedrock" row's gross usage (usage types naming a Guardrail), or None when
-    the row was fetched without the usage-type split (AA-1279). Accepts the jsonb as text or a dict."""
-    raw = _raw_dict(raw)
-    types = raw.get("usage_types") if raw else None
-    if not isinstance(types, dict):
-        return None
-    return sum(float(v) for k, v in types.items() if GUARDRAIL_USAGE_MARK in str(k).lower())
-
-
 def usage_split(raw: Any) -> Optional[dict[str, float]]:
     """{"usage_usd", "adjustments_usd"} of a stored snapshot row's ``raw`` (AA-1002 S10), or None for a row fetched
     before the RECORD_TYPE split (its amount may have credits netted in). Accepts the jsonb as text or a dict."""
@@ -237,36 +211,6 @@ def _linked(account_id: str) -> dict[str, Any]:
     """The LINKED_ACCOUNT filter on the account itself: the LLM serving account is the payer of the LLM fallback account
     and sees its costs too; a member or standalone account's own view holds itself only (the filter changes nothing)."""
     return {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [account_id]}}
-
-
-def _bedrock_usage_types(client: Any, start_date: str, end_date: str, account_id: str,
-                         stats: Optional[dict[str, int]]) -> dict[str, dict[str, float]]:
-    """{day: {usage type: gross usage USD}} of the "Amazon Bedrock" line (AA-1279), every page."""
-    kwargs: dict[str, Any] = {
-        "TimePeriod": {"Start": start_date, "End": end_date},
-        "Granularity": "DAILY",
-        "Metrics": ["UnblendedCost"],
-        "GroupBy": [{"Type": "DIMENSION", "Key": "USAGE_TYPE"}],
-        "Filter": {"And": [_linked(account_id),
-                           {"Dimensions": {"Key": "SERVICE", "Values": [BEDROCK_SERVICE]}},
-                           {"Dimensions": {"Key": "RECORD_TYPE", "Values": sorted(USAGE_RECORD_TYPES)}}]},
-    }
-    out: dict[str, dict[str, float]] = {}
-    while True:
-        _count_request(stats)
-        resp = client.get_cost_and_usage(**kwargs)
-        for rbt in resp.get("ResultsByTime", []):
-            day = out.setdefault(rbt["TimePeriod"]["Start"], {})
-            for group in rbt.get("Groups", []):
-                keys = group.get("Keys") or []
-                amount = group.get("Metrics", {}).get("UnblendedCost", {}).get("Amount")
-                if not keys or amount is None:
-                    continue
-                day[keys[0]] = round(day.get(keys[0], 0.0) + float(amount), 10)
-        token = resp.get("NextPageToken")
-        if not token:
-            return out
-        kwargs["NextPageToken"] = token
 
 
 def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
@@ -335,27 +279,8 @@ def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
         row["amount_usd"] = round(row["amount_usd"], 10)
         if row["raw"].pop("record_types_complete", True) is False:
             row["raw"].pop("record_types")
-    _add_usage_types(client, rows, start_date, end_date, account, account_id, stats)
+    add_usage_types(client, rows, start_date, end_date, account, account_id, stats)
     return rows
-
-
-def _add_usage_types(client: Any, rows: list[dict[str, Any]], start_date: str, end_date: str, account: str,
-                     account_id: str, stats: Optional[dict[str, int]]) -> None:
-    """AA-1279: ``raw.usage_types`` on each "Amazon Bedrock" row, from one more request, only when that line has usage
-    in the window. A failure leaves the rows without the split (the reconciliation then treats Guardrail as
-    unknown)."""
-    bedrock = [r for r in rows if r["service"] == BEDROCK_SERVICE]
-    if not any((usage_split(r["raw"]) or {}).get("usage_usd", 0.0) > 0 for r in bedrock):
-        for r in bedrock:          # no first-party usage in the window: no Guardrail part either
-            r["raw"]["usage_types"] = {}
-        return
-    try:
-        by_day = _bedrock_usage_types(client, start_date, end_date, account_id, stats)
-    except (ClientError, BotoCoreError) as e:
-        logger.warning("cost_explorer_usage_types_failed", account=account, error=str(e)[:300])
-        return
-    for r in bedrock:
-        r["raw"]["usage_types"] = by_day.get(r["period_start"], {})
 
 
 def fetch_all_accounts_cost(start_date: str, end_date: str, *,

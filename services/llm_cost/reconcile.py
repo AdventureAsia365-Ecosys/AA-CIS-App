@@ -620,6 +620,29 @@ def row_owners(targets: dict, account_of: dict, logged: dict) -> tuple[list[str]
     return owners, skipped
 
 
+async def _accounts_of(targets: dict, own_account: Callable[[], str]) -> dict[str, Optional[str]]:
+    """The AWS account of each Bedrock connection (None when unresolved: reported per connection by _bedrock_figures).
+    Cost Explorer bills per AWS account: Bedrock connections on the same account are compared together."""
+    account_of: dict[str, Optional[str]] = {}
+    for k, c in targets.items():
+        if c.kind == "bedrock":
+            try:
+                account_of[k] = await asyncio.to_thread(_bedrock_account, c, own_account)
+            except Exception:  # noqa: BLE001
+                account_of[k] = None
+    return account_of
+
+
+def _new_summary(start: date, end_exclusive: date, days: int, policy: Policy, skipped: list[str]) -> dict[str, Any]:
+    summary: dict[str, Any] = {"window": {"start": start.isoformat(), "end": (end_exclusive - timedelta(days=1))
+                                          .isoformat(), "days": days}, "connections": {}, "mismatches": [],
+                               "policy": {"tolerance_pct": policy.tolerance_pct,
+                                          "noise_floor_usd": policy.noise_floor_usd}}
+    if skipped:
+        summary["skipped_disabled"] = skipped
+    return summary
+
+
 async def reconcile(pool, *, days: Optional[int] = None, end_day: Optional[date] = None, job_id: Optional[str] = None,
                     today: Optional[date] = None, fetchers: Optional[dict] = None,
                     own_account: Callable[[], str] = _own_account, policy: Optional[Policy] = None) -> dict:
@@ -643,22 +666,9 @@ async def reconcile(pool, *, days: Optional[int] = None, end_day: Optional[date]
         targets = {k: c for k, c in registry.items() if c.kind not in SKIPPED_KINDS}
         logged = await logged_costs(conn, sorted(targets), start, end_exclusive)
 
-        # Cost Explorer bills per AWS account: Bedrock connections on the same account are compared together.
-        account_of: dict[str, Optional[str]] = {}
-        for k, c in targets.items():
-            if c.kind == "bedrock":
-                try:
-                    account_of[k] = await asyncio.to_thread(_bedrock_account, c, own_account)
-                except Exception:  # noqa: BLE001 — reported per connection by _bedrock_figures
-                    account_of[k] = None
+        account_of = await _accounts_of(targets, own_account)
         owners, skipped = row_owners(targets, account_of, logged)
-
-        summary: dict[str, Any] = {"window": {"start": start.isoformat(), "end": (end_exclusive - timedelta(days=1))
-                                              .isoformat(), "days": days}, "connections": {}, "mismatches": [],
-                                   "policy": {"tolerance_pct": policy.tolerance_pct,
-                                              "noise_floor_usd": policy.noise_floor_usd}}
-        if skipped:
-            summary["skipped_disabled"] = skipped
+        summary = _new_summary(start, end_exclusive, days, policy, skipped)
         cov: dict[str, Any] = {"seen": set(), "by_status": {}}
         rows = 0
         errors: dict[str, str] = {}

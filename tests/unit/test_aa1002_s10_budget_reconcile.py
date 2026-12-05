@@ -451,14 +451,11 @@ class Pool:
         return self._acq()
 
 
-def _ce(service, day, usage, fetched_at, credit=None, account="444455556666", split=True, usage_types=None):
-    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw). An "Amazon Bedrock"
-    row carries its usage-type split (AA-1279) unless ``usage_types`` is False."""
+def _ce(service, day, usage, fetched_at, credit=None, account="444455556666", split=True):
+    """A stored Cost Explorer row (CE netting a credit into amount_usd, the record types in raw; AA-1279 usage types)."""
     net = Decimal(usage) + Decimal(credit or 0)
     types = {"Usage": float(usage), **({"Credit": float(credit)} if credit is not None else {})}
-    raw = {"Keys": [service], **({"record_types": types} if split else {})}
-    if service == "Amazon Bedrock" and usage_types is not False:
-        raw["usage_types"] = usage_types or {}
+    raw = {"Keys": [service], **({"record_types": types} if split else {}), "usage_types": {}}
     return {"account_id": account, "service": service, "period_start": day, "amount_usd": net,
             "raw": json.dumps(raw), "fetched_at": fetched_at}
 
@@ -601,8 +598,7 @@ def test_the_ce_fetch_keeps_the_net_amount_and_the_record_types(monkeypatch):
          "NextPageToken": "t1"},
         {"ResultsByTime": [{"TimePeriod": period, "Groups": [group("Amazon Bedrock", "Credit", "-2.5"),
                                                              group("Amazon EC2", "Usage", "1")]}]},
-        {"ResultsByTime": [{"TimePeriod": period, "Groups": []}]},       # AA-1279: the Bedrock usage types
-    ]
+        {"ResultsByTime": [{"TimePeriod": period, "Groups": []}]}]      # AA-1279: the Bedrock usage types
     monkeypatch.setattr(ce_mod, "_get_ce_client", lambda account: client)
     rows = {r["service"]: r for r in ce_mod._fetch_one_account_cost("acc2", "2026-10-28", "2026-10-29")}
     assert client.get_cost_and_usage.call_args_list[0].kwargs["GroupBy"][1] == {"Type": "DIMENSION",

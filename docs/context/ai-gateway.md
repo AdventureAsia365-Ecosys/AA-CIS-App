@@ -352,7 +352,7 @@
   account is fetched through its Cost Explorer reader role, filtered on its own account (it is the payer of the LLM
   fallback account); `cis.spend.llm_reconcile_billing_view_changes` names accounts that changed payer (a day before the
   change is compared only with a fetch from before it, or `trust_after_days` after it); the job result carries
-  `coverage` (share of the window's logged spend compared / matched). Gateway status: each anthropic / openai row of
+  `coverage` (share of the window's logged spend compared / matched). Gateway status: the `balance` of each anthropic / openai row of
   `GET /admin/ai-gateway/providers` carries `vendor_cost` (`services/llm_cost/vendor_status.py`: `not_connected`
   without a usage key, the vendor's month-to-date figure, the credit left on the vendor's figures; stored rows only).
   Admin: `GET /admin/llm-connections/costs`, the policy fields in the same PATCH; UI: Connections tab (Budget column,
