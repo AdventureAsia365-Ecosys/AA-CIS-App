@@ -48,6 +48,7 @@ import {
   describeApiFailures,
   type PageSpec,
 } from './smoke-helpers';
+import { recordAxe } from './axe';
 
 ensureResultsDir();
 
@@ -242,6 +243,8 @@ test.describe('UI smoke — /login follows the colour scheme', () => {
         if (scheme === 'dark') expect(lum, `/login background luminance ${lum.toFixed(3)} under dark`).toBeLessThan(0.2);
         else expect(lum, `/login background luminance ${lum.toFixed(3)} under light`).toBeGreaterThan(0.8);
         await page.screenshot({ path: `${SMOKE_RESULTS_DIR}/login-desktop-${scheme}.png` });
+        // AA-1201 scope 4: axe in both schemes (contrast differs), recorded for the post-deploy accessibility gate.
+        await recordAxe(page, '/login', scheme === 'dark' ? 'dark' : '');
       } finally {
         await context.close();
       }
