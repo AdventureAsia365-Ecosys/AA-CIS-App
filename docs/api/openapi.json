@@ -1044,6 +1044,30 @@
         "title": "AtomizeTriggerRequest",
         "type": "object"
       },
+      "AttestBody": {
+        "description": "AA-1377: the person's attestation of the text they read: its hash (from GET .../findings) and the confirmed\ncodes (forbidden words, elephant riding, an unbacked meal or clock line).",
+        "properties": {
+          "confirm": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Confirm",
+            "type": "array"
+          },
+          "text_sha": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Text Sha",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text_sha"
+        ],
+        "title": "AttestBody",
+        "type": "object"
+      },
       "AwsBillInvoiceBody": {
         "additionalProperties": false,
         "properties": {
@@ -4855,6 +4879,22 @@
           "expected_updated_at"
         ],
         "title": "DraftBody",
+        "type": "object"
+      },
+      "DraftPublishBody": {
+        "properties": {
+          "attest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttestBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "DraftPublishBody",
         "type": "object"
       },
       "DraftSave": {
@@ -50914,6 +50954,161 @@
         ]
       }
     },
+    "/admin/review-queue/{review_id}/findings": {
+      "get": {
+        "operationId": "admin_review_findings_admin_review_queue__review_id__findings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The review's current text per day, with every finding's day and span (no model call)",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/{review_id}/publish": {
+      "post": {
+        "description": "AA-1377: one Publish to Master per tour. The open draft of this review's version (saved day by day) goes live\nthrough the human-attest gate: 409 ``human_attest_off`` / ``stale_text`` / ``no_human_draft``, 422\n``structural_errors`` / ``confirmation_required`` with each finding's day and position, then the two-person rule\n(unchanged; off on Dev), a live source, process_export with exit ``human_publish`` (the hand-edit lock; A3 atomize\nre-reads only the days whose text changed). No AI judge, no brand audit, no Jev call.",
+        "operationId": "admin_review_publish_admin_review_queue__review_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish the person's edit of this review's version to Master (structural checks only)",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
     "/admin/review-queue/{review_id}/reject": {
       "post": {
         "operationId": "admin_reject_review_admin_review_queue__review_id__reject_post",
@@ -59161,7 +59356,7 @@
     },
     "/admin/tours/{tour_id}/draft/publish": {
       "post": {
-        "description": "Make the open draft the tour's live version. The one gate: a passing re-validation of the saved text (409\n``revalidate_required``), the two-person rule while cis.content.publish_two_person is on (403\n``two_person_required`` / ``same_person``), a hand-made tour's complete required list (409 ``required_missing``,\nAA-1148), a live source (409 ``source_not_live``); then process_export with exit\n``human_publish`` (atomize, segment, source fan-out) locks the Master against automatic reruns.",
+        "description": "Make the open draft the tour's live version. The one gate: the human-edit rule (services/quality/human_attest:\na passing re-validation of the saved text, or AA-1377 with a body ``attest`` {text_sha, confirm} and\ncis.content.human_attest_publish on, the structural checks of the human-attest publish, no AI re-validation: 409\n``revalidate_required`` / ``human_attest_off`` / ``stale_text``, 422 ``structural_errors`` /\n``confirmation_required``), the two-person rule while cis.content.publish_two_person is on (403\n``two_person_required`` / ``same_person``), a hand-made tour's complete required list (409 ``required_missing``,\nAA-1148), a live source (409 ``source_not_live``); then process_export with exit\n``human_publish`` (atomize, segment, source fan-out) locks the Master against automatic reruns.",
         "operationId": "publish_tour_draft_admin_tours__tour_id__draft_publish_post",
         "parameters": [
           {
@@ -59206,6 +59401,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftPublishBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
