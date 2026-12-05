@@ -12,8 +12,9 @@
 // deletes — the bucket lifecycle does. The code is a live credential: never log or print it.
 //
 // AA-816 A10b (S252, root ADR 0006a A10b): the Dev-only E2E CIS admin e2e-cis-admin@ gets its codes through its own
-// rule `e2e-cognito-admin` into inbound-admin/, which ONLY the MFA admin role can read (bucket policy Deny for every
-// other principal, the CI reader role included). The list / baseline / wait helpers take that prefix; the defaults
+// rule `e2e-cognito-admin` into inbound-admin/, which ONLY the admin can read: the MFA admin role or, since AA-1004,
+// the Identity Center admin set, profile aa365-sso (bucket policy Deny for every other principal, the CI reader role
+// included). The list / baseline / wait helpers take that prefix; the defaults
 // keep the inbound/ behaviour. Used only by the agent-run Playwright project admin-evidence (never CI).
 import { execFile } from 'child_process';
 import { mkdtemp, readFile, rm } from 'fs/promises';
@@ -37,7 +38,7 @@ export const MAILBOX_ADMIN_PREFIX = 'inbound-admin/';
 // E2E_CIS_CS_TEST_STAFF_EMAIL. Its codes land under MAILBOX_ADMIN_PREFIX too (the receipt rule filters by recipient).
 export const E2E_CIS_CS_EMAIL = 'e2e-cis-cs@e2e-mail.lumiguides.it.com';
 // A10h (AA-1176): the Dev-only E2E owner (an administrator with the owner marker, NOT read-only); must equal
-// api/core/e2e_staff.py E2E_OWNER_TEST_STAFF_EMAIL. Its codes land under MAILBOX_ADMIN_PREFIX only (MFA admin reads).
+// api/core/e2e_staff.py E2E_OWNER_TEST_STAFF_EMAIL. Its codes land under MAILBOX_ADMIN_PREFIX only (admin reads only).
 export const E2E_OWNER_EMAIL = 'e2e-owner@e2e-mail.lumiguides.it.com';
 
 /** Each AWS CLI call has its own cap; the whole wait has another (lesson: every wait is bounded). */

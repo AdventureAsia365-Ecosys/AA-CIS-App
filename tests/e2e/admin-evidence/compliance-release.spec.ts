@@ -1,9 +1,9 @@
 // AA-1087 (S278, root ADR 0006a A10b-3): the Dev-only E2E CIS admin (A10b) releases a held piece of a SYNTHETIC tenant
 // (Tenant content QA > Compliance, the staff review "approve") through its signed-in browser session, and the same
 // release on a real tenant's flag is refused 403 e2e_read_only. Agent-only, NEVER CI (codes in inbound-admin/, which
-// only the MFA admin role reads; no workflow sets E2EADMIN):
+// only the admin profile reads; no workflow sets E2EADMIN):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 FLAG_SYNTHETIC=<flag uuid> [FLAG_REAL=<flag uuid>] \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 FLAG_SYNTHETIC=<flag uuid> [FLAG_REAL=<flag uuid>] \
 //     [E2E_DRY_RUN=1] npx playwright test --project admin-evidence compliance-release
 //
 // FLAG_SYNTHETIC = an OPEN subject_gate flag of a synthetic tenant (shared.tenants.is_canary true, not the pilot), as

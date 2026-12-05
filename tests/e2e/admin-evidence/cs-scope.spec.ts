@@ -1,7 +1,7 @@
 // AA-1035 A10d (root ADR 0006a A10d): the Dev-only read-only customer_success E2E account sees only its tenant book.
-// Agent-only, NEVER CI (codes land in inbound-admin/, which only the MFA admin role reads; no workflow sets E2ECS):
+// Agent-only, NEVER CI (codes land in inbound-admin/, which only the admin profile reads; no workflow sets E2ECS):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2ECS=1 TENANT_A=<uuid> TENANT_B=<uuid> npx playwright test --project admin-evidence cs-scope
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2ECS=1 TENANT_A=<uuid> TENANT_B=<uuid> npx playwright test --project admin-evidence cs-scope
 //
 // TENANT_A = the synthetic tenant in the cs account's book, TENANT_B = another synthetic tenant outside it.
 // Proves the AA-1035 Done-when "a customer_success E2E user sees only the assigned tenants (403 on another tenant)"
@@ -51,7 +51,7 @@ async function bff(page: Page, method: string, apiPath: string, body?: unknown) 
 }
 
 test.describe('AA-1035 — customer_success E2E staff sees only its book', () => {
-  test.skip(process.env.E2ECS !== '1' || !A || !B, 'opt-in, agent-only: E2ECS=1 TENANT_A TENANT_B, AWS_PROFILE=aa365-admin');
+  test.skip(process.env.E2ECS !== '1' || !A || !B, 'opt-in, agent-only: E2ECS=1 TENANT_A TENANT_B, AWS_PROFILE=aa365-sso');
 
   test('signs in as customer_success; own tenant 200, other tenant 403; read-only', async ({ page }) => {
     test.setTimeout(300000);

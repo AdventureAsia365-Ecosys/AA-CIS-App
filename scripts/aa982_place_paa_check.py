@@ -24,10 +24,10 @@ No LLM, no Jev call, no write: SELECTs only (`default_transaction_read_only`), t
 DATABASE_URL (`cis_app`). Needs the deployed image that carries AA-982.
 
 Run inside the CIS api container (ECS exec + S3 pattern, one line per command):
-  aws s3 cp scripts/aa982_place_paa_check.py s3://aa-cis-bronze-<acc2>/scripts/aa982_check.py --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://aa-cis-bronze-<acc2>/scripts/aa982_check.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py --latest 5'" --profile aa365-admin --region us-west-1
+  aws s3 cp scripts/aa982_place_paa_check.py s3://aa-cis-bronze-<acc2>/scripts/aa982_check.py --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://aa-cis-bronze-<acc2>/scripts/aa982_check.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py --latest 5'" --profile aa365-sso --region us-west-1
 """
 from __future__ import annotations
 

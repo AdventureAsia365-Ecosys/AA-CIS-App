@@ -5,7 +5,7 @@
 // it. The owner rule itself (detail "Only a platform owner can view as another role") is proven by the unit tests with
 // a non-owner Cognito admin. Agent-only, NEVER CI:
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 npx playwright test --project admin-evidence staff-viewas-refused
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 npx playwright test --project admin-evidence staff-viewas-refused
 //
 // Writes on Dev: nothing (every call is refused before a row); the refusals are staff.request audit rows (expected).
 import { test, expect } from '@playwright/test';

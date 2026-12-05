@@ -38,16 +38,16 @@ Exit code 0 = no errors, 2 = validation / plan / runtime errors. Nothing is appl
 an unexpected exception is caught and reported in `errors`, and the DB transaction rolls back.
 
 Run (each line one command; see skill/aa-cis-schema/references/ecs-exec.md):
-  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-admin --query Account --output text)
-  aws s3 cp scripts/link_staff_identity.py s3://$BRONZE/scripts/link_staff_identity.py --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://$BRONZE/scripts/link_staff_identity.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py --dry-run --s3'" --profile aa365-admin --region us-west-1
-  aws s3 ls s3://$BRONZE/scripts/s242_link_report_ --profile aa365-admin --region us-west-1
-  aws s3 cp s3://$BRONZE/scripts/<key from the listing> .tmp-session/s242_link_report.json --profile aa365-admin --region us-west-1
+  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-sso --query Account --output text)
+  aws s3 cp scripts/link_staff_identity.py s3://$BRONZE/scripts/link_staff_identity.py --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://$BRONZE/scripts/link_staff_identity.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py --dry-run --s3'" --profile aa365-sso --region us-west-1
+  aws s3 ls s3://$BRONZE/scripts/s242_link_report_ --profile aa365-sso --region us-west-1
+  aws s3 cp s3://$BRONZE/scripts/<key from the listing> .tmp-session/s242_link_report.json --profile aa365-sso --region us-west-1
 Then the same with: python3 /tmp/s.py --apply --map-b64 <b64> --owner <username> --s3
 Afterwards delete the reports (PII):
-  aws s3 rm s3://$BRONZE/scripts/ --recursive --exclude "*" --include "s242_link_report_*" --profile aa365-admin --region us-west-1
+  aws s3 rm s3://$BRONZE/scripts/ --recursive --exclude "*" --include "s242_link_report_*" --profile aa365-sso --region us-west-1
 """
 from __future__ import annotations
 

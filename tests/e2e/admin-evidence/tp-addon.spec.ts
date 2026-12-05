@@ -1,10 +1,10 @@
 // AA-1094 (S278, root ADR 0006a A10b-4): the Dev-only E2E CIS admin (A10b) gives a SYNTHETIC agency the TripPlanner
 // add-on through Tenant 360 > Subscription "Add an add-on" (the tenant_provision saga, the same staff path as any
 // admin), so TripPlanner serves the agency's /{slug} pages; the same attach on a real tenant is refused 403
-// e2e_read_only. Agent-only, NEVER CI (codes in inbound-admin/, which only the MFA admin role reads; no workflow sets
+// e2e_read_only. Agent-only, NEVER CI (codes in inbound-admin/, which only the admin profile reads; no workflow sets
 // E2EADMIN):
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 TENANT_SYNTHETIC=<tenant uuid> [TENANT_REAL=<uuid>] \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 TENANT_SYNTHETIC=<tenant uuid> [TENANT_REAL=<uuid>] \
 //     [TP_PLAN=tripplanner.hosted] [E2E_DRY_RUN=1] [E2E_CANCEL=1] npx playwright test --project admin-evidence tp-addon
 //
 // TENANT_SYNTHETIC = a synthetic tenant (shared.tenants.is_canary true, not the pilot), in service. TENANT_REAL = a

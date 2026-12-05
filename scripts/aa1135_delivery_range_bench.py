@@ -11,7 +11,7 @@ stdin, the answer on stdout); only the S3 reader is swapped for one that reads t
            api/__init__.py (the whole FastAPI app); needs the env the app refuses to start without (JWT_SECRET, ...)
 
 Make the copy once (read only; the Dev store is GitHub data of the public repos):
-  aws s3 sync s3://<bronze bucket>/docs-reader/delivery/ <dir>/ --profile aa365-admin --region us-west-1
+  aws s3 sync s3://<bronze bucket>/docs-reader/delivery/ <dir>/ --profile aa365-sso --region us-west-1
 Then, from the repo root:
   python3 scripts/aa1135_delivery_range_bench.py --store <dir> --from 2026-11-09 --to 2026-11-15
 Closer to the Dev task (0.5 vCPU, slower cores; Dev matched about 25 % of a fast laptop core):

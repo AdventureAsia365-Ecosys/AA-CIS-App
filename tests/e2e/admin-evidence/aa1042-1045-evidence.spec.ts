@@ -3,9 +3,9 @@
 // cis-admin only, read-only session: GET only, writes 403 e2e_read_only).
 //
 // Agent-only, same rules as admin-pages.spec.ts (never CI: the code mail lands under inbound-admin/, readable only by
-// the MFA admin role; E2EADMIN=1 is set by no workflow, unit guard tests/unit/test_aa816_e2e_cis_admin.py). Run:
+// the admin profile; E2EADMIN=1 is set by no workflow, unit guard tests/unit/test_aa816_e2e_cis_admin.py). Run:
 //
-//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-admin E2EADMIN=1 \
+//   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EADMIN=1 \
 //     npx playwright test --project=admin-evidence aa1042-1045-evidence
 //
 // (`--project=admin-evidence`, with the "=": `--project` takes several names, so a space would read the file filter
@@ -74,7 +74,7 @@ async function fourShots(page: Page, slug: string) {
 }
 
 test.describe('AA-1042 / AA-1045 — evidence as the Dev-only E2E CIS admin', () => {
-  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-admin (MFA admin role)');
+  test.skip(process.env.E2EADMIN !== '1', 'opt-in, agent-only: E2EADMIN=1 with AWS_PROFILE=aa365-sso (the admin profile)');
 
   test.afterEach(async ({ page }, testInfo: TestInfo) => {
     if (testInfo.status === testInfo.expectedStatus) return;

@@ -25,12 +25,12 @@ Modes (one per run; the result JSON is also written to S3, because long ECS exec
                        retried since then with an error that names Bedrock/Cohere/AccessDenied.
 
 Run (each line one command; see skill/aa-cis-schema/references/ecs-exec.md):
-  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-admin --query Account --output text)
-  aws s3 cp scripts/aa856_global_profile_probe.py s3://$BRONZE/scripts/aa856_probe.py --profile aa365-admin --region us-west-1
-  URL=$(aws s3 presign s3://$BRONZE/scripts/aa856_probe.py --profile aa365-admin --region us-west-1 --expires-in 300)
-  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-admin --region us-west-1 --query 'taskArns[0]' --output text)
-  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py preflight --invoke'" --profile aa365-admin --region us-west-1
-  aws s3 cp s3://$BRONZE/scripts/aa856-probe-preflight.json .tmp-session/aa856-probe-preflight.json --profile aa365-admin --region us-west-1
+  BRONZE=aa-cis-bronze-$(aws sts get-caller-identity --profile aa365-sso --query Account --output text)
+  aws s3 cp scripts/aa856_global_profile_probe.py s3://$BRONZE/scripts/aa856_probe.py --profile aa365-sso --region us-west-1
+  URL=$(aws s3 presign s3://$BRONZE/scripts/aa856_probe.py --profile aa365-sso --region us-west-1 --expires-in 300)
+  TASK_ARN=$(aws ecs list-tasks --cluster aa-cis-dev-cluster --service-name aa-cis-dev-api --profile aa365-sso --region us-west-1 --query 'taskArns[0]' --output text)
+  aws ecs execute-command --cluster aa-cis-dev-cluster --task $TASK_ARN --container api --interactive --command "sh -c 'curl -s \"$URL\" -o /tmp/s.py && cd /app && python3 /tmp/s.py preflight --invoke'" --profile aa365-sso --region us-west-1
+  aws s3 cp s3://$BRONZE/scripts/aa856-probe-preflight.json .tmp-session/aa856-probe-preflight.json --profile aa365-sso --region us-west-1
 
 Gate: apply 238 only when preflight --invoke reports "gate": {"apply_238": true} — the global
 profile answered through the task role and shared.job has nothing queued/running. `f10_embed` is
