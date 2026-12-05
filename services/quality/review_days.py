@@ -10,25 +10,29 @@ Days
 :func:`split_days` reads the itinerary with the canonical heading regex of the S1 storage contract
 (``day_parse.CANONICAL_DAY_RE``, the regex ``itinerary_utils.parse_canonical_itinerary_days`` and the A3 atomizer read),
 so "Day 4-5 — Title" is one day block covering days 4 and 5. The text is cut into pieces that concatenate back to the
-exact original: ``preamble`` + for each day ``heading`` + ``lead`` + ``body`` + ``trail``. A day's ``body`` is editable
-(the heading line is locked), and so is the ``preamble`` (:data:`PREAMBLE`): the text before the first heading, which
-is the WHOLE itinerary when no canonical heading can be read (legacy or non-v2 text) or the itinerary is empty, so such
-a tour can still be fixed by hand. :func:`join_days` puts edited pieces back, so an unedited tour reassembles byte for
-byte.
+exact original: ``preamble`` + for each day ``heading`` + ``lead`` + ``body`` + ``trail``. A day's ``body`` is editable,
+so is the title of its heading after the locked prefix ``Day N — `` (``heading_prefix``; :func:`edited_heading`: the
+day number and the heading form stay as they are), and so is the ``preamble`` (:data:`PREAMBLE`): the text before the
+first heading, which is the WHOLE itinerary when no canonical heading can be read (legacy or non-v2 text) or the
+itinerary is empty, so such a tour can still be fixed by hand. :func:`join_days` puts edited pieces back, so an
+unedited tour reassembles byte for byte.
 
 Source fact lines
 -----------------
-Each day carries ``source_facts``: the spans of its fact lines ("Meals: B, L", "Overnight: Velmora", "Distance: 12
-km") that are a verbatim copy of a fact line of the same source day (the S1 house-style appendix,
-``s1_writer_v2.source_fact_lines``). The editor marks them as copied from the source; they are not findings.
+Each day carries ``source_facts``: the spans of its fact clauses ("Meals: breakfast, lunch.", "Overnight: Velmora",
+"Distance: 12 km") that state a fact of the same source day (:func:`_source_facts`). A clause is matched on its own,
+wherever it sits in a line (the writer puts "Overnight: hotel. Meals: breakfast, lunch." on one line), case, spacing
+and the end stop aside, "Accommodation" / "Hotel" / "Overnight" as one fact, meals by their SET. The editor marks them
+as copied from the source; they are not findings.
 
 Findings
 --------
-``{day, day_index, field, item, start, end, code, severity, message}``. ``day`` is the day number (the first day of a
-ranged block), ``day_index`` the block's index in :func:`split_days`, ``start`` / ``end`` character offsets (Python code
-points) inside that day's ``body`` for the itinerary, inside the field text otherwise (inside item ``item`` for the
-highlights list). An itinerary finding with ``day_index`` None and a span is in the ``preamble``. A finding with no
-place in the text (a missing source day, an empty field) has ``start`` = ``end`` = None. ``severity``:
+``{day, day_index, field, item, start, end, code, severity, message, part}``. ``day`` is the day number (the first day
+of a ranged block), ``day_index`` the block's index in :func:`split_days`, ``start`` / ``end`` character offsets
+(Python code points) inside that day's ``body`` for the itinerary (inside its ``heading`` when ``part`` is
+"heading": a forbidden word or a riding phrase in a heading title), inside the field text otherwise (inside item
+``item`` for the highlights list). An itinerary finding with ``day_index`` None and a span is in the ``preamble``. A
+finding with no place in the text (a missing source day, an empty field) has ``start`` = ``end`` = None. ``severity``:
 
 * ``block`` — a structural or hard-block problem; the human-attest publish refuses the version (422) until it is fixed:
   empty day, a source day missing, days out of order or repeated, a day heading that is not readable, broken markup,
@@ -45,7 +49,7 @@ place in the text (a missing source day, an empty field) has ``start`` = ``end``
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping, Optional
 
 from services.content_generation.day_parse import CANONICAL_DAY_RE, day_range
@@ -77,6 +81,8 @@ REQUIRED_FIELDS = ("aa_name", "aa_subtitle", "aa_summary", "aa_highlights", "aa_
 CONFIRM_CODES = (FORBIDDEN_WORD, ELEPHANT_RIDING, MEAL_CLAIM_UNBACKED, CLOCK_TIME_UNBACKED)
 # The edit key of the preamble in :func:`join_days` (day indexes start at 0).
 PREAMBLE = -1
+# ``part`` of a finding inside a day heading (its offsets are inside ``Day.heading``); None everywhere else.
+HEADING = "heading"
 
 # A line that starts like a day heading ("Day 3", "Days 4-5") but is not the canonical "Day N — Title" form.
 _DAYISH_LINE_RE = re.compile(r"^[ \t]*Days?\s+\d+\b[^\n]*$", re.MULTILINE | re.IGNORECASE)
@@ -88,7 +94,8 @@ _VOID_TAGS = frozenset({"br", "hr", "img", "input", "meta", "link", "wbr", "sour
 
 @dataclass(frozen=True)
 class Day:
-    """One canonical day block of an itinerary; ``heading + lead + body + trail`` is its exact slice of the text."""
+    """One canonical day block of an itinerary; ``heading + lead + body + trail`` is its exact slice of the text.
+    ``prefix`` is the locked start of the heading ("Day 4-5 — "); the rest of the heading is the editable title."""
     index: int
     first: int
     last: int
@@ -97,10 +104,12 @@ class Day:
     lead: str
     body: str
     trail: str
+    prefix: str = ""
 
     def view(self) -> dict:
         return {"index": self.index, "day": self.first, "last_day": self.last, "title": self.title,
-                "heading": self.heading, "lead": self.lead, "body": self.body, "trail": self.trail}
+                "heading": self.heading, "heading_prefix": self.prefix, "lead": self.lead, "body": self.body,
+                "trail": self.trail}
 
 
 def split_days(text: Optional[str]) -> tuple[str, list[Day]]:
@@ -123,16 +132,30 @@ def split_days(text: Optional[str]) -> tuple[str, list[Day]]:
             lead, body, trail = seg[:lead_n], seg[lead_n:len(seg) - trail_n], seg[len(seg) - trail_n:]
         else:
             lead, body, trail = seg, "", ""
-        days.append(Day(i, first, last, m.group(3).strip(), text[m.start():m.end()], lead, body, trail))
+        days.append(Day(i, first, last, m.group(3).strip(), text[m.start():m.end()], lead, body, trail,
+                        text[m.start():m.start(3)]))
     return text[:matches[0].start()], days
 
 
-def join_days(preamble: str, days: Iterable[Day], edits: Optional[Mapping[int, str]] = None) -> str:
-    """The itinerary with ``edits`` ({day index: new body}, :data:`PREAMBLE`: new preamble) put back. An edited piece
-    is trimmed; a day whose stored body was empty gets its body on the line under the heading, keeping the blank lines
-    that followed; an edited preamble keeps a blank line before the first heading (with no day it is the whole text)."""
+def edited_heading(day: Day, title: Optional[str]) -> str:
+    """``day``'s heading with a new title after its locked prefix ("Day 4-5 — "): one line, spacing collapsed. An empty
+    title keeps the stored heading (a heading with no title would read the next line as its title)."""
+    clean = " ".join((title or "").split())
+    if not clean:
+        return day.heading
+    rest = day.heading[len(day.prefix):]
+    return day.prefix + clean + rest[len(rest.rstrip()):]
+
+
+def join_days(preamble: str, days: Iterable[Day], edits: Optional[Mapping[int, str]] = None,
+              titles: Optional[Mapping[int, str]] = None) -> str:
+    """The itinerary with ``edits`` ({day index: new body}, :data:`PREAMBLE`: new preamble) and ``titles`` ({day
+    index: new title}, :func:`edited_heading`) put back. An edited piece is trimmed; a day whose stored body was empty
+    gets its body on the line under the heading, keeping the blank lines that followed; an edited preamble keeps a
+    blank line before the first heading (with no day it is the whole text)."""
     edits = edits or {}
-    days = list(days)
+    titles = titles or {}
+    days = [replace(d, heading=edited_heading(d, titles[d.index])) if d.index in titles else d for d in days]
     if PREAMBLE in edits:
         new = (edits[PREAMBLE] or "").strip()
         preamble = new + ("\n\n" if new and days else "")
@@ -150,16 +173,23 @@ def join_days(preamble: str, days: Iterable[Day], edits: Optional[Mapping[int, s
 
 
 def day_diff(before: Optional[str], after: Optional[str]) -> list[dict]:
-    """[{day, before, after}] for each day block whose body changed between two itineraries (keyed by the day number
-    of the block; a day only on one side has None on the other). The audit row of a save keeps it (AA-1376)."""
+    """[{day, before, after}] for each day block whose body or heading changed between two itineraries (keyed by the
+    day number of the block; a day only on one side has None on the other); a changed heading adds
+    ``heading_before`` / ``heading_after``. The audit row of a save keeps it (AA-1376)."""
     _p, b_days = split_days(before)
     _q, a_days = split_days(after)
-    b = {d.first: d.body for d in b_days}
-    a = {d.first: d.body for d in a_days}
+    b = {d.first: d for d in b_days}
+    a = {d.first: d for d in a_days}
     out = []
     for n in sorted(set(b) | set(a)):
-        if b.get(n) != a.get(n):
-            out.append({"day": n, "before": b.get(n), "after": a.get(n)})
+        x, y = b.get(n), a.get(n)
+        bb, ab = (x.body if x else None), (y.body if y else None)
+        bh, ah = (x.heading if x else None), (y.heading if y else None)
+        if bb != ab or (x and y and bh != ah):
+            entry = {"day": n, "before": bb, "after": ab}
+            if x and y and bh != ah:
+                entry.update(heading_before=bh, heading_after=ah)
+            out.append(entry)
     return out
 
 
@@ -168,10 +198,10 @@ def day_diff(before: Optional[str], after: Optional[str]) -> list[dict]:
 
 def _finding(code: str, severity: str, message: str, *, field: str, day: Optional[Day] = None,
              day_num: Optional[int] = None, item: Optional[int] = None, start: Optional[int] = None,
-             end: Optional[int] = None) -> dict:
+             end: Optional[int] = None, part: Optional[str] = None) -> dict:
     return {"day": day.first if day is not None else day_num, "day_index": day.index if day is not None else None,
             "field": field, "item": item, "start": start, "end": end, "code": code, "severity": severity,
-            "message": message}
+            "message": message, "part": part}
 
 
 def _word_re(word: str) -> re.Pattern:
@@ -212,6 +242,15 @@ def _locations(content: Mapping[str, Any], days: list[Day], preamble: str = ""):
             yield field, None, None, value
 
 
+def _scanned(content: Mapping[str, Any], days: list[Day], preamble: str):
+    """:func:`_locations` (part None) and each day heading (part "heading", the offsets inside ``Day.heading``): a
+    forbidden word or a riding phrase in a heading is found, highlighted and fixed in the heading's title."""
+    for field, d, item, text in _locations(content, days, preamble):
+        yield field, d, item, text, None
+    for d in days:
+        yield "aa_itineraries", d, None, d.heading, HEADING
+
+
 def _policy_severity(code: str, confirmable: frozenset) -> str:
     """A tick when the setting lists the code (lowercase), else a block."""
     return CONFIRM if code.lower() in confirmable else BLOCK
@@ -220,11 +259,11 @@ def _policy_severity(code: str, confirmable: frozenset) -> str:
 def _forbidden_findings(content, days, preamble: str, words: list[str], confirmable: frozenset) -> list[dict]:
     out = []
     sev = _policy_severity(FORBIDDEN_WORD, confirmable)
-    for field, d, item, text in _locations(content, days, preamble):
+    for field, d, item, text, part in _scanned(content, days, preamble):
         for w in words:
             for m in _word_re(w).finditer(text):
                 out.append(_finding(FORBIDDEN_WORD, sev, f"Forbidden word: '{m.group(0)}'", field=field, day=d,
-                                    item=item, start=m.start(), end=m.end()))
+                                    item=item, start=m.start(), end=m.end(), part=part))
     return out
 
 
@@ -232,11 +271,11 @@ def _riding_findings(content, days, preamble: str, country: Optional[str]) -> li
     from services.quality import elephant_policy
     out = []
     # always a tick: the elephant policy keeps the tour as it is with a person's confirmation (never a block)
-    for field, d, item, text in _locations(content, days, preamble):
+    for field, d, item, text, part in _scanned(content, days, preamble):
         for s, e, words in elephant_policy.riding_spans(text, country):
             out.append(_finding(ELEPHANT_RIDING, CONFIRM,
                                 f"Elephant riding: '{words}' (policy: a person confirms the tour as it is)",
-                                field=field, day=d, item=item, start=s, end=e))
+                                field=field, day=d, item=item, start=s, end=e, part=part))
     return out
 
 
@@ -400,28 +439,83 @@ def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional
     return None
 
 
-def _source_facts(days: list[Day], source: Mapping[str, Any]) -> dict[int, list[dict]]:
-    """{day index: [{start, end}]} of the body lines that are a verbatim copy of a fact line of a covering source day
-    (whitespace and case aside)."""
-    from services.content_generation.s1_writer_v2 import _FACT_LINE_RE, source_day_blocks, source_fact_lines
-    from services.quality.s1_facts import field_text
+# A fact clause of a day ("Overnight: Velmora lodge", "Meals: breakfast, lunch.") anywhere in a line: the writer puts
+# several on one line ("Overnight: hotel. Meals: breakfast, lunch.") or after the day's prose, and a source puts its
+# label after its prose too. The labels of the S1 fact-line reader (s1_writer_v2._FACT_LINE_RE), each mapped to the
+# fact it states: "Accommodation", "Hotel", "Lodge" and "Overnight" state the same fact (where the night is spent).
+_FACT_KIND = {"meal": "meals", "meals": "meals", "overnight": "stay", "accommodation": "stay", "hotel": "stay",
+              "lodge": "stay", "distance": "distance", "driving": "drive", "drive": "drive", "walking": "walk",
+              "walk": "walk", "trekking": "trek", "trek": "trek", "hiking": "trek", "cycling": "ride",
+              "biking": "ride", "ride": "ride", "altitude": "altitude", "elevation": "altitude", "ascent": "ascent",
+              "descent": "descent", "level": "grade", "grade": "grade"}
+_FACT_LABEL = (r"(?<![\w-])(?P<label>" + "|".join(sorted(_FACT_KIND, key=len, reverse=True)) + r")"
+               r"(?:\s+(?:time|distance|included|provided|duration|level|grade|gain))?\s*:[ \t]*")
+_FACT_LABEL_RE = re.compile(_FACT_LABEL, re.IGNORECASE)
+# the end of a clause's value: a sentence stop (a "." not inside a number such as "12.5 km") or ";"
+_CLAUSE_END_RE = re.compile(r"\.(?!\d)|;")
+_LEADING_WORDS_RE = re.compile(r"^(?:(?:at|in|the)\s+)+")
 
-    def norm(line: str) -> str:
-        return " ".join(re.sub(r"^[-•*]\s*", "", line.strip()).split()).lower()
 
-    blocks = source_day_blocks(field_text(source.get("itineraries"))) if days else []
+def fact_clauses(line: str) -> list[tuple[int, int, str, str]]:
+    """(start, end, fact kind, value) of each "Label: value" clause of one line; ``line[start:end]`` is the clause with
+    its stop ("Overnight: hotel."), a clause ends at its sentence stop, at the next label or at the end of the line."""
+    labels = list(_FACT_LABEL_RE.finditer(line))
+    out = []
+    for i, m in enumerate(labels):
+        limit = labels[i + 1].start() if i + 1 < len(labels) else len(line)
+        stop = _CLAUSE_END_RE.search(line, m.end(), limit)
+        value_end = stop.start() if stop else limit
+        value = line[m.end():value_end].strip()
+        if not value:
+            continue
+        end = stop.end() if stop else m.end() + len(line[m.end():value_end].rstrip())
+        out.append((m.start(), end, _FACT_KIND[m.group("label").lower()], value))
+    return out
+
+
+def _fact_value(kind: str, value: str):
+    """The comparable form of a clause value: the meal SET for meals (None when it cannot be read as a plain list),
+    else the words, case and spacing aside, without a leading "at" / "in" / "the"."""
+    from services.content_generation import brand_audit_node as ba
+    if kind == "meals":
+        if not ba._is_bare_meal_list(value):
+            return None
+        meals = ba.page_meal_set(value)
+        return frozenset(meals) if meals else None
+    words = " ".join(re.sub(r"[,;]+", " ", value.lower()).split()).strip(" .")
+    return _LEADING_WORDS_RE.sub("", words) or None
+
+
+def _source_facts(days: list[Day], source: Mapping[str, Any], itinerary: str) -> dict[int, list[dict]]:
+    """{day index: [{start, end}]} of the fact clauses of a day body that state a fact of a covering source day: a
+    "Label: value" clause (several may share a line) whose value is the source day's value for the same fact (case,
+    spacing and the end stop aside; "Accommodation" / "Overnight" alike) or, for meals, the same meal SET as the source
+    day's meal list (``brand_audit_node._source_day_meals``: "Meals: breakfast, lunch." = "Meals: Breakfast, Lunch" =
+    "(B, L)"). The span is the clause itself, not its whole line."""
+    from services.content_generation import brand_audit_node as ba
+
+    blocks = ba.source_day_meal_blocks(dict(source), itinerary) if days else {}
     out: dict[int, list[dict]] = {}
     for d in days:
-        facts = {norm(f) for first, last, text in blocks if last >= d.first and first <= d.last
-                 for f in source_fact_lines(text)}
-        if not facts:
+        texts = [blocks[n] for n in range(d.first, d.last + 1) if blocks.get(n)]
+        if not texts:
             continue
+        meal_sets = [ba._source_day_meals(t) for t in texts]
+        known = {frozenset(m) for m in meal_sets if m}
+        if len(meal_sets) > 1 and any(meal_sets):
+            known.add(frozenset(set().union(*meal_sets)))    # a ranged day may sum its source days' meals
+        stated = {("meals", m) for m in known}
+        for t in texts:
+            for line in t.splitlines():
+                for _s, _e, kind, value in fact_clauses(line):
+                    v = _fact_value(kind, value)
+                    if kind != "meals" and v is not None:
+                        stated.add((kind, v))
         pos = 0
         for line in d.body.splitlines(keepends=True):
-            s = line.strip()
-            if s and _FACT_LINE_RE.match(s) and norm(s) in facts:
-                at = pos + line.find(s)
-                out.setdefault(d.index, []).append({"start": at, "end": at + len(s)})
+            for s, e, kind, value in fact_clauses(line):
+                if (kind, _fact_value(kind, value)) in stated:
+                    out.setdefault(d.index, []).append({"start": pos + s, "end": pos + e})
             pos += len(line)
     return out
 
@@ -457,7 +551,7 @@ def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmab
     for f in out:
         if f["day_index"] is not None:
             counts[f["day_index"]] = counts.get(f["day_index"], 0) + 1
-    facts = _source_facts(days, source)
+    facts = _source_facts(days, source, itinerary)
     return {
         "preamble": preamble,
         "days": [{**d.view(), "findings": counts.get(d.index, 0), "source_facts": facts.get(d.index, [])}

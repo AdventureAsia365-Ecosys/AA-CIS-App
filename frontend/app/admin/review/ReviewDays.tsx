@@ -1,7 +1,7 @@
 "use client";
 // app/admin/review/ReviewDays.tsx
 // AA-1376 — the Review Queue's per-day editor: one card per itinerary day, by default only the days with a finding.
-// Each card: the locked heading, the day's text with every finding highlighted (the reason on hover and in the list
+// Each card: the heading (its "Day N — " prefix locked, its title editable, a finding in it highlighted), the day's text with every finding highlighted (the reason on hover and in the list
 // under it) and the fact lines copied from the source marked, the editable text, and the source day beside it
 // (collapsed). Text before the first heading gets its own card, and an itinerary with no readable day heading (or an
 // empty one) is edited as one text there, so every blocking finding can be fixed in the drawer. The findings and their
@@ -10,10 +10,11 @@
 
 import { Lock, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
-import { Badge, Button, K, Textarea, sans, mono, useT, SPACE, TYPE, type Tone } from "../../_kit";
+import { Badge, Button, Input, K, Textarea, sans, mono, useT, SPACE, TYPE, type Tone } from "../../_kit";
 import { D } from "./days.messages";
 import {
-  PREAMBLE, dayFindings, highlight, preambleFindings, showPreamble, sourceFor, tourFindings, visibleDays,
+  PREAMBLE, dayFindings, headingFindings, headingTitle, highlight, preambleFindings, showPreamble, sourceFor,
+  tourFindings, visibleDays,
   type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Severity, type Span,
 } from "@/lib/reviewDays";
 
@@ -72,6 +73,26 @@ export function HighlightedText({ text, findings, facts = [] }: { text: string; 
   );
 }
 
+/** A day heading with the findings inside it marked, on one line (the heading's own style). */
+function HeadingText({ text, findings }: { text: string; findings: ReviewFinding[] }) {
+  const sev = useSevLabel();
+  return (
+    <>
+      {highlight(text, findings).map((p, i) =>
+        p.finding ? (
+          <mark key={i} title={`${sev(p.finding.severity)}: ${p.finding.message}`}
+            style={{ background: SEV_MARK[p.finding.severity].bg, color: K.ink, borderRadius: 3,
+              boxShadow: `inset 0 -2px 0 ${SEV_MARK[p.finding.severity].line}` }}>
+            {p.text}
+          </mark>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
 export function FindingList({ findings }: { findings: ReviewFinding[] }) {
   const sev = useSevLabel();
   if (!findings.length) return null;
@@ -79,7 +100,8 @@ export function FindingList({ findings }: { findings: ReviewFinding[] }) {
     <ul style={{ listStyle: "none", margin: `${SPACE.xs} 0 0`, padding: 0, display: "grid", gap: SPACE.xs }}>
       {findings.map((f, i) => (
         <li key={i} style={{ display: "flex", gap: SPACE.sm, alignItems: "baseline", fontSize: TYPE.caption, color: K.body }}>
-          <Badge tone={SEV_TONE[f.severity]}>{sev(f.severity)}</Badge>
+          {/* never shrunk by a long message beside it (a cut "Confir…" at 1440 px) */}
+          <Badge tone={SEV_TONE[f.severity]} style={{ flexShrink: 0 }}>{sev(f.severity)}</Badge>
           <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{f.message}</span>
         </li>
       ))}
@@ -87,13 +109,14 @@ export function FindingList({ findings }: { findings: ReviewFinding[] }) {
   );
 }
 
-function DayCard({ ws, day, value, edited, readOnly, onEdit, onUndo }: {
-  ws: ReviewWorkspace; day: ReviewDay; value: string; edited: boolean; readOnly: boolean;
-  onEdit: (v: string) => void; onUndo: () => void;
+function DayCard({ ws, day, value, title, edited, readOnly, onEdit, onTitle, onUndo }: {
+  ws: ReviewWorkspace; day: ReviewDay; value: string; title: string; edited: boolean; readOnly: boolean;
+  onEdit: (v: string) => void; onTitle: (v: string) => void; onUndo: () => void;
 }) {
   const t = useT(D);
   const id = useId();
   const found = dayFindings(ws.findings, day.index);
+  const inHeading = headingFindings(ws.findings, day.index);
   const label = t("dayLabel", day.day, day.last_day);
   const sources = sourceFor(ws.source_days, day);
   return (
@@ -102,14 +125,16 @@ function DayCard({ ws, day, value, edited, readOnly, onEdit, onUndo }: {
       style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: SPACE.md }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.sm }}>
-        <Badge tone={toneOf(found)}>{t("dayToFix", label, found.length)}</Badge>
+        <Badge tone={toneOf([...inHeading, ...found])} style={{ flexShrink: 0 }}>
+          {t("dayToFix", label, inHeading.length + found.length)}
+        </Badge>
         <h4 id={`${id}-h`} aria-label={`${day.heading} (${t("headingLocked")})`}
           style={{ margin: 0, fontSize: TYPE.small, color: K.ink, fontWeight: 700, minWidth: 0 }}>
           <span aria-hidden title={t("headingLocked")}
             style={{ display: "inline-flex", verticalAlign: "-1px", marginRight: SPACE.xs, color: K.muted }}>
             <Lock size={11} />
           </span>
-          {day.heading}
+          <HeadingText text={day.heading} findings={inHeading} />
         </h4>
         {edited && <Badge tone="accent">{t("edited")}</Badge>}
         <div style={{ flex: 1 }} />
@@ -119,6 +144,20 @@ function DayCard({ ws, day, value, edited, readOnly, onEdit, onUndo }: {
           </Button>
         )}
       </div>
+      {(inHeading.length > 0 || !readOnly) && (
+        <div style={{ marginBottom: SPACE.sm }}>
+          <FindingList findings={inHeading} />
+          {!readOnly && (
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE.xs }}>
+              <label htmlFor={`${id}-t`} style={{ fontSize: TYPE.caption, color: K.muted, flexShrink: 0 }}>
+                {t("titleLabel", day.heading_prefix.trim())}
+              </label>
+              <Input id={`${id}-t`} value={title} invalid={title.trim() === ""} maxLength={200}
+                onChange={(e) => onTitle(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+            </div>
+          )}
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: SPACE.md }}>
         <div style={{ minWidth: 0 }}>
           <HighlightedText text={day.body} findings={found} facts={day.source_facts ?? []} />
@@ -210,16 +249,19 @@ function PreambleCard({ ws, value, edited, readOnly, onEdit, onUndo }: {
   );
 }
 
-export function ReviewDays({ ws, edits, readOnly, onEdit, onUndo }: {
+export function ReviewDays({ ws, edits, titles = {}, readOnly, onEdit, onTitle, onUndo }: {
   ws: ReviewWorkspace;
   edits: Record<number, string>;
+  /** Edited day titles ({day index: title}); the "Day N — " prefix stays as it is. */
+  titles?: Record<number, string>;
   readOnly: boolean;
   onEdit: (index: number, body: string) => void;
+  onTitle?: (index: number, title: string) => void;
   onUndo: (index: number) => void;
 }) {
   const t = useT(D);
   const [showAll, setShowAll] = useState(false);
-  const edited = new Set(Object.keys(edits).map(Number));
+  const edited = new Set([...Object.keys(edits), ...Object.keys(titles)].map(Number));
   const days = visibleDays(ws.days, showAll, edited);
   const whole = tourFindings(ws.findings);
   const preamble = showPreamble(ws, edits);
@@ -265,9 +307,11 @@ export function ReviewDays({ ws, edits, readOnly, onEdit, onUndo }: {
               ws={ws}
               day={d}
               value={edits[d.index] ?? d.body}
+              title={titles[d.index] ?? headingTitle(d)}
               edited={edited.has(d.index)}
               readOnly={readOnly}
               onEdit={(v) => onEdit(d.index, v)}
+              onTitle={(v) => onTitle?.(d.index, v)}
               onUndo={() => onUndo(d.index)}
             />
           ))}

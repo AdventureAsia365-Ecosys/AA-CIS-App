@@ -3,7 +3,8 @@
 // concatenate back to the exact text: preamble + for each day heading + lead + body + trail. A day's body is edited
 // here, and so is the preamble (key PREAMBLE): the text before the first heading, which is the whole itinerary when no
 // canonical heading can be read or the itinerary is empty, so such a tour can still be fixed by hand. joinDays puts
-// edited pieces back the way the API's join_days does, so an unedited tour is the same string.
+// edited pieces back the way the API's join_days does, so an unedited tour is the same string. A day's title (the
+// heading after its locked "Day N — " prefix, heading_prefix) is editable too (titles), never its day number.
 // Finding spans are character offsets in Python code points: highlight() slices by code points (Array.from), never
 // by UTF-16 units, so an emoji or another astral character before a span does not shift it.
 
@@ -15,6 +16,8 @@ export type ReviewDay = {
   last_day: number;
   title: string;
   heading: string;
+  /** The locked start of the heading ("Day 4-5 — "); the rest of the heading is the editable title. */
+  heading_prefix: string;
   lead: string;
   body: string;
   trail: string;
@@ -38,6 +41,8 @@ export type ReviewFinding = {
   code: string;
   severity: Severity;
   message: string;
+  /** "heading": the span is inside the day's heading (a word in its title); null: inside the body or the field. */
+  part?: "heading" | null;
 };
 
 export type SourceDay = { day: number; last_day: number; text: string };
@@ -65,12 +70,30 @@ export type ReviewWorkspace = {
   two_person_publish: boolean;
 };
 
-/** The itinerary with `edits` ({day index: new body}, PREAMBLE: new preamble) put back
- * (services/quality/review_days.join_days). An edited preamble keeps a blank line before the first heading. */
-export function joinDays(preamble: string, days: ReviewDay[], edits: Record<number, string> = {}): string {
+/** The itinerary with `edits` ({day index: new body}, PREAMBLE: new preamble) and `titles` ({day index: new title})
+ * put back (services/quality/review_days.join_days). An edited preamble keeps a blank line before the first heading. */
+export function joinDays(preamble: string, days: ReviewDay[], edits: Record<number, string> = {},
+  titles: Record<number, string> = {}): string {
   let out = PREAMBLE in edits ? editedPreamble(edits[PREAMBLE], days.length > 0) : preamble;
-  for (const d of days) out += d.index in edits ? editedDay(d, edits[d.index]) : d.heading + d.lead + d.body + d.trail;
+  for (const raw of days) {
+    const d = raw.index in titles ? { ...raw, heading: editedHeading(raw, titles[raw.index]) } : raw;
+    out += d.index in edits ? editedDay(d, edits[d.index]) : d.heading + d.lead + d.body + d.trail;
+  }
   return out;
+}
+
+/** The heading with a new title after its locked prefix, on one line (services/quality/review_days.edited_heading).
+ * An empty title keeps the stored heading: a heading with no title would read the next line as its title. */
+export function editedHeading(d: Pick<ReviewDay, "heading" | "heading_prefix">, title: string | undefined): string {
+  const clean = (title ?? "").split(/\s+/).filter(Boolean).join(" ");
+  if (!clean) return d.heading;
+  const rest = d.heading.slice(d.heading_prefix.length);
+  return d.heading_prefix + clean + rest.slice(rest.trimEnd().length);
+}
+
+/** The editable title of a day: its heading after the locked prefix, trimmed. */
+export function headingTitle(d: Pick<ReviewDay, "heading" | "heading_prefix">): string {
+  return d.heading.slice(d.heading_prefix.length).trim();
 }
 
 /** An edited preamble, trimmed, with a blank line before the first heading when there is one. */
@@ -86,12 +109,19 @@ function editedDay(d: ReviewDay, value: string | undefined): string {
   return d.heading + "\n" + next + (d.lead.includes("\n") ? d.lead : d.lead ? "\n\n" : "");
 }
 
-/** The findings of one day, most severe first, then in text order. */
+/** The findings of one day's body, most severe first, then in text order. */
 export function dayFindings(findings: ReviewFinding[], index: number): ReviewFinding[] {
+  return bySeverity(findings.filter((f) => f.field === "aa_itineraries" && f.day_index === index && f.part !== "heading"));
+}
+
+/** The findings inside one day's heading (spans inside `heading`), most severe first. */
+export function headingFindings(findings: ReviewFinding[], index: number): ReviewFinding[] {
+  return bySeverity(findings.filter((f) => f.field === "aa_itineraries" && f.day_index === index && f.part === "heading"));
+}
+
+function bySeverity(findings: ReviewFinding[]): ReviewFinding[] {
   const rank: Record<Severity, number> = { block: 0, confirm: 1, warning: 2 };
-  return findings
-    .filter((f) => f.field === "aa_itineraries" && f.day_index === index)
-    .sort((a, b) => rank[a.severity] - rank[b.severity] || (a.start ?? -1) - (b.start ?? -1));
+  return [...findings].sort((a, b) => rank[a.severity] - rank[b.severity] || (a.start ?? -1) - (b.start ?? -1));
 }
 
 /** The days the editor shows: only those with a finding (or edited), unless showAll. */
@@ -182,10 +212,13 @@ export function canPublish(ws: Pick<ReviewWorkspace, "human_attest_publish" | "d
   return confirmCodes(ws.findings).every((c) => ticked.has(c));
 }
 
-/** The `fields` body of a draft save: the edited plain fields and the itinerary rebuilt from its days. */
+/** The `fields` body of a draft save: the edited plain fields and the itinerary rebuilt from its days (bodies and
+ * titles). */
 export function draftFields(ws: Pick<ReviewWorkspace, "preamble" | "days">, edits: Record<number, string>,
-  plain: Record<string, unknown>): Record<string, unknown> {
+  plain: Record<string, unknown>, titles: Record<number, string> = {}): Record<string, unknown> {
   const out: Record<string, unknown> = { ...plain };
-  if (Object.keys(edits).length) out.aa_itineraries = joinDays(ws.preamble, ws.days, edits);
+  if (Object.keys(edits).length || Object.keys(titles).length) {
+    out.aa_itineraries = joinDays(ws.preamble, ws.days, edits, titles);
+  }
   return out;
 }
