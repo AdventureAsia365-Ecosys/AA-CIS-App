@@ -24,6 +24,13 @@ SKIPPED = (Path("api/migrations"),)
 # and the account ID, roles, env var and profile patterns still apply to them.
 REPLAY_FIXTURES = Path("api/services/ops_assist/replays")
 REPLAY_ALLOWED = frozenset({"the acc1 account key"})
+# AA-1212 (tech lead S305): experiments and claim instruments follow the pipeline route, GPT-6 Luna on the Bedrock
+# serving connection first, so the ground-truth / writer-proof instruments and the claim shadow pin its live gateway
+# connection key "acc1" (S278, AA-1095). Only the bare key is allowed there; the account ID, roles, env var and profile
+# patterns still fail everywhere.
+INSTRUMENT_DIRS = (Path("services/ground_truth"), Path("services/writer_proof"))
+INSTRUMENT_FILES = (Path("services/quality/claim_shadow.py"),)
+INSTRUMENT_ALLOWED = frozenset({"the acc1 account key"})
 SKIPPED_DIRS = {"node_modules", ".next", "__pycache__", "dist", "build"}
 SUFFIXES = {".py", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".sh", ".sql", ".json", ".yml", ".yaml", ".toml"}
 ROOT_FILES = ("Dockerfile", "README.md", "CONTEXT.md")
@@ -84,12 +91,16 @@ def _hits(path: Path, allowed=frozenset()):
 
 def _allowed(path: Path) -> frozenset:
     rel = path.relative_to(REPO)
-    return REPLAY_ALLOWED if rel.parent == REPLAY_FIXTURES and rel.suffix == ".json" else frozenset()
+    if rel.parent == REPLAY_FIXTURES and rel.suffix == ".json":
+        return REPLAY_ALLOWED
+    if rel in INSTRUMENT_FILES or any(rel.is_relative_to(d) for d in INSTRUMENT_DIRS):
+        return INSTRUMENT_ALLOWED
+    return frozenset()
 
 
 def test_runtime_code_never_names_acc1():
     found = [hit for path in _files() for hit in _hits(path, _allowed(path))]
-    assert not found, ("acc1 left the ecosystem (AA-998): LLM runs on acc3 only. Remove these references:\n"
+    assert not found, ("acc1 is only a gateway connection key (AA-998, S278); remove these references:\n"
                        + "\n".join(found))
 
 

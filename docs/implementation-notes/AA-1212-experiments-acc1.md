@@ -69,3 +69,9 @@ alert. Only the DEFAULTS of future runs change.
   shared.llm_call_log WHERE stage LIKE 'adhoc_%' AND created_at > now() - interval '1 day' GROUP BY 1, 2, 3, 4;`
   expect `gpt-6-luna` rows with `account = 'acc1'` (a Bedrock reply stores its connection key as the account and
   leaves `connection_key` empty), none with `openai-direct` unless the twin was named.
+
+## CI follow-up (orchestrator)
+- The AA-998 guard `tests/unit/test_aa998_no_acc1_runtime.py` refused the bare key `acc1` in the instrument code. It
+  now allows only the bare connection key in `services/ground_truth/`, `services/writer_proof/` and
+  `services/quality/claim_shadow.py` (S278 made `acc1` the live Bedrock connection key); the account ID, role, env var
+  and profile patterns still fail everywhere, and every other runtime file still may not name the key.
