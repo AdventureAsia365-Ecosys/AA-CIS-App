@@ -8,6 +8,7 @@ import { headers } from "next/headers";
 import "./globals.css";
 import { KIT_FONT_CLASS } from "./_kit/core/fonts";
 import { Providers } from "./_kit/core/Providers";
+import { WebVitalsReporter } from "./_kit/core/WebVitalsReporter";
 import { themeStore } from "./_kit/theme";
 import { langStore } from "./_kit/i18n";
 import { NONCE_HEADER } from "@/lib/securityHeaders";
@@ -57,6 +58,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body style={{ margin: 0 }}>
         {/* AA-662: app-wide react-query provider (client entry point) around all routes. */}
         <Providers>{children}</Providers>
+        {/* AA-1201: Web Vitals of each page view to the CIS ingest through this app's own server route
+            (app/api/web-vitals/route.ts); shown on Platform › Web Vitals. */}
+        <WebVitalsReporter endpoint="/api/web-vitals" />
       </body>
     </html>
   );

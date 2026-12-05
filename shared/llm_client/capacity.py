@@ -115,6 +115,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "retention_ops_sample": None,  # S299 AA-838: the status samples' delete (database only, no LLM call)
     "retention_ops_event": None,  # S299 AA-838: the ended status events' delete (database only, no LLM call)
     "retention_ops_external_check": None,  # S299 AA-838: the external check results' delete (database only)
+    "retention_web_vital_sample": None,  # AA-1201: the Web Vitals samples' delete (database only, no LLM call)
     "s1_seo_prefetch": None,
     "source_fanout": None,       # AA-1052 W6: the source-change fan-out marks (database reads and upserts only)
     "staff_directory_reconcile": None, "staff_invite_email": None, "supply_media_purge": None,

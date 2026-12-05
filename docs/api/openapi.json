@@ -6409,6 +6409,39 @@
         "title": "ImportBody",
         "type": "object"
       },
+      "IngestAnswer": {
+        "description": "202: how many metric values were stored (0 when the page view is outside the sample).",
+        "properties": {
+          "sampled": {
+            "title": "Sampled",
+            "type": "boolean"
+          },
+          "stored": {
+            "title": "Stored",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stored",
+          "sampled"
+        ],
+        "title": "IngestAnswer",
+        "type": "object"
+      },
+      "IngestRefusal": {
+        "description": "403 / 413 / 422 / 429 / 503: a short machine reason (origin_refused, too_large, rate_limited ...).",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "IngestRefusal",
+        "type": "object"
+      },
       "IngestS3Request": {
         "properties": {
           "bucket": {
@@ -48380,6 +48413,125 @@
         ]
       }
     },
+    "/admin/platform/web-vitals": {
+      "get": {
+        "operationId": "get_web_vitals_admin_platform_web_vitals_get",
+        "parameters": [
+          {
+            "description": "whole UTC days including today; above cis.retention.web_vital_days it reads as that many (window.days of the answer)",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "whole UTC days including today; above cis.retention.web_vital_days it reads as that many (window.days of the answer)",
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "one app, or all",
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cis",
+                    "booking",
+                    "crm",
+                    "tripplanner"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one app, or all",
+              "title": "App"
+            }
+          },
+          {
+            "description": "one route (normalised like the ingest)",
+            "in": "query",
+            "name": "route",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "one route (normalised like the ingest)",
+              "title": "Route"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Web Vitals p75 per app, per app and day, per route, rated with the thresholds in force",
+        "tags": [
+          "admin-platform-web-vitals"
+        ]
+      }
+    },
     "/admin/progress/s1/{job_id}": {
       "get": {
         "description": "AA-667: live writing progress for one S1 rewrite job (steps + streamed tour fields),\nthe admin counterpart of GET /v1/progress/tour/{id}. Reads the same Redis snapshot the\nWritingProgress sink bound in _run_tour_job writes, under the master/platform tenant.\n\n`found: false` is a normal answer (job not started, finished >1h ago, or run before this\nfeature) — the page then falls back to the lifecycle poll (GET /admin/jobs/{job_id}).",
@@ -69324,6 +69476,77 @@
         "summary": "The draft of a hand-made tour, by its TripPlanner preview link",
         "tags": [
           "tour-preview"
+        ]
+      }
+    },
+    "/content/web-vitals/v1/samples": {
+      "post": {
+        "operationId": "ingest_samples_content_web_vitals_v1_samples_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestRefusal"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Web Vitals of one page view from an app's server route (public, rate limited, sampled)",
+        "tags": [
+          "web-vitals"
         ]
       }
     },

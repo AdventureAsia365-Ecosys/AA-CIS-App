@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Optional
 
-from shared import ops_status_thresholds, settings
+from shared import ops_status_thresholds, settings, web_vitals_settings
 from shared.llm_client.decide import CACHE_MAX_AGE_DAYS
 
 # The archive bucket is the bronze bucket: shared.aws_client.bronze.bronze_bucket() (AA-902).
@@ -74,6 +74,7 @@ WINDOW_SETTINGS: dict[tuple[str, str], str] = {
     ("retention_ops_sample", "raw"): "cis.retention.ops_sample_days",
     ("retention_ops_event", "closed"): "cis.retention.ops_event_days",
     ("retention_ops_external_check", "raw"): "cis.retention.ops_external_check_days",
+    ("retention_web_vital_sample", "raw"): web_vitals_settings.RETENTION_DAYS,
 }
 
 # (kind, part) -> settings (days) the part's window never goes below: the windows its readers read. S299: the status
@@ -180,6 +181,15 @@ SPECS: dict[str, TableSpec] = {s.kind: s for s in (
         kind="retention_ops_external_check", table="acp_shared.ops_external_check", archive_name="ops_external_check",
         ts_col="checked_at", id_type="bigint", id_col="check_id",
         parts=(Part("raw", _seed("retention_ops_external_check", "raw"), archive=False),),
+    ),
+    TableSpec(
+        # AA-1201 (S304, CIS 522): the Web Vitals samples of the four Next.js apps (one row per metric value of a
+        # sampled page view). No archive, no rollup (the admin page reads at most the window back), no pilot guard (no
+        # tenant column, no personal data). Window: cis.retention.web_vital_days, which is also the longest range the
+        # page offers. Keyset on (received_at, sample_id); index web_vital_sample_received_at_idx.
+        kind="retention_web_vital_sample", table="acp_shared.web_vital_sample", archive_name="web_vital_sample",
+        ts_col="received_at", id_type="bigint", id_col="sample_id",
+        parts=(Part("raw", _seed("retention_web_vital_sample", "raw"), archive=False),),
     ),
 )}
 

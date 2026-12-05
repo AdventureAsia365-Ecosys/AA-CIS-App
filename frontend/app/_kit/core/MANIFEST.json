@@ -15,6 +15,8 @@
       "i18n.ts",
       "aiNotice.messages.ts",
       "brandTheme.ts",
+      "webVitals.ts",
+      "WebVitalsReporter.tsx",
       "check-kit-copy.mjs",
       "eslint-kit.mjs",
       "axe-gate.mjs",
@@ -113,6 +115,9 @@
     "TraceTimeline.tsx": {
       "sha256": "6b1da1e270d6193a3805595c07250360d2f1835d90e988f7c325e481b28dcbca"
     },
+    "WebVitalsReporter.tsx": {
+      "sha256": "e4efeef0565d9a394f5cf9006198cde699ae089fd2b8353727db3d08af0c91fb"
+    },
     "aiNotice.messages.ts": {
       "sha256": "4e14c790280b0d8a99b09db5dd7a90fd12721ff70c324bc24da277b8c6ede525"
     },
@@ -138,7 +143,7 @@
       "sha256": "644a79f3cc494d6d79dd6f7655c756397086bd4b917cca16342d6359aa35bb11"
     },
     "check-kit-copy.mjs": {
-      "sha256": "f2e024869d74fb5853366a9f5dd770c7201aaa9627d52ed45ca1210804af6889"
+      "sha256": "be9c1cdfa891af76a309b5d701b9989a6cca170faac80ac0e94bf9c48f31e647"
     },
     "csv.ts": {
       "sha256": "3609313353164f3d0089b9e5675248d6a825c8826808b2f6b968ddb750c5189f"
@@ -217,6 +222,9 @@
     },
     "useTheme.ts": {
       "sha256": "a5866120d8aca082a3d9f12e406ec319fed71658104d1cf9a133db591a07e774"
+    },
+    "webVitals.ts": {
+      "sha256": "3f692bb1c66852b09dbcc2522ae15c6d3f6bd24e7f885efef1d62aebddbc66c7"
     }
   }
 }
