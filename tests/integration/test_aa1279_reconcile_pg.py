@@ -107,6 +107,12 @@ async def _ce(conn, account, service, day, usage, fetched_at, usage_types=True):
 
 async def _seed(conn):
     keys = {r["connection_key"] for r in await conn.fetch("SELECT connection_key FROM shared.llm_provider_connection")}
+    if "acc2-usw2" not in keys and "acc2" in keys:      # the second main-account connection of Dev (migration 329)
+        await conn.execute("CREATE TEMP TABLE zz_conn ON COMMIT DROP AS "
+                           "SELECT * FROM shared.llm_provider_connection WHERE connection_key = 'acc2'")
+        await conn.execute("UPDATE zz_conn SET connection_key = 'acc2-usw2', region = 'us-west-2', enabled = false")
+        await conn.execute("INSERT INTO shared.llm_provider_connection SELECT * FROM zz_conn")
+        keys.add("acc2-usw2")
     needed = {"acc1", "acc2", "acc2-usw2", "acc3", "anthropic-direct", "openai-direct", "bedrock-llm-org"}
     if not needed <= keys:
         pytest.skip(f"seeded registry lacks {sorted(needed - keys)}")
