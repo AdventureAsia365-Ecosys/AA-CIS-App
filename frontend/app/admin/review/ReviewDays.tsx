@@ -109,6 +109,29 @@ export function FindingList({ findings }: { findings: ReviewFinding[] }) {
   );
 }
 
+/** The findings in a day heading and its title input after the locked "Day N — " prefix (nothing when read-only and
+ * the heading is clean). */
+function HeadingEdit({ id, prefix, title, findings, readOnly, onTitle }: {
+  id: string; prefix: string; title: string; findings: ReviewFinding[]; readOnly: boolean; onTitle: (v: string) => void;
+}) {
+  const t = useT(D);
+  if (readOnly && findings.length === 0) return null;
+  return (
+    <div style={{ marginBottom: SPACE.sm }}>
+      <FindingList findings={findings} />
+      {!readOnly && (
+        <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE.xs }}>
+          <label htmlFor={id} style={{ fontSize: TYPE.caption, color: K.muted, flexShrink: 0 }}>
+            {t("titleLabel", prefix.trim())}
+          </label>
+          <Input id={id} value={title} invalid={title.trim() === ""} maxLength={200}
+            onChange={(e) => onTitle(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DayCard({ ws, day, value, title, edited, readOnly, onEdit, onTitle, onUndo }: {
   ws: ReviewWorkspace; day: ReviewDay; value: string; title: string; edited: boolean; readOnly: boolean;
   onEdit: (v: string) => void; onTitle: (v: string) => void; onUndo: () => void;
@@ -144,20 +167,8 @@ function DayCard({ ws, day, value, title, edited, readOnly, onEdit, onTitle, onU
           </Button>
         )}
       </div>
-      {(inHeading.length > 0 || !readOnly) && (
-        <div style={{ marginBottom: SPACE.sm }}>
-          <FindingList findings={inHeading} />
-          {!readOnly && (
-            <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, marginTop: SPACE.xs }}>
-              <label htmlFor={`${id}-t`} style={{ fontSize: TYPE.caption, color: K.muted, flexShrink: 0 }}>
-                {t("titleLabel", day.heading_prefix.trim())}
-              </label>
-              <Input id={`${id}-t`} value={title} invalid={title.trim() === ""} maxLength={200}
-                onChange={(e) => onTitle(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-            </div>
-          )}
-        </div>
-      )}
+      <HeadingEdit id={`${id}-t`} prefix={day.heading_prefix} title={title} findings={inHeading} readOnly={readOnly}
+        onTitle={onTitle} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: SPACE.md }}>
         <div style={{ minWidth: 0 }}>
           <HighlightedText text={day.body} findings={found} facts={day.source_facts ?? []} />

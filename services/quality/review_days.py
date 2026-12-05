@@ -486,6 +486,24 @@ def _fact_value(kind: str, value: str):
     return _LEADING_WORDS_RE.sub("", words) or None
 
 
+def _stated_facts(texts: list[str]) -> set:
+    """{(fact kind, comparable value)} the source day texts covering one day block state: each "Label: value" clause
+    and the meal set of each day's meal list (and, for a ranged block, the union of its days' meals)."""
+    from services.content_generation import brand_audit_node as ba
+    meal_sets = [ba._source_day_meals(t) for t in texts]
+    known = {frozenset(m) for m in meal_sets if m}
+    if len(meal_sets) > 1 and any(meal_sets):
+        known.add(frozenset(set().union(*meal_sets)))    # a ranged day may sum its source days' meals
+    stated = {("meals", m) for m in known}
+    for t in texts:
+        for line in t.splitlines():
+            for _s, _e, kind, value in fact_clauses(line):
+                v = _fact_value(kind, value)
+                if kind != "meals" and v is not None:
+                    stated.add((kind, v))
+    return stated
+
+
 def _source_facts(days: list[Day], source: Mapping[str, Any], itinerary: str) -> dict[int, list[dict]]:
     """{day index: [{start, end}]} of the fact clauses of a day body that state a fact of a covering source day: a
     "Label: value" clause (several may share a line) whose value is the source day's value for the same fact (case,
@@ -500,17 +518,7 @@ def _source_facts(days: list[Day], source: Mapping[str, Any], itinerary: str) ->
         texts = [blocks[n] for n in range(d.first, d.last + 1) if blocks.get(n)]
         if not texts:
             continue
-        meal_sets = [ba._source_day_meals(t) for t in texts]
-        known = {frozenset(m) for m in meal_sets if m}
-        if len(meal_sets) > 1 and any(meal_sets):
-            known.add(frozenset(set().union(*meal_sets)))    # a ranged day may sum its source days' meals
-        stated = {("meals", m) for m in known}
-        for t in texts:
-            for line in t.splitlines():
-                for _s, _e, kind, value in fact_clauses(line):
-                    v = _fact_value(kind, value)
-                    if kind != "meals" and v is not None:
-                        stated.add((kind, v))
+        stated = _stated_facts(texts)
         pos = 0
         for line in d.body.splitlines(keepends=True):
             for s, e, kind, value in fact_clauses(line):
