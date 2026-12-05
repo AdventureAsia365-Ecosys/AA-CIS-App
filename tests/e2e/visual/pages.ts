@@ -102,6 +102,9 @@ export const PAGES: VisualPage[] = [
   { slug: "platform-ui-kit", route: "/admin/platform/ui-kit", path: "/admin/platform/ui-kit", auth: "staff" },
   { slug: "reports", route: "/admin/reports", path: "/admin/reports", auth: "staff" },
   { slug: "review", route: "/admin/review", path: "/admin/review", auth: "staff" },
+  // AA-1376: one review as a full-width workspace, from the queue's first row.
+  { slug: "review-item", route: "/admin/review/[id]", path: "/admin/review", auth: "staff",
+    openFirst: '[data-testid="review-row"]' },
   { slug: "s1-rewrite", route: "/admin/s1-rewrite", path: "/admin/s1-rewrite", auth: "staff" },
   { slug: "seo-intelligence", route: "/admin/seo-intelligence", path: "/admin/seo-intelligence", auth: "staff" },
   { slug: "settings", route: "/admin/settings", path: "/admin/settings", auth: "staff" },

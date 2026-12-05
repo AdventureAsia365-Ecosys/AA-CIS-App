@@ -100,7 +100,7 @@ listed for Nghiệp's review, as in S204.
 
 ### 2. Reviewer per-sentence "unsupported" (the long-term loop)
 
-Review Queue drawer → **Source check**: each grounded sentence of the version with its latest
+Review Queue review page → **Source check** tab: each grounded sentence of the version with its latest
 verdict. **Mark unsupported** writes `outcome = {"truth": false, "source":
 "review_sentence_unsupported", "ref": <review id>, "by": <admin user id>}` on exactly that sentence's
 `decision_log` rows (`POST /admin/review-queue/{id}/claims/label`); **Undo** clears only that label.

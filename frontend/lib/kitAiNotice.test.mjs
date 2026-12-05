@@ -144,7 +144,7 @@ test("placements: every CIS admin screen where a reviewer acts on AI output rend
   const APP = join(FRONTEND, "app", "admin");
   const src = (...p) => readFileSync(join(APP, ...p), "utf8");
   // Review Queue editor and the S1 rewrite tab (also Master Content).
-  for (const file of [["review", "ReviewEditor.tsx"], ["_components", "TourDetailPanelV2.tsx"]]) {
+  for (const file of [["review", "DaysTab.tsx"], ["_components", "TourDetailPanelV2.tsx"]]) {
     const s = src(...file);
     assert.match(s, /import \{[^}]*\bAiNotice\b[^}]*\} from "\.\.\/\.\.\/_kit"/, file.join("/"));
     assert.match(s, /<AiNotice\b/, file.join("/"));

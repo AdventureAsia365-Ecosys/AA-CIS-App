@@ -131,6 +131,7 @@ const UNLISTED = new Set([
   "/admin/content-workspace/new",            // AA-1148: New tour of the content workspace list
   "/admin/content-workspace/[tourId]",       // AA-1148: a hand-made tour, opened from the content workspace list
   "/admin/content-workspace/supplier-links", // AA-1148: Supplier links of the content workspace list
+  "/admin/review/[id]",                      // AA-1376: one review, opened from a Review Queue row
 ]);
 
 test("5. every admin page is in the nav or reached from another page", () => {
