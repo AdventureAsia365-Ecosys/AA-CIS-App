@@ -10,7 +10,8 @@ figure is at least ``ratio_limit`` times the other and the gap is at least ``rat
 off). Before CIS 524 the rule was ``|gap| <= max(0.05 USD, 5 %)``: every small day passed, a day 1,924 % off included.
 ``cis.spend.llm_reconcile_nightly_days``: how many complete UTC days the nightly run re-checks (Cost Explorer revises
 recent days, and a day read while an account changed payer must be read again later).
-``cis.spend.llm_reconcile_billing_view_changes``: the connections whose AWS account changed payer, ``{connection_key: {"changed_on": "YYYY-MM-DD", "trust_after_days": N}}``:
+``cis.spend.llm_reconcile_billing_view_changes``: the connections whose AWS account changed payer,
+``{connection_key: {"changed_on": "YYYY-MM-DD", "trust_after_days": N}}``:
 a Cost Explorer fetch taken on or after ``changed_on`` is not used for a day before it, except a fetch taken
 ``trust_after_days`` or more days after the change (left out: never; the account's own view lost those days).
 
