@@ -451,9 +451,32 @@ _FACT_KIND = {"meal": "meals", "meals": "meals", "overnight": "stay", "accommoda
 _FACT_LABEL = (r"(?<![\w-])(?P<label>" + "|".join(sorted(_FACT_KIND, key=len, reverse=True)) + r")"
                r"(?:\s+(?:time|distance|included|provided|duration|level|grade|gain))?\s*:[ \t]*")
 _FACT_LABEL_RE = re.compile(_FACT_LABEL, re.IGNORECASE)
-# the end of a clause's value: a sentence stop (a "." not inside a number such as "12.5 km") or ";"
+# the end of a clause's value: a sentence stop (a "." not inside a number such as "12.5 km") or ";". A stop is not
+# the end when the value goes on in lower case or with a number ("approx. 6 hours", "ca. 40 km", "3 hrs. by car"), or
+# after an abbreviation that always starts a longer value ("St. Regis lodge", "Mt. Kelvar hut"): read as an end, the
+# clause value is only the word before the stop and a value that differs from the source would be marked as copied.
 _CLAUSE_END_RE = re.compile(r"\.(?!\d)|;")
+_VALUE_GOES_ON_RE = re.compile(r"\s+[a-z0-9(]")
+_LEADING_ABBREVIATIONS = frozenset({"approx", "appr", "ca", "circa", "est", "st", "ste", "mt", "mts", "ft", "pt",
+                                    "mr", "mrs", "ms", "dr", "no", "nr", "vs"})
+_WORD_BEFORE_RE = re.compile(r"([A-Za-z]+)$")
 _LEADING_WORDS_RE = re.compile(r"^(?:(?:at|in|the)\s+)+")
+
+
+def _clause_stop(line: str, start: int, limit: int) -> Optional[re.Match]:
+    """The stop that ends the clause value starting at ``start`` (None: the value runs to ``limit``); a "." that an
+    abbreviation or a lower-case / numeric continuation follows is skipped."""
+    for stop in _CLAUSE_END_RE.finditer(line, start, limit):
+        if stop.group() == ";":
+            return stop
+        after = line[stop.end():limit]
+        if _VALUE_GOES_ON_RE.match(after):
+            continue
+        word = _WORD_BEFORE_RE.search(line, start, stop.start())
+        if word and word.group(1).lower() in _LEADING_ABBREVIATIONS and after.strip():
+            continue
+        return stop
+    return None
 
 
 def fact_clauses(line: str) -> list[tuple[int, int, str, str]]:
@@ -463,7 +486,7 @@ def fact_clauses(line: str) -> list[tuple[int, int, str, str]]:
     out = []
     for i, m in enumerate(labels):
         limit = labels[i + 1].start() if i + 1 < len(labels) else len(line)
-        stop = _CLAUSE_END_RE.search(line, m.end(), limit)
+        stop = _clause_stop(line, m.end(), limit)
         value_end = stop.start() if stop else limit
         value = line[m.end():value_end].strip()
         if not value:

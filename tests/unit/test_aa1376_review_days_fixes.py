@@ -97,7 +97,9 @@ def test_a_fact_sentence_after_the_prose_is_marked_by_its_own_span():
     ("\nMeals: breakfast, lunch", "Otterbrook ridge hike (B, L)"),   # a meal-code group on the prose line
     ("\nDistance: 12.5 km.", "Distance: 12.5 km"),                    # a decimal is not a sentence stop
     ("\nHotel: the Otterbrook hut", "Overnight: Otterbrook hut"),     # "Hotel" and "Overnight": one fact
-], ids=["meal-words-vs-codes", "meal-code-group", "decimal", "stay-kind"])
+    ("\nDriving time: approx. 6 hours.", "Driving time: approx. 6 hours"),   # an abbreviation stop is not the end
+    ("\nOvernight: St. Velmora lodge.", "Overnight: St. Velmora lodge"),
+], ids=["meal-words-vs-codes", "meal-code-group", "decimal", "stay-kind", "approx-same", "saint-same"])
 def test_the_same_fact_in_other_words_is_marked(page, source):
     view = _view(_day3(page), source)
     assert _marked(view) == [page.strip()]
@@ -109,7 +111,13 @@ def test_the_same_fact_in_other_words_is_marked(page, source):
     ("\nDistance: 14 km.", "Distance: 12 km"),                        # another value
     ("\nOvernight: Velmora lodge.", "Distance: 12 km"),              # a fact the source day does not state
     ("\nMeals: breakfast at the hut.", "Meals: Breakfast"),           # not a plain meal list
-], ids=["meal-set", "meal-subset", "distance", "unstated", "meal-prose"])
+    ("\nDriving time: approx. 6 hours.", "Driving time: approx. 3 hours"),   # the value goes on after "approx."
+    ("\nOvernight: St. Velmora lodge.", "Overnight: St. Otterbrook inn"),     # ... and after "St."
+    ("\nDistance: ca. 40 km", "Distance: ca. 12 km"),
+    ("\nOvernight: Mt. Kelvar hut. Meals: B.", "Overnight: Mt. Brenna hut"),
+    ("\nDriving: 3 hrs. by jeep, then 2 hrs. on foot.", "Driving: 3 hrs. by boat"),
+], ids=["meal-set", "meal-subset", "distance", "unstated", "meal-prose", "approx", "saint", "circa", "mount",
+        "hours-unit"])
 def test_another_value_is_not_marked(page, source):
     assert _marked(_view(_day3(page), source)) == []
 
@@ -119,6 +127,17 @@ def test_fact_clauses_split_a_line_at_each_label_and_stop():
     got = [(line[s:e], kind, value) for s, e, kind, value in rd.fact_clauses(line)]
     assert got == [("Overnight: Velmora lodge", "stay", "Velmora lodge"), ("Meals: B, L;", "meals", "B, L"),
                    ("Distance: 9.5 km.", "distance", "9.5 km")]
+
+
+@pytest.mark.parametrize("line,clauses", [
+    ("Driving time: approx. 6 hours. Overnight: St. Velmora lodge.",
+     [("Driving time: approx. 6 hours.", "approx. 6 hours"), ("Overnight: St. Velmora lodge.", "St. Velmora lodge")]),
+    ("Distance: 40 km. Afternoon free.", [("Distance: 40 km.", "40 km")]),       # a stop before a sentence ends it
+    ("Overnight: Velmora lodge. Dinner by the fire.", [("Overnight: Velmora lodge.", "Velmora lodge")]),
+    ("Overnight: Mt. Kelvar hut", [("Overnight: Mt. Kelvar hut", "Mt. Kelvar hut")]),
+], ids=["approx-and-saint", "unit-then-sentence", "sentence-after", "mount-to-line-end"])
+def test_an_abbreviation_stop_does_not_end_the_clause(line, clauses):
+    assert [(line[s:e], value) for s, e, _kind, value in rd.fact_clauses(line)] == clauses
 
 
 # ── 2. the source meal label inside a line ───────────────────────────────────────────────────────────────────────
