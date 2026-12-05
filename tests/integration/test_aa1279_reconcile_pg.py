@@ -121,6 +121,10 @@ async def _seed(conn):
     await conn.execute("UPDATE shared.llm_provider_connection SET enabled = false "
                        "WHERE connection_key IN ('acc2-usw2', 'bedrock-llm-org')")
     await conn.execute("DELETE FROM shared.llm_cost_reconcile")
+    for key in ("acc2-usw2", "bedrock-llm-org"):     # rows an earlier run wrote for the switched-off connections
+        await conn.execute("INSERT INTO shared.llm_cost_reconcile (connection_key, day, source, status, logged_usd, "
+                           "logged_calls, details) VALUES ($1, '2026-11-05', 'aws_cost_explorer', 'error', 0, 0, "
+                           "'{}'::jsonb)", key)
     await conn.execute("UPDATE shared.llm_connection_cost_policy SET usage_secret_name = NULL")
     anthropic, openai = _anthropic_days(), _openai_days()
     lost_view = _ts(date(2026, 12, 4), 1)

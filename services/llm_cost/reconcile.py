@@ -42,10 +42,11 @@ older than ``RETENTION_DAYS`` are deleted by every run.
 
 AA-1279 (S305; root ecosystem audit S300 section 7.1, risk 8, D6), what a run also does:
 
-- **Switched-off connections** write no row (before, a disabled connection on the main account repeated its rows and a
-  disabled connection without an account wrote ``error`` every day). Their logged spend still counts: in the account
-  group of an enabled Bedrock connection on the same AWS account, or, with no such peer, in a row of their own when the
-  window holds spend of theirs (``summary["skipped_disabled"]`` names the rest).
+- **Switched-off connections** write no row, and their rows of the window from earlier runs are dropped (before, a
+  disabled connection on the main account repeated its rows and one without an account wrote ``error`` every day).
+  Their logged spend still counts: in the account group of an enabled Bedrock connection on the same AWS account, or,
+  with no such peer, in a row of their own when the window holds spend of theirs (``summary["skipped_disabled"]``
+  names the rest).
 - **Guardrail charges** are not model spend: the Cost Explorer check keeps the "Amazon Bedrock" usage by usage type
   (``cost_explorer.guardrail_usage``), and the figure compared is the Bedrock usage minus the Guardrail usage (the CRM's
   scrub, logged in the CRM's own ledger, never in shared.llm_call_log). A row stored before that split may hide
@@ -341,6 +342,10 @@ _UPSERT_SQL = """
         diff_pct = EXCLUDED.diff_pct, details = EXCLUDED.details, job_id = EXCLUDED.job_id, checked_at = now()
 """
 _PRUNE_SQL = "DELETE FROM shared.llm_cost_reconcile WHERE day < $1"
+# AA-1279: the window's rows of a switched-off connection that writes no row now (derived rows an earlier run wrote,
+# e.g. the copy of the main account's rows): a re-run of the window says what the new rule says.
+_DROP_SKIPPED_SQL = ("DELETE FROM shared.llm_cost_reconcile "
+                     "WHERE connection_key = ANY($1::text[]) AND day >= $2 AND day < $3")
 
 _RECENT_BELL_SQL = """
     SELECT 1 FROM shared.notifications
@@ -687,6 +692,8 @@ async def reconcile(pool, *, days: Optional[int] = None, end_day: Optional[date]
             raise RuntimeError("llm_cost_reconcile: every connection failed: "
                                + "; ".join(f"{k}: {v}" for k, v in sorted(errors.items())))
         summary["coverage"] = coverage_summary(cov)
+        if skipped:
+            await conn.execute(_DROP_SKIPPED_SQL, skipped, start, end_exclusive)
         pruned = await conn.execute(_PRUNE_SQL, (today or datetime.now(timezone.utc).date())
                                     - timedelta(days=RETENTION_DAYS))
         summary["rows_written"] = rows

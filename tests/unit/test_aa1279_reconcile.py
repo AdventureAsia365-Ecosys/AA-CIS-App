@@ -188,6 +188,8 @@ def test_a_disabled_connection_on_an_enabled_account_writes_no_row_but_its_spend
     assert list(rows) == [("zz-main", d)]
     assert rows[("zz-main", d)][3] == "ok" and rows[("zz-main", d)][4] == pytest.approx(0.012)
     assert out["skipped_disabled"] == ["zz-main-usw2"]
+    drops = [a for sq, a in db.executed if sq.startswith("DELETE FROM shared.llm_cost_reconcile WHERE connection_key")]
+    assert drops == [(["zz-main-usw2"], d, d + timedelta(days=1))]       # its rows of earlier runs go
 
 
 def test_a_disabled_connection_without_an_account_or_spend_writes_nothing():
