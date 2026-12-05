@@ -174,7 +174,8 @@ async def human_attest_gate(conn: Any, *, tour_id: str, version: Any, text_sha_i
     """The structural gate of a human-edited version (services/quality/review_days.publish_check), read in the publish
     transaction. Refusals: 409 ``human_attest_off`` (cis.content.human_attest_publish is off: re-validate instead),
     409 ``stale_text`` (the text changed since the person read it), 422 ``structural_errors`` and 422
-    ``confirmation_required``, each with the findings (day + position). Returns the attestation to stamp on the
+    ``confirmation_required``, each with the findings (day + position); which findings a tick may clear is the setting
+cis.content.human_attest_confirm_codes, read here (a finding it leaves out is a structural error). Returns the attestation to stamp on the
     version (metadata.human_attest); never writes revalidate_passed."""
     from services.quality import human_attest, review_days
     if not await human_attest.attest_on(conn):
@@ -185,8 +186,8 @@ async def human_attest_gate(conn: Any, *, tour_id: str, version: Any, text_sha_i
         raise HTTPException(status_code=409, headers={"X-Error-Code": "stale_text"}, detail={
             "code": "stale_text", "message": "The text changed since you opened it: reload and check it again"})
     source, words, country = await attest_inputs(conn, tour_id)
-    check = review_days.publish_check(version, source=source, forbidden_words=words, country=country,
-                                      confirmed=confirm)
+    check = review_days.publish_check(version, source=source, confirmable=await human_attest.confirmable(conn),
+                                      forbidden_words=words, country=country, confirmed=confirm)
     if check["blockers"]:
         raise HTTPException(status_code=422, headers={"X-Error-Code": "structural_errors"}, detail={
             "code": "structural_errors", "message": "Fix these problems before you publish",

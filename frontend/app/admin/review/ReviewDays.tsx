@@ -2,16 +2,19 @@
 // app/admin/review/ReviewDays.tsx
 // AA-1376 — the Review Queue's per-day editor: one card per itinerary day, by default only the days with a finding.
 // Each card: the locked heading, the day's text with every finding highlighted (the reason on hover and in the list
-// under it), the editable text, and the source day beside it (collapsed). The findings and their spans come from
-// GET /admin/review-queue/{id}/findings (lib/reviewDays.ts); edits go back through joinDays in the parent's save.
+// under it) and the fact lines copied from the source marked, the editable text, and the source day beside it
+// (collapsed). Text before the first heading gets its own card, and an itinerary with no readable day heading (or an
+// empty one) is edited as one text there, so every blocking finding can be fixed in the drawer. The findings and their
+// spans come from GET /admin/review-queue/{id}/findings (lib/reviewDays.ts); edits go back through joinDays in the
+// parent's save.
 
 import { Lock, RotateCcw } from "lucide-react";
 import { useId, useState } from "react";
 import { Badge, Button, K, Textarea, sans, mono, useT, SPACE, TYPE, type Tone } from "../../_kit";
 import { D } from "./days.messages";
 import {
-  dayFindings, highlight, sourceFor, tourFindings, visibleDays,
-  type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Severity,
+  PREAMBLE, dayFindings, highlight, preambleFindings, showPreamble, sourceFor, tourFindings, visibleDays,
+  type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Severity, type Span,
 } from "@/lib/reviewDays";
 
 const SEV_TONE: Record<Severity, Tone> = { block: "danger", confirm: "warning", warning: "info" };
@@ -33,9 +36,13 @@ function toneOf(findings: ReviewFinding[]): Tone {
   return findings.length ? "info" : "success";
 }
 
-/** The day's text with its findings marked: <mark> per span, the reason as its title. */
-export function HighlightedText({ text, findings }: { text: string; findings: ReviewFinding[] }) {
+const FACT_STYLE = { background: K.neutralBg, boxShadow: `inset 0 -1px 0 ${K.line}`, borderRadius: 3 };
+
+/** The day's text with its findings marked (<mark> per span, the reason as its title) over the fact lines copied from
+ * the source (a neutral background, not a finding). */
+export function HighlightedText({ text, findings, facts = [] }: { text: string; findings: ReviewFinding[]; facts?: Span[] }) {
   const sev = useSevLabel();
+  const t = useT(D);
   return (
     <div
       style={{
@@ -43,7 +50,7 @@ export function HighlightedText({ text, findings }: { text: string; findings: Re
         padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 6, background: K.bg, border: `1px solid ${K.line}`,
       }}
     >
-      {highlight(text, findings).map((p, i) =>
+      {highlight(text, findings, facts).map((p, i) =>
         p.finding ? (
           <mark
             key={i}
@@ -55,6 +62,8 @@ export function HighlightedText({ text, findings }: { text: string; findings: Re
           >
             {p.text}
           </mark>
+        ) : p.fact ? (
+          <span key={i} title={t("factCopied")} style={FACT_STYLE}>{p.text}</span>
         ) : (
           <span key={i}>{p.text}</span>
         ),
@@ -112,7 +121,10 @@ function DayCard({ ws, day, value, edited, readOnly, onEdit, onUndo }: {
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: SPACE.md }}>
         <div style={{ minWidth: 0 }}>
-          <HighlightedText text={day.body} findings={found} />
+          <HighlightedText text={day.body} findings={found} facts={day.source_facts ?? []} />
+          {(day.source_facts ?? []).length > 0 && (
+            <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 0` }}>{t("factLegend")}</p>
+          )}
           <FindingList findings={found} />
           <label htmlFor={`${id}-b`} style={{ display: "block", fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.sm} 0 ${SPACE["2xs"]}` }}>
             {t("bodyLabel", label)}
@@ -151,6 +163,53 @@ function DayCard({ ws, day, value, edited, readOnly, onEdit, onUndo }: {
   );
 }
 
+/** The text before the first day heading, or the whole itinerary when no day heading can be read (or it is empty). */
+function PreambleCard({ ws, value, edited, readOnly, onEdit, onUndo }: {
+  ws: ReviewWorkspace; value: string; edited: boolean; readOnly: boolean;
+  onEdit: (v: string) => void; onUndo: () => void;
+}) {
+  const t = useT(D);
+  const id = useId();
+  const whole = ws.days.length === 0;
+  const found = preambleFindings(ws.findings);
+  return (
+    <section
+      aria-labelledby={`${id}-h`}
+      style={{ border: `1px solid ${K.line}`, borderRadius: 8, background: K.card, padding: SPACE.md }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
+        <Badge tone={toneOf(found)}>{whole ? t("wholeTitle") : t("preambleTitle")}</Badge>
+        <h4 id={`${id}-h`} style={{ margin: 0, fontSize: TYPE.small, color: K.ink, fontWeight: 700 }}>
+          {whole ? t("wholeLabel") : t("preambleLabel")}
+        </h4>
+        {edited && <Badge tone="accent">{t("edited")}</Badge>}
+        <div style={{ flex: 1 }} />
+        {edited && !readOnly && (
+          <Button variant="ghost" size="sm" onClick={onUndo}>
+            <RotateCcw size={12} /> {t("undo")}
+          </Button>
+        )}
+      </div>
+      <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}` }}>
+        {whole ? t("wholeHelp") : t("preambleHelp")}
+      </p>
+      {ws.preamble.trim() !== "" && <HighlightedText text={ws.preamble} findings={found} />}
+      <FindingList findings={found} />
+      <label htmlFor={`${id}-b`} style={{ display: "block", fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.sm} 0 ${SPACE["2xs"]}` }}>
+        {whole ? t("wholeLabel") : t("preambleLabel")}
+      </label>
+      <Textarea
+        id={`${id}-b`}
+        value={value}
+        readOnly={readOnly}
+        onChange={(e) => onEdit(e.target.value)}
+        rows={Math.min(whole ? 20 : 10, Math.max(4, value.split("\n").length + 1))}
+        style={{ fontFamily: sans, fontSize: TYPE.small, lineHeight: 1.6 }}
+      />
+    </section>
+  );
+}
+
 export function ReviewDays({ ws, edits, readOnly, onEdit, onUndo }: {
   ws: ReviewWorkspace;
   edits: Record<number, string>;
@@ -163,6 +222,7 @@ export function ReviewDays({ ws, edits, readOnly, onEdit, onUndo }: {
   const edited = new Set(Object.keys(edits).map(Number));
   const days = visibleDays(ws.days, showAll, edited);
   const whole = tourFindings(ws.findings);
+  const preamble = showPreamble(ws, edits);
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
@@ -183,7 +243,19 @@ export function ReviewDays({ ws, edits, readOnly, onEdit, onUndo }: {
           <FindingList findings={whole} />
         </div>
       )}
-      {days.length === 0 ? (
+      {preamble && (
+        <div style={{ marginBottom: SPACE.md }}>
+          <PreambleCard
+            ws={ws}
+            value={edits[PREAMBLE] ?? ws.preamble}
+            edited={PREAMBLE in edits}
+            readOnly={readOnly}
+            onEdit={(v) => onEdit(PREAMBLE, v)}
+            onUndo={() => onUndo(PREAMBLE)}
+          />
+        </div>
+      )}
+      {ws.days.length === 0 ? null : days.length === 0 ? (
         <p style={{ fontSize: TYPE.caption, color: K.success, margin: 0 }}>{t("noDayToFix")}</p>
       ) : (
         <div style={{ display: "grid", gap: SPACE.md }}>

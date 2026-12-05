@@ -10,24 +10,35 @@ Days
 :func:`split_days` reads the itinerary with the canonical heading regex of the S1 storage contract
 (``day_parse.CANONICAL_DAY_RE``, the regex ``itinerary_utils.parse_canonical_itinerary_days`` and the A3 atomizer read),
 so "Day 4-5 — Title" is one day block covering days 4 and 5. The text is cut into pieces that concatenate back to the
-exact original: ``preamble`` + for each day ``heading`` + ``lead`` + ``body`` + ``trail``. Only ``body`` is editable
-(the heading line is locked); :func:`join_days` puts edited bodies back, so an unedited tour reassembles byte for byte.
+exact original: ``preamble`` + for each day ``heading`` + ``lead`` + ``body`` + ``trail``. A day's ``body`` is editable
+(the heading line is locked), and so is the ``preamble`` (:data:`PREAMBLE`): the text before the first heading, which
+is the WHOLE itinerary when no canonical heading can be read (legacy or non-v2 text) or the itinerary is empty, so such
+a tour can still be fixed by hand. :func:`join_days` puts edited pieces back, so an unedited tour reassembles byte for
+byte.
+
+Source fact lines
+-----------------
+Each day carries ``source_facts``: the spans of its fact lines ("Meals: B, L", "Overnight: Velmora", "Distance: 12
+km") that are a verbatim copy of a fact line of the same source day (the S1 house-style appendix,
+``s1_writer_v2.source_fact_lines``). The editor marks them as copied from the source; they are not findings.
 
 Findings
 --------
 ``{day, day_index, field, item, start, end, code, severity, message}``. ``day`` is the day number (the first day of a
 ranged block), ``day_index`` the block's index in :func:`split_days`, ``start`` / ``end`` character offsets (Python code
 points) inside that day's ``body`` for the itinerary, inside the field text otherwise (inside item ``item`` for the
-highlights list). A finding with no place in the text (a missing source day, an empty field) has ``start`` = ``end`` =
-None. ``severity``:
+highlights list). An itinerary finding with ``day_index`` None and a span is in the ``preamble``. A finding with no
+place in the text (a missing source day, an empty field) has ``start`` = ``end`` = None. ``severity``:
 
 * ``block`` — a structural or hard-block problem; the human-attest publish refuses the version (422) until it is fixed:
   empty day, a source day missing, days out of order or repeated, a day heading that is not readable, broken markup,
   the column lengths (SEO title / meta band) and the other hard-block codes of the validator recomputed on the text
   (META_TOO_SHORT, META_INCOMPLETE_SENTENCE, BRAND_SEO_META_VIOLATION, MISSING_FIELD).
-* ``confirm`` — the person publishing ticks a confirmation: forbidden words, elephant riding (display only, never
-  stored), a meal or clock line the source does not back (the deterministic part of the brand audit's meal check;
-  Jev is not asked).
+* ``confirm`` — the person publishing ticks a confirmation: elephant riding (display only, never stored; always a tick,
+  the business owner's policy) and, when ``confirmable`` (the setting ``cis.content.human_attest_confirm_codes``,
+  services/quality/human_attest_settings.py, resolved by the caller) lists them, forbidden words and a meal or clock
+  line the source does not back (the deterministic part of the brand audit's meal check; Jev is not asked). A
+  confirmable code the setting leaves out is a ``block``.
 * ``warning`` — shown, never checked at publish: the sentences the source check (Jev / grounding) marked as not in the
   source on an earlier run, read from what is stored (``unsupported`` input), never asked again here.
 """
@@ -57,8 +68,15 @@ TEXT_FIELDS = ("aa_name", "aa_subtitle", "aa_summary", "aa_description", "aa_hig
                "mobile_card_text", "seo_title", "seo_meta")
 # validate_node's required fields (graph.py "Required fields"), as generated_content columns.
 REQUIRED_FIELDS = ("aa_name", "aa_subtitle", "aa_summary", "aa_highlights", "aa_itineraries", "seo_title", "seo_meta")
-# The codes a reviewer must confirm before the publish (the confirmation list of the publish body).
+# Every code that may be a tick at publish (the bound of the publish body's confirmation list). Which of them is a tick
+# and which a block is policy: ELEPHANT_RIDING is always a tick (the business owner's elephant policy keeps the tour as
+# it is with a person's confirmation: never a block, never skipped); the other three follow the setting
+# cis.content.human_attest_confirm_codes (:func:`_policy_severity`). The structural codes (EMPTY_DAY, DAY_MISSING,
+# DAY_ORDER, DAY_HEADING_UNREADABLE, BROKEN_MARKUP, MISSING_FIELD, the SEO column codes) are invariants of the S1
+# storage contract and of the page, not policy: always a block.
 CONFIRM_CODES = (FORBIDDEN_WORD, ELEPHANT_RIDING, MEAL_CLAIM_UNBACKED, CLOCK_TIME_UNBACKED)
+# The edit key of the preamble in :func:`join_days` (day indexes start at 0).
+PREAMBLE = -1
 
 # A line that starts like a day heading ("Day 3", "Days 4-5") but is not the canonical "Day N — Title" form.
 _DAYISH_LINE_RE = re.compile(r"^[ \t]*Days?\s+\d+\b[^\n]*$", re.MULTILINE | re.IGNORECASE)
@@ -110,9 +128,14 @@ def split_days(text: Optional[str]) -> tuple[str, list[Day]]:
 
 
 def join_days(preamble: str, days: Iterable[Day], edits: Optional[Mapping[int, str]] = None) -> str:
-    """The itinerary with ``edits`` ({day index: new body}) put back. An edited body is trimmed; a day whose stored
-    body was empty gets its body on the line under the heading, keeping the blank lines that followed."""
+    """The itinerary with ``edits`` ({day index: new body}, :data:`PREAMBLE`: new preamble) put back. An edited piece
+    is trimmed; a day whose stored body was empty gets its body on the line under the heading, keeping the blank lines
+    that followed; an edited preamble keeps a blank line before the first heading (with no day it is the whole text)."""
     edits = edits or {}
+    days = list(days)
+    if PREAMBLE in edits:
+        new = (edits[PREAMBLE] or "").strip()
+        preamble = new + ("\n\n" if new and days else "")
     out = [preamble]
     for d in days:
         if d.index not in edits:
@@ -170,10 +193,13 @@ def _as_list(value: Any) -> list:
     return []
 
 
-def _locations(content: Mapping[str, Any], days: list[Day]):
-    """(field, day, item, text) for every piece of reader text: each day body, each highlight, each other field."""
+def _locations(content: Mapping[str, Any], days: list[Day], preamble: str = ""):
+    """(field, day, item, text) for every piece of reader text: the itinerary preamble (day None), each day body,
+    each highlight, each other field."""
     for field in TEXT_FIELDS:
         if field == "aa_itineraries":
+            if preamble.strip():
+                yield field, None, None, preamble
             for d in days:
                 yield field, d, None, d.body
             continue
@@ -186,20 +212,27 @@ def _locations(content: Mapping[str, Any], days: list[Day]):
             yield field, None, None, value
 
 
-def _forbidden_findings(content, days, words: list[str]) -> list[dict]:
+def _policy_severity(code: str, confirmable: frozenset) -> str:
+    """A tick when the setting lists the code (lowercase), else a block."""
+    return CONFIRM if code.lower() in confirmable else BLOCK
+
+
+def _forbidden_findings(content, days, preamble: str, words: list[str], confirmable: frozenset) -> list[dict]:
     out = []
-    for field, d, item, text in _locations(content, days):
+    sev = _policy_severity(FORBIDDEN_WORD, confirmable)
+    for field, d, item, text in _locations(content, days, preamble):
         for w in words:
             for m in _word_re(w).finditer(text):
-                out.append(_finding(FORBIDDEN_WORD, CONFIRM, f"Forbidden word: '{m.group(0)}'", field=field, day=d,
+                out.append(_finding(FORBIDDEN_WORD, sev, f"Forbidden word: '{m.group(0)}'", field=field, day=d,
                                     item=item, start=m.start(), end=m.end()))
     return out
 
 
-def _riding_findings(content, days, country: Optional[str]) -> list[dict]:
+def _riding_findings(content, days, preamble: str, country: Optional[str]) -> list[dict]:
     from services.quality import elephant_policy
     out = []
-    for field, d, item, text in _locations(content, days):
+    # always a tick: the elephant policy keeps the tour as it is with a person's confirmation (never a block)
+    for field, d, item, text in _locations(content, days, preamble):
         for s, e, words in elephant_policy.riding_spans(text, country):
             out.append(_finding(ELEPHANT_RIDING, CONFIRM,
                                 f"Elephant riding: '{words}' (policy: a person confirms the tour as it is)",
@@ -207,19 +240,21 @@ def _riding_findings(content, days, country: Optional[str]) -> list[dict]:
     return out
 
 
-def _meal_findings(days: list[Day], itinerary: str, source: Mapping[str, Any]) -> list[dict]:
+def _meal_findings(days: list[Day], itinerary: str, source: Mapping[str, Any], confirmable: frozenset) -> list[dict]:
     """The deterministic part of the brand audit's meal check (brand_audit_node.meal_time_claims_supported): a clock
     time the source does not have, and a meal claim that is not a copy of the same source day's meal line. Jev is not
     asked (it would clear some of these): the person publishing confirms them instead."""
     from services.content_generation import brand_audit_node as ba
     from services.content_generation import grounding as g
     out = []
+    clock_sev = _policy_severity(CLOCK_TIME_UNBACKED, confirmable)
+    meal_sev = _policy_severity(MEAL_CLAIM_UNBACKED, confirmable)
     src_clocks = {ba._norm_clock(m.group(0)) for m in ba.ITIN_CLOCK_TIME.finditer(g.source_text(dict(source)))}
     blocks = ba.source_day_meal_blocks(dict(source), itinerary) if days else {}
     for d in days:
         for m in ba.ITIN_CLOCK_TIME.finditer(d.body):
             if ba._norm_clock(m.group(0)) not in src_clocks:
-                out.append(_finding(CLOCK_TIME_UNBACKED, CONFIRM, f"Clock time '{m.group(0)}' is not in the source",
+                out.append(_finding(CLOCK_TIME_UNBACKED, clock_sev, f"Clock time '{m.group(0)}' is not in the source",
                                     field="aa_itineraries", day=d, start=m.start(), end=m.end()))
         pos = 0
         for line in d.body.splitlines(keepends=True):
@@ -227,16 +262,16 @@ def _meal_findings(days: list[Day], itinerary: str, source: Mapping[str, Any]) -
                 s = c.strip()
                 if s and ba.ITIN_MEAL_INVENTED.search(s) and not ba.source_backed_meal_line(s, blocks.get(d.first)):
                     at = d.body.find(s, pos)
-                    out.append(_finding(MEAL_CLAIM_UNBACKED, CONFIRM,
+                    out.append(_finding(MEAL_CLAIM_UNBACKED, meal_sev,
                                         "Meal line the source day does not state", field="aa_itineraries", day=d,
                                         start=at if at >= 0 else None, end=at + len(s) if at >= 0 else None))
             pos += len(line)
     return out
 
 
-def _markup_findings(content, days) -> list[dict]:
+def _markup_findings(content, days, preamble: str) -> list[dict]:
     out = []
-    for field, d, item, text in _locations(content, days):
+    for field, d, item, text in _locations(content, days, preamble):
         if "<" not in text:
             continue
         stack: list[tuple[str, int, int]] = []
@@ -264,9 +299,15 @@ def _structure_findings(preamble: str, days: list[Day], itinerary: str, source: 
     from services.content_generation.graph import itinerary_day_gap
     out = []
     if itinerary.strip() and not days:
-        out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK,
-                            "No day heading can be read: each day starts with a line like 'Day 1 — Title'",
-                            field="aa_itineraries"))
+        lines = list(_DAYISH_LINE_RE.finditer(itinerary))
+        for m in lines:     # the lines that look like a heading, marked in the whole-itinerary editor (the preamble)
+            out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK,
+                                "This line looks like a day heading but cannot be read as one (write 'Day N — Title' "
+                                "on its own line)", field="aa_itineraries", start=m.start(), end=m.end()))
+        if not lines:
+            out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK,
+                                "No day heading can be read: each day starts with a line like 'Day 1 — Title'",
+                                field="aa_itineraries"))
         return out
     previous_last = 0
     for d in days:
@@ -282,10 +323,9 @@ def _structure_findings(preamble: str, days: list[Day], itinerary: str, source: 
                                 "This line looks like a day heading but cannot be read as one (write 'Day N — Title' "
                                 "on its own line, or reword the line)", field="aa_itineraries", day=d,
                                 start=m.start(), end=m.end()))
-    if preamble.strip():
-        if _DAYISH_LINE_RE.search(preamble):
-            out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK, "A day heading before the first day cannot be read",
-                                field="aa_itineraries"))
+    for m in _DAYISH_LINE_RE.finditer(preamble):
+        out.append(_finding(DAY_HEADING_UNREADABLE, BLOCK, "A day heading before the first day cannot be read",
+                            field="aa_itineraries", start=m.start(), end=m.end()))
     gap = itinerary_day_gap({"itineraries": source.get("itineraries"), "duration": source.get("duration")},
                             itinerary)
     if gap is not None:
@@ -357,23 +397,53 @@ def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional
     return None
 
 
-def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], forbidden_words: Iterable[str] = (),
-             country: Optional[str] = None, unsupported: Iterable[Mapping[str, Any]] = ()) -> dict:
+def _source_facts(days: list[Day], source: Mapping[str, Any]) -> dict[int, list[dict]]:
+    """{day index: [{start, end}]} of the body lines that are a verbatim copy of a fact line of a covering source day
+    (whitespace and case aside)."""
+    from services.content_generation.s1_writer_v2 import _FACT_LINE_RE, source_day_blocks, source_fact_lines
+    from services.quality.s1_facts import field_text
+
+    def norm(line: str) -> str:
+        return " ".join(re.sub(r"^[-•*]\s*", "", line.strip()).split()).lower()
+
+    blocks = source_day_blocks(field_text(source.get("itineraries"))) if days else []
+    out: dict[int, list[dict]] = {}
+    for d in days:
+        facts = {norm(f) for first, last, text in blocks if last >= d.first and first <= d.last
+                 for f in source_fact_lines(text)}
+        if not facts:
+            continue
+        pos = 0
+        for line in d.body.splitlines(keepends=True):
+            s = line.strip()
+            if s and _FACT_LINE_RE.match(s) and norm(s) in facts:
+                at = pos + line.find(s)
+                out.setdefault(d.index, []).append({"start": at, "end": at + len(s)})
+            pos += len(line)
+    return out
+
+
+def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmable: Iterable[str],
+             forbidden_words: Iterable[str] = (), country: Optional[str] = None,
+             unsupported: Iterable[Mapping[str, Any]] = ()) -> dict:
     """The per-day view of ``content`` (generated_content columns) against its raw ``source`` (grounding.tour_from_row
-    shape). ``forbidden_words``: the AA list and the brand's own; ``unsupported``: the stored source-check sentences
-    ({field, day, sentence, code, message}). Returns {preamble, days: [view + counts], findings, counts}."""
+    shape). ``confirmable``: the lowercase codes a tick may clear (the setting cis.content.human_attest_confirm_codes,
+    resolved by the caller; a confirmable code left out is a block); ``forbidden_words``: the AA list and the brand's
+    own; ``unsupported``: the stored source-check sentences ({field, day, sentence, code, message}). Returns
+    {preamble, days: [view + counts + source_facts], findings, counts}."""
     itinerary = content.get("aa_itineraries") or ""
     if not isinstance(itinerary, str):
         itinerary = str(itinerary)
     preamble, days = split_days(itinerary)
     words = list(dict.fromkeys(w.lower().strip() for w in forbidden_words if w and w.strip()))
+    allowed = frozenset(str(c).lower() for c in (confirmable or ()))
     out: list[dict] = []
     out += _structure_findings(preamble, days, itinerary, source)
     out += _field_findings(content)
-    out += _markup_findings(content, days)
-    out += _forbidden_findings(content, days, words)
-    out += _riding_findings(content, days, country or source.get("country"))
-    out += _meal_findings(days, itinerary, source)
+    out += _markup_findings(content, days, preamble)
+    out += _forbidden_findings(content, days, preamble, words, allowed)
+    out += _riding_findings(content, days, preamble, country or source.get("country"))
+    out += _meal_findings(days, itinerary, source, allowed)
     seen_spans = set()
     for u in unsupported:
         f = _locate_sentence(content, days, u)
@@ -384,20 +454,24 @@ def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], forbidden
     for f in out:
         if f["day_index"] is not None:
             counts[f["day_index"]] = counts.get(f["day_index"], 0) + 1
+    facts = _source_facts(days, source)
     return {
         "preamble": preamble,
-        "days": [{**d.view(), "findings": counts.get(d.index, 0)} for d in days],
+        "days": [{**d.view(), "findings": counts.get(d.index, 0), "source_facts": facts.get(d.index, [])}
+                 for d in days],
         "findings": out,
         "counts": {s: sum(1 for f in out if f["severity"] == s) for s in (BLOCK, CONFIRM, WARNING)},
     }
 
 
-def publish_check(content: Mapping[str, Any], *, source: Mapping[str, Any], forbidden_words: Iterable[str] = (),
-                  country: Optional[str] = None, confirmed: Iterable[str] = ()) -> dict:
+def publish_check(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmable: Iterable[str],
+                  forbidden_words: Iterable[str] = (), country: Optional[str] = None,
+                  confirmed: Iterable[str] = ()) -> dict:
     """The structural gate of a human-edited version: {"blockers": [block findings], "unconfirmed": [confirm findings
     whose code is not in ``confirmed``], "confirm_codes": the codes present}. Publishable when both lists are empty.
-    No source-check sentence is read: Jev is not asked at publish."""
-    view = findings(content, source=source, forbidden_words=forbidden_words, country=country)
+    ``confirmable`` as in :func:`findings`. No source-check sentence is read: Jev is not asked at publish."""
+    view = findings(content, source=source, confirmable=confirmable, forbidden_words=forbidden_words,
+                    country=country)
     ok = set(confirmed or ())
     blockers = [f for f in view["findings"] if f["severity"] == BLOCK]
     confirm = [f for f in view["findings"] if f["severity"] == CONFIRM]

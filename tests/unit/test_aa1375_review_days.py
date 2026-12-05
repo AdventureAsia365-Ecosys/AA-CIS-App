@@ -10,7 +10,10 @@ current text. Checks:
    block), broken markup, the SEO lengths and the other hard codes (block), a stored source-check sentence (warning)
    located in its day and dropped once rewritten;
 4. publish_check: blockers stop it, confirm codes need the tick, nothing else does;
-5. no model call: LLMClient and the Jev decide() raise if touched.
+5. no model call: LLMClient and the Jev decide() raise if touched;
+6. policy: a confirmable code the setting leaves out blocks, elephant riding stays a tick whatever the setting;
+7. the preamble (the whole itinerary when no canonical heading can be read) is edited and checked like a day;
+8. fact lines copied verbatim from the source day are marked (not findings).
 
 Invented tour text only.
 """
@@ -21,6 +24,9 @@ from unittest.mock import patch
 import pytest
 
 from services.quality import review_days as rd
+from services.quality.human_attest_settings import CONFIRMABLE
+
+ALL = CONFIRMABLE    # the seeded default of cis.content.human_attest_confirm_codes
 
 ITIN = (
     "Day 1 — Arrive in Quillmoor\n"
@@ -60,7 +66,7 @@ CONTENT = {
 
 def _view(content=None, source=None, **kw):
     return rd.findings(content or CONTENT, source=source or SOURCE, forbidden_words=kw.pop("words", ["stunning"]),
-                       **kw)
+                       confirmable=kw.pop("confirmable", ALL), **kw)
 
 
 def _codes(view, severity=None):
@@ -224,16 +230,18 @@ def test_a_stored_source_check_sentence_is_located_in_its_day_until_rewritten():
 
 
 def test_publish_check_needs_the_tick_for_confirm_codes_only():
-    out = rd.publish_check(CONTENT, source=SOURCE, forbidden_words=["stunning"])
+    out = rd.publish_check(CONTENT, source=SOURCE, confirmable=ALL, forbidden_words=["stunning"])
     assert out["blockers"] == [] and [f["code"] for f in out["unconfirmed"]] == [rd.FORBIDDEN_WORD]
     assert out["confirm_codes"] == [rd.FORBIDDEN_WORD]
-    ok = rd.publish_check(CONTENT, source=SOURCE, forbidden_words=["stunning"], confirmed=[rd.FORBIDDEN_WORD])
+    ok = rd.publish_check(CONTENT, source=SOURCE, confirmable=ALL, forbidden_words=["stunning"],
+                          confirmed=[rd.FORBIDDEN_WORD])
     assert ok["blockers"] == [] and ok["unconfirmed"] == []
 
 
 def test_publish_check_blockers_cannot_be_confirmed_away():
     content = {**CONTENT, "aa_itineraries": ITIN.replace("Transfer to the Quillmoor station for your onward train.", "")}
-    out = rd.publish_check(content, source=SOURCE, confirmed=list(rd.CONFIRM_CODES) + [rd.EMPTY_DAY])
+    out = rd.publish_check(content, source=SOURCE, confirmable=ALL,
+                           confirmed=list(rd.CONFIRM_CODES) + [rd.EMPTY_DAY])
     assert [f["code"] for f in out["blockers"]] == [rd.EMPTY_DAY]
 
 
@@ -246,5 +254,83 @@ def test_no_model_or_jev_call_is_made():
     with patch("shared.llm_client.LLMClient.generate", boom), \
             patch("services.content_generation.brand_audit_node._jev_clears_meal_claims", boom):
         content = {**CONTENT, "aa_itineraries": ITIN + "\nDinner is included."}
-        rd.findings(content, source=SOURCE, forbidden_words=["stunning"])
-        rd.publish_check(content, source=SOURCE, forbidden_words=["stunning"])
+        rd.findings(content, source=SOURCE, confirmable=ALL, forbidden_words=["stunning"])
+        rd.publish_check(content, source=SOURCE, confirmable=ALL, forbidden_words=["stunning"])
+
+
+# ── 6. policy: which findings a tick may clear (cis.content.human_attest_confirm_codes) ──────────────────────────
+
+
+MEAL_CLOCK = ITIN.replace(
+    "Climb the Otterbrook ridge for wide views over the Tamsel plain and return by the river path.",
+    "Start at 6:30 am and climb the Otterbrook ridge. Dinner is included at the lodge.")
+
+
+def test_a_confirmable_code_left_out_of_the_setting_blocks():
+    content = {**CONTENT, "aa_itineraries": MEAL_CLOCK}
+    sev = {f["code"]: f["severity"] for f in _view(content, confirmable=["meal_claim_unbacked"])["findings"]}
+    assert sev[rd.FORBIDDEN_WORD] == rd.BLOCK
+    assert sev[rd.CLOCK_TIME_UNBACKED] == rd.BLOCK
+    assert sev[rd.MEAL_CLAIM_UNBACKED] == rd.CONFIRM
+    out = rd.publish_check(content, source=SOURCE, confirmable=(), forbidden_words=["stunning"],
+                           confirmed=list(rd.CONFIRM_CODES))
+    assert {f["code"] for f in out["blockers"]} == {rd.FORBIDDEN_WORD, rd.CLOCK_TIME_UNBACKED, rd.MEAL_CLAIM_UNBACKED}
+
+
+def test_elephant_riding_is_a_tick_whatever_the_setting():
+    content = {**CONTENT, "aa_itineraries": ITIN.replace("Climb the Otterbrook ridge",
+                                                          "Ride an elephant up the Otterbrook ridge")}
+    for confirmable in ((), ALL):
+        f = next(f for f in _view(content, confirmable=confirmable)["findings"] if f["code"] == rd.ELEPHANT_RIDING)
+        assert f["severity"] == rd.CONFIRM
+
+
+# ── 7. the preamble / an itinerary with no canonical heading ──────────────────────────────────────────────────
+
+
+def test_an_itinerary_with_no_canonical_heading_is_one_editable_preamble():
+    legacy = "Day 1: Arrive at the Brindle Inn.\nDay 2: A stunning fern walk."
+    view = _view({**CONTENT, "aa_itineraries": legacy}, source={"itineraries": ""})
+    assert view["days"] == [] and view["preamble"] == legacy
+    bad = [f for f in view["findings"] if f["code"] == rd.DAY_HEADING_UNREADABLE]
+    assert [legacy[f["start"]:f["end"]] for f in bad] == ["Day 1: Arrive at the Brindle Inn.",
+                                                         "Day 2: A stunning fern walk."]
+    assert all(f["day_index"] is None and f["severity"] == rd.BLOCK for f in bad)
+    fw = next(f for f in view["findings"] if f["code"] == rd.FORBIDDEN_WORD)
+    assert fw["day_index"] is None and legacy[fw["start"]:fw["end"]] == "stunning"
+    fixed = rd.join_days(view["preamble"], [], {rd.PREAMBLE: "  Day 1 — Arrive\nAt the Brindle Inn.  "})
+    assert fixed == "Day 1 — Arrive\nAt the Brindle Inn."
+    assert rd.split_days(fixed)[1][0].body == "At the Brindle Inn."
+
+
+def test_an_edited_preamble_keeps_the_days_and_a_blank_line_before_them():
+    text = "Day 0: Before you go.\n\n" + ITIN
+    preamble, days = rd.split_days(text)
+    bad = next(f for f in _view({**CONTENT, "aa_itineraries": text})["findings"]
+               if f["code"] == rd.DAY_HEADING_UNREADABLE)
+    assert preamble[bad["start"]:bad["end"]] == "Day 0: Before you go."
+    assert rd.join_days(preamble, days, {rd.PREAMBLE: "Pack light."}) == "Pack light.\n\n" + ITIN
+    assert rd.join_days(preamble, days, {rd.PREAMBLE: "  "}) == ITIN
+
+
+def test_an_empty_itinerary_is_a_missing_field_with_an_empty_preamble():
+    view = _view({**CONTENT, "aa_itineraries": ""}, source={"itineraries": ""})
+    assert view["days"] == [] and view["preamble"] == ""
+    assert ("MISSING_FIELD", "aa_itineraries") in {(f["code"], f["field"]) for f in view["findings"]}
+
+
+# ── 8. fact lines copied from the source ─────────────────────────────────────────────────────────────────────
+
+
+def test_fact_lines_copied_from_the_source_day_are_marked():
+    source = {**SOURCE, "itineraries": SOURCE["itineraries"].replace(
+        "Day 3: Otterbrook ridge hike, views of the Tamsel plain.",
+        "Day 3: Otterbrook ridge hike, views of the Tamsel plain.\nOvernight: Otterbrook hut\nDistance: 12 km")}
+    itin = ITIN.replace("return by the river path.\n\n",
+                        "return by the river path.\nOvernight: Otterbrook hut\nDistance: 14 km\n\n")
+    view = _view({**CONTENT, "aa_itineraries": itin}, source=source)
+    day3 = view["days"][2]
+    marked = [day3["body"][x["start"]:x["end"]] for x in day3["source_facts"]]
+    assert marked == ["Overnight: Otterbrook hut"]            # "Distance: 14 km" is not the source's line
+    assert all(d["source_facts"] == [] for d in view["days"] if d["index"] != 2)
+    assert not any(f["code"] == "SOURCE_FACT" for f in view["findings"])

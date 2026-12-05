@@ -5,7 +5,9 @@
    on AND its hash still covers the text; a stale or missing attestation does not;
 3. attest_on reads the switch in the caller's transaction: no value → the compiled default, a stored false → off, a
    non-boolean or a read error → off (fail closed), no settings table → the default;
-4. cleared_in reads the switch only when it decides.
+4. cleared_in reads the switch only when it decides;
+5. confirmable reads cis.content.human_attest_confirm_codes the same way: no value → the compiled default, a stored
+   list → its allowed items in a fixed order, a non-list or a read error → () (fail closed: every such finding blocks).
 """
 from __future__ import annotations
 
@@ -57,8 +59,8 @@ def test_cleared():
 
 
 class _Conn:
-    def __init__(self, row=None, error=None):
-        self.row, self.error, self.reads = row, error, 0
+    def __init__(self, row=None, error=None, key="cis.content.human_attest_publish"):
+        self.row, self.error, self.reads, self.key = row, error, 0, key
 
     @asynccontextmanager
     async def _tx(self):
@@ -68,7 +70,7 @@ class _Conn:
         return self._tx()
 
     async def fetchrow(self, _sql, key):
-        assert key == "cis.content.human_attest_publish"
+        assert key == self.key
         self.reads += 1
         if self.error:
             raise self.error
@@ -103,3 +105,24 @@ async def test_cleared_in_reads_the_switch_only_when_it_decides():
     assert conn.reads == 0
     assert await ha.cleared_in(conn, _attested(ROW))
     assert conn.reads == 1
+
+
+CODES_KEY = "cis.content.human_attest_confirm_codes"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("row,error,default,expected", [
+    (None, None, ["forbidden_word", "meal_claim_unbacked", "clock_time_unbacked"],
+     ("forbidden_word", "meal_claim_unbacked", "clock_time_unbacked")),
+    (None, None, None, ()),
+    ({"value_text": '["clock_time_unbacked", "forbidden_word"]'}, None, None, ("forbidden_word", "clock_time_unbacked")),
+    ({"value_text": "[]"}, None, None, ()),
+    ({"value_text": '["elephant_riding", "meal_claim_unbacked"]'}, None, None, ("meal_claim_unbacked",)),
+    ({"value_text": "true"}, None, None, ()),
+    ({"value_text": "not json"}, None, None, ()),
+    (None, RuntimeError("down"), None, ()),
+    (None, UndefinedTableError("no table"), ["forbidden_word"], ("forbidden_word",)),
+])
+async def test_confirmable(row, error, default, expected):
+    with patch.object(ha, "_default", return_value=default):
+        assert await ha.confirmable(_Conn(row, error, key=CODES_KEY)) == expected

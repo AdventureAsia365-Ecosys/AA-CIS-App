@@ -7,13 +7,17 @@
 //   4. highlight slices by code points (an emoji before a span does not shift it) and skips overlaps;
 //   5. sourceFor maps a ranged day to its source days;
 //   6. canPublish: switch on, an edited copy saved, nothing blocks, every confirm code ticked, nothing unsaved;
-//   7. draftFields rebuilds the itinerary only when a day changed.
+//   7. draftFields rebuilds the itinerary only when a day changed;
+//   8. the preamble: shown when no day can be read, when text sits before Day 1, or once edited; its edit becomes the
+//      whole itinerary when there is no day, else keeps a blank line before Day 1; its findings are its own;
+//   9. highlight marks fact lines copied from the source under the findings (a finding inside one stays visible).
 // Invented text only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  canPublish, confirmCodes, dayFindings, draftFields, highlight, joinDays, sourceFor, tourFindings, visibleDays,
+  PREAMBLE, canPublish, confirmCodes, dayFindings, draftFields, highlight, joinDays, preambleFindings, showPreamble,
+  sourceFor, tourFindings, visibleDays,
 } from "./reviewDays.ts";
 
 const day = (index, n, heading, lead, body, trail, findings = 0, last = n) => ({
@@ -58,7 +62,7 @@ test("highlight slices by code points and skips overlaps", () => {
   assert.deepEqual(pieces.map((p) => [p.text, p.finding?.code ?? null]), [
     ["🌿 A ", null], ["stunning", "FORBIDDEN_WORD"], [" fern walk.", null]]);
   assert.equal(pieces.map((p) => p.text).join(""), text);
-  assert.deepEqual(highlight("", []), [{ text: "", finding: null }]);
+  assert.deepEqual(highlight("", []), [{ text: "", finding: null, fact: false }]);
 });
 
 test("sourceFor maps a ranged day to its source days", () => {
@@ -81,4 +85,36 @@ test("draftFields rebuilds the itinerary only when a day changed", () => {
   assert.deepEqual(draftFields({ preamble: PRE, days: DAYS }, {}, { aa_name: "N" }), { aa_name: "N" });
   const out = draftFields({ preamble: PRE, days: DAYS }, { 0: "Meet at the inn." }, {});
   assert.equal(out.aa_itineraries, TEXT.replace("Meet at the Brindle Inn.", "Meet at the inn."));
+});
+
+test("the preamble editor covers an itinerary with no readable day and text before Day 1", () => {
+  assert.equal(showPreamble({ preamble: "Day 1: Arrive.", days: [] }, {}), true);
+  assert.equal(showPreamble({ preamble: "", days: [] }, {}), true);                  // an empty itinerary
+  assert.equal(showPreamble({ preamble: PRE, days: DAYS }, {}), true);
+  assert.equal(showPreamble({ preamble: "", days: DAYS }, {}), false);
+  assert.equal(showPreamble({ preamble: "", days: DAYS }, { [PREAMBLE]: "Pack light." }), true);
+  // no day: the edit is the whole itinerary, trimmed
+  assert.equal(joinDays("Day 1: Arrive.", [], { [PREAMBLE]: "  Day 1 — Arrive\nAt the inn.  " }), "Day 1 — Arrive\nAt the inn.");
+  // with days: a blank line before Day 1, or nothing once emptied
+  assert.equal(joinDays(PRE, DAYS, { [PREAMBLE]: "Pack light." }), TEXT.replace(PRE, "Pack light.\n\n"));
+  assert.equal(joinDays(PRE, DAYS, { [PREAMBLE]: " " }), TEXT.replace(PRE, ""));
+  const out = draftFields({ preamble: "Day 1: Arrive.", days: [] }, { [PREAMBLE]: "Day 1 — Arrive\nAt the inn." }, {});
+  assert.equal(out.aa_itineraries, "Day 1 — Arrive\nAt the inn.");
+});
+
+test("preambleFindings keeps the itinerary findings with no day but a span; tourFindings the ones with no span", () => {
+  const all = [f({ code: "DAY_HEADING_UNREADABLE", severity: "block", start: 0, end: 6 }),
+    f({ code: "FORBIDDEN_WORD", severity: "confirm", start: 9, end: 12 }), f({ code: "DAY_MISSING", day: 3 }),
+    f({ day_index: 0, start: 1, end: 2 })];
+  assert.deepEqual(preambleFindings(all).map((x) => x.code), ["DAY_HEADING_UNREADABLE", "FORBIDDEN_WORD"]);
+  assert.deepEqual(tourFindings(all).map((x) => x.code), ["DAY_MISSING"]);
+});
+
+test("highlight marks source fact lines under the findings", () => {
+  const text = "Walk on.\nOvernight: Otterbrook hut\nEnd.";
+  const pieces = highlight(text, [f({ start: 20, end: 30, code: "FORBIDDEN_WORD" })], [{ start: 9, end: 34 }]);
+  assert.deepEqual(pieces.map((p) => [p.text, p.finding?.code ?? null, p.fact]), [
+    ["Walk on.\n", null, false], ["Overnight: ", null, true], ["Otterbrook", "FORBIDDEN_WORD", true],
+    [" hut", null, true], ["\nEnd.", null, false]]);
+  assert.equal(pieces.map((p) => p.text).join(""), text);
 });

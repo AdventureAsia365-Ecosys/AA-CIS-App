@@ -14,8 +14,9 @@ the promote of a version, the publish of a draft). Now one function, :func:`clea
 
 ``revalidate_passed`` is never written TRUE by an attestation: the versions page reads it as "the AI checks passed".
 
-The switch is read in the caller's transaction (fail closed = off: the stricter, re-validation gate). No LLM, no I/O
-besides that read.
+The switch is read in the caller's transaction (fail closed = off: the stricter, re-validation gate), and so is the
+list of findings a tick may clear (``cis.content.human_attest_confirm_codes``, :func:`confirmable`; fail closed = an
+empty list: every such finding blocks). No LLM, no I/O besides those reads.
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from typing import Any, Iterable, Mapping, Optional
 
 import structlog
 
-from services.quality.human_attest_settings import HUMAN_ATTEST_PUBLISH
+from services.quality.human_attest_settings import CONFIRMABLE, HUMAN_ATTEST_CONFIRM_CODES, HUMAN_ATTEST_PUBLISH
 
 logger = structlog.get_logger()
 
@@ -114,29 +115,47 @@ async def claim_args(conn: Any, row: Any) -> tuple[bool, Any]:
     return ok, (_get(row, "edited_at") if ok else None)
 
 
-def _default() -> bool:
+_UNREAD = object()
+
+
+def _default(key: str) -> Any:
     try:
         from shared import settings
-        return settings.definition(HUMAN_ATTEST_PUBLISH).default_value is True
-    except Exception:  # noqa: BLE001 — no definition compiled in (CIS 523 not built): the stricter path
-        return False
+        return settings.definition(key).default_value
+    except Exception:  # noqa: BLE001 — no definition compiled in (CIS 523 not built): the caller's stricter path
+        return None
+
+
+async def _read(conn: Any, key: str) -> Any:
+    """The approved platform value of ``key`` read in the caller's transaction (JSON-decoded), the definition's
+    default when no value was ever approved, :data:`_UNREAD` on a read error or a value that is not JSON."""
+    try:
+        async with conn.transaction():       # a savepoint: a failed read leaves the caller's transaction usable
+            row = await conn.fetchrow(_SWITCH_SQL, key)
+    except Exception as exc:  # noqa: BLE001 — the caller fails closed
+        if type(exc).__name__ == "UndefinedTableError":
+            return _default(key)
+        logger.warning("human_attest_setting_read_failed", key=key, error=repr(exc)[:200])
+        return _UNREAD
+    if row is None:
+        return _default(key)
+    try:
+        return json.loads(row["value_text"])
+    except (TypeError, ValueError):
+        return _UNREAD
 
 
 async def attest_on(conn: Any) -> bool:
     """Is the human-attest publish open, read in the caller's transaction. Fails closed (False) on a read error or a
     value that is not a boolean; the definition's default when no value was ever approved."""
-    try:
-        async with conn.transaction():       # a savepoint: a failed read leaves the caller's transaction usable
-            row = await conn.fetchrow(_SWITCH_SQL, HUMAN_ATTEST_PUBLISH)
-    except Exception as exc:  # noqa: BLE001 — fail closed
-        if type(exc).__name__ == "UndefinedTableError":
-            return _default()
-        logger.warning("human_attest_switch_read_failed", error=repr(exc)[:200])
-        return False
-    if row is None:
-        return _default()
-    try:
-        value = json.loads(row["value_text"])
-    except (TypeError, ValueError):
-        return False
-    return value is True
+    return await _read(conn, HUMAN_ATTEST_PUBLISH) is True
+
+
+async def confirmable(conn: Any) -> tuple[str, ...]:
+    """The findings a tick may clear at publish (lowercase codes, services/quality/review_days), read in the caller's
+    transaction. Fails closed (an empty tuple: every such finding blocks) on a read error or a value that is not a
+    list; values outside the setting's allowed list are dropped."""
+    value = await _read(conn, HUMAN_ATTEST_CONFIRM_CODES)
+    if not isinstance(value, list):
+        return ()
+    return tuple(c for c in CONFIRMABLE if c in value)

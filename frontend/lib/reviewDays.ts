@@ -1,7 +1,9 @@
 // frontend/lib/reviewDays.ts — AA-1375 / AA-1376 / AA-1377: the Review Queue's per-day editor, the pure parts.
 // The API (GET /admin/review-queue/{id}/findings, services/quality/review_days.py) cuts the itinerary into pieces that
-// concatenate back to the exact text: preamble + for each day heading + lead + body + trail. Only the body is edited
-// here; joinDays puts edited bodies back the way the API's join_days does, so an unedited tour is the same string.
+// concatenate back to the exact text: preamble + for each day heading + lead + body + trail. A day's body is edited
+// here, and so is the preamble (key PREAMBLE): the text before the first heading, which is the whole itinerary when no
+// canonical heading can be read or the itinerary is empty, so such a tour can still be fixed by hand. joinDays puts
+// edited pieces back the way the API's join_days does, so an unedited tour is the same string.
 // Finding spans are character offsets in Python code points: highlight() slices by code points (Array.from), never
 // by UTF-16 units, so an emoji or another astral character before a span does not shift it.
 
@@ -17,7 +19,14 @@ export type ReviewDay = {
   body: string;
   trail: string;
   findings: number;
+  /** Fact lines ("Meals: B, L", "Overnight: …") copied verbatim from the source day: marked, never findings. */
+  source_facts: Span[];
 };
+
+export type Span = { start: number; end: number };
+
+/** The edit key of the preamble (day indexes start at 0). */
+export const PREAMBLE = -1;
 
 export type ReviewFinding = {
   day: number | null;
@@ -56,9 +65,14 @@ export type ReviewWorkspace = {
   two_person_publish: boolean;
 };
 
-/** The itinerary with `edits` ({day index: new body}) put back (services/quality/review_days.join_days). */
+/** The itinerary with `edits` ({day index: new body}, PREAMBLE: new preamble) put back
+ * (services/quality/review_days.join_days). An edited preamble keeps a blank line before the first heading. */
 export function joinDays(preamble: string, days: ReviewDay[], edits: Record<number, string> = {}): string {
   let out = preamble;
+  if (PREAMBLE in edits) {
+    const next = (edits[PREAMBLE] ?? "").trim();
+    out = next && days.length ? `${next}\n\n` : next;
+  }
   for (const d of days) {
     if (!(d.index in edits)) {
       out += d.heading + d.lead + d.body + d.trail;
@@ -84,30 +98,60 @@ export function visibleDays(days: ReviewDay[], showAll: boolean, edited: Set<num
   return showAll ? days : days.filter((d) => d.findings > 0 || edited.has(d.index));
 }
 
-/** The findings that are about the tour, not one day's text (a missing source day, an unreadable itinerary). */
+/** The findings that are about the tour, not a place in its text (a missing source day, an empty itinerary). */
 export function tourFindings(findings: ReviewFinding[]): ReviewFinding[] {
-  return findings.filter((f) => f.field === "aa_itineraries" && f.day_index === null);
+  return findings.filter((f) => f.field === "aa_itineraries" && f.day_index === null && f.start == null);
 }
 
-export type Piece = { text: string; finding: ReviewFinding | null };
+/** The findings inside the preamble (an itinerary finding with no day but a span), most severe first. */
+export function preambleFindings(findings: ReviewFinding[]): ReviewFinding[] {
+  const rank: Record<Severity, number> = { block: 0, confirm: 1, warning: 2 };
+  return findings
+    .filter((f) => f.field === "aa_itineraries" && f.day_index === null && f.start != null)
+    .sort((a, b) => rank[a.severity] - rank[b.severity] || (a.start ?? -1) - (b.start ?? -1));
+}
 
-/** `text` cut into plain and highlighted pieces (code-point offsets; overlapping spans keep the first, most severe). */
-export function highlight(text: string, findings: ReviewFinding[]): Piece[] {
+/** Is the preamble editor shown: no readable day (the whole itinerary is the preamble), text before the first
+ * heading, or an edit of it already made. */
+export function showPreamble(ws: Pick<ReviewWorkspace, "preamble" | "days">, edits: Record<number, string>): boolean {
+  return ws.days.length === 0 || ws.preamble.trim() !== "" || PREAMBLE in edits;
+}
+
+/** A piece of text: plain, highlighted for a finding, and / or inside a fact line copied from the source. */
+export type Piece = { text: string; finding: ReviewFinding | null; fact: boolean };
+
+/** `text` cut into pieces (code-point offsets). Findings: overlapping spans keep the first, most severe. Fact spans
+ * are a background layer under the findings (a finding inside a fact line stays visible). */
+export function highlight(text: string, findings: ReviewFinding[], facts: Span[] = []): Piece[] {
   const chars = Array.from(text);
+  const n = chars.length;
+  const clip = (s: number, e: number) => ({ s: Math.max(0, s), e: Math.min(n, e) });
   const spans = findings
     .filter((f) => f.start != null && f.end != null && f.end > f.start)
-    .map((f) => ({ s: Math.max(0, f.start as number), e: Math.min(chars.length, f.end as number), f }))
+    .map((f) => ({ ...clip(f.start as number, f.end as number), f }))
     .filter((x) => x.e > x.s)
     .sort((a, b) => a.s - b.s || b.e - a.e);
-  const out: Piece[] = [];
+  const shown: { s: number; e: number; f: ReviewFinding }[] = [];
   let at = 0;
   for (const sp of spans) {
     if (sp.s < at) continue;                       // overlaps a span already shown
-    if (sp.s > at) out.push({ text: chars.slice(at, sp.s).join(""), finding: null });
-    out.push({ text: chars.slice(sp.s, sp.e).join(""), finding: sp.f });
+    shown.push(sp);
     at = sp.e;
   }
-  if (at < chars.length || out.length === 0) out.push({ text: chars.slice(at).join(""), finding: null });
+  const factSpans = facts.map((x) => clip(x.start, x.end)).filter((x) => x.e > x.s);
+  const cuts = [...new Set([0, n, ...shown.flatMap((x) => [x.s, x.e]), ...factSpans.flatMap((x) => [x.s, x.e])])]
+    .sort((a, b) => a - b);
+  const out: Piece[] = [];
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const [s, e] = [cuts[i], cuts[i + 1]];
+    const finding = shown.find((x) => x.s <= s && e <= x.e)?.f ?? null;
+    const fact = factSpans.some((x) => x.s <= s && e <= x.e);
+    const last = out[out.length - 1];
+    const piece = chars.slice(s, e).join("");
+    if (last && last.finding === finding && last.fact === fact) last.text += piece;
+    else out.push({ text: piece, finding, fact });
+  }
+  if (out.length === 0) out.push({ text: "", finding: null, fact: false });
   return out;
 }
 

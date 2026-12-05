@@ -7,7 +7,8 @@
    (the fixed word is gone);
 3. a save against another version's open draft is refused (409 draft_other_base);
 4. Publish to Master: switch off → 409 human_attest_off; a stale hash → 409 stale_text; an empty day → 422 with the day;
-   an unconfirmed forbidden word → 422 confirmation_required; then published: the draft approved with
+   an unconfirmed forbidden word → 422 confirmation_required; with forbidden words taken off
+   cis.content.human_attest_confirm_codes the same word is a 422 structural_errors that no tick clears; then published: the draft approved with
    metadata.human_attest (revalidate_passed untouched), process_export with exit human_publish, the review row
    superseded and an approved row for the published version, an audit row with the attestation;
 5. the promote of that published version passes the one human-edit rule (its attestation covers its text).
@@ -30,6 +31,7 @@ from test_aa1146_tour_versions_pg import MASTER, BATCH_ID, EDITOR, _request, con
 from api.routers import admin_pipeline as ap  # noqa: E402
 from services.content_generation import human_lock  # noqa: E402
 from services.quality import human_attest  # noqa: E402
+from services.quality.human_attest_settings import CONFIRMABLE, HUMAN_ATTEST_PUBLISH  # noqa: E402
 
 SRC = ("Day 1: Arrive in Quillmoor, meet at the Brindle Inn.\n"
        "Day 2: Fern walk in the Larkspur valley to the falls.\n"
@@ -60,8 +62,10 @@ async def _review(conn):
     return str(tour_id), version, review
 
 
-def _attest_on(on=True):
-    return patch.object(human_attest, "_default", return_value=on)
+def _attest_on(on=True, codes=CONFIRMABLE):
+    """The compiled defaults of the two CIS 523 settings, as the test wants them (no value row is stored)."""
+    return patch.object(human_attest, "_default",
+                        side_effect=lambda key: on if key == HUMAN_ATTEST_PUBLISH else list(codes))
 
 
 async def _save_day(conn, tour_id, findings, index, body, **kw):
@@ -145,6 +149,14 @@ async def test_publish_to_master_runs_the_structural_gate_only(conn):
         await ap.admin_review_publish(review, _request(conn), ap.drafts.AttestBody(text_sha=view["text_sha"]),
                                       x_admin_secret="s")
     assert e.value.status_code == 422 and e.value.detail["code"] == "confirmation_required"
+    with _attest_on(codes=["meal_claim_unbacked"]):                # forbidden words taken off the tick list
+        strict = await ap.admin_review_findings(review, _request(conn), x_admin_secret="s")
+    assert {f["severity"] for f in strict["findings"] if f["code"] == "FORBIDDEN_WORD"} == {"block"}
+    with _attest_on(codes=["meal_claim_unbacked"]), pytest.raises(HTTPException) as e:
+        await ap.admin_review_publish(review, _request(conn), ap.drafts.AttestBody(
+            text_sha=view["text_sha"], confirm=["FORBIDDEN_WORD"]), x_admin_secret="s")
+    assert e.value.status_code == 422 and e.value.detail["code"] == "structural_errors"
+    assert [f["code"] for f in e.value.detail["findings"]] == ["FORBIDDEN_WORD"]
 
     calls = []
 

@@ -338,9 +338,13 @@
     canonical day heading regex ("Day 4-5 —" is one block) into pieces that concatenate back byte for byte, and returns
     every finding with its day and exact span (code points): `block` (empty day, a source day missing, days out of
     order, an unreadable heading, broken markup, the SEO lengths and the other hard codes re-measured), `confirm`
-    (forbidden words, elephant riding, a meal or clock line the source does not back: the deterministic part of the
-    brand audit's meal check) and `warning` (stored source-check sentences, never re-asked). The drawer shows only the
-    flagged days, highlighted, each editable under its locked heading, the source day beside it; a save is the draft
+    (elephant riding, always; forbidden words and a meal or clock line the source does not back — the deterministic
+    part of the brand audit's meal check — while `cis.content.human_attest_confirm_codes` lists them, else `block`)
+    and `warning` (stored source-check sentences, never re-asked); each day also carries `source_facts`, the spans of
+    its fact lines copied verbatim from the source day (marked as copied in the drawer, not findings). The drawer shows
+    only the flagged days, highlighted, each editable under its locked heading, the source day beside it; text before
+    the first heading, or the whole itinerary when no canonical heading can be read (or it is empty), is edited as one
+    block, so a tour with a legacy itinerary can be fixed there too; a save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
     its audit row keeps the before / after text of each changed day. `POST /admin/review-queue/{id}/publish`
     (`content.publish | review.act`) publishes that draft through the **human-attest gate**

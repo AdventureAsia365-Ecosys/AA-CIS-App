@@ -130,7 +130,8 @@ async def _workspace(conn: Any, review_id: str) -> dict:
     current = draft if mine else row
     source, words, country = await attest_inputs(conn, row["tour_id"])
     fields = td.fields_of(current)
-    view = day_checks.findings(fields, source=source, forbidden_words=words, country=country,
+    view = day_checks.findings(fields, source=source, confirmable=await human_attest.confirmable(conn),
+                                forbidden_words=words, country=country,
                                 unsupported=await _unsupported(conn, source, fields, row["metadata"]))
     return {
         "review_id": row["review_id"], "tour_id": row["tour_id"], "review_status": row["review_status"],
