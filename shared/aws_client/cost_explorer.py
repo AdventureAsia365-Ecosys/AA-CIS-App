@@ -39,6 +39,7 @@ import structlog
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.aws_client import bronze
+from shared.aws_client.ce_bedrock_split import BEDROCK_SERVICE, add_usage_types, guardrail_usage
 from shared.llm_client.bedrock_satellite import ACC3_ACCOUNT_ID
 
 logger = structlog.get_logger()
@@ -49,8 +50,11 @@ logger = structlog.get_logger()
 ACC3_ROLE_ARN = f"arn:aws:iam::{ACC3_ACCOUNT_ID}:role/AA3-CostExplorer-Reader"
 ACC3_EXTERNAL_ID = "aa623-satellite-cost-explorer-acc3"
 
-# The accounts a Cost Explorer check fetches (AA-998: acc2 + acc3 only).
+# The accounts a Cost Explorer check always fetches (AA-998: acc2 + acc3); AA-1279 adds the LLM serving account when its
+# Cost Explorer reader is configured (fetch_accounts).
 FETCH_ACCOUNTS = ("acc2", "acc3")
+# AA-1279: the bill reader key of the account that serves Bedrock since AA-1095 (BILL_ACCOUNTS / _BILL_READERS below).
+SERVING_READER = "llm_serving"
 # account_key() of a stored row whose account is neither acc2, acc3 nor a live Bedrock satellite of the registry
 # (AA-1127): the history of the LLM fallback account retired in AA-998, still shown on the admin cost pages.
 RETIRED_ACCOUNT_KEY = "retired"
@@ -186,6 +190,29 @@ def _count_request(stats: Optional[dict[str, int]]) -> None:
         stats["requests"] = stats.get("requests", 0) + 1
 
 
+def fetch_accounts() -> tuple[str, ...]:
+    """The accounts a Cost Explorer check fetches: acc2, acc3 and (AA-1279) the LLM serving account when its reader
+    role's account env var is set (bill_reader)."""
+    return FETCH_ACCOUNTS + ((SERVING_READER,) if bill_reader(SERVING_READER) else ())
+
+
+def _fetch_account_id(account: str) -> str:
+    if account == "acc2":
+        return acc2_account_id()
+    if account not in (*FETCH_ACCOUNTS, SERVING_READER):
+        raise ValueError(f"Unknown Cost Explorer account: {account!r} (valid: {list(fetch_accounts())})")
+    cfg = _satellite_cfg(account)
+    if not cfg or not cfg.get("account_id"):
+        raise CostExplorerUnavailable(f"Cost Explorer account {account}: its account ID is not configured")
+    return cfg["account_id"]
+
+
+def _linked(account_id: str) -> dict[str, Any]:
+    """The LINKED_ACCOUNT filter on the account itself: the LLM serving account is the payer of the LLM fallback account
+    and sees its costs too; a member or standalone account's own view holds itself only (the filter changes nothing)."""
+    return {"Dimensions": {"Key": "LINKED_ACCOUNT", "Values": [account_id]}}
+
+
 def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
                             stats: Optional[dict[str, int]] = None) -> list[dict[str, Any]]:
     """One ce:GetCostAndUsage call for one account, grouped by SERVICE and RECORD_TYPE (AA-1002 S10). Returns one row
@@ -195,9 +222,7 @@ def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
     Raises CostExplorerUnavailable on failure -- caller in fetch_all_accounts_cost() decides whether to skip this
     account or propagate. ``stats`` (AA-1127): when given, ``stats["requests"]`` counts the CE requests made (pages
     included, ~$0.01 each)."""
-    if account != "acc2" and account not in _SATELLITE_ACCOUNTS:
-        raise ValueError(f"Unknown Cost Explorer account: {account!r} (valid: {list(FETCH_ACCOUNTS)})")
-    account_id = acc2_account_id() if account == "acc2" else _SATELLITE_ACCOUNTS[account]["account_id"]
+    account_id = _fetch_account_id(account)
     # DAILY x GroupBy SERVICE paginates on longer ranges (NextPageToken) -- without the loop a
     # 30/90-day fetch silently drops every day after the first page.
     results_by_time: list[dict[str, Any]] = []
@@ -208,6 +233,7 @@ def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
             "Granularity": "DAILY",
             "Metrics": ["UnblendedCost"],
             "GroupBy": [{"Type": "DIMENSION", "Key": "SERVICE"}, {"Type": "DIMENSION", "Key": "RECORD_TYPE"}],
+            "Filter": _linked(account_id),
         }
         while True:
             _count_request(stats)
@@ -253,12 +279,13 @@ def _fetch_one_account_cost(account: str, start_date: str, end_date: str,
         row["amount_usd"] = round(row["amount_usd"], 10)
         if row["raw"].pop("record_types_complete", True) is False:
             row["raw"].pop("record_types")
+    add_usage_types(client, rows, start_date, end_date, account, account_id, stats)
     return rows
 
 
 def fetch_all_accounts_cost(start_date: str, end_date: str, *,
                             stats: Optional[dict[str, int]] = None) -> dict[str, Any]:
-    """Fetch Cost Explorer data for acc2/acc3 independently (no single consolidated call --
+    """Fetch Cost Explorer data for each account of fetch_accounts() independently (no single consolidated call --
     acc2 is not the Organizations payer, see module docstring). A failure on one satellite
     account (e.g. AssumeRole not yet applied) does NOT fail the whole check -- that account's
     rows are simply omitted and listed under "errors", same partial-result philosophy as
@@ -270,7 +297,8 @@ def fetch_all_accounts_cost(start_date: str, end_date: str, *,
     """
     rows: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
-    for account in FETCH_ACCOUNTS:
+    accounts = fetch_accounts()
+    for account in accounts:
         try:
             if stats is None:
                 rows.extend(_fetch_one_account_cost(account, start_date, end_date))
@@ -280,7 +308,7 @@ def fetch_all_accounts_cost(start_date: str, end_date: str, *,
             logger.warning("cost_explorer_account_fetch_failed", account=account, error=str(e))
             errors[account] = str(e)
 
-    if len(errors) == len(FETCH_ACCOUNTS):
+    if len(errors) == len(accounts):
         raise CostExplorerUnavailable(f"Cost Explorer fetch failed for all accounts: {errors}")
 
     return {"rows": rows, "errors": errors}

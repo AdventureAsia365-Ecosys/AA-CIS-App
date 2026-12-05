@@ -7269,14 +7269,20 @@
       },
       "LlmCostReconcileRun": {
         "additionalProperties": false,
-        "description": "AA-1002 (S10): the window of a manual reconcile run (complete UTC days ending with end_day, default\nyesterday).",
+        "description": "AA-1002 (S10): the window of a manual reconcile run (complete UTC days ending with end_day, default\nyesterday). AA-1279: ``days`` left out = the nightly window setting cis.spend.llm_reconcile_nightly_days.",
         "properties": {
           "days": {
-            "default": 3,
-            "maximum": 31.0,
-            "minimum": 1.0,
-            "title": "Days",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
           },
           "end_day": {
             "anyOf": [

@@ -760,9 +760,9 @@ async def _read_circuits(pool, now: datetime) -> dict:
 
 
 async def _read_credit(pool) -> dict:
-    from shared import provider_credit
+    from services.llm_cost import vendor_status    # AA-1279: each block also carries the vendor's cost report state
 
-    return await provider_credit.balances(pool)
+    return await vendor_status.credit_blocks(pool)
 
 
 async def _read_budgets(pool) -> dict:

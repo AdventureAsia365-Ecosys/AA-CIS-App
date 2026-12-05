@@ -311,7 +311,6 @@
   "services/writing_memory/replay.py::stored_failures": 12,
   "services/writing_memory/shadow.py::run_shadow": 14,
   "shared/alert_recipients.py::plan_reconcile": 12,
-  "shared/aws_client/cost_explorer.py::_fetch_one_account_cost": 11,
   "shared/jobs/backlog.py::backlog_sample": 12,
   "shared/jobs/job_table_shape.py::compare": 25,
   "shared/jobs/job_table_shape.py::split_statements": 11,

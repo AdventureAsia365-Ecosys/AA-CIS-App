@@ -1619,9 +1619,9 @@ async def get_llm_connection_costs(request: Request, days: int = Query(14, ge=1,
 
 class LlmCostReconcileRun(BaseModel):
     """AA-1002 (S10): the window of a manual reconcile run (complete UTC days ending with end_day, default
-    yesterday)."""
+    yesterday). AA-1279: ``days`` left out = the nightly window setting cis.spend.llm_reconcile_nightly_days."""
     model_config = {"extra": "forbid"}
-    days: int = Field(3, ge=1, le=31)
+    days: Optional[int] = Field(None, ge=1, le=31)
     end_day: Optional[date] = None
 
 
@@ -1645,7 +1645,7 @@ async def post_llm_cost_reconcile(
                                                        actor=actor)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    logger.info("admin_llm_cost_reconcile_queued", job_id=result["job_id"], days=run.days, admin_actor=actor)
+    logger.info("admin_llm_cost_reconcile_queued", job_id=result["job_id"], days=result["days"], admin_actor=actor)
     return result
 
 

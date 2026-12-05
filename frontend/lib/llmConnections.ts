@@ -109,7 +109,8 @@ export interface ConnectionCost {
 export interface CostsResp {
   schema_ready: boolean;
   connections: ConnectionCost[];
-  tolerance: { usd: number; pct: number } | null;
+  // ratio / ratio_usd: the small-day ratio rule below the noise floor (older API builds leave them out).
+  tolerance: { usd: number; pct: number; ratio?: number; ratio_usd?: number } | null;
   window_days?: number;
 }
 

@@ -1,12 +1,15 @@
 """AA-1002 (gateway slice S10) — job kind ``llm_cost_reconcile``: the gateway's cost ledger next to each provider's
 own figure, per LLM connection and UTC day (services/llm_cost/reconcile.py, table shared.llm_cost_reconcile, CIS 317).
 
-Payload: {"trigger": "schedule" | "manual", "days": 1..31 (default 3), "end_day": "YYYY-MM-DD" (default yesterday,
-UTC), "requested_by": "admin:<id>" (manual)}.
+Payload: {"trigger": "schedule" | "manual", "days": 1..31 (default: the setting
+``cis.spend.llm_reconcile_nightly_days``, CIS 524, AA-1279), "end_day": "YYYY-MM-DD" (default yesterday, UTC),
+"requested_by": "admin:<id>" (manual)}.
 
 Queued by the api's ops metrics sampler once per UTC day from ``SCHEDULE_HOUR_UTC`` (idempotency key
-``llm_cost_reconcile:<day>``; the last 3 days, because Cost Explorer revises the latest 24-48 h), and by
-``POST /admin/llm-connections/reconcile``. ``LLM_COST_RECONCILE=off`` on the api stops the schedule.
+``llm_cost_reconcile:<day>``; the nightly window of the setting above, because Cost Explorer revises the latest days
+and a day read during a payer change must be read again), and by ``POST /admin/llm-connections/reconcile``.
+``LLM_COST_RECONCILE=off`` on the api stops the schedule. The result carries ``coverage``: the share of the window's
+logged spend compared with a provider figure, and the share that matched.
 
 $0: database reads and writes, the stored Cost Explorer snapshot (no live Cost Explorer call), and the vendor usage
 APIs only for a connection that names a usage key (none today: every vendor source answers ``not_configured``).
@@ -36,7 +39,9 @@ def schedule_enabled() -> bool:
 
 
 def _parse_payload(payload: dict) -> tuple[int, Optional[date]]:
-    days = payload.get("days", reconcile.DEFAULT_DAYS)
+    days = payload.get("days")
+    if days is None:
+        days = reconcile.nightly_days()
     if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= reconcile.MAX_DAYS:
         raise NonRetryable(f"days must be an integer from 1 to {reconcile.MAX_DAYS}")
     raw = payload.get("end_day")
@@ -80,7 +85,7 @@ async def enqueue_nightly(pool, now: Optional[datetime] = None) -> tuple[Optiona
     key = schedule_key(today)
     if await pool.fetchval(_EXISTS_SQL, key):
         return None, False, today
-    job_id, created = await enqueue(pool, KIND, {"trigger": "schedule", "days": reconcile.DEFAULT_DAYS,
+    job_id, created = await enqueue(pool, KIND, {"trigger": "schedule", "days": reconcile.nightly_days(),
                                                  "end_day": (today - timedelta(days=1)).isoformat()},
                                     idempotency_key=key, created_by=SCHEDULER)
     return job_id, created, today

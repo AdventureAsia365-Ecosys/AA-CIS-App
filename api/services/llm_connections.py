@@ -597,14 +597,25 @@ async def costs(conn, *, days: int = 14) -> dict:
                           "last": history[0] if history else None, "days": history},
         })
     return {"schema_ready": policies is not None and recent is not None, "connections": rows,
-            "tolerance": {"usd": cost_reconcile.TOLERANCE_USD, "pct": cost_reconcile.TOLERANCE_PCT},
+            "tolerance": _tolerance_view(),
             "window_days": days}
 
 
-async def start_reconcile(pool, *, days: int, end_day, actor: str) -> dict:
-    """``POST /admin/llm-connections/reconcile``: queue one llm_cost_reconcile run ($0; see the job's docstring)."""
+def _tolerance_view() -> dict:
+    """AA-1279: the reconciliation rule in force (CIS 524 settings): ``usd`` = the noise floor (at or above it the
+    percent decides), ``pct`` = the tolerance in percent of the provider figure, ``ratio`` / ``ratio_usd`` = the
+    small-day ratio rule below the floor (one figure at least ``ratio`` times the other, gap at least ``ratio_usd``)."""
+    policy = cost_reconcile.read_policy()
+    return {"usd": policy.noise_floor_usd, "pct": policy.tolerance_pct, "ratio": policy.ratio_limit,
+            "ratio_usd": policy.ratio_floor_usd, "rule": "noise_floor_then_pct_ratio_below"}
+
+
+async def start_reconcile(pool, *, days: Optional[int], end_day, actor: str) -> dict:
+    """``POST /admin/llm-connections/reconcile``: queue one llm_cost_reconcile run ($0; see the job's docstring).
+    ``days`` None = the nightly window setting (AA-1279, cis.spend.llm_reconcile_nightly_days)."""
     from services.jobs.llm_cost_reconcile_job import KIND, enqueue_manual
 
+    days = cost_reconcile.nightly_days() if days is None else days
     cost_reconcile.window(days, end_day)          # ValueError (422) before anything is queued
     job_id, created = await enqueue_manual(pool, days=days, end_day=end_day, actor=actor)
     return {"job_id": job_id, "created": created, "kind": KIND, "days": days,
