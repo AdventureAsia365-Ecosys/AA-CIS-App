@@ -5,9 +5,9 @@
 // immediately, the row shows "regenerating", react-query polls the queue until jobs land).
 //
 // Lifecycle unchanged: edit → PATCH (sets human_edited, resets revalidate_passed=NULL) → POST
-// revalidate (202 + job) → poll → Approve gated on revalidate_passed===true. The editor and its
-// re-validate flow live in ReviewEditor.tsx; the data layer in reviewApi.ts; the field/severity
-// model in reviewModel.ts.
+// revalidate (202 + job) → poll → Approve gated on revalidate_passed===true. AA-1376 (S305 UX rework): a row opens
+// the review as its own full-width page, /admin/review/[id] (ReviewWorkspace.tsx), instead of a 760 px drawer; the
+// data layer is reviewApi.ts, the field/severity model reviewModel.ts.
 // AA-1049: a filter and a badge for the elephant-riding policy reviews (a person reviews the tour before it is on sale);
 // their Approve follows the server's `policy_review.approvable`.
 // AA-916 WM-07: Reject and Dismiss open a small confirm (ReasonActionModal.tsx) with the reason chip preselected
@@ -15,7 +15,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CheckCircle, Filter, RotateCcw, X } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import {
   K, mono, sans,
@@ -23,7 +23,6 @@ import {
   Badge,
   type ColumnDef,
   DataTable,
-  Drawer,
   PageHeader,
   StatusBadge,
   ToastProvider,
@@ -36,7 +35,6 @@ import {
 } from "../../_kit";
 import { M } from "./messages";
 import { can } from "@/lib/rbac";
-import { ReviewEditor } from "./ReviewEditor";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import type { ReasonCode } from "@/lib/writingReasons";
@@ -143,7 +141,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
-  const [editorItem, setEditorItem] = useState<ReviewItem | null>(null);
+  const router = useRouter();
   const [regenItems, setRegenItems] = useState<ReviewItem[]>([]);
   // AA-916 — the Reject / Dismiss waiting for its reason chip
   const [reasonAction, setReasonAction] = useState<{ action: ReasonAction; item: ReviewItem } | null>(null);
@@ -570,7 +568,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             </Button>
           </div>
         }
-        onRowClick={(row) => setEditorItem(row)}
+        onRowClick={(row) => router.push(`/admin/review/${encodeURIComponent(row.id)}`)}
+        rowTestId={() => "review-row"}
         bulkActions={!canAct ? undefined : ({ selectedRows, clearSelection }) => {
           // AA-728 — Regenerate only the retryable rows; non-retryable rows (raw too thin, needs a
           // person, or Sonnet already failed) are skipped. If none are retryable the action is
@@ -604,26 +603,6 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           );
         }}
       />
-
-      {/* Clicking a row (except the actions cell) opens the field editor in a drawer. */}
-      <Drawer
-        open={!!editorItem}
-        onClose={() => setEditorItem(null)}
-        title={editorItem ? editorItem.name : ""}
-        width={760}
-      >
-        {editorItem && (
-          <ReviewEditor
-            key={editorItem.id}
-            item={editorItem}
-            onSaved={() => invalidate()}
-            onRevalidated={() => invalidate()}
-            readOnly={!can(role, "content.write")}
-            canLabel={canAct}
-            canPublish={canAct || can(role, "content.publish")}
-          />
-        )}
-      </Drawer>
 
       {reasonAction && (
         <ReasonActionModal

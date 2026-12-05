@@ -112,6 +112,7 @@ test("AA-1148: every dynamic admin route is captured; each openFirst test id is 
     ["platform-staff-account", "/admin/platform/staff/[id]", "/admin/platform/staff", "staff-row"],
     ["supply-content-item", "/admin/supply-content/[id]", "/admin/supply-content", "supply-content-row"],
     ["tenants-360", "/admin/tenants/[id]", "/admin/tenants", "tenant-row"],
+    ["review-item", "/admin/review/[id]", "/admin/review", "review-row"],
   ]) {
     const p = PAGES.find((q) => q.slug === slug);
     assert.ok(p, `${slug} is listed`);

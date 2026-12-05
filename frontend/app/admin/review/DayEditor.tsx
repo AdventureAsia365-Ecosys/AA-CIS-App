@@ -1,0 +1,251 @@
+"use client";
+// app/admin/review/DayEditor.tsx
+// AA-1376 (S305 UX rework) — one itinerary day of the Review Queue workspace, two panes side by side: the source day
+// on the left (always visible, read only, muted) and ONE editor for the day's text on the right with the finding
+// spans highlighted inside it (HighlightTextarea), the findings listed under it with their full labels. The heading's
+// "Day N — " prefix stays locked; its title is a one-line editor with its own highlights. Clicking a finding selects
+// its words in the editor. Under 1024 px the panes stack and the source day folds under the editor.
+// The text before Day 1 (or the whole itinerary when no day heading can be read) uses the same editor
+// (PreambleEditor).
+
+import { Lock, RotateCcw } from "lucide-react";
+import { useId } from "react";
+import {
+  Badge, Button, K, ListButton, RADIUS, SPACE, TYPE, sans, useMediaQuery, useT, type Tone,
+} from "../../_kit";
+import { HighlightTextarea, type Mark } from "./HighlightTextarea";
+import { D } from "./days.messages";
+import { W } from "./workspace.messages";
+import {
+  dayFindings, headingFindings, headingTitle, preambleFindings, sourceFor,
+  type ReviewDay, type ReviewFinding, type ReviewWorkspace, type Severity, type Span,
+} from "@/lib/reviewDays";
+import { relocateSpans } from "@/lib/reviewWorkspace";
+
+export const SEV_TONE: Record<Severity, Tone> = { block: "danger", confirm: "warning", warning: "info" };
+
+export function useSevLabel() {
+  const t = useT(W);
+  return (s: Severity) => (s === "block" ? t("sevBlock") : s === "confirm" ? t("sevConfirm") : t("sevWarning"));
+}
+
+/** The most severe tone of a list of findings (success when empty). */
+export function toneOf(findings: ReviewFinding[]): Tone {
+  if (findings.some((f) => f.severity === "block")) return "danger";
+  if (findings.some((f) => f.severity === "confirm")) return "warning";
+  return findings.length ? "info" : "success";
+}
+
+/** What a day editor needs from the page: the finding keys, the active one, selection and editor registration. */
+export type EditorLinks = {
+  keyOf: Map<ReviewFinding, string>;
+  activeKey: string | null;
+  onSelect: (key: string) => void;
+  /** Registers the textarea of an editor ("body:<index>", "title:<index>", "preamble"). */
+  register: (slot: string, el: HTMLTextAreaElement | null) => void;
+};
+
+/** A finding of one editor: its span in the edited text, `gone` once its words were rewritten. */
+export type Located = { finding: ReviewFinding; key: string; span: Span | null; gone: boolean };
+
+/** The findings' spans found again in the edited text (null: the words are gone). `offset` moves a span from the
+ * checked text into the edited piece (the title starts after the heading's prefix). */
+function locate(findings: ReviewFinding[], original: string, edited: string, keyOf: Map<ReviewFinding, string>,
+  offset = 0): Located[] {
+  const spans = findings.map((f) => ({ start: (f.start ?? 0) - offset, end: (f.end ?? 0) - offset }));
+  const found = relocateSpans(original, edited, spans);
+  return findings.map((finding, i) => ({
+    finding, key: keyOf.get(finding) ?? "", span: found[i], gone: found[i] == null && finding.start != null,
+  }));
+}
+
+function marksOf(list: Located[], activeKey: string | null, label: (s: Severity) => string): Mark[] {
+  return list.filter((l) => l.span).map((l) => ({
+    ...(l.span as Span), key: l.key, severity: l.finding.severity, active: l.key === activeKey,
+    title: `${label(l.finding.severity)}: ${l.finding.message}`,
+  }));
+}
+
+/** The findings of one editor: full severity label, the reason, "changed" once the words are gone; a click selects. */
+export function FindingRows({ list, activeKey, onSelect }: {
+  list: Located[]; activeKey: string | null; onSelect: (key: string) => void;
+}) {
+  const t = useT(W);
+  const sev = useSevLabel();
+  if (!list.length) return null;
+  return (
+    <div style={{ marginTop: SPACE.sm }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE["2xs"] }}>{t("findingsTitle")}</div>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE["2xs"] }}>
+        {list.map((l) => {
+          const gone = l.gone;
+          return (
+            <li key={l.key}>
+              <ListButton
+                selected={l.key === activeKey}
+                aria-current={l.key === activeKey ? "true" : undefined}
+                title={gone ? t("findingGone") : t("findingSelect")}
+                onClick={() => onSelect(l.key)}
+                style={{ alignItems: "flex-start", opacity: gone ? 0.7 : 1 }}
+              >
+                <Badge tone={gone ? "neutral" : SEV_TONE[l.finding.severity]} style={{ flexShrink: 0 }}>
+                  {sev(l.finding.severity)}
+                </Badge>
+                <span style={{ minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.5, color: K.body }}>
+                  <span style={{ textDecoration: gone ? "line-through" : undefined }}>{l.finding.message}</span>
+                  {gone && <span style={{ display: "block", color: K.muted }}>{t("findingGone")}</span>}
+                </span>
+              </ListButton>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function SourcePane({ ws, day, folded }: { ws: ReviewWorkspace; day: ReviewDay; folded: boolean }) {
+  const t = useT(W);
+  const td = useT(D);
+  const sources = sourceFor(ws.source_days, day);
+  const body = sources.length ? (
+    sources.map((s) => (
+      <p key={s.day} style={{ margin: `0 0 ${SPACE.sm}`, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+        {sources.length > 1 && <strong style={{ color: K.ink }}>{td("dayLabel", s.day, s.last_day)}: </strong>}
+        {s.text}
+      </p>
+    ))
+  ) : (
+    <p style={{ margin: 0, color: K.muted }}>{t("sourceMissing")}</p>
+  );
+  const box = {
+    fontFamily: sans, fontSize: TYPE.small, lineHeight: 1.7, color: K.body, background: K.panel,
+    border: `1px solid ${K.line}`, borderRadius: RADIUS.md, padding: `${SPACE.sm} ${SPACE.md}`,
+  };
+  if (folded) {
+    return (
+      <details style={{ marginTop: SPACE.sm }}>
+        <summary style={{ cursor: "pointer", fontSize: TYPE.caption, color: K.muted, fontWeight: 600 }}>{t("sourceShow")}</summary>
+        <div style={{ ...box, marginTop: SPACE.xs }}>{body}</div>
+      </details>
+    );
+  }
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, marginBottom: SPACE["2xs"] }}>
+        {t("sourcePane")} <span style={{ fontWeight: 400 }}>· {t("sourcePaneHelp")}</span>
+      </div>
+      <div style={box}>{body}</div>
+    </div>
+  );
+}
+
+export function DayEditor({ ws, day, value, title, edited, readOnly, links, onEdit, onTitle, onUndo }: {
+  ws: ReviewWorkspace; day: ReviewDay; value: string; title: string; edited: boolean; readOnly: boolean;
+  links: EditorLinks; onEdit: (v: string) => void; onTitle: (v: string) => void; onUndo: () => void;
+}) {
+  const t = useT(W);
+  const td = useT(D);
+  const sev = useSevLabel();
+  const id = useId();
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const label = td("dayLabel", day.day, day.last_day);
+  const original = headingTitle(day);
+  const rest = day.heading.slice(day.heading_prefix.length);
+  const titleStart = day.heading_prefix.length + (rest.length - rest.trimStart().length);
+  const inBody = locate(dayFindings(ws.findings, day.index), day.body, value, links.keyOf);
+  const inTitle = locate(headingFindings(ws.findings, day.index), original, title, links.keyOf, titleStart);
+  const facts = relocateSpans(day.body, value, day.source_facts ?? []).filter((s): s is Span => s != null);
+  const all = [...inTitle, ...inBody];
+  const live = all.filter((l) => !l.gone).map((l) => l.finding);
+  const editor = (
+    <div style={{ minWidth: 0 }}>
+      <label htmlFor={`${id}-b`} style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted,
+        marginBottom: SPACE["2xs"] }}>
+        {t("editorLabel", label)}
+      </label>
+      <HighlightTextarea id={`${id}-b`} value={value} onChange={onEdit} readOnly={readOnly} facts={facts}
+        marks={marksOf(inBody, links.activeKey, sev)} describedBy={facts.length ? `${id}-f` : undefined}
+        textareaRef={(el) => links.register(`body:${day.index}`, el)} minRows={4} />
+      {facts.length > 0 && (
+        <p id={`${id}-f`} style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 0` }}>{t("factLegend")}</p>
+      )}
+      <FindingRows list={all} activeKey={links.activeKey} onSelect={links.onSelect} />
+      {!wide && <SourcePane ws={ws} day={day} folded />}
+    </div>
+  );
+  return (
+    <section aria-labelledby={`${id}-h`} data-day-index={day.index}
+      style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: SPACE.lg, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.md }}>
+        <h3 id={`${id}-h`} style={{ margin: 0, fontSize: TYPE.h3, color: K.ink, fontWeight: 700, flexShrink: 0 }}>{label}</h3>
+        <Badge tone={toneOf(live)} style={{ flexShrink: 0 }}>{live.length ? t("findingCount", live.length) : t("noFindings")}</Badge>
+        {edited && <Badge tone="accent" style={{ flexShrink: 0 }}>{t("edited")}</Badge>}
+        <div style={{ flex: 1 }} />
+        {edited && !readOnly && (
+          <Button variant="ghost" size="sm" onClick={onUndo}><RotateCcw size={12} /> {t("undo")}</Button>
+        )}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", gap: SPACE.sm,
+        marginBottom: SPACE.md }}>
+        <span title={td("headingLocked")} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs,
+          fontFamily: sans, fontSize: TYPE.body, color: K.muted, whiteSpace: "nowrap" }}>
+          <Lock size={12} aria-hidden /> {day.heading_prefix.trim()}
+        </span>
+        <div style={{ minWidth: 0 }}>
+          <label htmlFor={`${id}-t`} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+            {t("titleLabel", day.heading_prefix.trim())}
+          </label>
+          <HighlightTextarea id={`${id}-t`} value={title} onChange={onTitle} readOnly={readOnly} singleLine
+            invalid={!readOnly && title.trim() === ""} marks={marksOf(inTitle, links.activeKey, sev)}
+            textareaRef={(el) => links.register(`title:${day.index}`, el)} />
+        </div>
+      </div>
+      {wide ? (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)", gap: SPACE.lg, alignItems: "start" }}>
+          <SourcePane ws={ws} day={day} folded={false} />
+          {editor}
+        </div>
+      ) : editor}
+    </section>
+  );
+}
+
+/** The text before the first day heading, or the whole itinerary when no day heading can be read (or it is empty). */
+export function PreambleEditor({ ws, value, edited, readOnly, links, onEdit, onUndo }: {
+  ws: ReviewWorkspace; value: string; edited: boolean; readOnly: boolean; links: EditorLinks;
+  onEdit: (v: string) => void; onUndo: () => void;
+}) {
+  const t = useT(W);
+  const td = useT(D);
+  const sev = useSevLabel();
+  const id = useId();
+  const whole = ws.days.length === 0;
+  const list = locate(preambleFindings(ws.findings), ws.preamble, value, links.keyOf);
+  return (
+    <section aria-labelledby={`${id}-h`}
+      style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: SPACE.lg, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", marginBottom: SPACE.xs }}>
+        <h3 id={`${id}-h`} style={{ margin: 0, fontSize: TYPE.h3, color: K.ink, fontWeight: 700 }}>
+          {whole ? td("wholeTitle") : td("preambleTitle")}
+        </h3>
+        {edited && <Badge tone="accent">{t("edited")}</Badge>}
+        <div style={{ flex: 1 }} />
+        {edited && !readOnly && (
+          <Button variant="ghost" size="sm" onClick={onUndo}><RotateCcw size={12} /> {t("undo")}</Button>
+        )}
+      </div>
+      <p style={{ fontSize: TYPE.caption, color: K.muted, margin: `0 0 ${SPACE.sm}` }}>
+        {whole ? td("wholeHelp") : td("preambleHelp")}
+      </p>
+      <label htmlFor={`${id}-b`} style={{ display: "block", fontSize: TYPE.caption, fontWeight: 600, color: K.muted,
+        marginBottom: SPACE["2xs"] }}>
+        {whole ? td("wholeLabel") : td("preambleLabel")}
+      </label>
+      <HighlightTextarea id={`${id}-b`} value={value} onChange={onEdit} readOnly={readOnly}
+        marks={marksOf(list, links.activeKey, sev)} minRows={whole ? 10 : 4}
+        textareaRef={(el) => links.register("preamble", el)} />
+      <FindingRows list={list} activeKey={links.activeKey} onSelect={links.onSelect} />
+    </section>
+  );
+}

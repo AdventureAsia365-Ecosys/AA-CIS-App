@@ -1,0 +1,73 @@
+"use client";
+// app/admin/review/useReviewActions.ts — AA-1376 / AA-1377: the save / publish / checks actions of one review
+// workspace with their busy state (moved out of the old drawer editor unchanged: PUT draft, POST publish on a person's
+// confirmation, or the checks of the saved copy then the checked publish when that setting is off).
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useT, useToast } from "../../_kit";
+import { D } from "./days.messages";
+import { fetchReviewFindings, pollJob, publishCheckedDraft, publishReview, saveReviewDraft, startRevalidate } from "./reviewApi";
+import type { ReviewWorkspace } from "@/lib/reviewDays";
+
+export type Busy = "save" | "publish" | "checks" | null;
+
+export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<void>, queryKey: readonly unknown[]) {
+  const t = useT(D);
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState<Busy>(null);
+  const [checks, setChecks] = useState<boolean | null>(null);
+  const fail = (e: unknown, fallback: string) => toast.error(e instanceof Error ? e.message : fallback);
+
+  async function save(fields: Record<string, unknown>, reason: string): Promise<boolean> {
+    setBusy("save");
+    try {
+      await saveReviewDraft(ws.tour_id, ws.version.version_num, fields, reason);
+      toast.success(t("saved"));
+      await onChanged();
+      return true;
+    } catch (e) {
+      fail(e, t("saveFailed"));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function publish(ticked: Set<string>): Promise<boolean> {
+    setBusy("publish");
+    let ok = false;
+    try {
+      await (ws.human_attest_publish ? publishReview(ws.review_id, ws.text_sha, [...ticked]) : publishCheckedDraft(ws.tour_id));
+      toast.success(t("published"));
+      qc.removeQueries({ queryKey });
+      ok = true;
+    } catch (e) {
+      fail(e, t("publishFailed"));
+    } finally {
+      setBusy(null);
+      await onChanged();
+    }
+    return ok;
+  }
+
+  async function runChecks(draftId: string) {
+    setBusy("checks");
+    try {
+      const { job_id } = await startRevalidate(ws.tour_id, draftId, () => t("checksError"));
+      const outcome = await pollJob(job_id);
+      const after = await fetchReviewFindings(ws.review_id);
+      const passed = outcome === "succeeded" && after.draft?.checks_passed === true;
+      setChecks(passed);
+      if (passed) toast.success(t("checksPassed"));
+      else toast.error(t("checksFailed"));
+    } catch (e) {
+      fail(e, t("checksError"));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return { busy, checks, save, publish, runChecks };
+}
