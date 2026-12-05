@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -1686,6 +1686,86 @@
      "lower": "Câu ngắn hơn chiếm ít chỗ hơn ở cuối bài; không bao giờ được để trống, vì không thể tắt phần công bố này.",
      "when": "Đổi khi luật sư yêu cầu câu khác, khi một thị trường mới cần dòng bằng ngôn ngữ riêng, hoặc khi một mạng xã hội yêu cầu hashtag khác.",
      "example": "Với mặc định, một bài tiếng Anh kết thúc bằng: This content was created with the help of AI. Bài Facebook thêm #AIgenerated sau câu đó."
+    }
+   }
+  },
+  {
+   "key": "cis.content.human_attest_confirm_codes",
+   "app": "cis",
+   "area": "content",
+   "label": "Points a person may confirm when publishing an edited tour",
+   "description": "Which findings of the human-attest publish (cis.content.human_attest_publish) the person publishing may clear with a confirmation tick. A finding listed here asks for a tick; a finding left out blocks Publish to Master until the text is fixed. forbidden_word: a word on the forbidden-word list (the AA list and the brand's own); meal_claim_unbacked: a meal line the source day does not state; clock_time_unbacked: a clock time the source does not have. Elephant riding is always a tick, never a block (the business owner's policy keeps the tour as it is and has a person confirm it), and the structural problems (an empty day, a missing or repeated day, an unreadable day heading, broken markup, an empty required field, the SEO column lengths) always block. Read on every human-attest publish, in the publish transaction, and by the Review Queue findings view so the editor sees the same rule (an unreadable value counts as an empty list: every listed point blocks). The AI re-validation path is not affected.",
+   "value_type": "list",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "forbidden_word",
+    "meal_claim_unbacked",
+    "clock_time_unbacked"
+   ],
+   "default_value": [
+    "forbidden_word",
+    "meal_claim_unbacked",
+    "clock_time_unbacked"
+   ],
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Decides which flagged points an editor may accept with a tick when publishing a corrected tour, and which ones must be fixed in the text first.",
+     "raise": "Adding a point: the editor sees it as a tick to confirm and can publish the tour as it is once ticked; faster, but the text goes live with that point unchanged.",
+     "lower": "Removing a point: it blocks Publish to Master until the editor rewrites the text; stricter brand control, more editing work.",
+     "when": "Keep all three while trained staff fix held tours. Remove forbidden words (or the meal and clock lines) if published edits show such points going live that should have been rewritten.",
+     "example": "With the default (all three): an editor ticks a forbidden word on Day 2 and publishes. With forbidden_word removed: the same tour cannot be published until the word is gone from Day 2."
+    },
+    "vi": {
+     "what": "Quyết định những điểm bị đánh dấu nào người sửa được chấp nhận bằng một dấu tick khi đưa một tour đã sửa lên, và những điểm nào phải sửa trong bài trước.",
+     "raise": "Thêm một điểm: người sửa thấy nó là một ô tick xác nhận và có thể đưa tour lên như hiện tại sau khi tick; nhanh hơn, nhưng bài lên với điểm đó giữ nguyên.",
+     "lower": "Bỏ một điểm: nó chặn Đưa lên Master cho tới khi người sửa viết lại bài; kiểm soát thương hiệu chặt hơn, tốn công sửa hơn.",
+     "when": "Giữ cả ba khi nhân viên đã được hướng dẫn sửa các tour bị giữ. Bỏ từ cấm (hoặc dòng bữa ăn và giờ) nếu các bản sửa đã đăng để lọt những điểm lẽ ra phải viết lại.",
+     "example": "Với mặc định (cả ba): người sửa tick một từ cấm ở Ngày 2 rồi đưa lên. Khi bỏ forbidden_word: cùng tour đó không đưa lên được cho tới khi từ đó không còn ở Ngày 2."
+    }
+   }
+  },
+  {
+   "key": "cis.content.human_attest_publish",
+   "app": "cis",
+   "area": "content",
+   "label": "Publish a human-edited tour without AI re-validation",
+   "description": "Whether a tour version a person edited (Review Queue, Master Content draft) goes live after structural checks only. On: Publish to Master runs the checks that cost nothing (no empty day, the day count and order of the source, readable day headings, no broken markup, the column lengths, the hard-block codes) and asks the person to confirm elephant riding and the points listed in cis.content.human_attest_confirm_codes (by default forbidden words and a meal or clock line the source does not back; a point left out of that list blocks); no AI judge, no brand audit and no score floor run again, and the person who published is recorded on the version (who, when, a hash of the text). Off: a human-edited version needs a passing re-validation (the AI judge, the brand audit and Jev) before any publish route accepts it. Read on every publish of a human-edited version, in the publish transaction (an unreadable value counts as off). The two-person publishing switch still applies on top of either way.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Decides how a tour that a person corrected reaches Master Content: after structural checks and the person's confirmation, or only after the AI checks pass again.",
+     "raise": "On: the editor fixes the flagged days and clicks Publish to Master; the text goes live at once if no day is empty, the days match the source and nothing breaks the page. No AI cost per edit, and the editor's name is kept on the version.",
+     "lower": "Off: every edit waits for the AI re-validation (judge score, brand audit, source check) and can fail again; slower, and each edit costs the AI checks.",
+     "when": "Keep it on while trained staff fix held tours. Turn it off if published edits show mistakes a person should not have let through, until the team is trained again.",
+     "example": "With the default (on): an editor removes a forbidden word from Day 3 of a held trek, ticks the confirmation and publishes; the atoms of Day 3 are refreshed. Off: the same edit runs the AI checks first and goes live only if the score clears the floor."
+    },
+    "vi": {
+     "what": "Quyết định một tour đã được người sửa lên Master Content bằng cách nào: sau bước kiểm cấu trúc và xác nhận của người sửa, hay chỉ sau khi các bước kiểm AI chạy lại và đạt.",
+     "raise": "Bật: người sửa chữa các ngày bị đánh dấu rồi bấm Đưa lên Master; bài lên ngay nếu không ngày nào trống, các ngày khớp nguồn và không có gì làm hỏng trang. Không tốn chi phí AI cho mỗi lần sửa, và tên người sửa được lưu trên phiên bản.",
+     "lower": "Tắt: mọi bản sửa phải chờ AI kiểm lại (điểm chấm, kiểm thương hiệu, kiểm với nguồn) và có thể trượt lại; chậm hơn, và mỗi lần sửa tốn chi phí các bước kiểm AI.",
+     "when": "Giữ bật khi nhân viên đã được hướng dẫn sửa các tour bị giữ. Tắt nếu các bản sửa đã đăng có lỗi mà người sửa lẽ ra phải chặn, cho tới khi nhóm được hướng dẫn lại.",
+     "example": "Với mặc định (bật): người sửa bỏ một từ cấm ở Ngày 3 của một tour trek bị giữ, tick xác nhận và đưa lên; các atom của Ngày 3 được làm mới. Khi tắt: cùng bản sửa đó phải qua các bước kiểm AI trước và chỉ lên khi điểm đạt mức sàn."
     }
    }
   },
