@@ -7,9 +7,10 @@
   PUT    /tours/{tour_id}/draft          create the draft (a copy of the live version, or of base_version_num) or save
                                          fields into the open one; a reason is required (content.write)
   DELETE /tours/{tour_id}/draft          discard the open draft (status rejected, kept for history) (content.write)
-  POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation), the two-person rule,
-                                         then process_export (exit human_publish), which locks the Master
-                                         (content.publish | review.act)
+  POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation, or AA-1377 the
+                                         human-attest structural checks while cis.content.human_attest_publish is
+                                         on), the two-person rule, then process_export (exit human_publish), which
+                                         locks the Master (content.publish | review.act)
   POST   /tours/{tour_id}/unlock         lift the hand-edit lock so automatic reruns may replace the Master again
                                          (master.admin)
   GET    /tours/{tour_id}/raw-revisions  the source tour's edit and Excel-merge history (content.read)
@@ -26,7 +27,7 @@ from fastapi import Body, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.routers.admin import verify_admin_secret
-from api.routers.admin_pipeline._publish import enforce_publish_gate, facts_editors, request_actor
+from api.routers.admin_pipeline._publish import enforce_publish_gate, facts_editors, human_attest_gate, request_actor
 from api.routers.admin_pipeline._shared import logger, router
 from api.routers.admin_pipeline.tour_detail import _record_field_edit_signals
 from api.routers.admin_pipeline.uploads import _lifecycle_http
@@ -35,6 +36,8 @@ from services.acp_shared.audit_log import write_audit_log
 from services.content_generation import human_lock
 from services.content_generation import tour_draft as td
 from services.quality import final_contract_store as _fc_store
+from services.quality import human_attest
+from services.quality import review_days as day_checks
 from shared.tour_liveness import SOURCE_NOT_LIVE, SourceNotLiveError, source_not_live_message, source_state
 
 MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
@@ -49,6 +52,17 @@ class DraftSave(BaseModel):
     base_version_num: Optional[int] = Field(None, ge=1)
 
 
+class AttestBody(BaseModel):
+    """AA-1377: the person's attestation of the text they read: its hash (from GET .../findings) and the confirmed
+    codes (forbidden words, elephant riding, an unbacked meal or clock line)."""
+    text_sha: str = Field(min_length=64, max_length=64)
+    confirm: list[str] = Field(default_factory=list, max_length=len(day_checks.CONFIRM_CODES))
+
+
+class DraftPublishBody(BaseModel):
+    attest: Optional[AttestBody] = None
+
+
 class UnlockBody(BaseModel):
     reason: str = Field(min_length=td.REASON_MIN, max_length=td.REASON_MAX)
 
@@ -57,7 +71,7 @@ _COLS = ", ".join(f"gc.{f}" for f in td.DRAFT_FIELDS)
 _DRAFT_SQL = f"""
     SELECT gc.id::text AS id, gc.version_num, gc.status::text AS status, gc.tenant_id, gc.origin,
            gc.parent_version_num, gc.edit_reason, gc.author_id, gc.edit_diff, gc.revalidate_passed, gc.human_edited,
-           gc.reviewed_by::text AS reviewed_by,
+           gc.reviewed_by::text AS reviewed_by, gc.metadata,
            gc.created_at, gc.edited_at, {_COLS}
       FROM silver_aa_internal.generated_content gc
      WHERE gc.tour_id = $1::uuid AND gc.status = 'draft' AND gc.origin = 'human'
@@ -203,6 +217,12 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                 draft, _live = await _read(conn, tour_id)
             else:
                 draft_id = draft["id"]
+                if body.base_version_num is not None and draft["parent_version_num"] != body.base_version_num:
+                    # AA-1376: the Review Queue edits one version; an open draft of another version is someone else's
+                    raise HTTPException(status_code=409, headers={"X-Error-Code": "draft_other_base"}, detail={
+                        "code": "draft_other_base", "base_version_num": draft["parent_version_num"],
+                        "message": (f"This tour already has an open draft (v{draft['version_num']}, from "
+                                    f"v{draft['parent_version_num']}): publish or discard it first")})
             before = td.fields_of(draft)
             if fields:
                 cols = ", ".join(
@@ -225,7 +245,10 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                 resource_id=draft_id, details={
                     "tour_id": tour_id, "version_num": draft["version_num"], "created": created, "reason": reason,
                     "base_version_num": draft["parent_version_num"],
-                    "before": {f: before[f] for f in fields}, "after": {f: body.fields[f] for f in fields}})
+                    "before": {f: before[f] for f in fields}, "after": {f: body.fields[f] for f in fields},
+                    # AA-1376: the before / after text of each itinerary day the save changed
+                    **({"days": day_checks.day_diff(before["aa_itineraries"], body.fields["aa_itineraries"])}
+                       if "aa_itineraries" in fields else {})})
     # AA-1047 W1: the saved text through the REPORT-mode final contract (recorded, never blocks); after the commit.
     async with pool.acquire() as conn:
         await _fc_store.record_s1_exit(conn, draft_id, "human_edit")
@@ -277,55 +300,116 @@ async def _reopen_draft(pool, version_id: str) -> None:
 
 
 @router.post("/tours/{tour_id}/draft/publish")
-async def publish_tour_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
-    """Make the open draft the tour's live version. The one gate: a passing re-validation of the saved text (409
-    ``revalidate_required``), the two-person rule while cis.content.publish_two_person is on (403
+async def publish_tour_draft(tour_id: str, request: Request, body: Optional[DraftPublishBody] = Body(None),
+                             x_admin_secret: str = Header(None)):
+    """Make the open draft the tour's live version. The one gate: the human-edit rule (services/quality/human_attest:
+    a passing re-validation of the saved text, or AA-1377 with a body ``attest`` {text_sha, confirm} and
+    cis.content.human_attest_publish on, the structural checks of the human-attest publish, no AI re-validation: 409
+    ``revalidate_required`` / ``human_attest_off`` / ``stale_text``, 422 ``structural_errors`` /
+    ``confirmation_required``), the two-person rule while cis.content.publish_two_person is on (403
     ``two_person_required`` / ``same_person``), a hand-made tour's complete required list (409 ``required_missing``,
     AA-1148), a live source (409 ``source_not_live``); then process_export with exit
     ``human_publish`` (atomize, segment, source fan-out) locks the Master against automatic reruns."""
     verify_admin_secret(x_admin_secret)
+    attest = body.attest if isinstance(body, DraftPublishBody) else None   # a direct call passes the Body default
+    return await publish_open_draft(request, tour_id, attest=attest)
+
+
+async def publish_open_draft(request: Request, tour_id: str, *, attest: Optional[AttestBody],
+                             review: Optional["ReviewPublish"] = None) -> dict:
+    """The publish of a tour's open draft (the route above, and AA-1377 the Review Queue's Publish to Master, which
+    passes ``review``: the draft must be an edit of the review's version, and the review rows are closed in the same
+    transaction so the elephant-riding policy sees the person's approval of the published version)."""
     actor = request_actor(request)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         async with conn.transaction():
-            draft, live = await _read(conn, tour_id)
-            if draft is None:
-                raise HTTPException(status_code=404, detail="This tour has no open draft")
+            draft, live = await _locked_draft(conn, tour_id, review)
+            stamp = await _publish_gate(conn, request, pool, tour_id, draft, attest, review, actor)
             await conn.execute(
-                "SELECT 1 AS ok FROM silver_aa_internal.generated_content WHERE id = $1::uuid FOR UPDATE", draft["id"])
-            # AA-1148: a hand-made tour's facts writers are writers of what goes live too
-            editors = _draft_editors(draft) + await facts_editors(conn, tour_id)
-            await enforce_publish_gate(conn, request, editors=editors)
-            await _hand_made_complete(pool, conn, tour_id)   # AA-1148: the required list of a hand-made tour
-            if draft["revalidate_passed"] is not True:
-                raise HTTPException(
-                    status_code=409, headers={"X-Error-Code": "revalidate_required"},
-                    detail={"code": "revalidate_required",
-                            "message": "Run the checks on this draft and let them pass before you publish it"})
-            src = await source_state(conn, tour_id)
-            if not src.live:
-                raise HTTPException(status_code=409, detail=source_not_live_message(src, "publish this draft"),
-                                    headers={"X-Error-Code": SOURCE_NOT_LIVE})
-            await conn.execute("UPDATE silver_aa_internal.generated_content SET status = 'approved' "
-                               "WHERE id = $1::uuid AND status = 'draft'", draft["id"])
-            diff = td.diff_fields(td.fields_of(live) if live else None, td.fields_of(draft))
-            await write_audit_log(
-                conn, tenant_id=None, actor=actor, action="tour_version.published", resource_type=RESOURCE,
-                resource_id=draft["id"], details={
-                    "tour_id": tour_id, "version_num": draft["version_num"],
-                    "replaced_version_num": live["version_num"] if live else None, "reason": draft["edit_reason"],
-                    "fields": [d["field"] for d in diff],
-                    "before": {d["field"]: d["before"] for d in diff}, "after": {d["field"]: d["after"] for d in diff}})
+                "UPDATE silver_aa_internal.generated_content SET status = 'approved',"
+                " metadata = CASE WHEN $2::jsonb IS NULL THEN metadata"
+                " ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('human_attest', $2::jsonb) END"
+                " WHERE id = $1::uuid AND status = 'draft'", draft["id"], json.dumps(stamp) if stamp else None)
+            if review is not None:
+                await review.close(conn, draft, actor)
+            await _audit_publish(conn, actor, tour_id, draft, live, stamp, review)
+    exported = await _export_draft(pool, draft, actor, review, contract_exit="human_publish")
+    logger.info("tour_draft_published", tour_id=tour_id, version_id=draft["id"], version_num=draft["version_num"],
+                atomize_job_id=exported.get("atomize_job_id"), human_attest=stamp is not None,
+                review_id=getattr(review, "review_id", None))
+    return {"published": True, "tour_id": tour_id, "version_num": draft["version_num"], "version_id": draft["id"],
+            "published_tour_id": exported.get("catalog_id"), "atomize_job_id": exported.get("atomize_job_id"),
+            "locked": True, "human_attest": stamp}
 
+
+async def _locked_draft(conn, tour_id: str, review):
+    """(draft, live) with the draft row locked; 404 no draft; AA-1377 with ``review``: 409 when the review is closed
+    or the open draft is not an edit of the review's version."""
+    draft, _live = await _read(conn, tour_id)
+    if review is not None:
+        await review.lock(conn)
+        if draft is None or draft["parent_version_num"] != review.version_num:
+            raise HTTPException(status_code=409, headers={"X-Error-Code": "no_human_draft"}, detail={
+                "code": "no_human_draft",
+                "message": "Save your edits first: this version has no edited copy to publish"})
+    if draft is None:
+        raise HTTPException(status_code=404, detail="This tour has no open draft")
+    await conn.execute(
+        "SELECT 1 AS ok FROM silver_aa_internal.generated_content WHERE id = $1::uuid FOR UPDATE", draft["id"])
+    return await _read(conn, tour_id)   # re-read under the row lock (a save may have just committed)
+
+
+async def _publish_gate(conn, request: Request, pool, tour_id: str, draft, attest, review, actor: str):
+    """The one gate (two-person rule, a hand-made tour's list, the human-edit rule, a live source). Returns the
+    attestation to stamp (AA-1377), or None for the re-validation path."""
+    # AA-1148: a hand-made tour's facts writers are writers of what goes live too
+    await enforce_publish_gate(conn, request, editors=_draft_editors(draft) + await facts_editors(conn, tour_id))
+    await _hand_made_complete(pool, conn, tour_id)   # AA-1148: the required list of a hand-made tour
+    stamp = None
+    if attest is not None:
+        stamp = await human_attest_gate(
+            conn, tour_id=tour_id, version=draft, text_sha_in=attest.text_sha, confirm=attest.confirm, actor=actor,
+            review_id=getattr(review, "review_id", None), base_version_num=draft["parent_version_num"])
+    elif not await human_attest.cleared_in(conn, draft):
+        raise HTTPException(
+            status_code=409, headers={"X-Error-Code": "revalidate_required"},
+            detail={"code": "revalidate_required",
+                    "message": "Run the checks on this draft and let them pass before you publish it"})
+    src = await source_state(conn, tour_id)
+    if not src.live:
+        raise HTTPException(status_code=409, detail=source_not_live_message(src, "publish this draft"),
+                            headers={"X-Error-Code": SOURCE_NOT_LIVE})
+    return stamp
+
+
+async def _audit_publish(conn, actor: str, tour_id: str, draft, live, stamp, review) -> None:
+    diff = td.diff_fields(td.fields_of(live) if live else None, td.fields_of(draft))
+    await write_audit_log(
+        conn, tenant_id=None, actor=actor, action="tour_version.published", resource_type=RESOURCE,
+        resource_id=draft["id"], details={
+            "tour_id": tour_id, "version_num": draft["version_num"],
+            "replaced_version_num": live["version_num"] if live else None, "reason": draft["edit_reason"],
+            "fields": [d["field"] for d in diff],
+            "before": {d["field"]: d["before"] for d in diff}, "after": {d["field"]: d["after"] for d in diff},
+            # AA-1377: published on the person's attestation (structural checks only), from a Review Queue row
+            "human_attest": stamp, "review_id": getattr(review, "review_id", None)})
+
+
+async def _export_draft(pool, draft, actor: str, review, *, contract_exit: str) -> dict:
+    """process_export with the caller's exit (human_publish: the hand-edit lock; A3 re-reads changed days); its
+    refusals as 409."""
     from services.export.handler import process_export
     from services.tour_lifecycle import LifecycleError
     from services.tour_lifecycle.policy import POLICY_REVIEW_REQUIRED, PolicyReviewRequiredError
     from services.content_workspace.store import RequiredMissingError
     try:
-        exported = await process_export(draft["id"], contract_exit="human_publish",
-                                        atomize_created_by="admin:publish_draft", lock_by=actor,
-                                        lock_reason=draft["edit_reason"])
+        return await process_export(draft["id"], contract_exit=contract_exit,
+                                    atomize_created_by="admin:review_publish" if review else "admin:publish_draft",
+                                    lock_by=actor, lock_reason=draft["edit_reason"])
     except SourceNotLiveError as e:
+        if review is not None:
+            await review.undo(pool, draft["id"], reopen=False)
         raise HTTPException(status_code=409, detail=source_not_live_message(e.state, "publish this draft"),
                             headers={"X-Error-Code": SOURCE_NOT_LIVE})
     except PolicyReviewRequiredError as e:   # AA-1049: elephant riding, the version is now in the Review Queue
@@ -333,14 +417,11 @@ async def publish_tour_draft(tour_id: str, request: Request, x_admin_secret: str
                             headers={"X-Error-Code": POLICY_REVIEW_REQUIRED})
     except RequiredMissingError as e:   # AA-1148: the required list changed between the check and the publish
         await _reopen_draft(pool, draft["id"])
+        if review is not None:
+            await review.undo(pool, draft["id"], reopen=True)
         raise HTTPException(status_code=409, detail=e.detail(), headers={"X-Error-Code": e.code})
     except LifecycleError as e:
         raise _lifecycle_http(e)
-    logger.info("tour_draft_published", tour_id=tour_id, version_id=draft["id"], version_num=draft["version_num"],
-                atomize_job_id=exported.get("atomize_job_id"))
-    return {"published": True, "tour_id": tour_id, "version_num": draft["version_num"], "version_id": draft["id"],
-            "published_tour_id": exported.get("catalog_id"), "atomize_job_id": exported.get("atomize_job_id"),
-            "locked": True}
 
 
 @router.post("/tours/{tour_id}/unlock")

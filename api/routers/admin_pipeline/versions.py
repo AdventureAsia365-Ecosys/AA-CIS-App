@@ -58,7 +58,9 @@ async def promote_tour_version(
     async with pool.acquire() as conn:
         gc = await conn.fetchrow("""
             SELECT gc.id::text AS id, gc.status::text AS status, COALESCE(gc.human_edited, false) AS human_edited,
-                   gc.revalidate_passed, gc.reviewed_by::text AS reviewed_by, gc.edit_diff
+                   gc.revalidate_passed, gc.reviewed_by::text AS reviewed_by, gc.edit_diff, gc.metadata,
+                   gc.aa_name, gc.aa_subtitle, gc.aa_summary, gc.aa_description, gc.aa_highlights, gc.aa_itineraries,
+                   gc.mobile_card_text, gc.seo_title, gc.seo_meta, gc.seo_keywords_used, gc.og_tags
             FROM silver_aa_internal.generated_content gc
             WHERE gc.tour_id = $1::uuid AND gc.version_num = $2
         """, tour_id, version_num)
@@ -70,7 +72,10 @@ async def promote_tour_version(
                 detail=(f"v{version_num} is '{gc['status']}', not approved: only a version that passed the publish "
                         "gate can be made current. Approve it in the Review Queue instead."),
             )
-        if gc.get("human_edited") and gc.get("revalidate_passed") is not True:
+        # AA-1377: the one human-edit rule (services/quality/human_attest): a passing re-validation, or the person's
+        # attestation of this very text while cis.content.human_attest_publish is on
+        from services.quality import human_attest
+        if not await human_attest.cleared_in(conn, gc):
             raise HTTPException(
                 status_code=409, headers={"X-Error-Code": "revalidate_required"},
                 detail={"code": "revalidate_required",
