@@ -44,10 +44,11 @@ class _Pool:
 
 
 def _reply(*quotes):
+    """A reply that answers as the shadow's default instrument (the identity check drops any other model/connection)."""
     return SimpleNamespace(
         content=json.dumps({"claims": [{"quote": q, "class": "fact.inclusion", "why": "invented"} for q in quotes]}),
-        model_used="gpt-6-luna-openai", connection_key="openai-direct", cost_usd=0.001, attempt_no=1,
-        stop_reason="stop", route_position=0, provider="openai", input_tokens=600, output_tokens=120,
+        model_used=cs.DEFAULT_INSTRUMENT.model_key, connection_key=cs.DEFAULT_INSTRUMENT.connection, cost_usd=0.001,
+        attempt_no=1, stop_reason="stop", route_position=0, provider="openai", input_tokens=600, output_tokens=120,
         satellite_account=None, fallback_used=False)
 
 
