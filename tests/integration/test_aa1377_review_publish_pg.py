@@ -93,9 +93,11 @@ async def test_findings_then_a_day_save_makes_a_human_version(conn):
     assert out["created"] and out["draft"]["base_version_num"] == 1
     assert await conn.fetchval("SELECT aa_itineraries FROM silver_aa_internal.generated_content WHERE id = "
                                "$1::uuid", version) == ITIN        # the AI version is untouched
-    audit = json.loads(await conn.fetchval(
-        "SELECT details::text FROM acp_shared.audit_log WHERE action = 'tour_version.draft_saved' "
-        "AND resource_id = $1 ORDER BY created_at DESC LIMIT 1", out["draft"]["id"]))
+    rows = await conn.fetch(
+        "SELECT details::text AS details FROM acp_shared.audit_log WHERE action = 'tour_version.draft_saved' "
+        "AND resource_id = $1", out["draft"]["id"])
+    assert len(rows) == 1                                          # one save of this draft, one audit row
+    audit = json.loads(rows[0]["details"])
     assert audit["days"] == [{"day": 2, "before": "A stunning walk through fern gullies to the Larkspur falls.",
                               "after": "A calm walk through fern gullies to the Larkspur falls."}]
     with _attest_on():
