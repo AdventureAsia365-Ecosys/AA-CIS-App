@@ -310,7 +310,8 @@ async def publish_tour_draft(tour_id: str, request: Request, body: Optional[Draf
     AA-1148), a live source (409 ``source_not_live``); then process_export with exit
     ``human_publish`` (atomize, segment, source fan-out) locks the Master against automatic reruns."""
     verify_admin_secret(x_admin_secret)
-    return await publish_open_draft(request, tour_id, attest=body.attest if body else None)
+    attest = body.attest if isinstance(body, DraftPublishBody) else None   # a direct call passes the Body default
+    return await publish_open_draft(request, tour_id, attest=attest)
 
 
 async def publish_open_draft(request: Request, tour_id: str, *, attest: Optional[AttestBody],
