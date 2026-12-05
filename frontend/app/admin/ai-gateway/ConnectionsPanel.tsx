@@ -467,6 +467,9 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
         />
       )}
       {tolerance && <span style={small}>{t("reconcileNote", usd(tolerance.usd), tolerance.pct)}</span>}
+      {tolerance?.ratio != null && tolerance.ratio_usd != null && (
+        <span style={small}>{t("reconcileRatioNote", tolerance.ratio, usd(tolerance.ratio_usd))}</span>
+      )}
       {error && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{error}</span>}
       {mayRun && (
         <div>

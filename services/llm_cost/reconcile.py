@@ -32,7 +32,9 @@ billed; nothing in this module calls a model.
 
 Status of a row (``compare``, AA-1279): ``ok`` when the gap |logged - provider| is below the noise floor
 (``cis.spend.llm_reconcile_noise_floor_usd``) or at most the tolerance percent
-(``cis.spend.llm_reconcile_tolerance_pct``) of the provider figure, else ``mismatch``. Before AA-1279 the rule was |gap|
+(``cis.spend.llm_reconcile_tolerance_pct``) of the provider figure, else ``mismatch``. Below the noise floor the ratio
+rule still flags a small day many times off: one figure at least ``cis.spend.llm_reconcile_ratio_limit`` times the
+other with a gap of at least ``cis.spend.llm_reconcile_ratio_floor_usd``. Before AA-1279 the rule was |gap|
 <= max(0.05 USD, 5 %), so every day under a few cents passed (a day 1,924 % off was ``ok``). ``not_configured`` /
 ``unsupported`` / ``no_data`` / ``error`` when there is no provider figure; a provider figure below zero (credits netted
 in) is ``no_data`` too, never written or alerted. A non-provisional mismatch on a configured source raises one admin
@@ -137,13 +139,16 @@ class Policy:
     """The settings a run reads once (services/llm_cost/reconcile_settings.py)."""
     tolerance_pct: float
     noise_floor_usd: float
+    ratio_limit: float
+    ratio_floor_usd: float
     nightly_days: int
     view_changes: dict = field(default_factory=dict)    # {connection_key: (changed_on, trust_after_days | None)}
 
 
 # Served only while the registry cannot serve a key (not compiled yet, unreadable): the CIS 524 seed defaults, the
 # payer-change map excepted (empty: a missing setting never invents a cut-off).
-_FALLBACK = {rs.TOLERANCE_PCT: 5.0, rs.NOISE_FLOOR_USD: 0.01, rs.NIGHTLY_DAYS: 7, rs.VIEW_CHANGES: {}}
+_FALLBACK = {rs.TOLERANCE_PCT: 5.0, rs.NOISE_FLOOR_USD: 0.01, rs.RATIO_LIMIT: 2.0, rs.RATIO_FLOOR_USD: 0.0005,
+             rs.NIGHTLY_DAYS: 7, rs.VIEW_CHANGES: {}}
 
 
 def _setting(key: str) -> Any:
@@ -165,6 +170,8 @@ def read_policy() -> Policy:
     """The values in force (Platform › Settings), each falling back to its seed default when unreadable."""
     return Policy(tolerance_pct=_number(rs.TOLERANCE_PCT, 0, 100),
                   noise_floor_usd=_number(rs.NOISE_FLOOR_USD, 0, 10),
+                  ratio_limit=_number(rs.RATIO_LIMIT, 1.5, 100),
+                  ratio_floor_usd=_number(rs.RATIO_FLOOR_USD, 0, 10),
                   nightly_days=int(_number(rs.NIGHTLY_DAYS, 1, MAX_DAYS)),
                   view_changes=rs.parse_view_changes(_setting(rs.VIEW_CHANGES)))
 
@@ -173,22 +180,39 @@ def nightly_days() -> int:
     return read_policy().nightly_days
 
 
+def _many_times_off(logged: float, provider: float, ratio_limit: float) -> bool:
+    """One figure at least ``ratio_limit`` times the other (a figure of 0 against one above it: always)."""
+    low, high = sorted((max(logged, 0.0), max(provider, 0.0)))
+    return high >= float(ratio_limit) * low
+
+
 def compare(logged_usd: float, provider_usd: Optional[float], *, tolerance_pct: Optional[float] = None,
-            noise_floor_usd: Optional[float] = None) -> tuple[str, Optional[float], Optional[float]]:
+            noise_floor_usd: Optional[float] = None, ratio_limit: Optional[float] = None,
+            ratio_floor_usd: Optional[float] = None) -> tuple[str, Optional[float], Optional[float]]:
     """(status, diff_usd = logged - provider, diff_pct of the provider figure) for a day with a provider figure;
-    ("no_data", None, None) without one. ``ok`` when the gap is below the noise floor or at most ``tolerance_pct`` of
-    the provider figure; a gap at or above the floor on a provider figure of 0 is a mismatch. The two values default to
-    the settings in force. Pure but for that default."""
+    ("no_data", None, None) without one. At or above the noise floor: ``ok`` when the gap is at most
+    ``tolerance_pct`` of the provider figure (a provider figure of 0 is a mismatch). Below it: ``ok`` unless the ratio
+    rule fires (gap at least ``ratio_floor_usd`` and one figure at least ``ratio_limit`` times the other; the S300
+    main-account day about 20 times its Cost Explorer figure with a gap under one cent). Each value left out is the
+    setting in force. Pure but for that default."""
     if provider_usd is None:
         return "no_data", None, None
-    if tolerance_pct is None or noise_floor_usd is None:
+    if None in (tolerance_pct, noise_floor_usd, ratio_limit, ratio_floor_usd):
         policy = read_policy()
         tolerance_pct = policy.tolerance_pct if tolerance_pct is None else tolerance_pct
         noise_floor_usd = policy.noise_floor_usd if noise_floor_usd is None else noise_floor_usd
-    diff = round(float(logged_usd) - float(provider_usd), 6)
-    pct = round(100.0 * diff / provider_usd, 2) if provider_usd > 0 else None
+        ratio_limit = policy.ratio_limit if ratio_limit is None else ratio_limit
+        ratio_floor_usd = policy.ratio_floor_usd if ratio_floor_usd is None else ratio_floor_usd
+    logged, provider = float(logged_usd), float(provider_usd)
+    diff = round(logged - provider, 6)
+    pct = round(100.0 * diff / provider, 2) if provider > 0 else None
     gap = abs(diff)
-    ok = gap == 0 or gap < float(noise_floor_usd) or gap <= float(tolerance_pct) / 100.0 * float(provider_usd)
+    if gap == 0:
+        ok = True
+    elif gap < float(noise_floor_usd):
+        ok = not (gap >= float(ratio_floor_usd) and _many_times_off(logged, provider, ratio_limit))
+    else:
+        ok = gap <= float(tolerance_pct) / 100.0 * provider
     return ("ok" if ok else "mismatch"), diff, pct
 
 
@@ -528,7 +552,8 @@ def _compare_figure(usd: float, f: DayFigure, policy: Policy) -> tuple[str, Opti
     if f.status not in ("figure", "figure_upper"):
         return f.status, None, None, None, f
     status, diff, pct = compare(usd, f.provider_usd, tolerance_pct=policy.tolerance_pct,
-                                noise_floor_usd=policy.noise_floor_usd)
+                                noise_floor_usd=policy.noise_floor_usd, ratio_limit=policy.ratio_limit,
+                                ratio_floor_usd=policy.ratio_floor_usd)
     if f.status == "figure_upper" and not (status == "mismatch" and diff is not None and diff > 0):
         details = {**f.details, "reason": ("the stored Cost Explorer figure was fetched before the usage-type split "
                                            "and may include Guardrail charges; run a new check on the Cost page")}
@@ -642,7 +667,9 @@ def _new_summary(start: date, end_exclusive: date, days: int, policy: Policy, sk
     summary: dict[str, Any] = {"window": {"start": start.isoformat(), "end": (end_exclusive - timedelta(days=1))
                                           .isoformat(), "days": days}, "connections": {}, "mismatches": [],
                                "policy": {"tolerance_pct": policy.tolerance_pct,
-                                          "noise_floor_usd": policy.noise_floor_usd}}
+                                          "noise_floor_usd": policy.noise_floor_usd,
+                                          "ratio_limit": policy.ratio_limit,
+                                          "ratio_floor_usd": policy.ratio_floor_usd}}
     if skipped:
         summary["skipped_disabled"] = skipped
     return summary

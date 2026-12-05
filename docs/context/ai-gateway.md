@@ -342,9 +342,10 @@
   acc3 is billed against a credit; a day stored before the split, or any figure below zero, is `no_data`, never
   alerted; one connection's failure never stops the others), Anthropic Admin API cost report / OpenAI organization costs only with a read-only usage key NAMED in
   the policy (`usage_secret_name`, `aa-llm/` only, read by `connections.resolve_usage_key`; hosts are code
-  constants), Azure unsupported. Rule (AA-1279, CIS 524 settings): a gap below `cis.spend.llm_reconcile_noise_floor_usd`
-  (0.01 USD) is ok, else ok only within `cis.spend.llm_reconcile_tolerance_pct` (5 %) of the provider figure (the old
-  max($0.05, 5 %) passed a day 1,924 % off); a settled mismatch raises one bell per 24 h; rows older than 400 days are
+  constants), Azure unsupported. Rule (AA-1279, CIS 524 settings): at or above `cis.spend.llm_reconcile_noise_floor_usd`
+  (0.01 USD) a gap is ok only within `cis.spend.llm_reconcile_tolerance_pct` (5 %) of the provider figure; below it a
+  day is ok unless one figure is at least `cis.spend.llm_reconcile_ratio_limit` (2) times the other with a gap of at
+  least `cis.spend.llm_reconcile_ratio_floor_usd` (0.0005 USD) (the old max($0.05, 5 %) passed a day 1,924 % off); a settled mismatch raises one bell per 24 h; rows older than 400 days are
   pruned by the job. AA-1279 also: switched-off connections write no row (their spend counts in an enabled peer on the
   same AWS account, or in a row of their own when they have spend); the Cost Explorer check stores the "Amazon
   Bedrock" usage by usage type and the figure compared leaves out Guardrail units (the CRM scrub; a row stored before

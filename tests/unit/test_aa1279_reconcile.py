@@ -3,7 +3,7 @@ capacity review found, against a fake database (the payer-change SQL itself runs
 tests/integration/test_aa1279_reconcile_pg.py). Invented accounts (AWS documentation examples), amounts and keys only.
 
 1. The percent rule: a small day 1,924 % off was ``ok`` (|gap| <= max(0.05 USD, 5 %)); now a gap at or above the noise
-   floor must stay within the percent, and both values are settings.
+   floor must stay within the percent, and below it the ratio rule flags a day many times off; all four are settings.
 2. Switched-off connections: a disabled connection on the main account repeated its rows; one with no account wrote
    ``error`` every day. Neither writes now; their spend still counts in the account group.
 3. Guardrail charges (the CRM's scrub) sat on the provider side of the main account.
@@ -32,7 +32,8 @@ from shared.llm_client.connections import ProviderConnection
 
 TODAY = date(2026, 12, 5)
 MAIN, FALLBACK, SERVING = "111122223333", "444455556666", "777788889999"
-POLICY = reconcile.Policy(tolerance_pct=5.0, noise_floor_usd=0.01, nightly_days=7,
+POLICY = reconcile.Policy(tolerance_pct=5.0, noise_floor_usd=0.01, ratio_limit=2.0, ratio_floor_usd=0.0005,
+                          nightly_days=7,
                           view_changes={"zz-fallback": (date(2026, 11, 11), 7), "zz-main": (date(2026, 12, 1), None)})
 
 
@@ -131,49 +132,76 @@ SETTLED = datetime(2026, 11, 30, 2, tzinfo=timezone.utc)
 
 # ── 1. the percent rule ─────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_the_1924_percent_day_is_a_mismatch_now():
-    """The S300 day: logged about 20 times the provider's figure, a gap of under 0.05 USD. The old rule passed it."""
-    logged, provider = 0.028, 0.001383
-    status, diff, pct = reconcile.compare(logged, provider, tolerance_pct=5.0, noise_floor_usd=0.01)
-    assert status == "mismatch" and pct == pytest.approx(1924.6, abs=1.0)
+RULE = {"tolerance_pct": 5.0, "noise_floor_usd": 0.01, "ratio_limit": 2.0, "ratio_floor_usd": 0.0005}
+
+
+# The S300 main-account row (1,924.51 %, ledger about 20.25 times the Cost Explorer figure) can only be one of two
+# day shapes of the S300 capacity review's ledger (data/bills-ledger-2026-11-30.txt, ledger_day_provider, acc2 ok days):
+# the one busy day (ledger about 0.0195 USD, provider about 0.00096 USD: the gap 0.0185 is above the noise floor) or a
+# probe-only day (ledger about 0.0010 USD, provider about 0.000049 USD at the stored 6 decimals: the gap 0.00094 is
+# under the noise floor, so only the ratio rule catches it). Figures chosen so both give the stored 1,924.5 %; both
+# must be a mismatch; the old rule passed both.
+@pytest.mark.parametrize("logged, provider", [(0.019496, 0.000963), (0.000992, 0.000049)])
+def test_the_1924_percent_day_is_a_mismatch_now(logged, provider):
+    status, diff, pct = reconcile.compare(logged, provider, **RULE)
+    assert status == "mismatch" and pct == pytest.approx(1924.5, abs=0.05)
     old_tolerance = max(0.05, 0.05 * provider)
     assert abs(diff) <= old_tolerance                     # what the old rule called ok
+
+
+def test_the_probe_only_day_needs_the_ratio_rule():
+    """Without the ratio rule (a limit no figure reaches) the probe-only shape would be ok under the 0.01 floor."""
+    assert reconcile.compare(0.000992, 0.000049, **{**RULE, "ratio_limit": 100.0})[0] == "ok"
+    assert reconcile.compare(0.000992, 0.000049, **{**RULE, "ratio_floor_usd": 0.001})[0] == "ok"
 
 
 @pytest.mark.parametrize("logged, provider, status", [
     (1.00, 1.04, "ok"),          # 3.8 %: within 5 %
     (1.00, 1.20, "mismatch"),    # 16.7 %
-    (0.004, 0.0, "ok"),          # below the noise floor, even against 0
+    (0.0003, 0.0, "ok"),         # below the ratio floor, even against 0
+    (0.004, 0.0, "mismatch"),    # below the noise floor, but against 0 (ratio rule)
     (0.02, 0.0, "mismatch"),     # at or above the floor on a provider figure of 0
     (0.0, 0.0, "ok"),
     (100.0, 104.0, "ok"),        # a big day keeps the percent rule
     (0.30, 0.10, "mismatch"),
+    (0.0010, 0.00096, "ok"),     # a probe-only day against its model-only figure: under 5 %
+    (0.0012, 0.0010, "ok"),      # below the noise floor and only 1.2 times: rounding, not an error
+    (0.0010, 0.0060, "mismatch"),  # the provider 6 times the ledger, gap 0.005 (ratio rule, the other way)
+    (0.009, 0.004, "mismatch"),  # 2.25 times, gap 0.005
+    (0.007, 0.004, "ok"),        # 1.75 times: under the ratio limit, under the noise floor
 ])
 def test_compare_rule(logged, provider, status):
-    assert reconcile.compare(logged, provider, tolerance_pct=5.0, noise_floor_usd=0.01)[0] == status
+    assert reconcile.compare(logged, provider, **RULE)[0] == status
 
 
 def test_the_rule_reads_the_settings_in_force(monkeypatch):
-    values = {rs.TOLERANCE_PCT: 50.0, rs.NOISE_FLOOR_USD: 0.5, rs.NIGHTLY_DAYS: 14,
+    values = {rs.TOLERANCE_PCT: 50.0, rs.NOISE_FLOOR_USD: 0.5, rs.RATIO_LIMIT: 10.0, rs.RATIO_FLOOR_USD: 0.1,
+              rs.NIGHTLY_DAYS: 14,
               rs.VIEW_CHANGES: {"zz-one": {"changed_on": "2026-01-02"}}}
     monkeypatch.setattr(reconcile, "_setting", lambda key: values[key])
     policy = reconcile.read_policy()
     assert (policy.tolerance_pct, policy.noise_floor_usd, policy.nightly_days) == (50.0, 0.5, 14)
+    assert (policy.ratio_limit, policy.ratio_floor_usd) == (10.0, 0.1)
     assert policy.view_changes == {"zz-one": (date(2026, 1, 2), None)}
     assert reconcile.compare(1.0, 1.4)[0] == "ok"                    # 28.6 % < 50 %
-    assert reconcile.compare(0.4, 0.0)[0] == "ok"                    # below a 0.5 USD floor
+    assert reconcile.compare(0.09, 0.0)[0] == "ok"                   # below the 0.5 floor and the 0.1 ratio floor
+    assert reconcile.compare(0.4, 0.0)[0] == "mismatch"              # below the 0.5 floor, ratio rule (gap >= 0.1)
+    assert reconcile.compare(0.4, 0.05)[0] == "ok"                   # 8 times: under a ratio limit of 10
 
 
 def test_an_unreadable_or_out_of_bounds_setting_falls_back_to_the_seed_default(monkeypatch):
     def get(key, tenant_id=None):
         if key == rs.TOLERANCE_PCT:
             return 500                                   # outside 0..100
+        if key == rs.RATIO_LIMIT:
+            return 1.0                                   # below its 1.5 bound
         raise KeyError(key)                              # not compiled / unreadable
 
     monkeypatch.setattr("shared.settings.get", get)
     policy = reconcile.read_policy()
     assert (policy.tolerance_pct, policy.noise_floor_usd, policy.nightly_days, policy.view_changes) == (
         5.0, 0.01, 7, {})
+    assert (policy.ratio_limit, policy.ratio_floor_usd) == (2.0, 0.0005)
 
 
 # ── 2. switched-off connections ──────────────────────────────────────────────────────────────────────────────────────
@@ -222,19 +250,21 @@ def test_guardrail_usage_is_taken_off_the_provider_side():
 
 def test_a_row_without_the_usage_type_split_is_judged_only_when_the_ledger_is_above_it():
     """Fetched before the split: the gross figure may hold Guardrail charges. Ledger above it = certain mismatch (the
-    1,924 % day); ledger below it = no_data with the reason (Guardrail may explain the gap)."""
-    d1, d2 = date(2026, 11, 2), date(2026, 11, 3)
+    1,924 % day, here its probe-only shape: gap under the noise floor, caught by the ratio rule); ledger below it =
+    no_data with the reason (Guardrail may explain the gap)."""
+    d1, d2 = date(2026, 11, 22), date(2026, 11, 23)
     fetched = SETTLED - timedelta(days=3)
     db = DB(conns=[_bedrock("zz-main", task_role=True)],
-            logged=[_logged("zz-main", d1, "0.028"), _logged("zz-main", d2, "0.001")],
-            ce_rows=[_ce(MAIN, d1, "0.001383", fetched, split_usage_types=False),
-                     _ce(MAIN, d2, "0.027", fetched, split_usage_types=False)])
+            logged=[_logged("zz-main", d1, "0.000992", calls=6), _logged("zz-main", d2, "0.0010", calls=6)],
+            ce_rows=[_ce(MAIN, d1, "0.000049", fetched, split_usage_types=False),
+                     _ce(MAIN, d2, "0.0276", fetched, split_usage_types=False)])
     out = _run(db, days=2, end_day=d2)
     rows = _rows(db)
-    assert rows[("zz-main", d1)][3] == "mismatch" and rows[("zz-main", d1)][6] == pytest.approx(0.001383)
+    assert rows[("zz-main", d1)][3] == "mismatch" and rows[("zz-main", d1)][6] == pytest.approx(0.000049)
+    assert rows[("zz-main", d1)][8] == pytest.approx(1924.49, abs=0.01)
     assert rows[("zz-main", d2)][3] == "no_data" and rows[("zz-main", d2)][6] is None
     assert "Guardrail" in json.loads(rows[("zz-main", d2)][9])["reason"]
-    assert [m["day"] for m in out["mismatches"]] == ["2026-11-02"]
+    assert [m["day"] for m in out["mismatches"]] == ["2026-11-22"]
 
 
 def test_the_ce_check_keeps_the_bedrock_usage_types(monkeypatch):
@@ -390,7 +420,8 @@ def test_coverage_counts_each_account_group_and_day_once():
     assert cov["logged_usd"] == pytest.approx(3.012)                  # the main group once, not twice
     assert cov["compared_usd"] == pytest.approx(0.012) and cov["ok_usd"] == pytest.approx(0.012)
     assert cov["compared_pct"] == pytest.approx(0.4) and cov["by_status_usd"]["not_configured"] == 3.0
-    assert out["policy"] == {"tolerance_pct": 5.0, "noise_floor_usd": 0.01}
+    assert out["policy"] == {"tolerance_pct": 5.0, "noise_floor_usd": 0.01, "ratio_limit": 2.0,
+                             "ratio_floor_usd": 0.0005}
 
 
 def test_coverage_of_an_empty_window_has_no_share():

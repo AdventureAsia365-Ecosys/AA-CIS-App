@@ -4,11 +4,14 @@ lead S279: a threshold, limit or policy value is a setting, never a code literal
 
 ``cis.spend.llm_reconcile_tolerance_pct``: a day is ``ok`` while the gap between the ledger and the provider's figure
 is at most this percent of the provider's figure. ``cis.spend.llm_reconcile_noise_floor_usd``: a gap below this many
-USD is never a mismatch (Cost Explorer and vendor reports round tiny amounts). Before CIS 524 the rule was
-``|gap| <= max(0.05 USD, 5 %)``: every small day passed, a day 1,924 % off included. ``cis.spend.llm_reconcile_
-nightly_days``: how many complete UTC days the nightly run re-checks (Cost Explorer revises recent days, and a day read
-while an account changed payer must be read again later). ``cis.spend.llm_reconcile_billing_view_changes``: the
-connections whose AWS account changed payer, ``{connection_key: {"changed_on": "YYYY-MM-DD", "trust_after_days": N}}``:
+USD is never a mismatch by percent (Cost Explorer and vendor reports round tiny amounts). ``cis.spend.llm_reconcile_
+ratio_limit`` / ``cis.spend.llm_reconcile_ratio_floor_usd``: below the noise floor a day is still a mismatch when one
+figure is at least ``ratio_limit`` times the other and the gap is at least ``ratio_floor_usd`` (a small day many times
+off). Before CIS 524 the rule was ``|gap| <= max(0.05 USD, 5 %)``: every small day passed, a day 1,924 % off included.
+``cis.spend.llm_reconcile_nightly_days``: how many complete UTC days the nightly run re-checks (Cost Explorer revises
+recent days, and a day read while an account changed payer must be read again later).
+``cis.spend.llm_reconcile_billing_view_changes``: the connections whose AWS account changed payer,
+``{connection_key: {"changed_on": "YYYY-MM-DD", "trust_after_days": N}}``:
 a Cost Explorer fetch taken on or after ``changed_on`` is not used for a day before it, except a fetch taken
 ``trust_after_days`` or more days after the change (left out: never; the account's own view lost those days).
 
@@ -25,10 +28,12 @@ from typing import Any, Optional
 
 TOLERANCE_PCT = "cis.spend.llm_reconcile_tolerance_pct"
 NOISE_FLOOR_USD = "cis.spend.llm_reconcile_noise_floor_usd"
+RATIO_LIMIT = "cis.spend.llm_reconcile_ratio_limit"
+RATIO_FLOOR_USD = "cis.spend.llm_reconcile_ratio_floor_usd"
 NIGHTLY_DAYS = "cis.spend.llm_reconcile_nightly_days"
 VIEW_CHANGES = "cis.spend.llm_reconcile_billing_view_changes"
 
-ALL = (TOLERANCE_PCT, NOISE_FLOOR_USD, NIGHTLY_DAYS, VIEW_CHANGES)
+ALL = (TOLERANCE_PCT, NOISE_FLOOR_USD, RATIO_LIMIT, RATIO_FLOOR_USD, NIGHTLY_DAYS, VIEW_CHANGES)
 
 _KEY = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")      # an llm_provider_connection key
 _FIELDS = frozenset({"changed_on", "trust_after_days"})

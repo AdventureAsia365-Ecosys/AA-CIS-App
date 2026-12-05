@@ -602,10 +602,12 @@ async def costs(conn, *, days: int = 14) -> dict:
 
 
 def _tolerance_view() -> dict:
-    """AA-1279: the reconciliation rule in force (CIS 524 settings): ``usd`` = the noise floor (a smaller gap is never a
-    mismatch), ``pct`` = the tolerance in percent of the provider figure."""
+    """AA-1279: the reconciliation rule in force (CIS 524 settings): ``usd`` = the noise floor (at or above it the
+    percent decides), ``pct`` = the tolerance in percent of the provider figure, ``ratio`` / ``ratio_usd`` = the
+    small-day ratio rule below the floor (one figure at least ``ratio`` times the other, gap at least ``ratio_usd``)."""
     policy = cost_reconcile.read_policy()
-    return {"usd": policy.noise_floor_usd, "pct": policy.tolerance_pct, "rule": "noise_floor_then_pct"}
+    return {"usd": policy.noise_floor_usd, "pct": policy.tolerance_pct, "ratio": policy.ratio_limit,
+            "ratio_usd": policy.ratio_floor_usd, "rule": "noise_floor_then_pct_ratio_below"}
 
 
 async def start_reconcile(pool, *, days: Optional[int], end_day, actor: str) -> dict:

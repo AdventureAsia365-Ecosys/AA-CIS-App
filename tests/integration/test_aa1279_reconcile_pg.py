@@ -3,7 +3,8 @@ tables, on real Postgres with the seeded connection registry (conftest replays e
 main, fallback, vendor and the two switched-off Bedrock connections), the code's own SQL and invented figures only.
 
 What the S300 capacity review found, and what the run must now say:
-- the main account's small day about 20 times its Cost Explorer figure (1,924 %) is a mismatch, and a December fetch
+- the main account's small day about 20 times its Cost Explorer figure (1,924 %, a gap under one cent: the ratio
+  rule) is a mismatch, and a December fetch
   that lost the November days (billing moved on 01/12) is never used;
 - the LLM serving account is compared (it had no stored figure: ``no_data`` 20 days);
 - the fallback account's 09/11 is compared with a fetch from after its payer change settled, not the 12/11 fetch at
@@ -35,7 +36,11 @@ MAIN, FALLBACK, SERVING = "111122223333", "444455556666", "777788889999"
 FIX = Path(__file__).resolve().parents[1] / "unit" / "fixtures" / "aa1279"
 NOV = [date(2026, 11, 1) + timedelta(days=i) for i in range(30)]
 TODAY = date(2026, 12, 5)
-POLICY = reconcile.Policy(tolerance_pct=5.0, noise_floor_usd=0.01, nightly_days=7,
+# The main account's day 1,924 % off, in its probe-only shape (S300 ledger: six probe calls, about 0.001 USD; the
+# Cost Explorer figure about 0.000049 USD): a gap under the noise floor that only the ratio rule flags.
+ODD_DAY = date(2026, 11, 22)
+POLICY = reconcile.Policy(tolerance_pct=5.0, noise_floor_usd=0.01, ratio_limit=2.0, ratio_floor_usd=0.0005,
+                          nightly_days=7,
                           view_changes={"acc3": (date(2026, 11, 11), 7), "acc2": (date(2026, 12, 1), None)})
 
 
@@ -133,10 +138,10 @@ async def _seed(conn):
         await conn.execute(_LOG, 0.010, _ts(d), "acc1")
         await _ce(conn, SERVING, "Amazon Bedrock", d, 0.0101, _ts(date(2026, 12, 3), 1))
         # main account: a fetch of 30/11 from before the usage-type split (Guardrail inside), and the lost December view
-        main_logged = 0.028 if d == date(2026, 11, 2) else 0.0016
+        main_logged = 0.000592 if d == ODD_DAY else 0.0016      # with the switched-off peer's 0.0004: 0.000992
         await conn.execute(_LOG, main_logged, _ts(d), "acc2")
         await conn.execute(_LOG, 0.0004, _ts(d, 13), "acc2-usw2")
-        gross = 0.001383 if d == date(2026, 11, 2) else 0.0276
+        gross = 0.000049 if d == ODD_DAY else 0.0276
         await _ce(conn, MAIN, "Amazon Bedrock", d, gross, _ts(date(2026, 11, 30), 3), usage_types=False)
         await _ce(conn, MAIN, "Amazon Bedrock", d, 0.0, lost_view, usage_types={})
         # fallback account: 09/11 carries the real use; the 12/11 fetch (right after the payer change) showed ~$0
@@ -155,7 +160,8 @@ async def _run(conn):
 
 
 async def _rows(conn):
-    rows = await conn.fetch("SELECT connection_key, day, status, provider_usd::float AS provider_usd, details "
+    rows = await conn.fetch("SELECT connection_key, day, status, provider_usd::float AS provider_usd, "
+                            "diff_pct::float AS diff_pct, details "
                             "FROM shared.llm_cost_reconcile WHERE day >= '2026-11-01' AND day < '2026-12-01'")
     return {(r["connection_key"], r["day"]): r for r in rows}
 
@@ -188,8 +194,9 @@ def test_november_without_the_vendor_keys(accounts):
 
     out, rows = _adb(body)
     # the 1,924 % day is flagged; the other main-account days cannot be judged without the Guardrail split
-    assert rows[("acc2", date(2026, 11, 2))]["status"] == "mismatch"
-    assert {rows[("acc2", d)]["status"] for d in NOV if d != date(2026, 11, 2)} == {"no_data"}
+    assert rows[("acc2", ODD_DAY)]["status"] == "mismatch"
+    assert rows[("acc2", ODD_DAY)]["diff_pct"] == pytest.approx(1924.49, abs=0.01)
+    assert {rows[("acc2", d)]["status"] for d in NOV if d != ODD_DAY} == {"no_data"}
     assert all(r["provider_usd"] != 0 for k, r in rows.items() if k[0] == "acc2")       # the lost view never used
     # the LLM serving account and the fallback account are compared, 09/11 included
     assert {rows[("acc1", d)]["status"] for d in NOV} == {"ok"}
@@ -201,7 +208,7 @@ def test_november_without_the_vendor_keys(accounts):
     assert {"acc2-usw2", "bedrock-llm-org"} <= set(out["skipped_disabled"])
     assert {rows[("anthropic-direct", d)]["status"] for d in NOV} == {"not_configured"}
     assert out["coverage"]["compared_pct"] < 10                                      # the vendors are ~92 %
-    assert "2026-11-02" in [m["day"] for m in out["mismatches"] if m["connection_key"] == "acc2"]
+    assert ODD_DAY.isoformat() in [m["day"] for m in out["mismatches"] if m["connection_key"] == "acc2"]
 
 
 def test_november_with_the_vendor_keys_reaches_ninety_percent(accounts):
@@ -226,7 +233,7 @@ def test_november_with_the_vendor_keys_reaches_ninety_percent(accounts):
     assert {rows[("anthropic-direct", d)]["status"] for d in NOV} == {"ok"}
     assert {rows[("openai-direct", d)]["status"] for d in NOV} == {"ok"}
     assert out["coverage"]["compared_pct"] >= 90
-    assert rows[("acc2", date(2026, 11, 2))]["status"] == "mismatch"
+    assert rows[("acc2", ODD_DAY)]["status"] == "mismatch"
     assert status["anthropic-direct"]["usage_secret_name"] == "aa-llm/dev/anthropic-direct-admin-usage"
     assert status["anthropic-direct"]["state"] == "pending"           # December has no stored vendor day yet
     assert "adm-zz" not in json.dumps(out, default=str)
