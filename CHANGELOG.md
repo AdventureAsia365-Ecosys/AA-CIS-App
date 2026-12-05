@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.26.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.25.0...v0.26.0) (2026-12-05)
+
+
+### Features
+
+* axe accessibility ratchet in the kit core and the CIS UI smoke ([#1815](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1815)) ([e577777](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/e577777d09dbc24b72d75b4da9e6b746d2924c39))
+* experiments and claim instruments default to GPT-6 Luna on acc1 ([#1826](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1826)) ([044a126](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/044a12605e221347c4badc2ebfa305e608dd496a))
+* Review Queue opens each review as a full-width workspace ([#1825](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1825)) ([0a19f60](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0a19f60aeedcbd83edeefcb01579a64d263141b7))
+* Review Queue per-day findings and editor with Publish to Master on a person's attestation ([#1820](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1820)) ([ace6582](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/ace65822ee1952e960da9740534bc564f6ff3fb7))
+* show the password rules on the Security page and clear inline errors on Save ([#1818](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1818)) ([157def5](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/157def5000b6d4e43d6c3a74ee3d602c00d4950f))
+* Web Vitals kit reporter, public CIS ingest and the Platform Web Vitals admin page ([#1817](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1817)) ([d63588c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/d63588cc6cbaf4d90b69a47d71de1c8b32e860c7))
+
+
+### Bug Fixes
+
+* bump dompurify to 3.5.0 (GHSA-hrxw-jjj6-2g2j) ([#1812](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1812)) ([9ea44b1](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/9ea44b1089d66c5aad35ccb3570b619efd23fb72))
+* purge the agency's TripPlanner cache on an approval change ([#1811](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1811)) ([8745544](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8745544f2367d499c5a4b90e160f96433a759417))
+* Review Queue days mark source facts per clause, read inline source meal labels, edit heading titles ([#1824](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1824)) ([c271f15](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c271f15aeea96e50e2e148f500c807b2db6faa4b))
+* trustworthy LLM cost reconciliation and vendor cost status ([#1823](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1823)) ([259404b](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/259404b8a4fe548edb9579a86a5c9c23053cecd4))
+
 ## [0.25.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.24.0...v0.25.0) (2026-12-03)
 
 
