@@ -1,7 +1,10 @@
 "use client";
 // app/admin/lab/eval-runs/EvalRuns.tsx — AA-1169: Writing Lab › Eval runs (/admin/lab/eval-runs).
 //
-// Three tabs, read-only and $0 (no model call, no write):
+// Four tabs, read-only and $0 (no model call, no write):
+//   Weekly            AA-1281: the weekly golden-subset eval (WeeklyTab.tsx): settings in force, this week's spend
+//                     against the weekly cap, the verdict per writer against its stored baseline, cost; a row opens
+//                     its run below.
 //   Eval runs         the writing-memory evaluation runs (filters: writer, kind, pre-registration id; server pages)
 //                     -> one run (?run=): its numbers, its arms and its golden samples (verdicts, flagged claims
 //                     per policy class, hard stops) -> one sample (?item=): the source the judge read beside every
@@ -33,6 +36,7 @@ import {
   type ObjectLineage, type RunFilters, type RunItem, type RunsPage, type RunView, type TourFanout,
 } from "@/lib/evalRuns";
 import { ER } from "./messages";
+import WeeklyTab from "./WeeklyTab";
 
 type T = Translator<typeof ER.en>;
 
@@ -87,7 +91,8 @@ export default function EvalRuns() {
     setTabParam(next);
   };
   const tabs = [
-    { key: "runs", label: t("tabRuns") }, { key: "coverage", label: t("tabCoverage") },
+    { key: "runs", label: t("tabRuns") }, { key: "weekly", label: t("tabWeekly") },
+    { key: "coverage", label: t("tabCoverage") },
     { key: "lookup", label: t("tabLookup") },
   ];
   return (
@@ -107,6 +112,7 @@ export default function EvalRuns() {
           : isUuid(runId) ? <RunPanel runId={runId!} t={t} />
           : <RunsList t={t} />
       )}
+      {tab === "weekly" && <WeeklyTab t={t} />}
       {tab === "coverage" && <CoverageTab t={t} />}
       {tab === "lookup" && <LookupTab t={t} />}
     </PageFrame>

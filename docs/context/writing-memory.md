@@ -322,6 +322,23 @@ claims the R1 fire sends on per writer (`instrument.FIRE_SHARE`; a writer withou
 tool measures it by running the fire step alone on a proof's stored control outputs (DRY RUN first, then `--live
 --confirm CONFIRM --cap-usd <n>` within the D12 caps, a per-call cap, ledger rows on `adhoc_aa1051`), printing counts
 only and the `FIRE_SHARE` entry to pin in a reviewed PR.
+**Weekly golden-subset eval (AA-1281)**: once per ISO week (job `golden_weekly_eval`, queued by the api ops sampler
+from Monday 02:00 UTC while `cis.quality.golden_weekly_enabled` is on) today's tour rewrite (`a1`), agency tour writer
+(`t2`) and blog writer (`t9_blog`) rewrite a few FIXED golden samples each (`services/writer_proof/weekly_plan.json`: 10
+per writer chosen once by a seeded hash of their W5 proof's GATE ids; the run takes the first
+`cis.quality.golden_weekly_items_per_stage`, default 3), the pinned claim instrument judges each output, and the
+flagged claims per sample are compared with the stored baseline (`services/writer_proof/weekly.py`): the candidate rows
+of the writer's W5 proof B run (`w5-s1`, `w5-t2`, `w5-t9-r8` then `w5-t9`), else the earliest weekly result of the
+sample, paired on sample id + input hash + judge version. Verdict `non_inferior` / `inferior` (decision.decide, margin
+`cis.quality.golden_weekly_margin_claims`, default 4), `inconclusive` under 3 pairs, `baseline_set` the first week of a
+sample with no baseline. Money: `cis.spend.golden_weekly_cap_usd` (default 1 USD, tech lead 06/12/2026) over every
+ledger row of stage `golden_weekly_eval` in the ISO week; each writer gets an even share of what is left, a sample
+starts only when its reservation fits, the judge gates each call, and the job payload's `cap_usd` makes the gateway's
+run cap refuse past it (`services/writer_proof/weekly_runner.py`). Each writer's run is a `prompt_eval_runs` r2 row
+(`triggered_by` `golden_weekly:<week>:<stage>:<trigger>`, verdict `informative`, `details.weekly` = the report) with
+one candidate `eval_item_result` row per sample; Writing Lab › Eval runs › Weekly
+(`GET /admin/writing-memory/eval-runs/weekly`) lists them by week. Manual run: `python -m
+services.writer_proof.weekly_runner plan` ($0), then `enqueue --confirm CONFIRM`.
 _Avoid_: A/B test (a proof has a fixed pre-registered rule), experiment.
 
 **Scope (writing memory)**:
