@@ -79,6 +79,7 @@ END
 $pre$;
 
 -- ── 1. TripPlanner's share per connection it calls ──────────────────────────────────────────────────────────────
+DROP TABLE IF EXISTS pg_temp.m526_share;      -- a second run in one transaction (the re-run test)
 CREATE TEMP TABLE m526_share ON COMMIT DROP AS
 WITH seed AS (
     SELECT 5.00::numeric AS usd           -- SEED_USD: the first value of an admin-edited row (AI gateway > Budgets)
