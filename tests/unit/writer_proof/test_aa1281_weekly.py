@@ -407,7 +407,8 @@ async def test_a_judge_re_pin_sets_a_new_baseline_that_the_next_week_pairs_with(
     week3 = await wr.run_week(None, now=datetime(2026, 12, 21, 3, 0, tzinfo=timezone.utc), store=store,
                               deps=_deps(store, judge_version="v8:new", claims=3))
     assert {(s["verdict"], s["paired"]) for s in week3["stages"]} == {("non_inferior", 3)}
-    t9 = next(r for r in store.pg.runs.values() if r["create"]["triggered_by"] == "golden_weekly:2026-W52:t9_blog:manual")
+    t9 = next(r for r in store.pg.runs.values()
+              if r["create"]["triggered_by"] == "golden_weekly:2026-W52:t9_blog:manual")
     weekly = t9["finish"]["details"]["weekly"]
     assert weekly["baseline"]["from_weekly"] == 3 and weekly["baseline"]["from_prereg"] == 0
     assert weekly["mean_baseline"] == 2 and weekly["mean_week"] == 3

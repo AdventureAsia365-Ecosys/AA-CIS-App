@@ -27,10 +27,10 @@ sd(d)/sqrt(n); `non_inferior` when bound <= ``cis.quality.golden_weekly_margin_c
 writer gives `inconclusive` (the numbers are still shown).
 
 Money. ``cis.spend.golden_weekly_cap_usd`` (1 USD by default, tech lead 06/12/2026) is the most every weekly run of one
-ISO week (Monday 00:00 UTC) may spend, read from shared.llm_call_log, stage ``golden_weekly_eval``. What is left is split
-between the writers in proportion to what their samples are expected to cost (stage_share); a writer whose share
-cannot start enough samples for a verdict is skipped at $0 (fits_samples). ``weekly_runner plan`` ($0) prints each
-writer's planned share, expected cost and samples that fit. See weekly_runner.py for the stops.
+ISO week (Monday 00:00 UTC) may spend, read from shared.llm_call_log, stage ``golden_weekly_eval``. What is left is
+split between the writers in proportion to what their samples are expected to cost (stage_share); a writer whose
+share cannot start enough samples for a verdict is skipped at $0 (fits_samples). ``weekly_runner plan`` ($0) prints
+each writer's planned share, expected cost and samples that fit. See weekly_runner.py for the stops.
 """
 from __future__ import annotations
 
@@ -320,7 +320,7 @@ async def read_weekly(conn, *, limit: int, now: Optional[datetime] = None) -> di
 
 
 __all__ = ["KIND", "METRIC", "PLAN_PATH", "Plan", "RUNS_SQL", "SCHEDULER", "StagePlan", "TRIGGER_PREFIX", "VERDICTS",
-           "WEEKLY_STAGE", "WEEK_SPEND_SQL", "WRITERS", "WeeklyRefused", "choose_baseline",
-           "decide_stage", "due", "expected_sample_usd", "fits_samples", "iso_week", "load_plan", "min_pairs", "pairs",
-           "plan_week", "prereg_decision", "read_weekly", "run_view", "settings_view", "stage_need", "stage_share", "week_key",
+           "WEEKLY_STAGE", "WEEK_SPEND_SQL", "WRITERS", "WeeklyRefused", "choose_baseline", "decide_stage", "due",
+           "expected_sample_usd", "fits_samples", "iso_week", "load_plan", "min_pairs", "pairs", "plan_week",
+           "prereg_decision", "read_weekly", "run_view", "settings_view", "stage_need", "stage_share", "week_key",
            "weeks_view"]
