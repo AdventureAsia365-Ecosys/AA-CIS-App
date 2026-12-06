@@ -203,6 +203,10 @@ async def test_the_cover_tile_counts_live_tours_without_a_cover():
     assert got == {"count": 3, "oldest_at": None, "total": 12}
     # the page KPI and the tile read one SQL: the served tours (live Master Content + live source)
     assert admin_photos.SERVED_TOURS_SQL in admin_photos.COVER_COVERAGE_SQL
+    # "has a cover" is the cover travellers see: the row catalog.v_tour.cover_photo_path reads (position 1 of the
+    # tour photo view, which needs a rendition and serves a hand-made tour's picked cover), not any matched photo
+    assert "shared.v_tour_photos v WHERE v.tour_id = s.tour_id AND v.position = 1" in admin_photos.COVER_COVERAGE_SQL
+    assert "place_photo" not in admin_photos.COVER_COVERAGE_SQL
 
 
 def test_a_missing_table_marks_only_that_tile_unavailable(client, monkeypatch):
