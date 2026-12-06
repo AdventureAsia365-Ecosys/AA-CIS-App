@@ -244,16 +244,16 @@ jobs:
         run: npx playwright test --project=smoke --project=smoke-public -c playwright.config.ts
 
       # AA-1201 scope 4: the axe records of this run against the baseline (only shrinks). continue-on-error: a finding
-      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`. Not --strict yet:
-      # the signed-in pages are seeded from the first run on main (`axe-gate.mjs update` on this job's artifact); the
-      # seed change adds --strict here, so from then on a page the smoke opens is never outside the ratchet.
+      # fails this step, not the job (see the header); the outcome goes out as the job output `a11y`. --strict (S306):
+      # the signed-in pages were seeded from a run on main (`axe-gate.mjs update` on this job's artifact), so a page
+      # the smoke opens that the baseline does not list fails when it has a finding: no page stays outside the ratchet.
       - name: Accessibility gate (axe)
         id: a11y
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: >-
           node frontend/app/_kit/core/axe-gate.mjs check --baseline tests/e2e/smoke/axe-baseline.json
-          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY"
+          --results tests/e2e/results/smoke/a11y --summary "$GITHUB_STEP_SUMMARY" --strict
 
       # Screenshots and the axe records only. NOT the HTML/JSON reports: a `fill` step title would carry the typed
       # sign-in code. The axe records hold rule, normalised selector and hash only (the input of `axe-gate.mjs update`).
