@@ -1247,6 +1247,10 @@
     "capability": "tenant_content.read|lab.read",
     "module": "api.routers.admin_eval_runs"
   },
+  "GET /admin/writing-memory/eval-runs/weekly": {
+    "capability": "tenant_content.read|lab.read",
+    "module": "api.routers.admin_eval_runs"
+  },
   "GET /admin/writing-memory/eval-runs/{run_id}": {
     "capability": "tenant_content.read|lab.read",
     "module": "api.routers.admin_eval_runs"

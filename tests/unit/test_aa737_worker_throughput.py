@@ -123,7 +123,9 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
                           # AA-1173: the daily read-only compliance DB checks ($0: catalog and CIS table reads)
                           "compliance_db_checks",
                           # AA-1142 follow-up: the external checks from the worker ($0: a few public requests)
-                          "ops_external_check"}
+                          "ops_external_check",
+                          # AA-1281: the weekly golden-subset eval of the writers (paid, under the weekly cap)
+                          "golden_weekly_eval"}
     # AA-1178: the monitoring kinds (background too) have their own slots, so only the long ones depend on `free`
     long_background = background - worker.monitor_kinds()
     assert bool(long_background & set(w.claim_caps(free))) == (free > worker.BACKGROUND_RESERVE)

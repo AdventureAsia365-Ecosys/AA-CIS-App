@@ -289,7 +289,7 @@ async def report_of(store: WeeklyStore, run: StageRun, sample_ids: list[str], ba
 
 async def _finish(store: WeeklyStore, deps: Deps, run: StageRun, weekly: dict) -> float:
     cost = await _spent(store, deps, run)
-    stop = run.stop or ("error" if run.results and run.errors == len(run.results) else "completed")
+    stop = run.stop = run.stop or ("error" if run.results and run.errors == len(run.results) else "completed")
     if run.overspend > 0:
         weekly["overspend_usd"] = run.overspend
     await store.pg.finish_run(run.run_id, {
