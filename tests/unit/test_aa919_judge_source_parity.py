@@ -195,7 +195,11 @@ def test_only_the_r2_runner_imports_the_eval_judge():
                          # AA-1169 (S293): the Eval runs reads rebuild the source the judge read and the judge's
                          # output view of a stored row (judge_source_text / judge_output_text) for a human review;
                          # read-only, they never call the eval judge.
-                         "services/writing_memory/eval_review.py"}
+                         "services/writing_memory/eval_review.py",
+                         # AA-782 (S306): the blog writer A/B operator script builds the judge's evidence view, its
+                         # user prompt, rubric and class list for its own 4-lens panel (stage adhoc_aa782, exec'd by
+                         # hand); it never calls the eval judge.
+                         "scripts/aa782/blog_writer_ab.py"}
 
 
 def test_r2_judges_with_the_parity_source_and_stores_the_claims(monkeypatch):

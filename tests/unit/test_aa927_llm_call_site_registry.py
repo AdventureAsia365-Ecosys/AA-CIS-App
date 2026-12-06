@@ -157,6 +157,10 @@ LOGGED_CALL_SITES: dict[tuple[str, str], tuple[tuple[str, str], ...]] = {
     ("scripts/aa1167/trap_run.py", "_call"): _self("scripts/aa1167/trap_run.py", "_call"),
     # AA-1166 red-team run: the row right after the reply, a billed_unusable row when that write raises.
     ("scripts/aa1166/redteam_run.py", "_call"): _self("scripts/aa1166/redteam_run.py", "_call"),
+    # AA-782 blog writer A/B (stage adhoc_aa782): each function writes its row right after the reply parses
+    # (record_call_with_pool **billed_fields), the billed_unusable row when it does not.
+    ("scripts/aa782/blog_writer_ab.py", "_write"): _self("scripts/aa782/blog_writer_ab.py", "_write"),
+    ("scripts/aa782/blog_writer_ab.py", "_lens_call"): _self("scripts/aa782/blog_writer_ab.py", "_lens_call"),
 }
 
 # (path, enclosing function) -> why no llm_call_log row is written there.
