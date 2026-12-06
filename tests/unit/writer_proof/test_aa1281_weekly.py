@@ -123,7 +123,8 @@ def test_a_changed_input_or_judge_never_pairs():
 def test_no_baseline_sets_one_and_no_result_says_so():
     assert wk.decide_stage(IDS, _rows([1, 2, 3]), {}, margin=4, design=DESIGN, min_pairs=3)["verdict"] == "baseline_set"
     errors = {s: {"verdict": "error"} for s in IDS}
-    assert wk.decide_stage(IDS, errors, _rows([1, 2, 3]), margin=4, design=DESIGN, min_pairs=3)["verdict"] == "no_result"
+    rep = wk.decide_stage(IDS, errors, _rows([1, 2, 3]), margin=4, design=DESIGN, min_pairs=3)
+    assert rep["verdict"] == "no_result"
 
 
 def test_the_margin_comes_from_the_setting():
@@ -133,7 +134,16 @@ def test_the_margin_comes_from_the_setting():
 
 
 def test_min_pairs_is_the_settings_minimum():
-    assert wk.min_pairs() == int(settings.definition(ws.ITEMS_PER_STAGE).min_value) == 3
+    assert wk.min_pairs() == ws.items_floor() == 3
+
+
+def test_the_seed_equals_the_compiled_definitions_once_cis_525_is_compiled():
+    compiled = {d["key"]: d for d in settings.load_definitions() if d["key"] in ws.ALL}
+    if not compiled:
+        pytest.skip("CIS 525 is not compiled in this checkout (the code PR before its migration)")
+    for key, (default, lo, hi) in ws.SEED.items():
+        d = compiled[key]
+        assert (d["default_value"], d["min_value"], d["max_value"]) == (default, lo, hi), key
 
 
 # ── settings readers ───────────────────────────────────────────────────────────────────────────────────────────────

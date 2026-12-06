@@ -40,7 +40,6 @@ from typing import Any, Optional
 from services.writer_proof import decision, instrument
 from services.writer_proof import weekly_settings as ws
 from services.writing_memory import config as cfg
-from shared import settings
 
 WEEKLY_STAGE = cfg.WEEKLY_STAGE         # golden_weekly_eval: the llm_call_log label of every weekly call
 KIND = "golden_weekly_eval"              # the shared.job kind
@@ -181,7 +180,7 @@ def decide_stage(sample_ids: list[str], week: dict[str, dict], baseline: dict[st
 
 def min_pairs() -> int:
     """The fewest paired samples a verdict needs: the minimum the samples-per-writer setting allows."""
-    return int(settings.definition(ws.ITEMS_PER_STAGE).min_value or 1)
+    return ws.items_floor()
 
 
 # ── the admin read ($0, no text) ───────────────────────────────────────────────────────────────────────────────────

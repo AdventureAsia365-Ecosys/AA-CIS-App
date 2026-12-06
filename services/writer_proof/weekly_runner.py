@@ -42,7 +42,7 @@ from shared.llm_client import family_rule
 
 logger = structlog.get_logger()
 
-CLAIMS_DETAIL_BYTES = 9000      # technical-constant: room for the quoted claims under the 16 KiB details CHECK (CIS 284)
+CLAIMS_DETAIL_BYTES = 9000  # technical-constant: room for the quoted claims under the 16 KiB details CHECK (CIS 284)
 
 PREREG_RUN_SQL = """
     SELECT p.id::text AS run_id
@@ -57,7 +57,8 @@ PREREG_RUN_SQL = """
 RESULT_ROWS_SQL = """
     SELECT g.sample_id, g.input_sha256, r.verdict, r.judge_version,
            CASE WHEN jsonb_typeof(r.details->'claims_flagged') = 'number' THEN (r.details->>'claims_flagged')::int
-                WHEN jsonb_typeof(r.details->'judge_claims') = 'array' THEN jsonb_array_length(r.details->'judge_claims')
+                WHEN jsonb_typeof(r.details->'judge_claims') = 'array'
+                     THEN jsonb_array_length(r.details->'judge_claims')
                 ELSE 0 END AS claims
       FROM shared.eval_item_result r
       JOIN shared.eval_golden_item g ON g.item_id = r.item_id
@@ -68,7 +69,8 @@ RESULT_ROWS_SQL = """
 WEEKLY_FIRST_SQL = r"""
     SELECT DISTINCT ON (g.sample_id) g.sample_id, g.input_sha256, r.verdict, r.judge_version, p.id::text AS run_id,
            CASE WHEN jsonb_typeof(r.details->'claims_flagged') = 'number' THEN (r.details->>'claims_flagged')::int
-                WHEN jsonb_typeof(r.details->'judge_claims') = 'array' THEN jsonb_array_length(r.details->'judge_claims')
+                WHEN jsonb_typeof(r.details->'judge_claims') = 'array'
+                     THEN jsonb_array_length(r.details->'judge_claims')
                 ELSE 0 END AS claims
       FROM shared.eval_item_result r
       JOIN shared.prompt_eval_runs p ON p.id = r.run_id
@@ -280,9 +282,8 @@ async def report_of(store: WeeklyStore, run: StageRun, sample_ids: list[str], ba
         baseline = {**baseline, **{s: {**r, "source": "weekly"} for s, r in first.items()}}
     design = wk.prereg_decision(base_info.get("prereg") or run.sp.baseline_preregs[0])
     rep = wk.decide_stage(sample_ids, run.results, baseline, margin=margin, design=design, min_pairs=wk.min_pairs())
-    rep["baseline"] = {**base_info, "from_prereg": sum(1 for s in sample_ids if (baseline.get(s) or {}).get(
-        "source") == "prereg"), "from_weekly": sum(1 for s in sample_ids if (baseline.get(s) or {}).get(
-        "source") == "weekly")}
+    sources = [(baseline.get(s) or {}).get("source") for s in sample_ids]
+    rep["baseline"] = {**base_info, "from_prereg": sources.count("prereg"), "from_weekly": sources.count("weekly")}
     rep["items"] = _items_view(sample_ids, run.results, baseline)
     return rep
 
@@ -346,8 +347,9 @@ def production_deps(pool, plan: wk.Plan, progress=None) -> Deps:
     return Deps(writer_fn=regenerate, judge_fn=judge, flush=r2.flush_call_log, progress=progress)
 
 
-async def run_week(pool, *, trigger: str = "manual", now: Optional[datetime] = None, store: Optional[WeeklyStore] = None,
-                   deps: Optional[Deps] = None, plan: Optional[wk.Plan] = None, progress=None) -> dict:
+async def run_week(pool, *, trigger: str = "manual", now: Optional[datetime] = None,
+                   store: Optional[WeeklyStore] = None, deps: Optional[Deps] = None, plan: Optional[wk.Plan] = None,
+                   progress=None) -> dict:
     """Every writer of the plan, in order, under this ISO week's cap. Returns the job result (no text)."""
     plan = plan or wk.load_plan()
     store = store or WeeklyStore(pool)
