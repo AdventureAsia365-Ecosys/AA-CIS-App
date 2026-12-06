@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.26.0...v0.27.0) (2026-12-06)
+
+
+### Features
+
+* My work tile for live tours without a cover photo ([#1833](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1833)) ([696af4b](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/696af4bf7ace22f55c1322115d662b514e70f043))
+* paired T9 blog writer A/B script (Haiku 5.5 vs Sonnet 5.5, blind 4-lens panel, ledger spend stop) ([#1828](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1828)) ([e404dec](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/e404decaa31b284d6facbbf3fad38c41ee2a7081))
+* seed the staff UI smoke axe baseline and gate it strictly ([#1834](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1834)) ([372fe5b](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/372fe5b024718fa2580ae1925a4a06055ecfe7c6))
+* TripPlanner connection budget shares and its connection-share stop on by default (CIS 526) ([#1832](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1832)) ([8e0c911](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8e0c91122c2929abeeecd5366efbb9cbe0d26607))
+* weekly golden-subset eval of the tour, agency tour and blog writers under a weekly cap ([#1831](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1831)) ([0074a44](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0074a443366b58077865da92ffbc2f4561b9451d))
+* weekly golden-subset eval settings (CIS 525) ([#1830](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1830)) ([821b0a9](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/821b0a966e6b1b1b607b73409f1093949e93fd6a))
+
 ## [0.26.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.25.0...v0.26.0) (2026-12-05)
 
 
