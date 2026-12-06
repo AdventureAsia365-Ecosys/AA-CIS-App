@@ -15510,7 +15510,7 @@
    "app": "cis",
    "area": "spend",
    "label": "Weekly writer check: spending cap per week (USD)",
-   "description": "The most USD the weekly golden-subset eval may spend on AI calls in one ISO week (Monday 00:00 UTC to Sunday 24:00 UTC), read from shared.llm_call_log (stage golden_weekly_eval): every run of that week counts, a manual one included. Each writer gets an even share of what is left when its turn starts; no writer or judge call starts unless the spend so far plus that call's reservation fits, and the job's payload carries the cap so the gateway refuses any call past it (run cap, class eval). Read by services/writer_proof/weekly.py. 0.05-5 USD.",
+   "description": "The most USD the weekly golden-subset eval may spend on AI calls in one ISO week (Monday 00:00 UTC to Sunday 24:00 UTC), read from shared.llm_call_log (stage golden_weekly_eval): every run of that week counts, a manual one included. What is left is split between the writers in proportion to what their samples are expected to cost, and a writer whose share cannot start enough samples for a verdict is skipped that week at no cost; no sample or judge call starts unless the spend so far plus its reservation fits, and the job's payload carries the cap so the gateway refuses any call past it (run cap, class eval). Read by services/writer_proof/weekly.py. 0.05-5 USD.",
    "value_type": "usd",
    "unit": "USD",
    "min_value": 0.05,
@@ -15530,14 +15530,14 @@
      "raise": "More samples fit each week, so the weekly verdict is steadier, but the check costs more every week.",
      "lower": "The check costs less, but fewer samples fit: a writer whose share is too small is skipped that week and shows no verdict.",
      "when": "Raise it together with the samples per writer when the verdicts keep saying there are too few samples; lower it when the month's AI budget is tight.",
-     "example": "With the default of 1 USD, three samples of each of the three writers fit with a little room, about 4 USD a month."
+     "example": "With the default of 1 USD the check costs at most about 4 USD a month. The Weekly tab shows how many samples each writer's share fits; a writer that cannot fit three is skipped that week, so raise the cap when that happens every week."
     },
     "vi": {
      "what": "Số tiền tối đa (đô la Mỹ) mà lượt kiểm writer hằng tuần được tiêu cho các lượt gọi AI trong một tuần, cộng mọi lượt chạy của tuần đó. Lượt kiểm dừng trước bất kỳ lượt gọi nào sẽ vượt trần.",
      "raise": "Mỗi tuần chạy được nhiều mẫu hơn nên kết luận hằng tuần ổn định hơn, nhưng mỗi tuần tốn nhiều tiền hơn.",
      "lower": "Lượt kiểm rẻ hơn nhưng ít mẫu hơn: writer nào được chia quá ít tiền sẽ bị bỏ qua tuần đó và không có kết luận.",
      "when": "Tăng cùng với số mẫu mỗi writer khi kết luận cứ báo quá ít mẫu; giảm khi ngân sách AI của tháng đang eo hẹp.",
-     "example": "Với mặc định 1 USD, mỗi writer trong ba writer chạy được ba mẫu và còn dư một chút, khoảng 4 USD mỗi tháng."
+     "example": "Với mặc định 1 USD, lượt kiểm tốn tối đa khoảng 4 USD mỗi tháng. Tab Hằng tuần cho biết phần tiền của mỗi writer đủ cho bao nhiêu mẫu; writer nào không đủ ba mẫu thì bị bỏ qua tuần đó, nên hãy tăng trần khi tuần nào cũng bị như vậy."
     }
    }
   },

@@ -20,6 +20,7 @@ cost cap; root ecosystem audit section 7.1, risk 9). The code PR that reads thes
 
 ## Changed
 - Nothing runs differently on apply: no value row is seeded and nothing on main reads the keys until the code PR.
+- Review fix: the cap's description and guide no longer promise that three samples of each writer fit in 1 USD (not measured); they say the cap is split by what each writer's samples cost, a writer that cannot fit enough samples for a verdict is skipped that week, and the Weekly tab shows how many fit. `compiled_defaults.json` regenerated.
 
 ## Tradeoffs
 - No new table: the weekly runs are rows of `shared.prompt_eval_runs` / `shared.eval_item_result` (so no DM-7.1
