@@ -115,6 +115,11 @@ NOT_LATER = {
     # test_aa1143_migration_455_456 applies it the DB Migrate way and undoes it, so this module never sees its rows.
     "456_aa1143_connection_budget_seed_and_cap_v2.sql": "skipped by the conftest replay (catalog recipe); "
                                                         "test_aa1143_migration_455_456 applies and undoes it",
+    # AA-1280 (S306): 526 seeds tripplanner budget rows only on a connection that already has a total row, which the
+    # replay never writes (456's seed is skipped), and edits one settings definition: on the replay DB it writes nothing
+    # these tables hold; test_aa1280_migration_526 runs it on invented connections in a rolled-back transaction.
+    "526_aa1280_tripplanner_connection_shares.sql": "writes budget rows only where a total exists (never in the "
+                                                     "replay); test_aa1280_migration_526 covers it",
 }
 # AA-1042 (S269): the Opus 4.6 / 4.5 candidates CIS 376 switches on for their Anthropic API row (acc3 rows stay off).
 API_ONLY_376 = {"opus-4-6": "claude-opus-4-6", "opus-4-5": "claude-opus-4-5-20251101"}
