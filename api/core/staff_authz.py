@@ -762,6 +762,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # AA-1039 R6 slice 3 / AA-1035 R2: the Writing Lab stage read, no text (Lab R, as the release reads)
     ("GET", "/admin/writing-memory/lab/{writer}"): _LAB_READ,
     ("GET", "/admin/writing-memory/eval-runs"): _LAB_READ,   # AA-1169 Eval runs: the lists carry no text (Lab R)
+    ("GET", "/admin/writing-memory/eval-runs/weekly"): _LAB_READ,   # AA-1281 weekly golden eval: counts, no text
     ("GET", "/admin/writing-memory/eval-runs/{run_id}"): _LAB_READ,
     ("GET", "/admin/writing-memory/eval-runs/{run_id}/items/{item_id}"): _LAB_TEXT_READ,   # writer text, logged
     # AA-1048 W2: claim ground truth (admin_claim_labels.py): writes ai.admin, counts Lab R, finals Lab text read

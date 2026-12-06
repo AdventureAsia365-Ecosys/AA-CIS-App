@@ -185,7 +185,7 @@ def test_the_deploy_blocking_kinds_are_the_ones_not_safe_to_rerun():
 
     load_kinds()
     assert sorted(k.name for k in registry.kinds().values() if k.deploy_blocking) == [
-        "data_erasure", "s1_batch_ingest", "writing_memory_r2", "writing_memory_shadow"]
+        "data_erasure", "golden_weekly_eval", "s1_batch_ingest", "writing_memory_r2", "writing_memory_shadow"]
 
 
 @pytest.mark.asyncio

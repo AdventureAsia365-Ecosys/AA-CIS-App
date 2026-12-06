@@ -59,6 +59,10 @@ The AA-832 chain (EventBridge -> ops-probe Lambda -> admin POST -> shared.job ->
 - AA-922: each tick also queues the weekly writing-memory KPI job (`writing_memory_kpi_weekly`, $0) for the last full
   ISO week (idempotency key per week: one job a week). Field `writing_memory_kpi_weekly` (the job id) or
   `writing_memory_kpi_weekly_error`.
+- AA-1281: each tick also queues the weekly golden-subset eval of the writers (`golden_weekly_eval`, paid, under the
+  weekly cap `cis.spend.golden_weekly_cap_usd`) once per ISO week from Monday 02:00 UTC (idempotency key per week; one
+  indexed EXISTS a tick once the week's run exists), while `cis.quality.golden_weekly_enabled` is on. Field
+  `golden_weekly_eval` or `golden_weekly_eval_error`.
 - AA-913: each tick also reconciles the platform alert recipients with SNS
   (shared/alert_recipients.periodic_reconcile: one ListSubscriptionsByTopic, throttled like a page view; a no-op
   when ALERTS_TOPIC_ARN / ALERT_BOOTSTRAP_EMAIL are unset). An address removed on the admin page while its
@@ -661,6 +665,8 @@ async def sample_once(pool, client, kinds: Optional[dict] = None,
     await _guarded_part(_s.tick_part(pool, kinds, ts, out), out, "ops_status_sample_error", timeout=5.0)  # AA-1140
     await _guarded_part(_c.tick_part(pool, kinds, ts, out), out, "compliance_db_checks_error", timeout=5.0)  # AA-1173
     await _guarded_part(_x.tick_part(pool, kinds, ts, out), out, "ops_external_check_error", timeout=5.0)  # AA-1142
+    from services.jobs import golden_weekly_job as _g
+    await _guarded_part(_g.tick_part(pool, kinds, ts, out), out, "golden_weekly_eval_error", timeout=5.0)  # AA-1281
 
     try:
         await asyncio.wait_for(_jobs_part(pool, kinds, out), timeout=part_timeout_s)

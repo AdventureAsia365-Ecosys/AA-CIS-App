@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "golden-weekly-v1",
+  "registered_on": "2026-12-06",
+  "pick_rule": "per writer: the GATE sample of its baseline pre-registration, ordered by sha256('aa1281-weekly:' + sample_id), first 10; chosen once from the ids alone, never from results",
+  "judge": {
+    "instrument": "aa1048-two-step-v7",
+    "model_key": "gpt-6-luna-openai",
+    "connection": "openai-direct"
+  },
+  "stages": [
+    {
+      "stage": "s1",
+      "writer": "a1",
+      "baseline_preregs": ["w5-s1"],
+      "sample_ids": ["s1-015", "s1-072", "s1-007", "s1-002", "s1-061", "s1-031", "s1-036", "s1-028", "s1-004", "s1-060"]
+    },
+    {
+      "stage": "t2",
+      "writer": "t2",
+      "baseline_preregs": ["w5-t2"],
+      "sample_ids": ["t2-039", "t2-067", "t2-052", "t2-026", "t2-020", "t2-064", "t2-037", "t2-018", "t2-028", "t2-068"]
+    },
+    {
+      "stage": "t9_blog",
+      "writer": "t9_blog",
+      "baseline_preregs": ["w5-t9-r8", "w5-t9"],
+      "sample_ids": ["t9b-029", "t9b-024", "t9b-006", "t9b-020", "t9b-034", "t9b-025", "t9b-014", "t9b-008", "t9b-028",
+                     "t9b-013"]
+    }
+  ]
+}

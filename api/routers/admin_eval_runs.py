@@ -4,6 +4,11 @@ eval_review.py says what each read holds).
   GET /admin/writing-memory/eval-runs?writer=&run_kind=&prereg=&limit=&offset=
                                      the writing-memory evaluation runs, newest first: kind, writer, verdict, stop
                                      reason, cost, pre-registration id and arm, result rows per verdict (no text)
+  GET /admin/writing-memory/eval-runs/weekly?limit=
+                                     AA-1281: the weekly golden-subset eval: its settings in force, this ISO week's
+                                     spend against the weekly cap and the last weekly runs grouped by week (verdict per
+                                     writer, paired samples, flagged claims per sample against the baseline, cost; no
+                                     text). Each run opens like any other run below.
   GET /admin/writing-memory/eval-runs/{run_id}
                                      one run and its golden items, each with its rows (arm, mode, verdict, failure
                                      codes, hard stop, judge claims counted per policy class; no text)
@@ -58,6 +63,17 @@ async def list_eval_runs(request: Request, writer: Optional[Writer] = None, run_
         async with _pool(request).acquire() as conn:
             return await eval_review.list_runs(conn, writer=writer, run_kind=run_kind, prereg=prereg, limit=limit,
                                                offset=offset)
+    except asyncpg.exceptions.UndefinedTableError:
+        raise _unavailable()
+
+
+@router.get("/weekly")
+async def get_weekly_eval(request: Request, limit: int = Query(30, ge=1, le=200)) -> dict:
+    """Declared before /{run_id} (a literal path first)."""
+    from services.writer_proof import weekly
+    try:
+        async with _pool(request).acquire() as conn:
+            return await weekly.read_weekly(conn, limit=limit)
     except asyncpg.exceptions.UndefinedTableError:
         raise _unavailable()
 

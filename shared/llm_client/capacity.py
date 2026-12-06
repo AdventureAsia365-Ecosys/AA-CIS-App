@@ -91,6 +91,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "embedding_reembed": BULK, "writing_memory_mine": BULK, "writing_memory_r0": BULK, "writing_memory_r2": BULK,
     "place_embed_fill": BULK,    # AA-1263: missing geo.tour_place embeddings (dry run $0, a fill is capped)
     "writing_memory_shadow": BULK, "writing_signal_backfill": BULK, "writing_signal_fact_filter": BULK,
+    "golden_weekly_eval": BULK,  # AA-1281: the weekly golden-subset eval of the writers (paid, weekly cap)
     # prod: tenant work someone waits for
     "t2_rewrite": PROD, "t7_slate": PROD, "t8_angles": PROD, "t9_write": PROD, "supply_content_draft": PROD,
     # dev: the probes (never held: a held probe could not close a circuit)

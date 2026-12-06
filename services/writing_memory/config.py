@@ -67,6 +67,9 @@ CHANGE_EVAL_STAGE = "adhoc_aa900"
 # the D12 caps (writer_proof/prereg.py), not the learning-loop month cap, so it is not in MEMORY_STAGES.
 W5_STAGE = "adhoc_aa1051"
 EVAL_LOG_STAGES = (EVAL_STAGE, CHANGE_EVAL_STAGE, W5_STAGE)
+# AA-1281: the label of the weekly golden-subset eval (services/writer_proof/weekly.py). Its own budget, the setting
+# cis.spend.golden_weekly_cap_usd per ISO week, so it is neither in MEMORY_STAGES nor an R2 log stage.
+WEEKLY_STAGE = "golden_weekly_eval"
 SHADOW_STAGE = "writing_memory_shadow"  # the llm_call_log label of every shadow call (no judge, no route of its own)
 R2_RUN_CAP_USD = 10.0            # E4 / D3: <= $10 per R2 run; a run may be given a LOWER cap, never a higher one
 SHADOW_RUN_CAP_USD = 7.0         # qlint: allow a dollar cap (cost-cuts K3: T2 50 x $0.10 + 20 x $0.10), not a score
