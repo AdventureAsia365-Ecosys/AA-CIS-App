@@ -18,7 +18,7 @@ export const ER = defineMessages(
     // weekly golden eval
     weeklyTitle: "Weekly writer check",
     weeklyHelp:
-      "Once a week a few fixed golden samples per writer (tour rewrite, agency tour writer, blog writer) are rewritten by today's writers and checked sentence by sentence against their source. Each writer is compared with its stored result: non_inferior means not worse within the margin, inferior means more flagged sentences than the margin allows. The weekly spending cap stops the check before it is passed. Open a row to read its samples.",
+      "Once a week a few fixed golden samples per writer (tour rewrite, agency tour writer, blog writer) are rewritten by today's writers and checked sentence by sentence against their source. Each writer is compared with its stored result: non_inferior means not worse within the margin, inferior means more flagged sentences than the margin allows. The weekly spending cap is split between the writers by what their samples cost and stops the check before it is passed; a writer whose share cannot start enough samples for a verdict is skipped that week. Open a row to read its samples.",
     weeklyThisWeek: (week: string) => `Spent in ${week}`,
     weeklyCapLeft: (cap: string, left: string) => `cap ${cap} · left ${left}`,
     weeklySchedule: "Weekly schedule",
@@ -30,7 +30,8 @@ export const ER = defineMessages(
     weeklyMargin: "Margin (flagged sentences per sample)",
     weeklyMarginHint: "Upper bound above it means worse",
     weeklyPaired: (paired: number, planned: number) => `${paired} of ${planned} compared`,
-    weeklySkipped: (why: string) => `skipped: ${why}`,
+    weeklySkipped: (fits: number, planned: number, share: string, need: string) =>
+      `skipped: its share ${share} fits ${fits} of ${planned} samples (needs ${need})`,
     weeklyNone: "No weekly check has run yet",
     colWeek: "Week",
     colPaired: "Compared",
@@ -186,7 +187,7 @@ export const ER = defineMessages(
     loadError: "Không tải được phần này.",
     weeklyTitle: "Kiểm writer hằng tuần",
     weeklyHelp:
-      "Mỗi tuần một lần, vài mẫu golden cố định của mỗi writer (viết lại tour, viết tour cho đại lý, viết blog) được các writer hiện tại viết lại và kiểm từng câu với nguồn. Mỗi writer được so với kết quả đã lưu: non_inferior là không kém hơn trong biên cho phép, inferior là có nhiều câu bị đánh dấu hơn biên cho phép. Trần chi tiêu hằng tuần dừng lượt kiểm trước khi vượt. Mở một dòng để đọc các mẫu.",
+      "Mỗi tuần một lần, vài mẫu golden cố định của mỗi writer (viết lại tour, viết tour cho đại lý, viết blog) được các writer hiện tại viết lại và kiểm từng câu với nguồn. Mỗi writer được so với kết quả đã lưu: non_inferior là không kém hơn trong biên cho phép, inferior là có nhiều câu bị đánh dấu hơn biên cho phép. Trần chi tiêu hằng tuần được chia cho các writer theo chi phí mẫu của từng writer và dừng lượt kiểm trước khi vượt; writer nào được chia không đủ tiền để chạy đủ số mẫu cho một kết luận thì bị bỏ qua tuần đó. Mở một dòng để đọc các mẫu.",
     weeklyThisWeek: (week: string) => `Đã chi trong ${week}`,
     weeklyCapLeft: (cap: string, left: string) => `trần ${cap} · còn ${left}`,
     weeklySchedule: "Lịch hằng tuần",
@@ -198,7 +199,8 @@ export const ER = defineMessages(
     weeklyMargin: "Biên (câu bị đánh dấu mỗi mẫu)",
     weeklyMarginHint: "Cận trên vượt biên nghĩa là kém hơn",
     weeklyPaired: (paired: number, planned: number) => `so được ${paired} / ${planned}`,
-    weeklySkipped: (why: string) => `bỏ qua: ${why}`,
+    weeklySkipped: (fits: number, planned: number, share: string, need: string) =>
+      `bỏ qua: phần tiền ${share} chỉ đủ ${fits} / ${planned} mẫu (cần ${need})`,
     weeklyNone: "Chưa có lượt kiểm hằng tuần nào",
     colWeek: "Tuần",
     colPaired: "So được",

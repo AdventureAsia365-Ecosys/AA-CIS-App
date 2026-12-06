@@ -13,10 +13,14 @@ byte for byte, its reply identity checked), and the judge must be of another mod
 quality_signal.eval_run = the run id (no tenant usage, no production stage).
 
 Stops (the weekly cap ``cis.spend.golden_weekly_cap_usd`` is read once per job):
-  * each writer's share = what the ISO week has left (cap - every golden_weekly_eval ledger row since Monday 00:00 UTC)
-    divided by the writers still to run; a writer whose share is below one sample's reservation is skipped at $0;
-  * before each sample: the run's ledger spend + the sample's reservation (r2.item_estimate: the median logged cost of
-    the writer's last candidate samples x the R2 margin) must fit the share, else the run stops (budget_cap);
+  * each writer's share = what the ISO week has left (cap - every golden_weekly_eval ledger row since Monday 00:00 UTC),
+    split in proportion to the needs of the writers still to run (weekly.stage_need: n - 1 samples at the expected cost
+    + one reservation); a writer whose share fits fewer samples than a verdict needs (weekly.fits_samples <
+    weekly.min_pairs) is skipped at $0 and its run row says so (verdict skipped, stop budget_cap), its money left to
+    the writers after it;
+  * before each sample: the run's ledger spend + the sample's reservation (r2.item_estimate's reserve: the median
+    logged cost of the writer's last candidate samples, writer and judge, x the R2 margin, + R2's judge allowance) must
+    fit the share, else the run stops (budget_cap);
   * the judge checks every call's worst case against the share (instrument._Output), so it never passes it;
   * the job payload carries ``cap_usd`` (the weekly cap when queued): the gateway's run cap (shared/llm_client/run_cap,
     class eval) refuses any call once the job's ledger spend reaches it.
@@ -65,9 +69,11 @@ RESULT_ROWS_SQL = """
      WHERE r.run_id = $1::uuid AND r.arm = 'candidate' AND r.mode = 'regenerate' AND r.verdict IN ('pass', 'fail')
        AND g.sample_id = ANY($2::text[])
 """
-# The earliest weekly result of each sample (the baseline of a sample the proofs never measured), other runs only.
+# The earliest weekly result of each (sample, input hash, judge version), other runs only: the baseline of a sample
+# the proof never measured, or measured on another golden input or with another judge (weekly.choose_baseline).
 WEEKLY_FIRST_SQL = r"""
-    SELECT DISTINCT ON (g.sample_id) g.sample_id, g.input_sha256, r.verdict, r.judge_version, p.id::text AS run_id,
+    SELECT DISTINCT ON (g.sample_id, g.input_sha256, r.judge_version)
+           g.sample_id, g.input_sha256, r.verdict, r.judge_version, p.id::text AS run_id,
            CASE WHEN jsonb_typeof(r.details->'claims_flagged') = 'number' THEN (r.details->>'claims_flagged')::int
                 WHEN jsonb_typeof(r.details->'judge_claims') = 'array'
                      THEN jsonb_array_length(r.details->'judge_claims')
@@ -78,7 +84,7 @@ WEEKLY_FIRST_SQL = r"""
      WHERE p.pipeline = 'writing_memory' AND p.triggered_by LIKE 'golden\_weekly:%' AND p.writer = $1
        AND p.id <> $3::uuid AND r.arm = 'candidate' AND r.mode = 'regenerate' AND r.verdict IN ('pass', 'fail')
        AND g.sample_id = ANY($2::text[])
-     ORDER BY g.sample_id, r.created_at, r.result_id
+     ORDER BY g.sample_id, g.input_sha256, r.judge_version, r.created_at, r.result_id
 """
 
 
@@ -102,10 +108,11 @@ class WeeklyStore:
             rows = await conn.fetch(RESULT_ROWS_SQL, run_id, sample_ids)
         return {r["sample_id"]: dict(r) for r in rows}
 
-    async def weekly_first(self, writer: str, sample_ids: list[str], exclude_run: str) -> dict[str, dict]:
+    async def weekly_first(self, writer: str, sample_ids: list[str], exclude_run: str) -> dict[tuple, dict]:
+        """(sample id, input hash, judge version) -> the earliest weekly row of that key."""
         async with self.pool.acquire() as conn:
             rows = await conn.fetch(WEEKLY_FIRST_SQL, writer, sample_ids, exclude_run)
-        return {r["sample_id"]: dict(r) for r in rows}
+        return {(r["sample_id"], r["input_sha256"], r["judge_version"]): dict(r) for r in rows}
 
 
 @dataclass
@@ -217,13 +224,24 @@ async def plan_items(store: WeeklyStore, sp: wk.StagePlan, n: int) -> tuple[dict
 
 
 async def baseline_of(store: WeeklyStore, sp: wk.StagePlan, sample_ids: list[str]) -> tuple[dict, dict]:
-    """(sample id -> baseline row, {prereg, run_id}) from the first baseline pre-registration with a B run."""
+    """(sample id -> the proof's row, {prereg, run_id}) from the first baseline pre-registration with a B run. Whether a
+    row can pair (same input hash and judge version as this week's result) is decided after the run
+    (weekly.choose_baseline)."""
     for pre in sp.baseline_preregs:
         run_id = await store.prereg_run(pre, sp.writer)
         if run_id:
-            rows = await store.result_rows(run_id, sample_ids)
-            return {s: {**r, "source": "prereg"} for s, r in rows.items()}, {"prereg": pre, "run_id": run_id}
+            return await store.result_rows(run_id, sample_ids), {"prereg": pre, "run_id": run_id}
     return {}, {"prereg": None, "run_id": None}
+
+
+async def stage_estimate(store: WeeklyStore, sp: wk.StagePlan, n: int) -> dict:
+    """$0: one writer's per-sample reservation (`r2.item_estimate`'s reserve: the writer path plus R2's judge
+    allowance, from the ledger median of its last candidate samples, whose logged cost covers their judge), the
+    expected cost of a sample and what n samples need (weekly.stage_need)."""
+    est = r2.item_estimate(sp.writer, await store.pg.item_cost_samples(sp.writer))
+    reserve, expected = float(est["reserve_usd"]), wk.expected_sample_usd(est)
+    return {"reserve_usd": reserve, "expected_usd": expected, "need_usd": wk.stage_need(n, reserve, expected),
+            "estimate_source": est["source"], "cost_samples": est["samples"]}
 
 
 async def _views_for(store: WeeklyStore, writer: str, cache: dict, tenant_id: Optional[str]):
@@ -273,13 +291,13 @@ def _items_view(sample_ids: list[str], week: dict, baseline: dict) -> list[dict]
     return out
 
 
-async def report_of(store: WeeklyStore, run: StageRun, sample_ids: list[str], baseline: dict, base_info: dict, *,
+async def report_of(store: WeeklyStore, run: StageRun, sample_ids: list[str], prereg: dict, base_info: dict, *,
                     margin: float) -> dict:
-    """The weekly report of a finished writer run (weekly.decide_stage on the paired samples)."""
-    missing = [s for s in sample_ids if s not in baseline]
-    if missing:
-        first = await store.weekly_first(run.sp.writer, missing, run.run_id)
-        baseline = {**baseline, **{s: {**r, "source": "weekly"} for s, r in first.items()}}
+    """The weekly report of a finished writer run (weekly.decide_stage on the paired samples). The baseline of each
+    measured sample is chosen against this week's input hash and judge version (weekly.choose_baseline)."""
+    measured = [s for s in sample_ids if (run.results.get(s) or {}).get("verdict") in ("pass", "fail")]
+    first = await store.weekly_first(run.sp.writer, measured, run.run_id) if measured else {}
+    baseline = wk.choose_baseline(sample_ids, run.results, prereg, first)
     design = wk.prereg_decision(base_info.get("prereg") or run.sp.baseline_preregs[0])
     rep = wk.decide_stage(sample_ids, run.results, baseline, margin=margin, design=design, min_pairs=wk.min_pairs())
     sources = [(baseline.get(s) or {}).get("source") for s in sample_ids]
@@ -301,18 +319,9 @@ async def _finish(store: WeeklyStore, deps: Deps, run: StageRun, weekly: dict) -
     return cost
 
 
-async def run_stage(store: WeeklyStore, deps: Deps, plan: wk.Plan, sp: wk.StagePlan, *, share: float, n: int,
-                    margin: float, week: str, trigger: str) -> dict:
-    """One writer of the week. Returns its report (also stored in the run's details.weekly)."""
-    gs, items = await plan_items(store, sp, n)
-    sample_ids = [it["sample_id"] for it in items]
-    reserve = r2.item_estimate(sp.writer, await store.pg.item_cost_samples(sp.writer))["item_usd"]
-    head = {"stage": sp.stage, "writer": sp.writer, "week": week, "trigger": trigger, "share_usd": share,
-            "reserve_usd": reserve, "golden_set": f"{gs['name']}@{gs['version']}", "plan": plan.id}
-    if share < reserve:
-        return {**head, "verdict": "skipped", "skipped_reason": "budget_short", "cost_usd": 0.0}
-    baseline, base_info = await baseline_of(store, sp, sample_ids)
-    run_id = await store.pg.create_run({
+async def _open_run(store: WeeklyStore, plan: wk.Plan, sp: wk.StagePlan, gs: dict, head: dict, *, share: float,
+                    week: str, trigger: str) -> str:
+    return await store.pg.create_run({
         "prompt_version": r2.prompt_version(sp.writer, None, plan.model_key, plan.instrument),
         "triggered_by": f"{wk.TRIGGER_PREFIX}:{week}:{sp.stage}:{trigger}"[:128], "run_kind": "r2",
         "writer": sp.writer, "release_id": None, "golden_set_id": gs["set_id"], "tiers": [], "cost_cap_usd": share,
@@ -320,11 +329,34 @@ async def run_stage(store: WeeklyStore, deps: Deps, plan: wk.Plan, sp: wk.StageP
         "details": {"weekly": head, "log_stage": wk.WEEKLY_STAGE, "candidate": "current",
                     "judge": {"model_key": plan.model_key, "connection": plan.connection, "pinned": True,
                               "instrument": plan.instrument}}})
+
+
+async def run_stage(store: WeeklyStore, deps: Deps, plan: wk.Plan, sp: wk.StagePlan, *, share: float, n: int,
+                    margin: float, week: str, trigger: str, est: Optional[dict] = None) -> dict:
+    """One writer of the week. Returns its report (also stored in the run's details.weekly). A writer whose share fits
+    fewer samples than a verdict needs (weekly.min_pairs) at its expected cost is skipped at $0: its run row is still
+    stored (stop budget_cap, verdict skipped), so the Weekly tab shows the week skipped it."""
+    gs, items = await plan_items(store, sp, n)
+    sample_ids = [it["sample_id"] for it in items]
+    est = est or await stage_estimate(store, sp, len(items))
+    reserve, expected = est["reserve_usd"], est["expected_usd"]
+    fits = wk.fits_samples(share, reserve, expected, len(items))
+    head = {"stage": sp.stage, "writer": sp.writer, "week": week, "trigger": trigger, "share_usd": share,
+            "reserve_usd": reserve, "expected_usd": expected, "need_usd": est["need_usd"], "fits_samples": fits,
+            "estimate_source": est["estimate_source"], "golden_set": f"{gs['name']}@{gs['version']}", "plan": plan.id}
+    run_id = await _open_run(store, plan, sp, gs, head, share=share, week=week, trigger=trigger)
     run = StageRun(sp, run_id, share, datetime.now(timezone.utc), reserve)
     weekly = dict(head)
+    if fits < min(wk.min_pairs(), len(items)):
+        run.stop = "budget_cap"
+        weekly.update({"verdict": "skipped", "skipped_reason": "budget_short", "planned": len(items), "measured": 0,
+                       "paired": 0})
+        weekly["cost_usd"] = round(await _finish(store, deps, run, weekly), 6)
+        return {**weekly, "run_id": run_id, "stop_reason": run.stop}
+    prereg, base_info = await baseline_of(store, sp, sample_ids)
     try:
         await _loop(store, deps, run, items, gs, plan.model_key)
-        weekly.update(await report_of(store, run, sample_ids, baseline, base_info, margin=margin))
+        weekly.update(await report_of(store, run, sample_ids, prereg, base_info, margin=margin))
         if run.stop == "budget_cap":
             weekly["stopped"] = "budget_cap"
     except Exception as e:  # noqa: BLE001 — the run row is always finished, then the error is re-raised
@@ -359,15 +391,19 @@ async def run_week(pool, *, trigger: str = "manual", now: Optional[datetime] = N
     cap, n, margin = ws.cap_usd(), ws.items_per_stage(), ws.margin_claims()
     week, start = wk.iso_week(now or datetime.now(timezone.utc))
     spent_before = await store.week_spend(start)
+    ests = {sp.stage: await stage_estimate(store, sp, n) for sp in plan.stages}
     out: dict[str, Any] = {"week": week, "trigger": trigger, "cap_usd": cap, "items_per_stage": n,
-                           "margin_claims": margin, "spent_before_usd": round(spent_before, 6), "stages": []}
+                           "margin_claims": margin, "spent_before_usd": round(spent_before, 6),
+                           "stages_need_usd": round(sum(e["need_usd"] for e in ests.values()), 6), "stages": []}
     for i, sp in enumerate(plan.stages):
         deps.family_models = await r2.check_judge_family(sp.writer, plan.model_key)   # R2Refused at $0
-        share = wk.stage_share(cap, await store.week_spend(start), len(plan.stages) - i)
-        rep = await run_stage(store, deps, plan, sp, share=share, n=n, margin=margin, week=week, trigger=trigger)
+        needs = [ests[s.stage]["need_usd"] for s in plan.stages[i:]]
+        share = wk.stage_share(cap, await store.week_spend(start), needs)
+        rep = await run_stage(store, deps, plan, sp, share=share, n=n, margin=margin, week=week, trigger=trigger,
+                              est=ests[sp.stage])
         out["stages"].append({k: rep.get(k) for k in ("stage", "writer", "run_id", "verdict", "paired", "planned",
                                                       "mean_diff", "upper_bound", "cost_usd", "stop_reason",
-                                                      "skipped_reason", "share_usd")})
+                                                      "skipped_reason", "share_usd", "need_usd", "fits_samples")})
     out["spent_after_usd"] = round(await store.week_spend(start), 6)
     out["run_cost_usd"] = round(out["spent_after_usd"] - spent_before, 6)
     logger.info("golden_weekly_done", week=week, trigger=trigger, cost_usd=out["run_cost_usd"],
@@ -384,15 +420,28 @@ async def dry_plan(pool, *, now: Optional[datetime] = None) -> dict:
     store = WeeklyStore(pool)
     await settings.ensure_fresh(pool)
     week, start = wk.iso_week(now or datetime.now(timezone.utc))
-    n = ws.items_per_stage()
-    out = {"week": week, "settings": wk.settings_view(), "spent_usd": await store.week_spend(start), "stages": []}
+    n, cap, floor = ws.items_per_stage(), ws.cap_usd(), wk.min_pairs()
+    spent = await store.week_spend(start)
+    out: dict[str, Any] = {"week": week, "settings": wk.settings_view(), "spent_usd": spent, "min_pairs": floor,
+                           "stages": []}
+    ests: dict[str, dict] = {}
     for sp in plan.stages:
         _gs, items = await plan_items(store, sp, n)
         ids = [it["sample_id"] for it in items]
         base, info = await baseline_of(store, sp, ids)
-        est = r2.item_estimate(sp.writer, await store.pg.item_cost_samples(sp.writer))
-        out["stages"].append({"stage": sp.stage, "samples": ids, "baseline": info, "baseline_pairs": len(base),
-                              "reserve_usd": est["item_usd"], "estimate_source": est["source"]})
+        ests[sp.stage] = await stage_estimate(store, sp, len(ids))
+        out["stages"].append({"stage": sp.stage, "samples": ids, "baseline": info, "baseline_rows": len(base),
+                              "baseline_judge_versions": sorted({str(r.get("judge_version")) for r in base.values()}),
+                              **ests[sp.stage]})
+    view = wk.plan_week(cap, spent, ests, n=n, floor=floor)
+    for st in out["stages"]:
+        st.update(view[st["stage"]])
+    out["stages_need_usd"] = round(sum(e["need_usd"] for e in ests.values()), 6)
+    out["warnings"] = [f"{s['stage']}: its planned share {s['share_usd']} USD fits {s['fits_samples']} of {n} samples "
+                       f"(a verdict needs {floor}): it is skipped at $0" for s in out["stages"] if not s["runs"]]
+    if spent + out["stages_need_usd"] > cap + 1e-9:
+        out["warnings"].append(f"{n} samples of every writer need about {out['stages_need_usd']} USD and the week has "
+                               f"spent {round(spent, 6)}; the cap {ws.CAP_USD} is {cap} USD")
     return out
 
 
@@ -426,7 +475,7 @@ async def _main(argv=None) -> int:
 
 __all__ = ["CLAIMS_DETAIL_BYTES", "Deps", "PREREG_RUN_SQL", "RESULT_ROWS_SQL", "StageRun", "WEEKLY_FIRST_SQL",
            "WeeklyStore", "baseline_of", "dry_plan", "one_sample", "plan_items", "production_deps", "report_of",
-           "result_row", "run_stage", "run_week"]
+           "result_row", "run_stage", "run_week", "stage_estimate"]
 
 if __name__ == "__main__":
     raise SystemExit(asyncio.run(_main()))

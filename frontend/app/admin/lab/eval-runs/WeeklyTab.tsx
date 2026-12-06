@@ -28,7 +28,10 @@ const tiles: React.CSSProperties = {
 const NO_ROWS: WeeklyRun[] = [];
 
 function pairedCell(r: WeeklyRun, t: T): React.ReactNode {
-  if (r.skipped_reason) return <span style={{ fontSize: TYPE.caption }}>{t("weeklySkipped", r.skipped_reason)}</span>;
+  if (r.skipped_reason) {
+    return <span style={{ fontSize: TYPE.caption }}>
+      {t("weeklySkipped", r.fits_samples ?? 0, r.planned ?? 0, usd(r.share_usd), usd(r.need_usd))}</span>;
+  }
   return <span style={{ fontSize: TYPE.caption }}>{t("weeklyPaired", r.paired ?? 0, r.planned ?? 0)}</span>;
 }
 

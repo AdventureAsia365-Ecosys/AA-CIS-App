@@ -79,9 +79,29 @@ def test_iso_week_and_schedule():
     assert wk.week_key("2026-W50") == "golden_weekly_eval:2026-W50"
 
 
-@pytest.mark.parametrize("cap,spent,left,share", [(1.0, 0.0, 3, 0.333333), (1.0, 0.4, 2, 0.3), (1.0, 1.2, 1, 0.0)])
-def test_each_writer_gets_an_even_share_of_what_the_week_has_left(cap, spent, left, share):
-    assert wk.stage_share(cap, spent, left) == share
+@pytest.mark.parametrize("cap,spent,needs,share", [
+    (1.0, 0.0, [0.3, 0.3, 0.3], 0.333333), (1.0, 0.4, [0.3, 0.3], 0.3), (1.0, 1.2, [0.3], 0.0),
+    (1.0, 0.0, [0.6, 0.2, 0.2], 0.6), (1.0, 0.0, [0.0, 0.0], 0.5),
+])
+def test_each_writer_gets_its_part_of_what_the_week_has_left(cap, spent, needs, share):
+    assert wk.stage_share(cap, spent, needs) == share
+
+
+def test_the_expected_cost_need_and_fit_of_a_writer():
+    measured = {"item_usd": 0.13, "reserve_usd": 0.14, "source": "ledger"}
+    assert wk.expected_sample_usd(measured) == pytest.approx(0.1)
+    assert wk.expected_sample_usd({"item_usd": 0.15, "reserve_usd": 0.16, "source": "config"}) == 0.16
+    assert wk.stage_need(3, 0.14, 0.1) == pytest.approx(0.34)
+    assert wk.fits_samples(0.34, 0.14, 0.1, 3) == 3 and wk.fits_samples(0.333, 0.14, 0.1, 3) == 2
+    assert wk.fits_samples(0.1, 0.14, 0.1, 3) == 0 and wk.fits_samples(9.0, 0.14, 0.1, 3) == 3
+
+
+def test_the_plan_view_of_a_week_skips_a_writer_that_cannot_reach_a_verdict():
+    ests = {"s1": {"reserve_usd": 0.25, "expected_usd": 0.2, "need_usd": 0.65},
+            "t2": {"reserve_usd": 0.1, "expected_usd": 0.08, "need_usd": 0.26}}
+    view = wk.plan_week(0.6, 0.0, ests, n=3, floor=3)
+    assert view["s1"]["fits_samples"] == 1 and not view["s1"]["runs"] and view["s1"]["spend_usd"] == 0
+    assert view["t2"]["share_usd"] == 0.6 and view["t2"]["fits_samples"] == 3 and view["t2"]["runs"]
 
 
 def test_the_stage_and_kind_names_agree():
@@ -111,6 +131,21 @@ def test_same_as_baseline_is_non_inferior():
 def test_many_more_flagged_claims_is_inferior():
     rep = wk.decide_stage(IDS, _rows([9, 10, 11]), _rows([1, 1, 2]), margin=4, design=DESIGN, min_pairs=3)
     assert rep["verdict"] == "inferior" and rep["upper_bound"] > 4
+
+
+def test_the_baseline_is_the_row_that_can_pair_with_this_week():
+    week = _rows([1, 1, 1], jv="new-judge")
+    prereg = _rows([2, 2, 2])                                       # the proof judged with the old judge
+    weekly = {("zz-0", "h", "new-judge"): {"verdict": "fail", "claims": 3, "input_sha256": "h",
+                                           "judge_version": "new-judge"},
+              ("zz-1", "h", JV): {"verdict": "fail", "claims": 9, "input_sha256": "h", "judge_version": JV}}
+    base = wk.choose_baseline(IDS, week, prereg, weekly)
+    assert base["zz-0"]["source"] == "weekly" and base["zz-0"]["claims"] == 3
+    assert "zz-1" not in base and "zz-2" not in base              # no row of the new judge: this week sets it
+    same = wk.choose_baseline(IDS, _rows([1, 1, 1]), prereg, weekly)
+    assert {b["source"] for b in same.values()} == {"prereg"} and len(same) == 3
+    unmeasured = wk.choose_baseline(IDS, {}, prereg, weekly)
+    assert {s: b["source"] for s, b in unmeasured.items()} == {s: "prereg" for s in IDS}
 
 
 def test_a_changed_input_or_judge_never_pairs():
@@ -164,8 +199,9 @@ def test_a_value_is_clamped_and_an_unreadable_one_falls_back(monkeypatch):
 # ── the runner on fakes ────────────────────────────────────────────────────────────────────────────────────────────
 
 class FakePg:
-    def __init__(self, ledger):
+    def __init__(self, ledger, cost_samples=None):
         self.ledger = ledger
+        self.cost_samples = cost_samples or {}
         self.runs: dict[str, dict] = {}
         self.rows: list[dict] = []
 
@@ -202,13 +238,13 @@ class FakePg:
         return self.ledger.get(run_id, 0.0)
 
     async def item_cost_samples(self, writer):
-        return [0.09] * 10
+        return [self.cost_samples.get(writer, 0.09)] * 10
 
 
 class FakeStore:
-    def __init__(self, *, baseline_claims=None, spent_before=0.0):
+    def __init__(self, *, baseline_claims=None, spent_before=0.0, cost_samples=None):
         self.ledger: dict[str, float] = {}
-        self.pg = FakePg(self.ledger)
+        self.pg = FakePg(self.ledger, cost_samples)
         self.baseline_claims = baseline_claims
         self.spent_before = spent_before
 
@@ -223,10 +259,20 @@ class FakeStore:
                     "claims": self.baseline_claims} for s in sample_ids}
 
     async def weekly_first(self, writer, sample_ids, exclude_run):
-        return {}
+        """The earliest stored weekly row per (sample, input hash, judge version), other runs (FakePg.rows in order)."""
+        out: dict = {}
+        for r in self.pg.rows:
+            sid = r["item_id"].removeprefix("item-")
+            key = (sid, "h", r["judge_version"])
+            if (r["writer"] == writer and r["run_id"] != exclude_run and sid in sample_ids
+                    and r["verdict"] in ("pass", "fail") and key not in out):
+                out[key] = {"sample_id": sid, "input_sha256": "h", "verdict": r["verdict"],
+                            "judge_version": r["judge_version"], "claims": r["details"].get("claims_flagged", 0)}
+        return out
 
 
-def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=()):
+def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=(), judge_version="aa1048-two-step-v7:abc",
+          writer_cost=None):
     from shared.llm_client import call_log
 
     def book(usd):
@@ -235,7 +281,7 @@ def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=()):
         store.ledger[label[1]] = store.ledger.get(label[1], 0.0) + usd
 
     async def writer_fn(writer, inp, *, view, shared_inputs):
-        book(writer_usd)
+        book((writer_cost or {}).get(writer, writer_usd))
         if writer in fail_writer:
             raise RuntimeError("writer down")
         return {"content_text": "Day 1 starts at the Velin market."}
@@ -246,7 +292,7 @@ def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=()):
         claims_list = [{"class": "claim.unsupported", "claim": f"Invented line {i}.", "why": "not in source"}
                        for i in range(claims)]
         return SimpleNamespace(verdict="fail" if claims else "pass", score=8.0, failure_codes=[],
-                               model="gpt-6-luna", judge_version="aa1048-two-step-v7:abc", claims=claims_list,
+                               model="gpt-6-luna", judge_version=judge_version, claims=claims_list,
                                counts={"claims": 10, "flagged": claims}, model_key="gpt-6-luna-openai",
                                connection="openai-direct", provider_model=None, evidence_sha=None)
 
@@ -296,11 +342,75 @@ async def test_the_weekly_cap_stops_before_a_sample_that_would_pass_it(no_db, mo
 
 
 @pytest.mark.asyncio
-async def test_a_spent_week_skips_every_writer_at_zero_cost(no_db):
+async def test_a_spent_week_skips_every_writer_at_zero_cost_and_records_it(no_db):
     store = FakeStore(baseline_claims=2, spent_before=1.0)
     out = await wr.run_week(None, now=MON_0300, store=store, deps=_deps(store))
     assert [s["skipped_reason"] for s in out["stages"]] == ["budget_short"] * 3
-    assert out["run_cost_usd"] == 0 and not store.pg.runs
+    assert out["run_cost_usd"] == 0 and not store.pg.rows and not store.ledger
+    assert len(store.pg.runs) == 3
+    for run in store.pg.runs.values():
+        fin = run["finish"]
+        assert (fin["stop_reason"], fin["tour_count"], fin["cost_usd"], fin["verdict"]) == (
+            "budget_cap", 0, 0.0, "informative")
+        weekly = fin["details"]["weekly"]
+        assert weekly["verdict"] == "skipped" and weekly["skipped_reason"] == "budget_short"
+        assert weekly["share_usd"] == 0.0 and weekly["fits_samples"] == 0 and weekly["need_usd"] > 0
+
+
+@pytest.mark.asyncio
+async def test_a_skipped_writer_shows_on_the_weekly_read(no_db):
+    store = FakeStore(baseline_claims=2, spent_before=1.0)
+    await wr.run_week(None, now=MON_0300, store=store, deps=_deps(store))
+    rows = [{"run_id": rid, "writer": r["create"]["writer"], "created_at": MON_0300, "finished_at": MON_0300,
+             "cost_usd": r["finish"]["cost_usd"], "cap_usd": r["create"]["cost_cap_usd"],
+             "stop_reason": r["finish"]["stop_reason"], "weekly": json.dumps(r["finish"]["details"]["weekly"])}
+            for rid, r in store.pg.runs.items()]
+    (week,) = wk.weeks_view([wk.run_view(r) for r in rows])
+    assert [(r["stage"], r["verdict"], r["skipped_reason"]) for r in week["runs"]] == [
+        ("s1", "skipped", "budget_short"), ("t2", "skipped", "budget_short"), ("t9_blog", "skipped", "budget_short")]
+
+
+@pytest.mark.asyncio
+async def test_the_cap_is_split_by_what_each_writer_needs(no_db):
+    # a1 costs 0.18 a sample, the others 0.05: an even third (0.333) would start only one a1 sample (inconclusive);
+    # split by need, all three writers fit three samples under 1 USD
+    costs = {"a1": 0.18, "t2": 0.05, "t9_blog": 0.05}
+    store = FakeStore(baseline_claims=2, cost_samples=costs)
+    deps = _deps(store, judge_usd=0.0, writer_cost=costs)
+    out = await wr.run_week(None, now=MON_0300, store=store, deps=deps)
+    assert [(s["verdict"], s["paired"], s["fits_samples"]) for s in out["stages"]] == [("non_inferior", 3, 3)] * 3
+    assert out["stages_need_usd"] <= 1.0 and out["spent_after_usd"] <= 1.0 + 1e-9
+    assert out["stages"][0]["share_usd"] > 0.5
+
+
+@pytest.mark.asyncio
+async def test_a_writer_that_cannot_reach_a_verdict_is_skipped_and_leaves_its_money(no_db, monkeypatch):
+    monkeypatch.setattr(ws, "cap_usd", lambda: 0.5)
+    store = FakeStore(baseline_claims=2)
+    out = await wr.run_week(None, now=MON_0300, store=store, deps=_deps(store))
+    by = {s["stage"]: s for s in out["stages"]}
+    assert by["s1"]["verdict"] == "skipped" and by["s1"]["cost_usd"] == 0 and by["s1"]["fits_samples"] < 3
+    assert by["t9_blog"]["verdict"] == "non_inferior" and by["t9_blog"]["paired"] == 3
+    assert out["spent_after_usd"] <= 0.5 + 1e-9
+
+
+@pytest.mark.asyncio
+async def test_a_judge_re_pin_sets_a_new_baseline_that_the_next_week_pairs_with(no_db):
+    store = FakeStore(baseline_claims=2)
+    week1 = await wr.run_week(None, now=MON_0300, store=store, deps=_deps(store))
+    assert {s["verdict"] for s in week1["stages"]} == {"non_inferior"}
+    next_week = datetime(2026, 12, 14, 3, 0, tzinfo=timezone.utc)
+    store.ledger.clear()                                            # a new ISO week: the fake ledger starts empty
+    week2 = await wr.run_week(None, now=next_week, store=store, deps=_deps(store, judge_version="v8:new"))
+    assert {(s["verdict"], s["paired"]) for s in week2["stages"]} == {("baseline_set", 0)}
+    store.ledger.clear()
+    week3 = await wr.run_week(None, now=datetime(2026, 12, 21, 3, 0, tzinfo=timezone.utc), store=store,
+                              deps=_deps(store, judge_version="v8:new", claims=3))
+    assert {(s["verdict"], s["paired"]) for s in week3["stages"]} == {("non_inferior", 3)}
+    t9 = next(r for r in store.pg.runs.values() if r["create"]["triggered_by"] == "golden_weekly:2026-W52:t9_blog:manual")
+    weekly = t9["finish"]["details"]["weekly"]
+    assert weekly["baseline"]["from_weekly"] == 3 and weekly["baseline"]["from_prereg"] == 0
+    assert weekly["mean_baseline"] == 2 and weekly["mean_week"] == 3
 
 
 @pytest.mark.asyncio

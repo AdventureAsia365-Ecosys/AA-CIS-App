@@ -149,6 +149,7 @@ export type WeeklyRun = {
   verdict: string | null; planned: number | null; measured: number | null; paired: number | null;
   mean_baseline: number | null; mean_week: number | null; mean_diff: number | null; upper_bound: number | null;
   margin_claims: number | null; trigger: string | null; skipped_reason: string | null; share_usd: number | null;
+  need_usd?: number | null; fits_samples?: number | null;
   baseline: { prereg: string | null; run_id: string | null; from_prereg?: number; from_weekly?: number } | null;
   items: WeeklyItem[] | null;
 };

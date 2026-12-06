@@ -328,17 +328,20 @@ from Monday 02:00 UTC while `cis.quality.golden_weekly_enabled` is on) today's t
 per writer chosen once by a seeded hash of their W5 proof's GATE ids; the run takes the first
 `cis.quality.golden_weekly_items_per_stage`, default 3), the pinned claim instrument judges each output, and the
 flagged claims per sample are compared with the stored baseline (`services/writer_proof/weekly.py`): the candidate rows
-of the writer's W5 proof B run (`w5-s1`, `w5-t2`, `w5-t9-r8` then `w5-t9`), else the earliest weekly result of the
-sample, paired on sample id + input hash + judge version. Verdict `non_inferior` / `inferior` (decision.decide, margin
+of the writer's W5 proof B run (`w5-s1`, `w5-t2`, `w5-t9-r8` then `w5-t9`) when its input hash and judge version are
+this week's, else the earliest weekly result of the sample with this week's input hash and judge version (after a judge
+re-pin or a new golden input the first week becomes the new baseline). Verdict `non_inferior` / `inferior` (decision.decide, margin
 `cis.quality.golden_weekly_margin_claims`, default 4), `inconclusive` under 3 pairs, `baseline_set` the first week of a
 sample with no baseline. Money: `cis.spend.golden_weekly_cap_usd` (default 1 USD, tech lead 06/12/2026) over every
-ledger row of stage `golden_weekly_eval` in the ISO week; each writer gets an even share of what is left, a sample
-starts only when its reservation fits, the judge gates each call, and the job payload's `cap_usd` makes the gateway's
-run cap refuse past it (`services/writer_proof/weekly_runner.py`). Each writer's run is a `prompt_eval_runs` r2 row
+ledger row of stage `golden_weekly_eval` in the ISO week; what is left is split between the writers in proportion to
+what their samples are expected to cost, a writer whose share cannot start enough samples for a verdict is skipped at
+$0 (its run row says `skipped`), a sample starts only when its reservation fits, the judge gates each call, and the job
+payload's `cap_usd` makes the gateway's run cap refuse past it (`services/writer_proof/weekly_runner.py`). Each writer's run is a `prompt_eval_runs` r2 row
 (`triggered_by` `golden_weekly:<week>:<stage>:<trigger>`, verdict `informative`, `details.weekly` = the report) with
 one candidate `eval_item_result` row per sample; Writing Lab › Eval runs › Weekly
 (`GET /admin/writing-memory/eval-runs/weekly`) lists them by week. Manual run: `python -m
-services.writer_proof.weekly_runner plan` ($0), then `enqueue --confirm CONFIRM`.
+services.writer_proof.weekly_runner plan` ($0: each writer's planned share, expected cost per sample and samples that
+fit, with a warning when the cap cannot fit them), then `enqueue --confirm CONFIRM`.
 _Avoid_: A/B test (a proof has a fixed pre-registered rule), experiment.
 
 **Scope (writing memory)**:

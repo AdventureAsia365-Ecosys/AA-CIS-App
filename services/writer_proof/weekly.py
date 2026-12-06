@@ -15,9 +15,11 @@ hash of the ids of its baseline pre-registration's GATE sample; the run takes th
 
 Baseline (no paid call). Per sample, the candidate row of the first run with results of the first baseline
 pre-registration in the writer's list that has one (arm B of a W5 proof: the writers of that day, judged by the same
-instrument); a sample it does not have takes the earliest weekly result of that sample. A pair needs the same
-sample id, input hash and judge version (the instrument's step tags and votes, and the pinned model): a changed golden
-input or judge never pairs. The first week of a sample with no baseline stores it (verdict `baseline_set`).
+instrument), when its input hash and judge version are this week's; else the earliest weekly result of that sample
+with this week's input hash and judge version (choose_baseline). A pair needs the same sample id, input hash and judge
+version (the instrument's step tags and votes, and the pinned model): a changed golden input or judge never pairs with
+an older one. The first week with no such baseline stores it (verdict `baseline_set`): after a judge re-pin or a new
+golden input, the next week pairs with that week.
 
 Decision (decision.decide, the proofs' rule): d_i = flagged claims this week - baseline, bound = mean(d) + z_(1-alpha)
 sd(d)/sqrt(n); `non_inferior` when bound <= ``cis.quality.golden_weekly_margin_claims`` (4 by default), else
@@ -25,8 +27,10 @@ sd(d)/sqrt(n); `non_inferior` when bound <= ``cis.quality.golden_weekly_margin_c
 writer gives `inconclusive` (the numbers are still shown).
 
 Money. ``cis.spend.golden_weekly_cap_usd`` (1 USD by default, tech lead 06/12/2026) is the most every weekly run of one
-ISO week (Monday 00:00 UTC) may spend, read from shared.llm_call_log, stage ``golden_weekly_eval``. See
-weekly_runner.py for the stops.
+ISO week (Monday 00:00 UTC) may spend, read from shared.llm_call_log, stage ``golden_weekly_eval``. What is left is split
+between the writers in proportion to what their samples are expected to cost (stage_share); a writer whose share
+cannot start enough samples for a verdict is skipped at $0 (fits_samples). ``weekly_runner plan`` ($0) prints each
+writer's planned share, expected cost and samples that fit. See weekly_runner.py for the stops.
 """
 from __future__ import annotations
 
@@ -132,9 +136,60 @@ def week_key(label: str) -> str:
     return f"{KIND}:{label}"
 
 
-def stage_share(cap_usd: float, week_spent: float, stages_left: int) -> float:
-    """What one writer may spend: an even share of what the week has left when its turn starts. Pure."""
-    return round(max(0.0, float(cap_usd) - float(week_spent)) / max(1, int(stages_left)), 6)
+def expected_sample_usd(est: dict) -> float:
+    """What one sample (its writer calls and its judge calls) is expected to cost, from `r2.item_estimate`: the ledger
+    median of the writer's last candidate samples (their logged cost covers the writer and the judge) when it is
+    measured, else the reservation itself (nothing measured: assume the worst). Pure."""
+    if est.get("source") == "ledger":
+        return round(float(est["item_usd"]) / cfg.R2_ESTIMATE_MARGIN, 6)
+    return round(float(est["reserve_usd"]), 6)
+
+
+def stage_need(n: int, reserve: float, expected: float) -> float:
+    """What a writer's share must hold for its n samples all to start under the runner's gate (spend so far + the next
+    sample's reservation <= the share): n - 1 samples at the expected cost plus the last one's reservation. Pure."""
+    n = int(n)
+    return round((n - 1) * float(expected) + float(reserve), 6) if n > 0 else 0.0
+
+
+def fits_samples(share: float, reserve: float, expected: float, n_max: int) -> int:
+    """How many samples a share lets start under the runner's gate when each costs the expected amount (0..n_max).
+    Pure."""
+    if share + 1e-9 < reserve or n_max <= 0:
+        return 0
+    if expected <= 0:
+        return int(n_max)
+    return min(int(n_max), 1 + int((float(share) - float(reserve) + 1e-9) // float(expected)))
+
+
+def stage_share(cap_usd: float, week_spent: float, needs_left: list[float]) -> float:
+    """What the writer whose turn it is may spend: what the week has left, split in proportion to the needs
+    (`stage_need`) of the writers still to run, its own first; an even split when no need is known. A writer skipped
+    or stopped early leaves its money to the writers after it. Pure."""
+    left = max(0.0, float(cap_usd) - float(week_spent))
+    needs = [max(0.0, float(x)) for x in needs_left] or [0.0]
+    total = sum(needs)
+    if total <= 0:
+        return round(left / len(needs), 6)
+    return round(left * needs[0] / total, 6)
+
+
+def plan_week(cap_usd: float, week_spent: float, ests: dict[str, dict], *, n: int, floor: int) -> dict[str, dict]:
+    """The $0 plan's view of the week: stage -> {share_usd, fits_samples, runs, spend_usd}, the writers in order, each
+    spending its expected cost per sample started (a writer that fits fewer than `floor` samples is skipped at $0, the
+    runner's rule). `ests`: stage -> {reserve_usd, expected_usd, need_usd}. Pure."""
+    order = list(ests)
+    out: dict[str, dict] = {}
+    spent = float(week_spent)
+    for i, stage in enumerate(order):
+        e = ests[stage]
+        share = stage_share(cap_usd, spent, [ests[s]["need_usd"] for s in order[i:]])
+        fits = fits_samples(share, e["reserve_usd"], e["expected_usd"], n)
+        runs = fits >= floor
+        spend = round(fits * e["expected_usd"], 6) if runs else 0.0
+        out[stage] = {"share_usd": share, "fits_samples": fits, "runs": runs, "spend_usd": spend}
+        spent += spend
+    return out
 
 
 # ── the report of one writer ───────────────────────────────────────────────────────────────────────────────────────
@@ -142,6 +197,30 @@ def stage_share(cap_usd: float, week_spent: float, stages_left: int) -> float:
 def _paired(sid: str, week: dict, base: Optional[dict]) -> bool:
     return (base is not None and base.get("input_sha256") == week.get("input_sha256")
             and base.get("judge_version") == week.get("judge_version"))
+
+
+def choose_baseline(sample_ids: list[str], week: dict[str, dict], prereg: dict[str, dict],
+                    weekly: dict[tuple, dict]) -> dict[str, dict]:
+    """Per sample, the baseline row that can pair with this week's result. `prereg`: sample id -> the proof's row;
+    `weekly`: (sample id, input hash, judge version) -> the earliest weekly row of that key (other runs). A measured
+    sample takes the proof's row when its input hash and judge version are this week's, else the earliest weekly row
+    with this week's input hash and judge version, else none (this week becomes its baseline: after a judge re-pin or
+    a new golden input the next week pairs with this one). A sample not measured this week keeps the proof's row for
+    display. Each row gets `source` prereg | weekly. Pure."""
+    out: dict[str, dict] = {}
+    for s in sample_ids:
+        w, p = week.get(s) or {}, prereg.get(s)
+        if w.get("verdict") not in ("pass", "fail"):
+            if p is not None:
+                out[s] = {**p, "source": "prereg"}
+            continue
+        if _paired(s, w, p):
+            out[s] = {**p, "source": "prereg"}
+            continue
+        first = weekly.get((s, w.get("input_sha256"), w.get("judge_version")))
+        if first is not None:
+            out[s] = {**first, "source": "weekly"}
+    return out
 
 
 def pairs(sample_ids: list[str], week: dict[str, dict], baseline: dict[str, dict]) -> tuple[list[str], list[str]]:
@@ -197,7 +276,8 @@ WEEK_SPEND_SQL = """
     SELECT coalesce(sum(cost_usd), 0)::float AS usd FROM shared.llm_call_log WHERE stage = $1 AND created_at >= $2
 """
 _RUN_KEYS = ("verdict", "planned", "measured", "paired", "mean_baseline", "mean_week", "mean_diff", "upper_bound",
-             "margin_claims", "baseline", "trigger", "skipped_reason", "share_usd", "items")
+             "margin_claims", "baseline", "trigger", "skipped_reason", "share_usd", "need_usd", "fits_samples",
+             "items")
 
 
 def _j(v):
@@ -240,6 +320,7 @@ async def read_weekly(conn, *, limit: int, now: Optional[datetime] = None) -> di
 
 
 __all__ = ["KIND", "METRIC", "PLAN_PATH", "Plan", "RUNS_SQL", "SCHEDULER", "StagePlan", "TRIGGER_PREFIX", "VERDICTS",
-           "WEEKLY_STAGE", "WEEK_SPEND_SQL", "WRITERS", "WeeklyRefused", "decide_stage", "due", "iso_week",
-           "load_plan", "min_pairs", "pairs", "prereg_decision", "read_weekly", "run_view", "settings_view",
-           "stage_share", "week_key", "weeks_view"]
+           "WEEKLY_STAGE", "WEEK_SPEND_SQL", "WRITERS", "WeeklyRefused", "choose_baseline",
+           "decide_stage", "due", "expected_sample_usd", "fits_samples", "iso_week", "load_plan", "min_pairs", "pairs",
+           "plan_week", "prereg_decision", "read_weekly", "run_view", "settings_view", "stage_need", "stage_share", "week_key",
+           "weeks_view"]

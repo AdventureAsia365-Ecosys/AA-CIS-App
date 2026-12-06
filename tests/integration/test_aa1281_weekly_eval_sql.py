@@ -97,7 +97,7 @@ async def _seed(c) -> dict:
 JV = "aa1048-two-step-v7:zz1281@gpt-6-luna-openai"
 
 
-def _deps(claims: int) -> wr.Deps:
+def _deps(claims: int, judge_version: str = "aa1048-two-step-v7:zz1281") -> wr.Deps:
     async def writer_fn(writer, inp, *, view, shared_inputs):
         return {"content_text": "Day 1 starts at the Velin market."}
 
@@ -105,7 +105,7 @@ def _deps(claims: int) -> wr.Deps:
         cl = [{"class": "claim.unsupported", "claim": f"Invented line {i}.", "why": "not in source"}
               for i in range(claims)]
         return SimpleNamespace(verdict="fail" if claims else "pass", score=8.0, failure_codes=[], model="gpt-6-luna",
-                               judge_version="aa1048-two-step-v7:zz1281", claims=cl, counts={"flagged": claims},
+                               judge_version=judge_version, claims=cl, counts={"flagged": claims},
                                model_key="gpt-6-luna-openai", connection="openai-direct", provider_model=None,
                                evidence_sha=None)
 
@@ -183,3 +183,37 @@ async def test_week_spend_and_the_admin_read_as_cis_app(conn, fakes):
     (week,) = out["weeks"]
     assert week["runs"][0]["stage"] == "s1" and week["runs"][0]["items"][0]["sample_id"] == "zz1281-a"
     assert "Velin" not in json.dumps(out, default=str)                 # counts only, never the output text
+
+
+@pytest.mark.asyncio
+async def test_a_judge_re_pin_sets_a_new_baseline_and_the_next_week_pairs_on_it(conn, fakes):
+    await _seed(conn)
+    pool = OneConnPool(conn)
+    await wr.run_week(pool, now=NOW, store=wr.WeeklyStore(pool), deps=_deps(2), plan=_plan())
+    later = NOW + timedelta(days=7)
+    (s2,) = (await wr.run_week(pool, now=later, store=wr.WeeklyStore(pool), deps=_deps(2, "zz1281-v8"),
+                               plan=_plan()))["stages"]
+    assert (s2["verdict"], s2["paired"]) == ("baseline_set", 0)       # neither the proof nor week 1 used this judge
+    (s3,) = (await wr.run_week(pool, now=later + timedelta(days=7), store=wr.WeeklyStore(pool),
+                               deps=_deps(3, "zz1281-v8"), plan=_plan()))["stages"]
+    assert (s3["verdict"], s3["paired"]) == ("non_inferior", 3)
+    weekly = json.loads(await conn.fetchval("SELECT details FROM shared.prompt_eval_runs WHERE id = $1::uuid",
+                                            s3["run_id"]))["weekly"]
+    assert (weekly["baseline"]["from_prereg"], weekly["baseline"]["from_weekly"]) == (0, 3)
+    assert {it["baseline_claims"] for it in weekly["items"]} == {2}   # week 2's rows, not week 1's or the proof's
+
+
+@pytest.mark.asyncio
+async def test_a_skipped_writer_is_a_finished_run_on_the_admin_read(conn, fakes):
+    await _seed(conn)
+    pool = OneConnPool(conn)
+    fakes.setattr(wr.ws, "cap_usd", lambda: 0.05)                       # below one sample's reservation
+    (st,) = (await wr.run_week(pool, now=NOW, store=wr.WeeklyStore(pool), deps=_deps(1), plan=_plan()))["stages"]
+    assert (st["verdict"], st["skipped_reason"], st["cost_usd"]) == ("skipped", "budget_short", 0.0)
+    run = await conn.fetchrow("SELECT tour_count, cost_usd::float AS cost_usd, stop_reason, verdict, finished_at "
+                              "FROM shared.prompt_eval_runs WHERE id = $1::uuid", st["run_id"])
+    assert (run["tour_count"], run["cost_usd"], run["stop_reason"], run["verdict"]) == (
+        0, 0.0, "budget_cap", "informative") and run["finished_at"] is not None
+    out = await wk.read_weekly(conn, limit=10, now=NOW)
+    (shown,) = out["weeks"][0]["runs"]
+    assert (shown["verdict"], shown["skipped_reason"], shown["fits_samples"]) == ("skipped", "budget_short", 0)
