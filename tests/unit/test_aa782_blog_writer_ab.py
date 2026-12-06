@@ -46,6 +46,16 @@ def test_panel_label(votes, label):
     assert ab.panel_label(votes) == label
 
 
+def test_the_panel_module_takes_the_lens_floor_and_the_token_rate():
+    from services.writer_proof import blog_panel as bp
+    assert bp.panel_label(["light", "light"], 2) == "light" and bp.panel_label(["light", "light"], 3) is None
+    assert ab.panel_label(["light", "light"]) is None                       # PREREG min_lenses = 3
+    quote = lambda t_in, t_out: t_in + t_out                                # noqa: E731
+    assert bp.reserve_usd(quote, 400, 10, chars_per_token=4.0, retry=False) == 110.0
+    assert ab.reserve_usd(quote, 300, 10, retry=False) == 300 / ab.CHARS_PER_TOKEN + 10
+    assert ab.LENS_SCHEMA is bp.LENS_SCHEMA and ab.parse_vote is bp.parse_vote
+
+
 def test_judge_order_is_seeded_and_mixes_the_arms():
     order = ab.judge_order("run1", SIDS[0], ab.ARMS, ab.PREREG["lenses"])
     assert sorted(order) == sorted((a, lens) for a in ab.ARMS for lens in ab.PREREG["lenses"])
