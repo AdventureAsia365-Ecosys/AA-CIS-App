@@ -646,20 +646,14 @@ async def sample_once(pool, client, kinds: Optional[dict] = None,
                         timeout=min(5.0, part_timeout_s))
 
     # AA-1037 R4: one idempotent INSERT an hour (database only), same short budget
-    try:
-        await asyncio.wait_for(_tenant_billing_tick_part(pool, kinds, ts, out), timeout=5.0)
-    except Exception as e:
-        out["tenant_billing_tick_error"] = _err(e)
+    await _guarded_part(_tenant_billing_tick_part(pool, kinds, ts, out), out, "tenant_billing_tick_error", timeout=5.0)
 
     # AA-1090 R8: at most one idempotent INSERT a day, only with the agency distribution configured, same short budget
     await _guarded_part(_tripplanner_domain_health_part(pool, kinds, ts, out), out,
                         "tripplanner_custom_domain_health_error", timeout=5.0)
 
     # AA-1045: at most two idempotent INSERTs a quarter hour (database only), same short budget
-    try:
-        await asyncio.wait_for(_ai_usage_rollup_part(pool, kinds, ts, out), timeout=5.0)
-    except Exception as e:
-        out["ai_usage_rollup_error"] = _err(e)
+    await _guarded_part(_ai_usage_rollup_part(pool, kinds, ts, out), out, "ai_usage_rollup_error", timeout=5.0)
 
     from services.jobs import compliance_db_checks_job as _c, ops_external_check_job as _x, ops_status_sample_job as _s
     await _guarded_part(_s.tick_part(pool, kinds, ts, out), out, "ops_status_sample_error", timeout=5.0)  # AA-1140
