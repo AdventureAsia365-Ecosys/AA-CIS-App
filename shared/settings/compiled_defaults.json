@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -8043,6 +8043,114 @@
    }
   },
   {
+   "key": "cis.quality.golden_weekly_enabled",
+   "app": "cis",
+   "area": "quality",
+   "label": "Weekly writer check: run every week",
+   "description": "Whether the api's ops metrics sampler queues the weekly golden-subset eval (job golden_weekly_eval) once per ISO week, from Monday 02:00 UTC. The run regenerates a few fixed golden samples with today's tour rewrite, agency tour writer and blog writer, judges them with the pinned claim instrument and compares each writer with its stored baseline (Writing Lab > Eval runs > Weekly). Off: nothing is queued; a run started by hand from the CLI still runs, under the same weekly cap. Read by services/writer_proof/weekly.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Switches the weekly writer check on or off. Once a week it rewrites a few fixed sample tours and blog posts with the current AI writers, checks every sentence against its source and says whether each writer got worse than its stored result.",
+     "raise": "On: one paid check runs every week within the weekly spending cap, so a writer that starts to invent facts shows up within a week.",
+     "lower": "Off: no weekly money is spent and no weekly signal is produced; a writer that gets worse is only seen in the production checks.",
+     "when": "Keep it on while the writers are still changing; switch it off when the AI budget must stop at once or the checking model is down for days.",
+     "example": "With the default (on), a check is queued every Monday morning and its result appears on the Weekly tab of Eval runs."
+    },
+    "vi": {
+     "what": "Bật hoặc tắt lượt kiểm writer hằng tuần. Mỗi tuần một lần, hệ thống viết lại vài tour và bài blog mẫu cố định bằng các AI writer hiện tại, kiểm từng câu với nguồn và cho biết mỗi writer có kém hơn kết quả đã lưu hay không.",
+     "raise": "Bật: mỗi tuần chạy một lượt kiểm có tính phí trong trần chi tiêu tuần, nên một writer bắt đầu bịa thông tin sẽ lộ ra trong vòng một tuần.",
+     "lower": "Tắt: không tốn tiền hằng tuần và cũng không có tín hiệu hằng tuần; writer kém đi chỉ được thấy qua các bước kiểm của production.",
+     "when": "Giữ bật khi các writer còn đang thay đổi; tắt khi ngân sách AI phải dừng ngay hoặc model chấm bị hỏng nhiều ngày.",
+     "example": "Với mặc định (bật), mỗi sáng thứ Hai một lượt kiểm được xếp hàng và kết quả hiện ở tab Hằng tuần của Eval runs."
+    }
+   }
+  },
+  {
+   "key": "cis.quality.golden_weekly_items_per_stage",
+   "app": "cis",
+   "area": "quality",
+   "label": "Weekly writer check: samples per writer",
+   "description": "How many fixed golden samples the weekly golden-subset eval regenerates and judges for each writer (tour rewrite, agency tour writer, blog writer): the first ones of the writer's fixed list in services/writer_proof/weekly_plan.json (10 per writer, chosen once by a seeded hash from the writer proofs' GATE samples, never by their results). The same samples run every week, so the weeks compare. Read by services/writer_proof/weekly.py. 3-10.",
+   "value_type": "int",
+   "unit": "samples",
+   "min_value": 3,
+   "max_value": 10,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many fixed sample tours or blog posts the weekly writer check rewrites and checks for each AI writer. The same samples run every week so the weeks can be compared.",
+     "raise": "The weekly verdict rests on more samples and is less often 'not enough evidence', but each week costs more and may hit the spending cap.",
+     "lower": "Each week costs less, but with few samples one odd result moves the verdict and a real drop may not be proven.",
+     "when": "Raise it when the spending cap allows and the verdicts are often inconclusive; lower it only together with the spending cap.",
+     "example": "With the default of 3, the check rewrites 3 tours, 3 agency tour pages and 3 blog posts each week."
+    },
+    "vi": {
+     "what": "Số tour hoặc bài blog mẫu cố định mà lượt kiểm writer hằng tuần viết lại và kiểm cho mỗi AI writer. Tuần nào cũng chạy đúng các mẫu đó để so được giữa các tuần.",
+     "raise": "Kết luận hằng tuần dựa trên nhiều mẫu hơn, ít khi ra 'chưa đủ bằng chứng', nhưng mỗi tuần tốn hơn và có thể chạm trần chi tiêu.",
+     "lower": "Mỗi tuần rẻ hơn, nhưng ít mẫu thì một kết quả lạ cũng làm đổi kết luận và một lần kém đi thật có thể không chứng minh được.",
+     "when": "Tăng khi trần chi tiêu cho phép và kết luận hay ra không rõ ràng; chỉ giảm cùng với trần chi tiêu.",
+     "example": "Với mặc định 3, mỗi tuần lượt kiểm viết lại 3 tour, 3 trang tour đại lý và 3 bài blog."
+    }
+   }
+  },
+  {
+   "key": "cis.quality.golden_weekly_margin_claims",
+   "app": "cis",
+   "area": "quality",
+   "label": "Weekly writer check: allowed extra flagged sentences per sample",
+   "description": "The non-inferiority margin of the weekly golden-subset eval: a writer is non_inferior when the one-sided upper bound (alpha of its baseline pre-registration, 0.05) of the mean difference in flagged claims per sample (this week minus the stored baseline, paired on sample id and input hash) is at most this many claims; above it the writer is inferior. The writer proofs pre-registered 4. Read by services/writer_proof/weekly.py. 0.5-10.",
+   "value_type": "numeric",
+   "unit": "claims",
+   "min_value": 0.5,
+   "max_value": 10,
+   "allowed_values": null,
+   "default_value": 4,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many more flagged sentences per sample (sentences the source does not support) a writer may produce this week than in its stored result and still count as not worse.",
+     "raise": "Fewer weeks are reported as worse: less noise, but a writer that slowly starts to invent facts is reported later.",
+     "lower": "Smaller drops are reported as worse: problems show sooner, but normal week-to-week noise of the checking model may raise false alarms.",
+     "when": "Keep the default of 4 while the samples per writer stay at 3; lower it once more samples run each week and the weekly results are steady.",
+     "example": "With the default of 4, a writer whose samples average 2 more flagged sentences than before still counts as not worse when the spread is small."
+    },
+    "vi": {
+     "what": "Mỗi mẫu một writer được có thêm bao nhiêu câu bị đánh dấu (câu nguồn không hỗ trợ) so với kết quả đã lưu mà vẫn được coi là không kém hơn.",
+     "raise": "Ít tuần bị báo là kém hơn: ít báo động nhiễu, nhưng một writer dần dần bịa thông tin sẽ bị phát hiện muộn hơn.",
+     "lower": "Kém đi một chút cũng bị báo: vấn đề lộ ra sớm hơn, nhưng dao động bình thường giữa các tuần của model chấm có thể gây báo động giả.",
+     "when": "Giữ mặc định 4 khi mỗi writer vẫn chạy 3 mẫu; giảm khi mỗi tuần chạy nhiều mẫu hơn và kết quả hằng tuần đã ổn định.",
+     "example": "Với mặc định 4, một writer có trung bình thêm 2 câu bị đánh dấu mỗi mẫu vẫn được coi là không kém hơn khi độ phân tán nhỏ."
+    }
+   }
+  },
+  {
    "key": "cis.quality.instrument_eval_fp_drop_min_pct",
    "app": "cis",
    "area": "quality",
@@ -15394,6 +15502,42 @@
      "lower": "Kết thúc một gói (đặt \"to\") hoặc bỏ gói: các tháng sau không còn hiện gói đó; bỏ gói còn làm gói biến mất khỏi bảng kê các tháng cũ, nên ưu tiên đặt \"to\".",
      "when": "Cập nhật ngay trong ngày một thuê bao bắt đầu, đổi giá hoặc kết thúc, để bảng kê tháng đó đủ. Đổi giá là gói cũ có \"to\" và một mục mới có \"from\". Không ghi những gì hoá đơn AWS hoặc sổ ghi lượt gọi đã có.",
      "example": "Với {\"Vercel Pro\": {\"usd\": 20, \"from\": \"2026-10\"}, \"GitHub Team\": {\"usd\": 8, \"from\": \"2026-01\", \"to\": \"2026-09\"}}, bảng kê tháng 10 hiện một dòng gói cố định 20.00 USD; tháng 9 chỉ hiện GitHub Team, 8.00 USD."
+    }
+   }
+  },
+  {
+   "key": "cis.spend.golden_weekly_cap_usd",
+   "app": "cis",
+   "area": "spend",
+   "label": "Weekly writer check: spending cap per week (USD)",
+   "description": "The most USD the weekly golden-subset eval may spend on AI calls in one ISO week (Monday 00:00 UTC to Sunday 24:00 UTC), read from shared.llm_call_log (stage golden_weekly_eval): every run of that week counts, a manual one included. Each writer gets an even share of what is left when its turn starts; no writer or judge call starts unless the spend so far plus that call's reservation fits, and the job's payload carries the cap so the gateway refuses any call past it (run cap, class eval). Read by services/writer_proof/weekly.py. 0.05-5 USD.",
+   "value_type": "usd",
+   "unit": "USD",
+   "min_value": 0.05,
+   "max_value": 5,
+   "allowed_values": null,
+   "default_value": 1,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most money, in US dollars, that the weekly writer check may spend on AI calls in one week, all of its runs together. The check stops before any call that would go past it.",
+     "raise": "More samples fit each week, so the weekly verdict is steadier, but the check costs more every week.",
+     "lower": "The check costs less, but fewer samples fit: a writer whose share is too small is skipped that week and shows no verdict.",
+     "when": "Raise it together with the samples per writer when the verdicts keep saying there are too few samples; lower it when the month's AI budget is tight.",
+     "example": "With the default of 1 USD, three samples of each of the three writers fit with a little room, about 4 USD a month."
+    },
+    "vi": {
+     "what": "Số tiền tối đa (đô la Mỹ) mà lượt kiểm writer hằng tuần được tiêu cho các lượt gọi AI trong một tuần, cộng mọi lượt chạy của tuần đó. Lượt kiểm dừng trước bất kỳ lượt gọi nào sẽ vượt trần.",
+     "raise": "Mỗi tuần chạy được nhiều mẫu hơn nên kết luận hằng tuần ổn định hơn, nhưng mỗi tuần tốn nhiều tiền hơn.",
+     "lower": "Lượt kiểm rẻ hơn nhưng ít mẫu hơn: writer nào được chia quá ít tiền sẽ bị bỏ qua tuần đó và không có kết luận.",
+     "when": "Tăng cùng với số mẫu mỗi writer khi kết luận cứ báo quá ít mẫu; giảm khi ngân sách AI của tháng đang eo hẹp.",
+     "example": "Với mặc định 1 USD, mỗi writer trong ba writer chạy được ba mẫu và còn dư một chút, khoảng 4 USD mỗi tháng."
     }
    }
   },
