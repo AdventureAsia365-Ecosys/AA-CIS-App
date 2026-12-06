@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.core.staff_authz import principal_from_role  # noqa: E402
-from api.routers import admin_content_quality, admin_my_work, admin_pipeline  # noqa: E402
+from api.routers import admin_content_quality, admin_my_work, admin_photos, admin_pipeline  # noqa: E402
 from api.routers import admin_tenant_compliance as atc  # noqa: E402
 from api.services import compliance_exceptions, settings_registry  # noqa: E402
 from services.quality import policy_review  # noqa: E402
@@ -212,7 +212,10 @@ async def _page_totals(conn, monkeypatch) -> dict:
     registry = await settings_registry.list_settings(req.app.state.pool, app="cis")
     exceptions = await compliance_exceptions.list_exceptions(req.app.state.pool)
     erasures = await erasure_store.list_requests(conn, limit=200)
-    return {"settings_to_approve": sum(len(i["proposals"]) for i in registry["settings"]),
+    # AA-1345: Photos › Overview "Tours with photos" (covered of live tours); the tile counts the live tours without one
+    photos = (await admin_photos.summary(req))["totals"]
+    return {"tours_without_cover": photos["active_tours"] - photos["tours_covered"],
+            "settings_to_approve": sum(len(i["proposals"]) for i in registry["settings"]),
             "compliance_exceptions_to_approve": exceptions["counts"]["proposed"],
             "erasure_to_approve": sum(1 for r in erasures if r["phase"] == "awaiting_approval"),
             "review_held_by_policy": held["pagination"]["total"],
@@ -266,6 +269,8 @@ async def test_every_tile_counts_what_its_target_page_lists(conn, monkeypatch):
     assert tiles["settings_to_approve"].filter == {"pending": "1", "app": "cis"}
     assert not tiles["place_cards_to_review"].counts_toward_total
     assert not tiles["review_held_by_policy"].counts_toward_total
+    assert not tiles["tours_without_cover"].counts_toward_total
+    assert tiles["tours_without_cover"].total is not None and tiles["tours_without_cover"].oldest_at is None
 
 
 @pytest.mark.asyncio

@@ -17,7 +17,7 @@ import { ChevronDown, ChevronRight, ExternalLink, RefreshCw } from "lucide-react
 import Link from "next/link";
 import {
   Button, EmptyState, ErrorState, K, KpiTile, PageFrame, PageHeader, Section, apiGet, relativeTime, sans,
-  useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE,
+  useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE, type Translator,
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
 import {
@@ -125,17 +125,21 @@ function Bands({ data, tiles }: { data?: MyWorkSummary; tiles: ReturnType<typeof
   );
 }
 
+/** The line under a tile's number. AA-1345: a share tile (it sends `total`, e.g. live tours without a cover) says how
+ *  much of the whole is done; a queue tile says how long its oldest item has waited. */
+function tileHint(tile: MyWorkTile, age: (oldest: string) => string, t: Translator<typeof MY_WORK.en>): string {
+  if (!tile.available) return t("unavailable");
+  if (tile.total != null) return t("coverShare", Math.max(0, tile.total - (tile.count ?? 0)), tile.total);
+  return tile.count && tile.oldest_at ? t("oldest", age(tile.oldest_at)) : t("noneWaiting");
+}
+
 /** `now` = the summary's generated_at (when the counts were taken), so the age is stable across re-renders. */
 function Tile({ tile, def, now }: { tile: MyWorkTile; def: MyWorkTileDef; now: number }) {
   const t = useT(MY_WORK);
   const lang = useLang();
   const label = t(def.key);
   const info = t(`${def.key}_info` as Parameters<typeof t>[0]);
-  const hint = !tile.available
-    ? t("unavailable")
-    : tile.count && tile.oldest_at
-      ? t("oldest", relativeTime(tile.oldest_at, now, lang))
-      : t("noneWaiting");
+  const hint = tileHint(tile, (oldest) => relativeTime(oldest, now, lang), t);
   return (
     // The whole tile is the link (no InfoTip button inside it: no control nested in a link); what it counts is the
     // link's title.

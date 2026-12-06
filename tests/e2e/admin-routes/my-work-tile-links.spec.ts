@@ -39,6 +39,7 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   ops_open_problems: {},
   review_held_by_policy: { policy: "elephant_riding" },
   place_cards_to_review: { status: "auto_checked" },
+  tours_without_cover: {},
 };
 
 const SUMMARY = {

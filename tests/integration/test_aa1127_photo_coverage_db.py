@@ -83,3 +83,60 @@ async def test_base_and_covered_count_served_tours_only(conn):
 def _row(out):
     rows = [r for r in out["countries"] if r["country"] == COUNTRY]
     return rows[0] if rows else {"active_tours": 0, "tours_covered": 0, "photos": 0, "with_tour": 0}
+
+
+async def _served_photo(c, tid, *, folder, country=COUNTRY, rendition=True):
+    """A matched photo of a tour; with ``rendition`` it has its large rendition, so shared.v_tour_photos serves it."""
+    pid = uuid.uuid4()
+    await c.execute("INSERT INTO shared.place_photo (id, drive_file_id, drive_root_id, folder_path, country, "
+                    "file_name, status, tour_id, s3_key_large) "
+                    "VALUES ($1, $2, 'zz-root-aa1345', $3, $4, $5, 'matched', $6, $7)",
+                    pid, f"zz-{pid.hex[:12]}", folder, country, f"{pid.hex[:8]}.jpg", tid,
+                    "photos/zz-aa1345.jpg" if rendition else None)
+    return pid
+
+
+async def _hand_made(c, name, cover_id):
+    """A live hand-made tour (CIS 478) whose cover is a library photo staff picked (CIS 505), not linked by tour_id."""
+    import json
+    tid = uuid.uuid4()
+    await c.execute("INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, "
+                    "duration, source_status, entry_origin, manual_facts) VALUES ($1, $2, $3, $4, $5, '4 days', "
+                    "'active', 'manual', $6::jsonb)", tid, MASTER, BATCH_ID, name, COUNTRY,
+                    json.dumps({"v": 1, "name": name, "cover_photo": str(cover_id), "days": [{"title": "Day 1"}]}))
+    await _publish(c, tid, name)
+    return tid
+
+
+@pytest.mark.asyncio
+async def test_the_my_work_cover_tile_equals_the_overview_kpi(conn):
+    """AA-1345: the My work tile "Live tours without a cover photo" and Photos › Overview "Tours with photos" read the
+    same set, the cover travellers see (shared.v_tour_photos position 1, catalog.v_tour.cover_photo_path): a served
+    tour without a photo adds one to the tile, a served tour with photos in two country folders is covered once, a
+    hand-made tour with a picked library cover is covered, a matched photo with no rendition is no cover, and a tour
+    that is not served moves neither."""
+    from api.routers import admin_photos as ap
+    req = MagicMock()
+    req.app.state.pool = _OneConnPool(conn)
+    before_tile = await ap.tours_without_cover_summary(conn)
+    before = (await ap.summary(req))["totals"]
+    bare = await _raw(conn, "Zz Amber Gorge Walk")
+    await _publish(conn, bare, "Zz Amber Gorge Walk")                       # served, no photo
+    two = await _raw(conn, "Zz Ostral Twin Lakes")
+    await _publish(conn, two, "Zz Ostral Twin Lakes")                       # served, photos in two folders
+    await _served_photo(conn, two, folder="x")
+    await _served_photo(conn, two, folder="y", country="Nepal")
+    no_rendition = await _raw(conn, "Zz Brindle Salt Flats")
+    await _publish(conn, no_rendition, "Zz Brindle Salt Flats")             # served, matched photo, no rendition
+    await _served_photo(conn, no_rendition, folder="z", rendition=False)
+    library = await _served_photo(conn, None, folder="library")             # a library photo of no tour
+    await _hand_made(conn, "Zz Velvet Fern Loop", library)                  # served hand-made tour, picked cover
+    unpublished = await _raw(conn, "Zz Hollow Pine Trail")                  # not served
+    await _served_photo(conn, unpublished, folder="w")
+    tile = await ap.tours_without_cover_summary(conn)
+    totals = (await ap.summary(req))["totals"]
+    assert tile["total"] - before_tile["total"] == 4
+    assert tile["count"] - before_tile["count"] == 2      # the bare tour and the one with no rendition
+    assert totals["tours_covered"] - before["tours_covered"] == 2      # the two-folder tour and the hand-made one
+    assert tile["count"] == totals["active_tours"] - totals["tours_covered"]
+    assert tile["total"] == totals["active_tours"] and tile["oldest_at"] is None
