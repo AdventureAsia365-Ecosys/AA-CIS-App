@@ -9,20 +9,25 @@ Per sample (a stored T9 blog writer context of the active golden set, GATE side)
           writing-memory view) on stage t9_write (its scopes, switch and parameters apply), the arm's model pinned,
           anthropic-direct first, then its other deployments in registry order (the Bedrock serving account).
   held    the draft fails the deterministic T10 gates (first_pass.gate_replay: no F9 judge, no repair). A draft the
-          writer could not produce (unparsable envelope, gateway error) is held and not light.
+          writer returned unusable (unparsable envelope) is held, reject and not light. A gateway error (nothing
+          written: a switch, a cap, every deployment failed) stops the run; the resumed run writes that draft again.
   panel   four lenses (editor, brand lead, channel specialist, paying client), one call each on the pinned judge
-          gpt-6-luna-openai@openai-direct, reading the uncut writer input and the labelled output (evidence_view),
-          never the arm or the model, in a seeded order mixing the arms. Label = the most lenient label a strict
-          majority of the votes reaches (2-2 takes the stricter; as_is needs 3 of 4); light = as_is or light.
-  verdict propose_route_change when light(B) >= light(A), held(B) <= held(A) + 1 and B's mean writer cost per blog
-          (ledger) <= 0.06 USD; else no_go; invalid when a pair is missing, an output has < 3 votes, or a writer
-          shares a model family with the judge.
+          gpt-6-luna@acc1 (r1.EXPERIMENT_CANDIDATE, AA-1212), reading the uncut writer input and the labelled output
+          (evidence_view), never the arm or the model, in a seeded order mixing the arms. Label = the most lenient
+          label a strict majority of the votes reaches (2-2 takes the stricter; as_is needs 3 of 4); light = as_is or
+          light. A draft whose labelled output is over the panel's input cap (InputOverCap) is reject and held.
+  verdict propose_route_change when light(B) >= light(A), held(B) <= held(A) + 1 and B's mean writer cost per
+          produced blog (ledger) <= 0.06 USD; else no_go; invalid when a pair is missing, a draft failed at the
+          gateway, an output has < 3 votes, or a writer shares a model family with the judge.
 
 Every call goes through the Model Gateway (LLMClient.generate) inside call_log.bind_eval_stage('adhoc_aa782', ...):
 the ledger rows (role writer / judge, **billed_fields(resp), the gateway's own attempt rows too) are written under
 stage adhoc_aa782 with quality_signal.eval_run = '<run>:<sample>:<arm>:write|panel' and real_stage. The spend stop
 reads the ledger: before each pair (and each call) the run stops when the stage's all-time spend plus the reserved
-worst case of what comes next would pass --cap-usd (at most PREREG cap_usd). Nothing is written to app tables.
+worst case of what comes next would pass the cap in force: --cap-usd (at most PREREG cap_usd), lowered to the admin
+ad-hoc run cap (cis.spend.run_cap_adhoc_usd, Platform > Settings) when that is lower; the DRY RUN blocks a --cap-usd
+over the admin cap. (The gateway classes each call as an eval run per '<run>:<sample>:<arm>:<part>' slice, so its
+own per-run caps never see the whole experiment: this check is the run's cap.) Nothing is written to app tables.
 
   blog_writer_ab.py [--apply --cap-usd 1.50] [--report] [--state <file>] [--max-pairs <n>]   (no flag: DRY RUN, $0)
 ECS exec (VAR=value): AB782_APPLY=1 AB782_CAP_USD=1.50 AB782_REPORT=1 AB782_STATE=<file> AB782_MAX_PAIRS=<n>. Output:
@@ -63,6 +68,8 @@ ROUTED_STAGE = "t9_write"           # the writer request's stage: production's r
 ARMS = ("A", "B")
 LABELS = ("as_is", "light", "heavy", "reject")        # lenient -> strict
 LIGHT = ("as_is", "light")
+GATEWAY_ERROR = "gateway:"          # the prefix of a call the gateway refused or could not serve (nothing written)
+PANEL_OVER_CAP = "input_over_cap"
 CHARS_PER_TOKEN = 3.0               # technical-constant: = writer_proof.price (conservative; English is about 4)
 PRIORITY_FIRST = -2_000_000         # technical-constant: deployment priority override (lower runs first)
 
@@ -78,9 +85,13 @@ PREREG: dict[str, Any] = {
     "arms": {"A": {"role": "control", "model_key": "sonnet-5-5"},
              "B": {"role": "candidate", "model_key": "haiku-5-5"}},
     "writer_first_connection": "anthropic-direct",     # then the model's other deployments, in registry order
-    "judge": {"model_key": "gpt-6-luna-openai", "connection": "openai-direct"},
+    # = services.ground_truth.r1.EXPERIMENT_CANDIDATE (AA-1212, tech lead S305: experiment and judge runs on GPT-6 Luna,
+    # Bedrock acc1; the OpenAI API twin only as the gateway's fallback, and a fallback reply is not a vote)
+    "judge": {"model_key": "gpt-6-luna", "connection": "acc1"},
     "lenses": ("editor", "brand", "channel", "client"),
     "min_lenses": 3,
+    # a draft whose labelled output (or source) is over the panel's input cap (eval_judge.InputOverCap): reject + held
+    "panel_unreadable": "reject_held",
     "criteria": {"light_margin": 0, "held_margin": 1, "blog_cost_usd_max": 0.06},
     "cap_usd": 1.50,
     "baseline_days": 30,
@@ -254,23 +265,38 @@ def panel_output(output: dict) -> dict:
     return out
 
 
+def gateway_error(rec: Any) -> bool:
+    """A write or vote the gateway refused or could not serve (no draft, no vote): it makes the run invalid and is
+    tried again by a resumed run."""
+    return isinstance(rec, dict) and str(rec.get("error") or "").startswith(GATEWAY_ERROR)
+
+
 def output_outcome(rec: dict) -> dict:
-    """{label, held, light, votes, overall}: one output's outcome. A write error is held, reject, not light."""
+    """{label, held, light, votes, overall, ...}: one output's outcome. A write error (gateway or unusable reply) and a
+    draft the panel cannot read (PREREG panel_unreadable) are held, reject, not light."""
+    flags = {"write_error": False, "gateway_error": gateway_error(rec), "panel_unreadable": False}
     if rec.get("error"):
-        return {"label": "reject", "held": True, "light": False, "votes": 0, "overall": None, "write_error": True}
+        return {"label": "reject", "held": True, "light": False, "votes": 0, "overall": None,
+                **flags, "write_error": True}
+    if rec.get("panel_error"):
+        return {"label": "reject", "held": True, "light": False, "votes": 0, "overall": None,
+                **flags, "panel_unreadable": True}
     votes = [v["label"] for v in (rec.get("votes") or {}).values() if isinstance(v, dict) and v.get("label")]
     label = panel_label(votes)
     overalls = [v["overall"] for v in (rec.get("votes") or {}).values() if isinstance(v, dict) and "overall" in v]
     return {"label": label, "held": bool(rec.get("held", True)), "light": label in LIGHT, "votes": len(votes),
-            "overall": round(mean(overalls), 2) if overalls else None, "write_error": False}
+            "overall": round(mean(overalls), 2) if overalls else None, **flags}
 
 
 def _arm_summary(outs: list[dict], recs: list[dict]) -> dict:
     labels = {lab: sum(1 for o in outs if o["label"] == lab) for lab in LABELS}
-    costs = [float(r.get("writer_usd") or 0.0) for r in recs]
+    # the blog cost counts the drafts the writer produced (billed), never a gateway error's 0 USD
+    costs = [float(r.get("writer_usd") or 0.0) for r in recs if not gateway_error(r)]
     overalls = [o["overall"] for o in outs if o["overall"] is not None]
     return {"outputs": len(outs), "light": sum(o["light"] for o in outs), "held": sum(o["held"] for o in outs),
             "labels": labels, "write_errors": sum(o["write_error"] for o in outs),
+            "gateway_errors": sum(o["gateway_error"] for o in outs),
+            "panel_unreadable": sum(o["panel_unreadable"] for o in outs), "produced": len(costs),
             "gate_errors": sum(1 for r in recs if r.get("gate_error")),
             "overall_mean": round(mean(overalls), 2) if overalls else None,
             "writer_usd_mean": round(mean(costs), 6) if costs else None, "writer_usd_total": round(sum(costs), 6),
@@ -284,6 +310,8 @@ def _invalid_reasons(pairs: dict, outcomes: dict) -> list[str]:
         for arm in ARMS:
             if arm not in recs:
                 why.append(f"{sid}:{arm} not written")
+            elif gateway_error(recs[arm]):
+                why.append(f"{sid}:{arm} write failed at the gateway ({recs[arm]['error']})")
             elif outcomes[(sid, arm)]["label"] is None:
                 why.append(f"{sid}:{arm} has fewer than {PREREG['min_lenses']} panel votes")
             elif recs[arm].get("family_conflict"):
@@ -344,7 +372,7 @@ def public_pair(sid: str, pair: dict) -> dict:
         out[arm] = {**o, "model": rec.get("model"), "connection": rec.get("connection"),
                     "writer_usd": rec.get("writer_usd"), "panel_usd": rec.get("panel_usd"),
                     "gate_first_failure": rec.get("gate_first_failure"), "gate_blocking": rec.get("gate_blocking"),
-                    "error": rec.get("error"),
+                    "error": rec.get("error"), "panel_error": rec.get("panel_error"),
                     "votes_by_lens": {k: v.get("label") for k, v in (rec.get("votes") or {}).items()},
                     "classes": sorted({c for v in (rec.get("votes") or {}).values() for c in v.get("classes", [])})}
     return out
@@ -460,6 +488,51 @@ async def _family_block(pool, out: dict) -> list[str]:
     return [f"the panel judge shares the family {', '.join(shared)} with a writer arm"] if shared else []
 
 
+async def _switch_block(pool, out: dict) -> list[str]:
+    """The writer stage's kill switch (llm_role_config.is_active, out['routes']) and the app's AI switch: either one
+    off makes the gateway refuse every write at 0 USD, so the run would measure nothing. Blocking."""
+    from shared.llm_client import app_profile
+    blocking = []
+    off_rows = [r for r in out.get("routes") or [] if r.get("stage") == ROUTED_STAGE and r.get("is_active") is False]
+    out["writer_stage_active"] = not off_rows
+    if off_rows:
+        blocking.append(f"{ROUTED_STAGE} is switched off (shared.llm_role_config.is_active = false): the gateway "
+                        "refuses every draft; the tech lead switches it on for the run window, or the run waits")
+    off = await app_profile.ai_off_async(pool)
+    out["app_ai_off"] = None if off is None else off.app
+    if off is not None:
+        blocking.append(f"the AI of app {off.app!r} is off (AI providers > App profiles): nothing can be sent")
+    return blocking
+
+
+def admin_cap_usd() -> Optional[float]:
+    """The admin ad-hoc run cap (cis.spend.run_cap_adhoc_usd, Platform > Settings), None when unreadable."""
+    from shared.llm_client import caps_settings
+    return caps_settings.run_cap_usd("adhoc")
+
+
+def effective_cap(cap: float) -> float:
+    """The cap in force: --cap-usd lowered to the admin ad-hoc run cap when that is lower (read at every check, so an
+    admin edit during the run applies). An unreadable setting leaves --cap-usd (the gateway's fail-open rule)."""
+    admin = admin_cap_usd()
+    return cap if admin is None else min(float(cap), admin)
+
+
+def cap_block(cap_usd: Optional[float], caps: dict) -> list[str]:
+    """The DRY RUN's cap lines: --cap-usd over the pre-registered cap, or over the admin ad-hoc run cap (the run's
+    cap is --cap-usd, else the pre-registered one). Pure."""
+    want = PREREG["cap_usd"] if cap_usd is None else cap_usd
+    lines = []
+    if want > PREREG["cap_usd"]:
+        lines.append(f"--cap-usd {want} is over the pre-registered cap {PREREG['cap_usd']}")
+    admin = caps.get("adhoc")
+    if admin is not None and want > admin:
+        lines.append(f"the run cap {want} USD is over the admin ad-hoc run cap {admin} USD "
+                     "(cis.spend.run_cap_adhoc_usd): raise it on Platform > Settings for the run day, or pass a "
+                     "lower --cap-usd")
+    return lines
+
+
 async def _sample_block(pool, out: dict) -> tuple[list[str], dict]:
     from services.writing_memory import eval_judge as ej
     gs, items = await load_items(pool)
@@ -515,11 +588,10 @@ async def plan(pool, cap_usd: Optional[float]) -> tuple[dict, dict]:
                            "cap_usd": cap_usd, "prereg_cap_usd": PREREG["cap_usd"]}
     blocking, ctx = await _sample_block(pool, out)
     blocking += await _family_block(pool, out)
+    blocking += await _switch_block(pool, out)
     blocking += await _models_block(pool, out)
-    if cap_usd is not None and cap_usd > PREREG["cap_usd"]:
-        blocking.append(f"--cap-usd {cap_usd} is over the pre-registered cap {PREREG['cap_usd']}")
-    out["gateway_run_caps_usd"] = {"eval": caps_settings.run_cap_usd("eval"), "adhoc": caps_settings.run_cap_usd(
-        "adhoc")}
+    out["gateway_run_caps_usd"] = {"eval": caps_settings.run_cap_usd("eval"), "adhoc": admin_cap_usd()}
+    blocking += cap_block(cap_usd, out["gateway_run_caps_usd"])
     views: dict = {}
     out["reserve"] = await _reserves(pool, ctx, out["models"], views)
     if out["reserve"].get("pair_usd") is None:
@@ -600,7 +672,10 @@ async def _lens_call(pool, view, lens: str, *, run: str, signal: dict) -> dict:
     qs = {**signal, "lens": lens, "judge_pin": f"{j['model_key']}@{j['connection']}", "evidence_sha": view.sha}
     pin = {j["model_key"]: {j["connection"]: PRIORITY_FIRST}}
     with bind_eval_stage(STAGE, run), deployments.priority_override(pin):
-        resp = await asyncio.to_thread(LLMClient().generate, request)
+        try:
+            resp = await asyncio.to_thread(LLMClient().generate, request)
+        except Exception as e:  # noqa: BLE001 — the gateway wrote its own attempt rows; no vote, the run stops
+            return {"error": f"gateway: {type(e).__name__}", "cost_usd": 0.0}
         try:
             vote = parse_vote(resp.content)
         except Exception as e:  # noqa: BLE001 — billed but unusable
@@ -624,10 +699,17 @@ class BudgetStop(RuntimeError):
     """The next step would pass the cap: nothing more is sent."""
 
 
+class GatewayStop(RuntimeError):
+    """The gateway refused or could not serve a call (a switch, a cap, every deployment failed): the run stops, the
+    failed draft or vote is tried again by the resumed run."""
+
+
 async def _check(pool, cap: float, need: float, what: str) -> None:
     spent = await ledger_spend(pool)
-    if spent + need > cap:
-        raise BudgetStop(f"{what}: spent {spent:.4f} + reserved {need:.4f} USD would pass the cap {cap:.2f} USD")
+    in_force = effective_cap(cap)
+    if spent + need > in_force:
+        raise BudgetStop(f"{what}: spent {spent:.4f} + reserved {need:.4f} USD would pass the cap {in_force:.2f} USD"
+                         + ("" if in_force == cap else f" (the admin ad-hoc run cap; --cap-usd {cap:.2f})"))
 
 
 def _gate(item: dict, rec: dict) -> None:
@@ -649,7 +731,7 @@ def _family(rec: dict) -> None:
 
 async def _write_arm(pool, ctx: dict, state: dict, sid: str, arm: str, *, cap: float, need: float, path: str) -> None:
     outputs = state["pairs"][sid]["outputs"]
-    if arm in outputs:
+    if arm in outputs and not gateway_error(outputs[arm]):
         return
     await _check(pool, cap, need, f"{sid}:{arm} write")
     item = ctx["items"][sid]
@@ -662,6 +744,8 @@ async def _write_arm(pool, ctx: dict, state: dict, sid: str, arm: str, *, cap: f
         _family(rec)
     outputs[arm] = rec
     save_state(path, state)
+    if gateway_error(rec):
+        raise GatewayStop(f"{sid}:{arm} write: {rec['error']}")
 
 
 async def _judge_pair(pool, ctx: dict, state: dict, sid: str, *, cap: float, judge_usd: float, path: str) -> None:
@@ -669,15 +753,26 @@ async def _judge_pair(pool, ctx: dict, state: dict, sid: str, *, cap: float, jud
     outputs = state["pairs"][sid]["outputs"]
     item = ctx["items"][sid]
     shared_inputs = ctx["gs"].get("shared_inputs")
-    for arm, lens in judge_order(state["run_id"], sid, [a for a in ARMS if "output" in outputs.get(a, {})],
-                                 PREREG["lenses"]):
+    views = {}
+    for arm in ARMS:
+        rec = outputs.get(arm) or {}
+        if "output" not in rec or rec.get("panel_error"):
+            continue
+        try:
+            views[arm] = ej.evidence_view(WRITER, item["input"], panel_output(rec["output"]), shared_inputs)
+        except ej.InputOverCap:          # pre-registered (panel_unreadable): never cut, the draft is reject + held
+            rec["panel_error"] = PANEL_OVER_CAP
+            save_state(path, state)
+    for arm, lens in judge_order(state["run_id"], sid, list(views), PREREG["lenses"]):
         rec = outputs[arm]
         if lens in rec.setdefault("votes", {}):
             continue
         await _check(pool, cap, judge_usd, f"{sid}:{arm} panel")
-        view = ej.evidence_view(WRITER, item["input"], panel_output(rec["output"]), shared_inputs)
+        view = views[arm]
         signal = {"issue": ISSUE, "prereg": PREREG["id"], "run": state["run_id"], "output": f"o-{view.sha[:10]}"}
         vote = await _lens_call(pool, view, lens, run=eval_run(state["run_id"], sid, arm, "panel"), signal=signal)
+        if gateway_error(vote):
+            raise GatewayStop(f"{sid}:{arm} panel {lens}: {vote['error']}")
         rec["panel_usd"] = round(float(rec.get("panel_usd") or 0.0) + vote.get("cost_usd", 0.0), 6)
         rec["votes"][lens] = vote if "label" in vote else {"error": vote.get("error")}
         save_state(path, state)
@@ -701,6 +796,8 @@ async def run_pairs(pool, ctx: dict, plan_out: dict, state: dict, *, cap: float,
             await _judge_pair(pool, ctx, state, sid, cap=cap, judge_usd=res["judge_call_usd"], path=path)
         except BudgetStop as e:
             return f"budget_cap: {e}"
+        except GatewayStop as e:
+            return f"gateway_error: {e}"
         pair["done"] = True
         save_state(path, state)
         done += 1

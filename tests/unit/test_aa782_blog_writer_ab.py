@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -101,6 +102,36 @@ def test_a_write_error_is_held_and_not_light():
     out = ab.decide(pairs)
     assert out["arms"]["B"]["light"] == 7 and out["arms"]["B"]["held"] == 1 and out["arms"]["B"]["write_errors"] == 1
     assert out["verdict"] == "no_go"                              # light(B) 7 < light(A) 8
+
+
+def test_all_gateway_write_errors_never_propose_a_route_change():
+    """A switched-off stage or a tripped cap fails every write at 0 USD: the run is invalid, never a cheap win."""
+    pairs = {sid: {"outputs": {arm: _rec([], error="gateway: LLMStageDisabled", usd=0.0) for arm in ab.ARMS}}
+             for sid in SIDS}
+    out = ab.decide(pairs)
+    assert out["verdict"] == "invalid" and len(out["invalid_reasons"]) == 16
+    assert out["arms"]["B"]["writer_usd_mean"] is None and out["arms"]["B"]["produced"] == 0
+    assert out["arms"]["B"]["gateway_errors"] == 8 and not out["criteria"]["blog_cost"]["ok"]
+
+
+def test_a_partial_gateway_outage_does_not_pull_the_blog_cost_down():
+    pairs = _pairs(["light"] * 4, ["light"] * 4, b_usd=0.05)
+    pairs[SIDS[0]]["outputs"]["B"] = _rec([], error="gateway: LLMRunCapExceeded", usd=0.0)
+    out = ab.decide(pairs)
+    assert out["arms"]["B"]["writer_usd_mean"] == pytest.approx(0.05) and out["arms"]["B"]["produced"] == 7
+    assert out["verdict"] == "invalid" and "write failed at the gateway" in out["invalid_reasons"][0]
+
+
+def test_a_draft_the_panel_cannot_read_is_reject_and_held():
+    pairs = _pairs(["light"] * 4, ["light"] * 4)
+    rec = pairs[SIDS[0]]["outputs"]["B"]
+    rec.pop("votes")
+    rec["panel_error"] = ab.PANEL_OVER_CAP
+    out = ab.decide(pairs)
+    assert ab.PREREG["panel_unreadable"] == "reject_held"
+    assert out["arms"]["B"]["panel_unreadable"] == 1 and out["arms"]["B"]["held"] == 1
+    assert out["arms"]["B"]["labels"]["reject"] == 1 and out["arms"]["B"]["writer_usd_mean"] is not None
+    assert not out["invalid_reasons"] and out["verdict"] == "no_go"   # light(B) 7 < light(A) 8
 
 
 def test_decide_invalid_on_a_missing_pair_few_votes_or_a_family_conflict():
@@ -249,15 +280,40 @@ def _view():
 
 def test_lens_call_logs_a_judge_row_and_refuses_another_judge(ledger):
     vote = json.dumps({"label": "heavy", "overall": 5, "failure_classes": []})
-    ledger.client.reply = _resp(vote, "gpt-6-luna-openai", "openai-direct", cost=0.001)
+    ledger.client.reply = _resp(vote, "gpt-6-luna", "acc1", cost=0.001)
     got = asyncio.run(ab._lens_call(None, _view(), "editor", run="r1:x:A:panel", signal={}))
     assert got["label"] == "heavy" and got["cost_usd"] == 0.001
     req = ledger.calls[0]["request"]
-    assert req.stage == "adhoc_aa782" and req.role == "judge" and req.model_tier == "gpt-6-luna-openai"
+    assert req.stage == "adhoc_aa782" and req.role == "judge" and req.model_tier == "gpt-6-luna"
+    assert ledger.calls[0]["priority"] == {"gpt-6-luna": {"acc1": ab.PRIORITY_FIRST}}
     assert ledger.rows[0]["role"] == "judge" and ledger.rows[0]["stage"] == "adhoc_aa782"
-    ledger.client.reply = _resp(vote, "gpt-6-luna-openai", "azure-east")
-    assert asyncio.run(ab._lens_call(None, _view(), "editor", run="r1:x:A:panel", signal={}))["error"] == \
-        "judge identity mismatch"
+    # the gateway's fallback (another account, or the OpenAI API twin) answered: billed, never a vote
+    for model, connection in (("gpt-6-luna", "acc3"), ("gpt-6-luna-openai", "openai-direct")):
+        ledger.client.reply = _resp(vote, model, connection)
+        assert asyncio.run(ab._lens_call(None, _view(), "editor", run="r1:x:A:panel", signal={}))["error"] == \
+            "judge identity mismatch"
+
+
+def test_the_panel_judge_is_the_experiment_candidate():
+    """Tech lead S305 (AA-1212): experiment and judge runs on GPT-6 Luna on the Bedrock serving account first, the
+    OpenAI API twin only as the gateway's fallback."""
+    from services.ground_truth import r1
+    j = ab.PREREG["judge"]
+    assert (j["model_key"], j["connection"]) == r1.EXPERIMENT_CANDIDATE
+
+
+def test_gateway_errors_and_raises_return_a_gateway_error(ledger, monkeypatch):
+    from shared.llm_client import client
+
+    class Refusing:
+        def generate(self, request):
+            raise RuntimeError("stage switched off")
+
+    monkeypatch.setattr(client, "LLMClient", Refusing)
+    rec = asyncio.run(ab._write(None, _kw(), model_key="haiku-5-5", run="r1:x:B:write", signal={}))
+    assert ab.gateway_error(rec) and rec["writer_usd"] == 0.0 and "output" not in rec
+    vote = asyncio.run(ab._lens_call(None, _view(), "editor", run="r1:x:A:panel", signal={}))
+    assert ab.gateway_error(vote) and ledger.rows == []
 
 
 # ── the run loop (fakes) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -289,6 +345,7 @@ def loop(monkeypatch):
         return {"label": "light", "overall": 7.0, "classes": [], "cost_usd": 0.001}
 
     monkeypatch.setattr(ab, "ledger_spend", fake_spend)
+    monkeypatch.setattr(ab, "admin_cap_usd", lambda: None)
     monkeypatch.setattr(ab, "writer_kwargs", fake_kwargs)
     monkeypatch.setattr(ab, "_write", fake_write)
     monkeypatch.setattr(ab, "_lens_call", fake_lens)
@@ -335,3 +392,105 @@ def test_parse_args_reads_the_ecsx_environment(monkeypatch):
     monkeypatch.setenv("AB782_MAX_PAIRS", "2")
     a = ab.parse_args([])
     assert a.apply and a.cap_usd == 1.5 and a.max_pairs == 2 and not a.report
+
+
+# ── the fix pass: gateway errors stop the run, an oversized draft, the admin cap, the switches ───────────────────
+
+def test_a_gateway_write_error_stops_the_run_and_the_resume_writes_it_again(loop, monkeypatch, tmp_path):
+    real = ab._write
+    failing = {"left": 1}
+
+    async def flaky(pool, kw, *, model_key, run, signal):
+        if failing["left"]:
+            failing["left"] -= 1
+            loop.calls["write"].append(run)
+            return {"error": "gateway: LLMStageDisabled", "writer_usd": 0.0}
+        return await real(pool, kw, model_key=model_key, run=run, signal=signal)
+
+    monkeypatch.setattr(ab, "_write", flaky)
+    state, path = ab.new_state(), str(tmp_path / "s.json")
+    stop = asyncio.run(ab.run_pairs(None, loop.ctx, PLAN, state, cap=1.5, path=path, max_pairs=None))
+    assert stop.startswith("gateway_error") and loop.calls["lens"] == [] and len(loop.calls["write"]) == 1
+    assert ab.gateway_error(state["pairs"][SIDS[0]]["outputs"]["A"])
+    stop = asyncio.run(ab.run_pairs(None, loop.ctx, PLAN, state, cap=1.5, path=path, max_pairs=None))
+    assert stop is None and len(loop.calls["write"]) == 17                # the failed draft written again, once
+    assert ab.decide(state["pairs"])["verdict"] == "propose_route_change"
+
+
+def test_a_gateway_lens_error_stops_the_run_and_is_not_a_vote(loop, monkeypatch, tmp_path):
+    async def refused(pool, view, lens, *, run, signal):
+        loop.calls["lens"].append((run, lens))
+        return {"error": "gateway: LLMRunCapExceeded", "cost_usd": 0.0}
+
+    monkeypatch.setattr(ab, "_lens_call", refused)
+    state = ab.new_state()
+    stop = asyncio.run(ab.run_pairs(None, loop.ctx, PLAN, state, cap=1.5, path=str(tmp_path / "s.json"),
+                                    max_pairs=None))
+    assert stop.startswith("gateway_error") and len(loop.calls["lens"]) == 1
+    assert all(not rec.get("votes") for rec in state["pairs"][SIDS[0]]["outputs"].values())
+
+
+def test_an_oversized_draft_is_panel_unreadable_and_the_run_goes_on(loop, monkeypatch, tmp_path):
+    from services.writing_memory import eval_judge as ej
+
+    def view(writer, source, output, shared_inputs=None):
+        if "OVERSIZED" in output.get("content_text", ""):
+            raise ej.InputOverCap("output over the cap")
+        return _view()
+
+    async def write(pool, kw, *, model_key, run, signal):
+        loop.calls["write"].append(run)
+        body = "OVERSIZED" if run.split(":")[1:3] == [SIDS[0], "B"] else "INVENTED-BLOG-BODY"
+        return {"model": model_key, "connection": "anthropic-direct", "writer_usd": 0.05,
+                "output": {"content_text": body}}
+
+    monkeypatch.setattr(ej, "evidence_view", view)
+    monkeypatch.setattr(ab, "_write", write)
+    state, path = ab.new_state(), str(tmp_path / "s.json")
+    stop = asyncio.run(ab.run_pairs(None, loop.ctx, PLAN, state, cap=1.5, path=path, max_pairs=None))
+    assert stop is None and len(loop.calls["lens"]) == 60                 # the oversized draft gets no lens call
+    rec = state["pairs"][SIDS[0]]["outputs"]["B"]
+    assert rec["panel_error"] == ab.PANEL_OVER_CAP and not rec.get("votes")
+    assert json.loads(Path(path).read_text())["pairs"][SIDS[0]]["outputs"]["B"]["panel_error"] == ab.PANEL_OVER_CAP
+    out = ab.decide(state["pairs"])
+    assert out["verdict"] == "no_go" and out["arms"]["B"]["panel_unreadable"] == 1 and not out["invalid_reasons"]
+
+
+def test_the_admin_adhoc_cap_lowers_the_run_cap(loop, monkeypatch, tmp_path):
+    monkeypatch.setattr(ab, "admin_cap_usd", lambda: 0.5)
+    loop.spend["usd"] = 0.3                                    # 0.3 + 0.3 pair reserve passes 0.5, not 1.5
+    stop = asyncio.run(ab.run_pairs(None, loop.ctx, PLAN, ab.new_state(), cap=1.5, path=str(tmp_path / "s.json"),
+                                    max_pairs=None))
+    assert stop.startswith("budget_cap") and "admin ad-hoc run cap" in stop and loop.calls["write"] == []
+
+
+def test_effective_cap_and_cap_block(monkeypatch):
+    monkeypatch.setattr(ab, "admin_cap_usd", lambda: 0.5)
+    assert ab.effective_cap(1.5) == 0.5
+    monkeypatch.setattr(ab, "admin_cap_usd", lambda: None)          # unreadable: --cap-usd stays
+    assert ab.effective_cap(1.5) == 1.5
+    lines = ab.cap_block(1.5, {"adhoc": 0.5})
+    assert len(lines) == 1 and "cis.spend.run_cap_adhoc_usd" in lines[0]
+    assert ab.cap_block(None, {"adhoc": 0.5})                          # no --cap-usd: the pre-registered cap
+    assert ab.cap_block(1.5, {"adhoc": 5.0}) == [] and ab.cap_block(1.0, {"adhoc": None}) == []
+    assert "pre-registered" in ab.cap_block(2.0, {"adhoc": 5.0})[0]
+
+
+def test_switch_block_blocks_a_switched_off_writer_stage_or_app(monkeypatch):
+    from shared.llm_client import app_profile
+    off = {"value": None}
+
+    async def fake_off(pool, app=None):
+        return off["value"]
+
+    monkeypatch.setattr(app_profile, "ai_off_async", fake_off)
+    out = {"routes": [{"stage": "t9_write", "role": "writer", "is_active": True},
+                      {"stage": "t10_judge", "role": "judge", "is_active": False}]}
+    assert asyncio.run(ab._switch_block(None, out)) == [] and out["writer_stage_active"]
+    out["routes"][0]["is_active"] = False
+    lines = asyncio.run(ab._switch_block(None, out))
+    assert len(lines) == 1 and "t9_write is switched off" in lines[0] and not out["writer_stage_active"]
+    off["value"] = SimpleNamespace(app="cis")
+    out["routes"][0]["is_active"] = True
+    lines = asyncio.run(ab._switch_block(None, out))
+    assert len(lines) == 1 and "'cis'" in lines[0] and out["app_ai_off"] == "cis"
