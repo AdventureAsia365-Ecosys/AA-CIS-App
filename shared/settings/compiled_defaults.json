@@ -19523,14 +19523,14 @@
      "raise": "On (the default, the stricter choice): TripPlanner can never spend past its share, so the connection's total holds for every app; a planner may get a slower or simpler model, or none, near the month end or while the shares cannot be read.",
      "lower": "Off (log only): TripPlanner keeps calling past its share and the connection's total can be exceeded by what TripPlanner spends above it.",
      "when": "Keep it on. Switch it off only for a short time when a share was set too low and the planner must answer before the share is raised on AI gateway > Budgets.",
-     "example": "TripPlanner has 5 USD of acc3 and spent 5 USD this month. With the default on: the next planner request goes to the next connection of the route (acc1). Switched off: it still goes to acc3 and a log line says the share is used up."
+     "example": "TripPlanner has 5 USD of acc3 and spent 5 USD this month. With the default on: the next planner request goes to the next connection of the route. Switched off: it still goes to acc3 and a log line says the share is used up."
     },
     "vi": {
      "what": "TripPlanner có ngừng gọi một kết nối model khi đã dùng hết phần ngân sách tháng của mình trên kết nối đó hay không. Bật (mặc định) thì chuyển sang kết nối kế tiếp của route, và nếu không đọc được phần ngân sách thì không gọi AI; tắt thì TripPlanner chỉ ghi log.",
      "raise": "Bật (mặc định, lựa chọn chặt hơn): TripPlanner không bao giờ tiêu vượt phần của mình, nên tổng của kết nối giữ được cho mọi app; gần cuối tháng hoặc khi không đọc được phần ngân sách, trang lập kế hoạch có thể dùng model chậm hơn, đơn giản hơn, hoặc không có AI.",
      "lower": "Tắt (chỉ ghi log): TripPlanner vẫn gọi tiếp khi vượt phần của mình và tổng của kết nối có thể bị vượt đúng bằng phần TripPlanner tiêu thêm.",
      "when": "Giữ bật. Chỉ tắt trong thời gian ngắn khi một phần ngân sách đặt quá thấp và trang lập kế hoạch cần trả lời trước khi phần đó được nâng ở AI gateway > Budgets.",
-     "example": "TripPlanner có 5 USD trên acc3 và tháng này đã tiêu 5 USD. Với mặc định bật: yêu cầu lập kế hoạch tiếp theo đi sang kết nối kế tiếp của route (acc1). Khi tắt: yêu cầu vẫn đi acc3 và log ghi phần đã hết."
+     "example": "TripPlanner có 5 USD trên acc3 và tháng này đã tiêu 5 USD. Với mặc định bật: yêu cầu lập kế hoạch tiếp theo đi sang kết nối kế tiếp của route. Khi tắt: yêu cầu vẫn đi acc3 và log ghi phần đã hết."
     }
    }
   },
