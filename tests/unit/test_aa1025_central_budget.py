@@ -86,7 +86,7 @@ def test_scopes_of_a_call():
 
 def test_the_eval_stages_are_the_writing_memory_labels():
     from services.writing_memory import config as cfg
-    assert set(cb.EVAL_STAGES) == {*cfg.EVAL_LOG_STAGES, cfg.SHADOW_STAGE}
+    assert set(cb.EVAL_STAGES) == {*cfg.EVAL_LOG_STAGES, cfg.SHADOW_STAGE, cfg.WEEKLY_STAGE}   # AA-1281
     assert cb.EVAL_STAGES[0] == cfg.EVAL_STAGE
 
 

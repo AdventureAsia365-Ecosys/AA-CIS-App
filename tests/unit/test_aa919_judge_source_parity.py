@@ -201,7 +201,10 @@ def test_only_the_r2_runner_imports_the_eval_judge():
                          # hand); it never calls the eval judge.
                          "scripts/aa782/blog_writer_ab.py",
                          # its pure panel parts (lens prompt with the rubric and class list, vote parser): $0
-                         "services/writer_proof/blog_panel.py"}
+                         "services/writer_proof/blog_panel.py",
+                         # AA-1281 (S306): the weekly golden-subset eval builds the sample's evidence view to price
+                         # and label the claims the AA-1048 instrument judges; it never calls the eval judge.
+                         "services/writer_proof/weekly_runner.py"}
 
 
 def test_r2_judges_with_the_parity_source_and_stores_the_claims(monkeypatch):

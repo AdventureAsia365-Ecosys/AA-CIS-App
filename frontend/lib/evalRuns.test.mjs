@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import {
   EVAL_RUNS_PATH, EVAL_TABS, armRow, classLine, coverageUrl, evalRunHref, fanoutUrl, highlightSegments, isUuid,
   itemMarkdown, itemUrl, lineageUrl, markdownFilename, parseEvalTab, pct, resultTone, runMarkdown, runTone, runUrl,
-  runsUrl, usd,
+  runsUrl, usd, claimsShift, weeklyRows, weeklyTone, weeklyUrl,
 } from "./evalRuns.ts";
 import { ADMIN_IA } from "./adminIa.ts";
 import { canSeePage } from "./rbac.ts";
@@ -44,7 +44,7 @@ const ITEM = {
 };
 
 test("tabs and links", () => {
-  assert.deepEqual([...EVAL_TABS], ["runs", "coverage", "lookup"]);
+  assert.deepEqual([...EVAL_TABS], ["runs", "weekly", "coverage", "lookup"]);   // AA-1281: weekly
   assert.equal(parseEvalTab("lookup"), "lookup");
   assert.equal(parseEvalTab("nope"), "runs");
   assert.equal(parseEvalTab(null), "runs");
@@ -144,4 +144,34 @@ test("every message has a Vietnamese twin and no issue id shows in the UI", () =
   assert.doesNotMatch(src.replace(/^\/\/.*$/gm, ""), /AA-\d+/);
   const page = readFileSync(fileURLToPath(new URL("../app/admin/lab/eval-runs/EvalRuns.tsx", import.meta.url)), "utf8");
   for (const m of page.matchAll(/\bt\("([A-Za-z]+)"/g)) assert.match(src, new RegExp(`\\b${m[1]}:`), m[1]);
+});
+
+
+// ── AA-1281: the weekly golden-subset eval ─────────────────────────────────────────────────────────────────────────
+
+test("the weekly tab parses and its read is the weekly endpoint", () => {
+  assert.ok(EVAL_TABS.includes("weekly"));
+  assert.equal(parseEvalTab("weekly"), "weekly");
+  assert.equal(weeklyUrl(), "/api/admin/writing-memory/eval-runs/weekly?limit=30");
+  assert.equal(weeklyUrl(5), "/api/admin/writing-memory/eval-runs/weekly?limit=5");
+});
+
+test("weekly verdict tones", () => {
+  assert.equal(weeklyTone("non_inferior"), "success");
+  assert.equal(weeklyTone("inferior"), "danger");
+  assert.equal(weeklyTone("no_result"), "warning");
+  assert.equal(weeklyTone("baseline_set"), "info");
+  assert.equal(weeklyTone("inconclusive"), "neutral");
+  assert.equal(weeklyTone(null), "neutral");
+});
+
+test("claims shift and the flattened weekly rows", () => {
+  assert.equal(claimsShift({ mean_baseline: 2, mean_week: 2.75, mean_diff: 0.75 }), "2.0 → 2.8 (+0.8)");
+  assert.equal(claimsShift({ mean_baseline: 3, mean_week: 2, mean_diff: -1 }), "3.0 → 2.0 (-1.0)");
+  assert.equal(claimsShift({ mean_baseline: null, mean_week: 1, mean_diff: null }), "—");
+  const run = { run_id: RUN_ID, week: null, stage: "s1", verdict: "non_inferior" };
+  const rows = weeklyRows({ weeks: [{ week: "2026-W50", cost_usd: 0.3, runs: [run] }] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].week, "2026-W50");
+  assert.deepEqual(weeklyRows(undefined), []);
 });

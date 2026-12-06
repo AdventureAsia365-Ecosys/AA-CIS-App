@@ -8,7 +8,7 @@ export const EVAL_RUNS_PATH = "/admin/lab/eval-runs";
 export const EVAL_RUNS_API = "/api/admin/writing-memory/eval-runs";
 export const LINEAGE_API = "/api/admin/quality/lineage";
 
-export const EVAL_TABS = ["runs", "coverage", "lookup"] as const;
+export const EVAL_TABS = ["runs", "weekly", "coverage", "lookup"] as const;   // AA-1281: weekly
 export type EvalTab = (typeof EVAL_TABS)[number];
 
 export function parseEvalTab(v: string | null | undefined): EvalTab {
@@ -130,6 +130,61 @@ export function runUrl(runId: string): string {
 
 export function itemUrl(runId: string, itemId: string): string {
   return `${EVAL_RUNS_API}/${encodeURIComponent(runId)}/items/${encodeURIComponent(itemId)}`;
+}
+
+// ── AA-1281: the weekly golden-subset eval ─────────────────────────────────────────────────────────────────────────
+
+export const WEEKLY_LIMIT = 30;
+
+export type WeeklySettings = { enabled: boolean; cap_usd: number; items_per_stage: number; margin_claims: number };
+
+export type WeeklyItem = {
+  sample_id: string; verdict: string | null; claims: number | null; baseline_verdict: string | null;
+  baseline_claims: number | null; baseline_source: string | null;
+};
+
+export type WeeklyRun = {
+  run_id: string; writer: string | null; stage: string | null; week: string | null; created_at: string;
+  finished_at: string | null; cost_usd: number | null; cap_usd: number | null; stop_reason: string | null;
+  verdict: string | null; planned: number | null; measured: number | null; paired: number | null;
+  mean_baseline: number | null; mean_week: number | null; mean_diff: number | null; upper_bound: number | null;
+  margin_claims: number | null; trigger: string | null; skipped_reason: string | null; share_usd: number | null;
+  need_usd?: number | null; fits_samples?: number | null;
+  baseline: { prereg: string | null; run_id: string | null; from_prereg?: number; from_weekly?: number } | null;
+  items: WeeklyItem[] | null;
+};
+
+export type WeeklyWeek = { week: string | null; runs: WeeklyRun[]; cost_usd: number };
+
+export type WeeklyView = {
+  settings: WeeklySettings; stage: string;
+  this_week: { week: string; start: string; spent_usd: number; left_usd: number };
+  weeks: WeeklyWeek[];
+};
+
+export function weeklyUrl(limit: number = WEEKLY_LIMIT): string {
+  return `${EVAL_RUNS_API}/weekly?limit=${limit}`;
+}
+
+/** non_inferior green, inferior red, the rest (inconclusive, baseline_set, skipped, no_result, invalid) neutral/warning. */
+export function weeklyTone(verdict: string | null | undefined): VerdictTone {
+  if (verdict === "non_inferior") return "success";
+  if (verdict === "inferior") return "danger";
+  if (verdict === "invalid" || verdict === "no_result") return "warning";
+  if (verdict === "baseline_set") return "info";
+  return "neutral";
+}
+
+/** "2.0 → 2.7 (+0.7)" flagged claims per sample, baseline to this week; "—" when nothing paired. */
+export function claimsShift(r: Pick<WeeklyRun, "mean_baseline" | "mean_week" | "mean_diff">): string {
+  if (r.mean_baseline == null || r.mean_week == null || r.mean_diff == null) return "—";
+  const sign = r.mean_diff > 0 ? "+" : "";
+  return `${r.mean_baseline.toFixed(1)} → ${r.mean_week.toFixed(1)} (${sign}${r.mean_diff.toFixed(1)})`;
+}
+
+/** The weekly runs flattened, newest week first, each carrying its week (the table rows). */
+export function weeklyRows(v: WeeklyView | undefined): WeeklyRun[] {
+  return (v?.weeks ?? []).flatMap((w) => w.runs.map((r) => ({ ...r, week: r.week ?? w.week })));
 }
 
 export function lineageUrl(workflow: LineageWorkflow, objectId: string): string {
