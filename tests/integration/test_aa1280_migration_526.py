@@ -54,7 +54,8 @@ async def conn():
         for key, (kind, auth, env, total, spent) in CONNECTIONS.items():
             await c.execute(
                 "INSERT INTO shared.llm_provider_connection (connection_key, kind, auth_mode, label, account_id_env, "
-                "data_scope, enabled, updated_by) VALUES ($1, $2, $3, $1, $4, 'aws_only', false, 'test')",
+                "region, data_scope, enabled, updated_by) VALUES ($1, $2, $3, $1, $4, 'us-west-1', 'aws_only', false, "
+                "'test')",
                 key, kind, auth, env)
             if total is not None:
                 await c.execute(
