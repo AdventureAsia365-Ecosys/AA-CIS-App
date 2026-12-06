@@ -35,7 +35,7 @@ TP_SEED = {
     "tripplanner.spend.stage_cap_compose_usd": 0,      # AA-1126 (CIS 447): 0 = no stage cap (no env var set today)
     "tripplanner.spend.stage_cap_search_usd": 0,
     "tripplanner.spend.near_cap_pct": 80,              # today's SPEND_NEAR_CAP_RATIO 0.8
-    "tripplanner.spend.connection_share_enforce": False,   # AA-1143 (CIS 456): log only first
+    "tripplanner.spend.connection_share_enforce": True,    # AA-1143 (CIS 456); AA-1280 (CIS 526): on by default
     "tripplanner.prices.agency_stale_hours": 6,        # AA-1152 (CIS 476): hide an agency's price list older than this
     "tripplanner.search.min_similarity": 0.35,         # AA-1200 (CIS 511): planner search floor (0 = none)
     "tripplanner.search.min_similarity_vi": 0.3,       # AA-1200 (CIS 511): the Vietnamese planner's floor
