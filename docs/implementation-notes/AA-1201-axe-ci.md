@@ -76,6 +76,18 @@ TripPlanner get the same ratchet through the next Kit Sync, then their own smoke
 |---|---|---|
 | 2 (`/login`, `/login [dark]`) | 0 | the admin pages of the staff smoke |
 
+S306 seed (the ordered step above): the baseline was updated from the staff job artifact `ui-smoke-staff` of Deploy
+Admin Dev run 47503298868 (main, 05/12), and the same keys checked clean (`check --strict`: 0 new, 0 fixed, 0
+unseeded) against the artifact of an earlier run on main (47487073381), so the structural keys are stable between
+runs. The staff job's gate step now runs `--strict`.
+
+| Pages in the baseline | Clean pages | Findings | Per rule |
+|---|---|---|---|
+| 12 (`/login` x 2 + the 10 admin pages the smoke role opens) | 2 | 55 | label-content-name-mismatch 49, select-name 4, color-contrast 1, label 1 |
+
+The 53 staff findings are now frozen; fixing them (mostly icon buttons whose `aria-label` does not contain their
+visible text, and two selects without a name) prunes the baseline with `update`.
+
 ## Tradeoffs
 
 - **Post-deploy gate, not per pull request**: the issue puts axe in the UI smoke, which runs after the deploy on the
