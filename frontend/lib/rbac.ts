@@ -61,7 +61,7 @@ const MY_WORK_LANDING: readonly StaffRole[] = ["admin", "content_lead", "content
 // The capabilities that open My work (the backend route's any_of, api/core/staff_authz.py POLICY).
 const MY_WORK_CAPS: Capability[] = [
   "review.act", "content.write", "quality.write", "settings.approve", "compliance.write", "tenant.write", "ops.write",
-  "ops.read",
+  "photos.write", "ops.read",
 ];
 
 // AA-878 — the read-only role (the UI-smoke E2E account). It reads the content pages and is refused on every

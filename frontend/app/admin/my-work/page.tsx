@@ -131,8 +131,11 @@ function Tile({ tile, def, now }: { tile: MyWorkTile; def: MyWorkTileDef; now: n
   const lang = useLang();
   const label = t(def.key);
   const info = t(`${def.key}_info` as Parameters<typeof t>[0]);
+  // AA-1345: a share tile (it sends `total`, e.g. live tours without a cover) says how much of the whole is done
   const hint = !tile.available
     ? t("unavailable")
+    : tile.total != null
+      ? t("coverShare", Math.max(0, tile.total - (tile.count ?? 0)), tile.total)
     : tile.count && tile.oldest_at
       ? t("oldest", relativeTime(tile.oldest_at, now, lang))
       : t("noneWaiting");

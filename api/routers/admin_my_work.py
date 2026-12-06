@@ -19,11 +19,14 @@ says which band it belongs to and whether it counts toward the page's total.
       ops_open_problems                 platform  ops.write (**)     /admin/overview
       review_held_by_policy             watch     review.act         /admin/review?policy=elephant_riding
       place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
+      tours_without_cover               watch     photos.write       /admin/photos (Overview: Tours with photos)
 
       Counted by (each next to its page's list query): settings_registry.open_proposals_summary,
       compliance_exceptions.proposed_summary, tenant_erasure.store.awaiting_approval_summary, review_queue_summary
       (both Review Queue tiles), supply_content.status_summary, aa_content.store.summary,
-      admin_tenant_compliance.summary, ops_status.store.open_problems_summary, place_card_list.summary.
+      admin_tenant_compliance.summary, ops_status.store.open_problems_summary, place_card_list.summary,
+      admin_photos.tours_without_cover_summary (AA-1345: also answers ``total``, the live tours the count is a share
+      of; it has no ``oldest_at``, a missing photo is backlog, not an item that entered a queue).
 
       (*) and the administrator role: approving an erasure needs it (admin_tenant_erasure.approve).
       (**) never for the business owner, who reads the status page and does not acknowledge (admin_overview).
@@ -54,8 +57,8 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from api.core.staff_authz import (
-    COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE, TENANT_WRITE,
-    StaffPrincipal, request_staff_identity, staff_policy,
+    COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE,
+    TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
 )
 
 logger = structlog.get_logger()
@@ -135,6 +138,11 @@ async def _compliance(conn, _viewer: Viewer) -> dict:
     return await admin_tenant_compliance.summary(conn, state="open")
 
 
+async def _tours_without_cover(conn, _viewer: Viewer) -> dict:
+    from api.routers import admin_photos
+    return await admin_photos.tours_without_cover_summary(conn)
+
+
 async def _ops_open_problems(conn, _viewer: Viewer) -> dict:
     from api.services.ops_status import store
     return await store.open_problems_summary(conn)
@@ -174,6 +182,8 @@ TILES: tuple[Tile, ...] = (
          counts_toward_total=False),
     Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
          counts_toward_total=False),
+    # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total)
+    Tile("tours_without_cover", PHOTOS_WRITE, {}, _tours_without_cover, WATCH, counts_toward_total=False),
 )
 CAPABILITIES: tuple[str, ...] = tuple(dict.fromkeys(t.capability for t in TILES))
 # The route also opens to ops.read alone: a custom role with it lands on My work (lib/rbac.ts customLanding).
@@ -189,6 +199,8 @@ class MyWorkTile(BaseModel):
     available: bool
     count: Optional[int] = None
     oldest_at: Optional[datetime] = None
+    # AA-1345: the base a share tile's count is part of (tours_without_cover: every live tour); None for a queue tile
+    total: Optional[int] = None
 
 
 class MyWorkSummary(BaseModel):
@@ -215,7 +227,7 @@ async def _one(conn, tile: Tile, viewer: Viewer) -> MyWorkTile:
         return MyWorkTile(**base, available=False)
     if got.get("filter") is not None:
         base["filter"] = got["filter"]
-    return MyWorkTile(**base, available=True, count=got["count"], oldest_at=got["oldest_at"])
+    return MyWorkTile(**base, available=True, count=got["count"], oldest_at=got["oldest_at"], total=got.get("total"))
 
 
 def _actor(request: Request) -> Optional[str]:

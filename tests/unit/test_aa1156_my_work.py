@@ -29,11 +29,12 @@ OLDEST = datetime(2026, 11, 2, 8, 30, tzinfo=timezone.utc)
 
 CONTENT_KEYS = ["supply_drafts", "supply_no_description", "aa_content_drafts"]
 ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
-            *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review"]
+            *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review",
+            "tours_without_cover"]
 EXPECTED = {
     "admin": ALL_KEYS,
     "content_lead": ["review_waiting", *CONTENT_KEYS, "compliance_holds", "review_held_by_policy",
-                     "place_cards_to_review"],
+                     "place_cards_to_review", "tours_without_cover"],
     "content": ["review_waiting", *CONTENT_KEYS, "review_held_by_policy"],
     "tenant_qa": ["compliance_holds", "place_cards_to_review"],
 }
@@ -125,6 +126,7 @@ def test_the_filters_are_the_target_pages_filters(client):
     assert tiles["place_cards_to_review"]["filter"] == {"status": "auto_checked"}
     assert tiles["compliance_holds"]["filter"] == {}             # Compliance opens on open flags
     assert tiles["ops_open_problems"]["filter"] == {}            # Overview
+    assert tiles["tours_without_cover"]["filter"] == {}          # Photos › Overview (Tours with photos)
 
 
 def test_bands_and_the_total_flag(client):
@@ -132,11 +134,12 @@ def test_bands_and_the_total_flag(client):
     groups = {k: t["group"] for k, t in tiles.items()}
     assert {k for k, g in groups.items() if g == "approve"} == {
         "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting"}
-    assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "place_cards_to_review"}
+    assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "place_cards_to_review",
+                                                              "tours_without_cover"}
     assert groups["ops_open_problems"] == "platform"
     # backlog and policy decisions are shown, never added to the total
     assert {k for k, t in tiles.items() if not t["counts_toward_total"]} == {
-        "review_held_by_policy", "place_cards_to_review"}
+        "review_held_by_policy", "place_cards_to_review", "tours_without_cover"}
     assert set(admin_my_work.GROUPS) == set(groups.values())
 
 
@@ -171,6 +174,35 @@ def test_an_ops_read_role_reaches_the_route_with_no_tile(monkeypatch):
     caps = policy_capabilities(POLICY[("GET", "/admin/my-work/summary")])
     assert set(caps) == {*admin_my_work.CAPABILITIES, "ops.read"} == set(admin_my_work.ROUTE_CAPABILITIES)
     assert admin_my_work.tiles_for(frozenset({"ops.read"}), "custom_ops") == []
+
+
+def test_a_share_tile_answers_its_total(client, monkeypatch):
+    """AA-1345: the cover coverage tile sends the live tours its count is part of; a queue tile sends no total."""
+    async def share(_conn, _viewer):
+        return {"count": 7, "oldest_at": None, "total": 40}
+
+    tiles = tuple(dataclasses.replace(t, count=share) if t.key == "tours_without_cover" else t
+                  for t in admin_my_work.TILES)
+    monkeypatch.setattr(admin_my_work, "TILES", tiles)
+    by = {t["key"]: t for t in _get(client, "content_lead").json()["tiles"]}
+    assert by["tours_without_cover"]["count"] == 7 and by["tours_without_cover"]["total"] == 40
+    assert by["tours_without_cover"]["oldest_at"] is None
+    assert by["review_waiting"]["total"] is None
+
+
+@pytest.mark.asyncio
+async def test_the_cover_tile_counts_live_tours_without_a_cover():
+    from api.routers import admin_photos
+
+    class _Conn:
+        async def fetchrow(self, sql, *args):
+            assert sql == admin_photos.COVER_COVERAGE_SQL
+            return {"live": 12, "covered": 9}
+
+    got = await admin_photos.tours_without_cover_summary(_Conn())
+    assert got == {"count": 3, "oldest_at": None, "total": 12}
+    # the page KPI and the tile read one SQL: the served tours (live Master Content + live source)
+    assert admin_photos.SERVED_TOURS_SQL in admin_photos.COVER_COVERAGE_SQL
 
 
 def test_a_missing_table_marks_only_that_tile_unavailable(client, monkeypatch):

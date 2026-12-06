@@ -94,6 +94,28 @@ SERVED_TOURS_SQL = (
     "WHERE pt.tenant_id = $1::uuid AND " + _tl.live_master_sql("pt"))
 
 
+# AA-1345: the served tours that have a cover photo (a matched photo of their own), counted once each across every
+# country folder. The Overview KPI "Tours with photos" and the My work tile "Live tours without a cover photo" both read
+# it (cover_coverage), so the tile's number equals the page's.
+COVER_COVERAGE_SQL = (
+    "WITH served AS (" + SERVED_TOURS_SQL + ") "
+    "SELECT count(*) AS live, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM shared.place_photo p "
+    "WHERE p.tour_id = s.tour_id AND p.status = 'matched')) AS covered FROM served s")
+
+
+async def cover_coverage(conn) -> dict:
+    """Served (live) tours and how many have a cover photo of their own: {"live": n, "covered": n}."""
+    row = await conn.fetchrow(COVER_COVERAGE_SQL, MASTER_TENANT_ID)
+    return {"live": int(row["live"] or 0), "covered": int(row["covered"] or 0)}
+
+
+async def tours_without_cover_summary(conn) -> dict:
+    """The My work tile (AA-1345): live tours without a cover photo, out of every live tour. No age: a missing photo is
+    backlog, not an item that entered a queue."""
+    got = await cover_coverage(conn)
+    return {"count": got["live"] - got["covered"], "oldest_at": None, "total": got["live"]}
+
+
 @router.get("/summary", summary="Photo coverage per country + last sync")
 async def summary(request: Request):
     pool = request.app.state.pool
@@ -128,6 +150,7 @@ async def summary(request: Request):
                 WHERE kind = 'photo_sync' ORDER BY created_at DESC LIMIT 1""")
         from services.jobs.photo_sync_job import last_scheduled
         scheduled = await last_scheduled(conn)
+        coverage = await cover_coverage(conn)
     # S207 redesign: every country with active tours is listed, with or without photos yet.
     by_country = {r["country"]: dict(r) for r in rows}
     empty = {"photos": 0, "with_tour": 0, "with_destination": 0, "unmatched": 0, "rejected": 0, "errors": 0,
@@ -146,6 +169,8 @@ async def summary(request: Request):
     keys = ("photos", "with_file", "with_medium", "with_tour", "unmatched", "rejected", "errors", "tours_covered",
             "active_tours", "source_bytes", "destinations", "destinations_with_cover", "manual", "tour_folders")
     totals = {k: sum(int(d[k] or 0) for d in countries) for k in keys}
+    # AA-1345: a tour with matched photos in two country folders counts once in the total (the My work tile's number)
+    totals["tours_covered"], totals["active_tours"] = coverage["covered"], coverage["live"]
     last_job = None
     if job:
         last_job = {"id": str(job["id"]), "status": job["status"], "error": job["error"],

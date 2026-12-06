@@ -83,3 +83,32 @@ async def test_base_and_covered_count_served_tours_only(conn):
 def _row(out):
     rows = [r for r in out["countries"] if r["country"] == COUNTRY]
     return rows[0] if rows else {"active_tours": 0, "tours_covered": 0, "photos": 0, "with_tour": 0}
+
+
+@pytest.mark.asyncio
+async def test_the_my_work_cover_tile_equals_the_overview_kpi(conn):
+    """AA-1345: the My work tile "Live tours without a cover photo" and Photos › Overview "Tours with photos" read the
+    same set: a served tour without a photo adds one to the tile, a served tour with photos in two country folders is
+    covered once, a tour that is not served moves neither."""
+    from api.routers import admin_photos as ap
+    req = MagicMock()
+    req.app.state.pool = _OneConnPool(conn)
+    before_tile = await ap.tours_without_cover_summary(conn)
+    before = (await ap.summary(req))["totals"]
+    bare = await _raw(conn, "Zz Amber Gorge Walk")
+    await _publish(conn, bare, "Zz Amber Gorge Walk")                       # served, no photo
+    two = await _raw(conn, "Zz Ostral Twin Lakes")
+    await _publish(conn, two, "Zz Ostral Twin Lakes")                       # served, photos in two folders
+    await _photo(conn, two)
+    await conn.execute("INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, file_name, "
+                       "status, tour_id) VALUES ($1, 'zz-root-aa1345', 'y', 'Nepal', 'b.jpg', 'matched', $2)",
+                       f"zz-{uuid.uuid4().hex[:8]}", two)
+    unpublished = await _raw(conn, "Zz Hollow Pine Trail")                  # not served
+    await _photo(conn, unpublished)
+    tile = await ap.tours_without_cover_summary(conn)
+    totals = (await ap.summary(req))["totals"]
+    assert tile["total"] - before_tile["total"] == 2
+    assert tile["count"] - before_tile["count"] == 1
+    assert totals["tours_covered"] - before["tours_covered"] == 1
+    assert tile["count"] == totals["active_tours"] - totals["tours_covered"]
+    assert tile["total"] == totals["active_tours"] and tile["oldest_at"] is None

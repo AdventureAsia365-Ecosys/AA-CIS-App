@@ -14,7 +14,7 @@ import type { Capability } from "./rbac";
 export type MyWorkKey =
   | "settings_to_approve" | "compliance_exceptions_to_approve" | "erasure_to_approve"
   | "review_waiting" | "supply_drafts" | "supply_no_description" | "aa_content_drafts" | "compliance_holds"
-  | "ops_open_problems" | "review_held_by_policy" | "place_cards_to_review";
+  | "ops_open_problems" | "review_held_by_policy" | "place_cards_to_review" | "tours_without_cover";
 
 /** AA-1190: the bands of the page, in display order (the backend sends each tile's band). */
 export type MyWorkGroup = "approve" | "work" | "platform" | "watch";
@@ -41,6 +41,8 @@ export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   { key: "ops_open_problems", capability: "ops.write", path: "/admin/overview" },
   { key: "review_held_by_policy", capability: "review.act", path: "/admin/review" },
   { key: "place_cards_to_review", capability: "quality.write", path: "/admin/places/cards" },
+  // AA-1345: live tours without a cover photo (Photos › Overview "Tours with photos" counts the same set)
+  { key: "tours_without_cover", capability: "photos.write", path: "/admin/photos" },
 ];
 
 /** One tile of GET /api/admin/my-work/summary. */
@@ -56,6 +58,8 @@ export interface MyWorkTile {
   available: boolean;
   count: number | null;
   oldest_at: string | null;
+  /** AA-1345: the base a share tile's count is part of (tours_without_cover: every live tour); absent on a queue tile. */
+  total?: number | null;
 }
 
 export interface MyWorkSummary {
