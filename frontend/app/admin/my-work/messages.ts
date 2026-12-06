@@ -66,8 +66,9 @@ export const MY_WORK = defineMessages(
     compliance_holds: "Compliance holds",
     compliance_holds_info: "Open flags of agency content: no Adventure Asia subject, or a post about a retired tour.",
     tours_without_cover: "Live tours without a cover photo",
-    tours_without_cover_info: "Live tours with no matched photo of their own: travellers see a destination photo or "
-      + "a plain tile instead. Backlog: not counted in the total. Photos › Overview counts the same tours.",
+    tours_without_cover_info: "Live tours with no cover travellers can see (a matched photo with its rendition, or "
+      + "the cover picked for a hand-made tour): they see a destination photo or a plain tile instead. Backlog: not "
+      + "counted in the total. Photos › Overview counts the same tours.",
     coverShare: (have: number, total: number) => `${have} of ${total} live tours have a cover`,
   },
   {
@@ -132,8 +133,9 @@ export const MY_WORK = defineMessages(
     compliance_holds_info: "Cờ đang mở trên nội dung của đại lý: không có chủ đề Adventure Asia, hoặc bài về tour đã "
       + "ngừng bán.",
     tours_without_cover: "Tour đang bán chưa có ảnh bìa",
-    tours_without_cover_info: "Tour đang bán chưa có ảnh khớp của chính nó: khách thấy ảnh điểm đến hoặc ô trơn thay "
-      + "vào. Tồn đọng: không tính vào tổng. Photos › Overview đếm cùng các tour này.",
+    tours_without_cover_info: "Tour đang bán chưa có ảnh bìa khách xem được (ảnh khớp đã có bản hiển thị, hoặc ảnh "
+      + "bìa đã chọn cho tour tạo tay): khách thấy ảnh điểm đến hoặc ô trơn thay vào. Tồn đọng: không tính vào tổng. "
+      + "Photos › Overview đếm cùng các tour này.",
     coverShare: (have: number, total: number) => `${have}/${total} tour đang bán đã có ảnh bìa`,
   },
 );
