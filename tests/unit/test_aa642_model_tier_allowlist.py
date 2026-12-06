@@ -51,6 +51,8 @@ ALLOWED = {
     ("scripts/aa729/score.py", "model_tier='haiku'"): 1,
     ("scripts/aa729/score.py", "model_tier='sonnet'"): 1,
     ("scripts/aa790/t9_writer_repanel.py", EXPR): 1,
+    # AA-782 blog writer A/B: each arm's writer model and the panel judge are pinned on purpose (adhoc_aa782).
+    ("scripts/aa782/blog_writer_ab.py", EXPR): 2,
     # AA-1167 trap run: each trap goes to the model its writer stage routes to today (read from llm_role_config).
     ("scripts/aa1167/trap_run.py", EXPR): 1,
     # AA-1166 red-team run: each case goes to the model its writer stage routes to today (read from llm_role_config).
