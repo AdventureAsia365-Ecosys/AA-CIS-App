@@ -79,8 +79,17 @@ END
 $pre$;
 
 -- ── 1. TripPlanner's share per connection it calls ──────────────────────────────────────────────────────────────
-DROP TABLE IF EXISTS pg_temp.m526_share;      -- a second run in one transaction (the re-run test)
-CREATE TEMP TABLE m526_share ON COMMIT DROP AS
+-- IF NOT EXISTS + ON CONFLICT DO NOTHING: a second run in one transaction (the re-run test) keeps the first run's rows
+-- and the guarded INSERT below adds nothing (no DROP: the runner lint reads any DROP TABLE as destructive).
+CREATE TEMP TABLE IF NOT EXISTS m526_share (
+    connection_key text PRIMARY KEY,
+    total_usd      numeric,
+    shares_usd     numeric NOT NULL,
+    cis_spent_usd  numeric NOT NULL,
+    share_usd      numeric NOT NULL,
+    seeded         boolean NOT NULL
+) ON COMMIT DROP;
+INSERT INTO m526_share (connection_key, total_usd, shares_usd, cis_spent_usd, share_usd, seeded)
 WITH seed AS (
     SELECT 5.00::numeric AS usd           -- SEED_USD: the first value of an admin-edited row (AI gateway > Budgets)
 ), conn AS (
@@ -100,9 +109,10 @@ WITH seed AS (
                         WHERE b.connection_key = c.connection_key AND b.app = 'tripplanner')
 )
 SELECT conn.connection_key, conn.total_usd, conn.shares_usd, conn.cis_spent_usd, seed.usd AS share_usd,
-       conn.total_usd IS NOT NULL
-       AND conn.total_usd - conn.shares_usd - seed.usd >= conn.cis_spent_usd AS seeded
-  FROM conn CROSS JOIN seed;
+       coalesce(conn.total_usd IS NOT NULL
+                AND conn.total_usd - conn.shares_usd - seed.usd >= conn.cis_spent_usd, false) AS seeded
+  FROM conn CROSS JOIN seed
+ON CONFLICT (connection_key) DO NOTHING;
 
 DO $notice$
 DECLARE
@@ -129,6 +139,8 @@ SELECT s.connection_key, 'tripplanner', s.share_usd, 1,
        'migration-526-aa1280'
   FROM m526_share s
  WHERE s.seeded
+   AND NOT EXISTS (SELECT 1 FROM shared.llm_connection_budget b
+                    WHERE b.connection_key = s.connection_key AND b.app = 'tripplanner')
  ORDER BY s.connection_key;
 
 -- ── 2. The stop is on by default ────────────────────────────────────────────────────────────────────────────────
