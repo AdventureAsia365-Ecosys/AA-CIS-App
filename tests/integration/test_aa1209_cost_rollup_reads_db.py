@@ -8,7 +8,7 @@
   window and top-up date, with rows on the first and last microsecond of UTC days, a window starting and ending inside
   a day, a closed day without a rollup row (read raw), today (raw), and under session time zones with and without DST;
   still right after the raw rows of a rolled day are deleted (the old statements then undercount);
-- the External Spend tree is in test_aa1209_tree_db.py.
+- the erasure merge into the NULL-tenant rollup rows keeps every additive column (``services/erasure/inventory``).
 
 Invented values only, fixture days in March 2021 (the US DST change is 14/03/2021), tenants ``0aa12090-…``. Each test
 empties the two ledger tables inside its own transaction, which is rolled back.
@@ -297,3 +297,27 @@ async def test_jev_spend_equals_the_s299_statement(conn, zone):
     rolled_only = await conn.fetchval(S299_JEV_SPEND_SQL, D[0])
     await conn.execute("DELETE FROM shared.llm_call_log WHERE created_at < $1", _at(D[4]))
     assert await conn.fetchval(jev_credit.JEV_SPEND_SQL, D[0]) == pytest.approx(rolled_only)
+
+
+_DAILY_COLS = ("calls, fallback_calls, tokens_in, tokens_out, cost_usd, cache_read_tokens, cache_write_tokens, "
+               "estimate_calls, refused_calls, error_calls, latency_ms_sum, latency_ms_count")
+
+
+@pytest.mark.asyncio
+async def test_erasure_merge_keeps_every_additive_rollup_column(conn):
+    """The erasure merge (services/erasure/inventory.MERGE_SQL) folds an erased tenant's rollup rows into the
+    NULL-tenant rows. With recent days rolled it now runs on real data: every additive column must survive, on the
+    conflict path (a NULL-tenant row of the key exists) and on the insert path (it does not)."""
+    from services.erasure.inventory import MERGE_SQL
+    for tenant, stage, base in ((TENANT, "both", 1), (None, "both", 10), (TENANT, "only", 100)):
+        await conn.execute(f"""
+            INSERT INTO shared.llm_call_daily (day, app, tenant_id, stage, role, model, provider, account, is_shadow,
+                                               {_DAILY_COLS})
+            SELECT DATE '2021-03-20', 'cis', $1::uuid, $2::text, 'writer', 'm1', 'bedrock', NULL, false,
+                   b, b + 1, b + 2, b + 3, b + 4, b + 5, b + 6, b + 7, b + 8, b + 9, b + 10, b + 11
+              FROM (SELECT $3::bigint AS b) v
+            """, tenant, stage, base)
+    await conn.execute(MERGE_SQL["shared.llm_call_daily"], str(TENANT))
+    rows = {r["stage"]: tuple(r)[1:] for r in await conn.fetch(
+        f"SELECT stage, {_DAILY_COLS} FROM shared.llm_call_daily WHERE tenant_id IS NULL ORDER BY stage")}
+    assert rows == {"both": tuple(11 + 2 * k for k in range(12)), "only": tuple(100 + k for k in range(12))}

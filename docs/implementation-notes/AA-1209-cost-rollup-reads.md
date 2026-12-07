@@ -34,14 +34,19 @@ bound the raw part of the Jev spend read (`shared/jev_credit.JEV_SPEND_SQL`). Ep
   swap it for a scan of every row of the tenant). The window's partial first and last days are always read raw, so
   a window that starts at "now minus 30 days" keeps its exact edge. A closed day without a rollup row is read raw
   (tested: a hole below the newest rolled day).
-- **External Spend tree: no rollup (yet).** The tree shows quality counts, averages of `quality_signal` numbers, the
-  truncated count and the last call time per branch; `shared.llm_call_daily` has none of them, and the lane's brief
-  allows no migration except for an index. What this change does instead: one narrow row per call (its
-  `quality_signal` read once, `OFFSET 0` so it is not flattened back), then the GROUP BY, then the tenant label. The
-  sort under the aggregate no longer carries `quality_signal` (temp 7,200 → 2,100 blocks on the stand-in) and the scan
-  becomes a `created_at` index range (28,500 → 9,200 buffers). It is a separate commit because the `OFFSET 0` also
-  stops the parallel scan: on the stand-in (fast CPU, warm cache) it is slower (168 → 241 ms); on Dev, where the old
-  statement reads about 10,000 blocks from disk per call, the measurement decides whether it ships.
+- **External Spend tree: not in this PR.** The tree's narrow-rows rewrite was slower on the local stand-in (its
+  `OFFSET 0` turns off the parallel scan), and the CIS merge queue squashes a PR into one commit, so it cannot ride
+  here as a "separate commit". It moved to its own branch `s307/perf-cis-crm-bk-1b-spend-tree` (note
+  `AA-1209-spend-tree-narrow-rows.md` there) and ships only if the Dev measurement shows it faster.
+- **Erasure merge sums every additive column.** `services/erasure/inventory.MERGE_SQL['shared.llm_call_daily']` kept only
+  calls, fallbacks, tokens and cost when it folded an erased tenant's rollup rows into the NULL-tenant rows, so the
+  ledger v2 columns (cache tokens, estimate/refused/error counts, latency sums) of the erased tenant were lost (and set
+  to 0 on a newly inserted NULL-tenant row). Harmless while the rollup was empty; with recent days rolled it would
+  undercount `b2b_ops` `TENANT_SPEND_SQL` (reads `refused_calls`). Pre-existing, fixed here because this change exposes
+  it; `test_erasure_merge_keeps_every_additive_rollup_column` checks every column on the conflict and insert paths.
+- **Import-time guard on the writer statement.** `LLM_DAILY_CLOSED_DAYS_SQL` is the V2 text plus a lower bound inserted
+  by `str.replace`; `rollups.py` raises at import if the bound is missing (a whitespace edit of the V2 text would
+  otherwise turn every 15-minute run into a full ledger scan with a per-row NOT EXISTS, still correct but slow).
 - **No migration, no new index.** The rollup's existing `llm_call_daily_key` (leading `day`) and
   `llm_call_daily_tenant_day_idx (tenant_id, day)` serve every read; the raw days use
   `idx_llm_call_log_tenant_created`, `llm_call_log_created_id_idx` and the partial `llm_call_log_typesafe_created_idx`.
@@ -56,14 +61,14 @@ bound the raw part of the Jev spend read (`shared/jev_credit.JEV_SPEND_SQL`). Ep
 - `api/services/tenant360_lists.py`: `TENANT_COST_TOTAL_SQL`, `TENANT_COST_WINDOW_SQL` (same parameters, same callers in
   `api/routers/admin.py`).
 - `shared/jev_credit.py`: `JEV_SPEND_SQL` (same parameter; `api/routers/admin_decisions.py` shares it).
-- `api/services/llm_usage_tree.py` (new; `TREE_SQL`, moved out of `api/routers/admin_llm_ops.py` for the code-health file
-  size ratchet, the router keeps `_TREE_SQL` as an alias): same parameters, same columns, same ORDER BY; separate commit.
+- `services/erasure/inventory.py`: `MERGE_SQL['shared.llm_call_daily']` adds the seven ledger v2 columns.
 - Tests: `tests/integration/test_aa1209_cost_rollup_reads_db.py` (new: parity of every new statement with the one it
   replaces, verbatim, under UTC, Asia/Ho_Chi_Minh and America/New_York across the 14/03/2021 DST change; rows on the
   first and last microsecond of UTC days; windows starting and ending inside days and at midnight; a closed day with no
   rollup row; today raw; rolled days after their raw rows are deleted; the writer's grace, idempotence and lower bound;
   plans), `tests/unit/test_aa1209_cost_rollup_reads.py` (new: the writer statement, the cutoff, the job hook),
   updated SQL-shape pins in `tests/unit/test_aa702_admin_audit_fixes.py` and `tests/unit/test_s299_jev_spend_ops_sample.py`.
+  The rollup-reads integration file also covers the erasure merge (every additive column, conflict and insert path).
 - `docs/context/cost-and-jobs.md`: the rollup's two writers and the readers' split.
 
 ## Tradeoffs
@@ -78,13 +83,18 @@ bound the raw part of the Jev spend read (`shared/jev_credit.JEV_SPEND_SQL`). Ep
   second; the cost is one or two days of raw rows (yesterday until 06:00 UTC).
 - **Correlated LATERAL per day vs. a single range.** One index range per unrolled day costs a few hundred microseconds
   per day while the rollup is empty (the first 15 minutes after deploy, or if the schedule is off), then one or two
-  ranges a day. Measured on the 541k-row stand-in (jit off, as on Dev): Tenant 360 internal total 84 → 7 ms
-  (53,000 → 3,800 buffers), window 29 → 6 ms, Jev spend 7 → 2.5 ms; with an empty rollup the internal total costs more
-  than before (per-day ranges instead of one scan), which is why the writer ships with the readers.
+  ranges a day. Measured once on the local 541k-row stand-in (jit off, as on Dev; warm cache, so these are planner
+  sanity numbers, not the target): Tenant 360 internal total 84 → 7 ms (53,000 → 3,800 buffers), window 29 → 6 ms,
+  Jev spend 7 → 2.5 ms. With an empty rollup the internal total costs more than before (per-day ranges instead of one
+  scan), which is why the writer ships with the readers. The numbers that count are the Dev ones from
+  `measure_cis_cost_reads.py` (W50 baseline: about 19,900 buffers, 8,800 from disk, 162–271 ms per call); they go into
+  the PR description and the W51 review.
 - **JIT.** The new Tenant 360 statements have high estimated costs (day lists are estimated at 1,000 rows), so with
   `jit = on` they would compile (230 ms locally). The Dev server runs with `jit = off` (S247 probe env line:
   `server=15.17 jit=off jit_above_cost=100000`), so no `SET LOCAL jit` is added; the measurement script prints the
-  server's `jit` so a changed parameter group shows up.
+  server's `jit` so a changed parameter group shows up. Dev's `jit=off` is not pinned in AA-CIS-Infra (no `jit`
+  parameter in Terraform), so a new or prod parameter group could have `jit = on`: before prod, pin it in the parameter
+  group or wrap these two reads in a transaction with `SET LOCAL jit = off` (follow-up under AA-1209).
 
 ## Should know
 
@@ -98,6 +108,22 @@ bound the raw part of the Jev spend read (`shared/jev_credit.JEV_SPEND_SQL`). Ep
 - **A late row into a day already rolled is not counted by the readers** (the day is read from the rollup). The 6-hour
   grace makes that impossible for normal inserts; a script that inserts ledger rows with an explicit old `created_at`
   would break the invariant (none exists).
+- **Check the rollup on Dev BEFORE deploy.** Every reader treats any rollup row of a day as "the whole day is rolled",
+  and the writer starts at the newest rolled day + 1. The 06/12 schema dump shows 5 inserts into `llm_call_daily` since
+  the stats reset, while S286 found 0 rolled days. Stray rows for a recent day would make the writer skip every earlier
+  day (correct, no speed-up), and a PARTIAL day would be read from the rollup and undercount every rollup reader (the
+  platform cost, cost statement and the others already do). `measure_cis_cost_reads.py --rollup-check` compares every
+  rolled day with its raw rows; deploy only on "OK" (empty, or complete days), otherwise delete those days from the
+  rollup first.
+- **The "roll once, from complete raw rows" rule now holds from D+1 06:00 UTC, not only at deletion after 180 days.**
+  A late or backdated insert, or a future `cost_usd` re-pricing on a closed day, is left out of every reader at once
+  (and lost for good once `retention_llm_call_log` deletes the raw rows). Follow-up under AA-1209: a cheap
+  reconciliation of the last N rolled days (rollup vs raw `count(*)`, `sum(cost_usd)` while the raw rows exist) that
+  alerts, or deletes and re-rolls the day.
+- **A failing closed-day roll is quiet.** `roll_closed_days` errors only reach `llm_daily_error` in the job result and
+  the worker log; the readers stay right (unrolled days read raw) but the Tenant 360 internal total slowly gets slower
+  than before (per-day ranges over every day). Follow-up under AA-1209: show the rollup's lag (newest rolled day vs
+  yesterday) or the last `llm_daily_error` where staff look (an ops sample or the usage explorer's rollup status).
 - After deploy, the first scheduled `ai_usage_rollup` run (within 15 minutes) writes every closed day; check its result
   (`llm_daily_rows` > 0, no `llm_daily_error`) and `SELECT min(day), max(day), count(*) FROM shared.llm_call_daily`.
 - The retention DRY RUN of `retention_llm_call_log` will report `rollup_pending` 0 from then on (the days are already

@@ -212,6 +212,10 @@ _V2_UPPER = "     WHERE l.created_at < $1\n"
 _CLOSED_LOWER = ("       AND l.created_at >= coalesce((SELECT (max(r.day) + 1)::timestamp AT TIME ZONE 'UTC'\n"
                  "                                       FROM shared.llm_call_daily r), '-infinity'::timestamptz)\n")
 LLM_DAILY_CLOSED_DAYS_SQL = LLM_DAILY_INSERT_V2_SQL.replace(_V2_UPPER, _V2_UPPER + _CLOSED_LOWER, 1)
+# A whitespace edit of LLM_DAILY_INSERT_V2_SQL would make the replace a no-op: still correct, but every 15-minute run
+# would scan the whole ledger with a per-row NOT EXISTS. Fail at import instead.
+if _CLOSED_LOWER not in LLM_DAILY_CLOSED_DAYS_SQL:  # pragma: no cover — only reached after a bad edit
+    raise RuntimeError("rollups: LLM_DAILY_CLOSED_DAYS_SQL lost its lower bound (LLM_DAILY_INSERT_V2_SQL changed)")
 
 
 def closed_day_cutoff(now: datetime) -> datetime:

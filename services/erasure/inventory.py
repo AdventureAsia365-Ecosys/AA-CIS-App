@@ -259,13 +259,21 @@ TENANT_TABLE_BY_NAME: dict[str, TenantTable] = {t.table: t for t in TENANT_TABLE
 DELETE_SETTINGS: dict[str, tuple[str, str]] = {"learn.statement": ("learn.retention_purge", "on")}
 
 # merge SQL per table ($1 = tenant id as text). Sums the tenant's rows into the NULL-tenant row of the same key.
+# AA-1209 (S307): every additive column of llm_call_daily, including the ledger v2 ones (CIS 319: cache tokens,
+# estimate/refused/error counts, latency sums); the merge used to keep only calls, fallbacks, tokens and cost, so the
+# NULL-tenant row lost the erased tenant's refused/error counts (read by b2b_ops TENANT_SPEND_SQL) once the scheduled
+# closed-day roll started filling the rollup with recent days.
 MERGE_SQL: dict[str, str] = {
     "shared.llm_call_daily": """
         INSERT INTO shared.llm_call_daily AS d
                (day, app, tenant_id, stage, role, model, provider, account, is_shadow,
-                calls, fallback_calls, tokens_in, tokens_out, cost_usd, updated_at)
+                calls, fallback_calls, tokens_in, tokens_out, cost_usd,
+                cache_read_tokens, cache_write_tokens, estimate_calls, refused_calls, error_calls,
+                latency_ms_sum, latency_ms_count, updated_at)
         SELECT day, app, NULL, stage, role, model, provider, account, is_shadow,
-               sum(calls), sum(fallback_calls), sum(tokens_in), sum(tokens_out), sum(cost_usd), now()
+               sum(calls), sum(fallback_calls), sum(tokens_in), sum(tokens_out), sum(cost_usd),
+               sum(cache_read_tokens), sum(cache_write_tokens), sum(estimate_calls), sum(refused_calls),
+               sum(error_calls), sum(latency_ms_sum), sum(latency_ms_count), now()
           FROM shared.llm_call_daily
          WHERE tenant_id = $1::uuid
          GROUP BY day, app, stage, role, model, provider, account, is_shadow
@@ -275,6 +283,13 @@ MERGE_SQL: dict[str, str] = {
                tokens_in = d.tokens_in + EXCLUDED.tokens_in,
                tokens_out = d.tokens_out + EXCLUDED.tokens_out,
                cost_usd = d.cost_usd + EXCLUDED.cost_usd,
+               cache_read_tokens = d.cache_read_tokens + EXCLUDED.cache_read_tokens,
+               cache_write_tokens = d.cache_write_tokens + EXCLUDED.cache_write_tokens,
+               estimate_calls = d.estimate_calls + EXCLUDED.estimate_calls,
+               refused_calls = d.refused_calls + EXCLUDED.refused_calls,
+               error_calls = d.error_calls + EXCLUDED.error_calls,
+               latency_ms_sum = d.latency_ms_sum + EXCLUDED.latency_ms_sum,
+               latency_ms_count = d.latency_ms_count + EXCLUDED.latency_ms_count,
                updated_at = now()
     """,
     # One tenant row per key at most (the unique key includes tenant_id), so no GROUP BY: each row lands on the

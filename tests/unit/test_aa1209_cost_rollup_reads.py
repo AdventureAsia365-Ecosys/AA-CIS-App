@@ -1,7 +1,7 @@
 """AA-1209 (S307, C4.3 W50 finding 2) — the closed-day rollup writer and its hook in the scheduled ai_usage_rollup run
 (no DB). The statements' DB behaviour (parity with the reads they replace, the rollup's sums, the plans) is in
-tests/integration/test_aa1209_cost_rollup_reads_db.py; the SQL shapes of the Tenant 360 sums, the Jev spend and the
-External Spend tree are pinned in test_aa702_admin_audit_fixes.py and test_s299_jev_spend_ops_sample.py."""
+tests/integration/test_aa1209_cost_rollup_reads_db.py; the SQL shapes of the Tenant 360 sums and the Jev spend are
+pinned in test_aa702_admin_audit_fixes.py and test_s299_jev_spend_ops_sample.py."""
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
