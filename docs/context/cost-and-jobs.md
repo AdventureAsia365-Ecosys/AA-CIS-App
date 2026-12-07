@@ -196,7 +196,11 @@
     kind's `lane` (main, background, monitor). Guarded by `test_aa1178_monitor_lane`.
   - **Retention (AA-825, migration 233, data standards DM-7 / C5.4)**: one background kind per log
     table in `services/jobs/retention_job.py` — `retention_llm_call_log` (180 d, daily rollup
-    `shared.llm_call_daily`), `retention_tenant_api_usage` (90 d, monthly rollup
+    `shared.llm_call_daily`; since S307 / AA-1209 the scheduled `ai_usage_rollup` run also rolls every closed UTC
+    day into it 6 h after the day ends, `services/retention/rollups.roll_closed_days`, so the cost readers that take
+    rolled days from the rollup and other days raw (Tenant 360 cost sums, Jev spend, platform cost, cost statement,
+    reports) read closed days from the rollup; a day without rollup rows is always read raw),
+    `retention_tenant_api_usage` (90 d, monthly rollup
     `shared.tenant_api_usage_monthly`), `retention_job` (succeeded 30 d; failed/cancelled/stopped_budget
     90 d), `retention_decision_log` (180 d = Jev `CACHE_MAX_AGE_DAYS`; rows with a human `outcome`
     kept), `retention_cost_explorer_snapshot` (rows superseded by a newer fetch of the same day),

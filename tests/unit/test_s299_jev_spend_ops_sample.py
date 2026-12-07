@@ -26,10 +26,14 @@ def test_jev_spend_reads_rolled_days_from_the_rollup_and_the_other_days_from_the
     assert sql.startswith("SELECT coalesce(sum(cost_usd), 0)::float AS spent")   # the unit fakes key on this text
     assert "FROM shared.llm_call_daily d WHERE d.provider = 'typesafe'" in sql
     assert "d.day >= $1::date" in sql
-    assert "FROM shared.llm_call_log l WHERE l.provider = 'typesafe'" in sql
-    assert "l.created_at >= ($1::date::timestamp AT TIME ZONE 'UTC')" in sql
-    assert "NOT EXISTS (SELECT 1 FROM shared.llm_call_daily r WHERE r.day = (l.created_at AT TIME ZONE 'UTC')::date)" \
-        in sql
+    # AA-1209 (S307): the raw part walks the UTC days from the first top-up, skips a rolled day once (not per row) and
+    # range-scans the typesafe partial index on the other days only
+    assert "FROM generate_series($1::date::timestamp AT TIME ZONE 'UTC'," in sql
+    assert "(SELECT max(m.created_at) FROM shared.llm_call_log m WHERE m.provider = 'typesafe')" in sql
+    assert ("CROSS JOIN LATERAL ( SELECT sum(l.cost_usd) AS cost_usd FROM shared.llm_call_log l WHERE "
+            "l.provider = 'typesafe' AND l.created_at >= g.d AND l.created_at < g.d + interval '24 hours') s") in sql
+    assert "NOT EXISTS (SELECT 1 FROM shared.llm_call_daily r WHERE r.day = (g.d AT TIME ZONE 'UTC')::date)" in sql
+    assert "l.created_at AT TIME ZONE" not in sql                                 # no per-row day test any more
     assert sql.count("$1::date IS NOT NULL") == 2                                 # no top-up → 0 from both parts
 
 

@@ -62,18 +62,30 @@ TOPUP_TOTAL_SQL = """
 # INCLUDE cost_usd, an index-only range scan; the old filter read the whole created_at window of the ledger, ~300 ms).
 # Same number as the old single read while the raw rows of a rolled day are still there (the rollup is their sum), and
 # still right once retention_llm_call_log deletes them. Days are UTC (the rollup's days; the RDS session time zone).
+# AA-1209 (S307, C4.3 W50 finding 2): the raw part used to visit every typesafe row since the first top-up and drop the
+# rolled days with a per-row NOT EXISTS. It now walks the UTC days from the first top-up to the newest typesafe row
+# (an index endpoint of the partial index), skips each rolled day once, and range-scans the partial index only on the
+# days without a rollup row (a LATERAL sum per day): once the scheduled closed-day roll
+# (services/retention/rollups.roll_closed_days) keeps the rollup current, that is today and yesterday until the roll.
+# A closed day the roll has not written is still read raw.
+# Steps are '24 hours' (absolute), so a session time zone with DST cannot shift the UTC day edges.
 JEV_SPEND_SQL = """
     SELECT coalesce(sum(cost_usd), 0)::float AS spent
       FROM (SELECT d.cost_usd
               FROM shared.llm_call_daily d
              WHERE d.provider = 'typesafe' AND $1::date IS NOT NULL AND d.day >= $1::date
             UNION ALL
-            SELECT l.cost_usd
-              FROM shared.llm_call_log l
-             WHERE l.provider = 'typesafe' AND $1::date IS NOT NULL
-               AND l.created_at >= ($1::date::timestamp AT TIME ZONE 'UTC')
+            SELECT s.cost_usd
+              FROM generate_series($1::date::timestamp AT TIME ZONE 'UTC',
+                                   (SELECT max(m.created_at) FROM shared.llm_call_log m WHERE m.provider = 'typesafe'),
+                                   interval '24 hours') g(d)
+             CROSS JOIN LATERAL (
+                   SELECT sum(l.cost_usd) AS cost_usd FROM shared.llm_call_log l
+                    WHERE l.provider = 'typesafe'
+                      AND l.created_at >= g.d AND l.created_at < g.d + interval '24 hours') s
+             WHERE $1::date IS NOT NULL
                AND NOT EXISTS (SELECT 1 FROM shared.llm_call_daily r
-                                WHERE r.day = (l.created_at AT TIME ZONE 'UTC')::date)) spend
+                                WHERE r.day = (g.d AT TIME ZONE 'UTC')::date)) spend
 """
 # A real (non-test) low bell in the last 24 h, read or not, blocks a new one. Not `is_read = FALSE` like the
 # AA-720/AA-627 bells: is_read is one flag for every staff user, so after anyone opened the bell (or "mark all

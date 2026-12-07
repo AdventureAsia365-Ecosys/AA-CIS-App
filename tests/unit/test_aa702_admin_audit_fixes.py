@@ -152,11 +152,15 @@ def test_tenant_detail_cost_query_reads_llm_call_log():
     src = inspect.getsource(admin.get_tenant_details)
     assert "conn.fetchval(_t360.TENANT_COST_TOTAL_SQL, tenant_id, is_internal)" in src
     assert "conn.fetchval(_t360.TENANT_COST_WINDOW_SQL, tenant_id, is_internal, _cost_since, _now)" in src
-    # AA-838 (S291): the tenant rows and the internal NULL-tenant rows as two index-friendly branches, no OR
+    # AA-838 (S291): the tenant rows and the internal NULL-tenant rows as two index-friendly branches, no OR.
+    # AA-1209 (S307): each branch twice, rolled days from shared.llm_call_daily and the other days from the raw ledger
     for sql in (t360.TENANT_COST_TOTAL_SQL, t360.TENANT_COST_WINDOW_SQL):
-        assert sql.count("FROM shared.llm_call_log") == 2 and "UNION ALL" in sql
-        assert "WHERE tenant_id = $1" in sql and "WHERE $2 AND tenant_id IS NULL" in sql
-        assert " OR " not in sql
+        assert sql.count("CROSS JOIN LATERAL (") == 2
+        assert sql.count("WHERE l.tenant_id = $1 AND l.created_at >= d.lo AND l.created_at < d.hi") == 1
+        assert sql.count("WHERE l.tenant_id IS NULL AND l.created_at >= d.lo AND l.created_at < d.hi") == 1
+        assert sql.count("r.tenant_id = $1") == 1 and sql.count("r.tenant_id IS NULL") == 1
+        assert sql.count("UNION ALL") == 3 and sql.count("$2") == 2
+        assert " OR " not in sql and "interval '1 day'" not in sql
 
 
 # ── 8. job dedup matches a NULL batch (AA-1024 A2: model_tier left the key) ─────────────────────────────
