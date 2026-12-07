@@ -3,7 +3,7 @@ Model -> Stage cost and quality per branch over [$1, $2) of shared.llm_call_log.
 
 AA-1209 (S307, C4.3 W50 finding 2): moved out of the router (code-health file size) and reshaped: one narrow row per
 call (its quality_signal read once), then the GROUP BY, then the tenant label. The rows, columns and ORDER BY are the
-statement's before S307 (tests/integration/test_aa1209_cost_rollup_reads_db.py compares them with the old text).
+statement's before S307 (tests/integration/test_aa1209_tree_db.py compares them with the old text).
 The tree has no rollup yet: shared.llm_call_daily has no quality counts, averages, truncated count or last call time.
 """
 from __future__ import annotations

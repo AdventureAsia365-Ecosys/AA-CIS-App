@@ -155,8 +155,10 @@ async def test_tree_returns_the_same_rows_in_the_same_order(conn):
     for since, until in ((_at(D[0]), _at(D[-1])), (_at(D[3], 12), _at(D[6], 6)), (_at(D[9]), _at(D[10]))):
         old = _rows(await conn.fetch(OLD_TREE_SQL, since, until))
         new = _rows(await conn.fetch(admin_llm_ops._TREE_SQL, since, until))
-        assert [list(r) for r in old] == [list(r) for r in new]                  # same columns, same order
+        assert len(old) == len(new) and all(list(o) == list(n) for o, n in zip(old, new))  # same columns, in order
         key = lambda r: (r["tenant_label"], r["account"], r["model"], r["stage"])  # noqa: E731 — the ORDER BY
+        # Only the ORDER BY keys are compared position by position: rows tied on them (role, provider, tenant_id
+        # differ) may come in any order in either statement, so the full rows are compared as sorted lists below.
         assert [key(r) for r in new] == [key(r) for r in old]
         tie = lambda r: (r["tenant_id"] or "", r["role"], r["provider"], str(r["last_call_at"]))  # noqa: E731
         assert sorted(old, key=lambda r: (key(r), tie(r))) == sorted(new, key=lambda r: (key(r), tie(r)))
