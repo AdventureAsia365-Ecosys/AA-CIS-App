@@ -118,9 +118,11 @@ async def test_tours_ready_and_s1_list_exclude_superseded():
 
 def test_llm_tree_folds_internal_uuid_into_null_key():
     sql = admin_llm_ops._TREE_SQL
-    assert f"NULLIF(l.tenant_id, '{AA_INTERNAL}'::uuid)::text AS tenant_id" in sql
-    assert f"ON t.tenant_id = NULLIF(l.tenant_id, '{AA_INTERNAL}'::uuid)" in sql
-    assert "GROUP BY 1, t.slug" in sql
+    # AA-1209 (S307): the fold happens on the narrow per-call level; groups and the tenant label are keyed on it
+    assert f"NULLIF(l.tenant_id, '{AA_INTERNAL}'::uuid) AS tenant_key" in sql
+    assert "a.tenant_key::text AS tenant_id" in sql
+    assert "LEFT JOIN shared.tenants t ON t.tenant_id = a.tenant_key" in sql
+    assert "GROUP BY r.tenant_key, r.model, r.stage, r.role, r.account, r.provider" in sql
 
 
 def test_dfs_tree_uses_same_fold_and_slug_label():
