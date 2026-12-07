@@ -26,6 +26,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
+from api.services import llm_usage_tree
 from api.core.error_ref import log_exception_ref, new_error_ref, public_error
 from api.core.staff_authz import staff_policy
 from services.quality import edit_gate
@@ -982,64 +983,8 @@ def _window_meta(days: int, since: datetime, until: datetime) -> dict:
 
 # ── AA-505 — Tenant -> Model -> Stage cost/quality tree ────────────────────────────────────────
 
-_TREE_SQL = """
-    SELECT
-        -- AA-702: internal work is logged both as NULL and as the aa_internal UUID; fold them into
-        -- one NULL key so External Spend shows one "aa_internal" row, not two.
-        NULLIF(l.tenant_id, '00000000-0000-0000-0000-000000000001'::uuid)::text AS tenant_id,
-        COALESCE(t.slug, 'aa_internal') AS tenant_label,
-        l.model, l.stage, l.role,
-        -- AA-617: account (acc2/acc3, NULL for OpenAI/legacy; older rows may hold the AA-998
-        -- retired fallback account) + provider so the tree can split satellite spend per account,
-        -- which l.model alone can't (model no longer carries
-        -- the "satellite-" prefix). COALESCE keeps legacy NULL rows grouped under a visible label.
-        COALESCE(l.account, 'unknown') AS account,
-        COALESCE(l.provider, 'unknown') AS provider,
-        COUNT(*) FILTER (WHERE l.fallback_used) AS fallback_count,
-        COUNT(*) AS call_count,
-        COALESCE(SUM(l.cost_usd), 0)::float AS total_cost_usd,
-        -- AA-622: token totals so the External Spend UI can show cost/1K-token per model
-        -- (the standard unit for "is this model expensive per unit of work"). Only /calls had
-        -- per-call tokens before; the tree never rolled them up.
-        COALESCE(SUM(l.tokens_in), 0)  AS tokens_in_total,
-        COALESCE(SUM(l.tokens_out), 0) AS tokens_out_total,
-        -- "ok" = any of the boolean-shaped success keys this task's 16 stages actually log
-        -- (see docs/implementation-notes/AA-518.md's per-stage quality_signal table) — a
-        -- generic OR across all of them since different stages name their own signal
-        -- differently (judge stages: "passed"; heuristic stages: "landed_in_clamp"/
-        -- "meta_landed_in_band"/"required_markers_present"/"produced_statement"/"json_parsed";
-        -- brand_audit: status='pass').
-        COUNT(*) FILTER (WHERE
-            (l.quality_signal->>'passed') = 'true'
-            OR (l.quality_signal->>'landed_in_clamp') = 'true'
-            OR (l.quality_signal->>'meta_landed_in_band') = 'true'
-            OR (l.quality_signal->>'required_markers_present') = 'true'
-            OR (l.quality_signal->>'produced_statement') = 'true'
-            OR (l.quality_signal->>'json_parsed') = 'true'
-            OR (l.quality_signal->>'output_parsed') = 'true'
-            OR (l.quality_signal->>'status') = 'pass'
-        ) AS ok_count,
-        COUNT(*) FILTER (WHERE
-            l.quality_signal ? 'passed' OR l.quality_signal ? 'landed_in_clamp'
-            OR l.quality_signal ? 'meta_landed_in_band' OR l.quality_signal ? 'required_markers_present'
-            OR l.quality_signal ? 'produced_statement' OR l.quality_signal ? 'json_parsed'
-            OR l.quality_signal ? 'output_parsed' OR l.quality_signal ? 'status'
-        ) AS ok_eligible_count,
-        AVG((l.quality_signal->>'atoms_extracted')::numeric) AS avg_atoms_extracted,
-        AVG((l.quality_signal->>'output_len_chars')::numeric) AS avg_output_len_chars,
-        -- AA-493: how many of this branch's calls were cut off at the token limit rather than
-        -- finishing normally — the whole point of persisting stop_reason. NULL stop_reason
-        -- (any row written before migration 141, or a call site not yet threaded through) is
-        -- correctly excluded here, not counted as truncated.
-        COUNT(*) FILTER (WHERE l.stop_reason = 'max_tokens') AS truncated_count,
-        MAX(l.created_at) AS last_call_at
-    FROM shared.llm_call_log l
-    LEFT JOIN shared.tenants t
-           ON t.tenant_id = NULLIF(l.tenant_id, '00000000-0000-0000-0000-000000000001'::uuid)
-    WHERE l.created_at >= $1 AND l.created_at < $2
-    GROUP BY 1, t.slug, l.model, l.stage, l.role, l.account, l.provider
-    ORDER BY tenant_label, l.account, l.model, l.stage
-"""
+# AA-1209 (S307): the statement lives in api/services/llm_usage_tree.py (one narrow row per call before the GROUP BY).
+_TREE_SQL = llm_usage_tree.TREE_SQL
 
 
 @router.get("/llm-usage/tree", summary="Tenant -> Model -> Stage cost/quality rollup")
