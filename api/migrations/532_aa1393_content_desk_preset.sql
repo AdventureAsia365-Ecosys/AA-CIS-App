@@ -1,4 +1,4 @@
--- Migration 531: AA-1393 (S308) — the "Content + B2B desk" people-role preset and its CIS custom role "Content writer";
+-- Migration 532: AA-1393 (S308) — the "Content + B2B desk" people-role preset and its CIS custom role "Content writer";
 -- the preset content_ops is relabelled "Content only".
 --
 -- Why. The staff member who writes tours and content and looks after B2B bookings holds content_ops, which clears the
@@ -25,7 +25,7 @@
 --      custom_b2b_desk (Booking bk-092: Sales without bill.read), CRM roles replaced by none, not additive, sort 25.
 --   3. content_ops relabelled "Content only" (its rules are unchanged), only while it still carries the seeded label
 --      (an owner's edit on the Staff page is kept).
---   4. Register 531.
+--   4. Register 532.
 --   Not here: custom_content (CIS 462) is left as it is. The code PR moves the bulk photo jobs (Drive sync, its
 --   schedule, the rendition backfill, the destination match, the import sheet) from photos.write to photos.bulk, so a
 --   custom_content holder loses them (an owner adds photos.bulk on the Staff page, audited, if wanted). Adding a row to
@@ -49,9 +49,9 @@
 -- nothing is half-applied).
 -- DM-6.1: no personal data (codes, labels, capability names; actors are migration tags).
 --
--- Number. 530 is the newest CIS migration on main (08/12/2026), so this is 531. If another lane takes 531 first,
--- renumber to main max + 1 at merge (git grep '531_' and "'531'": this file and
--- tests/integration/test_aa1393_migration_531.py).
+-- Number. 531 (AA-1254, the Today queue SLA settings) sits right before this file on main (08/12/2026), so this is
+-- 532. If another lane takes 532 first, renumber to main max + 1 at merge (git grep '532_' and "'532'": this file and
+-- tests/integration/test_aa1393_migration_532.py).
 --
 -- Locks. Row inserts / one row update on three small tables (a handful of rows). lock_timeout 5s. Re-runnable (ON
 -- CONFLICT DO NOTHING; the relabel matches the seeded label only).
@@ -69,20 +69,20 @@ SET LOCAL statement_timeout = '1min';
 DO $$
 BEGIN
     IF to_regclass('shared.staff_role') IS NULL OR to_regclass('shared.staff_role_capability') IS NULL THEN
-        RAISE EXCEPTION 'migration 531: shared.staff_role / staff_role_capability do not exist (migration 462)';
+        RAISE EXCEPTION 'migration 532: shared.staff_role / staff_role_capability do not exist (migration 462)';
     END IF;
     IF to_regclass('shared.staff_role_preset') IS NULL THEN
-        RAISE EXCEPTION 'migration 531: shared.staff_role_preset does not exist (migration 465)';
+        RAISE EXCEPTION 'migration 532: shared.staff_role_preset does not exist (migration 465)';
     END IF;
 END $$;
 
 -- ── 1. The CIS custom role "Content writer" ──────────────────────────────────────────────────────────────────────
 INSERT INTO shared.staff_role (code, label, based_on, created_by, updated_by)
-VALUES ('custom_content_writer', 'Content writer', 'content', 'migration:531', 'migration:531')
+VALUES ('custom_content_writer', 'Content writer', 'content', 'migration:532', 'migration:532')
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO shared.staff_role_capability (role_code, capability, created_by)
-SELECT 'custom_content_writer', c, 'migration:531'
+SELECT 'custom_content_writer', c, 'migration:532'
   FROM unnest(ARRAY[
       'content.read', 'content.write', 'review.act', 'photos.write', 'catalog.read', 'lab.read',
       'notifications.read', 'reference_price.read', 'learn.preview', 'docs.read', 'places.read', 'place_cards.review'
@@ -98,12 +98,12 @@ VALUES ('content_b2b_desk', 'Content + B2B desk',
         'publishes. Booking B2B desk: quotes, bookings, trip cases, never supplier bills, payouts or bank details. '
         'No CRM role.',
         'custom_content_writer', 'set', 'custom_b2b_desk', 'replace', '{}', false, '{}', '{}', 25,
-        'migration:531', 'migration:531')
+        'migration:532', 'migration:532')
 ON CONFLICT (code) DO NOTHING;
 
 -- ── 3. content_ops is "Content only" ─────────────────────────────────────────────────────────────────────────────
 UPDATE shared.staff_role_preset
-   SET label = 'Content only', updated_at = now(), updated_by = 'migration:531'
+   SET label = 'Content only', updated_at = now(), updated_by = 'migration:532'
  WHERE code = 'content_ops' AND label = 'Content + Product & operations';
 
 -- ── Guard 1: what this file promises ─────────────────────────────────────────────────────────────────────────────
@@ -118,38 +118,38 @@ BEGIN
         'catalog.read,content.read,content.write,docs.read,lab.read,learn.preview,notifications.read,'
         || 'photos.write,place_cards.review,places.read,reference_price.read,review.act'
     THEN
-        RAISE EXCEPTION 'migration 531: the Content writer role holds %', caps;
+        RAISE EXCEPTION 'migration 532: the Content writer role holds %', caps;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM shared.staff_role
                     WHERE code = 'custom_content_writer' AND based_on = 'content' AND NOT archived) THEN
-        RAISE EXCEPTION 'migration 531: the Content writer role is missing, archived or not based on content';
+        RAISE EXCEPTION 'migration 532: the Content writer role is missing, archived or not based on content';
     END IF;
 
     SELECT concat_ws('|', cis_role, booking_mode, coalesce(booking_role, '-'), crm_mode,
                      array_to_string(crm_roles, ','), additive_only::text, archived::text)
       INTO got
-      FROM shared.staff_role_preset WHERE code = 'content_b2b_desk' AND updated_by = 'migration:531';
+      FROM shared.staff_role_preset WHERE code = 'content_b2b_desk' AND updated_by = 'migration:532';
     -- Checked while the seeded row is unedited (an owner may edit it later; ON CONFLICT keeps the edit on a re-run).
     IF got IS NOT NULL AND got <> 'custom_content_writer|set|custom_b2b_desk|replace||false|false' THEN
-        RAISE EXCEPTION 'migration 531: the Content + B2B desk preset is not the expected rule: %', got;
+        RAISE EXCEPTION 'migration 532: the Content + B2B desk preset is not the expected rule: %', got;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM shared.staff_role_preset WHERE code = 'content_b2b_desk') THEN
-        RAISE EXCEPTION 'migration 531: the Content + B2B desk preset is missing';
+        RAISE EXCEPTION 'migration 532: the Content + B2B desk preset is missing';
     END IF;
 
     IF EXISTS (SELECT 1 FROM shared.staff_role_preset
                 WHERE code = 'content_ops'
                   AND (cis_role IS DISTINCT FROM 'content_lead' OR booking_mode <> 'clear' OR crm_mode <> 'replace'))
-       AND EXISTS (SELECT 1 FROM shared.staff_role_preset WHERE code = 'content_ops' AND updated_by = 'migration:531')
+       AND EXISTS (SELECT 1 FROM shared.staff_role_preset WHERE code = 'content_ops' AND updated_by = 'migration:532')
     THEN
-        RAISE EXCEPTION 'migration 531: the relabel changed the content_ops rules';
+        RAISE EXCEPTION 'migration 532: the relabel changed the content_ops rules';
     END IF;
 
 END $$;
 
 -- ── 4. Register ──────────────────────────────────────────────────────────────────────────────────────────────────
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('531', now(), 'AA-1393: CIS custom role custom_content_writer (Content without publishing, plus Places), preset content_b2b_desk (Content + B2B desk), content_ops relabelled Content only')
+VALUES ('532', now(), 'AA-1393: CIS custom role custom_content_writer (Content without publishing, plus Places), preset content_b2b_desk (Content + B2B desk), content_ops relabelled Content only')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

@@ -1,7 +1,7 @@
-"""AA-1393 (S308) — migration 531: the CIS custom role "Content writer", the preset "Content + B2B desk" and the
+"""AA-1393 (S308) — migration 532: the CIS custom role "Content writer", the preset "Content + B2B desk" and the
 relabel of content_ops to "Content only", against real Postgres.
 
-The SQL runs for real, errors NOT swallowed. The module fixture applies 462, 465 and 531 twice (re-runnable). Then:
+The SQL runs for real, errors NOT swallowed. The module fixture applies 462, 465 and 532 twice (re-runnable). Then:
 the role holds exactly its 12 capabilities (never a publish, lifecycle, Tenant QA write, atom edit, takedown, agency
 read, bulk photo job or paid rerun capability) and is based on content, the
 preset holds exactly its rules, content_ops keeps its rules under the new label, and an owner's later relabel is kept
@@ -19,7 +19,7 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 _MIG = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations")
 MIG_462 = os.path.join(_MIG, "462_aa1155_custom_staff_roles.sql")
 MIG_465 = os.path.join(_MIG, "465_aa1155_staff_role_presets.sql")
-MIG_531 = os.path.join(_MIG, "531_aa1393_content_desk_preset.sql")
+MIG_532 = os.path.join(_MIG, "532_aa1393_content_desk_preset.sql")
 
 WRITER_CAPS = {
     "content.read", "content.write", "review.act", "photos.write", "catalog.read", "lab.read", "notifications.read",
@@ -48,8 +48,8 @@ def _apply(path):
 def applied():
     _apply(MIG_462)
     _apply(MIG_465)
-    _apply(MIG_531)
-    _apply(MIG_531)   # re-runnable
+    _apply(MIG_532)
+    _apply(MIG_532)   # re-runnable
     yield
 
 
@@ -61,12 +61,12 @@ def conn():
     c.close()
 
 
-def test_531_registered_once_and_is_a_contract_file(conn):
+def test_532_registered_once_and_is_a_contract_file(conn):
     cur = conn.cursor()
-    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '531'")
+    cur.execute("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '532'")
     assert cur.fetchone()[0] == 1
-    text = open(MIG_531, encoding="utf-8").read()
-    assert text.splitlines()[0].startswith("-- Migration 531")
+    text = open(MIG_532, encoding="utf-8").read()
+    assert text.splitlines()[0].startswith("-- Migration 532")
     assert "-- migrate:" not in text
 
 
@@ -114,10 +114,10 @@ def test_a_rerun_keeps_an_owners_later_label(conn):
                 "WHERE code = 'content_ops'")
     conn.commit()
     try:
-        _apply(MIG_531)
+        _apply(MIG_532)
         cur.execute("SELECT label FROM shared.staff_role_preset WHERE code = 'content_ops'")
         assert cur.fetchone()[0] == "Zz owner label"
     finally:
-        cur.execute("UPDATE shared.staff_role_preset SET label = 'Content only', updated_by = 'migration:531' "
+        cur.execute("UPDATE shared.staff_role_preset SET label = 'Content only', updated_by = 'migration:532' "
                     "WHERE code = 'content_ops'")
         conn.commit()

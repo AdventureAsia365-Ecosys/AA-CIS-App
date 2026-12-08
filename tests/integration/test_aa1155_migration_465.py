@@ -24,7 +24,7 @@ MIG_465 = os.path.join(_MIG, "465_aa1155_staff_role_presets.sql")
 SEED = [
     ("platform_owner", "Administrator", "admin", "set", "admin", "add", ["platform_admin"], False, [], [], 10),
     ("business_owner", "Business owner", "admin", "set", "admin", "keep", [], False, [], [], 20),
-    # relabelled "Content only" by CIS 531 (AA-1393), which the test database also applies; the rules are unchanged
+    # relabelled "Content only" by CIS 532 (AA-1393), which the test database also applies; the rules are unchanged
     ("content_ops", "Content only", "content_lead", "clear", None, "replace", [], False, [], [], 30),
     ("pricing_team", "Pricing team", "customer_success", "set", "contracting", "keep", [], True,
      ["admin", "content_lead", "customer_success"], ["admin", "contracting"], 40),

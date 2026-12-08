@@ -1,4 +1,4 @@
-# AA-1393 — CIS 531: the Content + B2B desk preset (migration PR)
+# AA-1393 — CIS 532: the Content + B2B desk preset (migration PR)
 
 The code, the charter and the main notes are in the AA-1393 code PR (`docs/implementation-notes/AA-1393.md`). This PR
 only seeds rows.
@@ -28,8 +28,8 @@ only seeds rows.
 - `content_ops` relabelled "Content only" only while it still carries the seeded label (an owner's edit is kept).
 
 ## Changed
-- `api/migrations/531_aa1393_content_desk_preset.sql`, `tests/integration/test_aa1393_migration_531.py`.
-- `tests/integration/test_aa1155_migration_465.py`: the seed label of content_ops (the test database applies 531 too).
+- `api/migrations/532_aa1393_content_desk_preset.sql`, `tests/integration/test_aa1393_migration_532.py`.
+- `tests/integration/test_aa1155_migration_465.py`: the seed label of content_ops (the test database applies 532 too).
 
 ## Tradeoffs
 - A seed fixes the role's capabilities at one point in time; the guard and the test fail if the file drifts.
@@ -43,6 +43,7 @@ only seeds rows.
   Booking custom role with 400, so bk-092 comes before the preset.
 - Squash-merge message: describe the final behaviour. Commit 9b416da2a's subject says "custom_content keeps the bulk
   photo jobs"; the next commit reverses it: custom_content does NOT get `photos.bulk` (left as CIS 462 seeded it).
-- Number: first given as 532; renumbered to 531 = main max + 1 (530) in fix round 1. If another lane merges 531 first,
-  renumber to main max + 1 at merge (this file, the test, the SQL header, guard messages, `migration:531` tags and the
+- Number: first given as 532; renumbered to 531 = main max + 1 (530) in fix round 1; back to 532 at merge, after
+  CIS 531 (AA-1254, the Today queue SLA settings, PR #1849). If another lane merges 532 first,
+  renumber to main max + 1 at merge (this file, the test, the SQL header, guard messages, `migration:532` tags and the
   `schema_versions` row).
