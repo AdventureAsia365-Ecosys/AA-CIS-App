@@ -138,10 +138,23 @@ def test_the_batch_ingest_builds_held_requests(monkeypatch):
 class _Conn:
     def __init__(self):
         self.executed = []
+        self.transactions = 0
 
     async def execute(self, sql, *args):
         self.executed.append((sql, args))
         return "UPDATE 1"
+
+    def transaction(self):
+        conn = self
+
+        class _Tx:
+            async def __aenter__(self):
+                conn.transactions += 1
+
+            async def __aexit__(self, *exc):
+                return False
+
+        return _Tx()
 
 
 def _req(held: bool):
@@ -167,8 +180,16 @@ def test_a_held_run_goes_to_the_review_queue_and_never_publishes(monkeypatch, to
     sql, args = conn.executed[0]
     assert "SET status = 'hitl'" in sql and "status = 'approved'" in sql and args == (VERSION,)
     kw = enqueue.call_args.kwargs
-    assert kw["held"] is True and kw["failure_summary"] == _engine.HELD_FOR_APPROVAL_SUMMARY
+    assert kw["held"] is True and kw["failure_summary"] == _engine.HELD_FOR_APPROVAL_SUMMARY == gate.HELD_SUMMARY
     assert enqueue.call_args.args[1] == TOUR
+    assert conn.transactions == 1   # the hitl move and the Review Queue row commit together
+
+
+def test_a_held_run_whose_review_row_fails_fails_the_run():
+    """Unlike the pending path, an enqueue error is not swallowed: _run_tour_safe retries the run (idempotent)."""
+    enqueue = AsyncMock(side_effect=RuntimeError("review_queue unavailable"))
+    with patch.object(_engine, "_enqueue_review", enqueue), pytest.raises(RuntimeError):
+        asyncio.run(_engine._route_approved(_Conn(), _req(True), VERSION, {"quality_score": 9.1}))
 
 
 def test_an_unheld_run_keeps_the_auto_publish():

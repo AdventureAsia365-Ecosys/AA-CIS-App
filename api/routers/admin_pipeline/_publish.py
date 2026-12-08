@@ -48,6 +48,25 @@ def hold_for_approval_of(request: Request) -> bool:
     return gate.needs_approval(request_perms(request), request_is_custom(request))
 
 
+# AA-1393: is this Review Queue row one an S1 run held for approval created (a policy review may prefix its summary)?
+_HELD_ROW_SQL = """
+    SELECT strpos(coalesce(failure_summary, ''), $2) > 0 AS held
+      FROM silver_aa_internal.review_queue WHERE id = $1::uuid
+"""
+
+
+async def refuse_closing_held(conn: Any, request: Request, review_id: str) -> None:
+    """AA-1393: a role that sends tour content for approval never dismisses or supersedes a held Review Queue row (403
+    ``held_for_approval``): only an approver closes it, so the version cannot vanish before they see it. She withdraws
+    her own submission with a reject (a recorded reason). No read for any other caller."""
+    if not gate.needs_approval(request_perms(request), request_is_custom(request)):
+        return
+    if await conn.fetchval(_HELD_ROW_SQL, review_id, gate.HELD_SUMMARY):
+        code = gate.HELD_FOR_APPROVAL
+        raise HTTPException(status_code=403, detail={"code": code, "message": gate.MESSAGES[code]},
+                            headers={"X-Error-Code": code})
+
+
 def may_edit_price(request: Request) -> bool:
     """AA-1146 D5: may the caller change a source tour's price text (reference_price.write: admin, customer_success)?
     A secret session without a role (the machine) may; a staff role without the capability may not."""

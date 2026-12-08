@@ -11,7 +11,9 @@ admin only, maker_checker): a policy value, never a code literal or an env var (
 - AA-1393 (S308): a CUSTOM role (``custom_<name>``) publishes only when it holds ``content.publish`` itself, whatever
   the switch: one without it (the "Content writer" role of the Content + B2B desk preset) gets ``approval_required``,
   its drafts wait for an administrator or a content lead (the business owner approves tour content). The built-in
-  ``content`` role keeps "review.act publishes while the switch is off" (unchanged).
+  ``content`` role keeps "review.act publishes while the switch is off" (unchanged). An S1 run such a role starts is
+  held (:data:`HELD_SUMMARY` names its Review Queue row) and the role never dismisses or supersedes a held row
+  (``held_for_approval``): only an approver closes it; the writer withdraws her own submission with a reject.
 - :func:`switch_on` reads the switch inside the caller's transaction (never the 30 s process cache, the rule of
   ``settings_registry.two_person_on``), failing closed: an unreadable row or a value that is not a boolean counts as
   on. Before CIS 458 is applied the row cannot exist and the definition's default (off) applies.
@@ -32,6 +34,11 @@ CONTENT_PUBLISH = "content.publish"     # api/core/staff_authz.CONTENT_PUBLISH (
 TWO_PERSON_REQUIRED = "two_person_required"
 SAME_PERSON = "same_person"
 APPROVAL_REQUIRED = "approval_required"   # AA-1393: a custom role without content.publish, whatever the switch
+HELD_FOR_APPROVAL = "held_for_approval"   # AA-1393: that role dismissing or superseding a held Review Queue row
+# AA-1393: the Review Queue summary of an S1 run held for approval (the version passed every gate). The row is known by
+# this text (a policy review may prefix it), so it is a contract: change it only with a data fix of the pending rows.
+HELD_SUMMARY = ("Waiting for approval: this rewrite passed every check. The staff role that started it "
+                "sends tour content for approval, so an administrator or a content lead publishes it.")
 
 _SWITCH_SQL = """
     SELECT value::text AS value_text FROM shared.setting_value
@@ -45,6 +52,8 @@ MESSAGES = {
     SAME_PERSON: ("Two-person publishing is on: you wrote this version, so someone else must publish it."),
     APPROVAL_REQUIRED: ("Your staff role sends tour content for approval: an administrator or a content lead publishes "
                         "it. Save your draft; it stays ready for them."),
+    HELD_FOR_APPROVAL: ("This version waits for an administrator or a content lead, who publish or close it. To "
+                        "withdraw your own submission, reject it with a reason."),
 }
 
 
@@ -101,5 +110,5 @@ def refusal(*, switch: bool, perms: Iterable[str], actor: Optional[str],
     return None
 
 
-__all__ = ["APPROVAL_REQUIRED", "CONTENT_PUBLISH", "MESSAGES", "PUBLISH_TWO_PERSON_KEY", "SAME_PERSON",
-           "TWO_PERSON_REQUIRED", "needs_approval", "refusal", "switch_on"]
+__all__ = ["APPROVAL_REQUIRED", "CONTENT_PUBLISH", "HELD_FOR_APPROVAL", "HELD_SUMMARY", "MESSAGES",
+           "PUBLISH_TWO_PERSON_KEY", "SAME_PERSON", "TWO_PERSON_REQUIRED", "needs_approval", "refusal", "switch_on"]

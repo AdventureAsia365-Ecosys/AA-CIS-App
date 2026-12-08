@@ -18,7 +18,7 @@ The Staff page preset **Content + B2B desk** (`content_b2b_desk`) gives her, in 
 | App | Role | What it is |
 | --- | --- | --- |
 | CIS | `custom_content_writer` "Content writer" (custom role, based on Content) | The CIS "Content" custom role without publishing, without tour lifecycle (go live, retire, trip pages, AA content for agencies), without Tenant QA writes, without paid wave reruns, without live atom edits, without agency takedowns and without reading other agencies' plans, costs or pieces (`tenant.read`, `tenant_content.read`). Plus Photos (per photo) and Places / Place cards. |
-| Booking | `custom_b2b_desk` "B2B desk" (custom role, cloned from Sales) | Sales without `bill.read`: the B2B desk, trip cases, customers, supplier requests and operations, never supplier bills, payouts or bank details. |
+| Booking | `custom_b2b_desk` "B2B desk" (custom role, cloned from Sales) | Sales without `bill.read`: the B2B desk, trip cases, customers, supplier requests and operations, never supplier bills, payouts or supplier bank accounts. Booking refuses the supplier bank account list (even masked) to a role without `bill.read` or a `supplier_bank.*` capability, and its supplier page hides the Bills and Bank accounts tabs from it. |
 | CRM | none | No CRM staff role. |
 
 The older preset `content_ops` is now labelled **Content only** (CIS Content Lead, no Booking, no CRM); it is unchanged
@@ -28,7 +28,9 @@ otherwise. Neither preset ever sets the owner flag.
 
 1. Write and improve tours: upload source sheets, run the S1 rewrite (its result waits in the Review Queue for an
    approver, see below), edit draft versions and hand-made tours in the content workspace, label claims in the Review
-   Queue, reject or dismiss a version.
+   Queue, reject or dismiss a version. A Review Queue row her own held S1 run created is closed only by an approver:
+   she cannot dismiss or supersede it (403 "This version waits for an administrator or a content lead"); she
+   withdraws her own submission with a reject, which records her and the reason.
 2. Make the tour complete: assign or reject photos one by one or a folder at a time (Photos page), check places
    (Places page, read only) and mark place cards verified or rejected (Place cards page, the status only).
 3. Look after B2B bookings in Booking: the B2B desk (agency quotes and bookings), trip cases, customers, supplier
@@ -53,7 +55,7 @@ otherwise. Neither preset ever sets the owner flag.
 | Supply content (hotels, activities) | Edit, regenerate a draft, reject | Publish it or take it off Booking (unpublish): 403 `approval_required` |
 | Photos | Assign a photo or a folder to a tour or place, reject a photo (`photos.write`) | The bulk jobs: Drive sync and its daily schedule, rendition backfill, destination match (it may rewrite the place covers TripPlanner shows), the import sheet (`photos.bulk`: administrator, content lead) |
 | Places | Read coverage, validity, lines and merges | Any fix, backfill, shape, merge, dedupe or relocate (`ops.write`) |
-| Place cards | Read, verify, reject, reset to auto-checked | Merge, build, rebuild, edit facts (`quality.write`) |
+| Place cards | Read, verify, reject, reset to auto-checked. Verifying is a quality decision without a second person: card facts feed every agency's T9 writer seed, so she verifies only facts she checked against a source | Merge, build, rebuild, edit facts (`quality.write`) |
 | Prices | Read reference prices; quote from Booking prices | Enter or approve a price (maker-checker: a pricing maker enters, the business owner approves) |
 | B2B desk | Quote, book, write trip cases and customers, chase suppliers | Approve a price below the floor, a lower cancellation fee, an allotment (approve class) |
 | Money | Customer invoices and manual payments of the trip cases she handles (Sales billing) | Supplier bills, payouts, supplier bank details, agency billing, verifying a payment |
@@ -79,23 +81,32 @@ otherwise. Neither preset ever sets the owner flag.
 - **AI-gated auto-publish is not approval.** The AI gate passing is a quality check, not the business owner's
   approval: a run she starts waits for a person. Tour content still goes live without the business owner in two
   cases, neither started by this role: a run started by an administrator or a content lead (they may publish), and a
-  scheduled or wave rerun (`wave.run`, administrator or content lead) of a tour whose source she edited earlier. If
-  the tech lead decides later that AI-gated auto-publish of her own runs is acceptable, that is a recorded exception
-  here and in the implementation notes, not a silent change.
+  scheduled or wave rerun (`wave.run`, administrator or content lead) of a tour whose source she edited earlier
+  (PATCH `/admin/tours/{id}/raw`). **Open decision for the tech lead** (tracked as a follow-up): whether a rerun of a
+  tour whose source a "sends for approval" role edited since the last publish should also wait in the Review Queue.
+  Until it is decided, the person who starts a wave is the approver of what it publishes. If the tech lead decides
+  that AI-gated auto-publish of her own runs is acceptable, that is a recorded exception here and in the
+  implementation notes, not a silent change.
 - **Prices.** She enters none: the B2B desk role (Sales without `bill.read`) holds no `pricing.write` or
   `price_version.write`, so "prices she enters wait for the business owner" is met by absence, not by a maker-checker
   flow. When she starts entering prices she needs a maker-only Booking role (a custom role with the make capability
   and never the approve class; the business owner approves). That role is a follow-up, not part of this preset.
 - **Payouts and supplier bank details.** Never part of her role.
 
-## Known gaps
+## Known gaps (follow-ups)
 
 - Publish, Approve and Promote buttons still show for the Content writer (they read `review.act`); a click answers
   403 "Your staff role sends tour content for approval". Hiding them by "needs approval" is a follow-up UI slice.
+- The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").
+- A maker-only Booking pricing role, for the day she enters prices (see "Prices").
 
 ## Checks
 
 - View as the preset first (Staff page, "View as", owner only, read only): CIS shows the content pages and Photos,
-  Places, Place cards (no Sync, no Import sheet); Booking shows the B2B desk and refuses bills, payouts and bank pages.
+  Places, Place cards (no Sync, no Import sheet); Booking shows the B2B desk, a supplier page without the Bills and
+  Bank accounts tabs, and refuses bills, payouts and the supplier bank account list (403).
+- Ship order: deploy the CIS code (the "sends for approval" rule) and the Booking code (the bank list rule) before
+  anyone applies the preset; CIS 531 only seeds rows, but with the old CIS code the Content writer (`review.act`
+  without `content.publish`) still publishes while the two-person switch is off.
 - The live preset check (`scripts/ops/staff_preset_check.py`) prints, for the active non-E2E staff accounts, how many
   hold each preset: counts only, no names or e-mails.
