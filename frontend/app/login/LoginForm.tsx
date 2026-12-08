@@ -27,6 +27,9 @@ interface LoginFormProps {
   initialError: (typeof LOGIN_ERRORS)[keyof typeof LOGIN_ERRORS] | null;
   /** AA-994: the UI language from the `cis_lang` cookie (read by the server page). */
   initialLang: Lang;
+  /** AA-1254: where to land after sign-in (the page asked for, checked on the server), and the sign-in link with it. */
+  returnTo: string;
+  signInHref: string;
 }
 
 // The sign-in page is outside the admin shell, so it renders its own provider on the same store (the language the
@@ -39,7 +42,7 @@ export default function LoginForm({ initialLang, ...props }: LoginFormProps) {
   );
 }
 
-function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialError }: Omit<LoginFormProps, "initialLang">) {
+function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialError, returnTo, signInHref }: Omit<LoginFormProps, "initialLang">) {
   const t = useT(M);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -97,7 +100,8 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
       // middleware now redirects it role-aware (admin → /admin/overview, content →
       // /admin/review). Keeping the single target here means the login page needs no role branch —
       // whatever role the session has, middleware picks the right landing page on the next request.
-      window.location.href = "/admin/dashboard";
+      // AA-1254: the page asked for before sign-in when there is one (returnTo, checked on the server).
+      window.location.href = returnTo;
     } catch {
       setError(t("networkError"));
       setLoading(false);
@@ -119,7 +123,7 @@ function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialErr
 
         {/* AA-816: a plain link (full navigation) to the BFF route that starts auth code + PKCE. */}
         {cognitoAvailable ? (
-          <a href="/api/auth/signin/cognito"
+          <a href={signInHref} data-testid="login-company-signin"
             style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:SPACE.sm, width:"100%", padding:SPACE.md, background:"var(--brand-gold)", border:"none", borderRadius:BTN_RADIUS, color: K.onAccent, fontSize:TYPE.small, fontWeight:600, fontFamily: FONT_SANS, textDecoration:"none", cursor:"pointer" }}>
             <Mail size={14} /> {t("companySignIn")}
           </a>

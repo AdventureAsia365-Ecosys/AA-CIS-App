@@ -308,15 +308,15 @@
     "module": "api.routers.admin_content_quality"
   },
   "GET /admin/content-quality/place-cards": {
-    "capability": "tenant_content.read",
+    "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
   },
   "GET /admin/content-quality/place-cards/duplicates": {
-    "capability": "tenant_content.read",
+    "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
   },
   "GET /admin/content-quality/place-cards/{card_id}": {
-    "capability": "tenant_content.read",
+    "capability": "tenant_content.read|places.read",
     "module": "api.routers.admin_content_quality"
   },
   "GET /admin/content-quality/stats": {
@@ -1348,7 +1348,7 @@
     "module": "api.routers.admin_content_quality"
   },
   "PATCH /admin/content-quality/place-cards/{card_id}": {
-    "capability": "quality.write",
+    "capability": "quality.write|place_cards.review",
     "module": "api.routers.admin_content_quality"
   },
   "PATCH /admin/content-quality/place-cards/{card_id}/facts": {
@@ -1792,23 +1792,23 @@
     "module": "api.routers.admin_overview"
   },
   "POST /admin/photos/destination-match": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/import": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/medium-backfill": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/sync": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/sync/schedule": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/{photo_id}/assign": {

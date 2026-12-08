@@ -341,5 +341,6 @@ async def test_a_trashed_source_leaves_the_review_tile_like_the_page(conn, monke
 @pytest.mark.asyncio
 async def test_a_content_role_gets_only_its_tiles(conn):
     assert list(await _summary(conn, "content")) == [
-        "review_assigned_to_me", "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts", "review_held_by_policy"]
+        "review_assigned_to_me", "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts",
+        "review_held_by_policy", "tours_without_cover"]  # AA-1393: the content role holds photos.write
     assert list(await _summary(conn, "tenant_qa")) == ["compliance_holds", "place_cards_to_review"]

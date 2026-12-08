@@ -49,7 +49,7 @@ const session = { role: "custom_content", capabilities: CONTENT };
 
 test("2. a custom session sees what its capabilities open", () => {
   assert.ok(isStaffSubject(session));
-  for (const page of ["/admin/my-work", "/admin/master-content", "/admin/review", "/admin/upload", "/admin/photos",
+  for (const page of ["/admin/today", "/admin/master-content", "/admin/review", "/admin/upload", "/admin/photos",
     "/admin/atom-curation", "/admin/tenant-qa", "/admin/lab", "/admin/docs", "/admin/tenants"]) {
     assert.ok(canSeePage(session, page), page);
   }
@@ -86,7 +86,7 @@ test("3. a custom role string holds nothing until the shell registers its capabi
 });
 
 test("4. the landing page of a custom role follows its capabilities", () => {
-  assert.equal(landingPage(session), "/admin/my-work");
+  assert.equal(landingPage(session), "/admin/today");   // AA-1254 (was My work)
   assert.equal(landingPage({ role: "custom_desk", capabilities: ["tenant.book.read", "notifications.read"] }),
     "/admin/tenants");
   assert.equal(landingPage({ role: "custom_spend", capabilities: ["spend.read"] }), "/admin/ai-gateway");
@@ -103,7 +103,7 @@ test("5. the bare /admin root: a staff session lands on its landing page, no ses
     assert.equal(adminRootTarget(role), landingPage(role), role);
     assert.ok(canSeePage(role, adminRootTarget(role)), `${role} can open ${adminRootTarget(role)}`);
   }
-  assert.equal(adminRootTarget("admin"), "/admin/my-work");
-  assert.equal(adminRootTarget(session), "/admin/my-work");
+  assert.equal(adminRootTarget("admin"), "/admin/today");
+  assert.equal(adminRootTarget(session), "/admin/today");
   assert.equal(adminRootTarget({ role: "custom_docs", capabilities: ["docs.read"] }), "/admin/docs");
 });

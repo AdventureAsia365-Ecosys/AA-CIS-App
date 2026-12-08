@@ -21,6 +21,7 @@ export const NAV_MESSAGES = defineMessages(
     // Home
     "Overview": "Overview",
     "My work": "My work",
+    "Today": "Today",
     "App health": "App health",
     "Reports": "Reports",
     "Data coverage": "Data coverage",
@@ -99,6 +100,7 @@ export const NAV_MESSAGES = defineMessages(
     "Platform": "Nền tảng",
     "Overview": "Tổng quan",
     "My work": "Việc của tôi",
+    "Today": "Hôm nay",
     "App health": "Sức khoẻ ứng dụng",
     "Reports": "Báo cáo",
     "Data coverage": "Độ phủ dữ liệu",

@@ -247,11 +247,23 @@ async def open_proposals_summary(conn: Any, *, viewer: Optional[str] = None) -> 
     ``maker_checker`` key while both are off (a recorded self-approval), counts. ``viewer`` = ``admin:<id>`` of a
     verified sign-in, None for any other caller (nothing is left out). One read of a table of a few dozen rows; each
     switch is read at most once, and only when the viewer has a proposal it decides."""
-    rows = await conn.fetch(OPEN_SUMMARY_SQL, "%")
-    switches: dict[str, bool] = {}
     by_app: dict[str, int] = {}
     oldest: dict[str, datetime] = {}
-    for r in rows:
+    for r, d in await open_proposals(conn, viewer=viewer):
+        by_app[d.app] = by_app.get(d.app, 0) + 1
+        if d.app not in oldest or r["proposed_at"] < oldest[d.app]:
+            oldest[d.app] = r["proposed_at"]
+    first = min(oldest, key=lambda a: (oldest[a], a)) if oldest else None
+    return {"count": sum(by_app.values()), "oldest_at": oldest.get(first) if first else None, "by_app": by_app,
+            "app": first}
+
+
+async def open_proposals(conn: Any, *, viewer: Optional[str] = None) -> list[tuple[Any, Definition]]:
+    """The open proposals :func:`open_proposals_summary` counts, each with its definition (AA-1254: Today lists the
+    oldest of them by name). Same filter: registry keys of the page's apps, without ``viewer``'s own refused ones."""
+    switches: dict[str, bool] = {}
+    out: list[tuple[Any, Definition]] = []
+    for r in await conn.fetch(OPEN_SUMMARY_SQL, "%"):
         try:
             d = settings.definition(r["key"])
         except KeyError:            # not a registry key: the page does not show it either
@@ -260,12 +272,8 @@ async def open_proposals_summary(conn: Any, *, viewer: Optional[str] = None) -> 
             continue
         if viewer is not None and r["proposed_by"] == viewer and await _own_refused(conn, d, switches):
             continue
-        by_app[d.app] = by_app.get(d.app, 0) + 1
-        if d.app not in oldest or r["proposed_at"] < oldest[d.app]:
-            oldest[d.app] = r["proposed_at"]
-    first = min(oldest, key=lambda a: (oldest[a], a)) if oldest else None
-    return {"count": sum(by_app.values()), "oldest_at": oldest.get(first) if first else None, "by_app": by_app,
-            "app": first}
+        out.append((r, d))
+    return out
 
 
 async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool]) -> bool:

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 from api.core.model_tier import refuse_model_tier
 from api.core.staff_authz import staff_policy_if_staff
 from pydantic import BaseModel, model_validator
+from pydantic.json_schema import SkipJsonSchema
 from typing import Optional, List
 from services.content_generation import s1_checkpoint as _ckpt  # AA-993 G2
 from shared.tour_liveness import live_source_exists_sql
@@ -220,7 +221,7 @@ async def _policy_review_detail(conn, tour_id, result) -> Optional[list]:
     return policy_review.detail(hits)
 
 
-async def _enqueue_review(conn, tour_id, generated_content_id, result, failure_summary=None) -> None:
+async def _enqueue_review(conn, tour_id, generated_content_id, result, failure_summary=None, held=False) -> None:
     """AA-212: enqueue a blocked / low-quality tour into review_queue for HITL review.
 
     Idempotent: the NOT EXISTS guard skips re-insert when a pending row already exists for this
@@ -242,6 +243,9 @@ async def _enqueue_review(conn, tour_id, generated_content_id, result, failure_s
     for example an S1 run that finished after the trash): its row enters 'dismissed', never 'pending', so
     nobody can approve a deleted tour back into Master Content. `failure_summary` overrides the summary built
     from `result` (the S1 auto-export passes the source_not_live message: that version passed every gate).
+
+    AA-1393: ``held`` (an approved run a role that sends tour content for approval started) enters 'pending' even when
+    the tour is live, like a policy review: the version passed every gate and waits for a person to publish it.
     """
     from services.quality import policy_review
 
@@ -256,9 +260,9 @@ async def _enqueue_review(conn, tour_id, generated_content_id, result, failure_s
         )
         SELECT $1::uuid, $2::uuid, $3::uuid, $4, $5,
                (CASE WHEN NOT pub.source_live THEN 'dismissed'
-                     WHEN $6::jsonb IS NOT NULL THEN 'pending'
+                     WHEN $6::jsonb IS NOT NULL OR $7::bool THEN 'pending'
                      WHEN pub.live THEN 'dismissed' ELSE 'pending' END)::review_status_enum,
-               CASE WHEN NOT pub.source_live OR ($6::jsonb IS NULL AND pub.live) THEN NOW() END,
+               CASE WHEN NOT pub.source_live OR ($6::jsonb IS NULL AND NOT $7::bool AND pub.live) THEN NOW() END,
                $6::jsonb
         FROM (SELECT EXISTS (
                 SELECT 1 FROM gold_aa_internal.published_tours pt
@@ -277,6 +281,7 @@ async def _enqueue_review(conn, tour_id, generated_content_id, result, failure_s
         summary,
         float(result.get("quality_score") or 0.0),
         json.dumps(policy_detail) if policy_detail is not None else None,
+        bool(held),
     )
     # AA-653 (S207): one failed version per tour is enough — the reviewer's move is Regenerate,
     # not comparing attempts. A newer version replaces older pending rows of the same tour.
@@ -492,6 +497,10 @@ class TourRunRequest(BaseModel):
     # Not part of the job payload.
     review_id: Optional[str] = None
     reason_code: Optional[ReasonCode] = None
+    # AA-1393: set by the server from the caller's role (runs.py hold_for_approval_of), never read from a body (the
+    # route overwrites it; hidden from the OpenAPI schema). True: an approved run waits in the Review Queue for an
+    # administrator or a content lead instead of the S1 auto publish. Carried in the s1_rewrite job payload.
+    hold_for_approval: SkipJsonSchema[bool] = False
 
     @model_validator(mode="before")
     @classmethod

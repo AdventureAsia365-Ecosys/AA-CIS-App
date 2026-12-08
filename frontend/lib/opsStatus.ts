@@ -17,6 +17,8 @@ export const APP_LABEL: Readonly<Record<string, string>> = {
 export const RANGE_KEYS = ["1h", "6h", "24h", "7d", "custom"] as const;
 export type RangeKey = (typeof RANGE_KEYS)[number];
 export const DEFAULT_RANGE: RangeKey = "24h";
+/** The react-query key of the status read (the page and Today share one cached answer, AA-1254). */
+export const STATUS_QUERY_KEY = "admin-ecosystem-status";
 export const SEVERITIES = ["sev1", "sev2", "sev3"] as const;
 // AA-1141: an item set aside is acked, snoozed or muted (a read ops check bell is "acked" too)
 export const ITEM_STATES = ["open", "acked", "snoozed", "muted"] as const;

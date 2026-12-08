@@ -1,5 +1,7 @@
 // frontend/lib/myWork.ts
-// AA-1156 — My work (/admin/my-work): the landing page of every staff role (AA-1190), one tile per queue. The backend
+// AA-1156 — My work: one tile per queue of every staff role (AA-1190). AA-1254: the page is now Today (/admin/today,
+// /admin/my-work redirects there, lib/openItems.ts turns the tiles into the kit NeedsYouNow rows); the summary below is
+// its one source (open_items.v1 fields: band, severity, due time, link and, with ?items, the oldest items). The backend
 // (GET /admin/my-work/summary, api/routers/admin_my_work.py) answers the tiles the caller may act on, each with its
 // count, the oldest item's time, its band (group), whether it counts toward the total and the target page's filter;
 // this file keeps the page path of each tile, builds the link (path + that filter), groups the tiles into bands and
@@ -62,15 +64,56 @@ export interface MyWorkTile {
   oldest_at: string | null;
   /** AA-1345: the base a share tile's count is part of (tours_without_cover: every live tour); absent on a queue tile. */
   total?: number | null;
+  /** AA-1254 open_items.v1: late, due_today, decide, do or watch (api/services/open_items.py). */
+  band?: string;
+  severity?: string;
+  /** The oldest item's due time (its entry plus the queue's allowed hours); null without one. */
+  due_at?: string | null;
+  sla_hours?: number | null;
+  /** The target page with the filter (the backend's own link; tileHref builds the same). */
+  href?: string;
+  /** With ?items: parts of `count` (null: the queue has no due time). */
+  late?: number | null;
+  due_today?: number | null;
+  /** With ?items: the oldest items by name (at most the number asked). */
+  items?: OpenItem[] | null;
+}
+
+/** AA-1254: one named item of a queue (CIS only). */
+export interface OpenItem {
+  id: string;
+  label: string;
+  type: string;
+  href: string;
+  entered_at?: string | null;
+  age_s?: number | null;
+  due_at?: string | null;
+  band: string;
+}
+
+export interface DeployHold {
+  /** hold | clear | unknown (the gate could not be read: never shown as clear). */
+  state: string;
+  reasons: string[];
+  open_waves?: number | null;
+  active_jobs?: number | null;
 }
 
 export interface MyWorkSummary {
   role: string | null;
   tiles: MyWorkTile[];
   generated_at: string;
+  contract?: string;
+  /** AA-1254: display marks of the viewer (the business owner does not see the Engineering rows). */
+  viewer?: { is_business_owner: boolean } | null;
+  deploy_hold?: DeployHold | null;
+  alerts?: { count: number; oldest_at?: string | null; href: string } | null;
 }
 
 export const MY_WORK_API = "/api/admin/my-work/summary";
+/** AA-1254: the items each Today queue lists (the open_items.v1 bound is 5). */
+export const TODAY_ITEMS = 5;
+export const TODAY_API = `${MY_WORK_API}?items=${TODAY_ITEMS}`;
 
 /** The tile definition of a key the backend sent; undefined for a key this build does not know (not drawn). */
 export function tileDef(key: string): MyWorkTileDef | undefined {

@@ -15,7 +15,7 @@ import { GitMerge, Play, Undo2 } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select,
-  LinkButton, useConfirm, SPACE, TYPE,
+  LinkButton, useConfirm, SPACE, TYPE, WriteOnly,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -136,7 +136,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
         const m = row.original;
         if (m.undone_at) return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("undone", formatDateTime(m.undone_at), m.undo_reason ?? "")}</span>;
         if (m.decided_by === "admin") return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("undoInValidity")}</span>;
-        return <LinkButton size="sm" weight="regular" disabled={!!busy} onClick={() => runUndo(m, true)}><Undo2 size={12} /> {t("undoLink")}</LinkButton>;
+        return <WriteOnly><LinkButton size="sm" weight="regular" disabled={!!busy} onClick={() => runUndo(m, true)}><Undo2 size={12} /> {t("undoLink")}</LinkButton></WriteOnly>;
       } },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runUndo only reads state setters and the loaders
   ], [busy, t, formatDateTime]);
@@ -161,10 +161,10 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
       <Section style={{ marginBottom: SPACE.lg }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>
           <Eyebrow>{t("countries")}</Eyebrow>
-          <div style={{ display: "flex", gap: SPACE.sm }}>
+          <WriteOnly><div style={{ display: "flex", gap: SPACE.sm }}>
             <Button size="sm" disabled={!!busy} onClick={() => runNow("dry_run")}><Play size={12} /> {t("dryRunNow")}</Button>
             <Button size="sm" disabled={!!busy} onClick={() => runNow("apply")}><Play size={12} /> {t("runApply")}</Button>
-          </div>
+          </div></WriteOnly>
         </div>
         <div style={{ fontSize: TYPE.caption, color: K.muted, margin: `${SPACE.xs} 0 ${SPACE.sm}` }}>
           {t("mergeHelp")}
@@ -185,19 +185,19 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
                   {r.outside != null && t("outside", r.outside, String(r.breaker_limit))}
                 </span>}
                 <span style={{ flex: 1 }} />
-                {!al && <Button size="sm" disabled={!!busy} onClick={() => setMode(c, "dry_run")}>{t("addDryRun")}</Button>}
+                {!al && <WriteOnly><Button size="sm" disabled={!!busy} onClick={() => setMode(c, "dry_run")}>{t("addDryRun")}</Button></WriteOnly>}
                 {al && r?.diff_hash && r.status !== "applied" && (
-                  <Button variant="primary" size="sm" disabled={!!busy}
+                  <WriteOnly><Button variant="primary" size="sm" disabled={!!busy}
                        onClick={async () => {
                          const ok = await confirm({ title: t("confirmApprove", r.diff_size), objectLabel: t("countryObject"),
                            object: c, consequence: t("approveConsequence"), confirmLabel: t("approveDiff", r.diff_size) });
                          if (ok) setMode(c, "apply", r.diff_hash);
                        }}>
                     {t("approveDiff", r.diff_size)}
-                  </Button>
+                  </Button></WriteOnly>
                 )}
-                {al && <Button size="sm" disabled={!!busy} onClick={() => setMode(c, al.mode === "apply" ? "dry_run" : "off")}>
-                  {al.mode === "apply" ? t("backToDryRun") : t("remove")}</Button>}
+                {al && <WriteOnly><Button size="sm" disabled={!!busy} onClick={() => setMode(c, al.mode === "apply" ? "dry_run" : "off")}>
+                  {al.mode === "apply" ? t("backToDryRun") : t("remove")}</Button></WriteOnly>}
               </div>
               {r && (r.conflicts_detail?.length ?? 0) > 0 && (
                 <details style={{ marginTop: SPACE.xs }}>

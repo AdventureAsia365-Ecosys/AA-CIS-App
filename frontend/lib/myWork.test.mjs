@@ -34,22 +34,23 @@ test("1. a role that sees a tile may open its target page and My work", () => {
     for (const t of MY_WORK_TILES) {
       if (!can(role, t.capability)) continue;
       assert.ok(canSeePage(role, t.path), `${role} sees ${t.key} but may not open ${t.path}`);
-      assert.ok(canSeePage(role, "/admin/my-work"), `${role} sees ${t.key} but may not open My work`);
+      assert.ok(canSeePage(role, "/admin/today"), `${role} sees ${t.key} but may not open My work`);
     }
   }
 });
 
 test("2. My work opens to exactly the roles with a tile", () => {
   const withTile = STAFF_ROLES.filter((r) => MY_WORK_TILES.some((t) => can(r, t.capability)));
-  const page = STAFF_ROLES.filter((r) => canSeePage(r, "/admin/my-work"));
+  const page = STAFF_ROLES.filter((r) => canSeePage(r, "/admin/today"));
   assert.deepEqual(page, withTile);
   for (const r of ["viewer", "finance", "support", "customer_success", "ai_ops"]) assert.ok(!page.includes(r), r);
 });
 
-test("3. landing pages: admin and content roles My work, viewer Review Queue; never a refused page", () => {
-  for (const r of ["admin", "content", "content_lead", "tenant_qa"]) assert.equal(landingPage(r), "/admin/my-work", r);
-  assert.equal(landingPage({ role: "custom_ops", capabilities: ["ops.read"] }), "/admin/my-work");
-  assert.ok(canSeePage({ role: "custom_ops", capabilities: ["ops.read"] }, "/admin/my-work"));
+test("3. landing pages: admin and content roles Today (AA-1254, was My work), viewer Review Queue; never a refused page", () => {
+  for (const r of ["admin", "content", "content_lead", "tenant_qa"]) assert.equal(landingPage(r), "/admin/today", r);
+  assert.equal(landingPage({ role: "custom_ops", capabilities: ["ops.read"] }), "/admin/today");
+  assert.ok(canSeePage({ role: "custom_ops", capabilities: ["ops.read"] }, "/admin/today"));
+  assert.ok(canSeePage({ role: "custom_ops", capabilities: ["ops.read"] }, "/admin/today"));
   assert.equal(landingPage("viewer"), "/admin/review");
   for (const r of STAFF_ROLES) assert.ok(canSeePage(r, landingPage(r)), `${r} lands on ${landingPage(r)}`);
 });

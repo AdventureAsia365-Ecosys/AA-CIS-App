@@ -67,7 +67,7 @@ class FakeReviewQueueConn:
 
     async def execute(self, sql, *args):
         if "INSERT INTO silver_aa_internal.review_queue" in sql:
-            tour_id, gcid, tenant_id, failure_summary, score_overall, _escalate_detail = args
+            tour_id, gcid, tenant_id, failure_summary, score_overall, _escalate_detail, _held = args   # AA-1393
             already_pending = any(
                 r["generated_content_id"] == gcid and r["review_status"] == "pending"
                 for r in self.rows

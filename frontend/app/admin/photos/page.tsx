@@ -9,6 +9,8 @@
 // toast and is stored when the toast closes (kit undoableToast: the reject API clears the photo's tour and place, so
 // there is no lossless reverse call to undo with).
 // AA-1367: tab Import sheet (PhotoImportPanel): the folder rename report (tour SKU) and the photo import sheet.
+// AA-1393: the content roles open this page (photos.write: assign / reject one photo or a folder); Sync, Match places
+// and the Import sheet tab are bulk jobs (photos.bulk: admin, content_lead), hidden without it (the backend refuses too).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, HardDrive, Map as MapIcon, Images, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -16,7 +18,7 @@ import {
   Button, DataTable, Tabs, PageFrame, PageHeader, useFormat, useT, type ColumnDef, Checkbox, Select,
   K, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile,
   LinkButton, undoableToast, useConfirm, useToast,
-  type Tone, SPACE, TYPE,
+  type Tone, SPACE, TYPE, useCanWrite,
 } from "../../_kit";
 import { PH } from "./messages";
 import { PhotoImportPanel } from "./PhotoImportPanel";
@@ -60,6 +62,11 @@ const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "status
   matched: "statusMatched", unmatched: "statusUnmatched", rejected: "statusRejected", error: "statusError",
 };
 
+// AA-1393: the Import sheet tab and the Sync / Match places controls are bulk jobs (photos.bulk).
+const tabsFor = (bulk: boolean) => TABS.filter((x) => bulk || x.key !== "import");
+function BulkOnly({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return show ? <>{children}</> : null;
+}
 const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
@@ -167,6 +174,7 @@ export default function PhotosPage() {
   const tRef = useRef(t);
   useEffect(() => { tRef.current = t; }, [t]);
   const [tab, setTab] = useState("overview");
+  const mayBulk = useCanWrite("photos.bulk");   // AA-1393: Sync, Match places, the Import sheet tab
   const [countries, setCountries] = useState<CountryRow[] | null>(null);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [lastJob, setLastJob] = useState<LastJob | null>(null);
@@ -316,15 +324,17 @@ export default function PhotosPage() {
                 <option value="">{t("allCountries")}</option>
                 {countries.map(c => <option key={c.country} value={c.country}>{c.country}</option>)}
               </Select>
-              <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
-                     title={t("matchTitle")}>
-                <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
-                {t("matchPlaces")}
-              </label>
               <Button onClick={refresh} size="sm"><RefreshCw size={13} /> {t("refresh")}</Button>
-              <Button onClick={syncNow} variant="primary" size="sm" disabled={busy === "sync" || !!jobRunning}>
-                {jobRunning ? t("syncRunning") : country ? t("syncCountry", country) : t("syncAll")}
-              </Button>
+              <BulkOnly show={mayBulk}>
+                <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
+                       title={t("matchTitle")}>
+                  <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
+                  {t("matchPlaces")}
+                </label>
+                <Button onClick={syncNow} variant="primary" size="sm" disabled={busy === "sync" || !!jobRunning}>
+                  {jobRunning ? t("syncRunning") : country ? t("syncCountry", country) : t("syncAll")}
+                </Button>
+              </BulkOnly>
             </>
           }
         />
@@ -336,7 +346,7 @@ export default function PhotosPage() {
           </Section>
         )}
 
-        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={tabsFor(mayBulk).map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
 
         {tab === "overview" && (
           <>
@@ -456,7 +466,7 @@ export default function PhotosPage() {
           </>
         )}
 
-        {tab === "import" && <PhotoImportPanel country={country} />}
+        {tab === "import" && <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>}
 
         {tab === "gallery" && (
           <>

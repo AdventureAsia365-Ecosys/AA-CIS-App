@@ -8,6 +8,7 @@ from typing import Optional
 from api.core.tenant_scope import staff_id_of
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
+from api.routers.admin_pipeline._publish import refuse_closing_held
 from shared.tour_liveness import live_source_exists_sql, live_source_sql
 from services.writing_memory.reason_codes import ReasonCode  # AA-916 WM-06
 
@@ -214,14 +215,23 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
     of them was queued. Same FROM / WHERE as the page's total."""
+    from_where, params = review_queue_from(status=status, policy=policy, assignee=assignee, viewer_id=viewer_id)
+    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest, min(rq.due_at) AS due "
+                              f"{from_where}", *params)
+    # AA-1368: ``due_at`` is the earliest reviewer deadline of these rows (CIS 533), the band of the assigned tile
+    return {"count": int(row["n"] or 0), "oldest_at": row["oldest"], "due_at": row["due"]}
+
+
+def review_queue_from(*, status: str = "pending", policy: Optional[str] = None, assignee: Optional[str] = None,
+                      viewer_id: Optional[str] = None) -> tuple[str, list]:
+    """AA-1254: the FROM / WHERE (aliases rq, rt) and parameters of :func:`review_queue_summary`, so the Today items
+    (api/services/open_items.py) list exactly the rows the tile counts. AA-1368: ``assignee`` / ``viewer_id`` are the
+    reviewer filter (``me`` = the caller's own rows)."""
     where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy, assignee=assignee,
                                                   viewer_id=viewer_id)
-    row = await conn.fetchrow(f"""
-        SELECT count(*) AS n, min(rq.created_at) AS oldest FROM silver_aa_internal.review_queue rq
-        JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
-        WHERE {" AND ".join(where)}
-    """, *params)
-    return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
+    return ("FROM silver_aa_internal.review_queue rq "
+            "JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id "
+            f"WHERE {' AND '.join(where)}"), params
 
 
 @router.get("/review-queue")
@@ -626,6 +636,7 @@ async def admin_supersede_review(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
+        await refuse_closing_held(conn, request, review_id)   # AA-1393: a held row waits for an approver
         result = await conn.execute("""
             UPDATE silver_aa_internal.review_queue
             SET review_status = 'superseded'::review_status_enum
@@ -656,6 +667,7 @@ async def admin_dismiss_review(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
+        await refuse_closing_held(conn, request, review_id)   # AA-1393: a held row waits for an approver
         result = await conn.execute("""
             UPDATE silver_aa_internal.review_queue
             SET review_status = 'dismissed'::review_status_enum, reviewed_at = NOW()

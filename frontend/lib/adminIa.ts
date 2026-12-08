@@ -70,9 +70,10 @@ export const ADMIN_GROUP_LABELS = [
 
 export const ADMIN_IA: IaGroup[] = [
   { label: "Home", items: [
+    // AA-1156 My work, AA-1254 Today (root ADR 0025): what waits on the signed-in person, first in the menu; the
+    // landing page of every role that has queues (admin included)
+    { href: "/admin/today", label: "Today", icon: "myWork" },
     { href: "/admin/overview", label: "Overview", icon: "overview" },
-    // AA-1156: the content queues of the signed-in role (the landing page of the content roles; admin lands on Overview)
-    { href: "/admin/my-work", label: "My work", icon: "myWork" },
     // Health and running commit of every app (until the Home health strip replaces it).
     { href: "/admin/platform/apps", label: "App health", icon: "appHealth" },
     { href: "/admin/reports", label: "Reports", icon: "reports" },

@@ -5,7 +5,7 @@
 - photo_medium_backfill: bounded by `limit`, resumable (keyset cursor; a failed row is passed and listed), one decode
   per sha256, original first then the 1600 w WebP, stops while a photo_sync runs, stops after 10 failures in a row,
   counts a row the sync rewrote meanwhile as `changed`, DRY RUN writes nothing.
-- POST /admin/photos/medium-backfill: a PHOTOS_WRITE policy route declared before /{photo_id}/assign; one job at a time.
+- POST /admin/photos/medium-backfill: a PHOTOS_BULK (AA-1393) route declared before /{photo_id}/assign; one job at once.
 The SQL runs on real Postgres in tests/integration/test_aa995_photo_medium_backfill.py.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from api.core.staff_authz import PHOTOS_WRITE, POLICY
+from api.core.staff_authz import PHOTOS_BULK, POLICY
 from api.routers import admin_photos
 from services.jobs import photo_medium_backfill_job as B
 from services.photos import sync as S
@@ -266,7 +266,7 @@ def test_bad_payload_is_non_retryable(payload):
 # ── the admin enqueue route ──────────────────────────────────────────────────────────────────────────────────────────
 
 def test_enqueue_route_is_a_policy_write_declared_before_the_catch_all():
-    assert POLICY[("POST", "/admin/photos/medium-backfill")] == PHOTOS_WRITE
+    assert POLICY[("POST", "/admin/photos/medium-backfill")] == PHOTOS_BULK   # AA-1393: the bulk photo jobs
     paths = [r.path for r in admin_photos.router.routes]
     assert paths.index("/admin/photos/medium-backfill") < paths.index("/admin/photos/{photo_id}/assign")
 

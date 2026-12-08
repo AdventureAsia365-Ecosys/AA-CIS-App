@@ -9,14 +9,16 @@
 // QUEUE is a whole backlog shown as one row (312 tours without a cover open the oldest, never 312 rows). The owning
 // app counts; the kit never recounts, refilters or merges rows (a count is shown as it came).
 //
-// Bands, in this order: late, due_today, waiting (counted), then watch (shown, never added to the total). A SOURCE is
+// Bands, in this order: late, due_today, decide, do, waiting (counted), then watch (shown, never added to the total).
+// decide (approvals the viewer may give) and do (work the viewer does) are the Today inbox's split of "waiting"; an app
+// that does not split its rows keeps sending waiting. A SOURCE is
 // one place the rows were read from (the app itself, or another app's count): a zero total is trusted only when every
 // source answered.
 
-export type NeedsBand = "late" | "due_today" | "waiting" | "watch";
+export type NeedsBand = "late" | "due_today" | "decide" | "do" | "waiting" | "watch";
 
 /** Display order of the bands. */
-export const NEEDS_BANDS: readonly NeedsBand[] = ["late", "due_today", "waiting", "watch"];
+export const NEEDS_BANDS: readonly NeedsBand[] = ["late", "due_today", "decide", "do", "waiting", "watch"];
 
 /** The one action of a row: a link into the owning page (the kit never acts in place). */
 export interface NeedsAction {

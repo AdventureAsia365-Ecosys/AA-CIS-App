@@ -34,9 +34,24 @@ slot (CIS `viewer`, no Booking grant), keeps a role that already has those right
 `preset_would_replace`) rather than replace any other role (one role per app: a CIS finance or Booking finance member
 would lose those rights); CRM roles are untouched; one audit row with `details.preset`. **Lean people-role presets
 (AA-1150, S286)**: the Staff page leads with three presets, "Administrator" (the `platform_owner` preset above),
-"Business owner" (`preset="business_owner"`: CIS admin + Booking admin, CRM unchanged) and "Content + Product &
-operations" (`preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM role until custom roles exist,
-tech lead decision Q1); every other role (the three fields and the Pricing team preset) is behind "Show all roles".
+"Business owner" (`preset="business_owner"`: CIS admin + Booking admin, CRM unchanged) and "Content only" (was
+"Content + Product & operations" until CIS 532; `preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM
+role, tech lead decision Q1); every other role (the three fields and the Pricing team preset) is behind "Show all roles".
+**Content + B2B desk (AA-1393, S308, CIS 532 + bk-092)**: preset `content_b2b_desk` = CIS custom role
+`custom_content_writer` "Content writer" (based on `content`; the "Content" custom role without `content.publish`,
+`master.admin`, `quality.write`, `wave.run`, `atoms.write`, `a4.unpublish`, `tenant.read` and `tenant_content.read`,
+plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_desk` "B2B desk" (Sales without
+`bill.read`: no supplier bills, payouts or bank details), CRM roles cleared; `content_ops` is relabelled "Content
+only". A custom role without `content.publish` never publishes tour content, whatever the two-person switch: every
+publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
+too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
+`hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
+publish (`admin_pipeline/_engine._route_approved`). The built-in `content` role also gained Photos per photo
+(`photos.write`: assign / reject) and Places / Place cards (`places.read`, `place_cards.review`: a card's status only;
+merge, build and facts stay `quality.write`, place fixes `ops.write`). The bulk photo jobs (Drive sync and its daily
+schedule, the rendition backfill, the destination match, the import sheet) moved to `photos.bulk` (admin,
+content_lead; the seeded `custom_content` role does not get it, an owner may add it on the Staff page).
+Charter: [content-role-charter.md](content-role-charter.md).
 Add staff offers the same presets (the create fills the role fields from them). **Presets as data (AA-1155 T14,
 CIS 465)**: the presets above are rows of `shared.staff_role_preset` (code, label, description, the CIS role or a CIS
 custom role, the Booking mode keep / set / clear + role, the CRM mode keep / replace / add + roles, `additive_only`
@@ -922,6 +937,22 @@ out only while two-person approval is on. The Review Queue tile counts `policy=n
 elephant-riding policy reviews, also on the page as "Without a policy hold"); "Held by policy" (`policy=elephant_riding`)
 and Place cards are watch tiles, never in the total.
 
+**Today (AA-1254, S308; CIS 531 settings only; root ADR 0025 slice 2).** My work is now Today: `/admin/today` is the
+landing page of the roles that landed on My work (admin, content, content_lead, tenant_qa, an `ops.read` custom role);
+`/admin/my-work` redirects there with its query string, and the sign-in keeps the page that was asked for
+(`/login?next=`, `lib/cognitoRoutes.ts`). `customer_success`, `support` and `finance` still land on Tenants and
+`ai_ops` on the AI gateway: Today has no queue for them yet (they hold none of the tile capabilities, so the summary
+refuses them); ADR 0025 decision 5 moves them with the menu slice (AA-1296) once their queues exist. The same summary
+(`open_items.v1` fields: band, severity, due time per queue from the `cis.today.sla_hours_*` settings, `?items=N` for
+the oldest items by name) feeds the kit NeedsYouNow in bands Late, Due today, Decide, Do, Keep an eye on. One platform
+number: for a person who may open the Ecosystem status page, Today's platform rows come from that page's own answer
+(same query, same cache key), so Today and the page show the same "N things need you"; the narrower `ops_open_problems`
+tile is then left off Today. The bell shows readable sentences, links each row, and has "View all"
+(`/admin/notifications`) and "Open Today"; its unread count is Today's "Unread alerts" row. The "Deploys" chip reads
+the CIS job table and waves only (`cis_app` may not read `booking.job` or `crm.job`). The business-owner marker hides
+the Engineering rows and the chip (display only). Agency names on compliance-hold items need `tenant_content.read`
+(else the row reads "Agency content").
+
 **Review Queue reviewer and due date (AA-1368, S308; CIS 533).** Each pending Review Queue row has a reviewer
 (`review_queue.assigned_to`, an `admin_users.id`, no FK) and a deadline (`due_at`, the end of an ICT day). The page's
 Reviewer column shows the name and a chip (Late, Due today, or the day); the Reviewer filter is `?assignee=me|none` or
@@ -941,7 +972,8 @@ date, late or not), an assignment one `review.assigned` row. Settings (`services
 of a reviewer who can no longer review) to the default reviewer, then writes one bell row per reviewer
 (`review.assignment.reminder`, `target_roles {content}`, deduplicated per reviewer and day) that the bell shows only
 to that reviewer (`bell_audience_sql`, `entity_id` = the caller's staff id, in `_bell_scope` of
-`api/routers/admin.py`). Late / Due today are pending-row states: `?due=` lists pending rows only. My work's
+`api/routers/admin.py`; its readable label "Tours wait for your review" in
+`api/services/notification_labels.py`). Late / Due today are pending-row states: `?due=` lists pending rows only. Today's
 `review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
 (the same rows are in the two Review Queue tiles).
 

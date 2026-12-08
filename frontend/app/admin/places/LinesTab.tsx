@@ -14,7 +14,7 @@ import { AlertTriangle, CheckCircle2, Route, Waves } from "lucide-react";
 import {
   Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select, Textarea,
-  LinkButton, useConfirm, SPACE, TYPE,
+  LinkButton, useConfirm, SPACE, TYPE, WriteOnly,
 } from "../../_kit";
 import { PL } from "./messages";
 
@@ -126,7 +126,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
     { id: "act", header: "", accessorFn: () => "",
       cell: ({ row }) => {
         const it = row.original;
-        return <span style={{ display: "flex", gap: SPACE.sm }}>
+        return <WriteOnly><span style={{ display: "flex", gap: SPACE.sm }}>
           {it.status !== "manual" && it.status !== "ok" && (
             <LinkButton size="sm" weight="regular" disabled={busy}
                     onClick={() => runBackfill({ destination_ids: [it.destination_id], dry_run: true,
@@ -134,7 +134,7 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
           )}
           <LinkButton size="sm" weight="regular" disabled={busy} onClick={() => setManual({ item: it, text: "" })}>{t("setGeoJson")}</LinkButton>
           {it.status === "manual" && <LinkButton size="sm" weight="regular" disabled={busy} onClick={() => clearManual(it)}>{t("clearManual")}</LinkButton>}
-        </span>;
+        </span></WriteOnly>;
       } },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the handlers only read state setters and load
   ], [busy, t, formatDateTime]);
@@ -167,9 +167,9 @@ export default function LinesTab({ countries, onError }: { countries: string[]; 
           <option value="">{t("allStatuses")}</option>
           {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
         </Select>
-        <Button size="sm" disabled={busy} onClick={() => runBackfill({ country: country || null, limit: 50, dry_run: true })}>
+        <WriteOnly><Button size="sm" disabled={busy} onClick={() => runBackfill({ country: country || null, limit: 50, dry_run: true })}>
           {t("previewBackfill", country ? ` (${country})` : "")}
-        </Button>
+        </Button></WriteOnly>
       </Section>
 
       {backfill && (

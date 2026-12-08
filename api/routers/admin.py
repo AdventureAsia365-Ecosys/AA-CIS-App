@@ -22,6 +22,7 @@ from api.core import e2e_tenant_writes, view_as
 from api.core.secret_compare import secrets_equal
 from api.core.staff_credential import principal_verified
 from api.routers._billing import plan_attached
+from api.services import notification_labels
 from api.services import tenant360_lists as _t360
 
 from services.acp_publish import daily_limit
@@ -29,7 +30,6 @@ from services.acp_shared.audit_log import AdminTenantAuditAction, write_audit_lo
 from services.tenant_account import dev_guard
 from services.tenant_account import plans as tenant_plans
 from services.tenant_erasure import store as erasure_store  # AA-1093 L2: the erasure saga's offboard / restore hooks
-from shared.ops_checks import EVENT_TYPE_PREFIX as OPS_CHECK_EVENT_PREFIX
 from shared.validators.prompt_sanitize import (
     sanitize_text, sanitize_list, MAX_LONG_FIELD_LEN, MAX_SHORT_FIELD_LEN, MAX_SYSTEM_PROMPT_LEN,
     MAX_BRAND_LONG_LEN, MAX_BRAND_MEDIUM_LEN, brand_length_errors,
@@ -1854,14 +1854,12 @@ async def restore_source_tour(
     x_admin_user_id: Optional[str] = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
+    from api.routers.admin_pipeline._publish import refuse_live_change   # AA-1393: a published key needs an approver
     from services.tour_lifecycle import restore_source
+    await refuse_live_change(request, tour_id)
     out = await _run_lifecycle(request, restore_source, tour_id, actor=_lifecycle_actor(x_admin_user_id))
-    return {
-        "tour_id": out.tour_id,
-        "source_status": "active",
-        "master_reactivated": bool(out.masters_on),
-        "lifecycle": out.summary(),
-    }
+    return {"tour_id": out.tour_id, "source_status": "active", "master_reactivated": bool(out.masters_on),
+            "lifecycle": out.summary()}
 
 
 # ── GET /admin/tours/{tour_id}/lifecycle-preview — dry run for the confirm dialog (Q8) ──
@@ -2081,24 +2079,6 @@ async def list_notifications(
             """,
             limit, offset,
         )
-    _event_labels = {
-        "tour.pipeline.completed":  "Pipeline completed",
-        "tour.pipeline.failed":     "Pipeline failed",
-        "tour.brand_audit.flagged": "Brand audit flagged", "tour.brand_audit.fixed": "Brand audit fixed",
-        "tour.dedup.staged":        "Duplicate staged for review", "tour.dedup.promoted": "Duplicate promoted",
-        "tour.source.trashed":      "Source tour trashed", "tour.source.restored": "Source tour restored",
-        "tour.master.activated":    "Master tour activated",
-        "tour.master.deactivated":  "Master tour deactivated",
-        "tour.master.trashed":      "Master tour trashed", "tour.master.restored": "Master tour restored",
-        "tenant.cta.review_claim":  "Tenant CTA mentions reviews or ratings",  # AA-819 follow-up
-        "tenant.addon.requested":   "Add-on requested",  # AA-1036 R3 (Tenant 360 › Subscription decides)
-        "llm_circuit_open":         "LLM connection paused",  # AA-1018 (connection-level circuit)
-        "provider_circuit_open":    "Provider paused",        # AA-1025 B3 (Jev / DataForSEO / Geoapify circuit)
-        "platform.provider_credit.low": "Provider credit low",  # AA-1025 B5 (vendor API credit ledger)
-        "llm_model_lifecycle":      "LLM model end of life",  # AA-1024 D2 (routed model EOL within 90 days)
-        "platform.tripplanner.spend_degraded": "TripPlanner spend check degraded",  # AA-1126 L4 (tp-034 relay)
-        "review.assignment.reminder": "Tours to review",  # AA-1368 (shown only to the reviewer it names)
-    }
 
     items = []
     for r in rows:
@@ -2112,9 +2092,9 @@ async def list_notifications(
         item["target_roles"] = list(item["target_roles"]) if item["target_roles"] else []
         item["dispatched_at"] = item["dispatched_at"].isoformat()
         item["created_at"] = item["created_at"].isoformat()
-        item["title"] = _event_labels.get(item["event_type"], item["event_type"])
-        if item["event_type"].startswith((OPS_CHECK_EVENT_PREFIX, "platform.ops_status.")):  # S263 checks, AA-1198 push
-            item["title"] = payload.get("title") or "Ops check"
+        # AA-1254: a readable sentence and the page that handles it (api/services/notification_labels.py registry;
+        # S263 ops checks and AA-1198 status pushes keep their own title)
+        item["title"], item["href"] = notification_labels.label_and_page(item["event_type"], payload)
         item["message"] = payload.get("tour_name") or payload.get("message") or ""
         items.append(item)
     return {"items": items, "total": len(items)}

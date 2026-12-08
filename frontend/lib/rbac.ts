@@ -35,6 +35,8 @@ const ALL_STAFF: StaffRole[] = ["admin", "content", "viewer", "content_lead", "t
 const CONTENT_WORKERS: StaffRole[] = ["admin", "content", "content_lead"];
 // AA-1035: tenant content QA (quality.write) and the Writing Lab readers.
 const TENANT_QA: StaffRole[] = ["admin", "content_lead", "tenant_qa"];
+// AA-1393: AA Catalogue › Place cards (quality.write or places.read).
+const PLACE_CARD_READERS: StaffRole[] = [...TENANT_QA, "content"];
 // AA-1035 (S267 fix pass): the Writing Lab pages — the readers above plus ai_ops (Writing Lab W: lab.read and the
 // ai.admin writes). Slice 2: ai_ops reads the tenant-text panels too, through lab.tenant_text.read, which the backend
 // logs per read (api/core/lab_read_log.py); the Writing memory page says so to that role.
@@ -58,6 +60,8 @@ const MY_WORK: StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
 // AA-1156 / AA-1190 (S295 D1) — these roles land on My work after sign-in, admin included (Overview is one click away:
 // Home group, the platform tile); the viewer keeps the Review Queue.
 const MY_WORK_LANDING: readonly StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
+// AA-1254 (root ADR 0025): the landing page of those roles is Today (My work redirects there).
+export const TODAY_PAGE = "/admin/today";
 // The capabilities that open My work (the backend route's any_of, api/core/staff_authz.py POLICY).
 const MY_WORK_CAPS: Capability[] = [
   "review.act", "content.write", "quality.write", "settings.approve", "compliance.write", "tenant.write", "ops.write",
@@ -153,11 +157,12 @@ export interface PageRule {
 // Allow-list (AA-252): a protected path with no entry here is denied. Prefixes are disjoint, so the
 // first match is the only match.
 export const PAGE_RULES: PageRule[] = [
-  // Admin only — whole-system views, money, tenants, jobs, decisions, photos.
+  // Admin only — whole-system views, money, tenants, jobs, decisions (Photos is open to the content roles below,
+  // AA-1393: per photo with photos.write, the bulk jobs with photos.bulk).
   { prefix: "/admin/overview", caps: ["ops.read"], roles: ["admin"] },          // AA-664
   { prefix: "/admin/data-coverage", caps: ["ops.read"], roles: ["admin"] },     // AA-992 — counts from raw upload to CRM (incl. CRM)
   { prefix: "/admin/reports", caps: ["ops.read"], roles: ["admin"] },          // AA-1003 — report register, KPI scorecard runs
-  { prefix: "/admin/my-work", caps: MY_WORK_CAPS, roles: MY_WORK },            // AA-1156 / AA-1190 — the landing page: the caller's queues (tiles by capability)
+  { prefix: "/admin/today", caps: MY_WORK_CAPS, roles: MY_WORK },              // AA-1254 — Today, the landing page: the caller's queues (open_items.v1)
   // AA-1039 (S266): also the Tenants group pages /admin/tenants/agencies (was /admin/platform/agencies) and
   // /admin/tenants/data-erasure (was /admin/data-erasure).
   // AA-1035 R2: the more specific Tenants pages first (pageRule takes the first match); the directory and Tenant 360
@@ -179,12 +184,14 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/usage", caps: ["spend.read"], roles: AI_SPEND },             // AA-1045 — usage explorer (AI & spend)
   { prefix: "/admin/jobs", caps: ["ops.read"], roles: ["admin"] },              // AA-650
   { prefix: "/admin/decisions", caps: ["ops.read"], roles: ["admin"] },         // AA-660
-  { prefix: "/admin/photos", caps: ["photos.write"], roles: ["admin", "content_lead"] },            // AA-708
+  // AA-708; AA-1393: the content role too (photos are part of making a tour)
+  { prefix: "/admin/photos", caps: ["photos.write"], roles: ["admin", "content_lead", "content"] },
   // AA-1039 R6 rest (tech lead, option A, 05/11/2026): Place cards moved from Content quality's Cards tab to AA
-  // Catalogue; it keeps the Cards tab's roles (TENANT_QA) on its own route, so it must come before the admin-only
-  // /admin/places rule (pageRule takes the first match). Nobody gains or loses access (lib/adminIa.test.mjs 12).
-  { prefix: "/admin/places/cards", caps: ["quality.write"], roles: TENANT_QA },
-  { prefix: "/admin/places", caps: ["ops.read"], roles: ["admin"] },            // AA-847 — coverage + content validity, fixes
+  // Catalogue; it keeps the Cards tab's roles (TENANT_QA) on its own route, so it must come before the
+  // /admin/places rule (pageRule takes the first match). AA-1393: the content roles read both pages (places.read) and
+  // set a card's status (place_cards.review); merge, build, facts and the place fixes stay quality.write / ops.write.
+  { prefix: "/admin/places/cards", caps: ["quality.write", "places.read"], roles: PLACE_CARD_READERS },
+  { prefix: "/admin/places", caps: ["ops.read", "places.read"], roles: CONTENT_WORKERS },   // AA-847 — coverage, validity, fixes
   { prefix: "/admin/seo-intelligence", caps: ["content.settings.write"], roles: ["admin", "content_lead"] },  // AA-705
   { prefix: "/admin/atom-curation", caps: ["atoms.write"], roles: ["admin", "content_lead"] },     // AA-527
   // AA-1039 (S266) — Tenant content QA: quality (was /admin/content-quality, AA-769), trace (was
@@ -202,6 +209,8 @@ export const PAGE_RULES: PageRule[] = [
   // AA-898 — docs catalog reader (synced by root CI). AA-1133 B7 (tech lead S283: "all staff after fix"): every staff
   // role reads it (backend docs.read); owner-only pages stay filtered by the backend, the feedback view stays admin.
   { prefix: "/admin/docs", caps: ["docs.read"], roles: EVERY_STAFF },
+  // AA-1254: the bell's "View all" (every staff role; the backend scopes the rows by role)
+  { prefix: "/admin/notifications", caps: ["notifications.read"], roles: EVERY_STAFF },
   // AA-883 — Platform pages (staff directory first). Matches /admin/platform and /admin/platform/…
   // only, never a sibling such as /admin/platform-x (pageRule compares prefix or prefix + "/").
   // AA-1170 — Platform › Compliance (readiness per framework): compliance.read (admin at first; a custom role may hold
@@ -301,8 +310,9 @@ export const API_WRITE_RULES: { prefix: string; caps: readonly Capability[]; rol
   // AA-923 WM-32 — the human label of an A1 (S1) rewrite (T2 version labels sit under tour-versions/ above)
   { prefix: "content-quality/a1-content/", caps: ["quality.write"], roles: TENANT_QA },
   // AA-774 (S235) — place-card writes (verdict, merge, build job, fact edits) change what every
-  // tenant's T9 seed reads; the backend re-checks the role on the fact edit.
-  { prefix: "content-quality/place-cards", caps: ["quality.write"], roles: TENANT_QA },
+  // tenant's T9 seed reads; the backend re-checks the role on the fact edit. AA-1393: place_cards.review passes here
+  // for the status PATCH only; the backend refuses it merge, build and facts (quality.write).
+  { prefix: "content-quality/place-cards", caps: ["quality.write", "place_cards.review"], roles: PLACE_CARD_READERS },
   // AA-1039 R6 — releasing a held piece (AA-subject gate) lets that text publish (backend: QUALITY_WRITE)
   { prefix: "tenant-qa/compliance/", caps: ["quality.write"], roles: TENANT_QA },
   // AA-797 — every write to a tenant account: POST tenants (create), PATCH tenants/{id}
@@ -428,7 +438,9 @@ export function canWriteAdminPath(subject: StaffSubject, method: string, path: s
 export function landingPage(subject: StaffSubject): string {
   const role = subjectRole(subject);
   if (isCustomRole(role)) return customLanding(capabilitiesOf(subject));   // AA-1155
-  if (MY_WORK_LANDING.includes(role as StaffRole)) return "/admin/my-work";   // AA-1156, AA-1190 (admin too)
+  if (MY_WORK_LANDING.includes(role as StaffRole)) return TODAY_PAGE;   // AA-1156, AA-1190 (admin too), AA-1254 Today
+  // AA-1254: these keep their landing until Today has queues for them (root ADR 0025 decision 5, menu slice AA-1296);
+  // they hold no tile capability, so the Today summary would refuse them today
   if (role === "customer_success" || role === "support" || role === "finance") return "/admin/tenants";   // AA-1035
   if (role === "ai_ops") return "/admin/ai-gateway";
   return "/admin/review";
@@ -472,7 +484,12 @@ export type Capability =
   | "settings.write" | "settings.approve"
   | "docs.read"                   // AA-1133 B7: the docs reader (every role, owner pages stay filtered server side)
   // AA-1105 — AA Academy: draft modules visible on the academy host (read by the learning API, not an admin page)
-  | "learn.preview";
+  | "learn.preview"
+  // AA-1393 — the Places and Place cards pages (places.read) and a place card's status only (place_cards.review: never
+  // merge, build or facts, which stay quality.write)
+  | "places.read" | "place_cards.review"
+  // AA-1393 — the bulk photo jobs (Drive sync, rendition backfill, destination match, import sheet): admin, content_lead
+  | "photos.bulk";
 
 export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
   admin: [
@@ -483,17 +500,18 @@ export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
     "tenant.member.write", "tenant.assign", "billing.read", "billing.write", "wave.run", "lab.read",
     "tenant.member.resend", "tenant.book.write", "tenant.view_as", "notifications.read",
     "reference_price.read", "reference_price.write", "settings.write", "settings.approve", "learn.preview",
-    "docs.read", "content.publish", "compliance.read", "compliance.write",
+    "docs.read", "content.publish", "compliance.read", "compliance.write", "places.read", "place_cards.review",
+    "photos.bulk",
   ],
   content_lead: [
     "content.read", "content.write", "review.act", "master.admin", "atoms.write", "photos.write",
     "a4.unpublish", "quality.write", "content.settings.write", "catalog.read", "tenant_content.read",
     "lab.read", "wave.run", "notifications.read", "reference_price.read", "learn.preview",
-    "docs.read", "content.publish",
+    "docs.read", "content.publish", "places.read", "place_cards.review", "photos.bulk",
   ],
   content: [
     "content.read", "content.write", "review.act", "catalog.read", "notifications.read", "reference_price.read",
-    "docs.read",
+    "docs.read", "photos.write", "places.read", "place_cards.review",
   ],
   tenant_qa: [
     "content.read", "catalog.read", "tenant_content.read", "quality.write", "a4.unpublish", "lab.read",
@@ -525,7 +543,7 @@ export const CAPABILITIES: readonly Capability[] = Array.from(new Set(Object.val
  *  roles' order: My work (AA-1190: also for ops.read), Tenants, AI gateway, Review Queue, else the docs). */
 function customLanding(caps: readonly Capability[]): string {
   const holds = (...c: Capability[]) => c.some((x) => caps.includes(x));
-  if (holds(...MY_WORK_CAPS)) return "/admin/my-work";   // AA-1190: ops.read too (was Overview)
+  if (holds(...MY_WORK_CAPS)) return TODAY_PAGE;   // AA-1190: ops.read too (was Overview); AA-1254 Today
   if (holds("tenant.read", "tenant.book.read", "billing.read")) return "/admin/tenants";
   if (holds("spend.read")) return "/admin/ai-gateway";
   if (holds("content.read")) return "/admin/review";

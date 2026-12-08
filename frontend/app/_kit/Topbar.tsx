@@ -4,7 +4,7 @@
 // AA-883: the nav section, Platform or CIS Content, "Admin" for pages outside the nav).
 // Centre: the global search trigger (a pill that opens the ⌘K palette, with a ⌘K / Ctrl K hint).
 // Right: the language switch (AA-994: EN | VI, the only one in the admin), theme switch (moved from the sidebar),
-// notifications bell + dropdown (moved as-is), and the account menu (avatar initial + name → Settings, Security (AA-1366), Sign out — the existing admin-logout). No
+// notifications bell (NotificationsBell.tsx, AA-1254), and the account menu (avatar initial + name → Settings, Security (AA-1366), Sign out — the existing admin-logout). No
 // environment label.
 //
 // S241 (Vercel Fluid CPU): the unread count is a react-query poll every 120 s (was a window
@@ -15,25 +15,20 @@
 // from adminNav (swept with the nav).
 
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, Bell, Sun, Moon, Monitor, Settings, LogOut, ChevronDown, Menu as MenuIcon, ShieldCheck } from "lucide-react";
-import { K, sans, serif, alpha, SPACE, TYPE } from "./core/tokens";
+import { Search, Sun, Moon, Monitor, Settings, LogOut, ChevronDown, Menu as MenuIcon, ShieldCheck } from "lucide-react";
+import { K, sans, serif, SPACE, TYPE } from "./core/tokens";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { useThemeChoice } from "./useTheme";
 import type { ThemeChoice } from "./theme";
-import { isReadOnlyRole, isStaffRole } from "@/lib/rbac";
+import { isStaffRole } from "@/lib/rbac";
 import { useAdminIdentity } from "./useAdminIdentity";
 import { pageSection, pageTitle, useNavLabel } from "./adminNav";
 import { LOGIN_PATH, logoutNavigationTarget } from "@/lib/staffLogout";
-import { useFormat, useT } from "./core/useI18n";
+import { useT } from "./core/useI18n";
 import { LangSwitch } from "./core/LangSwitch";
 import { SHELL_MESSAGES } from "./shell.messages";
-
-interface Notif {
-  id: number; event_type: string; title: string; message: string;
-  entity_type: string; entity_id: string; is_read: boolean; created_at: string;
-}
+import { NotificationsBell } from "./NotificationsBell";
 
 export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void; onOpenMenu: () => void }) {
   const t = useT(SHELL_MESSAGES);
@@ -117,7 +112,7 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
         <span className="aa-topbar-lang"><LangSwitch ariaLabel={t("language")} /></span>
         <span className="aa-topbar-theme"><ThemeToggle /></span>
-        <span className="aa-topbar-notif"><Notifications /></span>
+        <span className="aa-topbar-notif"><NotificationsBell /></span>
         <AccountMenu />
       </div>
     </header>
@@ -151,121 +146,6 @@ function ThemeToggle() {
     >
       {cur.icon}
     </button>
-  );
-}
-
-// ── Notifications (moved from AdminSidebar) ─────────────────────────────────
-const NOTIF_COUNT_KEY = ["admin-notifications-count"] as const;
-const NOTIF_POLL_MS = 120_000;
-
-async function fetchUnreadCount(): Promise<number> {
-  const r = await fetch("/api/admin/notifications/count");
-  if (!r.ok) throw new Error(`notifications/count ${r.status}`);
-  const d = await r.json();
-  return typeof d?.unread === "number" ? d.unread : 0;
-}
-
-function Notifications() {
-  const t = useT(SHELL_MESSAGES);
-  const { formatDateTime } = useFormat();
-  const qc = useQueryClient();
-  // AA-878 — the read-only viewer reads the bell but never clears it (the BFF and the backend refuse the PUT).
-  const canMarkRead = !isReadOnlyRole(useAdminIdentity().role);
-  const [open, setOpen] = useState(false);
-  const [notifs, setNotifs] = useState<Notif[]>([]);
-  const ref = useRef<HTMLDivElement>(null);
-
-  // Unread count: polled every 120 s, paused while the tab is hidden, refreshed on focus when
-  // older than 60 s. A failed fetch keeps the last count (react-query keeps data on error), as the
-  // old setInterval did; no retry so a down backend costs one call per tick, not two.
-  const { data: unread = 0 } = useQuery({
-    queryKey: NOTIF_COUNT_KEY,
-    queryFn: fetchUnreadCount,
-    refetchInterval: NOTIF_POLL_MS,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
-    staleTime: 60_000,
-    retry: false,
-  });
-
-  // Click-outside closes the dropdown.
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [open]);
-
-  function toggle() {
-    const next = !open;
-    setOpen(next);
-    if (next) {
-      fetch("/api/admin/notifications?unread_only=false&limit=10")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => d && setNotifs(d.items))
-        .catch(() => {});
-    }
-  }
-
-  function markAllRead() {
-    fetch("/api/admin/notifications/read-all", { method: "PUT" })
-      .then(() => {
-        qc.setQueryData(NOTIF_COUNT_KEY, 0);
-        setNotifs((n) => n.map((x) => ({ ...x, is_read: true })));
-      })
-      .catch(() => {});
-  }
-
-  return (
-    <div ref={ref} style={{ position: "relative" }}>
-      <button
-        onClick={toggle}
-        title={t("notifications")}
-        aria-label={t("notifications")}
-        style={{
-          position: "relative", display: "flex", alignItems: "center", justifyContent: "center",
-          width: 36, height: 36, borderRadius: 8, border: "none",
-          background: "transparent", cursor: "pointer", color: K.ink3,
-        }}
-      >
-        <Bell size={17} />
-        {unread > 0 && (
-          <span style={{
-            position: "absolute", top: 4, right: 4,
-            background: K.danger, color: K.onDanger,
-            borderRadius: 999, fontSize: 9, fontWeight: 700,
-            minWidth: 14, height: 14, display: "grid", placeItems: "center", padding: "0 3px",
-          }}>{unread > 99 ? "99+" : unread}</span>
-        )}
-      </button>
-      {open && (
-        <div style={{
-          position: "absolute", top: "100%", right: 0, marginTop: 6, width: 320, zIndex: 100,
-          background: K.card, border: `1px solid ${K.line}`, borderRadius: 10,
-          boxShadow: "0 12px 32px rgba(0,0,0,0.18)", maxHeight: 360, overflowY: "auto",
-        }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderBottom: `1px solid ${K.line}` }}>
-            <span style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink }}>{t("notifications")}</span>
-            {unread > 0 && canMarkRead && (
-              <button onClick={markAllRead} style={{ background: "none", border: "none", cursor: "pointer", fontSize: TYPE.caption, color: K.accentDeep, fontWeight: 600 }}>
-                {t("markAllRead")}
-              </button>
-            )}
-          </div>
-          {notifs.length === 0 ? (
-            <div style={{ padding: "18px 14px", fontSize: TYPE.caption, color: K.muted, textAlign: "center" }}>{t("noNotifications")}</div>
-          ) : notifs.map((n) => (
-            <div key={n.id} style={{ padding: "9px 14px", background: n.is_read ? "transparent" : alpha(K.accent, 8), borderBottom: `1px solid ${K.line2}` }}>
-              <div style={{ fontSize: TYPE.caption, color: K.ink, fontWeight: n.is_read ? 400 : 600 }}>{n.title || n.event_type}</div>
-              {n.message && <div style={{ fontSize: TYPE.caption, color: K.muted, marginTop: SPACE["2xs"] }}>{n.message}</div>}
-              <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE["2xs"] }}>{formatDateTime(n.created_at)}</div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
