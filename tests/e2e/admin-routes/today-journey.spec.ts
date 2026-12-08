@@ -15,6 +15,7 @@
 // answered in the browser from the fixtures below (invented values only).
 
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { verdictWithoutDrills, type Verdict } from "../../../frontend/lib/opsStatus";
 
@@ -24,7 +25,7 @@ const UNREAD = 3;
 const AT = "2026-12-01T02:00:00Z";
 
 // The status page's answer the stub serves: the number its headline shows (drill items hidden by default).
-const STATUS = JSON.parse(readFileSync(new URL("./fixtures/overview-status.json", import.meta.url), "utf-8"));
+const STATUS = JSON.parse(readFileSync(join(__dirname, "fixtures", "overview-status.json"), "utf-8"));
 const PLATFORM_OPEN = verdictWithoutDrills(STATUS.verdict as Verdict).open;
 
 const SUMMARY = {
