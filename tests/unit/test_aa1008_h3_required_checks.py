@@ -140,9 +140,13 @@ def _run_scope(repo: Path, tmp_path: Path, **env: str) -> tuple[subprocess.Compl
 
 
 # The old pull_request `paths:` list: frontend/**, tests/e2e/visual/**, tests/e2e/smoke/smoke-helpers.ts,
-# playwright.config.ts, .github/workflows/visual.yml.
+# playwright.config.ts, .github/workflows/visual.yml. AA-1229 adds the root package.json / package-lock.json: the
+# @playwright/test pin there picks the image the kit pixel baselines are rendered in.
 SCOPE_CASES = [
     ({"frontend/app/page.tsx": "changed\n"}, True),
+    ({"package.json": "{}\n"}, True),
+    ({"package-lock.json": "{}\n"}, True),
+    ({"docs/package.json": "{}\n"}, False),
     ({"frontend/package-lock.json": "{}\n"}, True),
     ({"tests/e2e/visual/pages.ts": "x\n"}, True),
     ({"tests/e2e/smoke/smoke-helpers.ts": "changed\n"}, True),

@@ -49,6 +49,7 @@ export function Section({
         borderRadius: RADIUS.lg,
         border: `1px solid ${K.line}`,
         background: K.card,
+        boxShadow: K.elev1, // S308 v2: cards lift off the page canvas (elevation level 1)
         fontFamily: sans,
         ...style,
       }}

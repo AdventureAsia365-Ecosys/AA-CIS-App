@@ -6,7 +6,11 @@ Payload: {"mode": "schedule" | "backfill" | "manual", "from": ISO (backfill, man
 
 - schedule: the last ``LATE_HOURS`` UTC hours, the current one included, so a row that lands late (a long
   transaction, a retried write) is counted on a later run. Queued by the api's ops metrics sampler every
-  ``SCHEDULE_EVERY_MIN`` minutes (idempotency key ``ai_usage_rollup:<YYYY-MM-DDTHH:MM>``).
+  ``SCHEDULE_EVERY_MIN`` minutes (idempotency key ``ai_usage_rollup:<YYYY-MM-DDTHH:MM>``). AA-1209 (S308): the same run
+  then rolls the closed UTC days into the daily LLM rollup ``shared.llm_call_daily`` and re-checks the last few
+  (services/retention/rollups.roll_closed_days). A failure there is logged and reported as ``llm_daily_error``; it never
+  fails the hourly run, because the daily rollup only speeds reads up: every reader reads a day without rollup rows
+  from the raw ledger.
 - backfill: every hour from ``from`` (default: the start of the ledgers' raw window) to now, one day per transaction,
   with progress. Queued once by the sampler (idempotency key ``ai_usage_rollup:backfill:v1``) when the table exists.
 - manual: [from, to) from POST /admin/usage-explorer/rollup/run (audited there).
@@ -25,6 +29,7 @@ from typing import Optional
 import structlog
 
 from api.services import usage_rollup as ur
+from services.retention import rollups
 from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 
 logger = structlog.get_logger()
@@ -80,7 +85,8 @@ def plan(payload: dict, now: datetime) -> tuple[str, datetime, datetime]:
           monitor=True)
 async def run(ctx: JobContext) -> dict:
     payload = ctx.payload or {}
-    mode, since, until = plan(payload, datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    mode, since, until = plan(payload, now)
 
     async def progress(fields: dict) -> None:
         if mode != "schedule":
@@ -91,9 +97,21 @@ async def run(ctx: JobContext) -> dict:
     except ur.RollupUnavailable as e:
         raise NonRetryable(str(e))
     result = {"kind": KIND, "mode": mode, **summary}
+    if mode == "schedule":
+        result.update(await roll_closed_days(ctx.pool, now))
     ctx.set_result(result)
     logger.info("ai_usage_rollup_done", **result)
     return result
+
+
+async def roll_closed_days(pool, now: datetime) -> dict:
+    """AA-1209: the daily LLM rollup's closed days (rollups.roll_closed_days); never raises."""
+    try:
+        return await rollups.roll_closed_days(pool, now)
+    except Exception as exc:  # noqa: BLE001 — the hourly rollup is written; the daily one is retried next run
+        error = f"{type(exc).__name__}: {exc}"[:200]
+        logger.warning("llm_call_daily_closed_days_failed", error=error)
+        return {"llm_daily_rows": 0, "llm_daily_error": error}
 
 
 def schedule_key(now: datetime) -> str:

@@ -12,6 +12,12 @@
 //   import { KIT_FONT_CLASS } from "@/app/_kit/core/fonts";        // Booking: "@/ui/core/fonts"
 //   <html lang="en" className={KIT_FONT_CLASS}>
 //
+// S308 (AA-1231): the Vietnamese fallback face (Be Vietnam Pro, after Poppins in the sans stack) lives in its own core
+// module, fontsVietnamese.ts (KIT_VIETNAMESE_FONT_CLASS), so this module's API and its next/font imports stay as they
+// were: an app adopts the Vietnamese face by adding that class next to KIT_FONT_CLASS (and, in a vitest stub of
+// next/font/google, a Be_Vietnam_Pro loader). Without it the stack falls through to the local "Be Vietnam Pro" name,
+// then the system font, as before.
+//
 // A face an app alone uses (Booking's Satisfy script face, TripPlanner's own set) stays in that app.
 import { Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";
 

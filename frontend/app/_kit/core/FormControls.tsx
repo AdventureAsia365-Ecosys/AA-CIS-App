@@ -11,7 +11,8 @@
 //   </Field>
 //
 // - Look: label above (13px 500), control 40px high (`size="sm"`: 36px, the FilterBar height), radius 8, card
-//   background with a 1px line; focus = accent border, invalid = danger border, disabled = panel background. The
+//   background with a 1px input border (K.borderInput, 3:1 and more, S308 v2); focus = a 2px gold-deep border, invalid =
+//   danger border, disabled = panel background. The
 //   base look is inline (K tokens, both themes), the states come from one small stylesheet so they win over it.
 // - The controls stay native: every native prop (value, onChange, name, placeholder, min, data-*, ref…) passes
 //   through, so a page swaps `<input>` for `<Input>` without touching its state. `style` merges last; `className`
@@ -52,7 +53,7 @@ export const CONTROL_CLASS = "aa-kit-control";
 
 // States in the stylesheet (inline styles always win over a class, so the states use !important over the inline base).
 const CONTROL_CSS =
-  `.${CONTROL_CLASS}:focus{border-color:${K.accentBorder} !important}` +
+  `.${CONTROL_CLASS}:focus{border-color:${K.accentDeep} !important;box-shadow:0 0 0 1px ${K.accentDeep}}` +
   `.${CONTROL_CLASS}[aria-invalid="true"]{border-color:${K.danger} !important}` +
   `.${CONTROL_CLASS}:disabled{background:${K.panel} !important;color:${K.muted} !important;cursor:not-allowed}` +
   `.${CONTROL_CLASS}::placeholder{color:${K.muted2}}` +
@@ -70,7 +71,7 @@ export function controlStyle(size: ControlSize = "md"): CSSProperties {
     minWidth: 0,
     maxWidth: "100%",
     borderRadius: RADIUS.md,
-    border: `1px solid ${K.line}`,
+    border: `1px solid ${K.borderInput}`, // S308 v2: 3:1 and more (WCAG 1.4.11), the line was 1.27:1
     background: K.card,
     padding: `0 ${SPACE.md}`,
     fontSize: size === "sm" ? TYPE.small : TYPE.body,

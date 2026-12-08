@@ -124,8 +124,8 @@ export function RowMenu({ items, label, testId }: { items: RowMenuItem[]; label?
           style={{
             position: "fixed", zIndex: 9000, top: pos.top, left: pos.left, width: PANEL_WIDTH,
             display: "flex", flexDirection: "column", padding: "6px 0", borderRadius: RADIUS.lg,
-            border: `1px solid ${K.line}`, background: K.card, fontFamily: sans,
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.16)",
+            border: `1px solid ${K.line}`, background: K.surfaceRaised, fontFamily: sans,
+            boxShadow: K.elev2,
           }}
         >
           {items.map((it) => (

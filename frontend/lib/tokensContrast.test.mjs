@@ -49,6 +49,20 @@ const PAIRS = [
   ["accent", "side-bg"],
   // AA-1199 Dev axe: side-text2 on the sidebar's panel band (CRM agency line), and count badges on a solid red.
   ["side-text2", "side-panel"], ["on-danger", "red"],
+  // S308 visual refresh v2 (direction A+). Text on the new surfaces: the shell canvas (surface-page, which --aa-bg
+  // becomes inside an app shell), the sunken table header band, a raised dialog or popover, the landing header band.
+  ...["ink", "body", "muted", "muted2", "accent-deep", "red", "green", "kit-amber", "info", "purple", "neutral-fg",
+    "danger-text"].flatMap((fg) => [[fg, "surface-page"], [fg, "surface-raised"]]),
+  ["ink", "surface-sunken"], ["muted", "surface-sunken"], ["muted2", "surface-sunken"], ["body", "surface-sunken"],
+  ["ink", "band-top"], ["body", "band-top"], ["muted", "band-top"], ["accent-deep", "band-top"],
+  // The status chip (Badge.tsx TONE): text on its soft fill and on card, every tone.
+  ["success-text", "success-soft"], ["success-text", "card"], ["warning-text", "warning-soft"], ["warning-text", "card"],
+  ["danger-text", "danger-soft"], ["danger-text", "card"], ["info-text", "info-soft"], ["info-text", "card"],
+  ["discovery-text", "discovery-soft"], ["discovery-text", "card"], ["neutral-text", "neutral-bg"],
+  ["neutral-text", "card"],
+  // The navy sidebar gradient (both stops) and its active item label.
+  ["side-text", "side-bg-2"], ["side-text2", "side-bg-2"], ["side-title", "side-bg-2"], ["accent", "side-bg-2"],
+  ["side-active-text", "side-bg"], ["side-active-text", "side-bg-2"],
 ];
 
 // Non-text pairs (WCAG 1.4.11 / 2.4.13, 3:1): the kit focus ring (Buttons.tsx FOCUS, accent-deep) on every surface a
@@ -64,6 +78,9 @@ const NON_TEXT_PAIRS = [
   ["accent-deep", "red-soft"],
   ["green", "card"], ["green", "bg"], ["muted2", "card"], ["muted2", "bg"],
   ["card", "green"], ["card", "muted2"],
+  // S308 v2: a form control border on every surface a field sits on (WCAG 1.4.11).
+  ["border-input", "card"], ["border-input", "surface-page"], ["border-input", "surface-sunken"],
+  ["border-input", "surface-raised"],
 ];
 
 // Text over a photo: the worst case is a pure-white pixel under the scrim (AA-812 D6, AA-995).
@@ -127,10 +144,119 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// CIE76 colour difference (the eye tells two colours apart from about 10; 2 to 3 is the same colour).
+function deltaE76(a, b) {
+  const lab = (hex) => {
+    const [r, g, b2] = parseHex(hex).map((c) => {
+      const x = c / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const X = f((0.4124 * r + 0.3576 * g + 0.1805 * b2) / 0.95047);
+    const Y = f(0.2126 * r + 0.7152 * g + 0.0722 * b2);
+    const Z = f((0.0193 * r + 0.1192 * g + 0.9505 * b2) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+  };
+  const [p, q] = [lab(a), lab(b)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`S308 v2: warning never drifts back to the brand gold, and the status roles equal the legacy tones (${theme})`, () => {
+    const t = themes[theme];
+    // The S308 visual audit: warning text against the gold text was dE76 3.1 (one brown-gold for both).
+    assert.ok(deltaE76(t["kit-amber"], t["accent-deep"]) >= 15,
+      `warning ${t["kit-amber"]} vs accent-deep ${t["accent-deep"]}: dE76 ${deltaE76(t["kit-amber"], t["accent-deep"]).toFixed(1)}`);
+    assert.ok(deltaE76(t["kit-amber-soft"], t["accent-tint"]) >= 5 || theme === "dark", "warning fill vs accent tint");
+    for (const [role, legacy] of [["success-text", "green"], ["success-soft", "green-soft"], ["warning-text", "kit-amber"],
+      ["warning-soft", "kit-amber-soft"], ["info-text", "info"], ["discovery-text", "purple"],
+      ["discovery-soft", "purple-soft"], ["neutral-text", "neutral-fg"]]) {
+      assert.equal(t[role].toLowerCase(), t[legacy].toLowerCase(), `--aa-${role} = --aa-${legacy}`);
+    }
+  });
+}
+
+// S308 review: the composited pairs a plain token pair cannot express. The primary button is a gradient of the accent
+// (Buttons.tsx PRIMARY_FILL: the top mixed towards white by --aa-btn-lift, the bottom towards black by --aa-btn-sink),
+// so its label is checked on both stops; the sidebar's active item is the accent at 18 % (Sidebar.tsx navItemLook)
+// over both stops of the navy sidebar gradient.
+const mixHex = (a, b, pct) => {
+  const [p, q] = [parseHex(a), parseHex(b)];
+  return `#${p.map((c, i) => Math.round(c * (1 - pct / 100) + q[i] * (pct / 100)).toString(16).padStart(2, "0")).join("")}`;
+};
+const ACTIVE_TINT = 18;
+
+for (const theme of ["light", "dark"]) {
+  test(`S308 v2: on-accent reads on both gradient stops of the primary button and the sidebar active tint (${theme})`, () => {
+    const t = themes[theme];
+    const pct = (name) => Number(/^(\d+(?:\.\d+)?)%$/.exec(t[name])?.[1] ?? NaN);
+    assert.ok(pct("btn-lift") >= 0 && pct("btn-sink") >= 0, "the gradient amounts are percentages");
+    const stops = { top: mixHex(t.accent, "#FFFFFF", pct("btn-lift")), bottom: mixHex(t.accent, "#000000", pct("btn-sink")) };
+    const fails = [];
+    for (const [name, stop] of Object.entries(stops)) {
+      const ratio = round(contrastRatio(t["on-accent"], stop));
+      if (ratio < 4.5) fails.push(`on-accent ${t["on-accent"]} on the ${name} stop ${stop}: ${ratio}`);
+    }
+    const [r, g, b] = parseHex(t.accent);
+    for (const side of ["side-bg", "side-bg-2"]) {
+      const tint = compositeOver(`rgba(${r}, ${g}, ${b}, ${ACTIVE_TINT / 100})`, t[side]);
+      const ratio = round(contrastRatio(t["side-active-text"], tint));
+      if (ratio < 4.5) fails.push(`side-active-text on the active tint over ${side} (${tint}): ${ratio}`);
+    }
+    assert.deepEqual(fails, []);
+  });
+}
+
+test("S308 v2: the checked active tint is the one the CIS sidebar draws", () => {
+  const sidebar = readFileSync(new URL("../app/_kit/Sidebar.tsx", import.meta.url), "utf8");
+  assert.match(sidebar, new RegExp(`background: alpha\\(K\\.accent, ${ACTIVE_TINT}\\), color: K\\.sideActiveText`));
+});
+
+test("S308 v2: inside an app shell --aa-bg is the surface-page canvas; outside it keeps its value", () => {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(code, /\[data-kit-shell="frame"\]\s*\{\s*--aa-bg:\s*var\(--aa-surface-page\);\s*\}/);
+  assert.equal(themes.light.bg, "#F8F6F2", "TripPlanner's public pages keep the cream page");
+});
+
+// S308 review (visual refresh v2): the shell canvas (surface-page) is one step darker than --aa-bg, so a few legacy
+// strong tones that read on the card no longer read on the canvas. They are card-only: text on a card, a raised
+// surface or a pill, never on the page canvas (page text uses the role / status tokens checked on surface-page above).
+// Any other text token checked on the card must also read on the canvas, so a new card-only tone is a deliberate entry.
+const CARD_ONLY_TEXT = ["amber-strong", "amber-orange", "blue-deep"];
+// Indicator fills (a dot, a bar, a KPI tone edge) at 3:1 on the card only; on the canvas, the sunken band or the header
+// band they are under 3:1, so they are not drawn there as the only cue (the KPI edge and the band stripe sit on card).
+const CARD_ONLY_INDICATOR = ["green-strong", "warning-solid", "amber-orange2"];
+
+for (const theme of ["light", "dark"]) {
+  test(`S308 v2: text tokens that read on the card read on the shell canvas, except the card-only ones (${theme})`, () => {
+    const t = themes[theme];
+    for (const fg of CARD_ONLY_TEXT) {
+      for (const bg of ["card", "surface-raised"]) assert.ok(contrastRatio(t[fg], t[bg]) >= 4.5, `${fg} on ${bg}`);
+    }
+    const onCard = [...new Set(PAIRS.filter(([, bg]) => bg === "card").map(([fg]) => fg))];
+    const fails = onCard.filter((fg) => !CARD_ONLY_TEXT.includes(fg))
+      .filter((fg) => contrastRatio(t[fg], t["surface-page"]) < 4.5)
+      .map((fg) => `${fg} ${round(contrastRatio(t[fg], t["surface-page"]))}`);
+    assert.deepEqual(fails, []);
+    for (const fg of CARD_ONLY_INDICATOR) assert.ok(contrastRatio(t[fg], t.card) >= 3, `${fg} on card (3:1)`);
+  });
+}
+
+test("S308 v2: the DataTable search box and page-size select draw the 3:1 input border and a focus ring", () => {
+  const table = readFileSync(new URL("../app/_kit/core/DataTable.tsx", import.meta.url), "utf8");
+  const rows = readFileSync(new URL("../app/_kit/core/dataTableRows.tsx", import.meta.url), "utf8");
+  assert.match(table, /\{\.\.\.TABLE_SEARCH_PROPS\}\s*style=\{\{[^}]*border: `1px solid \$\{K\.borderInput\}`/);
+  assert.match(table, /data-kit-page-size=""[\s\S]{0,400}?border: `1px solid \$\{K\.borderInput\}`/);
+  assert.match(rows, /\[data-kit-table-search\]:focus\{border-color:\$\{K\.accentDeep\} !important;box-shadow:0 0 0 1px/);
+  assert.match(rows, /className: "aa-kit-filter-control"/, "focus.css leaves its outline to the kit ring");
+});
+
 test("the font tokens use the next/font variable with the brand family as fallback", () => {
   for (const [name, family] of [["sans", "Poppins"], ["display", "Fahkwang"], ["mono", "JetBrains Mono"]]) {
     assert.match(css, new RegExp(`--aa-font-${name}:\\s*var\\(--font-[\\w-]+, "${family}"\\)`), name);
   }
+  // S308 (AA-1231): the Vietnamese letters Poppins lacks come from Be Vietnam Pro, right after it.
+  assert.match(css, /--aa-font-sans:\s*var\(--font-poppins, "Poppins"\), var\(--font-be-vietnam-pro, "Be Vietnam Pro"\),/);
 });
 
 test("the kit focus rule (core/focus.css): zero specificity, the two-tone ring on controls, outline only on fields", () => {
