@@ -50,7 +50,7 @@ export const MY_WORK = defineMessages(
     bookingLinkTitle: "Open the Booking staff dashboard (same sign-in)",
     loadError: "Could not load your work.",
     nothing: "Nothing for your role here yet.",
-    nothingDesc: "My work shows the queues and approvals your role may act on. Use the menu to open the pages your role "
+    nothingDesc: "Today shows the queues and approvals your role may act on. Use the menu to open the pages your role "
       + "reads.",
     allClear: "Nothing is waiting.",
     totalWaiting: (n: number) => `${n} item${n === 1 ? "" : "s"} waiting in all.`,
@@ -126,7 +126,7 @@ export const MY_WORK = defineMessages(
     bookingLinkTitle: "Mở bảng điều khiển nhân viên Booking (cùng một lần đăng nhập)",
     loadError: "Không tải được danh sách việc.",
     nothing: "Chưa có gì cho vai trò của bạn ở đây.",
-    nothingDesc: "Việc của tôi hiện hàng đợi và việc duyệt vai trò của bạn được làm. Dùng menu để mở các trang vai trò "
+    nothingDesc: "Today hiện hàng đợi và việc duyệt vai trò của bạn được làm. Dùng menu để mở các trang vai trò "
       + "của bạn được xem.",
     allClear: "Không có việc nào đang chờ.",
     totalWaiting: (n: number) => `Tổng cộng ${n} mục đang chờ.`,
