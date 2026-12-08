@@ -35,9 +35,14 @@ only seeds rows.
 - A seed fixes the role's capabilities at one point in time; the guard and the test fail if the file drifts.
 
 ## Should know
-- Ship after the code PR (the resolver drops `places.read` / `place_cards.review` until that code is
-  deployed; and under the old code `review.act` still publishes for a custom role while the two-person switch is off)
-  and apply after Booking bk-092 (the preset apply refuses an unknown Booking custom role with 400).
+- Ship order (strict, stated in the file header too): (1) deploy the CIS code PR and the Booking PR; (2) DB Migrate
+  bk-092 and this file; (3) View as the preset; (4) apply the preset. Under the old CIS code the Content writer
+  (`review.act` without `content.publish`) publishes through Review Queue approve, promote, a draft's publish and the
+  S1 auto publish while the two-person switch is off, and the resolver drops `places.read` / `place_cards.review`;
+  under the old Booking code the B2B desk reads the masked supplier bank list. The preset apply refuses an unknown
+  Booking custom role with 400, so bk-092 comes before the preset.
+- Squash-merge message: describe the final behaviour. Commit 9b416da2a's subject says "custom_content keeps the bulk
+  photo jobs"; the next commit reverses it: custom_content does NOT get `photos.bulk` (left as CIS 462 seeded it).
 - Number: first given as 532; renumbered to 531 = main max + 1 (530) in fix round 1. If another lane merges 531 first,
   renumber to main max + 1 at merge (this file, the test, the SQL header, guard messages, `migration:531` tags and the
   `schema_versions` row).

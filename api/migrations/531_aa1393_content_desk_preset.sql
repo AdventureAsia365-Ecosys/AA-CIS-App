@@ -38,10 +38,15 @@
 --
 -- Class: CONTRACT by the house rule for seeds (root ADR 0017 d3: rows a later code path reads; no new object). No
 -- migrate directive line. No readiness raise: no code depends on these rows (the Staff page lists presets from the
--- table, the apply checks the roles live). The places.read / place_cards.review / photos.bulk capabilities are known
--- to the code from the AA-1393 code PR on; the custom-role resolver drops a capability the running code does not
--- know, so merge and deploy that code PR first (otherwise the role works without Places until it is deployed). The Booking role custom_b2b_desk comes from bk-092: apply bk-092 before
--- this file is used (the preset apply refuses an unknown Booking custom role with 400, nothing is half-applied).
+-- table, the apply checks the roles live).
+-- SHIP ORDER (strict): merge and deploy the AA-1393 CIS code PR and the Booking PR BEFORE applying this file, and
+-- apply the preset to anyone only after both are live. Under the old CIS code the Content writer (review.act without
+-- content.publish) still PUBLISHES while cis.content.publish_two_person is off: Review Queue approve, promote, a
+-- draft's publish and the S1 auto publish (the needs_approval / hold_for_approval rule is in the code PR); and the
+-- resolver drops places.read / place_cards.review / photos.bulk, which the old code does not know. Under the old
+-- Booking code the B2B desk reads the masked supplier bank account list. The Booking role custom_b2b_desk comes from
+-- bk-092: apply bk-092 before the preset is used (the preset apply refuses an unknown Booking custom role with 400,
+-- nothing is half-applied).
 -- DM-6.1: no personal data (codes, labels, capability names; actors are migration tags).
 --
 -- Number. 530 is the newest CIS migration on main (08/12/2026), so this is 531. If another lane takes 531 first,
