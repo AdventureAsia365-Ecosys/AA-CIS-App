@@ -220,7 +220,7 @@ async def test_a_day_that_lost_raw_rows_keeps_its_rollup(conn):
     for day in (D[-2], D[1]):                               # inside and outside the re-check window
         before, _ = await _rollup_vs_raw(conn, day)
         await conn.execute("DELETE FROM shared.llm_call_log WHERE id IN (SELECT id FROM shared.llm_call_log "
-                           "WHERE created_at >= $1 AND created_at < $2 ORDER BY created_at LIMIT 2)",
+                           "WHERE created_at >= $1 AND created_at < $2 LIMIT 2)",   # any two rows of the day
                            _at(day), _at(day + timedelta(days=1)))
         out = await rollups.roll_closed_days(conn, NOW)
         assert out["llm_daily_rerolled"] == []
