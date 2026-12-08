@@ -10,6 +10,8 @@
   POST /admin/supply-content/{entity_id}/versions/{vid}/publish       approve and publish            review.act
   POST /admin/supply-content/{entity_id}/versions/{vid}/reject        reject a draft                 review.act
   POST /admin/supply-content/{entity_id}/unpublish                    hide it from Booking           review.act
+                                                                      (AA-1393: never a custom role without
+                                                                      content.publish, 403 approval_required)
   POST /admin/supply-content/{entity_id}/draft                        queue a new LLM draft (paid)   content.write
 
 Publishing also passes the two-person gate of tour content (AA-1151; ``cis.content.publish_two_person``, Platform ›
@@ -29,7 +31,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from api.core.staff_authz import staff_policy
-from api.routers.admin_pipeline._publish import enforce_publish_gate
+from api.routers.admin_pipeline._publish import enforce_publish_gate, hold_for_approval_of
 from api.services import content_publish_gate as publish_gate
 from api.routers.admin import verify_admin_secret
 from services.supply_content import review
@@ -38,6 +40,8 @@ router = APIRouter(prefix="/admin/supply-content", tags=["admin-supply-content"]
                    dependencies=[Depends(verify_admin_secret), Depends(staff_policy)])
 
 STATUSES = ("draft", "in_review", "published", "stale", "unpublished")
+UNPUBLISH_APPROVAL_MESSAGE = ("Your staff role sends content changes for approval: an administrator or a content lead "
+                              "takes content off Booking.")
 
 
 class SupplyPhotoIn(BaseModel):
@@ -140,6 +144,9 @@ async def reject_supply_content(entity_id: UUID, version_id: UUID, request: Requ
 @router.post("/{entity_id}/unpublish", summary="Hide the content from Booking (rows kept)")
 async def unpublish_supply_content(entity_id: UUID, request: Request, x_admin_user_id: Optional[str] = Header(None),
                                    x_admin_role: Optional[str] = Header(None)):
+    if hold_for_approval_of(request):   # AA-1393: taking content off Booking is a publishing decision too
+        raise HTTPException(status_code=403, headers={"X-Error-Code": publish_gate.APPROVAL_REQUIRED},
+                            detail={"code": publish_gate.APPROVAL_REQUIRED, "message": UNPUBLISH_APPROVAL_MESSAGE})
     async with request.app.state.pool.acquire() as conn:
         try:
             return await review.unpublish(conn, str(entity_id), actor=_actor(x_admin_user_id, x_admin_role))

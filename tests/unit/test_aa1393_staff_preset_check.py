@@ -37,11 +37,11 @@ def _acct(role, custom=None, booking=None, crm=(), *, e2e=False, owner=False, bo
 
 def test_the_content_desk_preset_matches_its_exact_roles():
     desk = PRESETS[3]
-    assert check.holds(desk, _acct("content_lead", "custom_content_writer", "custom_b2b_desk"))
+    assert check.holds(desk, _acct("content", "custom_content_writer", "custom_b2b_desk"))
     assert not check.holds(desk, _acct("content_lead", "custom_content", "custom_b2b_desk"))     # publishes
-    assert not check.holds(desk, _acct("content_lead", "custom_content_writer", "sales"))        # sees bills
-    assert not check.holds(desk, _acct("content_lead", "custom_content_writer", "custom_b2b_desk", ["ops"]))
-    assert not check.holds(desk, _acct("content_lead", "custom_content_writer", None))
+    assert not check.holds(desk, _acct("content", "custom_content_writer", "sales"))        # sees bills
+    assert not check.holds(desk, _acct("content", "custom_content_writer", "custom_b2b_desk", ["ops"]))
+    assert not check.holds(desk, _acct("content", "custom_content_writer", None))
 
 
 def test_content_only_needs_no_booking_grant_and_additive_presets_accept_their_keep_lists():
@@ -56,7 +56,7 @@ def test_summary_is_counts_only_and_leaves_e2e_out():
         _acct("admin", booking="admin", crm=["platform_admin"], owner=True, last=NOW - timedelta(days=1)),
         _acct("admin", booking="admin", bo=True, last=NOW - timedelta(days=2)),
         _acct("admin", booking="admin", last=NOW - timedelta(days=50)),
-        _acct("content_lead", "custom_content_writer", "custom_b2b_desk"),
+        _acct("content", "custom_content_writer", "custom_b2b_desk"),
         _acct("content", e2e=True),
         _acct("support"),
     ]
@@ -80,3 +80,19 @@ def test_the_queries_read_only_the_staff_tables_and_never_select_a_name_or_email
         assert column not in sql, column
     for verb in ("insert", "update", "delete"):
         assert verb not in sql and verb not in check.PRESETS_SQL.lower()
+
+
+def test_a_retired_booking_role_counts_as_no_grant():
+    """A Booking grant holding a retired role (content_creator) is no grant, as api/services/staff_presets.py treats it:
+    the Content only preset (Booking cleared) still matches, the desk preset does not."""
+    only, desk = PRESETS[2], PRESETS[3]
+    acct = _acct("content_lead", booking="content_creator")
+    assert check.holds(only, acct)
+    assert not check.holds(desk, _acct("content", "custom_content_writer", "content_creator"))
+    assert check.summarize(PRESETS, [acct], now=NOW)["no_preset"] == 0
+
+
+def test_the_retired_roles_match_the_preset_service():
+    from api.services.staff_presets import RETIRED_BOOKING_ROLES
+
+    assert check.RETIRED_BOOKING_ROLES == RETIRED_BOOKING_ROLES

@@ -474,7 +474,7 @@ async def _execute_run_tour(
         status = "approved" if _is_publishable(result) else "pending"
         _route = bool(version_id) and not _ckpt.done(checkpoint, "routed")   # AA-993 G2: not routed before a release
         if _route and status == "approved":
-            await _auto_publish(conn, req, version_id, result)
+            await _route_approved(conn, req, version_id, result)   # AA-1393: auto publish, or held for approval
         elif _route and status == "pending":
             # AA-212: route blocked / low-quality tour to HITL review_queue (idempotent enqueue).
             try:
@@ -543,6 +543,28 @@ async def _execute_run_tour(
         }
     finally:
         await conn.close()
+
+
+# AA-1393: the Review Queue summary of a run held for approval (the version passed every gate).
+HELD_FOR_APPROVAL_SUMMARY = ("Waiting for approval: this rewrite passed every check. The staff role that started it "
+                             "sends tour content for approval, so an administrator or a content lead publishes it.")
+
+_HOLD_SQL = """
+    UPDATE silver_aa_internal.generated_content SET status = 'hitl' WHERE id = $1::uuid AND status = 'approved'
+"""
+
+
+async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -> None:
+    """An approved S1 version: the auto publish, unless the run was started by a role that sends tour content for
+    approval (``req.hold_for_approval``, set by the server from the caller's role, AA-1393). Then the version leaves
+    'approved' for 'hitl' (as every other refused automatic exit does) and enters the Review Queue 'pending', even for a
+    live tour; the Review Queue approve (an administrator or a content lead) publishes it through the publish gate.
+    A hand-made and a sheet tour alike, whatever the two-person switch."""
+    if not req.hold_for_approval:
+        return await _auto_publish(conn, req, version_id, result)
+    logger.info("s1_export_held_for_approval", tour_id=req.tour_id, version_id=str(version_id))
+    await conn.execute(_HOLD_SQL, str(version_id))
+    await _enqueue_review(conn, req.tour_id, version_id, result, failure_summary=HELD_FOR_APPROVAL_SUMMARY, held=True)
 
 
 async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> None:

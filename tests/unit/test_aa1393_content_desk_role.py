@@ -134,8 +134,12 @@ REFUSED = [
     ("PUT", "/admin/places/{destination_id}/shape"),     # place fixes stay ops.write
     ("POST", "/admin/facts"),                            # platform facts stay quality.write
 ]
-PHOTOS = [("POST", "/admin/photos/sync"), ("POST", "/admin/photos/medium-backfill"),
-          ("POST", "/admin/photos/destination-match"), ("POST", "/admin/photos/{photo_id}/assign")]
+PHOTOS = [("POST", "/admin/photos/{photo_id}/assign")]   # one photo / a folder's photos: tour, place or reject
+# The bulk photo jobs (Drive sync, its daily schedule, the rendition backfill, the destination match that may rewrite
+# the place covers TripPlanner shows, the import sheet) stay with content_lead and admin (photos.bulk).
+PHOTO_JOBS = [("POST", "/admin/photos/sync"), ("POST", "/admin/photos/sync/schedule"),
+              ("POST", "/admin/photos/medium-backfill"), ("POST", "/admin/photos/destination-match"),
+              ("POST", "/admin/photos/import")]
 
 
 @pytest.mark.parametrize("key", ALLOWED)
@@ -158,7 +162,17 @@ def test_the_content_role_works_photos(key):
     assert denial_reason(REVIEW_ONLY, *key) is not None   # photos.write is its own capability
 
 
-@pytest.mark.parametrize("key", ALLOWED + PHOTOS)
+@pytest.mark.parametrize("key", PHOTO_JOBS)
+def test_the_bulk_photo_jobs_stay_with_content_lead_and_admin(key):
+    writer = StaffPrincipal(kind="staff", role="custom_zz_writer", auth="cognito",
+                            perms=frozenset({"photos.write", "places.read", "place_cards.review", "content.write"}))
+    assert denial_reason(principal_from_role("content"), *key) is not None
+    assert denial_reason(writer, *key) is not None
+    for who in ("content_lead", "admin"):
+        assert denial_reason(principal_from_role(who), *key) is None, (who, key)
+
+
+@pytest.mark.parametrize("key", ALLOWED + PHOTOS + PHOTO_JOBS)
 def test_the_read_only_viewer_gains_nothing(key):
     assert denial_reason(principal_from_role("viewer"), *key) is not None
 
@@ -169,7 +183,8 @@ def test_tenant_qa_keeps_place_cards_through_its_own_capabilities():
 
 
 def test_the_new_capabilities_are_known_and_never_owner_only():
-    assert {"places.read", "place_cards.review"} <= staff_authz.CAPABILITIES
+    new = {"places.read", "place_cards.review", "photos.bulk"}
+    assert new <= staff_authz.CAPABILITIES
     from api.core import staff_roles
-    assert {"places.read", "place_cards.review"} <= staff_roles.custom_allowed()   # a custom role may hold them
-    assert not {"places.read", "place_cards.review"} & staff_authz.OWNER_PERMS
+    assert new <= staff_roles.custom_allowed()   # a custom role may hold them
+    assert not new & staff_authz.OWNER_PERMS

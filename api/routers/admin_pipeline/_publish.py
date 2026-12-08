@@ -41,6 +41,13 @@ def request_is_custom(request: Request) -> bool:
     return staff_roles.is_custom_code(_principal(request).role)
 
 
+def hold_for_approval_of(request: Request) -> bool:
+    """AA-1393: does an S1 run this caller starts wait for approval? True for a custom role without content.publish
+    (gate.needs_approval): its approved version goes to the Review Queue, never the S1 auto publish, whatever the
+    two-person switch, for a hand-made and a sheet tour alike. Derived from the verified principal, never a body."""
+    return gate.needs_approval(request_perms(request), request_is_custom(request))
+
+
 def may_edit_price(request: Request) -> bool:
     """AA-1146 D5: may the caller change a source tour's price text (reference_price.write: admin, customer_success)?
     A secret session without a role (the machine) may; a staff role without the capability may not."""

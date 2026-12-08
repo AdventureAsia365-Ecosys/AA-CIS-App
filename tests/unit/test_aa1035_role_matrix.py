@@ -38,7 +38,8 @@ EXPECTED_PERMS = {
                      "content.publish",   # AA-1146 D1
                      "learn.preview",   # AA-1105 (AA Academy drafts)
                      "docs.read",       # AA-1133 B7: every staff role reads /admin/docs
-                     "places.read", "place_cards.review"},   # AA-1393: Places pages, a card's status only
+                     "places.read", "place_cards.review",   # AA-1393: Places pages, a card's status only
+                     "photos.bulk"},   # AA-1393: Drive sync, backfill, destination match, import sheet
     "content": {"content.read", "content.write", "review.act", "catalog.read", "notifications.read",
                 "reference_price.read", "docs.read",   # AA-1091; AA-1133
                 "photos.write", "places.read", "place_cards.review"},   # AA-1393: Photos, Places, a card's status

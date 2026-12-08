@@ -1788,23 +1788,23 @@
     "module": "api.routers.admin_overview"
   },
   "POST /admin/photos/destination-match": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/import": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/medium-backfill": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/sync": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/sync/schedule": {
-    "capability": "photos.write",
+    "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
   "POST /admin/photos/{photo_id}/assign": {

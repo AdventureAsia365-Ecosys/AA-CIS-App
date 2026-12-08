@@ -80,6 +80,7 @@ def test_role_perms_match_the_s241_matrix():
         "content.publish",                                 # AA-1146 D1 (admin, content_lead)
         "compliance.read", "compliance.write",             # AA-1170 Platform › Compliance (admin only at first)
         "places.read", "place_cards.review",               # AA-1393 Places pages, a place card's status
+        "photos.bulk",                                     # AA-1393 the bulk photo jobs (admin, content_lead)
     }
     # admin holds every role capability but the Lab-only logged read of ai_ops and the book-scoped Tenant QA read of
     # customer_success (admin reads tenant text in its own right: tenant_content.read)
@@ -236,9 +237,9 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/atoms", "/admin/atoms/summary", "/admin/atoms/unatomized-tours", "/admin/tenants/{tenant_id}/details",
         # AA-1091: content reads the Reference prices page (reference_price.read; writes stay with the writers)
         "/admin/reference-prices", "/admin/reference-prices/export", "/admin/reference-prices/{source_key}/history",
-        # AA-1393: Photos (read + write) and Place cards (the reads, a card's status only: PATCH {card_id})
-        "/admin/photos/sync", "/admin/photos/sync/schedule", "/admin/photos/medium-backfill",
-        "/admin/photos/destination-match", "/admin/photos/{photo_id}/assign",
+        # AA-1393: Photos per photo (assign / reject; the bulk jobs stay photos.bulk) and Place cards (the reads, a
+        # card's status only: PATCH {card_id})
+        "/admin/photos/{photo_id}/assign",
         "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
         "/admin/content-quality/place-cards/{card_id}",
     }
@@ -485,9 +486,7 @@ def test_machine_routes_cover_every_role_less_caller_and_nothing_else():
     }
 
 
-# AA-1393: content holds photos.write, so the daily Photos sync trigger is a content route too (the sync itself is
-# content work; the role-less Lambda call is unchanged).
-@pytest.mark.parametrize("key", [k for k in _MACHINE_POLICY_ROUTES if k != ("POST", "/admin/photos/sync/schedule")])
+@pytest.mark.parametrize("key", _MACHINE_POLICY_ROUTES)   # AA-1393: the daily sync trigger stays photos.bulk
 @pytest.mark.parametrize("role", ["content"])
 def test_app_tenant_proxy_staff_branch_refuses_reviewer_and_content(client, role, key):
     """POST /api/tenant/admin/jev-canary/check (and the other machine-allowed POLICY POSTs) by a

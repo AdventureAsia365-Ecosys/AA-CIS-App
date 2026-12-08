@@ -35,17 +35,23 @@ slot (CIS `viewer`, no Booking grant), keeps a role that already has those right
 would lose those rights); CRM roles are untouched; one audit row with `details.preset`. **Lean people-role presets
 (AA-1150, S286)**: the Staff page leads with three presets, "Administrator" (the `platform_owner` preset above),
 "Business owner" (`preset="business_owner"`: CIS admin + Booking admin, CRM unchanged) and "Content only" (was
-"Content + Product & operations" until CIS 532; `preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM
+"Content + Product & operations" until CIS 531; `preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM
 role, tech lead decision Q1); every other role (the three fields and the Pricing team preset) is behind "Show all roles".
-**Content + B2B desk (AA-1393, S308, CIS 532 + bk-094)**: preset `content_b2b_desk` = CIS custom role
-`custom_content_writer` "Content writer" (the "Content" custom role without `content.publish`, `master.admin`,
-`quality.write`, `wave.run`, `atoms.write` and `a4.unpublish`, plus `places.read` and `place_cards.review`), Booking
-custom role `custom_b2b_desk` "B2B desk" (Sales without `bill.read`: no supplier bills, payouts or bank details), CRM
-roles cleared; `content_ops` is relabelled "Content only". A custom role publishes tour content only when it holds
-`content.publish` itself, whatever the two-person switch (403 `approval_required`,
-`api/services/content_publish_gate.py`). The built-in `content` role also gained Photos (`photos.write`) and Places /
-Place cards (`places.read`, `place_cards.review`: a card's status only; merge, build and facts stay `quality.write`,
-place fixes `ops.write`). Charter: [content-role-charter.md](content-role-charter.md).
+**Content + B2B desk (AA-1393, S308, CIS 531 + bk-092)**: preset `content_b2b_desk` = CIS custom role
+`custom_content_writer` "Content writer" (based on `content`; the "Content" custom role without `content.publish`,
+`master.admin`, `quality.write`, `wave.run`, `atoms.write`, `a4.unpublish`, `tenant.read` and `tenant_content.read`,
+plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_desk` "B2B desk" (Sales without
+`bill.read`: no supplier bills, payouts or bank details), CRM roles cleared; `content_ops` is relabelled "Content
+only". A custom role without `content.publish` never publishes tour content, whatever the two-person switch: every
+publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
+too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
+`hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
+publish (`admin_pipeline/_engine._route_approved`). The built-in `content` role also gained Photos per photo
+(`photos.write`: assign / reject) and Places / Place cards (`places.read`, `place_cards.review`: a card's status only;
+merge, build and facts stay `quality.write`, place fixes `ops.write`). The bulk photo jobs (Drive sync and its daily
+schedule, the rendition backfill, the destination match, the import sheet) moved to `photos.bulk` (admin,
+content_lead; CIS 531 gives it to `custom_content`, which had them through photos.write).
+Charter: [content-role-charter.md](content-role-charter.md).
 Add staff offers the same presets (the create fills the role fields from them). **Presets as data (AA-1155 T14,
 CIS 465)**: the presets above are rows of `shared.staff_role_preset` (code, label, description, the CIS role or a CIS
 custom role, the Booking mode keep / set / clear + role, the CRM mode keep / replace / add + roles, `additive_only`

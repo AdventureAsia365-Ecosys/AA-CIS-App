@@ -3,12 +3,13 @@
 
 Runs inside the CIS api container (S3-mediated ECS exec, root runbook docs/ops/runbooks/ecs-exec-s3-mediated.md) with
 the container's ``DATABASE_URL`` (role ``cis_app``, SSL required). It reads ``shared.admin_users``,
-``shared.staff_app_grant``, ``shared.staff_crm_grant`` and ``shared.staff_role_preset`` (CIS 465 / 532) and prints
+``shared.staff_app_grant``, ``shared.staff_crm_grant`` and ``shared.staff_role_preset`` (CIS 465 / 531) and prints
 JSON with COUNTS ONLY: never a name, an e-mail, a username or an id. E2E test identities (``@e2e-mail.``) are left
 out of the people counts and counted on their own line.
 
 An account "holds" a preset when its roles are exactly what applying the preset leaves (:func:`holds`): the CIS role
-(a custom code counts as itself), the Booking grant (set: that role; clear: none; keep: any) and the CRM roles
+(a custom code counts as itself), the Booking grant (set: that role; clear: none, a retired role counting as none;
+keep: any) and the CRM roles
 (replace: exactly those; add: at least those; keep: any). An additive preset also matches a role in its keep lists.
 One account may match several presets (the Administrator and Business owner presets overlap); ``no_preset`` counts the
 accounts that match none.
@@ -28,6 +29,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable, Optional
 
 E2E_MARK = "@e2e-mail."
+# A Booking grant that holds a retired role counts as no grant, as api/services/staff_presets.py treats it (the script
+# runs standalone from /tmp in the container, so it keeps its own copy; a unit test keeps the two equal).
+RETIRED_BOOKING_ROLES: tuple[str, ...] = ("content_creator",)
 IDLE_DAYS = 30   # technical-constant: the report's idle bucket of this one-off check, not a product threshold
 
 ACCOUNTS_SQL = """
@@ -62,8 +66,14 @@ def _cis_ok(preset: dict, account: dict) -> bool:
     return held == want or (bool(preset.get("additive_only")) and held in (preset.get("cis_keep_roles") or ()))
 
 
+def booking_role_of(account: dict) -> Optional[str]:
+    """The Booking role an account holds: None for no grant or a retired role."""
+    held = account.get("booking_role")
+    return None if held in RETIRED_BOOKING_ROLES else held
+
+
 def _booking_ok(preset: dict, account: dict) -> bool:
-    mode, held = preset.get("booking_mode"), account.get("booking_role")
+    mode, held = preset.get("booking_mode"), booking_role_of(account)
     if mode == "clear":
         return held is None
     if mode == "set":

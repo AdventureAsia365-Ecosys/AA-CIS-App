@@ -155,7 +155,8 @@ export interface PageRule {
 // Allow-list (AA-252): a protected path with no entry here is denied. Prefixes are disjoint, so the
 // first match is the only match.
 export const PAGE_RULES: PageRule[] = [
-  // Admin only — whole-system views, money, tenants, jobs, decisions, photos.
+  // Admin only — whole-system views, money, tenants, jobs, decisions (Photos is open to the content roles below,
+  // AA-1393: per photo with photos.write, the bulk jobs with photos.bulk).
   { prefix: "/admin/overview", caps: ["ops.read"], roles: ["admin"] },          // AA-664
   { prefix: "/admin/data-coverage", caps: ["ops.read"], roles: ["admin"] },     // AA-992 — counts from raw upload to CRM (incl. CRM)
   { prefix: "/admin/reports", caps: ["ops.read"], roles: ["admin"] },          // AA-1003 — report register, KPI scorecard runs
@@ -480,7 +481,9 @@ export type Capability =
   | "learn.preview"
   // AA-1393 — the Places and Place cards pages (places.read) and a place card's status only (place_cards.review: never
   // merge, build or facts, which stay quality.write)
-  | "places.read" | "place_cards.review";
+  | "places.read" | "place_cards.review"
+  // AA-1393 — the bulk photo jobs (Drive sync, rendition backfill, destination match, import sheet): admin, content_lead
+  | "photos.bulk";
 
 export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
   admin: [
@@ -492,12 +495,13 @@ export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
     "tenant.member.resend", "tenant.book.write", "tenant.view_as", "notifications.read",
     "reference_price.read", "reference_price.write", "settings.write", "settings.approve", "learn.preview",
     "docs.read", "content.publish", "compliance.read", "compliance.write", "places.read", "place_cards.review",
+    "photos.bulk",
   ],
   content_lead: [
     "content.read", "content.write", "review.act", "master.admin", "atoms.write", "photos.write",
     "a4.unpublish", "quality.write", "content.settings.write", "catalog.read", "tenant_content.read",
     "lab.read", "wave.run", "notifications.read", "reference_price.read", "learn.preview",
-    "docs.read", "content.publish", "places.read", "place_cards.review",
+    "docs.read", "content.publish", "places.read", "place_cards.review", "photos.bulk",
   ],
   content: [
     "content.read", "content.write", "review.act", "catalog.read", "notifications.read", "reference_price.read",

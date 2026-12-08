@@ -196,9 +196,11 @@ def custom_capabilities(raw: Any, *, role_code: Optional[str] = None) -> frozens
 
 def content_seed_capabilities() -> frozenset[str]:
     """CIS 462's ``custom_content`` (Q7): ``content_lead`` minus ``content.settings.write``, plus ``tenant.read``; the
-    Places capabilities content_lead gained later (AA-1393) are not part of that seed."""
-    from api.core.staff_authz import CONTENT_SETTINGS_WRITE, PLACE_CARDS_REVIEW, PLACES_READ, ROLE_PERMS, TENANT_READ
-    later = {PLACES_READ, PLACE_CARDS_REVIEW}
+    Places and bulk photo capabilities content_lead gained later (AA-1393) are not part of that seed (CIS 531 grants
+    ``photos.bulk`` to custom_content so it keeps the photo jobs it had through photos.write)."""
+    from api.core.staff_authz import (CONTENT_SETTINGS_WRITE, PHOTOS_BULK, PLACE_CARDS_REVIEW, PLACES_READ, ROLE_PERMS,
+                                      TENANT_READ)
+    later = {PLACES_READ, PLACE_CARDS_REVIEW, PHOTOS_BULK}
     return (ROLE_PERMS[CONTENT_ROLE_BASED_ON] - {CONTENT_SETTINGS_WRITE} - later) | {TENANT_READ}
 
 
