@@ -62,6 +62,11 @@ const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "status
   matched: "statusMatched", unmatched: "statusUnmatched", rejected: "statusRejected", error: "statusError",
 };
 
+// AA-1393: the Import sheet tab and the Sync / Match places controls are bulk jobs (photos.bulk).
+const tabsFor = (bulk: boolean) => TABS.filter((x) => bulk || x.key !== "import");
+function BulkOnly({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return show ? <>{children}</> : null;
+}
 const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
@@ -319,19 +324,17 @@ export default function PhotosPage() {
                 <option value="">{t("allCountries")}</option>
                 {countries.map(c => <option key={c.country} value={c.country}>{c.country}</option>)}
               </Select>
-              {mayBulk && (
+              <Button onClick={refresh} size="sm"><RefreshCw size={13} /> {t("refresh")}</Button>
+              <BulkOnly show={mayBulk}>
                 <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
                        title={t("matchTitle")}>
                   <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
                   {t("matchPlaces")}
                 </label>
-              )}
-              <Button onClick={refresh} size="sm"><RefreshCw size={13} /> {t("refresh")}</Button>
-              {mayBulk && (
                 <Button onClick={syncNow} variant="primary" size="sm" disabled={busy === "sync" || !!jobRunning}>
                   {jobRunning ? t("syncRunning") : country ? t("syncCountry", country) : t("syncAll")}
                 </Button>
-              )}
+              </BulkOnly>
             </>
           }
         />
@@ -343,7 +346,7 @@ export default function PhotosPage() {
           </Section>
         )}
 
-        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.filter((x) => mayBulk || x.key !== "import").map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={tabsFor(mayBulk).map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
 
         {tab === "overview" && (
           <>
@@ -463,7 +466,7 @@ export default function PhotosPage() {
           </>
         )}
 
-        {tab === "import" && mayBulk && <PhotoImportPanel country={country} />}
+        {tab === "import" && <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>}
 
         {tab === "gallery" && (
           <>
