@@ -1053,14 +1053,7 @@ async def get_llm_usage_tree(
     async with pool.acquire() as conn:
         # AA-1209: closed days from the daily rollup (CIS 527), the rest raw; _TREE_SQL when nothing is rolled.
         rows = await llm_usage_tree.read_tree(conn, since, until, _TREE_SQL)
-    branches = []
-    for r in rows:
-        d = dict(r)
-        d["last_call_at"] = d["last_call_at"].isoformat() if d["last_call_at"] else None
-        d["avg_atoms_extracted"] = float(d["avg_atoms_extracted"]) if d["avg_atoms_extracted"] is not None else None
-        d["avg_output_len_chars"] = float(d["avg_output_len_chars"]) if d["avg_output_len_chars"] is not None else None
-        d["ok_rate"] = (d["ok_count"] / d["ok_eligible_count"]) if d["ok_eligible_count"] else None
-        branches.append(d)
+    branches = [llm_usage_tree.branch(r) for r in rows]
     logger.info("admin_llm_usage_tree_queried", days=days, since=since.isoformat(), branch_count=len(branches))
     return {**_window_meta(days, since, until), "branches": branches}
 

@@ -116,3 +116,13 @@ async def read_tree(conn, since: datetime, until: datetime, raw_sql: str) -> lis
         if p.scan:
             return await conn.fetch(TREE_SPLIT_SCAN_SQL, *p.scan_args())
         return await conn.fetch(TREE_SPLIT_SQL, *p.range_args())
+
+
+def branch(row) -> dict:
+    """One tree row as the route returns it: JSON-ready timestamp and averages, plus the ok rate."""
+    d = dict(row)
+    d["last_call_at"] = d["last_call_at"].isoformat() if d["last_call_at"] else None
+    d["avg_atoms_extracted"] = float(d["avg_atoms_extracted"]) if d["avg_atoms_extracted"] is not None else None
+    d["avg_output_len_chars"] = float(d["avg_output_len_chars"]) if d["avg_output_len_chars"] is not None else None
+    d["ok_rate"] = (d["ok_count"] / d["ok_eligible_count"]) if d["ok_eligible_count"] else None
+    return d
