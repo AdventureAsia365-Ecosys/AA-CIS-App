@@ -99,7 +99,7 @@ test("v2 chip: every tone has a 1px border, the status tones an icon, the label 
   for (const tone of ["neutral", "accent", "success", "warning", "danger", "info", "purple"]) {
     const html = render(h(P.Badge, { tone }, "Label"));
     const style = outerStyle(html);
-    assert.match(style, new RegExp(`border:1px solid ${P.TONE[tone].border.replace(/[()]/g, "\\$&")}`), tone);
+    assert.ok(style.includes(`border:1px solid ${P.TONE[tone].border}`), tone);
     assert.match(style, /border-radius:var\(--aa-radius-sm\)|border-radius:6px/, tone);
     const icon = /<svg[^>]*data-kit-badge-icon=""/.test(html);
     assert.equal(icon, tone !== "neutral" && tone !== "accent", `${tone} icon`);

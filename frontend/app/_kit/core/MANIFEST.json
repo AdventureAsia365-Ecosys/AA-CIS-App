@@ -137,7 +137,7 @@
       "sha256": "03254b4ad47465803085c8b63db5c884c1bfe1cef23c16d7ebb6878396d9a1ee"
     },
     "brand.ts": {
-      "sha256": "edc2fe07d750f4fca439b95cf2426f8066ceb344ee5259cde4b3c3b5fc639e1e"
+      "sha256": "3aaf37d2b85d066f9927a7b193494a9400226c158f64c43c5f9c9f1b6073b6a4"
     },
     "brandTheme.ts": {
       "sha256": "5601d1c77787ee076c95fa8791dfdcaa9f7022439ebd78ca5ce1479e11a042c6"
@@ -176,7 +176,10 @@
       "sha256": "58049127cffbf94a15bfb4ecd739ee0007e51eb33de36427d602fa0e0c8cac48"
     },
     "fonts.ts": {
-      "sha256": "798a168ab74e1c533e90f8a682d9962959f3a87f6a9b907422afd0cee0910a7d"
+      "sha256": "8c92f7085a83dfb94402cbcae3474a3a5ee6faeaeef2a8e72ddc249bd0a4b958"
+    },
+    "fontsVietnamese.ts": {
+      "sha256": "91731eae35119804cd80c44ac25f876e77eff926452e4032512340421585a169"
     },
     "format.ts": {
       "sha256": "4b1dfda2e851e1644cb57168b4b6c57e8d7000c868def78c7d280d1f79c1bfdd"

@@ -12,31 +12,20 @@
 //   import { KIT_FONT_CLASS } from "@/app/_kit/core/fonts";        // Booking: "@/ui/core/fonts"
 //   <html lang="en" className={KIT_FONT_CLASS}>
 //
-// S308 (AA-1231, merged into the visual refresh v2): Poppins has no Vietnamese subset, so the letters with stacked
-// diacritics (ạ ầ ể ố ự …, U+1EA0 to U+1EF9) fell back to a system font. Be Vietnam Pro follows Poppins in the sans stack
-// (tokens.css --aa-font-sans, brand.ts FONT_SANS). In next/font, `subsets` only picks what is preloaded: every subset
-// face is still declared, each with its unicode-range, and the browser fetches a face only when the page has a
-// character in that range. So a Latin letter is drawn by Poppins (first in the stack), and Be Vietnam Pro is fetched
-// only for what Poppins lacks: the precomposed U+1EA0 to U+1EF9 letters (ă đ ơ ư come from Poppins latin-ext) and the
-// combining marks of decomposed (NFD) text, U+0300 / 0301 / 0303 / 0309 / 0323, which then sit on a Poppins base letter
-// (a mixed cluster, only when text arrives decomposed). `preload: false`: an English page never asks for it.
+// S308 (AA-1231): the Vietnamese fallback face (Be Vietnam Pro, after Poppins in the sans stack) lives in its own core
+// module, fontsVietnamese.ts (KIT_VIETNAMESE_FONT_CLASS), so this module's API and its next/font imports stay as they
+// were: an app adopts the Vietnamese face by adding that class next to KIT_FONT_CLASS (and, in a vitest stub of
+// next/font/google, a Be_Vietnam_Pro loader). Without it the stack falls through to the local "Be Vietnam Pro" name,
+// then the system font, as before.
 //
 // A face an app alone uses (Booking's Satisfy script face, TripPlanner's own set) stays in that app.
-import { Be_Vietnam_Pro, Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";
+import { Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";
 
 const poppins = Poppins({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-poppins",
-});
-
-const beVietnamPro = Be_Vietnam_Pro({
-  subsets: ["vietnamese"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  preload: false,
-  variable: "--font-be-vietnam-pro",
 });
 
 const fahkwang = Fahkwang({
@@ -53,5 +42,5 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
-/** The class names that define the font variables; put them on <html>. */
-export const KIT_FONT_CLASS = [poppins.variable, beVietnamPro.variable, fahkwang.variable, jetbrainsMono.variable].join(" ");
+/** The class names that define the three font variables; put them on <html>. */
+export const KIT_FONT_CLASS = [poppins.variable, fahkwang.variable, jetbrainsMono.variable].join(" ");
