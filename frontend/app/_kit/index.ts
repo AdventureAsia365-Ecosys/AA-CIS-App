@@ -31,7 +31,21 @@ export { useMediaQuery, useIsPhone, PHONE_QUERY } from "./core/useMediaQuery";
 // AA-994 S4a — upstreamed from AA-Booking: card region, KPI tile, URL-backed filter bar, row action menu, date field,
 // money / date text and their pure formatters, and the gallery that shows them (admin Settings → UI kit).
 export { Section } from "./core/Section";
-export { KpiTile } from "./core/KpiTile";
+export { KpiTile, deltaTone, sparkPoints, type KpiDelta, type KpiTarget } from "./core/KpiTile";
+// AA-1234 (root D5 "Today inbox"): the NeedsYouNow list of a Today page, its pure rules, and the kit link (an app sets
+// next/link once with KitLinkProvider).
+export {
+  NeedsYouNow, NeedsYouNowRow, NeedsYouNowQueueRow, NeedsYouNowSources, NeedsYouNowSkeleton, DueChip, NEEDS_ROW_HEIGHT,
+  type NeedsYouNowProps,
+} from "./core/NeedsYouNow";
+export {
+  NEEDS_BANDS, ageParts, bandOf, countsToward, dueParts, durationParts, hasWork as needsHasWork, needsTotal, rowCount,
+  sortRows, splitNeeds,
+  type DueParts, type DurationParts, type NeedsAction, type NeedsBand, type NeedsBandRows, type NeedsItem,
+  type NeedsQueue, type NeedsRow, type NeedsSource, type NeedsSourceState, type NeedsTotal,
+} from "./core/needsYouNow";
+export { NEEDS_MESSAGES } from "./core/needsYouNow.messages";
+export { KitLink, KitLinkProvider, useKitLink, type KitLinkComponent, type KitLinkProps } from "./core/KitLink";
 export {
   FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect,
 } from "./core/FilterBar";
@@ -60,7 +74,7 @@ export {
   type ChangeDiffProps, type ChangeRow, type DiffCell, type DiffFormat, type DiffLabels,
 } from "./core/ChangeDiff";
 export {
-  formatMoney, minorUnits, formatDay, isIsoDay, parseDayInput, relativeParts, type RelativeParts,
+  formatMoney, formatNumber, minorUnits, formatDay, isIsoDay, parseDayInput, relativeParts, type RelativeParts,
 } from "./core/format";
 export { KitGallery } from "./core/KitGallery";
 // AA-1008 (S6e): the shell frame every app shell configures (CIS: ./AdminShell).

@@ -91,6 +91,7 @@ to [`docs/context/`](docs/context/); read the page of the area you change before
 | [Writing memory](docs/context/writing-memory.md) | Governed writing memory: rules, examples, gates (platform and tenant) |
 | [Pipeline stages](docs/context/pipeline-stages.md) | The A-series and both T-series, stage by stage |
 | [Ownership, frequency and cross-tenant mechanisms](docs/context/ownership.md) | Who owns each content object, how often it is computed and every cross-tenant mechanism |
+| [UI kit Today patterns](docs/context/kit-today-patterns.md) | The kit NeedsYouNow list (bands, queue rows, sources and the all-clear rule, fixed-height skeleton) and KpiTile v2 (link, delta, target, sparkline, not enough data) |
 
 ## Boundaries — what this repo does NOT do
 
