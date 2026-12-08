@@ -50,7 +50,7 @@ publish (`admin_pipeline/_engine._route_approved`). The built-in `content` role 
 (`photos.write`: assign / reject) and Places / Place cards (`places.read`, `place_cards.review`: a card's status only;
 merge, build and facts stay `quality.write`, place fixes `ops.write`). The bulk photo jobs (Drive sync and its daily
 schedule, the rendition backfill, the destination match, the import sheet) moved to `photos.bulk` (admin,
-content_lead; CIS 531 gives it to `custom_content`, which had them through photos.write).
+content_lead; the seeded `custom_content` role does not get it, an owner may add it on the Staff page).
 Charter: [content-role-charter.md](content-role-charter.md).
 Add staff offers the same presets (the create fills the role fields from them). **Presets as data (AA-1155 T14,
 CIS 465)**: the presets above are rows of `shared.staff_role_preset` (code, label, description, the CIS role or a CIS
