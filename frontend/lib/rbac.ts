@@ -434,6 +434,8 @@ export function landingPage(subject: StaffSubject): string {
   const role = subjectRole(subject);
   if (isCustomRole(role)) return customLanding(capabilitiesOf(subject));   // AA-1155
   if (MY_WORK_LANDING.includes(role as StaffRole)) return TODAY_PAGE;   // AA-1156, AA-1190 (admin too), AA-1254 Today
+  // AA-1254: these keep their landing until Today has queues for them (root ADR 0025 decision 5, menu slice AA-1296);
+  // they hold no tile capability, so the Today summary would refuse them today
   if (role === "customer_success" || role === "support" || role === "finance") return "/admin/tenants";   // AA-1035
   if (role === "ai_ops") return "/admin/ai-gateway";
   return "/admin/review";

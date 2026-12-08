@@ -102,6 +102,9 @@ class ItemSource:
     type_: str
     # (row id, the queue's link) -> the item's link
     href: Callable[[str, str], str] = lambda _id, queue_href: queue_href
+    # the capability the label needs beyond the tile's own (the name shown is one the queue's page shows only with
+    # it); without it the item reads as its type ("Agency content")
+    label_needs: Optional[str] = None
 
 
 async def _no_params(_conn, _viewer) -> list:
@@ -148,9 +151,10 @@ def _supply_entered() -> str:
     return review.SUMMARY_ENTERED
 
 
-def _supply_params(status: Optional[str], has_draft: Optional[bool]):
+def _supply_params(**filt: Any):
     async def params(_conn, _viewer) -> list:
-        return [status, None, has_draft]
+        from services.supply_content import review
+        return list(review.summary_params(**filt))
     return params
 
 
@@ -160,7 +164,8 @@ def _aa_content_from() -> str:
 
 
 async def _aa_content_params(_conn, _viewer) -> list:
-    return [None, None, "draft", None]
+    from services.aa_content import store
+    return list(store.summary_params(status="draft"))
 
 
 def _holds_from() -> str:
@@ -169,7 +174,8 @@ def _holds_from() -> str:
 
 
 async def _holds_params(_conn, _viewer) -> list:
-    return ["open", None, None]
+    from api.routers import admin_tenant_compliance
+    return list(admin_tenant_compliance.summary_params(state="open"))
 
 
 def _ops_from() -> str:
@@ -199,15 +205,16 @@ SOURCES: dict[str, ItemSource] = {
         "coalesce((SELECT pt.aa_name FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = rq.tour_id), "
         "rt.src_name)", "Tour", _review_href),
     "supply_drafts": ItemSource(
-        _supply_from, _supply_params(None, True), "", "e.id", "e.title", "Hotel or service"),
+        _supply_from, _supply_params(has_draft=True), "", "e.id", "e.title", "Hotel or service"),
     "supply_no_description": ItemSource(
-        _supply_from, _supply_params("draft", None), "", "e.id", "e.title", "Hotel or service"),
+        _supply_from, _supply_params(status="draft"), "", "e.id", "e.title", "Hotel or service"),
     "aa_content_drafts": ItemSource(
         _aa_content_from, _aa_content_params, "nv.created_at", "i.content_id", "coalesce(nv.title, i.group_key)",
         "AA content"),
     "compliance_holds": ItemSource(
         _holds_from, _holds_params, "f.created_at", "f.flag_id",
-        "coalesce(" + _TENANT_NAME.format(col="f.tenant_id") + ", 'Agency content')", "Agency content"),
+        "coalesce(" + _TENANT_NAME.format(col="f.tenant_id") + ", 'Agency content')", "Agency content",
+        label_needs="tenant_content.read"),
     "ops_open_problems": ItemSource(
         _ops_from, _ops_params, "occurred_at", "event_id", "title", "Platform problem"),
 }
@@ -250,7 +257,8 @@ async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any,
             row = await conn.fetchrow(counts_sql(from_where, entered, len(params)), *params, *cutoffs(now, sla_hours))
             out["late"], out["due_today"] = int(row["late"] or 0), int(row["due_today"] or 0)
         if limit > 0:
-            rows = await conn.fetch(items_sql(from_where, entered, src.ident, src.label, len(params)), *params, limit)
+            rows = await conn.fetch(items_sql(from_where, entered, src.ident, label_sql(src, viewer), len(params)),
+                                    *params, limit)
             out["items"] = [item_out(group, sla_hours, now, ident=r["item_id"], label=_label(r["item_label"], src),
                                      href=src.href(r["item_id"], queue_href), entered=r["item_entered"],
                                      type_=src.type_) for r in rows]
@@ -258,6 +266,14 @@ async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any,
         logger.warning("open_items_queue_unavailable", queue=key, error=type(exc).__name__)
         return {"late": None, "due_today": None, "items": []}
     return out
+
+
+def label_sql(src: ItemSource, viewer: Any) -> str:
+    """The label expression of a source for this viewer: NULL (the type label) when the viewer lacks the capability
+    the name needs (a custom role with quality.write but not tenant_content.read sees no agency name)."""
+    if src.label_needs and src.label_needs not in (getattr(viewer, "perms", None) or frozenset()):
+        return "NULL"
+    return src.label
 
 
 def _label(value: Optional[str], src: ItemSource) -> str:

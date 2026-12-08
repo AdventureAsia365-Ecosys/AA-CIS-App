@@ -10,12 +10,16 @@ export const MY_WORK = defineMessages(
     description: "What is waiting for you, the most urgent first. Each row opens its page with the same filter, so the "
       + "number there matches the number here.",
     deployHold: "Deploys: hold",
-    deployClear: "Deploys: clear",
+    deployClear: "Deploys: clear (CIS)",
     deployUnknown: "Deploys: not checked",
-    deployHoldTitle: (reasons: string) => `Do not merge or deploy backend now: ${reasons}`,
-    deployClearTitle: "No CIS job is queued or running and no rerun wave is open.",
+    deployHoldTitle: (reasons: string) => `Do not merge or deploy backend now: ${reasons}. CIS only: Booking and `
+      + "Partner job tables are not read here.",
+    deployClearTitle: "CIS only: no CIS job is queued or running and no rerun wave is open. Booking and Partner job "
+      + "tables are not read here: their own deploy check still applies.",
     deployUnknownTitle: "The deploy gate could not be read. Check Jobs before a deploy.",
     alertsUnread: "Unread alerts",
+    platformNeedsYou: "Platform: needs you",
+    platformSource: "Platform status",
     engineeringHidden: "Engineering rows are hidden on your Today page.",
     nextWatch: (label: string, n: number) => `${label}: ${n} waiting`,
     bandApprove: "Needs your approval",
@@ -86,12 +90,16 @@ export const MY_WORK = defineMessages(
     description: "Những việc đang chờ bạn, việc gấp nhất trước. Mỗi dòng mở đúng trang với cùng bộ lọc, nên con số ở "
       + "đó khớp với con số ở đây.",
     deployHold: "Deploy: tạm dừng",
-    deployClear: "Deploy: được",
+    deployClear: "Deploy: được (CIS)",
     deployUnknown: "Deploy: chưa kiểm được",
-    deployHoldTitle: (reasons: string) => `Chưa merge hay deploy backend lúc này: ${reasons}`,
-    deployClearTitle: "Không có job CIS nào đang chờ hay đang chạy và không có wave chạy lại nào đang mở.",
+    deployHoldTitle: (reasons: string) => `Chưa merge hay deploy backend lúc này: ${reasons}. Chỉ CIS: bảng job `
+      + "của Booking và Partner không được đọc ở đây.",
+    deployClearTitle: "Chỉ CIS: không có job CIS nào đang chờ hay đang chạy và không có wave chạy lại nào đang mở. "
+      + "Bảng job của Booking và Partner không được đọc ở đây: kiểm tra deploy riêng của chúng vẫn áp dụng.",
     deployUnknownTitle: "Không đọc được cổng deploy. Xem trang Jobs trước khi deploy.",
     alertsUnread: "Cảnh báo chưa đọc",
+    platformNeedsYou: "Nền tảng: cần bạn xem",
+    platformSource: "Trạng thái nền tảng",
     engineeringHidden: "Các dòng kỹ thuật được ẩn trên trang Hôm nay của bạn.",
     nextWatch: (label: string, n: number) => `${label}: ${n} đang chờ`,
     bandApprove: "Cần bạn duyệt",

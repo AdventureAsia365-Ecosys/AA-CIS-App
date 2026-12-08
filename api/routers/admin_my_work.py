@@ -57,6 +57,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Annotated, Any, Awaitable, Callable, Optional
+from urllib.parse import urlencode
 
 import asyncpg
 import structlog
@@ -276,7 +277,6 @@ def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_
 
 def tile_href(path: str, filt: dict) -> str:
     """The tile's link: its page with the filter as the query string, keys sorted (frontend lib/myWork.ts tileHref)."""
-    from urllib.parse import urlencode
     qs = urlencode(sorted((k, str(v)) for k, v in (filt or {}).items()))
     return f"{path}?{qs}" if qs else path
 

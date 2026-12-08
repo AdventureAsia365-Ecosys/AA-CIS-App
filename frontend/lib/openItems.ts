@@ -13,9 +13,15 @@
 // - The business owner (viewer.is_business_owner) does not see the Engineering rows (platform problems) or the deploy
 //   chip: a display filter only, the backend already leaves the platform tile out for her.
 // - The bell's unread alerts are one Keep an eye on row (shown, never in the total).
+// - One platform number (journey T1 "one number on every surface"): for a caller who may read the Ecosystem status
+//   page, the platform rows come from that page's own answer (GET /admin/overview/status, the default 24 h range, the
+//   same query and cache key the page uses), so Today's platform count IS the page's "N things need you" headline
+//   (drill items left out, as the page does by default). The backend's narrower `ops_open_problems` tile (alarms,
+//   services down, failed rollouts only) is then left off Today, so no second platform number is shown.
 
 import type { NeedsBand, NeedsRow } from "../app/_kit/core/needsYouNow.ts";
 import { knownTiles, tileHref, type MyWorkSummary, type MyWorkTile, type OpenItem } from "./myWork.ts";
+import { verdictWithoutDrills, type Verdict } from "./opsStatus.ts";
 
 const KNOWN_BANDS: readonly string[] = ["late", "due_today", "decide", "do", "watch"];
 const GROUP_BAND: Record<string, NeedsBand> = { approve: "decide", work: "do", platform: "do", watch: "watch" };
@@ -66,13 +72,19 @@ function queueRow(tile: MyWorkTile, path: string, text: TodayText): NeedsRow {
   };
 }
 
-/** The NeedsYouNow rows of the Today page. */
-export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText): NeedsRow[] | undefined {
+/** The tile the status page's own answer replaces on Today (see the header). */
+export const STATUS_REPLACES_TILE = "ops_open_problems";
+
+/** The NeedsYouNow rows of the Today page. `statusSource`: the platform rows come from the status page's answer
+ *  (platformRows), so the backend's narrower platform tile is left out. */
+export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText,
+  { statusSource = false }: { statusSource?: boolean } = {}): NeedsRow[] | undefined {
   if (!summary) return undefined;
   const hide = hidesEngineering(summary);
   const rows: NeedsRow[] = [];
   for (const { tile, def } of knownTiles(summary)) {
     if (hide && ENGINEERING_GROUPS.includes(tile.group ?? "")) continue;
+    if (statusSource && tile.key === STATUS_REPLACES_TILE) continue;
     if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
     else rows.push(queueRow(tile, def.path, text));
   }
@@ -91,4 +103,48 @@ export function deployChip(summary: MyWorkSummary | null | undefined): "hold" | 
   const hold = summary?.deploy_hold;
   if (!hold || hidesEngineering(summary)) return null;
   return hold.state === "hold" || hold.state === "clear" ? hold.state : "unknown";
+}
+
+// ── platform rows from the Ecosystem status page's answer ──────────────────────────────────────────────────────────
+
+/** The status page (where the platform number lives) and the API read it makes by default. */
+export const STATUS_PAGE = "/admin/overview";
+export const STATUS_DEFAULT_QUERY = "range=24h";
+
+/** SEV1 (a runtime down) is Late, SEV2 (a critical limit, a page alarm, a failed rollout) is Due today, SEV3 is Do. */
+const SEV_BAND: Record<string, NeedsBand> = { sev1: "late", sev2: "due_today", sev3: "do" };
+
+export interface PlatformText {
+  /** The reason line of an item row and the name of the folded row ("Platform: needs you"). */
+  label: string;
+  open: string;
+}
+
+/** The worst band of the open items (Late before Due today before Do). */
+function worstBand(sevs: readonly string[]): NeedsBand {
+  if (sevs.includes("sev1")) return "late";
+  return sevs.includes("sev2") ? "due_today" : "do";
+}
+
+/** The platform rows of Today from the status page's verdict: the open items it counts (drills left out, as the page
+ *  does by default), by name when they fit in `perQueue`, else one folded row with the page's own count. The total of
+ *  these rows always equals the page's "N things need you". */
+export function platformRows(verdict: Verdict | null | undefined, text: PlatformText, perQueue = 5): NeedsRow[] {
+  if (!verdict) return [];
+  const v = verdictWithoutDrills(verdict);
+  const open = v.attention.filter((i) => i.status === "open");
+  if (v.open <= 0 || open.length === 0) return [];
+  if (open.length === v.open && open.length <= perQueue) {
+    return open.map((i) => ({
+      kind: "item" as const, id: `platform:${i.id}`, source: "platform", band: SEV_BAND[i.severity] ?? "do",
+      type: i.severity.toUpperCase(), title: i.title, reason: text.label, since: i.since ?? null, dueAt: null,
+      action: { label: text.open, href: STATUS_PAGE },
+    }));
+  }
+  const since = open.map((i) => i.since).filter((x): x is string => !!x).sort()[0] ?? null;
+  return [{
+    kind: "queue", id: "platform_needs_you", source: "platform", band: worstBand(open.map((i) => i.severity)),
+    label: text.label, count: v.open, available: true, oldestAt: since, dueAt: null, countsTowardTotal: true,
+    href: STATUS_PAGE, actionLabel: text.open,
+  }];
 }

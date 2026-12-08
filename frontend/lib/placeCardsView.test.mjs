@@ -8,7 +8,7 @@
 //      boundary (useSearchParams without one fails `next build`);
 //   4. AA-1190 (S296 live check: the Review Queue and Data erasure tiles opened unfiltered after a click): the page
 //      folder of EVERY My work tile (lib/myWork.ts MY_WORK_TILES) reads no window.location.search, bar the listed
-//      URL writes in event handlers. The click itself is tested in tests/e2e/admin-routes/my-work-tile-links.spec.ts.
+//      URL writes in event handlers. The click itself is tested in tests/e2e/admin-routes/today-links.spec.ts.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";

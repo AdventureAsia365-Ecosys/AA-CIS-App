@@ -114,13 +114,20 @@ SUMMARY_ENTERED = ("CASE WHEN $3 THEN (SELECT min(v.created_at) FROM shared.supp
                    "WHERE v.entity_id = e.id AND v.status = 'draft') ELSE e.updated_at END")
 
 
+def summary_params(*, status: Optional[str] = None, entity_type: Optional[str] = None,
+                   has_draft: Optional[bool] = None) -> tuple:
+    """The parameters of SUMMARY_FROM for a filter ($1 status, $2 entity type, $3 has draft): the count below and the
+    Today items (api/services/open_items.py) both bind them from here (AA-1254)."""
+    return (status, entity_type, has_draft)
+
+
 async def status_summary(pool, *, status: Optional[str] = None, entity_type: Optional[str] = None,
                          has_draft: Optional[bool] = None) -> dict:
     """AA-1156 My work: how many entities the list shows for this filter and when the oldest of them entered it. With
     ``has_draft`` true that is the creation of the entity's oldest open draft (a redraft does not move the entity
     row); otherwise the entity's ``updated_at`` (the row moves when its content status changes)."""
     row = await pool.fetchrow(f"SELECT count(*) AS n, min({SUMMARY_ENTERED}) AS oldest {SUMMARY_FROM}",
-                              status, entity_type, has_draft)
+                              *summary_params(status=status, entity_type=entity_type, has_draft=has_draft))
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
 
 

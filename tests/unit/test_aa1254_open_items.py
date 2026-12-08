@@ -11,6 +11,7 @@ AWS, no DB.
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -173,6 +174,62 @@ async def test_queue_detail_counts_and_lists_with_the_sources_params():
     assert items_args[-1] == 3
     [item] = out["items"]
     assert item["label"] == "Alarm: API 5xx" and item["href"] == "/admin/overview" and item["band"] == "late"
+
+
+@pytest.mark.asyncio
+async def test_item_sources_bind_the_counting_helpers_own_parameters():
+    """The parameters come from the helper the tile's count calls (one function per helper), never a copied literal."""
+    from api.routers import admin_tenant_compliance as atc
+    from services.aa_content import store as aac
+    from services.supply_content import review as supply
+
+    viewer = admin_my_work.Viewer(role="admin", perms=frozenset())
+    expect = {
+        "supply_drafts": supply.summary_params(has_draft=True),
+        "supply_no_description": supply.summary_params(status="draft"),
+        "aa_content_drafts": aac.summary_params(status="draft"),
+        "compliance_holds": atc.summary_params(state="open"),
+    }
+    for key, params in expect.items():
+        assert await open_items.SOURCES[key].params(None, viewer) == list(params), key
+    src = inspect.getsource(open_items)
+    for literal in ('[None, None, "draft", None]', '["open", None, None]', "[status, None, has_draft]"):
+        assert literal not in src
+
+
+class _CountingConn(_Conn):
+    async def fetchrow(self, sql, *args):
+        self.calls.append((sql, args))
+        return {"n": 0, "oldest": None}
+
+
+@pytest.mark.asyncio
+async def test_the_count_helpers_bind_the_same_parameters():
+    from api.routers import admin_tenant_compliance as atc
+    from services.aa_content import store as aac
+    from services.supply_content import review as supply
+
+    conn = _CountingConn([])
+    await supply.status_summary(conn, has_draft=True)
+    await aac.summary(conn, status="draft")
+    await atc.summary(conn, state="open")
+    assert [args for _sql, args in conn.calls] == [
+        supply.summary_params(has_draft=True), aac.summary_params(status="draft"), atc.summary_params(state="open")]
+
+
+@pytest.mark.parametrize("perms, shows_name", [
+    (frozenset({"quality.write", "tenant_content.read"}), True),
+    (frozenset({"quality.write"}), False),     # a custom role: the page with the names is closed to it
+])
+@pytest.mark.asyncio
+async def test_compliance_hold_items_name_the_agency_only_with_tenant_content_read(perms, shows_name):
+    conn = _Conn([{"item_id": "f-1", "item_label": None if not shows_name else "Lotus Travel", "item_entered": NOW}])
+    viewer = admin_my_work.Viewer(role="custom", perms=perms)
+    out = await open_items.queue_detail(conn, "compliance_holds", "work", "/admin/tenant-qa/compliance", viewer,
+                                        sla_hours=None, limit=1, now=NOW)
+    (sql, _args), = conn.calls
+    assert ("shared.tenants" in sql) is shows_name
+    assert out["items"][0]["label"] == ("Lotus Travel" if shows_name else "Agency content")
 
 
 @pytest.mark.asyncio

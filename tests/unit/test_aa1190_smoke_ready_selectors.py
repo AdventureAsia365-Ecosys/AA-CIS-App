@@ -36,6 +36,12 @@ def test_every_smoke_ready_selector_is_a_rendered_test_id():
     assert not missing, f"smoke readySelector test ids no page renders: {missing}"
 
 
-def test_my_work_waits_for_its_loaded_summary():
+def test_today_waits_for_its_loaded_summary():
+    """AA-1254: My work is now Today (/admin/my-work redirects there). The smoke waits for ``today-ready``, which the
+    page renders only once the open-items summary answered, never on the loading skeleton."""
     spec = SPEC.read_text(encoding="utf-8")
-    assert "path: '/admin/my-work', readySelector: '[data-testid=\"my-work-total\"]'" in spec
+    assert "path: '/admin/today', readySelector: '[data-testid=\"today-ready\"]'" in spec
+    assert "path: '/admin/my-work'" not in spec, "the smoke opens the redirect, not the page"
+    page = (REPO / "frontend" / "app" / "admin" / "today" / "page.tsx").read_text(encoding="utf-8")
+    ready = page[page.index('"today-ready"') - 200:page.index('"today-ready"')]
+    assert "data &&" in ready or "data ?" in ready, "today-ready must depend on the loaded summary"

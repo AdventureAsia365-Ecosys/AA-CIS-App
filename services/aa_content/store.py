@@ -205,9 +205,15 @@ async def list_items(conn: Any, *, kind: Optional[str], locale: Optional[str], s
     return {"items": [_list_row(r) for r in rows], "total": int(total or 0), "limit": limit, "offset": offset}
 
 
+def summary_params(*, status: Optional[str] = None) -> tuple:
+    """The parameters of LIST_FROM for the My work count: ``status`` only, no other filter. The count below and the
+    Today items (api/services/open_items.py) both bind them from here (AA-1254)."""
+    return (None, None, status, None)
+
+
 async def summary(conn: Any, *, status: Optional[str] = None) -> dict:
     """AA-1156 My work: the admin list's total for ``status`` (no other filter) and the oldest start among its rows."""
-    row = await conn.fetchrow(SUMMARY_SQL, None, None, status, None)
+    row = await conn.fetchrow(SUMMARY_SQL, *summary_params(status=status))
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
 
 

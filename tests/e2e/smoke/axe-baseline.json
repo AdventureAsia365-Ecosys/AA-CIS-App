@@ -92,28 +92,6 @@
         "selector": "select:nth-child(n)"
       }
     ],
-    "/admin/my-work": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
     "/admin/review": [
       {
         "rule": "label-content-name-mismatch",
@@ -247,6 +225,28 @@
         "rule": "label-content-name-mismatch",
         "hash": "c5a9f004beb92776",
         "selector": "button[title]"
+      },
+      {
+        "rule": "label-content-name-mismatch",
+        "hash": "d3cb3a716ac4f285",
+        "selector": "button[aria-label]"
+      },
+      {
+        "rule": "label-content-name-mismatch",
+        "hash": "d68c0396905d93e6",
+        "selector": "button[data-testid]"
+      }
+    ],
+    "/admin/today": [
+      {
+        "rule": "label-content-name-mismatch",
+        "hash": "88ec9992bf3a4657",
+        "selector": "button[lang=\"vi\"]"
+      },
+      {
+        "rule": "label-content-name-mismatch",
+        "hash": "aa92a8729de02c69",
+        "selector": ".aa-topbar-search"
       },
       {
         "rule": "label-content-name-mismatch",

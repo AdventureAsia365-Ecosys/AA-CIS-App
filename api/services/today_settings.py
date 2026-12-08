@@ -61,8 +61,3 @@ async def sla_hours(queue: str) -> Optional[int]:
     except (TypeError, ValueError):
         return _default(key)
     return hours if hours > 0 else _default(key)
-
-
-async def all_sla_hours() -> dict[str, Optional[int]]:
-    """Every counted queue's allowed hours (one read each, from the reader's cached snapshot)."""
-    return {q: await sla_hours(q) for q in QUEUES}

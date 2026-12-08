@@ -3,7 +3,8 @@
 // is polled every 120 s (paused while the tab is hidden); opening the bell reads the newest rows. AA-1254 (root ADR
 // 0025 decision 4.6): each row shows the backend's readable sentence (api/services/notification_labels.py, never the
 // raw event key) and links to the page that handles it when the person may open that page; "View all" opens
-// /admin/notifications. AA-878: the read-only viewer reads the bell but never clears it.
+// /admin/notifications and "Open Today" the Today page, where the same unread count is one Keep an eye on row (one
+// number, journey T1). AA-878: the read-only viewer reads the bell but never clears it.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -18,6 +19,7 @@ import { SHELL_MESSAGES } from "./shell.messages";
 
 export const NOTIF_COUNT_KEY = ["admin-notifications-count"] as const;
 const NOTIF_POLL_MS = 120_000;
+const TODAY_PAGE = "/admin/today";
 
 async function fetchUnreadCount(): Promise<number> {
   const r = await fetch("/api/admin/notifications/count");
@@ -85,7 +87,7 @@ export function NotificationsBell() {
       <button onClick={toggle} title={t("notifications")} aria-label={t("notifications")} aria-expanded={open}
         data-testid="bell-toggle" style={bellButton}>
         <Bell size={17} />
-        {unread > 0 && <span style={badge}>{unread > 99 ? "99+" : unread}</span>}
+        {unread > 0 && <span style={badge} data-testid="bell-unread">{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
         <div style={panel} data-testid="bell-panel">
@@ -104,6 +106,11 @@ export function NotificationsBell() {
             <Link href={NOTIFICATIONS_PAGE} onClick={() => setOpen(false)} data-testid="bell-view-all" style={linkText}>
               {t("viewAllNotifications")}
             </Link>
+            {canSeePage(role, TODAY_PAGE) && (
+              <Link href={TODAY_PAGE} onClick={() => setOpen(false)} data-testid="bell-open-today" style={linkText}>
+                {t("openToday")}
+              </Link>
+            )}
           </div>
         </div>
       )}
@@ -149,7 +156,9 @@ const panelHead: React.CSSProperties = {
   display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px",
   borderBottom: `1px solid ${K.line}`,
 };
-const panelFoot: React.CSSProperties = { padding: `${SPACE.sm} ${SPACE.md}`, textAlign: "center" };
+const panelFoot: React.CSSProperties = {
+  padding: `${SPACE.sm} ${SPACE.md}`, display: "flex", justifyContent: "center", gap: SPACE.lg, flexWrap: "wrap",
+};
 const textButton: React.CSSProperties = {
   background: "none", border: "none", cursor: "pointer", fontSize: TYPE.caption, color: K.accentDeep, fontWeight: 600,
 };

@@ -6,9 +6,11 @@
 // One source: GET /api/admin/my-work/summary?items=5 (BFF → api/routers/admin_my_work.py, open_items.v1). The rows are
 // built by lib/openItems.ts: a queue that fits in its listed items shows its items by name, a larger one shows as one
 // row with its count; each row opens its page with the same filter the count used. The bell's unread alerts are one
-// Keep an eye on row. The "Deploys" chip (tech lead) says whether a backend deploy must wait (a CIS job queued or
-// running, or a rerun wave open). The business owner does not see the Engineering rows or the chip (display only).
-// Loaded on open and on Refresh: no polling.
+// Keep an eye on row. The platform rows come from the Ecosystem status page's own answer (usePlatformStatus.ts, its own
+// source chip), so Today's platform count is the page's "N things need you" (one number, journey T1). The "Deploys"
+// chip (tech lead) says whether a backend deploy must wait (a CIS job queued or running, or a rerun wave open; CIS
+// only). The business owner does not see the Engineering rows or the chip (display only). Loaded on open and on
+// Refresh: no polling.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, RefreshCw } from "lucide-react";
@@ -19,9 +21,10 @@ import {
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
 import { TODAY_API, type MyWorkSummary } from "@/lib/myWork";
-import { deployChip, hidesEngineering, todayRows } from "@/lib/openItems";
+import { deployChip, hidesEngineering, platformRows, todayRows } from "@/lib/openItems";
 import { can } from "@/lib/rbac";
 import { MY_WORK } from "./messages";
+import { usePlatformStatus, type PlatformStatus } from "./usePlatformStatus";
 
 const KEY = ["today-open-items"] as const;
 
@@ -29,8 +32,9 @@ export default function TodayPage() {
   const t = useT(MY_WORK);
   const qc = useQueryClient();
   const q = useQuery({ queryKey: KEY, queryFn: () => apiGet<MyWorkSummary>(TODAY_API), retry: false });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); };
   const data = q.data;
+  const platform = usePlatformStatus(useAdminIdentity().role, data, t("platformSource"));
+  const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); if (platform.on) platform.refresh(); };
 
   return (
     <PageFrame>
@@ -41,7 +45,7 @@ export default function TodayPage() {
       />
       {q.isError && !data
         ? <ErrorState message={errorText(q.error) || t("loadError")} onRetry={refresh} />
-        : <TodayList data={data} failed={q.isError} onRetry={refresh} />}
+        : <TodayList data={data} failed={q.isError} onRetry={refresh} platform={platform} />}
       {hidesEngineering(data) && (
         <p data-testid="today-engineering-hidden" style={note}>{t("engineeringHidden")}</p>
       )}
@@ -59,19 +63,25 @@ function cisSource(data: MyWorkSummary | undefined, failed: boolean, onRetry: ()
   return { id: "cis", label: "CIS", state, checkedAt: data?.generated_at ?? null, onRetry };
 }
 
-/** The kit NeedsYouNow with the rows of the one source (lib/openItems.ts). */
-function TodayList({ data, failed, onRetry }: { data: MyWorkSummary | undefined; failed: boolean; onRetry: () => void }) {
+/** The kit NeedsYouNow with the rows of the CIS summary and of the status page (lib/openItems.ts). */
+function TodayList({ data, failed, onRetry, platform }: {
+  data: MyWorkSummary | undefined; failed: boolean; onRetry: () => void; platform: PlatformStatus;
+}) {
   const t = useT(MY_WORK);
-  const rows = todayRows(data, {
+  const cis = todayRows(data, {
     queueLabel: (key) => t(key as Parameters<typeof t>[0]),
     open: t("open"),
     alerts: t("alertsUnread"),
-  });
+  }, { statusSource: platform.on });
+  const rows = cis && [...cis, ...platformRows(platform.data?.verdict, { label: t("platformNeedsYou"), open: t("open") })];
+  const sources = [cisSource(data, failed, onRetry), ...(platform.source ? [platform.source] : [])];
   return (
     <div data-testid="today-list">
+      {/* the smoke's ready marker: only once the summary answered, never on the loading skeleton */}
+      {data && <span data-testid="today-ready" hidden />}
       <NeedsYouNow
         rows={rows}
-        sources={[cisSource(data, failed, onRetry)]}
+        sources={sources}
         now={data ? Date.parse(data.generated_at) : 0}
         linkAs={Link}
         nextJob={nextJob(data, t)}

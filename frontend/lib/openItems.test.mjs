@@ -4,7 +4,9 @@
 //   2. bands come from the backend, an unknown band falls back to the tile's group;
 //   3. the business owner does not see the Engineering rows or the deploy chip (display filter only);
 //   4. unread alerts are one Keep an eye on row, never in the total; the kit total equals the counted tiles;
-//   5. the bell links only to an admin page the person may open, and never shows a raw event key.
+//   5. the bell links only to an admin page the person may open, and never shows a raw event key;
+//   6. one platform number: with the status page as source, Today's platform rows add up to the page's own "N things
+//      need you" (drills left out) and the backend's narrower platform tile is left off.
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -12,7 +14,10 @@ import { test } from "node:test";
 
 import { needsTotal } from "../app/_kit/core/needsYouNow.ts";
 import { TODAY_API, totalWaiting } from "./myWork.ts";
-import { bandFor, deployChip, hidesEngineering, showsItems, todayRows } from "./openItems.ts";
+import {
+  bandFor, deployChip, hidesEngineering, platformRows, showsItems, STATUS_PAGE, STATUS_REPLACES_TILE, todayRows,
+} from "./openItems.ts";
+import { verdictWithoutDrills } from "./opsStatus.ts";
 import { notifLink, notifTitle, notificationsApi } from "./notifications.ts";
 import { canSeePage } from "./rbac.ts";
 
@@ -107,4 +112,40 @@ test("5. bell rows: readable title, link only to a page the person may open", ()
   assert.ok(canSeePage("viewer", "/admin/notifications"), "every staff role may open View all");
   assert.equal(notificationsApi({ limit: 50, offset: 100, unreadOnly: true }),
     "/api/admin/notifications?unread_only=true&limit=50&offset=100");
+});
+
+const att = (id, severity, status = "open", since = AT) => ({ id, severity, status, since, app: "cis", title: `T ${id}`,
+  detail: "", count: 1, source: "x", links: [] });
+const verdict = (attention, open) => ({ status: open ? "attention" : "ok", open, attention, unknown: [], resolved: [],
+  chips: { alarms_firing: 0, open_alerts: open, deploy_gate: "open", deploy_gate_blocked_by: [] } });
+const PT = { label: "Platform: needs you", open: "Open" };
+
+test("6. platform rows equal the status page's headline count", () => {
+  // the page's own headline count (drills hidden by default)
+  const headline = (v) => verdictWithoutDrills(v).open;
+  const small = verdict([att("health-cis", "sev1"), att("main-red", "sev3"), att("drill-1", "sev2"),
+    att("alarm-x", "sev2", "acked")], 3);
+  const rows = platformRows(small, PT);
+  assert.deepEqual(rows.map((r) => [r.kind, r.band, r.action?.href]),
+    [["item", "late", STATUS_PAGE], ["item", "do", STATUS_PAGE]], "open items by name, drills and set-aside out");
+  assert.equal(needsTotal(rows).total, headline(small));
+
+  const big = verdict(Array.from({ length: 7 }, (_, i) => att(`check-${i}`, i ? "sev3" : "sev2")), 7);
+  const [folded, ...rest] = platformRows(big, PT);
+  assert.equal(rest.length, 0);
+  assert.equal(folded.kind, "queue");
+  assert.equal(folded.band, "due_today");
+  assert.equal(folded.href, STATUS_PAGE);
+  assert.equal(needsTotal([folded]).total, headline(big));
+
+  assert.deepEqual(platformRows(verdict([], 0), PT), []);
+  assert.deepEqual(platformRows(undefined, PT), []);
+});
+
+test("6b. with the status page as source the backend platform tile is left off Today", () => {
+  const withTile = todayRows(SUMMARY, TEXT);
+  assert.ok(withTile.some((r) => r.id === STATUS_REPLACES_TILE || r.id.startsWith(`${STATUS_REPLACES_TILE}:`)));
+  const without = todayRows(SUMMARY, TEXT, { statusSource: true });
+  assert.ok(!without.some((r) => r.id === STATUS_REPLACES_TILE || r.id.startsWith(`${STATUS_REPLACES_TILE}:`)));
+  assert.equal(withTile.length - without.length, 1);
 });

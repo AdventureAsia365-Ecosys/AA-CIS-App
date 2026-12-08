@@ -1,25 +1,31 @@
-// tests/e2e/admin-routes/my-work-tile-links.spec.ts
+// tests/e2e/admin-routes/today-links.spec.ts (was my-work-tile-links.spec.ts)
 // AA-1190 (S296 live check) — every My work tile opens its target page WITH the tile's filter after a CLIENT-SIDE
-// click (the tile is a next/link <Link>), not only on a direct load. The live check found the Review Queue
-// (?policy=none, ?policy=elephant_riding) and Data erasure (?tab=offboarding) opening unfiltered on a click while a
-// typed URL filtered correctly: they read window.location.search once in a lazy useState, and on a client navigation
-// the new page renders before the browser URL changes. lib/placeCardsView.test.mjs guards the source pattern; this
-// spec proves the behaviour in a real browser.
+// click (a next/link <Link>), not only on a direct load. The live check found the Review Queue (?policy=none,
+// ?policy=elephant_riding) and Data erasure (?tab=offboarding) opening unfiltered on a click while a typed URL filtered
+// correctly: they read window.location.search once in a lazy useState, and on a client navigation the new page renders
+// before the browser URL changes. lib/placeCardsView.test.mjs guards the source pattern; this spec proves the
+// behaviour in a real browser.
+//
+// AA-1254: My work is now Today (/admin/today; /admin/my-work redirects there). The queues are rows of the kit
+// NeedsYouNow: a queue too large for its listed items is ONE row whose action (`kit-needs-action-<key>`) opens the
+// tile's page with the backend's filter; a queue that fits shows its items, each opening its own page. This is the
+// parity check behind "each row opens its page with the same filter, so the number there matches the number here".
 //
 // Same project and setup as admin-routes.spec.ts (the runner's own `next start` against stub-api.mjs, the unsigned
-// stand-in administrator session). My work's summary is answered in the browser from the fixture below (one tile per
-// key of lib/myWork.ts MY_WORK_TILES, each with the backend's filter, api/routers/admin_my_work.py); the Review Queue
-// list is answered empty so its toolbar renders, Data erasure gets empty settings so its tabs render; every other read
-// goes to the stub (503, the page's error state).
+// stand-in administrator session). Today's summary is answered in the browser from the fixture below (one queue per key
+// of lib/myWork.ts MY_WORK_TILES, each with the backend's filter and link, api/routers/admin_my_work.py; nine waiting
+// and no item listed, so every queue is one row); the Review Queue list is answered empty so its toolbar renders, Data
+// erasure gets empty settings so its tabs render; every other read goes to the stub (503, the page's error state).
 //
-// For each tile with a filter: click it on My work, record the page's /api/* reads, then load the same URL directly
-// and record again. Every direct-load read that carries a filter pair (key=value of the tile's filter) must also be
-// made after the click; a filter that never reaches an API read (a tab, a client-side list filter) is checked on
-// screen instead (UI_CHECKS). A tile whose filter is visible neither way fails the run, so a new tile needs one.
-// The last test walks Back / Forward on the Review Queue: the page follows the URL, not its first render.
+// For each queue with a filter: click its row on Today, record the page's /api/* reads, then load the same URL
+// directly and record again. Every direct-load read that carries a filter pair (key=value of the queue's filter) must
+// also be made after the click; a filter that never reaches an API read (a tab, a client-side list filter) is checked
+// on screen instead (UI_CHECKS). A queue whose filter is visible neither way fails the run, so a new tile needs one.
+// The last tests: an item row opens its own page, and the Review Queue follows Back / Forward.
 
 import { expect, test, type Page } from "@playwright/test";
 import { MY_WORK_TILES, tileHref, type MyWorkKey } from "../../../frontend/lib/myWork";
+import { STATUS_REPLACES_TILE } from "../../../frontend/lib/openItems";
 
 const STAND_IN_TOKEN = "admin-route-check-stand-in";
 const QUIET_MS = 1_200;
@@ -42,13 +48,29 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   tours_without_cover: {},
 };
 
+// Bands of at most five rows each, so no row hides behind "Show N more".
+const BAND: Partial<Record<MyWorkKey, string>> = {
+  settings_to_approve: "decide", compliance_exceptions_to_approve: "decide", erasure_to_approve: "decide",
+  review_waiting: "decide", review_held_by_policy: "watch", place_cards_to_review: "watch", tours_without_cover: "watch",
+};
+const REVIEW_ITEM = { id: "tour-7", label: "Everest Base Camp", type: "Tour", href: "/admin/review?policy=none&tour_id=tour-7",
+  entered_at: "2026-11-26T08:00:00Z", due_at: null, band: "decide" };
+
 const SUMMARY = {
   role: "admin",
   generated_at: "2026-11-27T08:00:00Z",
+  contract: "open_items.v1",
+  viewer: { is_business_owner: false },
   tiles: MY_WORK_TILES.map((t) => ({
-    key: t.key, capability: t.capability, group: "work", counts_toward_total: true, filter: FILTERS[t.key],
-    available: true, count: 3, oldest_at: "2026-11-20T08:00:00Z",
+    key: t.key, capability: t.capability, group: BAND[t.key] === "watch" ? "watch" : "work",
+    counts_toward_total: BAND[t.key] !== "watch", filter: FILTERS[t.key], available: true, count: 9,
+    oldest_at: "2026-11-20T08:00:00Z", band: BAND[t.key] ?? "do", href: tileHref(t, FILTERS[t.key]), items: [],
   })),
+};
+// One queue that fits in its listed item: it shows the item, not the queue.
+const WITH_ITEM = {
+  ...SUMMARY,
+  tiles: SUMMARY.tiles.map((t) => (t.key === "review_waiting" ? { ...t, count: 1, items: [REVIEW_ITEM] } : t)),
 };
 
 // Data erasure draws its tabs only once its settings have loaded (an invented, empty registry).
@@ -124,25 +146,31 @@ function filtered(reads: string[], filter: Record<string, string>): string[] {
   });
 }
 
-async function openMyWork(page: Page) {
-  await page.goto("/admin/my-work", { waitUntil: "load" });
-  await expect(page.getByTestId("my-work-total")).toBeVisible({ timeout: 20_000 });
+async function openToday(page: Page) {
+  await page.goto("/admin/today", { waitUntil: "load" });
+  await expect(page.getByTestId("today-ready")).toBeAttached({ timeout: 20_000 });
 }
 
 test("the fixture has a filter for every tile key", () => {
   expect(Object.keys(FILTERS).sort()).toEqual(MY_WORK_TILES.map((t) => t.key).sort());
 });
 
+test("the old My work address lands on Today with its query string", async ({ page }) => {
+  await page.goto("/admin/my-work?from=bookmark", { waitUntil: "commit" });
+  await expect(page).toHaveURL(/\/admin\/today\?from=bookmark$/);
+});
+
 for (const def of MY_WORK_TILES) {
   const filter = FILTERS[def.key];
   if (!Object.keys(filter).length) continue; // opens the page's default view: nothing to carry
+  if (def.key === STATUS_REPLACES_TILE) continue; // Today shows the status page's own rows for it (today-journey)
   const href = tileHref(def, filter);
 
-  test(`tile ${def.key}: a click opens ${href} filtered`, async ({ page, baseURL }) => {
+  test(`queue ${def.key}: a click on its Today row opens ${href} filtered`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL ?? "http://localhost:3001").origin;
     const rec = recorder(page, origin);
-    await openMyWork(page);
-    const link = page.getByTestId(`my-work-tile-${def.key}`);
+    await openToday(page);
+    const link = page.getByTestId(`kit-needs-action-${def.key}`);
     await expect(link).toHaveAttribute("href", href);
 
     // the client-side click
@@ -165,11 +193,22 @@ for (const def of MY_WORK_TILES) {
   });
 }
 
+test("an item row opens its own page (the queue that fits shows its items, not one queue row)", async ({ page }) => {
+  await page.route("**/api/admin/my-work/summary*", (r) => r.fulfill({ status: 200, json: WITH_ITEM }));
+  await openToday(page);
+  await expect(page.getByTestId("kit-needs-row-review_waiting")).toHaveCount(0);
+  const link = page.getByTestId(`kit-needs-action-review_waiting:${REVIEW_ITEM.id}`);
+  await expect(link).toHaveAttribute("href", REVIEW_ITEM.href);
+  await link.click();
+  await page.waitForURL((u) => `${u.pathname}${u.search}` === REVIEW_ITEM.href, { timeout: 20_000 });
+  await expect(policySelect(page)).toHaveValue("none");
+});
+
 test("Review Queue follows Back / Forward and a link without a filter", async ({ page, baseURL }) => {
   const origin = new URL(baseURL ?? "http://localhost:3001").origin;
   const rec = recorder(page, origin);
-  await openMyWork(page);
-  await page.getByTestId("my-work-tile-review_waiting").click();
+  await openToday(page);
+  await page.getByTestId("kit-needs-action-review_waiting").click();
   await page.waitForURL(/\/admin\/review\?policy=none$/);
   await expect(policySelect(page)).toHaveValue("none");
 
