@@ -71,6 +71,26 @@
   before 301 get it from the `photo_medium_backfill` job (`POST /admin/photos/medium-backfill`, background, $0: S3 +
   Pillow on the worker, rendered from the stored original, no Drive download; bounded by `limit`, resumes with what is
   still missing, stops while a `photo_sync` runs). `/admin/photos/summary` counts `with_medium`.
+  AA-1367 (CIS 528, business owner D6 / D7 / D13): **folder → tour by the tour SKU.** A Drive folder whose name starts
+  with the SKU of exactly one active tour (`raw_tours.sku`, compared trimmed and upper case; the SKU must end at a
+  separator, so `BT-1` never matches `BT-12 …`) belongs to that tour, exactly; a SKU two active tours share is refused
+  (reported as `sku_duplicate`, never matched). Only then, while the setting `cis.content.photo_sync.name_fallback` is
+  on (default, during the rename), the old name match (`match.match_folder` → `match_tour`). `place_photo.tour_match_rule`
+  records `sku` / `name` (NULL = unmatched or set by hand); each `photo_sync` folder result carries the counts per rule,
+  the active tours of the country without a SKU and `folder_report` (the folders still to rename), and
+  `GET /admin/photos/sku-report` serves the same per country (Content › Photos › Import sheet). Most live tours have no
+  SKU yet (S306: 839 of 845), so their folders keep matching by name until the SKU is added in the source sheet.
+  **Photo import sheet** (`services/photos/sheet.py`, `GET /admin/photos/import/template`, `POST /admin/photos/import`,
+  DRY RUN by default): an .xlsx naming synced photos by country + file name (narrowed by the Drive folder column and
+  the tour SKU when given; a tour row without a SKU keeps the photo's current tour, since most tours have none) and
+  saying what each is for (`photo_kind` country_cover / tour_cover / body, `sort_order`, caption, place, source, author,
+  licence, valid until, identifiable person; one tour cover per tour and one country cover per country, unique indexes).
+  The import is refused while a row has an error and writes only changed rows (idempotent); every moving cover role is
+  cleared before any write (swaps work; a concurrent change is a 409, nothing saved); the sync clears a
+  tour-bound fact (tour cover, in-article + order) when it moves the photo to another tour, the assign route also on a
+  reject. Size rules and the row cap are settings (`cis.content.photo_import.*`). Not yet read by the photo views (a
+  later slice): the cover first, the in-article order, and D13's rules (recognisable person or no-reuse licence off the
+  agency channels, expired photo hidden). Staff guide: `docs/runbooks/photo-import-sheet.md`.
 - **Place pipeline (AA-712, ADR 0007, migration 226)**: CIS — not TripPlanner — computes each live
   tour's day skeleton (start / end / overnight), places (= itinerary components; id = uuid5(source, day, itinerary spelling, country, activity) at a place's first build, and AA-989: a rebuild keeps the previous row's id for the same place respelt, retyped or moved a day — `components.carry_over_ids`, unambiguous one-to-one pairs only — because TripPlanner trips pin components by id; AA-990: a generic name ("Night Market") keys the carry-over only together with its town; every other dropped id gets a redirect to the component of the same place (destination → card → spelling + country → link name, nearest day; generic names in the same town only), written to `geo.component_redirect` (CIS 285) in the transaction of the `geo.tour_place` rewrite (ids served again are cleared) and served to TripPlanner as `catalog.v_component_redirect`, whose readers follow the chain together with `tripplanner.component_id_map`; `components_hash` includes the atom ids),
   geocoded destinations and the tour graph (stops, nodes, edges, legs, junctions) into the CIS-internal

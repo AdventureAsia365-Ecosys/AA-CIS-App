@@ -8513,6 +8513,27 @@
         "title": "PathSummary",
         "type": "object"
       },
+      "PhotoImportBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "file_base64": {
+            "maxLength": 7340032,
+            "minLength": 1,
+            "title": "File Base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_base64"
+        ],
+        "title": "PhotoImportBody",
+        "type": "object"
+      },
       "PieceLabelBody": {
         "properties": {
           "defects": {
@@ -40560,6 +40581,170 @@
         ]
       }
     },
+    "/admin/photos/import": {
+      "post": {
+        "description": "DRY RUN by default: every row checked, nothing written. dry_run false applies the sheet in one transaction,\nrefused (422, nothing saved) while any row has an error; rows already as the sheet says are not written again.\nA cover another write took between the check and the import (a concurrent import, the sync) is a 409, nothing\nsaved.",
+        "operationId": "import_sheet_admin_photos_import_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhotoImportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check (DRY RUN) or apply a photo import sheet",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/import/template": {
+      "get": {
+        "operationId": "import_template_admin_photos_import_template_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 2,
+              "title": "Country",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The photo import sheet of one country (.xlsx, base64), prefilled",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
     "/admin/photos/medium-backfill": {
       "post": {
         "description": "AA-995: renders the 960 w WebP of the photos stored before it existed, from the files already in S3 (no Drive\ndownload, no model call). One queued or running backfill at a time: a second call returns that job.",
@@ -40645,6 +40830,86 @@
           }
         },
         "summary": "Enqueue a photo_medium_backfill job (960 w renditions)",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/sku-report": {
+      "get": {
+        "operationId": "sku_report_admin_photos_sku_report_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drive folders by match rule (SKU / name / hand / none), tours without a SKU",
         "tags": [
           "admin-photos"
         ]

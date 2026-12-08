@@ -576,11 +576,11 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("GET", "/admin/platform/compliance" + p): COMPLIANCE_READ for p in ("", "/controls", "/controls/{control_id}", "/obligations", "/exceptions", "/reviews", "/calendar")},  # noqa: E501 — AA-1174 /obligations, AA-1173 exceptions + monthly reviews, AA-1184 calendar
     **{("POST", "/admin/platform/compliance" + p): COMPLIANCE_WRITE for p in ("/refresh", "/exceptions", "/reviews", *(f"/exceptions/{{exception_id}}/{a}" for a in ("approve", "reject", "revoke")))},  # noqa: E501 — AA-1170 refresh, AA-1173 maker-checker
     # ── admin_photos — Drive sync + assignment (Photos page, admin-only)
-    ("POST", "/admin/photos/sync"): PHOTOS_WRITE,
-    ("POST", "/admin/photos/sync/schedule"): PHOTOS_WRITE,   # AA-844, daily (MACHINE_ROUTES)
+    ("POST", "/admin/photos/sync"): PHOTOS_WRITE, ("POST", "/admin/photos/sync/schedule"): PHOTOS_WRITE,  # AA-844 daily
     ("POST", "/admin/photos/medium-backfill"): PHOTOS_WRITE,   # AA-995, 960 w rendition backfill
     ("POST", "/admin/photos/destination-match"): PHOTOS_WRITE,   # AA-671 S257, photo -> place of its tour
     ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE,
+    ("POST", "/admin/photos/import"): PHOTOS_WRITE,   # AA-1367, photo import sheet (DRY RUN by default)
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)

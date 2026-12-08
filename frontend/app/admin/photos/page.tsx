@@ -8,6 +8,7 @@
 // AA-1217 (S300 audit P0-07): Sync asks in the kit ConfirmModal; Reject shows the photo rejected at once with an Undo
 // toast and is stored when the toast closes (kit undoableToast: the reject API clears the photo's tour and place, so
 // there is no lossless reverse call to undo with).
+// AA-1367: tab Import sheet (PhotoImportPanel): the folder rename report (tour SKU) and the photo import sheet.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, HardDrive, Map as MapIcon, Images, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -18,6 +19,7 @@ import {
   type Tone, SPACE, TYPE,
 } from "../../_kit";
 import { PH } from "./messages";
+import { PhotoImportPanel } from "./PhotoImportPanel";
 
 type CountryRow = {
   country: string; photos: number; with_file: number; with_tour: number; with_destination: number;
@@ -52,11 +54,13 @@ const PAGE = 120;
 const TABS = [
   { key: "overview", label: "tabOverview" }, { key: "tours", label: "tabTours" },
   { key: "folders", label: "tabFolders" }, { key: "gallery", label: "tabGallery" },
+  { key: "import", label: "tabImport" },
 ] as const;
 const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "statusRejected" | "statusError"> = {
   matched: "statusMatched", unmatched: "statusUnmatched", rejected: "statusRejected", error: "statusError",
 };
 
+const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
 
@@ -297,7 +301,7 @@ export default function PhotosPage() {
   }
 
   if (!countries || !totals) return <PageFrame><LoadingScreen message={t("loading")} /></PageFrame>;
-  const jobRunning = lastJob && ["queued", "running"].includes(lastJob.status);
+  const jobRunning = isRunning(lastJob);
   const shownFolders = folders.filter(f => folderFilter === "all" || (folderFilter === "unmatched" ? !f.tour_id : !!f.tour_id));
 
   return (
@@ -451,6 +455,8 @@ export default function PhotosPage() {
             </div>
           </>
         )}
+
+        {tab === "import" && <PhotoImportPanel country={country} />}
 
         {tab === "gallery" && (
           <>

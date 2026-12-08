@@ -8,6 +8,8 @@ AA-671 S257: resolve_destination() also reports WHY a label did not match (ambig
 for the photo_destination_match backfill (services/photos/destinations.py) and the sync.
 AA-671 S258: version 2 of resolve_destination() (the job's {"version": 2}) breaks a tie between places on one spot and
 matches a label that names a place near the tour (nearby_exact); see resolve_destination.
+AA-1367 S308 (business owner D6 / D7): match_folder() matches a folder to a tour by the tour SKU its name starts with
+(exact; a SKU two tours share is refused), and only then, while the folders are renamed, by the name (match_tour).
 """
 from __future__ import annotations
 
@@ -87,6 +89,77 @@ def match_tour(folder: Optional[str], tours: Iterable[tuple[str, ...]]) -> Optio
     if ranked and ranked[0][1] >= TOUR_RATIO and (len(ranked) == 1 or ranked[1][1] < ranked[0][1] - 0.05):
         return ranked[0][0]
     return None
+
+
+# ── AA-1367 (S308, D6 / D7): folder -> tour by the tour SKU ──────────────────────────────────────────────────────
+# The content staff rename each tour folder to the tour SKU ("BT-09", "BT-09 Best of Bhutan"). A folder whose name
+# STARTS with the SKU of exactly one active tour belongs to that tour: exact, no fuzzy match. A SKU two active tours
+# share is refused (the folder is reported, never matched). The SKU must end at a separator or at the end of the name,
+# so "BT-1" never matches the folder "BT-12 ...".
+SKU_SEPARATORS = frozenset(" -_–—.,:;|/()[]")
+MIN_SKU_LEN = 3   # technical-constant: a 1-2 character SKU ("1", "A") would match folder names that are not codes
+SKU, SKU_DUPLICATE, NAME, UNMATCHED = "sku", "sku_duplicate", "name", "unmatched"
+
+
+def sku_key(sku: Optional[str]) -> str:
+    """A SKU as it is compared: spaces trimmed and collapsed, upper case ("bt-09 " -> "BT-09"). "" when too short."""
+    key = " ".join((sku or "").split()).upper()
+    return key if len(key) >= MIN_SKU_LEN else ""
+
+
+@dataclass(frozen=True)
+class SkuIndex:
+    tours: Mapping[str, str]           # SKU key -> tour id, SKUs of exactly one active tour
+    duplicates: Mapping[str, tuple]    # SKU key -> the tour ids that share it (refused)
+
+
+def build_sku_index(rows: Iterable[tuple[str, Optional[str]]]) -> SkuIndex:
+    """rows: (tour id, sku) of the active tours. A SKU of two or more tours goes to `duplicates`, never `tours`."""
+    seen: dict[str, set[str]] = {}
+    for tid, sku in rows:
+        key = sku_key(sku)
+        if key and tid:
+            seen.setdefault(key, set()).add(str(tid))
+    return SkuIndex(tours={k: next(iter(v)) for k, v in seen.items() if len(v) == 1},
+                    duplicates={k: tuple(sorted(v)) for k, v in seen.items() if len(v) > 1})
+
+
+@dataclass(frozen=True)
+class FolderMatch:
+    rule: str                          # SKU | SKU_DUPLICATE | NAME | UNMATCHED
+    tour_id: Optional[str] = None
+    sku: Optional[str] = None          # the SKU key the folder starts with (SKU and SKU_DUPLICATE)
+
+
+def folder_sku(folder: Optional[str], index: SkuIndex) -> tuple[Optional[str], bool]:
+    """(the longest known SKU the folder name starts with, whether it is a duplicate). (None, False) when none."""
+    name = " ".join((folder or "").split()).upper()
+    best: Optional[str] = None
+    for i in range(MIN_SKU_LEN, len(name) + 1):
+        if i < len(name) and name[i] not in SKU_SEPARATORS:
+            continue
+        key = name[:i].rstrip("".join(SKU_SEPARATORS))
+        if key == name[:i] and (key in index.tours or key in index.duplicates):
+            best = key
+    if best is None:
+        return None, False
+    return best, best in index.duplicates
+
+
+def match_folder(folder: Optional[str], index: SkuIndex, tours: Iterable[tuple[str, ...]],
+                 name_fallback: bool) -> FolderMatch:
+    """The tour of a Drive folder: by SKU first (D7); a SKU two tours share is refused; otherwise, when
+    `name_fallback` is on, the name match of match_tour (the rule before D7, while the folders are renamed)."""
+    sku, duplicate = folder_sku(folder, index)
+    if sku and duplicate:
+        return FolderMatch(SKU_DUPLICATE, None, sku)
+    if sku:
+        return FolderMatch(SKU, index.tours[sku], sku)
+    if name_fallback:
+        tid = match_tour(folder, tours)
+        if tid:
+            return FolderMatch(NAME, tid)
+    return FolderMatch(UNMATCHED)
 
 
 # ── AA-671 S257: photo -> destination of ITS tour ───────────────────────────────────────────────
