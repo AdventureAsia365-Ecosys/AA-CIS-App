@@ -13,6 +13,7 @@
 //   formatDay("2026-10-09")           -> "9 Oct 2026"     (vi: "9 thg 10, 2026") a calendar day, never shifted by zone
 //   parseDayInput("28/10/2026")       -> "2026-10-28"     day first, never US order
 //   relativeParts(t, now)             -> { unit: "h", n: 3 }  for "3 h ago"; null when older than 7 days
+//   formatNumber(4859)                -> "4,859"          (vi: "4.859")  grouped digits, AA-1234
 
 type UiLang = "en" | "vi";
 
@@ -57,6 +58,31 @@ export function formatMoney(
     maximumFractionDigits: digits,
   }).format(n);
   return code ? `${formatted} ${code}` : formatted;
+}
+
+// ── plain numbers (AA-1234) ─────────────────────────────────────────────────────────────────────────────────────
+
+/** A count or measure with the UI language's digit grouping: formatNumber(4859) -> "4,859" (vi: "4.859"). At most
+ *  `maxDecimals` decimals (default 2, trailing zeros dropped); `signed` writes "+12" / "-3" (never "+0"), for a delta.
+ *  Empty or unreadable: "—". */
+export function formatNumber(
+  value: number | string | null | undefined,
+  lang: UiLang = "en",
+  opts: { maxDecimals?: number; signed?: boolean } = {},
+): string {
+  const n = toFiniteNumber(value);
+  if (n === null) return "—";
+  return new Intl.NumberFormat(NUMBER_LOCALE[lang] ?? "en-GB", {
+    maximumFractionDigits: Math.max(0, Math.min(6, opts.maxDecimals ?? 2)),
+    signDisplay: opts.signed ? "exceptZero" : "auto",
+  }).format(n);
+}
+
+/** A number from a number or a numeric string; null for empty or unreadable. */
+function toFiniteNumber(value: number | string | null | undefined): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
 }
 
 // ── calendar days ───────────────────────────────────────────────────────────────────────────────────────────────

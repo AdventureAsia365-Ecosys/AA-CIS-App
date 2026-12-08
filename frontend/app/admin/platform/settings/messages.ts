@@ -433,6 +433,12 @@ const AREA_NAMES: Record<string, { en: string; vi: string }> = {
   delivery: { en: "Delivery metrics", vi: "Chỉ số phát hành" },
   compliance: { en: "Compliance readiness", vi: "Mức sẵn sàng tuân thủ" },   // AA-1170
   search: { en: "Search", vi: "Tìm kiếm" },   // AA-1200: tripplanner.search.min_similarity (CIS 511)
+  // AA-1341 (CRM crm-101): the CRM thresholds, targets, windows and caps.
+  pipeline: { en: "Pipeline", vi: "Quy trình bán hàng" },
+  reports: { en: "Reports", vi: "Báo cáo" },
+  duty: { en: "Travelling now", vi: "Khách đang đi" },
+  limits: { en: "List limits", vi: "Giới hạn danh sách" },
+  staff_console: { en: "Staff console", vi: "Bảng điều khiển nhân viên" },
 };
 
 export function areaName(area: string, lang: string): string {
@@ -453,6 +459,7 @@ const UNITS_VI: Record<string, string> = {
   "submissions/hour": "lượt gửi/giờ", "base currency": "tiền tệ gốc", "deploys/week": "lần deploy/tuần",
   minutes: "phút", events: "sự kiện", "USD/day": "USD/ngày", x: "lần",
   ratio: "tỉ lệ", pages: "trang",   // AA-1170 (cis.compliance.*)
+  travellers: "khách", rules: "quy tắc", lines: "dòng", documents: "giấy tờ", hour: "giờ",   // AA-1341 (CRM crm-101)
 };
 
 export function unitName(unit: string, lang: string): string {
