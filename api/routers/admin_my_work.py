@@ -334,7 +334,7 @@ async def my_work_summary(
     principal: StaffPrincipal = Depends(staff_policy),
     # Annotated, so a direct call (tests, other routers) gets the plain default 0, never the Query marker
     items: Annotated[int, Query(ge=0, le=open_items.MAX_ITEMS,
-                                description="AA-1254 Today: the oldest N items of each queue (0 = counts only)")] = 0,
+                                description="Today: the oldest N items of each queue (0 = counts only)")] = 0,
 ) -> MyWorkSummary:
     now = datetime.now(timezone.utc)
     pool = request.app.state.pool

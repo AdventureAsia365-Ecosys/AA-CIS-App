@@ -38044,13 +38044,13 @@
         "operationId": "my_work_summary_admin_my_work_summary_get",
         "parameters": [
           {
-            "description": "AA-1254 Today: the oldest N items of each queue (0 = counts only)",
+            "description": "Today: the oldest N items of each queue (0 = counts only)",
             "in": "query",
             "name": "items",
             "required": false,
             "schema": {
               "default": 0,
-              "description": "AA-1254 Today: the oldest N items of each queue (0 = counts only)",
+              "description": "Today: the oldest N items of each queue (0 = counts only)",
               "maximum": 5,
               "minimum": 0,
               "title": "Items",
