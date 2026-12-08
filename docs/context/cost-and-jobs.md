@@ -230,6 +230,21 @@
     RUN). Every live run of a rolled-up kind stops with nothing deleted if a day/month older than the
     cutoff is still missing from the rollup, and every archive object is HEAD-verified (Content-MD5 on
     the PUT) before its batch is deleted.
+  - **Daily LLM rollup kept current (AA-1209, S308, CIS 527)**: `shared.llm_call_daily` has two writers. Besides
+    the retention write above, the scheduled `ai_usage_rollup` run (every 15 min, `schedule` mode only) rolls every
+    closed UTC day once it ended 6 h ago (`services/retention/rollups.roll_closed_days`, bounded below by the newest
+    rolled day, one advisory lock shared with the retention write) and re-checks the last 3 closed days: a day with at
+    least as many raw rows as rolled calls and a different total (a late row) is deleted and rolled again; a day with
+    FEWER raw rows is left alone, because raw rows of a rolled day were deleted after the roll and the rollup is the
+    whole day (the 17/09/2026 Dev day: the S239 override rolled it whole, then deleted its 200 oldest rows). A failure
+    is reported as `llm_daily_error` in the job result and never fails the hourly run. CIS 527 adds the External
+    Spend tree's counts (ok, ok-eligible, truncated, atoms / output-length sums and counts, last call) so the tree can
+    read rolled days too. Readers: Tenant 360 cost sums (`api/services/tenant360_lists.tenant_cost`) and the tree
+    (`api/services/llm_usage_tree.read_tree`) plan with `api/services/llm_cost_split.py`: nothing rolled in the window
+    runs the old raw-only statement verbatim; otherwise rolled days come from the rollup and the rest from the ledger
+    through LATERAL index ranges (or one pass that skips the rolled span when the rollup covers little), in one
+    REPEATABLE READ snapshot. Rule for anyone touching the ledger: changing a closed day's raw rows (a backfill, a
+    re-pricing) means deleting and re-rolling that day.
   - **Data erasure (AA-839, DM-6.7, runbook AA-Ecosys `docs/legal/dsar-erasure-runbook.md`)**: one background
     kind `data_erasure` (`services/jobs/erasure_job.py`, concurrency 1, no retry) for a **tenant** (`tenant` =
     tenant id) or a **traveller** (`email_sha256` = sha256 hex of the trimmed, lowercased address; the API
