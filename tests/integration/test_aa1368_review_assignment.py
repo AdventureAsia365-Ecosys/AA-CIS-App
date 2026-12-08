@@ -164,8 +164,9 @@ async def test_assign_one_and_all_unassigned_with_an_audit_row(conn, no_secret):
                               "WHERE id = $1::uuid", a)
     assert row["t"] == writer and row["assigned_by"] == f"admin:{writer}"
     assert row["due_at"] == ra.default_due_at(ra.utc_now())
+    # picked by key: the assign row that names this test's review id (a uuid id has no order)
     audit = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = 'review.assigned' "
-                                "ORDER BY id DESC LIMIT 1")
+                                "AND details->'review_ids' ? $1", a)
     assert audit["actor"] == f"admin:{writer}" and json.loads(audit["details"])["review_ids"] == [a]
     # all unassigned, default reviewer: b only (a is assigned, closed is not pending)
     out = await review_assign.admin_review_assign(review_assign.AssignBody(all_unassigned=True), req,

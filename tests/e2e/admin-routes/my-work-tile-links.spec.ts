@@ -31,6 +31,7 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   settings_to_approve: { pending: "1", app: "cis" },
   compliance_exceptions_to_approve: { tab: "exceptions" },
   erasure_to_approve: { tab: "offboarding" },
+  review_assigned_to_me: { assignee: "me" },
   review_waiting: { policy: "none" },
   supply_drafts: { has_draft: "1" },
   supply_no_description: { status: "draft" },

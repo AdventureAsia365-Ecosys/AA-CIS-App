@@ -49,9 +49,8 @@ REMINDER_EVENT = "review.assignment.reminder"
 ASSIGNED_ACTION = "review.assigned"
 DECIDED_ACTION = "review.decided"
 DECISIONS = ("sell", "fix")
-MAX_BULK = 500
-# A sanity bound on a hand-picked due date (a typo such as 2099 is refused), not a policy: the policy is due_days.
-MAX_DUE_AHEAD_DAYS = 365
+MAX_BULK = 500  # technical-constant: rows per assign call (one UPDATE batch); the rest is reported as remaining
+MAX_DUE_AHEAD_DAYS = 365  # technical-constant: refuses a typo due date (2099); the due policy is the due_days setting
 # The AA master tenant: the Review Queue's one tenant (api/routers/admin_pipeline/review.py _REVIEW_TENANT_ID).
 MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
 
