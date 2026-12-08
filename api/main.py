@@ -127,6 +127,7 @@ from api.routers.tenant_session import router as tenant_session_router  # AA-979
 from api.routers.learn import problem_handler as learn_problem_handler  # AA-1105 — AA Academy (/learn)
 from api.routers.learn import public_router as learn_public_router
 from api.routers.learn import router as learn_router
+from api.routers.workqueue import router as workqueue_router  # AA-1389 — /workqueue/v1/counts (other apps' staff)
 from api.routers.web_vitals import public_router as web_vitals_public_router  # AA-1201 — Web Vitals ingest
 from api.routers.web_vitals import router as admin_web_vitals_router  # AA-1201 — Platform › Web Vitals
 from services.learn.academy import Problem as LearnProblem
@@ -467,6 +468,7 @@ app.include_router(tenant_erasure_router)  # AA-1093 L2 — /tenant/v1 erasure r
 app.include_router(tenant_session_router)  # AA-979 P2b — /auth/tenant-session, /auth/tenant-memberships (partner pool)
 app.include_router(learn_router)  # AA-1105 — /learn/v1 (WORKFORCE academy-web only)
 app.include_router(learn_public_router)  # AA-1105 — /learn/public/v1/certificates/{code} (public, rate limited)
+app.include_router(workqueue_router)  # AA-1389 — GET /workqueue/v1/counts (booking-staff / crm-staff tokens, counts)
 app.include_router(web_vitals_public_router)  # AA-1201 — POST /content/web-vitals/v1/samples (public, rate limited)
 app.include_router(admin_web_vitals_router)  # AA-1201 — GET /admin/platform/web-vitals (no include prefix)
 
