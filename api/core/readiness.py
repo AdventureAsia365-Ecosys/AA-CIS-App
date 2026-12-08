@@ -139,7 +139,9 @@ REQUIRED_CIS_SCHEMA = 322
 # report answers 503 and the page fails without it).
 # 527 (AA-1209 — the erasure merge of shared.llm_call_daily names the External Spend tree columns of 527; the
 # closed-day roll and the tree read fall back without them, the erasure merge does not).
-REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527)  # noqa: E501
+# 528 (AA-1367 — the photo sync writes shared.place_photo.tour_match_rule and the photo import sheet reads and writes
+# the sheet facts (photo_kind .. identifiable_person); every photo_sync job and the sheet routes fail without it).
+REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528)  # noqa: E501
 # Versions this code needs that were registered after a higher one (reserved numbers): 297 (AA-920 WM-25) was reserved
 # in S255 and applied after 299. max() is already 299 without it, so the version reported is capped below the lowest
 # listed version that is not registered (297 missing -> 296 -> "schema_behind").

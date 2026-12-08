@@ -27,6 +27,7 @@ import structlog
 from services.reports import handoff, store
 from shared import alert_recipients, ops_alerts
 from shared.aws_client import ses_mailer
+from shared import mail_roles
 from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 
 logger = structlog.get_logger()
@@ -125,7 +126,7 @@ async def run_report_email(ctx: JobContext) -> dict:
         reason = f"no opt-in recipient ({EMAILED_REPORTS[report_id]} empty)"
         logger.info("report_email_skipped", run_id=run_id, report_id=report_id, reason=reason)
         return {"status": "skipped", "reason": reason, "run_id": run_id, **notes}
-    message = render_report_email(run, to=tuple(to))
+    message = mail_roles.route(render_report_email(run, to=tuple(to)), mail_roles.KIND_ROLES[EMAIL_KIND])
     client = ctx.resources.get("ses") or ses_mailer.ses_client(cfg.region)
     try:
         message_id = await ses_mailer.send(client, message, sender=cfg.sender,

@@ -691,6 +691,14 @@
     "capability": null,
     "module": "api.routers.admin_photos"
   },
+  "GET /admin/photos/import/template": {
+    "capability": null,
+    "module": "api.routers.admin_photos"
+  },
+  "GET /admin/photos/sku-report": {
+    "capability": null,
+    "module": "api.routers.admin_photos"
+  },
   "GET /admin/photos/summary": {
     "capability": null,
     "module": "api.routers.admin_photos"
@@ -1780,6 +1788,10 @@
     "module": "api.routers.admin_overview"
   },
   "POST /admin/photos/destination-match": {
+    "capability": "photos.write",
+    "module": "api.routers.admin_photos"
+  },
+  "POST /admin/photos/import": {
     "capability": "photos.write",
     "module": "api.routers.admin_photos"
   },

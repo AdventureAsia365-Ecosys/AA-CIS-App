@@ -316,14 +316,17 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     ``cis.spend.aws_monthly_budgets_usd`` / ``aws_app_monthly_budgets_usd`` / ``aws_credits_usd`` (AA-1197 item 4,
     CIS 506): known account keys or well-formed App tags, a credit entry ``{"usd", "expires_on"}``.
     ``cis.spend.llm_reconcile_billing_view_changes`` (AA-1279, CIS 524): connection keys with a ``changed_on`` date and
-    an optional ``trust_after_days``."""
+    an optional ``trust_after_days``. ``cis.platform.mail_role_mailboxes`` (AA-1384, CIS 529): one plain address per
+    role (technical, agency, supplier) and copy_roles a list of those roles."""
     from api.services import aws_budget_settings, cost_statement_settings
+    from shared import mail_roles
     from services.acp_content_writing import ai_disclosure_setting
     from services.llm_cost import reconcile_settings
 
     checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
               cost_statement_settings.KEY: cost_statement_settings.value_problem,
               reconcile_settings.VIEW_CHANGES: reconcile_settings.value_problem,
+              mail_roles.KEY: mail_roles.value_problem,
               **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None

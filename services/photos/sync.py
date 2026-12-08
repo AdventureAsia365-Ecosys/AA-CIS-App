@@ -3,6 +3,11 @@
 Incremental: a file whose Drive modifiedTime is unchanged and already has its S3 sizes is not
 downloaded again (its match is still refreshed). A manual assignment or a rejection made on the
 admin Photos page is never overwritten.
+
+AA-1367 (S308, business owner D6 / D7): a folder is matched to its tour by the tour SKU its name starts with
+(match.match_folder; exact, a SKU two tours share is refused), then — while the setting
+cis.content.photo_sync.name_fallback is on — by its name. place_photo.tour_match_rule (CIS 528) records which rule
+matched, and the result reports the folders per rule (folder_report: the ones still to rename).
 """
 from __future__ import annotations
 
@@ -20,7 +25,8 @@ import structlog
 from services.photos.credit import extract_credit
 from services.photos.drive import DriveClient, walk
 from shared.aws_client.bronze import bronze_bucket
-from services.photos.match import AMBIGUOUS, WEAK, match_tour, place_label, resolve_destination
+from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index, match_folder,
+                                   place_label, resolve_destination, sku_key)
 
 logger = structlog.get_logger()
 
@@ -36,6 +42,9 @@ MAX_CONSECUTIVE_ERRORS = 10   # Drive quota reached: stop the job, the next sync
 class DriveQuotaStop(RuntimeError):
     pass
 MAX_BYTES = 40 * 1024 * 1024
+# Folders listed by name in one job result; the counts are complete and GET /admin/photos/sku-report lists every
+# folder.
+FOLDER_REPORT_MAX = 25   # technical-constant: keeps shared.job.result small; the counts stay complete
 
 # Jira CON board, PHOTOS column (01/10/2026). Laos (CON-31) has no folder link yet.
 CON_FOLDERS = [
@@ -158,19 +167,30 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # Parameters: $1..$18 the row, $19 keep the tour + status (manual / rejected row), $20 re-match, $21/$22 renditions,
 # $23 the credit read from the downloaded file (AA-1181 f, services/photos/credit.py): written only with a download
 # ($11 set), so the file's own metadata decides it; a row not downloaded this run keeps its credit.
+# $24 how the tour was matched ('sku' / 'name' / NULL, AA-1367 CIS 528), kept with the tour on a manual / rejected row.
+# A tour-bound sheet fact (photo_kind tour_cover / body and its sort_order) belongs to the tour it was set for: when the
+# sync moves the photo to another tour (folder renamed to another SKU), it is cleared (and the one-cover-per-tour index
+# can never be hit by a sync).
 UPSERT_SQL = """
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
         height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
-        destination_match_source, credit)
+        destination_match_source, credit, tour_match_rule)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
             $11, $12, $13, $14, $15, $16, $17, $18, now(), $21, $22,
-            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23)
+            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24)
     ON CONFLICT (drive_file_id) DO UPDATE SET
         folder_path = EXCLUDED.folder_path, tour_folder = EXCLUDED.tour_folder,
         file_name = EXCLUDED.file_name, place_label = EXCLUDED.place_label,
         tour_id = CASE WHEN $19 THEN place_photo.tour_id ELSE EXCLUDED.tour_id END,
+        tour_match_rule = CASE WHEN $19 THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END,
+        photo_kind = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+                               AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
+                          ELSE place_photo.photo_kind END,
+        sort_order = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+                               AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
+                          ELSE place_photo.sort_order END,
         destination_id = CASE WHEN place_photo.status = 'rejected'
                                    OR (place_photo.destination_match_source = 'manual'
                                        AND place_photo.destination_id IS NOT NULL)
@@ -213,20 +233,68 @@ def _ts(value: Optional[str]) -> Optional[datetime]:
     return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
 
 
+# AA-1367: the SKU index reads every active tour (a SKU is one tour's code whatever its country row says); the name
+# fallback reads the tours of the folder's country, as before.
+SKU_TOURS_SQL = """SELECT rt.tour_id::text AS tour_id, rt.sku FROM silver_aa_internal.raw_tours rt
+                    WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND btrim(coalesce(rt.sku, '')) <> ''"""
+NAME_TOURS_SQL = """SELECT rt.tour_id, rt.src_name,
+                           (SELECT gc.aa_name FROM silver_aa_internal.generated_content gc
+                             WHERE gc.tour_id = rt.tour_id ORDER BY gc.created_at DESC LIMIT 1) AS aa_name
+                      FROM silver_aa_internal.raw_tours rt
+                     WHERE rt.country = $1 AND rt.source_status = 'active' AND rt.deleted_at IS NULL"""
+TOURS_WITHOUT_SKU_SQL = """SELECT rt.sku FROM silver_aa_internal.raw_tours rt
+                            WHERE rt.country = $1 AND rt.source_status = 'active' AND rt.deleted_at IS NULL"""
+
+
+async def folder_matcher(conn, country: str, name_fallback: Optional[bool] = None) -> Callable:
+    """folder name -> match.FolderMatch, one answer per folder name (cached). name_fallback None = the setting."""
+    if name_fallback is None:
+        from services.photos.policy import name_fallback as read_name_fallback
+        name_fallback = await read_name_fallback()
+    index = build_sku_index((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_TOURS_SQL))
+    # Folder names are often the rewritten (aa_name) title, so the latest written name counts too.
+    tours = ([(str(r["tour_id"]), r["src_name"], r["aa_name"]) for r in await conn.fetch(NAME_TOURS_SQL, country)]
+             if name_fallback else [])
+    cache: dict = {}
+
+    def match(folder: Optional[str]):
+        if folder not in cache:
+            cache[folder] = match_folder(folder, index, tours, bool(name_fallback))
+        return cache[folder]
+    return match
+
+
+def folder_report(plan) -> dict:
+    """Counts per folder rule and the folders still to rename (matched by name, unmatched, duplicate SKU); a photo
+    whose tour is kept by hand counts under its folder's own rule."""
+    folders: dict = {}
+    for path, _f, tour_folder, *_rest, found in plan:
+        key = " › ".join(path)
+        entry = folders.setdefault(key, {"folder": tour_folder, "path": key, "rule": found.rule, "sku": found.sku,
+                                         "tour_id": found.tour_id, "photos": 0})
+        entry["photos"] += 1
+    rules = [e["rule"] for e in folders.values()]
+    todo = sorted((e for e in folders.values() if e["rule"] != SKU), key=lambda e: (e["rule"], e["path"]))
+    return {"folders_by_sku": rules.count(SKU), "folders_by_name": rules.count(NAME),
+            "folders_unmatched": rules.count(UNMATCHED), "folders_sku_duplicate": rules.count(SKU_DUPLICATE),
+            "matched_by_sku": sum(e["photos"] for e in folders.values() if e["rule"] == SKU),
+            "matched_by_name": sum(e["photos"] for e in folders.values() if e["rule"] == NAME),
+            "folder_report": todo[:FOLDER_REPORT_MAX], "folder_report_truncated": len(todo) > FOLDER_REPORT_MAX}
+
+
+async def tours_without_sku(conn, country: str) -> int:
+    """Active tours of the country that have no usable SKU (their folders can only match by name or by hand)."""
+    return sum(1 for r in await conn.fetch(TOURS_WITHOUT_SKU_SQL, country) if not sku_key(r["sku"]))
+
+
 async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: str,
                       limit: Optional[int] = None, dry_run: bool = False,
-                      match_destinations: bool = False,
+                      match_destinations: bool = False, name_fallback: Optional[bool] = None,
                       progress: Optional[Callable[..., Awaitable[None]]] = None) -> dict:
     images = await walk(client, root_id)
     if limit:
         images = images[:limit]
-    # Folder names are often the rewritten (aa_name) title, so the latest written name counts too.
-    tours = [(str(r["tour_id"]), r["src_name"], r["aa_name"]) for r in await conn.fetch(
-        """SELECT rt.tour_id, rt.src_name,
-                  (SELECT gc.aa_name FROM silver_aa_internal.generated_content gc
-                    WHERE gc.tour_id = rt.tour_id ORDER BY gc.created_at DESC LIMIT 1) AS aa_name
-             FROM silver_aa_internal.raw_tours rt
-            WHERE rt.country = $1 AND rt.source_status = 'active' AND rt.deleted_at IS NULL""", country)]
+    folder_match = await folder_matcher(conn, country, name_fallback)
     existing = {r["drive_file_id"]: r for r in await conn.fetch(
         """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status,
                   tour_id
@@ -235,11 +303,13 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     plan = []
     for path, f in images:
         tour_folder = path[-1] if path else None       # the folder holding the image is the tour (Bhutan has a
-        auto_tour = match_tour(tour_folder, tours)     # supplier level above it)
+        found_tour = folder_match(tour_folder)         # supplier level above it)
+        auto_tour = found_tour.tour_id
         old = existing.get(f.id)
         keep_match = bool(old and (old["match_source"] == "manual" or old["status"] == "rejected"))
         kept_tour = str(old["tour_id"]) if keep_match and old.get("tour_id") else None
-        plan.append((path, f, tour_folder, auto_tour, kept_tour if keep_match else auto_tour, keep_match))
+        plan.append((path, f, tour_folder, auto_tour, kept_tour if keep_match else auto_tour, keep_match,
+                     found_tour))
     # AA-671 S257: destinations are matched on every sync, against the places of the photo's OWN tour only (CIS place
     # pipeline, services.photos.destinations — never every place in the country), and only an unambiguous answer
     # counts (match.resolve_destination; a WEAK label-inside-a-name answer is counted, never written). Which existing
@@ -254,11 +324,12 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     c = {"country": country, "images": len(images), "downloaded": 0, "unchanged": 0, "matched_tour": 0,
          "matched_destination": 0, "destination_ambiguous": 0, "destination_weak": 0, "unmatched": 0, "errors": 0,
          "tour_folders": len({p[-1] for p, _ in images if p}),
-         "destination_candidates_unavailable": candidates_read is None}
+         "destination_candidates_unavailable": candidates_read is None,
+         **folder_report(plan), "tours_without_sku": await tours_without_sku(conn, country)}
     bucket = photo_bucket()
     consecutive_errors = 0
 
-    for n, (path, f, tour_folder, tour_id, photo_tour, keep_match) in enumerate(plan, 1):
+    for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, found_tour) in enumerate(plan, 1):
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
         dest_id = found.destination_id if found else None
@@ -315,7 +386,8 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             sizes_meta.get("s3_key_large"), sizes_meta.get("s3_key_small"), sizes_meta.get("width"),
             sizes_meta.get("height"), sizes_meta.get("bytes"), sizes_meta.get("sha256"),
             modified, error, keep_match, rematch, sizes_meta.get("s3_key_original"),
-            sizes_meta.get("s3_key_medium"), sizes_meta.get("credit"))
+            sizes_meta.get("s3_key_medium"), sizes_meta.get("credit"),
+            found_tour.rule if found_tour.rule in (SKU, NAME) else None)
         if progress and (n % 10 == 0 or n == len(images)):
             await progress(step=country, done=n, total=len(images))
         if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:

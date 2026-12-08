@@ -10,6 +10,10 @@ Payload: {"folders": [{"country", "folder_id"}] (default: sync.CON_FOLDERS), "li
 AA-844: a daily schedule (AA-CIS-Infra ops-probe Lambda, 21:00 UTC = 04:00 ICT) calls
 POST /admin/photos/sync/schedule -> enqueue_scheduled(): one incremental job per CON country,
 idempotent per UTC day. /admin/photos/summary reports the latest scheduled day (last_scheduled).
+
+AA-1367: each folder result carries the folder rules (folders_by_sku / _by_name / _unmatched / _sku_duplicate), the
+photos matched by SKU and by name, the active tours of the country without a SKU and folder_report (the folders still
+to rename). The name fallback follows the setting cis.content.photo_sync.name_fallback.
 """
 from __future__ import annotations
 
@@ -62,9 +66,11 @@ async def run(ctx: JobContext) -> dict:
     finally:
         await conn.close()
         await client.aclose()
-    totals = {k: sum(r[k] for r in summary["folders"]) for k in
+    # AA-1367: the folder rules (sku / name / unmatched / duplicate SKU) and the photos matched by each rule too
+    totals = {k: sum(r.get(k, 0) for r in summary["folders"]) for k in
               ("images", "downloaded", "unchanged", "matched_tour", "matched_destination", "destination_ambiguous",
-               "destination_weak", "unmatched", "errors")}
+               "destination_weak", "unmatched", "errors", "matched_by_sku", "matched_by_name", "folders_by_sku",
+               "folders_by_name", "folders_unmatched", "folders_sku_duplicate", "tours_without_sku")}
     summary["totals"] = totals
     ctx.set_result(summary)
     await ctx.progress(phase="done", **totals)

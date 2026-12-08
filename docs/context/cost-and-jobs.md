@@ -141,6 +141,15 @@
   (Platform › Alert recipients, below) plus `ALERT_EMAIL_TO` (Terraform fallback, always included), deduplicated,
   all in one message; pending rows get nothing. When `ALERTS_TOPIC_ARN` is set the job first reconciles the table
   with SNS (best effort). Nobody to mail = `skipped`. Template `test` = the page's "Send test e-mail".
+  **Role mailboxes (AA-1384, business owner decision D16):** every CIS system e-mail goes out From `SES_FROM_ADDRESS`
+  (the verified SES sender; IAM pins it) with **Reply-To** the mailbox of its role, from the setting
+  `cis.platform.mail_role_mailboxes` (Platform › Settings, area platform, CIS 529; default technical
+  `admin@adventure.asia`, agency `sales@adventure.asia`, supplier `info@adventure.asia`). Roles
+  (`shared/mail_roles.py` `KIND_ROLES`): technical = `ops_alert_email`, `report_email`, `staff_invite_email`,
+  `staff_security_notice_email`; agency = `tour_notice_email`. The roles listed in `copy_roles` (default agency and
+  supplier) also get a blind copy, **in prod only** (`ENVIRONMENT=prod`; outside prod the recipients are test or staff
+  addresses). AA-Booking reads the same value through `catalog.v_mail_role_mailboxes_v1` (CIS 530); the CRM keeps its own
+  key on the CRM tab. A role mailbox can never be a staff account (`create_staff` answers 400 `role_mailbox`).
   **Jev credit (AA-845):** the same job sends `jev_credit_exhausted` (queued when the AA-720 402 bell
   `platform.jev_credit.exhausted` is written) and `jev_credit_low` (`shared/jev_credit.py`: estimated TypeSafe
   credit = AI providers › Jev credit top-ups − logged typesafe spend, below $3 → bell `platform.jev_credit.low`; checked
