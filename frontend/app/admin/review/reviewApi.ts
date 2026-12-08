@@ -6,6 +6,7 @@
 import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace } from "@/lib/reviewDays";
+import { assignQuery } from "@/lib/reviewPolicy";
 
 export type ReviewRaw = Record<string, unknown> & {
   id: string | number;
@@ -31,6 +32,8 @@ export type ReviewQueueQuery = {
   // "all" = no filter; "elephant_riding" = only the elephant-riding policy reviews (AA-1049); "none" = without them
   // (AA-1190)
   policy?: string;
+  // AA-1368: the reviewer filter (all | me | none | late | today, lib/reviewPolicy.ts)
+  assign?: string;
 };
 
 // AA-739: paging and filters run on the server (the page used to filter a 20-row slice).
@@ -44,6 +47,7 @@ export function fetchReviewQueue(q: ReviewQueueQuery): Promise<ReviewQueueRespon
   if (q.score && q.score !== "all") qs.set("score", q.score);
   if (q.tourId) qs.set("tour_id", q.tourId);
   if (q.policy && q.policy !== "all") qs.set("policy", q.policy);
+  for (const [k, v] of Object.entries(assignQuery(q.assign))) qs.set(k, v);
   return apiGet<ReviewQueueResponse>(`/api/admin/review-queue?${qs.toString()}`, { admin: true });
 }
 
@@ -53,10 +57,31 @@ export function approveReview(id: string): Promise<unknown> {
 
 // AA-916 WM-07 — Reject / Dismiss carry the reason chip (`reason_code`, a reason-only writing signal). The body is
 // optional on the API, so a call without a code keeps the old behaviour.
-export function rejectReview(id: string, reasonCode?: ReasonCode): Promise<unknown> {
+// AA-1368 — Reject is the reviewer's "fix" decision: `note` tells the writer what to fix (kept on the review row).
+export function rejectReview(id: string, reasonCode?: ReasonCode, note?: string): Promise<unknown> {
+  const body = { ...(reasonCode ? { reason_code: reasonCode } : {}), ...(note?.trim() ? { note: note.trim() } : {}) };
   return apiSend(`/api/admin/review-queue/${id}/reject`, {
-    method: "POST", admin: true, body: reasonCode ? { reason_code: reasonCode } : undefined,
+    method: "POST", admin: true, body: Object.keys(body).length ? body : undefined,
   });
+}
+
+// ── AA-1368: the reviewer and due date ──
+export type Reviewer = { id: string; name: string; role: string; is_business_owner: boolean; is_owner: boolean;
+  is_default: boolean };
+export type ReviewersResponse = { reviewers: Reviewer[]; due_days: number; default_due_at: string;
+  default_choice: string };
+
+export function fetchReviewers(): Promise<ReviewersResponse> {
+  return apiGet<ReviewersResponse>("/api/admin/review-queue/reviewers", { admin: true });
+}
+
+export type AssignRequest = { review_ids?: string[]; all_unassigned?: boolean; policy?: string;
+  assignee_id?: string; due_date?: string };
+export type AssignResult = { assigned: number; skipped: number; review_ids: string[];
+  assignee: { id: string; name: string }; due_at: string };
+
+export function assignReviews(body: AssignRequest): Promise<AssignResult> {
+  return apiSend(`/api/admin/review-queue/assign`, { method: "POST", admin: true, body }) as Promise<AssignResult>;
 }
 
 export function dismissReview(id: string, reasonCode?: ReasonCode): Promise<unknown> {

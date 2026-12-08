@@ -21,7 +21,7 @@ import { MY_WORK_TILES, knownTiles, splitBands, tileDef, tileHref, totalWaiting 
 import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
-import { policyFromSearch, reviewLinkFromSearch } from "./reviewPolicy.ts";
+import { assignQuery, policyFromSearch, reviewLinkFromSearch } from "./reviewPolicy.ts";
 import { erasureTabFromSearch } from "./erasureView.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
@@ -88,9 +88,17 @@ test("5b. AA-1190 target pages read the new filters", () => {
   assert.equal(policyFromSearch("?policy=elephant_riding"), "elephant_riding");
   assert.equal(policyFromSearch("?policy=nope"), "all");
   assert.equal(policyFromSearch(""), "all");
-  assert.deepEqual(reviewLinkFromSearch("?policy=none"), { policy: "none", tourId: null });
-  assert.deepEqual(reviewLinkFromSearch("policy=elephant_riding&tour_id=t-1"), { policy: "elephant_riding", tourId: "t-1" });
-  assert.deepEqual(reviewLinkFromSearch("?tour_id="), { policy: "all", tourId: null });
+  assert.deepEqual(reviewLinkFromSearch("?policy=none"), { policy: "none", tourId: null, assign: "all" });
+  assert.deepEqual(reviewLinkFromSearch("policy=elephant_riding&tour_id=t-1"),
+    { policy: "elephant_riding", tourId: "t-1", assign: "all" });
+  assert.deepEqual(reviewLinkFromSearch("?tour_id="), { policy: "all", tourId: null, assign: "all" });
+  // AA-1368: My work's "assigned to you" tile and the due filters
+  assert.deepEqual(reviewLinkFromSearch("?assignee=me"), { policy: "all", tourId: null, assign: "me" });
+  assert.equal(reviewLinkFromSearch("?due=late").assign, "late");
+  assert.equal(reviewLinkFromSearch("?assignee=someone").assign, "all");
+  assert.deepEqual(assignQuery("me"), { assignee: "me" });
+  assert.deepEqual(assignQuery("today"), { due: "today" });
+  assert.deepEqual(assignQuery("all"), {});
   assert.match(read("app/admin/review/page.tsx"), /reviewLinkFromSearch\(useSearchParams\(\)\.toString\(\)\)/);
   assert.match(read("app/admin/platform/settings/SettingsRegistry.tsx"), /params\.get\("pending"\) === "1"/);
   const items = [{ proposals: [] }, { proposals: [{ id: "a" }, { id: "b" }] }, { proposals: [{ id: "c" }] }];

@@ -2,9 +2,11 @@
 # Moved verbatim out of the single admin_pipeline.py module (AA-1097); see __init__.py.
 
 import re
+from datetime import datetime, timezone
 from fastapi import Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from typing import Optional
+from api.core.tenant_scope import staff_id_of
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
 from shared.tour_liveness import live_source_exists_sql, live_source_sql
@@ -116,6 +118,10 @@ NO_POLICY_FILTER = "none"
 # means no filter. The admin page sends only these (frontend/lib/reviewPolicy.ts).
 REVIEW_STATUS_FILTERS = ("pending", "approved", "rejected", "skipped", "superseded", "dismissed", "all")
 REVIEW_SCORE_FILTERS = ("all", "critical", "low", "ok")
+# AA-1368: the reviewer filter (me = the caller, none = unassigned, or a staff id) and the due filter (root ADR 0025:
+# late = past due, today = due by 23:59 ICT today and not late).
+REVIEW_ASSIGNEE_FILTERS = ("all", "me", "none")
+REVIEW_DUE_FILTERS = ("all", "late", "today")
 
 
 def _review_policy_filters() -> tuple[str, ...]:
@@ -123,8 +129,13 @@ def _review_policy_filters() -> tuple[str, ...]:
     return ("all", policy_review.FILTER_VALUE, NO_POLICY_FILTER)
 
 
-def _check_review_queue_filters(status: str, score: str, policy: Optional[str]) -> None:
+def _check_review_queue_filters(status: str, score: str, policy: Optional[str], assignee: Optional[str] = None,
+                                due: Optional[str] = None) -> None:
     """422 for a Review Queue filter value the queue does not know (never a 500 from the enum cast)."""
+    if assignee is not None and assignee not in REVIEW_ASSIGNEE_FILTERS and not _is_uuid(assignee):
+        raise HTTPException(status_code=422, detail="assignee must be all, me, none or a staff id")
+    if due is not None and due not in REVIEW_DUE_FILTERS:
+        raise HTTPException(status_code=422, detail=f"due must be one of {', '.join(REVIEW_DUE_FILTERS)}")
     if status not in REVIEW_STATUS_FILTERS:
         raise HTTPException(status_code=422, detail=f"status must be one of {', '.join(REVIEW_STATUS_FILTERS)}")
     if score not in REVIEW_SCORE_FILTERS:
@@ -138,7 +149,8 @@ _REVIEW_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
 
 def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Optional[str] = None, score: str = "all",
-                        tour_id: Optional[str] = None, policy: Optional[str] = None
+                        tour_id: Optional[str] = None, policy: Optional[str] = None, assignee: Optional[str] = None,
+                        due: Optional[str] = None, viewer_id: Optional[str] = None
                         ) -> tuple[list[str], list, list[str], list]:
     """The Review Queue's WHERE clauses and parameters ($1 = tenant, more appended in order), plus the facet copy that
     ignores the country / score / tour filters. One builder for the page (admin_review_queue) and the My work tile
@@ -171,14 +183,38 @@ def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Opt
     elif policy == NO_POLICY_FILTER:
         # AA-1190: the rows a reviewer can decide now, without the policy reviews (My work's "ready to review")
         where.append(f"NOT {policy_review.row_is_policy_sql('rq')}")
+    _assignment_where(where, params, assignee=assignee, due=due, viewer_id=viewer_id)
     return where, params, facet_where, facet_params
 
 
-async def review_queue_summary(conn, *, status: str = "pending", policy: Optional[str] = None) -> dict:
+def _assignment_where(where: list[str], params: list, *, assignee: Optional[str], due: Optional[str],
+                      viewer_id: Optional[str]) -> None:
+    """AA-1368: the reviewer and due filters, appended in place. ``me`` without a known caller matches nothing."""
+    from services.quality import review_assignment as ra
+    target = {"me": viewer_id if viewer_id and _is_uuid(viewer_id) else None}.get(assignee or "", assignee)
+    if assignee == "none":
+        where.append("rq.assigned_to IS NULL")
+    elif assignee == "me" and target is None:
+        where.append("FALSE")
+    elif target and target != "all":
+        params.append(target)
+        where.append(f"rq.assigned_to = ${len(params)}::uuid")
+    if due in ("late", "today"):
+        now = datetime.now(timezone.utc)
+        params.append(now)
+        where.append(f"rq.due_at < ${len(params)}" if due == "late" else
+                     f"rq.due_at >= ${len(params)} AND rq.due_at <= ${len(params) + 1}")
+        if due == "today":
+            params.append(ra.end_of_day(ra.ict_day(now)))
+
+
+async def review_queue_summary(conn, *, status: str = "pending", policy: Optional[str] = None,
+                               assignee: Optional[str] = None, viewer_id: Optional[str] = None) -> dict:
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
     of them was queued. Same FROM / WHERE as the page's total."""
-    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy)
+    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy, assignee=assignee,
+                                                  viewer_id=viewer_id)
     row = await conn.fetchrow(f"""
         SELECT count(*) AS n, min(rq.created_at) AS oldest FROM silver_aa_internal.review_queue rq
         JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
@@ -198,6 +234,8 @@ async def admin_review_queue(
     score: str = "all",
     tour_id: Optional[str] = None,
     policy: Optional[str] = None,
+    assignee: Optional[str] = None,
+    due: Optional[str] = None,
 ):
     """AA-739: server-side paging + filters (country, score band, tour) and full facets, so the
     page no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only
@@ -210,7 +248,7 @@ async def admin_review_queue(
     An unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
     from services.quality import approve_gate, policy_review
     verify_admin_secret(x_admin_secret)
-    _check_review_queue_filters(status, score, policy)
+    _check_review_queue_filters(status, score, policy, assignee, due)
     pool = request.app.state.pool
     tenant_id = _REVIEW_TENANT_ID
     page = max(1, page)
@@ -218,7 +256,8 @@ async def admin_review_queue(
     offset = (page - 1) * page_size
 
     where, params, facet_where, facet_params = _review_queue_where(
-        tenant_id, status=status, country=country, score=score, tour_id=tour_id, policy=policy)
+        tenant_id, status=status, country=country, score=score, tour_id=tour_id, policy=policy, assignee=assignee,
+        due=due, viewer_id=staff_id_of(request))
     where_sql = " AND ".join(where)
 
     async with pool.acquire() as conn:
@@ -237,7 +276,10 @@ async def admin_review_queue(
                    rq.escalate_detail::text AS escalate_detail,
                    ({policy_review.row_is_policy_sql('rq')}) AS is_policy_review,
                    (pt.master_status::text = 'inactive' AND pt.master_status_reason = 'policy_hold') AS policy_held,
-                   (pt.generated_content_id = rq.generated_content_id) AS is_master_version
+                   (pt.generated_content_id = rq.generated_content_id) AS is_master_version,
+                   rq.assigned_to::text AS assigned_to, rq.assigned_at, rq.due_at, rq.reviewer_notes,
+                   au.display_name AS assignee_display_name, au.username AS assignee_username,
+                   au.is_active AS assignee_active
             FROM silver_aa_internal.review_queue rq
             JOIN silver_aa_internal.generated_content gc ON gc.id = rq.generated_content_id
             -- AA-739: latest evaluation only; a plain LEFT JOIN repeated a row per evaluation.
@@ -249,6 +291,7 @@ async def admin_review_queue(
             ) qs ON TRUE
             JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
             LEFT JOIN gold_aa_internal.published_tours pt ON pt.tour_id = rq.tour_id
+            LEFT JOIN shared.admin_users au ON au.id = rq.assigned_to   -- AA-1368: the reviewer's name
             WHERE {where_sql}
             ORDER BY rq.created_at DESC
             LIMIT {page_size} OFFSET {offset}
@@ -348,6 +391,9 @@ async def admin_review_queue(
             "duration":           r["duration"],
             # AA-1049: the elephant-riding policy review (null for any other row)
             "policy_review":      _policy_review_view(r, policy_gate) if r.get("is_policy_review") else None,
+            # AA-1368: the reviewer, the due date and its state (null = unassigned); the fix note of a rejected row
+            "assignment":         _assignment_view(r),
+            "reviewer_notes":     r.get("reviewer_notes"),
         })
 
     return {
@@ -358,6 +404,19 @@ async def admin_review_queue(
                                  if f["country"]],
                    "policy_reviews": sum(int(f.get("policy_n") or 0) for f in facet_rows)},
     }
+
+
+def _assignment_view(r) -> Optional[dict]:
+    """AA-1368: the row's reviewer and due date as the page shows them, or None when unassigned."""
+    from services.quality import review_assignment as ra
+    if not r.get("assigned_to"):
+        return None
+    due = r.get("due_at")
+    name = ra.display_name({"display_name": r.get("assignee_display_name"), "username": r.get("assignee_username")})
+    return {"assignee_id": r["assigned_to"], "assignee_name": name, "assignee_active": bool(r.get("assignee_active")),
+            "assigned_at": r["assigned_at"].isoformat() if r.get("assigned_at") else None,
+            "due_at": due.isoformat() if due else None,
+            "due_state": ra.due_state(due, datetime.now(timezone.utc)) if r["review_status"] == "pending" else None}
 
 
 def _policy_review_view(r, policy_gate: dict) -> dict:
@@ -399,6 +458,9 @@ async def admin_approve_review(
             await _record_grounding_approved_outcome(request.app.state.pool, review_id)
         except Exception:
             logger.warning("approve_grounding_outcome_failed", review_id=review_id, exc_info=True)
+        from services.quality import review_assignment as ra   # AA-1368: "sell", one audit row (best-effort)
+        await ra.record_decision(request.app.state.pool, review_id, "sell",
+                                 actor=f"admin:{staff_id_of(request) or '-'}")
     return result
 
 
@@ -525,8 +587,10 @@ async def admin_label_review_claim(review_id: str, body: ClaimLabelBody, request
 
 
 class ReviewReasonBody(BaseModel):
-    """AA-916 WM-06 — optional body of reject / dismiss: why (one-click chip). An unknown code is a 422."""
+    """AA-916 WM-06 — optional body of reject / dismiss: why (one-click chip). An unknown code is a 422. AA-1368:
+    ``note`` (reject only) = what the writer should fix, kept in review_queue.reviewer_notes."""
     reason_code: Optional[ReasonCode] = None
+    note: Optional[str] = Field(None, max_length=2000)
 
 
 @router.post("/review-queue/{review_id}/reject")
@@ -542,6 +606,10 @@ async def admin_reject_review(
     out = await reject_review(review_id=review_id, request=request, tenant=None)
     await _record_review_reason(request.app.state.pool, review_id, "reject", body.reason_code if body else None,
                                 x_admin_user_id)
+    from services.quality import review_assignment as ra   # AA-1368: "fix" with the writer's note, one audit row
+    note = ((body.note or "").strip() or None) if body else None
+    await ra.record_decision(request.app.state.pool, review_id, "fix", note=note,
+                             actor=f"admin:{staff_id_of(request) or '-'}")
     return out
 
 

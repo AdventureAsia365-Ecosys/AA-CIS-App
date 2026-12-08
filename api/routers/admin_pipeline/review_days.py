@@ -252,4 +252,7 @@ async def admin_review_publish(review_id: str, request: Request, body: AttestBod
     if tour_id is None:
         raise HTTPException(status_code=404, detail="review not found")
     out = await publish_open_draft(request, tour_id, attest=body, review=ReviewPublish(review_id))
+    from api.core.tenant_scope import staff_id_of   # AA-1368: a publish is the "sell" decision, one audit row
+    from services.quality import review_assignment as ra
+    await ra.record_decision(request.app.state.pool, review_id, "sell", actor=f"admin:{staff_id_of(request) or '-'}")
     return {**out, "review_id": review_id}

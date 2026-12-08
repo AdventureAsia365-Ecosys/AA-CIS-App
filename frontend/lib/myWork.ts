@@ -13,7 +13,7 @@ import type { Capability } from "./rbac";
 
 export type MyWorkKey =
   | "settings_to_approve" | "compliance_exceptions_to_approve" | "erasure_to_approve"
-  | "review_waiting" | "supply_drafts" | "supply_no_description" | "aa_content_drafts" | "compliance_holds"
+  | "review_assigned_to_me" | "review_waiting" | "supply_drafts" | "supply_no_description" | "aa_content_drafts" | "compliance_holds"
   | "ops_open_problems" | "review_held_by_policy" | "place_cards_to_review" | "tours_without_cover";
 
 /** AA-1190: the bands of the page, in display order (the backend sends each tile's band). */
@@ -33,6 +33,8 @@ export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   { key: "settings_to_approve", capability: "settings.approve", path: "/admin/platform/settings" },
   { key: "compliance_exceptions_to_approve", capability: "compliance.write", path: "/admin/platform/compliance" },
   { key: "erasure_to_approve", capability: "tenant.write", path: "/admin/tenants/data-erasure" },
+  // AA-1368: the caller's own assigned Review Queue rows (not counted: they are in the two Review Queue tiles too)
+  { key: "review_assigned_to_me", capability: "review.act", path: "/admin/review" },
   { key: "review_waiting", capability: "review.act", path: "/admin/review" },
   { key: "supply_drafts", capability: "content.write", path: "/admin/supply-content" },
   { key: "supply_no_description", capability: "content.write", path: "/admin/supply-content" },

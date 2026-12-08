@@ -483,7 +483,7 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
        for a in ("approve", "publish")},
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT for a in ("reject", "dismiss", "supersede")},
-    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT,   # AA-845: one sentence "unsupported"
+    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT, **{(m, "/admin/review-queue/" + p): REVIEW_ACT for m, p in (("GET", "reviewers"), ("POST", "assign"))},  # noqa: E501 — AA-845 one sentence "unsupported"; AA-1368 reviewer picker + assign
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

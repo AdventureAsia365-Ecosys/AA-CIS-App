@@ -124,6 +124,16 @@ function codesFromSummary(summary: string): string[] {
   return [...new Set(codes)];
 }
 
+/** AA-1368: the row's reviewer and due date (null = unassigned); due_state is null once the row is decided. */
+export type Assignment = {
+  assignee_id: string;
+  assignee_name: string;
+  assignee_active: boolean;
+  assigned_at: string | null;
+  due_at: string | null;
+  due_state: "late" | "today" | "upcoming" | null;
+};
+
 export type ReviewItem = {
   id: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -149,6 +159,7 @@ export type ReviewItem = {
   hint: string;
   // AA-1049: the elephant-riding policy review (server-computed; null for any other row).
   policyReview: PolicyReview | null;
+  assignment: Assignment | null;
   // Client-only: set while a non-blocking regenerate job is in flight for this row (AA-719).
   regenerating?: boolean;
 };
@@ -226,5 +237,6 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     retryable: r.retryable !== false,
     hint: typeof r.hint === "string" ? r.hint : "",
     policyReview: r.policy_review && typeof r.policy_review === "object" ? (r.policy_review as PolicyReview) : null,
+    assignment: r.assignment && typeof r.assignment === "object" ? (r.assignment as Assignment) : null,
   };
 }

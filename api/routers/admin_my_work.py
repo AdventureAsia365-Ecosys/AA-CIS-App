@@ -11,6 +11,8 @@ says which band it belongs to and whether it counts toward the page's total.
       settings_to_approve               approve   settings.approve   /admin/platform/settings?pending=1&app=<app>
       compliance_exceptions_to_approve  approve   compliance.write   /admin/platform/compliance?tab=exceptions
       erasure_to_approve                approve   tenant.write (*)   /admin/tenants/data-erasure?tab=offboarding
+      review_assigned_to_me             approve   review.act         /admin/review?assignee=me (AA-1368; not counted:
+                                                                     its rows are in the two Review Queue tiles too)
       review_waiting                    approve   review.act         /admin/review?policy=none
       supply_drafts                     work      content.write      /admin/supply-content?has_draft=1
       supply_no_description             work      content.write      /admin/supply-content?status=draft
@@ -60,6 +62,7 @@ from api.core.staff_authz import (
     COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE,
     TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
 )
+from api.core.tenant_scope import staff_id_of
 
 logger = structlog.get_logger()
 
@@ -78,6 +81,7 @@ class Viewer:
     perms: frozenset[str]
     actor: Optional[str] = None
     is_business_owner: bool = False
+    staff_id: Optional[str] = None   # AA-1368: the caller's admin_users.id (the "assigned to me" tile)
 
 
 async def _settings_to_approve(conn, viewer: Viewer) -> dict:
@@ -100,6 +104,11 @@ async def _erasure_to_approve(conn, _viewer: Viewer) -> dict:
 async def _review_waiting(conn, _viewer: Viewer) -> dict:
     from api.routers.admin_pipeline.review import NO_POLICY_FILTER, review_queue_summary
     return await review_queue_summary(conn, status="pending", policy=NO_POLICY_FILTER)
+
+
+async def _review_assigned(conn, viewer: Viewer) -> dict:
+    from api.routers.admin_pipeline.review import review_queue_summary
+    return await review_queue_summary(conn, status="pending", assignee="me", viewer_id=viewer.staff_id)
 
 
 async def _review_held(conn, _viewer: Viewer) -> dict:
@@ -172,6 +181,7 @@ TILES: tuple[Tile, ...] = (
          APPROVE),
     Tile("erasure_to_approve", TENANT_WRITE, {"tab": "offboarding"}, _erasure_to_approve, APPROVE,
          roles=("admin",)),
+    Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me"}, _review_assigned, APPROVE, counts_toward_total=False),
     Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE),
     Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts),
     Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description),
@@ -241,7 +251,6 @@ def _actor(request: Request) -> Optional[str]:
 async def _is_business_owner(request: Request, conn) -> bool:
     """The caller carries the business-owner mark (shared.admin_users.is_business_owner). False when unknown: the
     platform tile is a count that links to the status page, which applies the same rule itself."""
-    from api.core.tenant_scope import staff_id_of
     from api.services.ops_assist.evidence import BUSINESS_OWNER_SQL
 
     sid = staff_id_of(request)
@@ -260,7 +269,8 @@ async def my_work_summary(request: Request, principal: StaffPrincipal = Depends(
         owner = False
         if any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
             owner = await _is_business_owner(request, conn)
-        viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner)
+        viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner,
+                        staff_id=staff_id_of(request))
         tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner)
         out = [await _one(conn, t, viewer) for t in tiles]
     return MyWorkSummary(role=principal.role, tiles=out, generated_at=datetime.now(timezone.utc))

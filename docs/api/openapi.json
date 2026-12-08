@@ -937,6 +937,59 @@
         "title": "ApproveRequest",
         "type": "object"
       },
+      "AssignBody": {
+        "properties": {
+          "all_unassigned": {
+            "default": false,
+            "title": "All Unassigned",
+            "type": "boolean"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy"
+          },
+          "review_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Review Ids",
+            "type": "array"
+          }
+        },
+        "title": "AssignBody",
+        "type": "object"
+      },
       "AssignRequest": {
         "properties": {
           "destination_id": {
@@ -12143,8 +12196,20 @@
         "type": "object"
       },
       "ReviewReasonBody": {
-        "description": "AA-916 WM-06 — optional body of reject / dismiss: why (one-click chip). An unknown code is a 422.",
+        "description": "AA-916 WM-06 — optional body of reject / dismiss: why (one-click chip). An unknown code is a 422. AA-1368:\n``note`` (reject only) = what the writer should fix, kept in review_queue.reviewer_notes.",
         "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
           "reason_code": {
             "anyOf": [
               {
@@ -50965,6 +51030,38 @@
             }
           },
           {
+            "in": "query",
+            "name": "assignee",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee"
+            }
+          },
+          {
+            "in": "query",
+            "name": "due",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Due"
+            }
+          },
+          {
             "in": "header",
             "name": "x-admin-secret",
             "required": false,
@@ -51018,6 +51115,142 @@
           }
         },
         "summary": "Admin Review Queue",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/assign": {
+      "post": {
+        "operationId": "admin_review_assign_admin_review_queue_assign_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Review Queue rows to a reviewer with a due date",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/reviewers": {
+      "get": {
+        "operationId": "admin_review_reviewers_admin_review_queue_reviewers_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Staff who may review, the default first, and the default due date",
         "tags": [
           "admin-pipeline"
         ]

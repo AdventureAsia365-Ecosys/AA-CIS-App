@@ -922,6 +922,25 @@ out only while two-person approval is on. The Review Queue tile counts `policy=n
 elephant-riding policy reviews, also on the page as "Without a policy hold"); "Held by policy" (`policy=elephant_riding`)
 and Place cards are watch tiles, never in the total.
 
+**Review Queue reviewer and due date (AA-1368, S308; CIS 533).** Each pending Review Queue row has a reviewer
+(`review_queue.assigned_to`, an `admin_users.id`, no FK) and a deadline (`due_at`, the end of an ICT day). The page's
+Reviewer column shows the name and a chip (Late, Due today, or the day); the Reviewer filter is `?assignee=me|none` or
+`?due=late|today` (`_assignment_where` in `api/routers/admin_pipeline/review.py`, the same WHERE as the page). "Assign
+selected" and "Assign unassigned" (every unassigned pending row of the page's policy filter) call
+`POST /admin/review-queue/assign` with a reviewer from `GET /admin/review-queue/reviewers` (active staff whose role or
+custom role holds `review.act`, no viewer, no Dev E2E mailbox; the default reviewer first) and a due day; both routes
+need `review.act`, and assigning grants nothing (approve still runs the approve gate and the two-person rule). Approve
+is the reviewer's "sell", Reject with an optional note (`reviewer_notes`) the "fix"; approve, reject and the review
+workspace's Publish to Master each write one `review.decided` row in `acp_shared.audit_log` (decision, assignee, due
+date, late or not), an assignment one `review.assigned` row. Settings (`services/quality/review_assignment.py`):
+`cis.content.review.due_days` (default 3), `.default_reviewer` (`business_owner`, the fallback `platform_owner`),
+`.auto_assign` and `.reminders_enabled` (both on), `.reminder_hour_ict` (8). The daily job `review_assignment_tick`
+(queued by the ops metrics sampler once per ICT day from that hour) assigns the unassigned pending rows (and the rows
+of a reviewer who can no longer review) to the default reviewer, then writes one bell row per reviewer
+(`review.assignment.reminder`, roles admin and content, deduplicated per reviewer and day). My work's
+`review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
+(the same rows are in the two Review Queue tiles).
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)

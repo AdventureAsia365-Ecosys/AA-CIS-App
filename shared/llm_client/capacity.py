@@ -110,6 +110,7 @@ KIND_LINES: dict[str, Optional[str]] = {
     "place_geocode": None, "place_relocate": None, "place_shape": None,
     "quality_funnel_watch": None,  # AA-900: the nightly quality digest from a stored CIS-08 run (database reads only)
     "recompute": None, "report_email": None,
+    "review_assignment_tick": None,  # AA-1368: the daily Review Queue auto-assign and reminders (database only)
     "report_generate": None, "retention_cost_explorer_snapshot": None, "retention_decision_log": None,
     "retention_job": None, "retention_llm_call_log": None, "retention_tenant_api_usage": None,
     "retention_llm_cassette": None,  # AA-1186: the cassette's 30-day delete (database only, no LLM call)

@@ -49,6 +49,9 @@ export const MY_WORK = defineMessages(
     unavailable: "Not available yet",
     open: "Open",
     updated: (at: string) => `Updated ${at}`,
+    review_assigned_to_me: "Review Queue: assigned to you",
+    review_assigned_to_me_info: "Held tours you were asked to read and decide (sell or send back to fix), with their "
+      + "due dates. Not added to the total: the same rows are in the Review Queue tiles below (filter: Assigned to me).",
     review_waiting: "Review Queue: ready to review",
     review_waiting_info: "Rewrites the quality gate held for a person, without the rows held by a policy (filter: "
       + "pending, Without a policy hold).",
@@ -115,6 +118,9 @@ export const MY_WORK = defineMessages(
     unavailable: "Chưa có",
     open: "Mở",
     updated: (at: string) => `Cập nhật ${at}`,
+    review_assigned_to_me: "Review Queue: giao cho bạn",
+    review_assigned_to_me_info: "Các tour bị giữ bạn được giao đọc và quyết định (bán hoặc trả về sửa), kèm hạn duyệt. "
+      + "Không cộng vào tổng: cùng các dòng này đã nằm trong các ô Review Queue bên dưới (bộ lọc: Giao cho tôi).",
     review_waiting: "Review Queue: sẵn sàng duyệt",
     review_waiting_info: "Các bản viết lại bị cổng chất lượng giữ lại chờ người duyệt, trừ dòng bị giữ theo chính sách "
       + "(bộ lọc: pending, Without a policy hold).",
