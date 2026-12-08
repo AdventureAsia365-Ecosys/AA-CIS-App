@@ -61,7 +61,8 @@ class _Pool:
 
 
 def _request(conn):
-    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_Pool(conn))))
+    # headers: the bell reads the caller's staff id (AA-1368: a review reminder shows only to its reviewer)
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_Pool(conn))), headers={})
 
 
 # ── 1. notifications list: jsonb payload arrives as a string ────────────────────────────────────

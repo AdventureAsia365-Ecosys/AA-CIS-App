@@ -97,6 +97,14 @@ function useAssignForm(target: AssignTarget, onDone: (result: AssignResult) => v
 
 const NOTE = { fontSize: TYPE.small, color: K.danger } as const;
 
+type AssignForm = ReturnType<typeof useAssignForm>;
+
+/** A reviewer and a day are picked, and there is something to assign: the selection, or a view whose unassigned
+ *  count has loaded and is above zero. */
+function canSubmit(f: AssignForm, selected: boolean, count: number | null): boolean {
+  return !!f.reviewerId && !!f.dueDay && (selected || !!count);
+}
+
 export function AssignModal({ target, onClose, onDone }: {
   target: AssignTarget;
   onClose: () => void;
@@ -104,9 +112,7 @@ export function AssignModal({ target, onClose, onDone }: {
 }) {
   const t = useT(A);
   const f = useAssignForm(target, onDone, t("assignFailed"));
-  const { data, isLoading, isError } = f.query;
   const selected = "ids" in target;
-  const nobody = !isLoading && !isError && f.reviewers.length === 0;
   const count = useUnassignedCount(target);
 
   return (
@@ -116,12 +122,24 @@ export function AssignModal({ target, onClose, onDone }: {
       title={selected ? t("titleSelected", target.ids.length) : t("titleUnassigned")}
       width={520}
       footer={
-        <AssignFooter busy={f.busy} ready={!!f.reviewerId && !!f.dueDay && (selected || !!count)} onCancel={onClose}
-          onSubmit={f.submit} />
+        <AssignFooter busy={f.busy} ready={canSubmit(f, selected, count)} onCancel={onClose} onSubmit={f.submit} />
       }
     >
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{t("body")}</p>
       {count !== null && <ViewCount count={count} />}
+      <AssignFields f={f} />
+      {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
+    </Modal>
+  );
+}
+
+/** The dialog's reviewer picker and due day (with the load / nobody-may-review notes above them). */
+function AssignFields({ f }: { f: AssignForm }) {
+  const t = useT(A);
+  const { data, isLoading, isError } = f.query;
+  const nobody = !isLoading && !isError && f.reviewers.length === 0;
+  return (
+    <>
       {isError && <p style={NOTE}>{t("loadFailed")}</p>}
       {nobody && <p style={NOTE}>{t("noReviewers")}</p>}
       <div style={{ display: "grid", gap: SPACE.md }}>
@@ -134,12 +152,10 @@ export function AssignModal({ target, onClose, onDone }: {
         </Field>
         <Field label={t("dueDate")} hint={data ? t("dueHint", data.due_days) : undefined}>
           <DateField value={f.dueDay} onChange={f.setDay} min={ictDay(new Date())} max={latestDueDay()}
-            disabled={f.busy}
-            aria-label={t("dueDate")} />
+            disabled={f.busy} aria-label={t("dueDate")} />
         </Field>
       </div>
-      {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
-    </Modal>
+    </>
   );
 }
 
