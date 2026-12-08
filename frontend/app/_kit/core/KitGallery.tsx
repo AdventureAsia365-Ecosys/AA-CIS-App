@@ -15,14 +15,17 @@
 // consequence, `useConfirm()` awaiting the answer) and the toasts, with the undoable toast (its own ToastProvider, so
 // the gallery works in an app shell without one). AA-1226 adds the ChangeDiff (an update with an enum, an id with a
 // name, an instant, a boolean and a folded unchanged field). AA-1201 opens it with the scale: every productive type
-// step, the spacing steps and the radius table (tokens.ts TYPE / TEXT, SPACE_STEPS / space(), RADIUS).
+// step, the spacing steps and the radius table (tokens.ts TYPE / TEXT, SPACE_STEPS / space(), RADIUS). AA-1234 adds the
+// KpiTile v2 tiles (link, grouped number, delta, target, sparkline, not enough data) and the NeedsYouNow states: two
+// sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
+// next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
 
 import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Archive, CalendarCheck, ChevronRight, Copy, Download, Eye, Lock, Menu, Pencil, Pin, Plus, Send, Trash2, X, XCircle,
+  Archive, CalendarCheck, ChevronRight, RefreshCw, Copy, Download, Eye, Lock, Menu, Pencil, Pin, Plus, Send, Trash2, X, XCircle,
 } from "lucide-react";
 import { Eyebrow, StatusBadge, Tabs } from "./primitives";
 import { DataTable, type ColumnDef } from "./DataTable";
@@ -35,6 +38,8 @@ import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
+import { NeedsYouNow } from "./NeedsYouNow";
+import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
@@ -454,6 +459,74 @@ function ToastButtons() {
   );
 }
 
+/** AA-1234 — the NeedsYouNow states on fixed data (the "now" of the relative examples, so every capture reads the
+ *  same): bands with one failed source (Retry brings it back), the skeleton, the trusted all clear, the zero that a
+ *  missing source keeps from being an all clear. */
+function NeedsDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const [booking, setBooking] = useState<NeedsSource["state"]>("error");
+  const go = "#kit-gallery-needs";
+  const rows: NeedsRow[] = [
+    { kind: "item", id: "bill-oct", source: "booking", band: "late", type: t("needsTypeBill"), title: t("needsBill"),
+      reason: t("needsBillReason"), since: "2026-10-01T03:00:00Z", dueAt: "2026-10-07", action: { label: t("needsPay"), href: go } },
+    { kind: "item", id: "hold-lantern", source: "booking", band: "late", type: t("needsTypeHold"), title: DEMO_TRIPS[0].name,
+      reason: t("needsHoldReason"), since: "2026-10-08T09:00:00Z", dueAt: "2026-10-09T05:00:00Z",
+      action: { label: t("needsChase"), href: go } },
+    { kind: "item", id: "price-misty", source: "booking", band: "due_today", type: t("needsTypePrice"), title: DEMO_TRIPS[1].name,
+      reason: t("needsPriceReason"), since: "2026-10-08T02:00:00Z", dueAt: "2026-10-09T10:00:00Z",
+      action: { label: t("needsReview"), href: go } },
+    { kind: "queue", id: "agency-invoices", source: "booking", band: "due_today", label: t("needsInvoices"), count: 3,
+      oldestAt: "2026-10-06T01:00:00Z", dueAt: "2026-10-09T17:00:00Z", href: go },
+    { kind: "queue", id: "covers", source: "cis", band: "waiting", label: t("needsCovers"), count: 312,
+      oldestAt: "2026-09-30T00:00:00Z", href: go, actionLabel: t("needsOpenOldest") },
+    ...[2, 3, 4].map((i): NeedsRow => ({
+      kind: "item", id: `tour-${DEMO_TRIPS[i].id}`, source: "cis", band: "waiting", type: t("needsTypeTour"),
+      title: DEMO_TRIPS[i].name, reason: t("needsTourReason"), since: `2026-10-0${i + 3}T08:00:00Z`,
+      action: { label: t("needsReview"), href: go },
+    })),
+    { kind: "queue", id: "places-held", source: "cis", band: "watch", label: t("needsPlaces"), count: 14,
+      oldestAt: "2026-09-12T00:00:00Z", countsTowardTotal: false, href: go },
+    { kind: "queue", id: "settings", source: "cis", band: "waiting", label: t("needsSettings"), count: 0, href: go },
+    { kind: "queue", id: "erasure", source: "cis", band: "waiting", label: t("needsErasure"), count: 0, href: go },
+  ];
+  const cis: NeedsSource = { id: "cis", label: "CIS", state: "ok", checkedAt: "2026-10-09T07:04:00Z" };
+  const sources: NeedsSource[] = [cis, {
+    id: "booking", label: "Booking", state: booking, checkedAt: "2026-10-09T06:40:00Z",
+    onRetry: () => setBooking("ok"),
+  }];
+  const note = (text: string) => <div style={{ fontSize: TYPE.caption, color: K.muted }}>{text}</div>;
+  return (
+    <div id="kit-gallery-needs" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+      {note(t("needsNote"))}
+      <NeedsYouNow testId="kit-gallery-needs-full" rows={rows} sources={sources} now={DEMO_NOW} perBand={3}
+        actions={(
+          <Button size="sm" variant="ghost" onClick={() => setBooking("error")}>
+            <RefreshCw size={13} /> {t("needsRefresh")}
+          </Button>
+        )} />
+      <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+          {note(t("needsLoadingNote"))}
+          <NeedsYouNow testId="kit-gallery-needs-loading" rows={undefined} now={DEMO_NOW}
+            sources={[{ ...cis, state: "loading", checkedAt: null }]} />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+          {note(t("needsClearNote"))}
+          <NeedsYouNow testId="kit-gallery-needs-clear" rows={rows.filter((r) => r.kind === "queue" && r.count === 0)}
+            now={DEMO_NOW} sources={[cis, { id: "booking", label: "Booking", state: "ok", checkedAt: "2026-10-09T07:03:00Z" }]}
+            nextJob={{ label: t("needsNext"), href: go }} />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+          {note(t("needsUnconfirmedNote"))}
+          <NeedsYouNow testId="kit-gallery-needs-unconfirmed" rows={[]} now={DEMO_NOW}
+            sources={[cis, { id: "booking", label: "Booking", state: "error", onRetry: () => {} }]}
+            nextJob={{ label: t("needsNext"), href: go }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function KitGallery() {
   const t = useT(GALLERY_MESSAGES);
   const [confirm, setConfirm] = useState<ConfirmDemo>(null);
@@ -498,6 +571,25 @@ export function KitGallery() {
           <KpiTile size="sm" label={t("kpiMargin")} value="3,980.00 USD" valueTone="success" hint={t("kpiUp")} />
           <KpiTile size="sm" label={t("kpiBookings")} value="42" />
         </div>
+      </Entry>
+
+      <Entry id="kpi-v2" title={t("kpiV2Title")}>
+        <div style={GRID}>
+          <KpiTile testId="kit-gallery-kpi-link" label={t("kpiV2Tours")} value={4859} href="#kit-gallery-kpi-v2"
+            info={t("kpiV2Info")} delta={{ value: 37, label: t("kpiV2LastWeek") }}
+            target={{ value: 5000, editHref: "#kit-gallery-kpi-v2" }}
+            trend={[4610, 4655, 4700, 4688, 4750, 4790, 4822, 4859]} />
+          <KpiTile label={t("kpiV2Lead")} value={2.4} unit="d" decimals={1}
+            delta={{ value: -12.5, percent: true, good: "down", label: t("kpiV2LastWeek") }}
+            trend={[3.1, 2.9, 3.0, 2.7, 2.6, 2.4]} />
+          <KpiTile label={t("kpiV2Margin")} value={null} notEnoughData={t("kpiV2NoCost")} trend={[]}
+            target={{ value: 18 }} unit="%" />
+          <KpiTile label={t("kpiLoading")} value={undefined} reserveHint trend={null} />
+        </div>
+      </Entry>
+
+      <Entry id="needs-you-now" title={t("needsTitle")}>
+        <NeedsDemo />
       </Entry>
 
       <Entry id="filterbar" title={t("filterTitle")}>
