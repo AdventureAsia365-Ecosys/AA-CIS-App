@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -2403,6 +2403,189 @@
      "lower": "Tắt: nhân viên nội dung tự xuất bản bản sửa của mình khi bước kiểm tự động đạt; nhanh hơn, không có người đọc thứ hai.",
      "when": "Bật khi ra mắt bản production đầu tiên, hoặc ngay khi có hơn một người sửa tour hằng ngày.",
      "example": "Với mặc định tắt (giai đoạn phát triển), nhân viên nội dung sửa một lỗi chính tả và tự xuất bản; khi bật, trưởng nhóm nội dung xuất bản."
+    }
+   }
+  },
+  {
+   "key": "cis.content.review.auto_assign",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: assign new held tours automatically",
+   "description": "Whether the daily review assignment pass (job review_assignment_tick, queued by the api's ops metrics sampler once per ICT day from cis.content.review.reminder_hour_ict) assigns every unassigned pending Review Queue row to the default reviewer (cis.content.review.default_reviewer), due cis.content.review.due_days later. It also moves a row whose reviewer was disabled or lost review.act back to the default reviewer. Off: new rows stay unassigned until someone assigns them on the Review Queue. Read by services/quality/review_assignment.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether new held tours get the default reviewer and a due date automatically once a day, so no held tour waits without an owner.",
+     "raise": "On: every held tour gets a reviewer and a due date within a day, even when nobody opens the Review Queue.",
+     "lower": "Off: a held tour waits unassigned until a person assigns it on the Review Queue; nothing reminds anyone about it.",
+     "when": "Turn it off only while the team assigns every held tour by hand, for example to split a large backlog between people.",
+     "example": "With the default (on), a tour held on Tuesday afternoon is assigned to the default reviewer on Wednesday morning."
+    },
+    "vi": {
+     "what": "Có tự động giao người duyệt mặc định và hạn duyệt cho tour bị giữ mới mỗi ngày một lần hay không, để không tour bị giữ nào chờ mà không có người phụ trách.",
+     "raise": "Bật: mọi tour bị giữ có người duyệt và hạn duyệt trong vòng một ngày, kể cả khi không ai mở Review Queue.",
+     "lower": "Tắt: tour bị giữ chờ mà không có người phụ trách tới khi có người giao trên Review Queue; không ai được nhắc về nó.",
+     "when": "Chỉ tắt khi nhóm tự giao từng tour bị giữ bằng tay, ví dụ để chia một lượng tồn lớn cho nhiều người.",
+     "example": "Với mặc định (bật), tour bị giữ chiều thứ Ba được giao cho người duyệt mặc định vào sáng thứ Tư."
+    }
+   }
+  },
+  {
+   "key": "cis.content.review.default_reviewer",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: default reviewer",
+   "description": "Who reviews a held tour when nobody chose a reviewer: the assign dialog's preselected person and the daily auto-assign. business_owner = the staff member with the business-owner marker; platform_owner = the oldest active platform owner. When that person is missing, inactive or cannot review (no review.act), the other one is used; when neither fits, the row stays unassigned. Read by services/quality/review_assignment.py.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "business_owner",
+    "platform_owner"
+   ],
+   "default_value": "business_owner",
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The person who reviews a held tour by default: the business owner, or the platform owner (the tech lead). New held tours are assigned to this person, and the assign dialog suggests them first.",
+     "raise": "business_owner: the person who approves tour content decides every held tour by default, as the business owner asked.",
+     "lower": "platform_owner: the tech lead gets the held tours by default, for example while the business owner is away.",
+     "when": "Switch to platform_owner while the business owner cannot review for a while; switch back when she returns.",
+     "example": "With the default business_owner, a new held tour is assigned to the business owner and is due a few days later."
+    },
+    "vi": {
+     "what": "Người mặc định duyệt tour bị giữ: chủ doanh nghiệp, hoặc chủ nền tảng (trưởng nhóm kỹ thuật). Tour bị giữ mới được giao cho người này và hộp thoại giao việc gợi ý người này trước.",
+     "raise": "business_owner: người duyệt nội dung tour quyết định mọi tour bị giữ theo mặc định, đúng như chủ doanh nghiệp yêu cầu.",
+     "lower": "platform_owner: trưởng nhóm kỹ thuật nhận tour bị giữ theo mặc định, ví dụ khi chủ doanh nghiệp đi vắng.",
+     "when": "Chuyển sang platform_owner khi chủ doanh nghiệp không duyệt được trong một thời gian; chuyển lại khi chị ấy quay lại.",
+     "example": "Với mặc định business_owner, tour bị giữ mới được giao cho chủ doanh nghiệp và đến hạn sau vài ngày."
+    }
+   }
+  },
+  {
+   "key": "cis.content.review.due_days",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: days to review an assigned tour",
+   "description": "How many days a reviewer has for a Review Queue row assigned to them: the due date is the end (23:59 ICT) of the day this many days after the assignment. The assign dialog proposes it and the person may pick another date; the daily auto-assign uses it as it is. A row past its due date shows Late, one due before 23:59 ICT today shows Due today. Read by services/quality/review_assignment.py. 1-30 days.",
+   "value_type": "int",
+   "unit": "days",
+   "min_value": 1,
+   "max_value": 30,
+   "allowed_values": null,
+   "default_value": 3,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many days a reviewer gets to read a held tour assigned to them and decide to sell it or send it back to fix. The Review Queue and My work show the due date and mark a late tour.",
+     "raise": "Reviewers get more time, so fewer tours show as late, but a held tour may stay off sale longer before anyone looks at it.",
+     "lower": "Held tours are decided sooner and come back on sale faster, but the reviewer gets more reminders and more tours show as late.",
+     "when": "Raise it when the reviewer is away or the queue is long for a while; lower it when held tours wait too long off sale.",
+     "example": "With the default of 3 days, a tour assigned on Monday is due at the end of Thursday (Vietnam time)."
+    },
+    "vi": {
+     "what": "Số ngày người duyệt có để đọc một tour bị giữ được giao cho mình và quyết định bán hay trả về sửa. Review Queue và My work hiện hạn duyệt và đánh dấu tour trễ hạn.",
+     "raise": "Người duyệt có thêm thời gian nên ít tour bị trễ hạn hơn, nhưng tour bị giữ có thể nằm ngoài danh sách bán lâu hơn trước khi có người xem.",
+     "lower": "Tour bị giữ được quyết định sớm hơn và quay lại bán nhanh hơn, nhưng người duyệt nhận nhiều nhắc việc hơn và nhiều tour bị trễ hạn hơn.",
+     "when": "Tăng khi người duyệt vắng mặt hoặc hàng chờ dài trong một thời gian; giảm khi tour bị giữ chờ quá lâu ngoài danh sách bán.",
+     "example": "Với mặc định 3 ngày, tour được giao vào thứ Hai sẽ đến hạn vào cuối ngày thứ Năm (giờ Việt Nam)."
+    }
+   }
+  },
+  {
+   "key": "cis.content.review.reminder_hour_ict",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: hour of the daily assignment and reminder (Vietnam time)",
+   "description": "From which hour (ICT, UTC+7) of each day the api's ops metrics sampler queues the daily review assignment pass (job review_assignment_tick, idempotency key per ICT day): the auto-assign of new held tours and the reviewer reminders. Read by services/quality/review_assignment.py. 0-23.",
+   "value_type": "int",
+   "unit": "hour",
+   "min_value": 0,
+   "max_value": 23,
+   "allowed_values": null,
+   "default_value": 8,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The hour of the day, in Vietnam time, from which the daily pass assigns new held tours and sends the reviewer reminders.",
+     "raise": "A later hour: the reminder arrives later in the day and includes the tours held during the morning.",
+     "lower": "An earlier hour: the reminder is waiting when the working day starts, but tours held after it wait for the next day's pass.",
+     "when": "Change it when the reviewer starts work at another time, so the reminder is the first thing they see.",
+     "example": "With the default of 8, the pass runs once a day soon after 8 in the morning, Vietnam time."
+    },
+    "vi": {
+     "what": "Giờ trong ngày, theo giờ Việt Nam, mà từ đó lượt chạy hằng ngày giao tour bị giữ mới và gửi nhắc việc cho người duyệt.",
+     "raise": "Giờ muộn hơn: nhắc việc đến muộn hơn trong ngày và gồm cả các tour bị giữ trong buổi sáng.",
+     "lower": "Giờ sớm hơn: nhắc việc đã có sẵn khi bắt đầu ngày làm việc, nhưng tour bị giữ sau giờ đó phải chờ lượt chạy ngày hôm sau.",
+     "when": "Đổi khi người duyệt bắt đầu làm việc vào giờ khác, để nhắc việc là thứ đầu tiên họ thấy.",
+     "example": "Với mặc định 8, lượt chạy diễn ra mỗi ngày một lần ngay sau 8 giờ sáng giờ Việt Nam."
+    }
+   }
+  },
+  {
+   "key": "cis.content.review.reminders_enabled",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: daily reminder to reviewers",
+   "description": "Whether the daily review assignment pass writes one admin bell row (shared.notifications, event review.assignment.reminder, roles admin and content) per reviewer who has pending Review Queue rows assigned: how many, how many are late and how many are due today. Off: no reminder; the rows still show on the Review Queue and on My work. Read by services/quality/review_assignment.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether each reviewer gets one reminder a day in the notification bell, saying how many held tours wait for them, how many are late and how many are due today.",
+     "raise": "On: a reviewer is reminded every morning while held tours wait for them.",
+     "lower": "Off: no daily reminder; reviewers see their tours only when they open My work or the Review Queue.",
+     "when": "Turn it off when the reminders are noise, for example while the whole team works the queue every day anyway.",
+     "example": "With the default (on), a reviewer with 4 held tours, 1 of them late, sees one reminder in the bell each morning."
+    },
+    "vi": {
+     "what": "Mỗi người duyệt có nhận một nhắc việc mỗi ngày trên chuông thông báo hay không, cho biết bao nhiêu tour bị giữ đang chờ họ, bao nhiêu đã trễ hạn và bao nhiêu đến hạn hôm nay.",
+     "raise": "Bật: người duyệt được nhắc mỗi sáng khi còn tour bị giữ chờ họ.",
+     "lower": "Tắt: không có nhắc việc hằng ngày; người duyệt chỉ thấy tour của mình khi mở My work hoặc Review Queue.",
+     "when": "Tắt khi nhắc việc trở thành nhiễu, ví dụ khi cả nhóm đã xử lý hàng chờ mỗi ngày.",
+     "example": "Với mặc định (bật), người duyệt có 4 tour bị giữ, 1 tour trễ hạn, thấy một nhắc việc trên chuông mỗi sáng."
     }
    }
   },
