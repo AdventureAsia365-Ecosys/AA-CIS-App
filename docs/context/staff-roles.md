@@ -922,6 +922,22 @@ out only while two-person approval is on. The Review Queue tile counts `policy=n
 elephant-riding policy reviews, also on the page as "Without a policy hold"); "Held by policy" (`policy=elephant_riding`)
 and Place cards are watch tiles, never in the total.
 
+**Today (AA-1254, S308; CIS 531 settings only; root ADR 0025 slice 2).** My work is now Today: `/admin/today` is the
+landing page of the roles that landed on My work (admin, content, content_lead, tenant_qa, an `ops.read` custom role);
+`/admin/my-work` redirects there with its query string, and the sign-in keeps the page that was asked for
+(`/login?next=`, `lib/cognitoRoutes.ts`). `customer_success`, `support` and `finance` still land on Tenants and
+`ai_ops` on the AI gateway: Today has no queue for them yet (they hold none of the tile capabilities, so the summary
+refuses them); ADR 0025 decision 5 moves them with the menu slice (AA-1296) once their queues exist. The same summary
+(`open_items.v1` fields: band, severity, due time per queue from the `cis.today.sla_hours_*` settings, `?items=N` for
+the oldest items by name) feeds the kit NeedsYouNow in bands Late, Due today, Decide, Do, Keep an eye on. One platform
+number: for a person who may open the Ecosystem status page, Today's platform rows come from that page's own answer
+(same query, same cache key), so Today and the page show the same "N things need you"; the narrower `ops_open_problems`
+tile is then left off Today. The bell shows readable sentences, links each row, and has "View all"
+(`/admin/notifications`) and "Open Today"; its unread count is Today's "Unread alerts" row. The "Deploys" chip reads
+the CIS job table and waves only (`cis_app` may not read `booking.job` or `crm.job`). The business-owner marker hides
+the Engineering rows and the chip (display only). Agency names on compliance-hold items need `tenant_content.read`
+(else the row reads "Agency content").
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)

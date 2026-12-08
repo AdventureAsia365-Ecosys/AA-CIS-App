@@ -42,10 +42,10 @@ EVENTS_SQL = """
 # AA-1190 My work: the problems the sampler sees open now (an alarm firing, a service below its desired count, a failed
 # rollout; a deploy is not a problem), the "open" events of the status page's timeline (index ops_event_open_idx).
 OPEN_PROBLEM_KINDS = ("alarm", "service_down", "rollout_failed")
-OPEN_PROBLEMS_SQL = """
-    SELECT count(*) AS n, min(occurred_at) AS oldest FROM acp_shared.ops_event
-     WHERE ended_at IS NULL AND kind = ANY($1::text[]) AND severity IN ('sev1', 'sev2', 'sev3')
-"""
+# AA-1254: one FROM / WHERE for the My work count and the Today items (api/services/open_items.py).
+OPEN_PROBLEMS_FROM = ("FROM acp_shared.ops_event WHERE ended_at IS NULL AND kind = ANY($1::text[]) "
+                      "AND severity IN ('sev1', 'sev2', 'sev3')")
+OPEN_PROBLEMS_SQL = f"SELECT count(*) AS n, min(occurred_at) AS oldest {OPEN_PROBLEMS_FROM}"
 
 
 async def open_problems_summary(conn: Any) -> dict:

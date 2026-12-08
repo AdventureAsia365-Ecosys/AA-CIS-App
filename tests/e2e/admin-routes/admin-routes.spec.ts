@@ -107,7 +107,7 @@ for (const r of ROUTES) {
 
 test("bare /admin takes a signed-in administrator to the landing page, not sign-in", async ({ page }) => {
   await page.goto("/admin", { waitUntil: "commit" });
-  await expect(page).toHaveURL(/\/admin\/my-work(\?|$)/);
+  await expect(page).toHaveURL(/\/admin\/today(\?|$)/);
 });
 
 test("bare /admin takes a visitor without a session to sign-in", async ({ browser, baseURL }) => {

@@ -9,9 +9,10 @@
 //     nextJob={{ label: "Content has 25 tasks waiting", href: "/admin/supply-content" }} actions={<Refresh />} />
 //
 // What it draws (rules in core/needsYouNow.ts, pure and unit tested):
-// - Bands Late → Due today → Waiting → Keep an eye on. Each row has one action (a link into the owning page: the kit
-//   never approves or pays in place), its age ("waiting 3 d") and its due chip ("2 d late", "due 17:00"). A band shows
-//   `perBand` rows and folds the rest behind "Show N more". Watch rows are never added to the total.
+// - Bands Late → Due today → Decide → Do → Waiting → Keep an eye on. Each row has one action (a link into the owning
+//   page: the kit never approves or pays in place), its age ("waiting 3 d") and its due chip ("2 d late",
+//   "due 17:00"). A band shows `perBand` rows and folds the rest behind "Show N more". Watch rows are never added to
+//   the total.
 // - A QUEUE row is a backlog as one row (its count, its oldest item, one link): never one row per tour.
 // - Queues with nothing waiting fold into one line at the end ("Nothing waiting in N queues", opens to list them).
 // - Sources: one chip per place the rows were read from, with the time it answered ("Booking · checked 08:12"); a
@@ -44,13 +45,19 @@ export const NEEDS_ROW_HEIGHT = 56;
 const BAND_HEAD_HEIGHT = 28;
 const ROW_GAP = 0;
 
-const BAND_TONE: Record<NeedsBand, Tone> = { late: "danger", due_today: "warning", waiting: "info", watch: "neutral" };
+const BAND_TONE: Record<NeedsBand, Tone> = {
+  late: "danger", due_today: "warning", decide: "purple", do: "info", waiting: "info", watch: "neutral",
+};
 /** The band stripe on the row's left edge (a strong colour, not the soft fill). */
 // S308 v2: the stripe takes the tone's solid colour (the status roles of tokens.css), as the KPI tone edge does.
 const BAND_STRIPE: Record<NeedsBand, string> = {
-  late: TONE.danger.solid, due_today: TONE.warning.solid, waiting: TONE.info.solid, watch: TONE.neutral.solid,
+  late: TONE.danger.solid, due_today: TONE.warning.solid, decide: TONE.purple.solid, do: TONE.info.solid,
+  waiting: TONE.info.solid, watch: TONE.neutral.solid,
 };
-const BAND_LABEL = { late: "bandLate", due_today: "bandDueToday", waiting: "bandWaiting", watch: "bandWatch" } as const;
+const BAND_LABEL = {
+  late: "bandLate", due_today: "bandDueToday", decide: "bandDecide", do: "bandDo", waiting: "bandWaiting",
+  watch: "bandWatch",
+} as const;
 
 type T = Translator<typeof NEEDS_MESSAGES.en>;
 

@@ -44,22 +44,31 @@ its WHERE), so a tile equals the total its target page shows for the same filter
 of each key (frontend/lib/myWork.ts) and adds the ``filter`` given here as the query string. A tile whose table is
 missing (a migration not applied yet) answers ``available: false`` instead of failing the whole page. Read-only, no
 LLM, no cache: the page loads it on open and on Refresh (no polling).
+
+AA-1254 (S308, root ADR 0025 "Today inbox", decision 2): the same answer is the ``open_items.v1`` source of the Today
+page (/admin/today; /admin/my-work redirects there). Every tile also says its ``band`` (late, due_today, decide, do,
+watch), ``severity``, ``due_at`` (its oldest item's entry plus the queue's allowed hours, CIS 531 settings) and its
+``href`` (path + filter). With ``?items=N`` (1-5, Today only) each tile adds ``late`` and ``due_today`` (parts of its
+count, null without an allowed time) and its N oldest items by name, and the answer adds the deploy hold chip (callers
+with ops.read) and the unread alerts of the bell. The rules and the item sources: api/services/open_items.py.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Optional
+from typing import Annotated, Any, Awaitable, Callable, Optional
+from urllib.parse import urlencode
 
 import asyncpg
 import structlog
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from api.core.staff_authz import (
     COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE,
     TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
 )
+from api.services import open_items, today_settings
 
 logger = structlog.get_logger()
 
@@ -162,32 +171,67 @@ class Tile:
     roles: Optional[tuple[str, ...]] = None
     # hidden for the business owner (who may not act on it)
     not_business_owner: bool = False
+    # AA-1254: the target page (frontend/lib/myWork.ts MY_WORK_TILES keeps the same path per key)
+    path: str = ""
 
 
 # Display order (bands first approve, work, platform, watch; the page groups them). frontend/lib/myWork.ts
 # MY_WORK_TILES lists the same keys, capabilities and groups (test_aa1156_my_work keeps the two in step).
 TILES: tuple[Tile, ...] = (
-    Tile("settings_to_approve", SETTINGS_APPROVE, {"pending": "1"}, _settings_to_approve, APPROVE),
+    Tile("settings_to_approve", SETTINGS_APPROVE, {"pending": "1"}, _settings_to_approve, APPROVE,
+         path="/admin/platform/settings"),
     Tile("compliance_exceptions_to_approve", COMPLIANCE_WRITE, {"tab": "exceptions"}, _compliance_exceptions,
-         APPROVE),
+         APPROVE, path="/admin/platform/compliance"),
     Tile("erasure_to_approve", TENANT_WRITE, {"tab": "offboarding"}, _erasure_to_approve, APPROVE,
-         roles=("admin",)),
-    Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE),
-    Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts),
-    Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description),
-    Tile("aa_content_drafts", CONTENT_WRITE, {"status": "draft"}, _aa_content_drafts),
-    Tile("compliance_holds", QUALITY_WRITE, {}, _compliance),
-    Tile("ops_open_problems", OPS_WRITE, {}, _ops_open_problems, PLATFORM, not_business_owner=True),
+         roles=("admin",), path="/admin/tenants/data-erasure"),
+    Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review"),
+    Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, path="/admin/supply-content"),
+    Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description,
+         path="/admin/supply-content"),
+    Tile("aa_content_drafts", CONTENT_WRITE, {"status": "draft"}, _aa_content_drafts, path="/admin/aa-content"),
+    Tile("compliance_holds", QUALITY_WRITE, {}, _compliance, path="/admin/tenant-qa/compliance"),
+    Tile("ops_open_problems", OPS_WRITE, {}, _ops_open_problems, PLATFORM, not_business_owner=True,
+         path="/admin/overview"),
     Tile("review_held_by_policy", REVIEW_ACT, {"policy": "elephant_riding"}, _review_held, WATCH,
-         counts_toward_total=False),
+         counts_toward_total=False, path="/admin/review"),
     Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
-         counts_toward_total=False),
+         counts_toward_total=False, path="/admin/places/cards"),
     # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total)
-    Tile("tours_without_cover", PHOTOS_WRITE, {}, _tours_without_cover, WATCH, counts_toward_total=False),
+    Tile("tours_without_cover", PHOTOS_WRITE, {}, _tours_without_cover, WATCH, counts_toward_total=False,
+         path="/admin/photos"),
 )
 CAPABILITIES: tuple[str, ...] = tuple(dict.fromkeys(t.capability for t in TILES))
 # The route also opens to ops.read alone: a custom role with it lands on My work (lib/rbac.ts customLanding).
 ROUTE_CAPABILITIES: tuple[str, ...] = (*CAPABILITIES, OPS_READ)
+
+
+class OpenItem(BaseModel):
+    """AA-1254: one named item of a queue (open_items.v1 ``items[]``), CIS only."""
+    id: str
+    label: str
+    type: str
+    href: str
+    entered_at: Optional[datetime] = None
+    age_s: Optional[int] = None
+    due_at: Optional[datetime] = None
+    band: str
+
+
+class DeployHold(BaseModel):
+    state: str
+    reasons: list[str]
+    open_waves: Optional[int] = None
+    active_jobs: Optional[int] = None
+
+
+class UnreadAlerts(BaseModel):
+    count: int
+    oldest_at: Optional[datetime] = None
+    href: str = "/admin/notifications"
+
+
+class Viewing(BaseModel):
+    is_business_owner: bool
 
 
 class MyWorkTile(BaseModel):
@@ -201,12 +245,26 @@ class MyWorkTile(BaseModel):
     oldest_at: Optional[datetime] = None
     # AA-1345: the base a share tile's count is part of (tours_without_cover: every live tour); None for a queue tile
     total: Optional[int] = None
+    # AA-1254 open_items.v1 (api/services/open_items.py)
+    band: str = "do"
+    severity: str = "info"
+    due_at: Optional[datetime] = None
+    sla_hours: Optional[int] = None
+    href: str = ""
+    late: Optional[int] = None
+    due_today: Optional[int] = None
+    items: Optional[list[OpenItem]] = None
 
 
 class MyWorkSummary(BaseModel):
     role: Optional[str]
     tiles: list[MyWorkTile]
     generated_at: datetime
+    # AA-1254 open_items.v1: the contract name, the viewer's display marks, and (with ?items) the chip and alerts
+    contract: str = open_items.CONTRACT
+    viewer: Optional[Viewing] = None
+    deploy_hold: Optional[DeployHold] = None
+    alerts: Optional[UnreadAlerts] = None
 
 
 def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False) -> list[Tile]:
@@ -217,17 +275,33 @@ def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_
             and not (t.not_business_owner and is_business_owner)]
 
 
-async def _one(conn, tile: Tile, viewer: Viewer) -> MyWorkTile:
+def tile_href(path: str, filt: dict) -> str:
+    """The tile's link: its page with the filter as the query string, keys sorted (frontend lib/myWork.ts tileHref)."""
+    qs = urlencode(sorted((k, str(v)) for k, v in (filt or {}).items()))
+    return f"{path}?{qs}" if qs else path
+
+
+async def _one(conn, tile: Tile, viewer: Viewer, *, now: datetime, items: int = 0) -> MyWorkTile:
+    sla = await today_settings.sla_hours(tile.key) if tile.group != WATCH else None
     base = {"key": tile.key, "capability": tile.capability, "group": tile.group,
-            "counts_toward_total": tile.counts_toward_total, "filter": tile.filter}
+            "counts_toward_total": tile.counts_toward_total, "filter": tile.filter, "sla_hours": sla}
     try:
         got = await tile.count(conn, viewer)
     except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
         logger.warning("my_work_tile_unavailable", tile=tile.key, error=type(exc).__name__)
-        return MyWorkTile(**base, available=False)
+        return MyWorkTile(**base, href=tile_href(tile.path, tile.filter), available=False,
+                          **open_items.queue_fields(tile.group, None, None, sla, now))
     if got.get("filter") is not None:
         base["filter"] = got["filter"]
-    return MyWorkTile(**base, available=True, count=got["count"], oldest_at=got["oldest_at"], total=got.get("total"))
+    href = tile_href(tile.path, base["filter"])
+    extra: dict = {}
+    if items:
+        detail = await open_items.queue_detail(conn, tile.key, tile.group, href, viewer, sla_hours=sla, limit=items,
+                                               now=now)
+        extra = {"late": detail["late"], "due_today": detail["due_today"], "items": detail["items"]}
+    return MyWorkTile(**base, href=href, available=True, count=got["count"], oldest_at=got["oldest_at"],
+                      total=got.get("total"),
+                      **open_items.queue_fields(tile.group, got["count"], got["oldest_at"], sla, now), **extra)
 
 
 def _actor(request: Request) -> Optional[str]:
@@ -255,12 +329,31 @@ async def _is_business_owner(request: Request, conn) -> bool:
 
 
 @router.get("/summary", response_model=MyWorkSummary, summary="My work: what is waiting for the caller")
-async def my_work_summary(request: Request, principal: StaffPrincipal = Depends(staff_policy)) -> MyWorkSummary:
-    async with request.app.state.pool.acquire() as conn:
+async def my_work_summary(
+    request: Request,
+    principal: StaffPrincipal = Depends(staff_policy),
+    # Annotated, so a direct call (tests, other routers) gets the plain default 0, never the Query marker
+    items: Annotated[int, Query(ge=0, le=open_items.MAX_ITEMS,
+                                description="Today: the oldest N items of each queue (0 = counts only)")] = 0,
+) -> MyWorkSummary:
+    now = datetime.now(timezone.utc)
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
         owner = False
-        if any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
+        if items or any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
             owner = await _is_business_owner(request, conn)
         viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner)
         tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner)
-        out = [await _one(conn, t, viewer) for t in tiles]
-    return MyWorkSummary(role=principal.role, tiles=out, generated_at=datetime.now(timezone.utc))
+        out = [await _one(conn, t, viewer, now=now, items=items) for t in tiles]
+        alerts = await _alerts(request, conn, principal) if items else None
+    hold = await open_items.deploy_hold(pool) if items and OPS_READ in principal.perms else None
+    return MyWorkSummary(role=principal.role, tiles=out, generated_at=now, viewer=Viewing(is_business_owner=owner),
+                         deploy_hold=hold, alerts=alerts)
+
+
+async def _alerts(request: Request, conn, principal: StaffPrincipal) -> Optional[dict]:
+    """The bell's unread alerts (its own scope), for Today's alerts row; None for a caller without a role."""
+    if not isinstance(principal.role, str):
+        return None
+    from api.core.tenant_scope import staff_id_of
+    return await open_items.unread_alerts(conn, principal.role, staff_id_of(request))

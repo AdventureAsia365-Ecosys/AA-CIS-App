@@ -178,13 +178,18 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
     of them was queued. Same FROM / WHERE as the page's total."""
-    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy)
-    row = await conn.fetchrow(f"""
-        SELECT count(*) AS n, min(rq.created_at) AS oldest FROM silver_aa_internal.review_queue rq
-        JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
-        WHERE {" AND ".join(where)}
-    """, *params)
+    from_where, params = review_queue_from(status=status, policy=policy)
+    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest {from_where}", *params)
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
+
+
+def review_queue_from(*, status: str = "pending", policy: Optional[str] = None) -> tuple[str, list]:
+    """AA-1254: the FROM / WHERE (aliases rq, rt) and parameters of :func:`review_queue_summary`, so the Today items
+    (api/services/open_items.py) list exactly the rows the tile counts."""
+    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy)
+    return ("FROM silver_aa_internal.review_queue rq "
+            "JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id "
+            f"WHERE {' AND '.join(where)}"), params
 
 
 @router.get("/review-queue")
