@@ -9,11 +9,14 @@ WORKFORCE x {booking-staff, crm-staff}. The peer clients are never added to
 every CIS staff path, and the CIS clients (``cis-admin``, ``breakglass``, the preview client) and ``academy-web`` are
 403 ``wrong_audience`` here.
 
-Configuration follows :mod:`api.core.learn_identity`: the Dev value is a code constant with an env override, so the CIS
-task definition needs no new variable. Client ids are public values (every authorize URL and token carries them).
+Configuration follows :mod:`api.core.learn_identity`: the Dev value is a code constant with an env override, so the Dev
+CIS task definition needs no new variable. The code default applies **only** while ``ENVIRONMENT`` is dev / test /
+local: any other environment must set both variables in its task definition, or the route answers 503 (fail closed,
+so a client id of another pool can never match by accident). Client ids are public values (every authorize URL and
+token carries them).
 
-- ``COGNITO_BOOKING_STAFF_CLIENT_ID``  default :data:`DEV_BOOKING_STAFF_CLIENT_ID`
-- ``COGNITO_CRM_STAFF_CLIENT_ID``      default :data:`DEV_CRM_STAFF_CLIENT_ID`
+- ``COGNITO_BOOKING_STAFF_CLIENT_ID``  default (Dev only) :data:`DEV_BOOKING_STAFF_CLIENT_ID`
+- ``COGNITO_CRM_STAFF_CLIENT_ID``      default (Dev only) :data:`DEV_CRM_STAFF_CLIENT_ID`
 
 A peer client id that is not a Cognito client id, or equals a CIS staff client or ``academy-web``, fails closed:
 :func:`workqueue_issuer_config` raises ``ValueError`` and the route answers 503.
@@ -58,8 +61,13 @@ class WrongAudience(Exception):  # noqa: N818 - reads as an outcome, like Invali
     """A verified token of another client, or a token of another known pool: 403 ``wrong_audience``."""
 
 
+DEV_ENVIRONMENTS = frozenset({"dev", "test", "local"})
+
+
 def _client(env: str, default: str) -> str:
-    return (os.environ.get(env) or "").strip() or default
+    """The env value, else the Dev default while ENVIRONMENT is dev / test / local, else "" (not configured)."""
+    dev = os.environ.get("ENVIRONMENT", "").strip().lower() in DEV_ENVIRONMENTS
+    return (os.environ.get(env) or "").strip() or (default if dev else "")
 
 
 def peer_clients() -> dict[str, str]:
@@ -74,7 +82,7 @@ def workqueue_issuer_config() -> IssuerConfig:
     from api.core.learn_identity import academy_web_client_id  # noqa: PLC0415 - learn_identity imports partner code
 
     clients = peer_clients()
-    if len(clients) != 2 or not all(c.isalnum() for c in clients):
+    if len(clients) != 2 or not all(c and c.isalnum() for c in clients):
         raise ValueError("the workqueue peer clients must be two distinct Cognito app client ids")
     own = {identity_config.cis_admin_client_id(), identity_config.breakglass_client_id(),
            identity_config.cis_admin_preview_client_id(), academy_web_client_id()} - {""}

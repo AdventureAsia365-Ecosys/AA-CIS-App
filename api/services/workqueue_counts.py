@@ -11,11 +11,20 @@ for that person in CIS, counts only:
 - **Read only.** Every counter runs inside one ``READ ONLY`` transaction with ``statement_timeout``
   :data:`STATEMENT_TIMEOUT_MS` (a write is refused by the database itself); each counter in its own savepoint, so a
   counter that times out or meets a missing table answers ``available: false`` and the others still count.
-- **Switches and limits** (:class:`Limits`): the settings ``cis.platform.workqueue.serve_enabled``,
-  ``.serve_per_minute`` and ``.serve_per_client_per_minute`` once seeded (admin-editable); until then the code defaults
-  (on in dev / test / local only, 30 and 300). Values are clamped in code (ADR 0025 6.7).
+- **One deadline** (:data:`COUNT_DEADLINE_MS`): the counters share one budget a little under the relay's 2 s timeout;
+  each counter's ``statement_timeout`` is the smaller of :data:`STATEMENT_TIMEOUT_MS` and what is left, and a counter
+  that would start after the deadline is not run (``available: false``), so a slow database never holds a pooled
+  connection for long after the relay gave up.
+- **Switches and limits** (:class:`Limits`): the admin settings ``cis.platform.workqueue.serve_enabled``,
+  ``.serve_per_minute`` and ``.serve_per_client_per_minute`` (CIS 531, Platform > Settings, single approval: one
+  administrator action, audited, effective in this task at once and in the others within the cache window). Values are
+  clamped in code (ADR 0025 6.7). **Phase B fence:** outside dev / test / local the switch reads as off whatever the
+  setting says until :data:`PHASE_B_LIVE` is true (a code change, made only with root ADR 0025 Phase B: the
+  audience-bound token and ``forbid_aud`` live in every verifier copy).
 - **Rate limit** (:class:`MinuteWindow`): per person ``(iss, sub)`` and per peer client, one fixed window per minute,
-  in memory per ECS task (the effective limit is the number of tasks times the setting).
+  in memory per ECS task (the effective limit is the number of tasks times the setting). Both windows are checked
+  before either is counted (:meth:`MinuteWindow.hit_all`), so a request one window refuses uses no slot of the other:
+  one person over their limit cannot spend the peer client's budget for everyone else.
 
 No money, names, ids, oldest times, filters or free text leave this module (contract field policy).
 """
@@ -42,7 +51,13 @@ GRANTED, NONE, LINK_REQUIRED, MFA_REQUIRED = "granted", "none", "link_required",
 
 # technical-constant: one counter statement (ADR 0025 6.4); the relay's own timeout is 2 s
 STATEMENT_TIMEOUT_MS = 1500
-MAX_COUNT = 100_000
+# technical-constant: every counter of one request together, under the relay's 2 s timeout (the rest answer unavailable)
+COUNT_DEADLINE_MS = 1800
+MIN_COUNTER_MS = 50  # technical-constant: below this many milliseconds left a counter is not started
+# Root ADR 0025 Phase B (audience-bound token, forbid_aud live in all four verifier copies): until it is live, the serve
+# switch reads as off outside dev / test / local, whatever the setting says. Set to True only in the Phase B PR set.
+PHASE_B_LIVE = False
+MAX_COUNT = 100_000  # technical-constant: the contract's bound on one count (workqueue.counts.v1)
 
 # The CIS block of the root registry: key -> band (a test compares it with docs/contracts/rules/...). My work group ->
 # band: approve -> decide, work / platform -> do, watch -> watch.
@@ -61,7 +76,10 @@ QUEUES: dict[str, str] = {
     "tours_without_cover": "watch",
 }
 
-SETTING_PREFIX = "cis.platform.workqueue."
+# The admin settings (CIS 531), full keys so the settings lint finds their reader.
+SERVE_ENABLED = "cis.platform.workqueue.serve_enabled"
+SERVE_PER_MINUTE = "cis.platform.workqueue.serve_per_minute"
+SERVE_PER_CLIENT_PER_MINUTE = "cis.platform.workqueue.serve_per_client_per_minute"
 DEV_ENVIRONMENTS = frozenset({"dev", "test", "local"})
 
 
@@ -96,13 +114,16 @@ def _clamp(value: Any, low: int, high: int, default: int) -> int:
     return max(low, min(high, number))
 
 
-def _setting(name: str, default: Any) -> Any:
-    """The admin setting ``cis.platform.workqueue.<name>`` in force, or ``default`` while it is not seeded."""
+async def _setting(key: str, default: Any) -> Any:
+    """The admin setting ``key`` in force (CIS 531), or ``default`` when it cannot be read
+    (the switch then reads as off: fail closed). ``aget`` re-reads the database once the snapshot is older than the
+    key's cache window, or at once after an approval in this process (the registry invalidates the reader), so an
+    administrator's "off" applies on the next request here and within 30 s in the other API tasks."""
     from shared import settings  # noqa: PLC0415 - the reader is process-wide
 
     try:
-        return settings.get(SETTING_PREFIX + name)
-    except KeyError:
+        return await settings.aget(key)
+    except Exception:  # noqa: BLE001 - an unknown key or a reader fault never opens the route
         return default
 
 
@@ -113,12 +134,13 @@ class Limits:
     per_client: int
 
     @classmethod
-    def current(cls) -> "Limits":
-        default_on = os.environ.get("ENVIRONMENT", "").strip().lower() in DEV_ENVIRONMENTS
-        enabled = _setting("serve_enabled", default_on)
-        return cls(serve_enabled=enabled is True,
-                   per_person=_clamp(_setting("serve_per_minute", 30), 1, 120, 30),
-                   per_client=_clamp(_setting("serve_per_client_per_minute", 300), 10, 3000, 300))
+    async def current(cls) -> "Limits":
+        """The values in force: the settings (off when unreadable), clamped; off outside Dev before Phase B."""
+        dev = os.environ.get("ENVIRONMENT", "").strip().lower() in DEV_ENVIRONMENTS
+        enabled = await _setting(SERVE_ENABLED, False) is True and (dev or PHASE_B_LIVE)
+        return cls(serve_enabled=enabled,
+                   per_person=_clamp(await _setting(SERVE_PER_MINUTE, 30), 1, 120, 30),
+                   per_client=_clamp(await _setting(SERVE_PER_CLIENT_PER_MINUTE, 300), 10, 3000, 300))
 
 
 class MinuteWindow:
@@ -130,17 +152,24 @@ class MinuteWindow:
         self._clock = clock
 
     def hit(self, key: str, limit: int) -> Optional[int]:
-        """None when allowed, else the seconds until the window ends (the Retry-After value)."""
+        """None when allowed (counted), else the seconds until the window ends (the Retry-After value)."""
+        return self.hit_all([(key, limit)])
+
+    def hit_all(self, limits: list[tuple[str, int]]) -> Optional[int]:
+        """Every window checked first, then all counted: None when all allow (each counted once), else the seconds
+        until the minute ends (Retry-After) and NO window counted (a refused request uses no slot anywhere)."""
         now = self._clock()
         minute = int(now // 60)
-        window, count = self._counts.get(key, (minute, 0))
-        if window != minute:
-            window, count = minute, 0
-        if count >= limit:
-            return max(1, 60 - int(now) % 60)
-        if len(self._counts) >= self._max and key not in self._counts:
+        current = {}
+        for key, limit in limits:
+            window, count = self._counts.get(key, (minute, 0))
+            current[key] = count if window == minute else 0
+            if current[key] >= limit:
+                return max(1, 60 - int(now) % 60)
+        if len(self._counts) + len(limits) > self._max:
             self._counts.clear()
-        self._counts[key] = (window, count + 1)
+        for key, _limit in limits:
+            self._counts[key] = (minute, current[key] + 1)
         return None
 
     def clear(self) -> None:
@@ -151,9 +180,9 @@ LIMITER = MinuteWindow()
 
 
 def rate_limited(iss: str, sub: str, client_id: str, limits: Limits) -> Optional[int]:
-    """Retry-After seconds when the person or the peer client is over its limit this minute, else None."""
-    return (LIMITER.hit(f"client|{client_id}", limits.per_client)
-            or LIMITER.hit(f"person|{iss}|{sub}", limits.per_person))
+    """Retry-After seconds when the person or the peer client is over its limit this minute, else None. The person's
+    window is checked first and neither is counted on a refusal (:meth:`MinuteWindow.hit_all`)."""
+    return LIMITER.hit_all([(f"person|{iss}|{sub}", limits.per_person), (f"client|{client_id}", limits.per_client)])
 
 
 def _count(value: Any) -> Optional[int]:
@@ -178,10 +207,16 @@ async def count_queues(pool: Any, viewer: Viewer) -> list[dict]:
     if not tiles:
         return []
     out: list[dict] = []
+    deadline = time.monotonic() + COUNT_DEADLINE_MS / 1000
     async with pool.acquire() as conn:
         async with conn.transaction(readonly=True):
-            await conn.execute(f"SET LOCAL statement_timeout = {STATEMENT_TIMEOUT_MS}")
             for tile in tiles:
+                left_ms = int((deadline - time.monotonic()) * 1000)
+                if left_ms < MIN_COUNTER_MS:
+                    logger.warning("workqueue_counts_queue_unavailable", app=APP, queue=tile.key, error="deadline")
+                    out.append(_queue(tile, None, False))
+                    continue
+                await conn.execute(f"SET LOCAL statement_timeout = {min(STATEMENT_TIMEOUT_MS, left_ms)}")
                 try:
                     async with conn.transaction():
                         got = await tile.count(conn, viewer)

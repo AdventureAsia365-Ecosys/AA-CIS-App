@@ -6,6 +6,7 @@ parameters, T7 no writes, T10 view-as, T12 limits, T14 logs, T16 no CORS, T17 sw
 """
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import json
 from contextlib import asynccontextmanager
@@ -257,6 +258,8 @@ def test_no_cis_group_is_200_none_without_a_refusal_log(env):
         res = _get(_peer(issuer, groups=("booking-sales",)))
     assert res.status_code == 200 and res.json()["access"] == "none" and res.json()["queues"] == []
     assert not [e for e in logs if e["event"] == "workqueue_counts_refused"] and counted == []
+    assert not [e for e in logs if e["event"] == "staff_identity_refused"]      # a normal answer, not a refusal
+    assert staff_identity.SQL_BY_IDENTITY not in directory.sql                   # no directory read either
 
 
 def test_a_never_linked_admin_is_none_and_never_bound_by_email(env):
@@ -351,30 +354,139 @@ def test_logs_carry_no_token_email_or_name(env):
 
 # ── T12 limits, T17 switches ──────────────────────────────────────────────────────────────────────────────────
 
+def _settings(monkeypatch, values: dict) -> None:
+    async def fake(name, default):
+        return {"serve_enabled": True, **values}.get(name.rsplit(".", 1)[-1], default)
+
+    monkeypatch.setattr(wc, "_setting", fake)
+
+
 def test_the_person_limit_answers_429_with_retry_after(env, monkeypatch):
     issuer, _, directory, _ = env
     directory.add(role="content_lead", iss=ISS, sub=SUB)
-    monkeypatch.setattr(wc, "_setting", lambda name, default: 2 if name == "serve_per_minute" else default)
+    _settings(monkeypatch, {"serve_per_minute": 2})
     token = _peer(issuer)
     assert [_get(token).status_code for _ in range(2)] == [200, 200]
     res = _get(token)
     assert res.status_code == 429 and res.json()["detail"] == "rate_limited" and int(res.headers["retry-after"]) >= 1
 
 
+def test_a_person_over_the_limit_never_spends_the_peer_client_budget():
+    """Nit of the review: the person window is checked first and a refused request counts in no window, so one
+    person sending far more than a page would cannot make the peer client 429 for everyone else."""
+    wc.LIMITER.clear()
+    limits = wc.Limits(serve_enabled=True, per_person=1, per_client=2)
+    assert wc.rate_limited(ISS, "a", BOOKING, limits) is None
+    assert all(wc.rate_limited(ISS, "a", BOOKING, limits) for _ in range(50))      # person a refused 50 times
+    assert wc.rate_limited(ISS, "b", BOOKING, limits) is None                      # the client window still has room
+    assert wc.rate_limited(ISS, "c", BOOKING, limits) is not None                  # 2 of 2 client slots used
+    assert wc.rate_limited(ISS, "c", CRM, limits) is None                          # another peer client: its own
+    wc.LIMITER.clear()
+
+
 def test_switch_off_is_503_and_values_are_clamped(env, monkeypatch):
     issuer, _, _, _ = env
     values = {"serve_enabled": False, "serve_per_minute": 10_000, "serve_per_client_per_minute": 0}
-    monkeypatch.setattr(wc, "_setting", lambda name, default: values.get(name, default))
+    _settings(monkeypatch, values)
     res = _get(_peer(issuer))
     assert res.status_code == 503 and res.json()["detail"] == "workqueue_disabled"
-    limits = wc.Limits.current()
+    limits = asyncio.run(wc.Limits.current())
     assert (limits.per_person, limits.per_client) == (120, 10)
+    values.update(serve_per_minute="many", serve_per_client_per_minute=None)
+    limits = asyncio.run(wc.Limits.current())
+    assert (limits.per_person, limits.per_client) == (30, 300)
 
 
-@pytest.mark.parametrize("environment, on", [("dev", True), ("test", True), ("prod", False), ("", False)])
-def test_unseeded_switch_defaults_on_only_in_dev(monkeypatch, environment, on):
+def test_off_applies_on_the_next_request_with_one_change(env, monkeypatch):
+    """6.9 #12: the administrator's "off" is one change of one setting and the next request already answers 503."""
+    issuer, _, directory, _ = env
+    directory.add(role="content_lead", iss=ISS, sub=SUB)
+    from shared import settings
+
+    stored = {"cis.platform.workqueue.serve_enabled": True}
+
+    async def aget(key, tenant_id=None):
+        return stored[key] if key in stored else settings.get(key)
+
+    monkeypatch.setattr(settings, "aget", aget)
+    token = _peer(issuer)
+    assert _get(token).status_code == 200
+    stored["cis.platform.workqueue.serve_enabled"] = False
+    res = _get(token)
+    assert res.status_code == 503 and res.json()["detail"] == "workqueue_disabled"
+    stored["cis.platform.workqueue.serve_enabled"] = True
+    assert _get(token).status_code == 200
+
+
+def test_the_switch_is_on_in_dev_and_fenced_off_elsewhere_until_phase_b(monkeypatch):
+    """The seeded default is on (Dev runs every edge, ADR 0025 Note S308); outside dev / test / local the route stays
+    off whatever the setting says until Phase B is live (PHASE_B_LIVE, a code change)."""
+    for environment, on in (("dev", True), ("test", True), ("local", True), ("prod", False), ("stg", False),
+                            ("", False)):
+        monkeypatch.setenv("ENVIRONMENT", environment)
+        assert asyncio.run(wc.Limits.current()).serve_enabled is on, environment
+    monkeypatch.setattr(wc, "PHASE_B_LIVE", True)
+    assert asyncio.run(wc.Limits.current()).serve_enabled is True
+
+
+def test_an_unreadable_switch_is_off(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "dev")
+    from shared import settings
+
+    async def broken(key, tenant_id=None):
+        raise KeyError(key)
+
+    monkeypatch.setattr(settings, "aget", broken)
+    assert asyncio.run(wc.Limits.current()).serve_enabled is False
+
+
+def test_the_switches_are_admin_settings_with_the_code_bounds():
+    """6.9 #12 / T17: seeded by CIS 531, single approval (off is one action, no second approver), bounds equal to the
+    code clamps, and only the admin role may propose or approve a value (a non-admin cannot turn an edge on)."""
+    from api.core import staff_authz as az
+    from shared import settings
+
+    on = settings.definition("cis.platform.workqueue.serve_enabled")
+    person = settings.definition("cis.platform.workqueue.serve_per_minute")
+    client = settings.definition("cis.platform.workqueue.serve_per_client_per_minute")
+    assert on.value_type == "bool" and on.default_value is True
+    assert (person.min_value, person.max_value, person.default_value) == (1, 120, 30)
+    assert (client.min_value, client.max_value, client.default_value) == (10, 3000, 300)
+    assert {d.approval for d in (on, person, client)} == {"single"}
+    assert az.POLICY[("POST", "/admin/settings/registry/{key}/proposals")] == az.SETTINGS_WRITE
+    for role in az.ROLE_PERMS:
+        assert az.has_perm(role, az.SETTINGS_WRITE) is (role == "admin"), role
+        assert az.has_perm(role, az.SETTINGS_APPROVE) is (role == "admin"), role
+
+
+def test_the_counters_share_one_deadline(env, monkeypatch):
+    """Nit of the review: one budget for every counter of a request; a counter that would start after it is not run
+    and answers available: false, and no statement may run longer than the time left."""
+    issuer, _, directory, counted = env
+    directory.add(role="admin", iss=ISS, sub=SUB)
+    monkeypatch.setattr(wc, "COUNT_DEADLINE_MS", 0)
+    body = _get(_peer(issuer, groups=("cis-admin",), amr=["otp"])).json()
+    assert body["queues"] and counted == []
+    assert all(q["available"] is False and q["counted"] is None for q in body["queues"])
+    monkeypatch.setattr(wc, "COUNT_DEADLINE_MS", 900)
+    wc.LIMITER.clear()
+    directory.sql.clear()
+    _get(_peer(issuer, groups=("cis-admin",), amr=["otp"]))
+    timeouts = [int(s.rsplit("=", 1)[1]) for s in directory.sql if s.startswith("SET LOCAL statement_timeout")]
+    assert timeouts and all(0 < t <= 900 for t in timeouts)
+
+
+@pytest.mark.parametrize("environment", ["prod", "stg"])
+def test_peer_client_defaults_apply_in_dev_only(monkeypatch, environment):
+    """Outside dev / test / local the peer client ids must come from the task definition: no Dev default, 503."""
     monkeypatch.setenv("ENVIRONMENT", environment)
-    assert wc.Limits.current().serve_enabled is on
+    monkeypatch.delenv(workqueue_identity.ENV_BOOKING_STAFF_CLIENT_ID, raising=False)
+    monkeypatch.delenv(workqueue_identity.ENV_CRM_STAFF_CLIENT_ID, raising=False)
+    with pytest.raises(ValueError):
+        workqueue_identity.workqueue_issuer_config()
+    monkeypatch.setenv(workqueue_identity.ENV_BOOKING_STAFF_CLIENT_ID, "a" * 26)
+    monkeypatch.setenv(workqueue_identity.ENV_CRM_STAFF_CLIENT_ID, "b" * 26)
+    assert workqueue_identity.workqueue_issuer_config().client_ids == frozenset({"a" * 26, "b" * 26})
 
 
 # ── registry parity ────────────────────────────────────────────────────────────────────────────────────────────

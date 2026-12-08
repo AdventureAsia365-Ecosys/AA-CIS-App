@@ -5,14 +5,17 @@ A new top-level path outside ``STAFF_PATH_PREFIXES`` (like ``/learn/v1``): the s
 and this route has its own guard and verifier (:mod:`api.core.workqueue_identity`). Steps, in order:
 
 1. a query string -> 400 ``no_params`` (GET only: any other method is 405);
-2. the switch ``cis.platform.workqueue.serve_enabled`` off -> 503 ``workqueue_disabled``;
+2. the switch ``cis.platform.workqueue.serve_enabled`` off (or any environment but dev / test / local before root ADR
+   0025 Phase B, :data:`api.services.workqueue_counts.PHASE_B_LIVE`) -> 503 ``workqueue_disabled``;
 3. no Bearer -> 401 ``missing_bearer_token``; a view-as header (any ``*-view-as``) -> 403 ``view_as_refused``;
 4. the token: 401 ``invalid_token`` unless it verifies for WORKFORCE x {booking-staff, crm-staff}; a verified token of
    another client (``cis-admin``, ``breakglass``, the preview client, ``academy-web``) or of another pool -> 403
    ``wrong_audience``; the self-service scope ``aws.cognito.signin.user.admin`` -> 403 ``scope_refused``; 503
    ``auth_unavailable`` when no key set or the configuration is bad;
-5. the limits: per person ``(iss, sub)`` and per peer client and minute -> 429 ``rate_limited`` with Retry-After;
-6. the person, read only: :func:`api.core.staff_identity.resolve_staff` with ``bind=False`` (the row by ``(iss, sub)``
+5. the limits: per person ``(iss, sub)`` and per peer client and minute -> 429 ``rate_limited`` with Retry-After (both
+   windows checked before either is counted);
+6. the person, read only: no CIS group -> ``access: none`` at once (no refusal log); else
+   :func:`api.core.staff_identity.resolve_staff` with ``bind=False`` (the row by ``(iss, sub)``
    only, never the first link by e-mail, no ``last_login_at``), the pilot fence, E2E rules, custom role, then the
    administrator MFA check. No CIS group, an unknown, unlinked or inactive row and any other refusal of the person ->
    200 ``access: none``; the MFA rule -> 200 ``access: mfa_required``; the directory down -> 503 ``unavailable``.
@@ -107,7 +110,12 @@ async def _peer_principal(request: Request, limits: wc.Limits) -> tuple[str, obj
 
 
 async def _person_queues(pool, principal, token: str, client: str) -> tuple[str, str, list[dict]]:
-    """(access, reason, queues) of the person, read only (step 6-7); :class:`_Refused` when CIS cannot answer."""
+    """(access, reason, queues) of the person, read only (step 6-7); :class:`_Refused` when CIS cannot answer.
+    A person with no CIS group is ``none`` before :func:`staff_identity.resolve_staff` runs: a Booking-only or CRM-only
+    person's Today load is a normal answer, so it leaves no ``staff_identity_refused`` line (ADR 0025 6.9 #8)."""
+    if staff_identity.role_from_groups(principal.groups) is None and not staff_identity.has_custom_group(
+            principal.groups):
+        return wc.NONE, "no_cis_group", []
     try:
         identity = await staff_identity.resolve_staff(pool, principal, bind=False)
         staff_mfa.check(identity, token)
@@ -133,7 +141,7 @@ async def workqueue_counts(request: Request) -> JSONResponse:
     started = time.monotonic()
     if request.url.query:
         return _refuse(400, "no_params")
-    limits = wc.Limits.current()
+    limits = await wc.Limits.current()
     if not limits.serve_enabled:
         return _refuse(503, "workqueue_disabled")
     try:

@@ -82,3 +82,21 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
     assert queues[0]["available"] is False and queues[0]["counted"] is None
     assert all(q["available"] for q in queues[1:])
     assert await conn.fetchval("SELECT to_regclass('pg_temp.aa1389_probe')") is None
+
+
+@pytest.mark.asyncio
+async def test_migration_531_seeds_the_switch_and_limits_equal_to_the_compiled_defaults(conn):
+    """CIS 531: the three cis.platform.workqueue.* definitions, single approval, the bounds the code clamps to."""
+    from shared import settings
+
+    rows = await conn.fetch(
+        "SELECT key, value_type, min_value, max_value, default_value, approval, scope_kind"
+        " FROM shared.setting_definition WHERE key LIKE 'cis.platform.workqueue.%' ORDER BY key")
+    assert [r["key"] for r in rows] == ["cis.platform.workqueue.serve_enabled",
+                                        "cis.platform.workqueue.serve_per_client_per_minute",
+                                        "cis.platform.workqueue.serve_per_minute"]
+    for r in rows:
+        d = settings.definition(r["key"])
+        assert r["approval"] == "single" and r["scope_kind"] == "platform" and r["value_type"] == d.value_type
+        assert (r["min_value"], r["max_value"]) == (d.min_value, d.max_value)
+    assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '531'") == 1
