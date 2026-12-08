@@ -110,7 +110,7 @@ function TableDemo() {
     { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
   ], [t]);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+    <div data-kit-gallery-state="drawer-open" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
       <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tableHint")}</div>
       <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-trips" getRowId={(r) => r.id}
         pageSize={3} pageSizeOptions={[3, 10]} searchable={false} onRowClick={setOpen} />
@@ -423,7 +423,9 @@ function AwaitConfirmDemo() {
   return (
     <>
       {confirmDialog}
-      <Button size="sm" variant="secondary" onClick={() => void ask()}>{t("openAwait")}</Button>
+      <Button size="sm" variant="secondary" data-kit-gallery-state="confirm-await" onClick={() => void ask()}>
+        {t("openAwait")}
+      </Button>
       {answer && (
         <span data-testid="kit-gallery-await-answer" style={{ fontSize: TYPE.caption, color: K.muted }}>{t("lastAnswer", answer)}</span>
       )}
@@ -439,12 +441,15 @@ function ToastButtons() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-        <Button size="sm" variant="secondary" onClick={() => toast.success(t("toastSaved"))}>{t("toastSuccess")}</Button>
-        <Button size="sm" variant="secondary"
+        <Button size="sm" variant="secondary" data-kit-gallery-state="toast-success"
+          onClick={() => toast.success(t("toastSaved"))}>
+          {t("toastSuccess")}
+        </Button>
+        <Button size="sm" variant="secondary" data-kit-gallery-state="toast-error"
           onClick={() => toast.error(t("toastErrorMsg"), { action: { label: t("toastRetry"), onClick: () => {} } })}>
           {t("toastError")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => {
+        <Button size="sm" variant="secondary" data-kit-gallery-state="toast-undo" onClick={() => {
           setLog(null);
           undoableToast(toast, t("toastUndoMsg"), {
             onUndo: () => setLog(t("toastUndone")),
@@ -498,12 +503,14 @@ function NeedsDemo() {
   return (
     <div id="kit-gallery-needs" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
       {note(t("needsNote"))}
-      <NeedsYouNow testId="kit-gallery-needs-full" rows={rows} sources={sources} now={DEMO_NOW} perBand={3}
-        actions={(
-          <Button size="sm" variant="ghost" onClick={() => setBooking("error")}>
-            <RefreshCw size={13} /> {t("needsRefresh")}
-          </Button>
-        )} />
+      <div data-kit-gallery-state="needs-retried" style={{ display: "contents" }}>
+        <NeedsYouNow testId="kit-gallery-needs-full" rows={rows} sources={sources} now={DEMO_NOW} perBand={3}
+          actions={(
+            <Button size="sm" variant="ghost" onClick={() => setBooking("error")}>
+              <RefreshCw size={13} /> {t("needsRefresh")}
+            </Button>
+          )} />
+      </div>
       <div style={{ ...GRID, gridTemplateColumns: "repeat(auto-fit, minmax(min(340px, 100%), 1fr))" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
           {note(t("needsLoadingNote"))}
@@ -558,7 +565,7 @@ export function KitGallery() {
       </Entry>
 
       <Entry id="kpi" title={t("kpiTitle")}>
-        <div style={GRID}>
+        <div data-kit-gallery-state="infotip-open" style={GRID}>
           <KpiTile label={t("kpiBookings")} value="128" hint={t("kpiUp")} hintTone="success"
             icon={<CalendarCheck size={16} />} info={t("kpiInfo")} />
           <KpiTile label={t("kpiRevenue")} value={<Money amount="48210.5" currency="USD" />} hint={t("kpiDown")}
@@ -616,7 +623,7 @@ export function KitGallery() {
       </Entry>
 
       <Entry id="rowmenu" title={t("menuTitle")}>
-        <div>
+        <div data-kit-gallery-state="rowmenu-open">
           <RowMenu
             testId="kit-gallery-rowmenu"
             items={[
@@ -631,9 +638,13 @@ export function KitGallery() {
 
       <Entry id="confirm" title={t("confirmTitle")}>
         <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
-          <Button size="sm" onClick={() => setConfirm("plain")}>{t("openConfirm")}</Button>
-          <Button size="sm" variant="danger" onClick={() => setConfirm("danger")}>{t("openDanger")}</Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirm("busy")}>{t("openBusy")}</Button>
+          <Button size="sm" data-kit-gallery-state="confirm-plain" onClick={() => setConfirm("plain")}>{t("openConfirm")}</Button>
+          <Button size="sm" variant="danger" data-kit-gallery-state="confirm-reason" onClick={() => setConfirm("danger")}>
+            {t("openDanger")}
+          </Button>
+          <Button size="sm" variant="ghost" data-kit-gallery-state="confirm-busy-error" onClick={() => setConfirm("busy")}>
+            {t("openBusy")}
+          </Button>
           <AwaitConfirmDemo />
         </div>
         <ConfirmModal open={confirm === "plain"} onClose={close} onConfirm={close}

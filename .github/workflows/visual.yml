@@ -124,7 +124,7 @@ jobs:
             exit 0
           fi
           MATCHED=$(printf '%s\n' "$FILES" \
-            | grep -E '^(frontend/|tests/e2e/visual/|tests/e2e/smoke/smoke-helpers\.ts$|playwright\.config\.ts$|\.github/workflows/visual\.yml$)' \
+            | grep -E '^(frontend/|tests/e2e/visual/|tests/e2e/smoke/smoke-helpers\.ts$|playwright\.config\.ts$|package(-lock)?\.json$|\.github/workflows/visual\.yml$)' \
             || true)
           if [ -n "$MATCHED" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -224,10 +224,12 @@ jobs:
       # the committed PNGs in tests/e2e/visual/kit-baselines/ (small threshold, kit-pixels.spec.ts), rendered in the
       # pinned mcr.microsoft.com/playwright image by the same script a developer runs. Never writes a baseline here
       # (--update-snapshots=none): a moved picture, a missing or a stale baseline is red until the author runs
-      # `tests/e2e/visual/kit-pixels.sh --update` and commits the PNGs. Its own self-test (a planted radius change must
-      # be caught) runs in the same command. Runs after a red capture too, so one queue run reports both.
+      # `tests/e2e/visual/kit-pixels.sh --update` and commits the PNGs. Its own self-tests (a planted radius change and a
+      # planted 6-step colour shift must be caught) run in the same command, with their planted diffs in
+      # tests/e2e/results/kit-pixels-selftest/ (not uploaded). Runs after a red capture too, so one queue run reports
+      # both; skipped on a cancelled run (a dequeued group), which would pull the Playwright image for nothing.
       - name: Kit pixel baselines (gallery vs the committed PNGs)
-        if: always() && steps.scope.outputs.run == 'true' && steps.build.outcome == 'success'
+        if: "!cancelled() && steps.scope.outputs.run == 'true' && steps.build.outcome == 'success'"
         run: bash tests/e2e/visual/kit-pixels.sh --no-build
 
       # expected / actual / diff PNG of every mismatch, for the reviewer (no session, no secret on this page).

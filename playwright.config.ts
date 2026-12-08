@@ -29,6 +29,17 @@ import { defineConfig, devices } from '@playwright/test';
 //     so the orchestrator runs it locally with AWS_PROFILE=aa365-sso. Same hygiene as "cognito".
 // AA-1229: the kit pixel spec runs only in its own project (kit-pixels), never in the visual-* captures.
 const KIT_PIXELS_SPEC = /visual\/kit-pixels\.spec\.ts$/;
+const KIT_PIXELS_PROJECT = {
+  testMatch: KIT_PIXELS_SPEC,
+  retries: 0,
+  timeout: 180000,
+  snapshotPathTemplate: '{testDir}/visual/kit-baselines/{arg}{ext}',
+  use: {
+    ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1,
+    reducedMotion: 'reduce' as const, timezoneId: 'UTC', locale: 'en-US',
+    screenshot: 'off' as const, trace: 'off' as const, video: 'off' as const,
+  },
+};
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -96,19 +107,10 @@ export default defineConfig({
     // mcr.microsoft.com/playwright image (the same fonts and Chromium on every machine and in CI); the spec skips
     // itself without KIT_PIXELS=1. Fixed UTC clock zone and en-US locale (the demo dates), scrollbars hidden (pixels,
     // not overflow: the visual-* projects measure that), no retries (a flaky pixel is a finding).
-    {
-      name: 'kit-pixels',
-      testMatch: KIT_PIXELS_SPEC,
-      retries: 0,
-      timeout: 180000,
-      outputDir: 'tests/e2e/results/kit-pixels',
-      snapshotPathTemplate: '{testDir}/visual/kit-baselines/{arg}{ext}',
-      use: {
-        ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1,
-        reducedMotion: 'reduce', timezoneId: 'UTC', locale: 'en-US',
-        screenshot: 'off', trace: 'off', video: 'off',
-      },
-    },
+    // The SELF-TESTS (planted changes that must be caught) run as their own project with their own outputDir, so their
+    // expected actual / diff PNGs never mix with a real failure's (the CI artifact uploads tests/e2e/results/kit-pixels).
+    { ...KIT_PIXELS_PROJECT, name: 'kit-pixels', grepInvert: /SELF-TEST/, outputDir: 'tests/e2e/results/kit-pixels' },
+    { ...KIT_PIXELS_PROJECT, name: 'kit-pixels-selftest', grep: /SELF-TEST/, outputDir: 'tests/e2e/results/kit-pixels-selftest' },
     // S292 (follow-up of the S291 hotfix) — the admin route check (tests/e2e/admin-routes, .github/workflows/
     // admin-routes.yml): every admin page the administrator may open, on the runner's own `next start` with the CIS API
     // replaced by tests/e2e/admin-routes/stub-api.mjs and an unsigned stand-in session only the stub accepts (no real

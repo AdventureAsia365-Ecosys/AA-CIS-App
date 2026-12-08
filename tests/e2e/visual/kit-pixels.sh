@@ -14,7 +14,11 @@
 #   --no-build                                 reuse frontend/.next (CI: the visual job has just built it)
 #
 # Needs: docker, `npm install` at the repo root (the Playwright pin), `npm ci` in frontend/. Diffs of a failed check
-# (expected / actual / diff PNGs) land in tests/e2e/results/kit-pixels/.
+# (expected / actual / diff PNGs) land in tests/e2e/results/kit-pixels/; the self-tests' planted diffs (expected, not a
+# regression) in tests/e2e/results/kit-pixels-selftest/.
+#
+# The build ignores frontend/.env*.local (moved aside for the build, put back on exit) and sets no NEXT_PUBLIC_*
+# value, so a local update renders the same gallery as CI whatever the developer's machine has configured.
 set -euo pipefail
 
 MODE=check
@@ -23,7 +27,7 @@ for arg in "$@"; do
   case "$arg" in
     --update) MODE=update ;;
     --no-build) BUILD=no ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "kit-pixels: unknown argument $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -46,13 +50,26 @@ command -v docker > /dev/null || { echo "kit-pixels: docker is required (the pin
 IMAGE="mcr.microsoft.com/playwright:v${PIN}-noble"
 
 if [ "$BUILD" = yes ]; then
-  echo "kit-pixels: next build (KIT_GALLERY=1)"
-  (cd frontend && KIT_GALLERY=1 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=2048 npm run build)
+  echo "kit-pixels: next build (KIT_GALLERY=1, without frontend/.env*.local)"
+  # A developer's local env files must not reach the build (they can carry NEXT_PUBLIC_* values the CI build lacks).
+  aside=()
+  restore() { for f in "${aside[@]+"${aside[@]}"}"; do mv -f "$f.kit-pixels-aside" "$f"; done; }
+  trap restore EXIT
+  for f in frontend/.env.local frontend/.env.production.local frontend/.env.development.local; do
+    if [ -f "$f" ]; then mv "$f" "$f.kit-pixels-aside"; aside+=("$f"); fi
+  done
+  unset_public=()
+  while IFS= read -r name; do unset_public+=(-u "$name"); done < <(compgen -e | grep '^NEXT_PUBLIC_' || true)
+  (cd frontend && env "${unset_public[@]}" \
+    KIT_GALLERY=1 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=2048 npm run build)
+  restore
+  aside=()
+  trap - EXIT
 fi
 [ -f frontend/.next/BUILD_ID ] || { echo "kit-pixels: no frontend build (drop --no-build)" >&2; exit 2; }
 
 if [ "$MODE" = update ]; then UPDATE=changed; else UPDATE=none; fi
-rm -rf tests/e2e/results/kit-pixels
+rm -rf tests/e2e/results/kit-pixels tests/e2e/results/kit-pixels-selftest
 echo "kit-pixels: $MODE in $IMAGE"
 
 # The server runs inside the container too (its own loopback, port 3002), so no host networking is needed. The
@@ -74,7 +91,7 @@ docker run --rm --init --ipc=host \
     done
     if [ -z "${ready:-}" ]; then cat /tmp/next.log; echo "kit-pixels: next start did not answer /kit-gallery" >&2; exit 1; fi
     node node_modules/@playwright/test/cli.js test -c playwright.config.ts --project=kit-pixels \
-      --update-snapshots="$UPDATE" --reporter=list
+      --project=kit-pixels-selftest --update-snapshots="$UPDATE" --reporter=list
   ' || status=$?
 
 if [ "$MODE" = update ]; then
