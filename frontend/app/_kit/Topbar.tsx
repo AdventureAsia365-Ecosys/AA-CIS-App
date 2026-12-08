@@ -69,11 +69,13 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
         <span style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
       </div>
 
-      {/* Search trigger (full pill on desktop) */}
+      {/* Search trigger (full pill on desktop). Named by its visible words (no aria-label: "Open global search" over a
+          pill that reads "Search tours, tenants, jobs…" failed WCAG 2.5.3 label in name); the ⌘K hint is
+          aria-keyshortcuts, not part of the name. */}
       <button
         className="aa-topbar-search"
         onClick={onOpenSearch}
-        aria-label={t("openSearch")}
+        aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
         style={{
           display: "flex", alignItems: "center", gap: SPACE.sm, maxWidth: 420, flex: 1,
           minWidth: 0, margin: "0 auto", padding: "7px 12px", borderRadius: 999,
@@ -85,7 +87,7 @@ export function Topbar({ onOpenSearch, onOpenMenu }: { onOpenSearch: () => void;
         <span style={{ flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {t("searchPlaceholder")}
         </span>
-        <kbd style={{
+        <kbd aria-hidden="true" style={{
           fontSize: TYPE.caption, color: K.muted, border: `1px solid ${K.line}`, borderRadius: 6,
           padding: "1px 6px", background: K.card, flexShrink: 0,
         }}>{isMac ? "⌘K" : "Ctrl K"}</kbd>
@@ -185,19 +187,23 @@ function AccountMenu() {
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
+      {/* Named "<user name> — account menu" (the visible name first, WCAG 2.5.3). The avatar initial is CSS generated
+          content (globals.css .aa-topbar-avatar), not a text node: as text it ran into the name ("RRoute Check Admin")
+          and no accessible name could hold the visible words. */}
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label={t("accountMenu")}
+        aria-label={t("accountMenuFor", userName)}
+        aria-expanded={open}
         style={{
           display: "flex", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.xs} ${SPACE.sm} ${SPACE.xs} ${SPACE.xs}`,
           borderRadius: 999, border: `1px solid ${K.line}`, background: K.card, cursor: "pointer",
           fontFamily: sans,
         }}
       >
-        <span style={{
+        <span className="aa-topbar-avatar" aria-hidden="true" data-initial={userName.charAt(0).toUpperCase()} style={{
           width: 28, height: 28, borderRadius: "50%", background: K.accent,
           display: "grid", placeItems: "center", color: "var(--aa-on-accent)", fontWeight: 700, fontSize: TYPE.caption,
-        }}>{userName.charAt(0).toUpperCase()}</span>
+        }} />
         <span className="aa-topbar-account-name" style={{ fontSize: TYPE.small, fontWeight: 500, color: K.ink, maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {userName}
         </span>

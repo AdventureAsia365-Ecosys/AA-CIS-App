@@ -6,145 +6,19 @@
     "critical"
   ],
   "pages": {
-    "/admin/aa-content": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
-    "/admin/facts": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
+    "/admin/aa-content": [],
+    "/admin/facts": [],
     "/admin/master-content": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      },
       {
         "rule": "select-name",
         "hash": "4bafab4428fd1828",
         "selector": "select:nth-child(n)"
       }
     ],
-    "/admin/review": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
+    "/admin/photos": [],
+    "/admin/places/cards": [],
+    "/admin/review": [],
     "/admin/s1-rewrite": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      },
       {
         "rule": "select-name",
         "hash": "126fc772ae99d4f9",
@@ -156,109 +30,10 @@
         "selector": ".aa-admin-pane-head > div > div:nth-child(n) > select"
       }
     ],
-    "/admin/settings": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
-    "/admin/supply-content": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
-    "/admin/supply-content/:id": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "c5a9f004beb92776",
-        "selector": "button[title]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
-    "/admin/today": [
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "88ec9992bf3a4657",
-        "selector": "button[lang=\"vi\"]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "aa92a8729de02c69",
-        "selector": ".aa-topbar-search"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d3cb3a716ac4f285",
-        "selector": "button[aria-label]"
-      },
-      {
-        "rule": "label-content-name-mismatch",
-        "hash": "d68c0396905d93e6",
-        "selector": "button[data-testid]"
-      }
-    ],
+    "/admin/settings": [],
+    "/admin/supply-content": [],
+    "/admin/supply-content/:id": [],
+    "/admin/today": [],
     "/admin/upload": [
       {
         "rule": "color-contrast",
