@@ -9,11 +9,13 @@
 // row of six), `valueTone` (a margin in red / green), `info` (an InfoTip next to the label saying where the number
 // comes from) and `testId`.
 //
-// AA-1234 (v2, every addition optional, so a v1 call site draws as before):
+// AA-1234 (v2, every addition optional; a v1 call site keeps its structure, lines and links):
 // - `href`: the tile opens the list its number counts (a real link: the KitLinkProvider's, or `linkAs`, else <a>). The
-//   InfoTip button cannot sit inside a link, so with `href` the `info` text becomes the link's title.
+//   InfoTip button cannot sit inside a link, so with `href` the `info` text is the link's description
+//   (aria-describedby on a hidden node, read by screen readers) and its title (the mouse tooltip).
 // - a number `value` is written with the UI language's digit grouping ("4,859"; vi "4.859"); `decimals` caps the
-//   decimals, `unit` follows the number ("%", "USD"). A ReactNode value is drawn as given.
+//   decimals (default 2), `unit` follows the number ("%", "USD"). A string or ReactNode value is drawn as given. This
+//   is the one visible change for a v1 call site that passes a number: 1234 now reads "1,234".
 // - `delta`: the change against a past period, with an arrow and words for a screen reader; green when it moved the
 //   good way (`good: "up"` or `"down"`), red the bad way, grey for `good: "none"` or no change.
 // - `target`: the goal the app reads from its settings (never typed in the page: thresholds are editable in admin).
@@ -22,10 +24,13 @@
 // - `trend`: a sparkline of the last points (oldest first); `null` keeps its room while loading; fewer than 2 points
 //   draw nothing. `notEnoughData`: the value is "—" and the hint says "Not enough data yet" (or the given text):
 //   never a 0 that is not a real zero.
-// - Loading keeps the room of the hint line (and of the sparkline when `trend` is set), so a grid of tiles does not
-//   jump when the numbers arrive.
+// - No layout shift while loading: the line under the value (hint / delta) is drawn in both states or in neither.
+//   It is there when the tile has a `hint` (shown as given while loading, like v1), a `delta` (a skeleton until the
+//   number comes) or `reserveHint` (an empty line kept for a hint that only arrives with the data, or for a value that
+//   may turn into "not enough data"); a hintless v1 tile has no such line, loading or loaded. The sparkline keeps its
+//   room while `trend` is null.
 
-import type { CSSProperties, ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { InfoTip, SkeletonBar, SkeletonStyle, TONE, type Tone } from "./primitives";
 import { K, TYPE, RADIUS, sans, serif, SPACE, alpha } from "./tokens";
@@ -102,11 +107,14 @@ export type KpiTileProps = {
   value: ReactNode | undefined | null;
   hint?: ReactNode;
   hintTone?: Tone;
+  /** Keep the hint line in every state, empty when there is nothing to say: set it when the hint (or the "not enough
+   *  data" words) only arrives with the data, so the tile does not change height when it loads. */
+  reserveHint?: boolean;
   /** Colour of the value; default ink. */
   valueTone?: Tone;
   /** A small icon at the top right, in the accent colour. */
   icon?: ReactNode;
-  /** Where the number comes from: an InfoTip next to the label (the link's title when `href` is set). */
+  /** Where the number comes from: an InfoTip next to the label (with `href`: the link's description and title). */
   info?: string;
   /** "md" (default) 28px value, 20px padding; "sm" 20px value for dense rows. */
   size?: "md" | "sm";
@@ -228,22 +236,29 @@ function KpiDeltaView({ delta, decimals }: { delta: KpiDelta; decimals?: number 
   );
 }
 
-/** The line under the value: the delta, then the hint (or "not enough data"); a skeleton line while loading. */
+/** True when the tile draws the line under the value. The same answer loading and loaded (no layout shift): a hint,
+ *  a delta, or `reserveHint`; "not enough data" brings it too (a caller whose value may end there sets `reserveHint`). */
+export function hasMetaLine(p: Pick<KpiTileProps, "hint" | "delta" | "reserveHint">, noData: boolean): boolean {
+  return p.hint != null || !!p.delta || !!p.reserveHint || noData;
+}
+
+/** The line under the value: the delta, then the hint (or "not enough data"). While loading the hint is shown as
+ *  given (as v1 did); with a delta and no hint a skeleton bar stands for the number to come. */
 function KpiMeta({ loading, delta, decimals, noData, hint, hintTone }: {
   loading: boolean; delta?: KpiDelta; decimals?: number; noData: string | null; hint?: ReactNode; hintTone: Tone;
 }) {
   const showDelta = !!delta && !noData && Number.isFinite(delta.value);
-  const after = noData
-    ? <span data-kit-kpi-nodata="" style={{ color: K.muted }}>{noData}</span>
-    : hint != null && <span style={{ color: toneColour(hintTone) }}>{hint}</span>;
+  const hintEl = hint != null && <span style={{ color: toneColour(hintTone) }}>{hint}</span>;
+  const after = noData ? <span data-kit-kpi-nodata="" style={{ color: K.muted }}>{noData}</span> : hintEl;
+  let body: ReactNode;
+  if (!loading) {
+    body = <>{showDelta && delta && <KpiDeltaView delta={delta} decimals={decimals} />}{after}</>;
+  } else {
+    body = hint != null ? hintEl : delta ? <SkeletonBar w={96} h={10} /> : null;
+  }
   return (
     <div data-kit-kpi-meta="" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap", minHeight: 16, fontSize: TYPE.caption }}>
-      {loading ? <SkeletonBar w={96} h={10} /> : (
-        <>
-          {showDelta && delta && <KpiDeltaView delta={delta} decimals={decimals} />}
-          {after}
-        </>
-      )}
+      {body}
     </div>
   );
 }
@@ -311,6 +326,7 @@ export function KpiTile(props: KpiTileProps) {
   const { label, value, hint, hintTone = "neutral", valueTone, icon, info, size = "md", href, linkAs, decimals, unit,
     delta, target, trend, testId, style, className } = props;
   const tn = useT(NEEDS_MESSAGES);
+  const infoId = useId();
   const lang = useLang();
   const sm = size === "sm";
   const noData = noDataText(props.notEnoughData, tn("kpiNotEnough"));
@@ -321,7 +337,7 @@ export function KpiTile(props: KpiTileProps) {
     <>
       <KpiLabelRow label={label} sm={sm} info={info} linked={!!href} icon={icon} testId={testId} />
       <KpiValue loading={loading} sm={sm} colour={valueColour(valueTone, !!noData)}>{shownValue(props, fmt)}</KpiValue>
-      {(hint != null || !!delta || !!noData || loading) && (
+      {hasMetaLine(props, !!noData) && (
         <KpiMeta loading={loading} delta={delta} decimals={decimals} noData={noData} hint={hint} hintTone={hintTone} />
       )}
       {trend !== undefined && <KpiSpark trend={trend} loading={loading} noData={!!noData} fmt={fmt} />}
@@ -340,13 +356,16 @@ export function KpiTile(props: KpiTileProps) {
     );
   }
   // With `href` the number and its words are the link; the target line (with its own "Edit target" link) sits under
-  // it, outside the link, so no link is nested in another.
+  // it, outside the link, so no link is nested in another. `info` is the link's description: a hidden node that
+  // aria-describedby reads (a screen reader announces it after the link's name), and the title for a mouse.
   return (
     <div data-testid={testId} data-kit-kpi="" data-kit-kpi-link="" className={className} style={box}>
-      <KitLink linkAs={linkAs} href={href} title={info} data-testid={testId && `${testId}-link`}
+      <KitLink linkAs={linkAs} href={href} title={info} aria-describedby={info ? infoId : undefined}
+        data-testid={testId && `${testId}-link`}
         style={{ display: "flex", flexDirection: "column", gap: box.gap, minWidth: 0, color: "inherit", textDecoration: "none", borderRadius: RADIUS.sm }}>
         {main}
       </KitLink>
+      {info && <span id={infoId} hidden data-kit-kpi-info="">{info}</span>}
       {targetEl}
     </div>
   );

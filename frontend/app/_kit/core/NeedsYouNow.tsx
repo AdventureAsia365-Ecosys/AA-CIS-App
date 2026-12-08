@@ -24,7 +24,7 @@
 // `now` is the time the counts were taken (the summary's generated_at): ages never read the clock during render, so
 // server and client print the same text.
 
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { createElement, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { Button, ButtonStyles, BUTTON_CLASS, IconButton, LinkButton } from "./Buttons";
 import { SkeletonBar, SkeletonStyle, TONE, type Tone } from "./primitives";
@@ -33,7 +33,7 @@ import { K, TYPE, RADIUS, sans, SPACE, BTN_RADIUS, formatDate, formatDateTime } 
 import { KitLink, type KitLinkComponent } from "./KitLink";
 import { NEEDS_MESSAGES } from "./needsYouNow.messages";
 import {
-  ageParts, bandOf, dueParts, needsTotal, rowCount, splitNeeds,
+  ageParts, bandCount, bandOf, dueParts, needsTotal, rowCount, splitNeeds,
   type DurationParts, type NeedsBand, type NeedsItem, type NeedsQueue, type NeedsRow, type NeedsSource, type NeedsTotal,
 } from "./needsYouNow";
 import { useLang, useT } from "./useI18n";
@@ -80,13 +80,17 @@ function soonText(at: number, now: number, lang: Lang, t: T): string {
 
 // ── chips ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function Chip({ tone, children, testId, title }: { tone: Tone; children: ReactNode; testId?: string; title?: string }) {
+/** A small pill. `shrink`: it may narrow (ending in an ellipsis, its title keeps the words) to leave room for a button
+ *  beside it, as a source chip does for its Retry on a phone. */
+function Chip({ tone, children, testId, title, shrink }: {
+  tone: Tone; children: ReactNode; testId?: string; title?: string; shrink?: boolean;
+}) {
   return (
     <span
       data-testid={testId}
       title={title}
       style={{
-        display: "inline-block", flexShrink: 0, maxWidth: "100%", padding: `${SPACE["2xs"]} ${SPACE.sm}`,
+        display: "inline-block", flexShrink: shrink ? 1 : 0, minWidth: shrink ? 0 : undefined, maxWidth: "100%", padding: `${SPACE["2xs"]} ${SPACE.sm}`,
         borderRadius: RADIUS.pill, background: TONE[tone].bg, color: TONE[tone].fg, fontSize: TYPE.caption,
         fontWeight: 600, lineHeight: "18px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
         boxSizing: "border-box",
@@ -130,14 +134,14 @@ function SourceChip({ source: s, now }: { source: NeedsSource; now: number }) {
   return (
     <li data-kit-needs-source={s.state} data-testid={`kit-needs-source-${s.id}`}
       style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, maxWidth: "100%", minWidth: 0 }}>
-      <Chip tone={SOURCE_TONE[s.state] ?? "neutral"} title={sourceText(s, t)}>
+      <Chip tone={SOURCE_TONE[s.state] ?? "neutral"} title={sourceText(s, t)} shrink>
         <span>{sourceText(s, t)}</span>
         {showAt && <> <time dateTime={s.checkedAt!} suppressHydrationWarning>{clockText(s.checkedAt!, now, lang)}</time></>}
       </Chip>
       {s.state === "error" && s.onRetry && (
-        <IconButton label={t("retrySource", s.label)} size="xs" variant="plain" round onClick={s.onRetry}
+        <IconButton label={t("retrySource", s.label)} size="sm" variant="plain" round onClick={s.onRetry}
           testId={`kit-needs-retry-${s.id}`}>
-          <RefreshCw size={12} />
+          <RefreshCw size={14} />
         </IconButton>
       )}
     </li>
@@ -158,12 +162,20 @@ export function NeedsYouNowSources({ sources, now }: { sources: readonly NeedsSo
 
 // ── rows ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-function ActionLink({ href, label, linkAs, testId }: { href: string; label: string; linkAs?: KitLinkComponent; testId?: string }) {
+/** The row's one action. Its accessible name says which row it opens ("Open: Tours without a cover photo"), so a
+ *  screen reader's list of links tells the rows apart; the visible label starts that name (WCAG 2.5.3) and its full
+ *  text is the title when the label is cut. */
+function ActionLink({ href, label, name, linkAs, testId }: {
+  href: string; label: string; name: string; linkAs?: KitLinkComponent; testId?: string;
+}) {
+  const t = useT(NEEDS_MESSAGES);
   return (
     <>
       <ButtonStyles />
       <KitLink linkAs={linkAs}
         href={href}
+        aria-label={t("actionFor", label, name)}
+        title={label}
         className={`${BUTTON_CLASS} aa-kit-btn--secondary`}
         data-testid={testId}
         style={{
@@ -215,7 +227,8 @@ export function NeedsYouNowRow({ item, now, linkAs }: { item: NeedsItem; now: nu
           {item.reason && <span style={ELLIPSIS} title={item.reason}>{item.reason}</span>}
         </div>
       </div>
-      <ActionLink href={item.action.href} label={item.action.label} linkAs={linkAs} testId={`kit-needs-action-${item.id}`} />
+      <ActionLink href={item.action.href} label={item.action.label} name={item.title} linkAs={linkAs}
+        testId={`kit-needs-action-${item.id}`} />
     </li>
   );
 }
@@ -249,7 +262,8 @@ export function NeedsYouNowQueueRow({ queue, now, linkAs }: { queue: NeedsQueue;
           </span>
         </div>
       </div>
-      <ActionLink href={queue.href} label={queue.actionLabel ?? t("open")} linkAs={linkAs} testId={`kit-needs-action-${queue.id}`} />
+      <ActionLink href={queue.href} label={queue.actionLabel ?? t("open")} name={queue.label} linkAs={linkAs}
+        testId={`kit-needs-action-${queue.id}`} />
     </li>
   );
 }
@@ -262,38 +276,49 @@ function RowView({ row, now, linkAs }: { row: NeedsRow; now: number; linkAs?: Ki
 
 const LIST: CSSProperties = { margin: 0, padding: 0, listStyle: "none", borderTop: `1px solid ${K.line2}` };
 
-/** One band: its heading (a dot in the band colour, the label, the count), the first `perBand` rows, "Show N more". */
-function Band({ band, rows, now, perBand, linkAs }: {
-  band: NeedsBand; rows: NeedsRow[]; now: number; perBand: number; linkAs?: KitLinkComponent;
+export type NeedsHeadingLevel = 2 | 3 | 4 | 5;
+
+/** A heading of the given level (h2…h6). */
+function Heading({ level, children, ...rest }: { level: number; id?: string; style?: CSSProperties; children: ReactNode }) {
+  return createElement(`h${Math.min(6, Math.max(2, level))}`, rest, children);
+}
+
+/** One band: its heading (a dot in the band colour, the label, the items it stands for), the first `perBand` rows,
+ *  "Show N more". The count is the sum of the rows' counts (a queue row of 312 adds 312), the same number the total
+ *  adds up. */
+function Band({ band, rows, now, perBand, level, linkAs }: {
+  band: NeedsBand; rows: NeedsRow[]; now: number; perBand: number; level: number; linkAs?: KitLinkComponent;
 }) {
   const t = useT(NEEDS_MESSAGES);
   const headingId = useId();
+  const listId = useId();
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, perBand);
   const hidden = rows.length - shown.length;
   const tone = TONE[BAND_TONE[band]];
+  const count = bandCount(rows);
   return (
     <section aria-labelledby={headingId} data-kit-needs-band={band} style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-      <h3 id={headingId} style={{
+      <Heading level={level} id={headingId} style={{
         display: "flex", alignItems: "center", gap: SPACE.sm, height: BAND_HEAD_HEIGHT, margin: 0, fontSize: TYPE.caption,
         fontWeight: 700, color: K.ink, textTransform: "uppercase", letterSpacing: "0.06em",
       }}>
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: RADIUS.pill, background: BAND_STRIPE[band], flexShrink: 0 }} />
         {t(BAND_LABEL[band])}
-        <span title={t("bandCount", rows.length)} style={{
+        <span data-kit-needs-band-count={count} title={t("bandCount", count)} style={{
           padding: `0 ${SPACE.sm}`, borderRadius: RADIUS.pill, background: tone.bg, color: tone.fg,
           fontVariantNumeric: "tabular-nums", letterSpacing: 0,
-        }}>{rows.length}</span>
+        }}>{count}</span>
         {band === "watch" && (
           <span style={{ color: K.muted, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>{t("bandWatchNote")}</span>
         )}
-      </h3>
-      <ul style={LIST}>
+      </Heading>
+      <ul id={listId} style={LIST}>
         {shown.map((r) => <RowView key={r.id} row={r} now={now} linkAs={linkAs} />)}
       </ul>
       {(hidden > 0 || all) && rows.length > perBand && (
         <span style={{ paddingTop: SPACE.xs }}>
-          <LinkButton size="sm" tone="muted" aria-expanded={all} onClick={() => setAll((v) => !v)}
+          <LinkButton size="sm" tone="muted" aria-expanded={all} aria-controls={listId} onClick={() => setAll((v) => !v)}
             testId={`kit-needs-more-${band}`}>
             {all ? t("showLess") : t("showMore", hidden)}
           </LinkButton>
@@ -372,6 +397,9 @@ export type NeedsYouNowProps = {
   sources?: readonly NeedsSource[];
   /** The heading; default "Needs you now". */
   title?: string;
+  /** The level of the block's heading (default 2); the band headings are one level below. Use 3 when the block sits
+   *  under an existing h2 section of the page. */
+  headingLevel?: NeedsHeadingLevel;
   /** Rows per band before "Show N more" (default 5). */
   perBand?: number;
   /** Rows the skeleton shows and the loaded body keeps room for (default 4). */
@@ -389,10 +417,11 @@ export type NeedsYouNowProps = {
 };
 
 /** The sentence under the heading: loading, the all clear, or the total (a floor when a source is missing) with the
- *  late count and the sources that did not answer. */
-function summaryText(sum: NeedsTotal, loading: boolean, t: T): string {
+ *  late count and the sources that did not answer. A zero with rows still shown (watch rows, or queues kept out of
+ *  the total) is not called "all clear": it says nothing counted is waiting and the rows below are not in the total. */
+function summaryText(sum: NeedsTotal, loading: boolean, shownRows: boolean, t: T): string {
   if (loading) return t("loadingRows");
-  if (sum.allClear) return t("allClear");
+  if (sum.allClear) return shownRows ? t("noneCounted") : t("allClear");
   if (sum.total === 0) {
     return sum.failed.length ? t("zeroUnconfirmed", sum.failed.join(", ")) : t("sourcesPending", sum.pending.join(", "));
   }
@@ -404,15 +433,15 @@ function summaryText(sum: NeedsTotal, loading: boolean, t: T): string {
   return text;
 }
 
-function NeedsHeader({ headingId, title, sum, loading, actions }: {
-  headingId: string; title?: string; sum: NeedsTotal; loading: boolean; actions?: ReactNode;
+function NeedsHeader({ headingId, title, level, sum, loading, shownRows, actions }: {
+  headingId: string; title?: string; level: number; sum: NeedsTotal; loading: boolean; shownRows: boolean; actions?: ReactNode;
 }) {
   const t = useT(NEEDS_MESSAGES);
   const badgeTone = TONE[sum.late ? "danger" : "accent"];
   return (
     <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE.md, flexWrap: "wrap" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0, flex: "1 1 240px" }}>
-        <h2 id={headingId} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, margin: 0, fontSize: TYPE.h3, fontWeight: 700, color: K.ink }}>
+        <Heading level={level} id={headingId} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, margin: 0, fontSize: TYPE.h3, fontWeight: 700, color: K.ink }}>
           {title ?? t("title")}
           {!loading && sum.total > 0 && (
             <span data-kit-needs-total={sum.total} aria-hidden="true" style={{
@@ -422,10 +451,10 @@ function NeedsHeader({ headingId, title, sum, loading, actions }: {
               {sum.complete ? sum.total : `${sum.total}+`}
             </span>
           )}
-        </h2>
+        </Heading>
         <p aria-live="polite" data-testid="kit-needs-summary"
           style={{ margin: 0, fontSize: TYPE.small, color: sum.failed.length ? K.ink : K.muted, minHeight: 18 }}>
-          {summaryText(sum, loading, t)}
+          {summaryText(sum, loading, shownRows, t)}
         </p>
       </div>
       {actions && <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap" }}>{actions}</div>}
@@ -460,15 +489,15 @@ function NeedsEmpty({ allClear, nextJob, linkAs }: {
   );
 }
 
-function NeedsBody({ rows, sum, now, perBand, reserveRows, nextJob, linkAs }: {
-  rows: readonly NeedsRow[]; sum: NeedsTotal; now: number; perBand: number; reserveRows: number;
-  nextJob?: { label: string; href: string }; linkAs?: KitLinkComponent;
+function NeedsBody({ split, sum, now, perBand, reserveRows, level, nextJob, linkAs }: {
+  split: ReturnType<typeof splitNeeds>; sum: NeedsTotal; now: number; perBand: number; reserveRows: number;
+  level: number; nextJob?: { label: string; href: string }; linkAs?: KitLinkComponent;
 }) {
-  const { bands, empty } = splitNeeds(rows);
+  const { bands, empty } = split;
   return (
     <div data-kit-needs-body="" style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minHeight: reservedHeight(reserveRows), minWidth: 0 }}>
       {bands.map((b) => (
-        <Band key={b.band} band={b.band} rows={b.rows} now={now} perBand={Math.max(1, perBand)} linkAs={linkAs} />
+        <Band key={b.band} band={b.band} rows={b.rows} now={now} perBand={Math.max(1, perBand)} level={level + 1} linkAs={linkAs} />
       ))}
       {bands.length === 0 && <NeedsEmpty allClear={sum.allClear} nextJob={nextJob} linkAs={linkAs} />}
       {empty.length > 0 && <EmptyQueues queues={empty} linkAs={linkAs} />}
@@ -477,10 +506,12 @@ function NeedsBody({ rows, sum, now, perBand, reserveRows, nextJob, linkAs }: {
 }
 
 export function NeedsYouNow(props: NeedsYouNowProps) {
-  const { rows, now, sources = [], title, perBand = 5, reserveRows = 4, nextJob, actions, linkAs, testId, style, className } = props;
+  const { rows, now, sources = [], title, headingLevel = 2, perBand = 5, reserveRows = 4, nextJob, actions, linkAs, testId,
+    style, className } = props;
   const headingId = useId();
   const loading = rows === undefined;
   const sum = needsTotal(rows ?? [], sources);
+  const split = splitNeeds(rows ?? []);
   return (
     <section
       aria-labelledby={headingId}
@@ -494,11 +525,13 @@ export function NeedsYouNow(props: NeedsYouNowProps) {
         fontFamily: sans, ...style,
       }}
     >
-      <NeedsHeader headingId={headingId} title={title} sum={sum} loading={loading} actions={actions} />
+      <NeedsHeader headingId={headingId} title={title} level={headingLevel} sum={sum} loading={loading}
+        shownRows={split.bands.length > 0} actions={actions} />
       <NeedsYouNowSources sources={sources} now={now} />
       {loading
         ? <NeedsYouNowSkeleton rows={reserveRows} />
-        : <NeedsBody rows={rows} sum={sum} now={now} perBand={perBand} reserveRows={reserveRows} nextJob={nextJob} linkAs={linkAs} />}
+        : <NeedsBody split={split} sum={sum} now={now} perBand={perBand} reserveRows={reserveRows} level={headingLevel}
+          nextJob={nextJob} linkAs={linkAs} />}
     </section>
   );
 }

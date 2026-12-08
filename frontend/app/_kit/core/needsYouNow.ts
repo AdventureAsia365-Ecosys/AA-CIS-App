@@ -114,6 +114,25 @@ function time(value: string | null | undefined): number {
   return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
 }
 
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The instant a due time stands for (ms), or null when unreadable. A calendar day ("2026-12-09") is due at the END
+ *  of that day in the viewer's time zone, the zone every other time on the row is shown in; an instant is itself.
+ *  The sort and the due chip both use this, so a day-only row is late, and sorts, by the same rule. Today pages load
+ *  their rows in the browser (`rows` undefined on the server), so the zone is the viewer's on both. */
+export function dueInstant(dueAt: string | null | undefined): number | null {
+  if (!dueAt) return null;
+  const day = ISO_DAY.exec(dueAt);
+  const at = day
+    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 23, 59, 59, 999).getTime()
+    : new Date(dueAt).getTime();
+  return Number.isNaN(at) ? null : at;
+}
+
+function dueTime(value: string | null | undefined): number {
+  return dueInstant(value) ?? Number.POSITIVE_INFINITY;
+}
+
 function sinceOf(row: NeedsRow): string | null | undefined {
   return row.kind === "item" ? row.since : row.oldestAt;
 }
@@ -124,7 +143,7 @@ export function sortRows<T extends NeedsRow>(rows: readonly T[]): T[] {
     .map((row, i) => ({ row, i }))
     .sort((a, b) =>
       NEEDS_BANDS.indexOf(bandOf(a.row)) - NEEDS_BANDS.indexOf(bandOf(b.row))
-      || time(a.row.dueAt) - time(b.row.dueAt)
+      || dueTime(a.row.dueAt) - dueTime(b.row.dueAt)
       || time(sinceOf(a.row)) - time(sinceOf(b.row))
       || a.i - b.i)
     .map((x) => x.row);
@@ -133,6 +152,11 @@ export function sortRows<T extends NeedsRow>(rows: readonly T[]): T[] {
 export interface NeedsBandRows<T extends NeedsRow = NeedsRow> {
   band: NeedsBand;
   rows: T[];
+}
+
+/** The items a band stands for: the sum of its rows' counts (a 312-item queue row adds 312, not 1). */
+export function bandCount(rows: readonly NeedsRow[]): number {
+  return rows.reduce((n, r) => n + rowCount(r), 0);
 }
 
 /** The bands that have work, in band order and sorted inside; the empty queues apart (folded into one line). */
@@ -195,21 +219,18 @@ export function durationParts(ms: number): DurationParts {
   return { unit: "d", n: Math.floor(m / DAY) };
 }
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-
 export type DueParts =
   | { kind: "late"; by: DurationParts }
   | { kind: "soon"; at: number; dayOnly: boolean }
   | { kind: "later"; at: number; dayOnly: boolean };
 
 /** Where a due time stands against `now`: late (by how much), within the next 24 h ("soon": shown as a clock time),
- *  or later (shown as a day). A calendar day ("2026-12-09") is due at the end of that day (UTC), so it is never late on
- *  its own day. null when there is no readable due time. */
+ *  or later (shown as a day). A calendar day ("2026-12-09") is due at the end of that day in the viewer's zone
+ *  (dueInstant), so it is never late on its own day. null when there is no readable due time. */
 export function dueParts(dueAt: string | null | undefined, now: number): DueParts | null {
-  if (!dueAt) return null;
+  const at = dueInstant(dueAt);
+  if (at === null || !dueAt) return null;
   const dayOnly = ISO_DAY.test(dueAt);
-  const at = dayOnly ? new Date(`${dueAt}T23:59:59Z`).getTime() : new Date(dueAt).getTime();
-  if (Number.isNaN(at)) return null;
   if (at < now) return { kind: "late", by: durationParts(now - at) };
   return at - now < DAY && !dayOnly ? { kind: "soon", at, dayOnly } : { kind: "later", at, dayOnly };
 }

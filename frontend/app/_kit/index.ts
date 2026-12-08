@@ -36,10 +36,11 @@ export { KpiTile, deltaTone, sparkPoints, type KpiDelta, type KpiTarget } from "
 // next/link once with KitLinkProvider).
 export {
   NeedsYouNow, NeedsYouNowRow, NeedsYouNowQueueRow, NeedsYouNowSources, NeedsYouNowSkeleton, DueChip, NEEDS_ROW_HEIGHT,
-  type NeedsYouNowProps,
+  type NeedsHeadingLevel, type NeedsYouNowProps,
 } from "./core/NeedsYouNow";
 export {
-  NEEDS_BANDS, ageParts, bandOf, countsToward, dueParts, durationParts, hasWork as needsHasWork, needsTotal, rowCount,
+  NEEDS_BANDS, ageParts, bandCount, bandOf, countsToward, dueInstant, dueParts, durationParts, hasWork as needsHasWork,
+  needsTotal, rowCount,
   sortRows, splitNeeds,
   type DueParts, type DurationParts, type NeedsAction, type NeedsBand, type NeedsBandRows, type NeedsItem,
   type NeedsQueue, type NeedsRow, type NeedsSource, type NeedsSourceState, type NeedsTotal,

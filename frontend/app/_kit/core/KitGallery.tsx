@@ -584,7 +584,7 @@ export function KitGallery() {
             trend={[3.1, 2.9, 3.0, 2.7, 2.6, 2.4]} />
           <KpiTile label={t("kpiV2Margin")} value={null} notEnoughData={t("kpiV2NoCost")} trend={[]}
             target={{ value: 18 }} unit="%" />
-          <KpiTile label={t("kpiLoading")} value={undefined} trend={null} />
+          <KpiTile label={t("kpiLoading")} value={undefined} reserveHint trend={null} />
         </div>
       </Entry>
 

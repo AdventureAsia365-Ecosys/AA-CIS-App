@@ -15,6 +15,7 @@ export type KitLinkProps = {
   style?: CSSProperties;
   title?: string;
   "aria-label"?: string;
+  "aria-describedby"?: string;
   "data-testid"?: string;
 };
 

@@ -8,13 +8,15 @@
 //   1. the rules: band order and unknown bands, counts, watch and countsTowardTotal=false never in the total, empty
 //      queues folded, an unavailable queue shown (never a 0), the sort (band, due, oldest, server order);
 //   2. a zero is "all clear" only when every source answered; a missing source makes the total a floor;
-//   3. due and age parts: a calendar day is late only after its day, "soon" within 24 h, no 7-day cut-off;
+//   3. due and age parts: a calendar day is due at the end of its day in the viewer's zone (the same rule for the sort
+//      and the chip), "soon" within 24 h, no 7-day cut-off;
 //   4. the component: fixed-height skeleton = the loaded body's min height (no layout shift), bands in order, watch
 //      note, "Show N more", source chips with the checked-at time and a named Retry, the all clear vs "not an all
 //      clear yet", the next-job link, the folded empty queues, one action link per row, no money in the kit text;
 //   5. KpiTile v2: grouped numbers, delta tone and words, target with the edit link outside the tile link (no nested
-//      link), the InfoTip button never inside a link, the sparkline and its words, "not enough data" never a 0, the
-//      loading tile keeps the meta and sparkline room, and a v1 call site renders as before;
+//      link), the InfoTip button never inside a link (the info is the link's description), the sparkline and its
+//      words, "not enough data" never a 0, the same structure loading and loaded (no layout shift: a hintless v1 tile
+//      has no meta line in either state, `reserveHint` and `delta` keep it in both);
 //   6. the KitLinkProvider's component is used for every kit link; Vietnamese catalogue complete; the gallery has the
 //      entries the visual spec opens.
 
@@ -116,6 +118,14 @@ test("sort: band, then the earliest due, then the oldest; ties keep the server's
   assert.deepEqual(N.sortRows(rows).map((r) => r.id), ["l-due", "l-nodue", "d", "w-old", "w-new", "tie-1", "tie-2"]);
 });
 
+test("sort and due chip share the day rule: a day-only row sorts at the end of its local day", () => {
+  const instant = item("instant", "waiting", { dueAt: "2026-10-10T12:00:00Z" });
+  const day = item("day", "waiting", { dueAt: "2026-10-10" });
+  const expected = Date.UTC(2026, 9, 10, 12) <= dayEnd(2026, 10, 10) ? ["instant", "day"] : ["day", "instant"];
+  assert.deepEqual(N.sortRows([day, instant]).map((r) => r.id), expected);
+  assert.deepEqual(N.sortRows([instant, day]).map((r) => r.id), expected);
+});
+
 test("split: bands with work only, in order; empty queues apart; the input is not mutated", () => {
   const rows = [queue("empty", "waiting", 0), item("w", "waiting"), queue("held", "watch", 3), item("l", "late")];
   const copy = JSON.stringify(rows);
@@ -157,8 +167,14 @@ test("durations: minutes (at least 1), hours, days with no 7-day cut-off", () =>
   assert.deepEqual(N.durationParts(-5), { unit: "min", n: 1 });
 });
 
+/** End of a calendar day in the zone the test runs in (the viewer's zone in a browser). */
+const dayEnd = (y, m, d) => new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+
 test("due: a calendar day is late only after its day; within 24 h is soon; later is a day; junk is null", () => {
-  assert.deepEqual(N.dueParts("2026-10-07", NOW), { kind: "late", by: { unit: "d", n: 1 } });
+  assert.equal(N.dueInstant("2026-10-07"), dayEnd(2026, 10, 7), "a day is due at its local end");
+  assert.equal(N.dueInstant("2026-10-09T05:00:00Z"), Date.UTC(2026, 9, 9, 5));
+  assert.equal(N.dueInstant("nonsense"), null);
+  assert.deepEqual(N.dueParts("2026-10-07", NOW), { kind: "late", by: N.durationParts(NOW - dayEnd(2026, 10, 7)) });
   assert.equal(N.dueParts("2026-10-09", NOW).kind, "later", "today's day is not late during the day");
   assert.equal(N.dueParts("2026-10-09T05:00:00Z", NOW).kind, "late");
   assert.deepEqual(N.dueParts("2026-10-09T05:00:00Z", NOW).by, { unit: "h", n: 2 });
@@ -216,9 +232,14 @@ test("bands in order with their rows, the watch note, Show N more, one action li
   assert.equal((html.match(/data-kit-needs-row="item"/g) ?? []).length, 4, "1 late + 3 of the 4 waiting");
   assert.match(html, /href="\/x\/late1"[^>]*data-testid="kit-needs-action-late1"|data-testid="kit-needs-action-late1"[^>]*href="\/x\/late1"/);
   assert.ok(html.includes("Supplier bill · </span>Title late1") || html.includes("Supplier bill<!-- --> · </span>"));
-  assert.ok(html.includes("1 d late"));
+  assert.match(html, /\d+ (d|h) late/);
   assert.ok(html.includes("waiting"));
   assert.ok(html.includes("5 waiting on you · 1 late"), html.match(/kit-needs-summary"[^>]*>([^<]*)/)?.[1]);
+  assert.match(html, /<h2 [^>]*>Needs you now/, "the block heading is h2 by default");
+  assert.equal((html.match(/<h3 /g) ?? []).length, 3, "one h3 per band");
+  const more = html.match(/<button[^>]*data-testid="kit-needs-more-waiting"[^>]*>/)?.[0] ?? "";
+  const controls = more.match(/aria-controls="([^"]+)"/)?.[1];
+  assert.ok(controls && html.includes(`<ul id="${controls}"`), "Show N more controls the band's list");
   assert.ok(!/\$|USD|VND/.test(html.replace(/data-[a-z-]+="[^"]*"/g, "")), "the kit adds no money");
 });
 
@@ -232,6 +253,23 @@ test("queue row: the count, the oldest age, the queue's own action; unavailable 
   assert.ok(html.includes(">Open the oldest<"));
   assert.ok(html.includes("Not available yet"));
   assert.ok(html.includes(">Open<"), "the default action label");
+  assert.match(html, /aria-label="Open the oldest: Queue covers"|aria-label="Open the oldest: [^"]+"/);
+  assert.match(html, /aria-label="Open: [^"]+"[^>]*title="Open"/, "each action names its row; the label is the title");
+  assert.match(html, /data-kit-needs-band-count="312"/, "the band count is the items, not the rows");
+  assert.ok(html.includes('title="312 items in this band"'));
+});
+
+test("headingLevel: the block and band headings move down together under an existing h2", () => {
+  const html = render(h(C.NeedsYouNow, { rows: [item("a", "late")], now: NOW, headingLevel: 3 }));
+  assert.match(html, /<h3 [^>]*>Needs you now/);
+  assert.match(html, /<h4 [^>]*>.*Late/);
+  assert.ok(!/<h2 /.test(html));
+});
+
+test("a zero with watch rows still shown is not called an all clear", () => {
+  const html = render(h(C.NeedsYouNow, { rows: [queue("held", "watch", 14), queue("p", "waiting", 3, { countsTowardTotal: false })], now: NOW }));
+  assert.ok(!html.includes("All clear"), html.match(/kit-needs-summary"[^>]*>([^<]*)/)?.[1]);
+  assert.ok(html.includes("Nothing counted is waiting on you. The rows below are shown but not in the total."));
 });
 
 test("sources: checked-at chips, a failed source with its last time and a named Retry; the total becomes a floor", () => {
@@ -358,11 +396,47 @@ test("not enough data: a dash and the words, never a 0, no delta and no percent 
     .includes("No supplier costs recorded yet"));
 });
 
-test("loading keeps the room of the meta line and of the sparkline", () => {
-  const html = render(h(KT.KpiTile, { label: "Live tours", value: undefined, trend: null }));
-  assert.match(html, /data-kit-kpi-meta=""/);
-  assert.match(html, /height:24px/);
-  assert.match(html, /role="status"/);
+/** The structure of a tile: its data-kit-* markers and the tags, without text, values or skeleton bars. */
+function shape(html) {
+  return [...html.matchAll(/data-kit-kpi(?:-[a-z]+)?="[^"]*"/g)].map((m) => m[0].replace(/=".*"/, ""))
+    .filter((a) => a !== "data-kit-kpi-value").join(" ");
+}
+
+test("no layout shift: a hintless v1 tile has the same structure loading and loaded (no meta line in either)", () => {
+  for (const size of ["md", "sm"]) {
+    const loading = render(h(KT.KpiTile, { label: "Bookings", value: undefined, size }));
+    const loaded = render(h(KT.KpiTile, { label: "Bookings", value: "128", size }));
+    assert.ok(!loading.includes("data-kit-kpi-meta"), "a hintless loading tile draws no meta line (v1)");
+    assert.equal(shape(loading), shape(loaded), size);
+  }
+  const hintLoading = render(h(KT.KpiTile, { label: "Bookings", value: undefined, hint: "since Monday" }));
+  const hintLoaded = render(h(KT.KpiTile, { label: "Bookings", value: 12, hint: "since Monday" }));
+  assert.equal(shape(hintLoading), shape(hintLoaded));
+  assert.ok(hintLoading.includes("since Monday"), "a hint is shown as given while loading, as v1 did");
+});
+
+test("reserveHint and delta keep the meta line in both states; trend null keeps the sparkline room", () => {
+  const reservedLoading = render(h(KT.KpiTile, { label: "x", value: undefined, reserveHint: true }));
+  const reservedLoaded = render(h(KT.KpiTile, { label: "x", value: 3, reserveHint: true }));
+  assert.match(reservedLoading, /data-kit-kpi-meta=""/);
+  assert.equal(shape(reservedLoading), shape(reservedLoaded));
+  const deltaLoading = render(h(KT.KpiTile, { label: "x", value: undefined, delta: { value: 3 } }));
+  const deltaLoaded = render(h(KT.KpiTile, { label: "x", value: 9, delta: { value: 3 } }));
+  assert.match(deltaLoading, /data-kit-kpi-meta=""/);
+  assert.match(deltaLoaded, /data-kit-kpi-meta=""/);
+  const noData = render(h(KT.KpiTile, { label: "x", value: null, notEnoughData: true, reserveHint: true }));
+  assert.equal(shape(reservedLoading), shape(noData).replace(" data-kit-kpi-nodata", ""));
+  const spark = render(h(KT.KpiTile, { label: "Live tours", value: undefined, trend: null }));
+  assert.match(spark, /height:24px/);
+  assert.match(spark, /role="status"/);
+});
+
+test("with href the info is the link's description (aria-describedby on a hidden node) and its title", () => {
+  const html = render(h(KT.KpiTile, { label: "x", value: 1, href: "/y", info: "Counted from the live catalogue" }));
+  const id = html.match(/aria-describedby="([^"]+)"/)?.[1];
+  assert.ok(id, html);
+  assert.match(html, new RegExp(`<span id="${id.replace(/[^\w-]/g, (c) => `\\${c}`)}" hidden="" data-kit-kpi-info="">Counted from the live catalogue</span>`));
+  assert.match(html, /title="Counted from the live catalogue"/);
 });
 
 // ── 6. link provider, catalogue, gallery ───────────────────────────────────────────────────────────────────────────
@@ -382,9 +456,9 @@ test("Vietnamese: the catalogue is complete and the component speaks it inside a
   assert.deepEqual(L.missingTranslations(M.NEEDS_MESSAGES), []);
   const store = L.createLangStore({ cookieName: "kit_needs_test" });
   const html = render(h(I.I18nProvider, { store, initialLang: "vi" },
-    h(C.NeedsYouNow, { rows: [item("a", "late", { dueAt: "2026-10-07" })], now: NOW })));
+    h(C.NeedsYouNow, { rows: [item("a", "late", { dueAt: "2026-10-05T07:05:00Z" })], now: NOW })));
   assert.ok(html.includes("Việc cần bạn"));
-  assert.ok(html.includes("trễ 1 ngày"));
+  assert.ok(html.includes("trễ 4 ngày"));
   assert.ok(render(h(I.I18nProvider, { store, initialLang: "vi" }, h(KT.KpiTile, { label: "x", value: 4859 }))).includes(">4.859<"));
 });
 

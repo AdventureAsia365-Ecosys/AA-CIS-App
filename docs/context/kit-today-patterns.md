@@ -46,7 +46,8 @@ keep the server's order.
 | Waiting | blue | yes (a queue can opt out with `countsTowardTotal: false`) |
 | Keep an eye on (`watch`) | grey | never |
 
-An unknown band from a newer server reads as Waiting, so no row is hidden. A band shows `perBand` rows (default 5)
+An unknown band from a newer server reads as Waiting, so no row is hidden. A band heading shows the items the band
+stands for (the sum of its rows' counts: a queue row of 312 adds 312). A band shows `perBand` rows (default 5)
 and folds the rest behind "Show N more". Queues with nothing waiting fold into one line at the end ("Nothing waiting
 in N queues"), which opens to list them.
 
@@ -60,6 +61,8 @@ keeps its last rows and says "could not refresh, last checked 13:40", with a Ret
 - A zero is **All clear** only when every source answered. With a source missing, a zero reads "Nothing from the
   sources that answered; Booking did not answer." and the body says it is not an all clear yet.
 - With no `sources`, the page itself is the one source and has answered.
+- A zero with rows still shown (watch rows, or queues with `countsTowardTotal: false`) is not an all clear either: it
+  reads "Nothing counted is waiting on you. The rows below are shown but not in the total."
 
 ### Loading and layout shift
 
@@ -71,6 +74,18 @@ While `rows` is `undefined` the card shows a skeleton of `reserveRows` rows (def
 
 When nothing waits, the card points at the next useful job (`nextJob`), for example "Next: Content has 25 tasks
 waiting". Show it on both the all-clear and the not-yet-confirmed state.
+
+### Headings and accessibility
+
+The card's heading is an `h2` and each band an `h3`. When the card sits under an existing `h2` section of the page,
+pass `headingLevel={3}` (bands become `h4`). Each row action's accessible name names its row ("Open: Tours without a
+cover photo"), so a screen reader's links list tells the rows apart; the visible label is its title when cut.
+
+### Due dates
+
+A due instant is itself. A calendar day (`"2026-12-09"`) is due at the end of that day in the viewer's time zone,
+the zone every other time on the row is shown in; the sort and the due chip use the same rule (`dueInstant`). Today
+pages load their rows in the browser (`rows` undefined on the server), so server and client never disagree.
 
 ### Links
 
@@ -88,18 +103,24 @@ own with `linkAs`.
 
 ## KpiTile v2
 
-Every v1 call site keeps working: all additions are optional.
+Every v1 call site keeps working and keeps its structure: all additions are optional. The one visible change for a
+v1 call site is the number format: a number `value` is now grouped ("1234" becomes "1,234") with at most 2 decimals.
+A string or node value is drawn as given.
 
 | Prop | What it does |
 |---|---|
 | `value` (number) | Written with digit grouping in the UI language ("4,859"; Vietnamese "4.859"). `decimals` caps the decimals (default 2); `unit` follows the number ("%", "d", "USD"). A string or node is drawn as given. |
-| `href` | The tile opens the list its number counts. The `info` text becomes the link's title (no InfoTip button inside a link). |
+| `href` | The tile opens the list its number counts. The `info` text becomes the link's description (`aria-describedby` on a hidden node, read by screen readers) and its title (no InfoTip button inside a link). |
 | `delta` | `{ value, label?, good?: "up" \| "down" \| "none", percent? }`: an arrow, the signed change, the direction in words for screen readers. Green when it moved the good way, red the bad way, grey when flat or `good: "none"`. |
 | `target` | `{ value, editHref? }`: "Target 5,000 · 97% of target" with a thin bar. The app reads the target from its settings; "Edit target" appears only when the app passes `editHref` (for a person allowed to change the setting). The edit link sits outside the tile link. |
 | `trend` | Sparkline points, oldest first. `null` keeps the room while loading; fewer than two points draw nothing. |
+| `reserveHint` | Keeps the line under the value in every state, empty when there is nothing to say. Set it when the hint, or the "not enough data" words, only arrive with the data. |
 | `notEnoughData` | `true` or a sentence: the value is "—" and the tile says "Not enough data yet" (or the sentence). Use it instead of a 0 that is not a real zero, for example a margin before any supplier cost exists. |
 
-While loading (`value` undefined) the tile keeps the room of its hint line, and of the sparkline when `trend` is set.
+No layout shift when the value arrives: the line under the value (hint, delta) is drawn in both states or in
+neither. It is there when the tile has a `hint` (shown as given while loading, as in v1), a `delta` (a skeleton bar
+until the number comes) or `reserveHint`. A hintless v1 tile has no such line, loading or loaded. The sparkline keeps
+its room while `trend` is `null`.
 
 ## Tests
 
