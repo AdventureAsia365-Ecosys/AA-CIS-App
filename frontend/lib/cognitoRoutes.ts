@@ -29,6 +29,7 @@ import {
   USER_COOKIE,
   isCognitoToken,
   safeNextPath,
+  signInReturnPath,
   tokenExp,
   tokenExpiresSoon,
 } from "./staffSession";
@@ -52,7 +53,11 @@ export async function handleSignIn(request: NextRequest, kind: StaffClientKind):
   // A host that is not on the allowlist (e.g. a Vercel preview) has no registered callback URL.
   if (!origin) return toLogin(request, "cognito_host");
   if (!staffClient(kind).secret()) return toLogin(request, "cognito_config");
-  const { authorizeUrl, setTxCookie } = await startSignIn(kind, origin);
+  // AA-1254: the page asked for before sign-in rides in the sealed transaction (checked again at the callback).
+  const next = request.nextUrl.searchParams.get("next");
+  const returnTo = next ? signInReturnPath(next) : undefined;
+  const { authorizeUrl, setTxCookie } = await startSignIn(kind, origin, "signin",
+    returnTo && returnTo !== POST_LOGIN_PATH ? returnTo : undefined);
   const response = NextResponse.redirect(authorizeUrl, { status: 303 });
   setTxCookie(response);
   return noStore(response);
@@ -130,7 +135,8 @@ export async function handleCallback(request: NextRequest, kind: StaffClientKind
     return noStore(response);
   }
 
-  const response = NextResponse.redirect(new URL(POST_LOGIN_PATH, origin), { status: 303 });
+  // AA-1254: land on the page asked for before sign-in (deep links survive sign-in), else the role's landing page.
+  const response = NextResponse.redirect(new URL(signInReturnPath(tokens.returnTo), origin), { status: 303 });
   clearOAuthTx(response);
   setStaffSessionCookies(response, kind, tokens, displayOf(verified));
   return noStore(response);

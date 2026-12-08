@@ -213,10 +213,14 @@ def _allowed(principal: StaffPrincipal, method: str, route: str) -> bool:
     return denial_reason(principal, method, route) is None
 
 
+LATER = {"places.read", "place_cards.review", "photos.bulk"}   # AA-1393: content_lead's, not in the 462 seed
+
+
 def test_the_custom_content_role_reaches_exactly_what_its_capabilities_open():
     """Every POLICY route: allowed iff one of its capabilities is in the seed (owner-only staff.write never). Against
-    content_lead the only differences are the content.settings.write routes (refused) and the tenant.read routes
-    (opened, Q7)."""
+    content_lead the only differences are the content.settings.write routes (refused), the tenant.read routes
+    (opened, Q7) and the capabilities content_lead gained after the seed (AA-1393: places.read, place_cards.review,
+    photos.bulk; refused)."""
     custom = StaffPrincipal(kind="staff", role="custom_content", perms=SEED, auth="cognito")
     lead = staff_authz.principal_from_role("content_lead")
     for (method, route), entry in POLICY.items():
@@ -224,7 +228,7 @@ def test_the_custom_content_role_reaches_exactly_what_its_capabilities_open():
         want = bool(caps & SEED) and not caps <= staff_authz.OWNER_PERMS
         assert _allowed(custom, method, route) is want, (method, route, entry)
         if _allowed(custom, method, route) != _allowed(lead, method, route):
-            assert caps & {"content.settings.write", "tenant.read"}, (method, route, entry)
+            assert caps & {"content.settings.write", "tenant.read", *LATER}, (method, route, entry)
 
 
 def test_an_unlisted_get_needs_content_read_for_a_custom_role_too():

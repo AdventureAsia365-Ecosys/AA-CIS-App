@@ -335,5 +335,7 @@ async def test_admin_bell_lists_the_notification_with_a_label_and_message():
         out = await admin.list_notifications(_request(_pool(conn)), x_admin_secret="x", unread_only=False,
                                              limit=10, offset=0)
     item = out["items"][0]
-    assert item["title"] == "Tenant CTA mentions reviews or ratings"
+    # AA-1254: the readable sentence and the handling page come from api/services/notification_labels.py
+    assert item["title"] == "An agency call to action mentions reviews or ratings"
+    assert item["href"] == "/admin/tenant-qa/compliance"
     assert item["message"] == payload["message"]

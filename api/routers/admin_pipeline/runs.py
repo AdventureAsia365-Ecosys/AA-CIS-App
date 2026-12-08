@@ -14,6 +14,7 @@ from api.routers.admin_pipeline._shared import (
     TourRunRequest, _MASTER_TENANT_ID, _is_uuid, _record_review_reason, logger, router,
 )
 from api.routers.admin_pipeline._engine import _execute_run_tour
+from api.routers.admin_pipeline._publish import hold_for_approval_of
 
 
 async def _refuse_locked(request: Request, tour_ids: List[str]) -> List[str]:
@@ -33,7 +34,8 @@ async def run_tour(req: TourRunRequest, request: Request, x_admin_secret: str = 
         raise HTTPException(status_code=409, headers={"X-Error-Code": "human_locked"},
                             detail={"code": "human_locked",
                                     "message": "A person locked this tour's published text: unlock it to rewrite it"})
-    return await _execute_run_tour(req)
+    # AA-1393: the server decides whether the run waits for approval (never the body).
+    return await _execute_run_tour(req.model_copy(update={"hold_for_approval": hold_for_approval_of(request)}))
 
 
 class S1SeoPrefetchRequest(BaseModel):
@@ -70,7 +72,9 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     from fastapi.responses import JSONResponse
     from shared.jobs.registry import enqueue
 
-    payload = req.model_dump(exclude={"review_id", "reason_code"})
+    # AA-1393: the server decides whether the run waits for approval (never the body); the job carries it.
+    payload = {**req.model_dump(exclude={"review_id", "reason_code"}),
+               "hold_for_approval": hold_for_approval_of(request)}
     # AA-993 follow-up: the job carries the platform tenant's UUID, never its slug. The worker binds the payload's
     # tenant for every LLM log row and Jev decision of the job; the slug made each llm_call_log write fail.
     if str(payload.get("tenant_id") or "").strip().lower() == "aa_internal":
@@ -221,7 +225,8 @@ async def submit_s1_batch_endpoint(req: S1BatchSubmitRequest, request: Request,
         {"job_arn": submit["job_arn"], "output_uri": submit["output_uri"],
          "account": submit["account"], "tour_ids": submit["tour_ids"],
          "batch_id": req.batch_id, "seo_mode": req.seo_mode,
-         "record_count": submit["record_count"]},
+         "record_count": submit["record_count"],
+         "hold_for_approval": hold_for_approval_of(request)},   # AA-1393: from the caller's role, never the body
         idempotency_key=f"s1_batch_ingest:{submit['job_arn']}",
         created_by="admin:s1-batch")
 

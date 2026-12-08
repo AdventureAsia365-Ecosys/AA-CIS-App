@@ -9,6 +9,8 @@
 // toast and is stored when the toast closes (kit undoableToast: the reject API clears the photo's tour and place, so
 // there is no lossless reverse call to undo with).
 // AA-1367: tab Import sheet (PhotoImportPanel): the folder rename report (tour SKU) and the photo import sheet.
+// AA-1393: the content roles open this page (photos.write: assign / reject one photo or a folder); Sync, Match places
+// and the Import sheet tab are bulk jobs (photos.bulk: admin, content_lead), hidden without it (the backend refuses too).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, HardDrive, Map as MapIcon, Images, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -16,7 +18,7 @@ import {
   Button, DataTable, Tabs, PageFrame, PageHeader, useFormat, useT, type ColumnDef, Checkbox, Select,
   K, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile,
   LinkButton, undoableToast, useConfirm, useToast,
-  type Tone, SPACE, TYPE,
+  type Tone, SPACE, TYPE, useCanWrite,
 } from "../../_kit";
 import { PH } from "./messages";
 import { PhotoImportPanel } from "./PhotoImportPanel";
@@ -60,6 +62,11 @@ const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "status
   matched: "statusMatched", unmatched: "statusUnmatched", rejected: "statusRejected", error: "statusError",
 };
 
+// AA-1393: the Import sheet tab and the Sync / Match places controls are bulk jobs (photos.bulk).
+const tabsFor = (bulk: boolean) => TABS.filter((x) => bulk || x.key !== "import");
+function BulkOnly({ show, children }: { show: boolean; children: React.ReactNode }) {
+  return show ? <>{children}</> : null;
+}
 const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
@@ -89,6 +96,8 @@ function Thumbs({ urls, h = 56 }: { urls: string[]; h?: number }) {
   );
 }
 
+// A link inside running text is underlined, not told apart by its colour alone (axe link-in-text-block, WCAG 1.4.1).
+const inTextLink = { color: K.accentDeep, textDecoration: "underline", textUnderlineOffset: 2 } as const;
 const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontFamily: sans, fontSize: TYPE.small };
 
 // AA-1006: the per-country table is a kit DataTable too; a click on a row opens that country's tours (the Tours tab
@@ -167,6 +176,7 @@ export default function PhotosPage() {
   const tRef = useRef(t);
   useEffect(() => { tRef.current = t; }, [t]);
   const [tab, setTab] = useState("overview");
+  const mayBulk = useCanWrite("photos.bulk");   // AA-1393: Sync, Match places, the Import sheet tab
   const [countries, setCountries] = useState<CountryRow[] | null>(null);
   const [totals, setTotals] = useState<Totals | null>(null);
   const [lastJob, setLastJob] = useState<LastJob | null>(null);
@@ -312,19 +322,21 @@ export default function PhotosPage() {
           description={t("description")}
           actions={
             <>
-              <Select value={country} onChange={e => { setCountry(e.target.value); setOffset(0); }} style={selectStyle}>
+              <Select aria-label={t("countryFilter")} value={country} onChange={e => { setCountry(e.target.value); setOffset(0); }} style={selectStyle}>
                 <option value="">{t("allCountries")}</option>
                 {countries.map(c => <option key={c.country} value={c.country}>{c.country}</option>)}
               </Select>
-              <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
-                     title={t("matchTitle")}>
-                <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
-                {t("matchPlaces")}
-              </label>
               <Button onClick={refresh} size="sm"><RefreshCw size={13} /> {t("refresh")}</Button>
-              <Button onClick={syncNow} variant="primary" size="sm" disabled={busy === "sync" || !!jobRunning}>
-                {jobRunning ? t("syncRunning") : country ? t("syncCountry", country) : t("syncAll")}
-              </Button>
+              <BulkOnly show={mayBulk}>
+                <label style={{ fontSize: TYPE.small, color: K.body, display: "flex", gap: SPACE.xs, alignItems: "center" }}
+                       title={t("matchTitle")}>
+                  <Checkbox checked={matchPlaces} onChange={e => setMatchPlaces(e.target.checked)} />
+                  {t("matchPlaces")}
+                </label>
+                <Button onClick={syncNow} variant="primary" size="sm" disabled={busy === "sync" || !!jobRunning}>
+                  {jobRunning ? t("syncRunning") : country ? t("syncCountry", country) : t("syncAll")}
+                </Button>
+              </BulkOnly>
             </>
           }
         />
@@ -336,7 +348,7 @@ export default function PhotosPage() {
           </Section>
         )}
 
-        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={tabsFor(mayBulk).map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
 
         {tab === "overview" && (
           <>
@@ -372,7 +384,7 @@ export default function PhotosPage() {
                           {c.status ?? t("notRun")}
                         </Badge>
                         {c.errors != null && <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{t("errShort", c.errors)}</span>}
-                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ color: K.accentDeep, fontSize: TYPE.caption }}>{t("job")}</a>}
+                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</a>}
                       </span>
                     ))}
                   </div>
@@ -386,7 +398,7 @@ export default function PhotosPage() {
                 <div style={{ fontSize: TYPE.small, color: K.body }}>
                   <Badge tone={lastJob.status === "succeeded" ? "success" : lastJob.status === "failed" ? "danger" : "warning"}>{lastJob.status}</Badge>{" "}
                   {t("jobTimes", fmtTime(lastJob.created_at), fmtTime(lastJob.finished_at))}{" "}
-                  <a href={`/admin/jobs?job=${lastJob.id}`} style={{ color: K.accentDeep }}>{t("jobId", lastJob.id.slice(0, 8))}</a>
+                  <a href={`/admin/jobs?job=${lastJob.id}`} style={inTextLink}>{t("jobId", lastJob.id.slice(0, 8))}</a>
                   {lastJob.error && <div style={{ color: K.danger, marginTop: SPACE.xs, fontFamily: mono, fontSize: TYPE.caption }}>{lastJob.error}</div>}
                 </div>
               ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noSync")}</div>}
@@ -413,7 +425,7 @@ export default function PhotosPage() {
         {tab === "folders" && (
           <>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md }}>
-              <Select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} style={selectStyle}>
+              <Select aria-label={t("folderFilter")} value={folderFilter} onChange={e => setFolderFilter(e.target.value)} style={selectStyle}>
                 <option value="all">{t("allFolders", folders.length)}</option>
                 <option value="unmatched">{t("notMatchedFolders", folders.filter(f => !f.tour_id).length)}</option>
                 <option value="matched">{t("matchedFolders", folders.filter(f => !!f.tour_id).length)}</option>
@@ -438,7 +450,7 @@ export default function PhotosPage() {
                     </div>
                     {assignFolder && assignFolder.folder_path === f.folder_path && assignFolder.country === f.country ? (
                       <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center" }}>
-                        <Select value={pickTour} onChange={e => setPickTour(e.target.value)} style={{ ...selectStyle, maxWidth: 320 }}>
+                        <Select aria-label={t("tourPicker")} value={pickTour} onChange={e => setPickTour(e.target.value)} style={{ ...selectStyle, maxWidth: 320 }}>
                           <option value="">{t("chooseTour")}</option>
                           {tourOpts.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                         </Select>
@@ -456,12 +468,12 @@ export default function PhotosPage() {
           </>
         )}
 
-        {tab === "import" && <PhotoImportPanel country={country} />}
+        {tab === "import" && <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>}
 
         {tab === "gallery" && (
           <>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
-              <Select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} style={selectStyle}>
+              <Select aria-label={t("statusFilter")} value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} style={selectStyle}>
                 <option value="">{t("allStatuses")}</option>
                 {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
               </Select>

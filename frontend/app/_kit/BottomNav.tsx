@@ -16,11 +16,11 @@ import { useReviewPendingCount } from "./useReviewPendingCount";
 import { useAdminIdentity } from "./useAdminIdentity";
 import { canSeePage } from "@/lib/rbac";
 
-// AA-1156 / AA-1190: My work first for every role that lands there (admin included); Overview only for a role that
-// may open Overview but not My work (none of the built-in roles today: admin reaches it from the platform tile).
+// AA-1156 / AA-1190: My work (AA-1254: Today) first for every role that lands there (admin included); Overview only for
+// a role that may open Overview but not Today (none of the built-in roles today: admin reaches it from the Today rows).
 const ITEMS = [
-  { href: "/admin/my-work", label: "My work", icon: Inbox },
-  { href: "/admin/overview", label: "Overview", icon: Gauge, unlessCanSee: "/admin/my-work" },
+  { href: "/admin/today", label: "Today", icon: Inbox },
+  { href: "/admin/overview", label: "Overview", icon: Gauge, unlessCanSee: "/admin/today" },
   { href: "/admin/review", label: "Review", icon: ClipboardList, badge: true },
   { href: "/admin/master-content", label: "Master", icon: Library },
   { href: "/admin/jobs", label: "Jobs", icon: ListChecks },

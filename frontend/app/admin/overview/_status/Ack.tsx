@@ -13,13 +13,14 @@ import {
   useToast, SPACE,
 } from "../../../_kit";
 import {
-  isoToLocal, localToIso, muteProblem, reasonOk, snoozeHoursOf, snoozeOptions, snoozeRequest, type AckRules,
-  type AttentionItem, type SnoozeOption,
+  isoToLocal, localToIso, muteProblem, reasonOk, snoozeHoursOf, snoozeOptions, snoozeRequest, STATUS_QUERY_KEY,
+  type AckRules, type AttentionItem, type SnoozeOption,
 } from "@/lib/opsStatus";
 import { rowWrap, small, useST, type ST } from "./ui";
 
 type Action = "ack" | "snooze" | "mute";
-export const STATUS_QUERY_KEY = "admin-ecosystem-status";
+// AA-1254: the key lives in lib/opsStatus.ts (Today reads the same cached answer)
+export { STATUS_QUERY_KEY };
 
 function stateWord(state: string, t: ST): string {
   if (state === "snoozed") return t("stSnoozed");

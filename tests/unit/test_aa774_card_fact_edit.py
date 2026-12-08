@@ -227,4 +227,7 @@ def test_patch_facts_route():
 def test_bff_write_rule_is_admin_only():
     from pathlib import Path
     rbac = (Path(__file__).resolve().parents[2] / "frontend" / "lib" / "rbac.ts").read_text()
-    assert '{ prefix: "content-quality/place-cards", caps: ["quality.write"], roles: TENANT_QA }' in rbac   # AA-1155
+    # AA-1393: place_cards.review (the content roles) passes the BFF too; the backend narrows it to the status PATCH,
+    # the fact edit stays quality.write (test_aa1393_content_desk_role).
+    assert ('{ prefix: "content-quality/place-cards", caps: ["quality.write", "place_cards.review"], '
+            'roles: PLACE_CARD_READERS }') in rbac

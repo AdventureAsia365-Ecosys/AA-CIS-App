@@ -365,7 +365,8 @@ async def update_tour_country(
 ):
     """Set a source tour's country. AA-1181 d: a hand-made tour's country is a fact of the content workspace (409
     ``manual_tour_use_workspace``, as PATCH /raw); a change writes one history row (raw_tour_revision, staff_edit) and
-    one audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw."""
+    one audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw. AA-1393: on a tour whose key was ever
+    published, a role that sends tour content for approval gets 403 ``approval_required`` (as PATCH /raw)."""
     from api.routers.admin_pipeline._publish import request_actor
     from services.acp_shared.audit_log import write_audit_log
     verify_admin_secret(x_admin_secret)
@@ -373,6 +374,7 @@ async def update_tour_country(
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await _refuse_live_facts(request, tour_id, conn)
             old = await conn.fetchrow(
                 "SELECT country, to_jsonb(rt) ->> 'entry_origin' AS entry_origin_probe "
                 "FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid FOR UPDATE", tour_id)
@@ -486,6 +488,13 @@ def _refuse_hand_made(old, fields: list) -> None:
                        "edited here)"})
 
 
+async def _refuse_live_facts(request: Request, tour_id: str, conn) -> None:
+    """AA-1393: 403 ``approval_required`` for a role that sends tour content for approval on a tour whose key was ever
+    published (_publish.refuse_live_change): its source facts are live. No read for any other caller."""
+    from api.routers.admin_pipeline._publish import LIVE_FACTS_APPROVAL_MESSAGE, refuse_live_change
+    await refuse_live_change(request, tour_id, conn, message=LIVE_FACTS_APPROVAL_MESSAGE)
+
+
 @router.patch("/tours/{tour_id}/raw")
 async def update_raw_tour_fields(
     tour_id: str,
@@ -496,7 +505,10 @@ async def update_raw_tour_fields(
     (silver_aa_internal.raw_tour_revision, source staff_edit) and one audit row (raw_tour.fields_edited, before / after)
     in the edit's transaction; an optional ``reason`` (3..500 characters) is stored with both. ``price_raw`` needs
     reference_price.write (D5: 403 for content and content_lead). AA-1148: a hand-made tour's facts are edited in the
-    content workspace (409 ``manual_tour_use_workspace``; the price text stays here)."""
+    content workspace (409 ``manual_tour_use_workspace``; the price text stays here). AA-1393: the live view
+    (catalog._live_tour, CIS 516) serves these columns for a published tour, so on a tour whose key was ever published a
+    role that sends tour content for approval gets 403 ``approval_required`` before any write; an administrator or a
+    content lead edits it (a never-published tour stays hers)."""
     verify_admin_secret(x_admin_secret)
     body = await request.json()
     if not isinstance(body, dict):
@@ -528,6 +540,7 @@ async def update_raw_tour_fields(
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         async with conn.transaction():
+            await _refuse_live_facts(request, tour_id, conn)
             old = await conn.fetchrow(
                 f"SELECT {', '.join(fields)}, to_jsonb(rt) ->> 'entry_origin' AS entry_origin_probe "
                 "FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid FOR UPDATE", tour_id)

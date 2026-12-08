@@ -164,8 +164,10 @@ async def on_restore(conn, tenant_id: str) -> Optional[str]:
 
 # AA-1190 My work: the requests whose combined DRY RUN fingerprint waits for an administrator's approval (the
 # Tenant offboarding tab lists them with phase awaiting_approval); oldest = when that fingerprint was set.
-AWAITING_APPROVAL_SQL = ("SELECT count(*) AS n, min(coalesce(fingerprint_at, updated_at)) AS oldest "
-                         "FROM shared.tenant_erasure_request WHERE phase = 'awaiting_approval'")
+# AA-1254: one FROM / WHERE and entry time for the My work count and the Today items (api/services/open_items.py).
+AWAITING_APPROVAL_FROM = "FROM shared.tenant_erasure_request r WHERE r.phase = 'awaiting_approval'"
+AWAITING_APPROVAL_ENTERED = "coalesce(r.fingerprint_at, r.updated_at)"
+AWAITING_APPROVAL_SQL = f"SELECT count(*) AS n, min({AWAITING_APPROVAL_ENTERED}) AS oldest {AWAITING_APPROVAL_FROM}"
 
 
 async def awaiting_approval_summary(conn) -> dict:

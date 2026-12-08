@@ -32,4 +32,7 @@ def test_in_review_counts_the_same_queue_as_the_review_page():
     # AA-1156: the page and the My work tile read the queue's tenant from one constant
     assert review._REVIEW_TENANT_ID == admin_overview._AA_INTERNAL
     assert "tenant_id = _REVIEW_TENANT_ID" in inspect.getsource(review.admin_review_queue)
-    assert "_review_queue_where(_REVIEW_TENANT_ID" in inspect.getsource(review.review_queue_summary)
+    # AA-1254: the tile's FROM / WHERE moved into review_queue_from (shared with the Today items), still built by the
+    # page's own WHERE builder on the same tenant constant
+    assert "review_queue_from(" in inspect.getsource(review.review_queue_summary)
+    assert "_review_queue_where(_REVIEW_TENANT_ID" in inspect.getsource(review.review_queue_from)

@@ -69,6 +69,7 @@ import {
   STAFF_TOKEN_COOKIE,
   isCognitoToken,
   tokenExpiresSoon,
+  loginNextFor,
 } from "./lib/staffSession";
 
 const PUBLIC_PATHS = ["/login"];
@@ -139,10 +140,19 @@ async function staffGate(request: NextRequest, pass: () => NextResponse): Promis
   const staffToken = request.cookies.get(STAFF_TOKEN_COOKIE)?.value;
   if (staffToken) return sessionGate(request, staffToken, pass);
 
-  // No token (a bare or forged cis_role cookie proves nothing) → log in.
-  const response = NextResponse.redirect(new URL("/login", request.url));
+  // No token (a bare or forged cis_role cookie proves nothing) → log in. AA-1254: the sign-in page carries the page
+  // asked for (`?next=`), so the person lands on it after sign-in (lib/staffSession.ts signInReturnPath).
+  const response = NextResponse.redirect(loginUrl(request));
   response.cookies.delete("cis_role");
   return response;
+}
+
+/** /login, with `next` = the page asked for when it is an admin page other than the default landing. */
+function loginUrl(request: NextRequest): URL {
+  const url = new URL("/login", request.url);
+  const next = loginNextFor(request.nextUrl.pathname, request.nextUrl.search);
+  if (next) url.searchParams.set("next", next);
+  return url;
 }
 
 function isRetiredDashboard(pathname: string): boolean {
@@ -268,7 +278,7 @@ async function verifyAdminToken(request: NextRequest): Promise<NextResponse | (S
 
 /** Redirect to /login and drop the staff session cookies (refresh cookie included, at its own path). */
 function toStaffLogin(request: NextRequest): NextResponse {
-  const response = NextResponse.redirect(new URL("/login", request.url));
+  const response = NextResponse.redirect(loginUrl(request));
   response.cookies.delete("cis_role");
   response.cookies.delete(CAPS_COOKIE);
   response.cookies.delete(STAFF_TOKEN_COOKIE);

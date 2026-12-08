@@ -132,6 +132,7 @@ const UNLISTED = new Set([
   "/admin/content-workspace/[tourId]",       // AA-1148: a hand-made tour, opened from the content workspace list
   "/admin/content-workspace/supplier-links", // AA-1148: Supplier links of the content workspace list
   "/admin/review/[id]",                      // AA-1376: one review, opened from a Review Queue row
+  "/admin/notifications",                    // AA-1254: the bell's "View all" (topbar, every page)
 ]);
 
 test("5. every admin page is in the nav or reached from another page", () => {
@@ -200,10 +201,11 @@ test("8. every nav label has an English and a Vietnamese row", () => {
 test("9. a content worker sees the AA Catalogue group only; the viewer sees its read pages", () => {
   for (const role of ["content"]) {
     const groups = ADMIN_IA.filter((g) => g.items.some((i) => !i.hidden && canSeeNavItem(role, i))).map((g) => g.label);
-    // AA-1133 B7: plus the Docs reader, every staff role's page (the only Platform item it sees); AA-1156: Home › My work
+    // AA-1133 B7: plus the Docs reader, every staff role's page (the only Platform item it sees); AA-1156: Home › My work,
+    // AA-1254: now Home › Today
     assert.deepEqual(groups, ["Home", "AA Catalogue", "Platform"], role);
     const home = ADMIN_IA.find((g) => g.label === "Home").items.filter((i) => canSeeNavItem(role, i));
-    assert.deepEqual(home.map((i) => i.href), ["/admin/my-work"], role);
+    assert.deepEqual(home.map((i) => i.href), ["/admin/today"], role);
     const platform = ADMIN_IA.find((g) => g.label === "Platform").items.filter((i) => canSeeNavItem(role, i));
     // AA-1366 follow-up: plus Security, the person's own page (test 14)
     assert.deepEqual(platform.map((i) => i.href), ["/security", "/admin/docs"], role);
@@ -310,20 +312,27 @@ test("12. Place cards (option A): its own route, the Cards tab's roles, nobody g
   // The role matrix: exactly the roles that opened Content quality's Cards tab (TENANT_QA), every role checked.
   // (the TENANT_QA rule: every Tenant QA page but Content quality, which customer_success also reads since the AA-1035
   // close-out: its book's lists, no Cards tab)
+  // AA-1393: the content role also opens both Places pages (places.read) and sets a card's status
+  // (place_cards.review); every other role is as before.
   const before = (role) => canSeePage(role, "/admin/tenant-qa/compliance");
+  const content = (role) => role === "content";
   for (const role of STAFF_ROLES) {
-    assert.equal(canSeePage(role, cards), before(role), `${role}: Place cards = the old Cards tab`);
+    assert.equal(canSeePage(role, cards), before(role) || content(role), `${role}: Place cards = the old Cards tab + content`);
     assert.equal(canSeePage(role, "/admin/tenant-qa/quality"), before(role) || role === "customer_success",
       `${role}: Content quality = TENANT_QA + customer_success`);
-    // The Places pages stay admin only; only the cards route opened up.
-    assert.equal(canSeePage(role, "/admin/places"), role === "admin", `${role}: /admin/places`);
-    assert.equal(canSeePage(role, "/admin/places/other"), role === "admin", `${role}: other Places sub-pages`);
-    // The API the page calls is unchanged (read and write rules of the BFF).
+    // The Places pages: admin (ops.read) and, AA-1393, the content roles (places.read, read only).
+    const places = ["admin", "content_lead", "content"].includes(role);
+    assert.equal(canSeePage(role, "/admin/places"), places, `${role}: /admin/places`);
+    assert.equal(canSeePage(role, "/admin/places/other"), places, `${role}: other Places sub-pages`);
+    // The BFF read rule is unchanged; the write prefix also passes place_cards.review (the backend narrows it to the
+    // status PATCH).
     assert.equal(canReadAdminPath(role, "content-quality/place-cards"), canReadAdminPath(role, "content-quality/pieces"), role);
     assert.equal(canWriteAdminPath(role, "PATCH", "content-quality/place-cards/x"),
-      canWriteAdminPath(role, "PATCH", "content-quality/pieces/x"), role);
+      canWriteAdminPath(role, "PATCH", "content-quality/pieces/x") || content(role), role);
+    // The place fixes stay ops.write (admin).
+    assert.equal(canWriteAdminPath(role, "POST", "places/validity/fix"), role === "admin", `${role}: place fixes`);
   }
-  assert.deepEqual(STAFF_ROLES.filter((r) => canSeePage(r, cards)), ["admin", "content_lead", "tenant_qa"]);
+  assert.deepEqual(STAFF_ROLES.filter((r) => canSeePage(r, cards)), ["admin", "content", "content_lead", "tenant_qa"]);
   // The specific rule sits before the admin-only /admin/places rule (pageRule takes the first match).
   const at = (prefix) => PAGE_RULES.findIndex((r) => r.prefix === prefix);
   assert.ok(at(cards) >= 0 && at(cards) < at("/admin/places"));

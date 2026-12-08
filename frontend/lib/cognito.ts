@@ -202,6 +202,7 @@ interface OAuthTx {
   v: string;          // PKCE code verifier
   p?: "sec";          // AA-1366: present for the Security step-up
   t?: number;         // AA-1366: when the step-up started (unix seconds); required with p
+  r?: string;         // AA-1254: the admin page asked for before sign-in (staffSession.signInReturnPath)
 }
 
 function secureCookies(): boolean {
@@ -221,10 +222,12 @@ export async function startSignIn(
   kind: StaffClientKind,
   origin: string,
   purpose: SignInPurpose = "signin",
+  returnTo?: string,
 ): Promise<{ authorizeUrl: string; setTxCookie: (response: NextResponse) => void }> {
   const client = CLIENTS[kind];
   if (purpose === "security" && kind !== "cis-admin") throw new CognitoAuthError("not_configured");
   const tx: OAuthTx = { k: kind, s: randomToken(24), n: randomToken(24), v: randomToken(48) };
+  if (purpose === "signin" && returnTo) tx.r = returnTo.slice(0, 2048);
   if (purpose === "security") {
     tx.p = "sec";
     tx.t = Math.floor(Date.now() / 1000);
@@ -271,10 +274,15 @@ function hasTxPurpose(tx: Record<string, unknown>): boolean {
   return tx.p === "sec" && typeof tx.t === "number" && Number.isFinite(tx.t);
 }
 
+/** AA-1254: the optional return page is a short string (re-checked by signInReturnPath before any redirect). */
+function hasTxReturn(tx: Record<string, unknown>): boolean {
+  return tx.r === undefined || (typeof tx.r === "string" && tx.r.length <= 2048);
+}
+
 function isOAuthTx(tx: unknown): tx is OAuthTx {
   if (!tx || typeof tx !== "object") return false;
   const o = tx as Record<string, unknown>;
-  return (o.k === "cis-admin" || o.k === "breakglass") && hasTxStrings(o) && hasTxPurpose(o);
+  return (o.k === "cis-admin" || o.k === "breakglass") && hasTxStrings(o) && hasTxPurpose(o) && hasTxReturn(o);
 }
 
 /** The transaction of this callback, opened with the callback client's key (an unsealed or foreign cookie is null). */
@@ -339,7 +347,7 @@ export async function completeSignIn(
   request: NextRequest,
   kind: StaffClientKind,
   origin: string,
-): Promise<StaffTokens & { purpose: SignInPurpose }> {
+): Promise<StaffTokens & { purpose: SignInPurpose; returnTo?: string }> {
   const { code, tx } = callbackTransaction(request, kind);
   const client = CLIENTS[kind];
   const tokens = await tokenRequest(
@@ -357,7 +365,7 @@ export async function completeSignIn(
   const access = checkAccessToken(tokens, client);
   const purpose: SignInPurpose = tx.p === "sec" ? "security" : "signin";
   checkPurpose(purpose, id, access, tx);
-  return { ...tokens, purpose };
+  return { ...tokens, purpose, ...(tx.r ? { returnTo: tx.r } : {}) };
 }
 
 /** The code and the transaction of this callback; state must match the sealed transaction of the same client. */

@@ -180,7 +180,11 @@ def test_the_s1_run_catches_the_policy_refusal():
 
     from api.routers import admin_pipeline
     src = inspect.getsource(admin_pipeline._auto_publish)   # AA-1146: the S1 auto publish, out of _execute_run_tour
-    assert "_auto_publish(conn, req, version_id, result)" in inspect.getsource(admin_pipeline._execute_run_tour)
+    # AA-1393: _execute_run_tour routes an approved version through _route_approved (the approval hold), which calls
+    # the auto publish when the run is not held.
+    assert "_route_approved(conn, req, version_id, result)" in inspect.getsource(admin_pipeline._execute_run_tour)
+    from api.routers.admin_pipeline import _engine
+    assert "_auto_publish(conn, req, version_id, result)" in inspect.getsource(_engine._route_approved)
     assert "except PolicyReviewRequiredError" in src
     assert src.index("except PolicyReviewRequiredError") < src.index("except SourceNotLiveError")
 

@@ -108,15 +108,26 @@ LIST_FILTER_SQL = ("($1::text IS NULL OR e.content_status = $1) AND ($2::text IS
                    f"AND ($3::boolean IS NULL OR $3 = {OPEN_DRAFT_SQL})")
 
 
+# AA-1254: one FROM / WHERE and entry time for the My work count and the Today items (api/services/open_items.py).
+SUMMARY_FROM = f"FROM shared.supply_entity e WHERE {LIST_FILTER_SQL}"
+SUMMARY_ENTERED = ("CASE WHEN $3 THEN (SELECT min(v.created_at) FROM shared.supply_content_version v "
+                   "WHERE v.entity_id = e.id AND v.status = 'draft') ELSE e.updated_at END")
+
+
+def summary_params(*, status: Optional[str] = None, entity_type: Optional[str] = None,
+                   has_draft: Optional[bool] = None) -> tuple:
+    """The parameters of SUMMARY_FROM for a filter ($1 status, $2 entity type, $3 has draft): the count below and the
+    Today items (api/services/open_items.py) both bind them from here (AA-1254)."""
+    return (status, entity_type, has_draft)
+
+
 async def status_summary(pool, *, status: Optional[str] = None, entity_type: Optional[str] = None,
                          has_draft: Optional[bool] = None) -> dict:
     """AA-1156 My work: how many entities the list shows for this filter and when the oldest of them entered it. With
     ``has_draft`` true that is the creation of the entity's oldest open draft (a redraft does not move the entity
     row); otherwise the entity's ``updated_at`` (the row moves when its content status changes)."""
-    row = await pool.fetchrow(
-        "SELECT count(*) AS n, min(CASE WHEN $3 THEN (SELECT min(v.created_at) FROM shared.supply_content_version v "
-        "WHERE v.entity_id = e.id AND v.status = 'draft') ELSE e.updated_at END) AS oldest "
-        f"FROM shared.supply_entity e WHERE {LIST_FILTER_SQL}", status, entity_type, has_draft)
+    row = await pool.fetchrow(f"SELECT count(*) AS n, min({SUMMARY_ENTERED}) AS oldest {SUMMARY_FROM}",
+                              *summary_params(status=status, entity_type=entity_type, has_draft=has_draft))
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
 
 

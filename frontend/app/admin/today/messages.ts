@@ -1,13 +1,27 @@
-// app/admin/my-work/messages.ts — AA-1156 / AA-1190: the My work page (the landing page: what waits for the signed-in
-// person, in bands), English and Vietnamese. The tile keys match lib/myWork.ts MY_WORK_TILES (and the backend's TILES).
+// app/admin/today/messages.ts — AA-1156 / AA-1190 My work, AA-1254 Today (the landing page: what waits for the
+// signed-in person, in bands Late, Due today, Decide, Do, Keep an eye on), English and Vietnamese. The tile keys match
+// lib/myWork.ts MY_WORK_TILES (and the backend's TILES).
 
 import { defineMessages } from "../../_kit/core/i18n";
 
 export const MY_WORK = defineMessages(
   {
-    title: "My work",
-    description: "What is waiting for you. Each tile opens its page with the same filter, so the number there matches "
-      + "the number here.",
+    title: "Today",
+    description: "What is waiting for you, the most urgent first. Each row opens its page with the same filter, so the "
+      + "number there matches the number here.",
+    deployHold: "Deploys: hold",
+    deployClear: "Deploys: clear (CIS)",
+    deployUnknown: "Deploys: not checked",
+    deployHoldTitle: (reasons: string) => `Do not merge or deploy backend now: ${reasons}. CIS only: Booking and `
+      + "Partner job tables are not read here.",
+    deployClearTitle: "CIS only: no CIS job is queued or running and no rerun wave is open. Booking and Partner job "
+      + "tables are not read here: their own deploy check still applies.",
+    deployUnknownTitle: "The deploy gate could not be read. Check Jobs before a deploy.",
+    alertsUnread: "Unread alerts",
+    platformNeedsYou: "Platform: needs you",
+    platformSource: "Platform status",
+    engineeringHidden: "Engineering rows are hidden on your Today page.",
+    nextWatch: (label: string, n: number) => `${label}: ${n} waiting`,
     bandApprove: "Needs your approval",
     bandApproveDesc: "Changes another person made that you may approve. Your own proposals are left out while a second "
       + "person must approve them.",
@@ -40,7 +54,7 @@ export const MY_WORK = defineMessages(
     bookingLinkTitle: "Open the Booking staff dashboard (same sign-in)",
     loadError: "Could not load your work.",
     nothing: "Nothing for your role here yet.",
-    nothingDesc: "My work shows the queues and approvals your role may act on. Use the menu to open the pages your role "
+    nothingDesc: "Today shows the queues and approvals your role may act on. Use the menu to open the pages your role "
       + "reads.",
     allClear: "Nothing is waiting.",
     totalWaiting: (n: number) => `${n} item${n === 1 ? "" : "s"} waiting in all.`,
@@ -72,8 +86,22 @@ export const MY_WORK = defineMessages(
     coverShare: (have: number, total: number) => `${have} of ${total} live tours have a cover`,
   },
   {
-    title: "Việc của tôi",
-    description: "Những việc đang chờ bạn. Mỗi ô mở đúng trang với cùng bộ lọc, nên con số ở đó khớp với con số ở đây.",
+    title: "Hôm nay",
+    description: "Những việc đang chờ bạn, việc gấp nhất trước. Mỗi dòng mở đúng trang với cùng bộ lọc, nên con số ở "
+      + "đó khớp với con số ở đây.",
+    deployHold: "Deploy: tạm dừng",
+    deployClear: "Deploy: được (CIS)",
+    deployUnknown: "Deploy: chưa kiểm được",
+    deployHoldTitle: (reasons: string) => `Chưa merge hay deploy backend lúc này: ${reasons}. Chỉ CIS: bảng job `
+      + "của Booking và Partner không được đọc ở đây.",
+    deployClearTitle: "Chỉ CIS: không có job CIS nào đang chờ hay đang chạy và không có wave chạy lại nào đang mở. "
+      + "Bảng job của Booking và Partner không được đọc ở đây: kiểm tra deploy riêng của chúng vẫn áp dụng.",
+    deployUnknownTitle: "Không đọc được cổng deploy. Xem trang Jobs trước khi deploy.",
+    alertsUnread: "Cảnh báo chưa đọc",
+    platformNeedsYou: "Nền tảng: cần bạn xem",
+    platformSource: "Trạng thái nền tảng",
+    engineeringHidden: "Các dòng kỹ thuật được ẩn trên trang Hôm nay của bạn.",
+    nextWatch: (label: string, n: number) => `${label}: ${n} đang chờ`,
     bandApprove: "Cần bạn duyệt",
     bandApproveDesc: "Thay đổi do người khác lập mà bạn được duyệt. Đề xuất của chính bạn không tính khi cần người thứ "
       + "hai duyệt.",
@@ -106,7 +134,7 @@ export const MY_WORK = defineMessages(
     bookingLinkTitle: "Mở bảng điều khiển nhân viên Booking (cùng một lần đăng nhập)",
     loadError: "Không tải được danh sách việc.",
     nothing: "Chưa có gì cho vai trò của bạn ở đây.",
-    nothingDesc: "Việc của tôi hiện hàng đợi và việc duyệt vai trò của bạn được làm. Dùng menu để mở các trang vai trò "
+    nothingDesc: "Today hiện hàng đợi và việc duyệt vai trò của bạn được làm. Dùng menu để mở các trang vai trò "
       + "của bạn được xem.",
     allClear: "Không có việc nào đang chờ.",
     totalWaiting: (n: number) => `Tổng cộng ${n} mục đang chờ.`,
