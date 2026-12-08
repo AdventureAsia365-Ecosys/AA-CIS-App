@@ -110,6 +110,29 @@ def _review_failure_class(score, codes: list, failures: list, brand_audit_status
 # AA-1190: ``policy=none`` keeps the rows that are not a policy review (the page's "Without a policy hold").
 NO_POLICY_FILTER = "none"
 
+# The filter values GET /admin/review-queue accepts; anything else is a 422 before any SQL runs. ``status`` is one
+# value of ``public.review_status_enum`` or ``all`` (a value the enum does not have, e.g. ``escalated``, used to reach
+# Postgres and answer 500). ``score`` and ``policy`` mirror _score_band_where and the policy branches below; ``all``
+# means no filter. The admin page sends only these (frontend/lib/reviewPolicy.ts).
+REVIEW_STATUS_FILTERS = ("pending", "approved", "rejected", "skipped", "superseded", "dismissed", "all")
+REVIEW_SCORE_FILTERS = ("all", "critical", "low", "ok")
+
+
+def _review_policy_filters() -> tuple[str, ...]:
+    from services.quality import policy_review
+    return ("all", policy_review.FILTER_VALUE, NO_POLICY_FILTER)
+
+
+def _check_review_queue_filters(status: str, score: str, policy: Optional[str]) -> None:
+    """422 for a Review Queue filter value the queue does not know (never a 500 from the enum cast)."""
+    if status not in REVIEW_STATUS_FILTERS:
+        raise HTTPException(status_code=422, detail=f"status must be one of {', '.join(REVIEW_STATUS_FILTERS)}")
+    if score not in REVIEW_SCORE_FILTERS:
+        raise HTTPException(status_code=422, detail=f"score must be one of {', '.join(REVIEW_SCORE_FILTERS)}")
+    policies = _review_policy_filters()
+    if policy is not None and policy not in policies:
+        raise HTTPException(status_code=422, detail=f"policy must be one of {', '.join(policies)}")
+
 # The Review Queue's one tenant: Master Content (aa_internal).
 _REVIEW_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
@@ -182,9 +205,12 @@ async def admin_review_queue(
 
     AA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews
     (services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,
-    evidence}) and the facets count them (``facets.policy_reviews``)."""
+    evidence}) and the facets count them (``facets.policy_reviews``).
+
+    An unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
     from services.quality import approve_gate, policy_review
     verify_admin_secret(x_admin_secret)
+    _check_review_queue_filters(status, score, policy)
     pool = request.app.state.pool
     tenant_id = _REVIEW_TENANT_ID
     page = max(1, page)
