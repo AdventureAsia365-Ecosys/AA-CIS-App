@@ -72,11 +72,18 @@ otherwise. Neither preset ever sets the owner flag.
     `/admin/upload-staging/{id}/decide` (403 `approval_required`, before any write; `refuse_live_change` in
     `api/routers/admin_pipeline/_publish.py`, the same `needs_approval` rule as the publish gate). The route policy
     keeps `content.write` on them, so she still restores or switches versions of a tour that was never published;
+  - so is an edit of the source facts of a tour whose key was ever published: PATCH `/admin/tours/{id}/raw` and
+    PATCH `/admin/tours/{id}/country` write `silver_aa_internal.raw_tours`, whose country, duration, group size,
+    inclusions and exclusions the live view (`catalog._live_tour`, CIS 516) serves at once, with no publish step.
+    She gets 403 `approval_required` ("this tour was published, so an administrator or a content lead changes its
+    source facts") before any write (the same `refuse_live_change`). An administrator or a content lead makes the
+    change; on a tour never published the edit stays hers. A change from a new supplier sheet still reaches a
+    published tour as a fact draft (Upload page, decision Merge), which only an approver publishes;
   - an S1 run she starts (POST `/admin/run-tour`, `/admin/run-tour-async`, `/admin/s1-batch/submit`) is held: the
     server reads her role (never the request body) and sets `hold_for_approval` on the run; when the AI gate passes,
     the version moves to `hitl` and enters the Review Queue as pending (even for a live tour) instead of the S1 auto
     publish. This covers a hand-made tour whose facts she typed and a sheet tour whose source she edited (PATCH
-    `/admin/tours/{id}/raw`) and reran.
+    `/admin/tours/{id}/raw`, a tour never published) and reran.
 
   An administrator (the business owner or the tech lead) or a content lead approves it in the Review Queue, which runs
   the publish gate. The built-in Content role keeps the older rule (it publishes through `review.act` while the switch
@@ -92,6 +99,16 @@ otherwise. Neither preset ever sets the owner flag.
   Until it is decided, the person who starts a wave is the approver of what it publishes. If the tech lead decides
   that AI-gated auto-publish of her own runs is acceptable, that is a recorded exception here and in the
   implementation notes, not a silent change.
+- **Recorded live exception: photo assignment.** POST `/admin/photos/{id}/assign` (`photos.write`, one photo or its
+  folder) sets a photo's tour or place, or rejects it, at once, also on a published tour or a place TripPlanner shows
+  (a place cover can change). It does not wait for the business owner: photos are picked from the company's own
+  Drive folders, it changes no text, price or fact, and an approver can undo it the same way. This is a deliberate,
+  recorded exception, not an oversight; the bulk photo jobs that can rewrite many covers stay with an administrator
+  or a content lead (`photos.bulk`).
+- **Open decision: the upload Replace / Update pause.** A Replace or Update decision on an upload whose matched tour
+  is published supersedes the live version and switches its Master off until an approver publishes the new one. It
+  puts nothing new live, so she keeps it, but it takes the live tour down meanwhile. Whether that pause should also
+  wait for an approver stays open for the tech lead (see "Known gaps").
 - **Prices.** She enters none: the B2B desk role (Sales without `bill.read`) holds no `pricing.write` or
   `price_version.write`, so "prices she enters wait for the business owner" is met by absence, not by a maker-checker
   flow. When she starts entering prices she needs a maker-only Booking role (a custom role with the make capability

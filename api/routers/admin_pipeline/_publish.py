@@ -69,15 +69,20 @@ async def refuse_closing_held(conn: Any, request: Request, review_id: str) -> No
 
 LIVE_CHANGE_APPROVAL_MESSAGE = ("Your staff role sends tour content for approval: this tour was published, so an "
                                 "administrator or a content lead restores it or changes its live version.")
+LIVE_FACTS_APPROVAL_MESSAGE = ("Your staff role sends tour content for approval: this tour was published, so an "
+                               "administrator or a content lead changes its source facts.")
 
 
-async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None) -> None:
+async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None,
+                             message: str = LIVE_CHANGE_APPROVAL_MESSAGE) -> None:
     """AA-1393: restoring a trashed tour (PATCH /admin/tours/{id}/restore, the Restore decision of an upload staging
     row) or setting a version active (POST /admin/raw-tours/{id}/set-active) switches a Master back on, or the live
     version's off, when some version of the tour's key was ever published: that is publishing. A role that sends tour
     content for approval (gate.needs_approval) gets 403 ``approval_required`` there, before any write; a key never
     published (S0/A0 only, no Master) stays hers. No read for any other caller: administrators, content leads and the
     built-in roles keep their behaviour (the trash rule of the same key is admin.py _require_master_admin_if_published).
+    Second pass: PATCH /admin/tours/{id}/raw and /country write the source facts the live view (catalog._live_tour,
+    CIS 516) serves for a published tour, so they refuse the same way (``message`` LIVE_FACTS_APPROVAL_MESSAGE).
     ``conn``: read in the caller's connection (inside its transaction); None acquires one from the pool."""
     if not hold_for_approval_of(request):
         return
@@ -89,7 +94,7 @@ async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None) -
         published = await key_was_published(conn, tour_id)
     if published:
         code = gate.APPROVAL_REQUIRED
-        raise HTTPException(status_code=403, detail={"code": code, "message": LIVE_CHANGE_APPROVAL_MESSAGE},
+        raise HTTPException(status_code=403, detail={"code": code, "message": message},
                             headers={"X-Error-Code": code})
 
 
