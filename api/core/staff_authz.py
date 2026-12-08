@@ -110,7 +110,7 @@ TENANT_VIEW_AS = "tenant.view_as"
 LAB_TENANT_TEXT_READ = "lab.tenant_text.read"
 # AA-1035 R2 slice 2: the staff notification bell (Topbar, every staff role). Before R2 it rode on content.read; the
 # tenant desk roles (customer_success, support, finance) hold no content.read, so the bell answered them 403. Each
-# role sees only the rows meant for it (api/routers/admin.py notification_scope).
+# role sees only the rows meant for it (api/services/bell_scope.py notification_scope).
 NOTIFICATIONS_READ = "notifications.read"
 # AA-1035 R2 close-out (matrix "Tenant QA: customer_success R (own)"): the Tenant QA lists and details (T9 pieces, T2
 # tour versions, gate stats) of the caller's book only. The routes filter by api/core/tenant_scope.tenant_scope_filter

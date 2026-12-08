@@ -27,6 +27,7 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.routers import admin_my_work, admin_pipeline  # noqa: E402
 from api.routers.admin_pipeline import review_assign  # noqa: E402
+from api.services import open_items  # noqa: E402
 from services.quality import review_assignment as ra  # noqa: E402
 from shared import settings  # noqa: E402
 
@@ -214,6 +215,12 @@ async def test_the_daily_pass_assigns_and_reminds_once_a_day(conn):
     seen = "SELECT count(*) FROM shared.notifications WHERE event_type = 'review.assignment.reminder' AND {}"
     assert await conn.fetchval(seen.format(ra.bell_audience_sql(owner))) == 1
     assert await conn.fetchval(seen.format(ra.bell_audience_sql(str(uuid.uuid4())))) == 0
+    # Today's unread alerts count it for its reviewer only (the bell's own predicate, fix round 3)
+    stranger = str(uuid.uuid4())
+    for role in ("admin", "content"):
+        mine, theirs = await open_items.unread_alerts(conn, role, owner), await open_items.unread_alerts(conn, role,
+                                                                                                         stranger)
+        assert mine["count"] - theirs["count"] == 1
     again = await ra.daily_pass(_OneConnPool(conn), now=NOW)
     assert again["assigned"] == 0 and again["reminders_sent"] == 0
 

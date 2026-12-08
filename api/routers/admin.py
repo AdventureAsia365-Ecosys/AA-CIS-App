@@ -23,6 +23,9 @@ from api.core.secret_compare import secrets_equal
 from api.core.staff_credential import principal_verified
 from api.routers._billing import plan_attached
 from api.services import notification_labels
+from api.services.bell_scope import (  # noqa: F401 — notification_scope + the scopes re-exported for callers
+    _NOTIF_CONTENT_SCOPE, _NOTIF_ROLE_SCOPE, _NOTIF_STAFF_ROWS, bell_visibility_sql, notification_scope,
+)
 from api.services import tenant360_lists as _t360
 
 from services.acp_publish import daily_limit
@@ -1953,64 +1956,13 @@ async def deactivate_master_tour(
 
 
 # ── The notification bell: what a role may see and clear ─────────────────────
-# AA-882 (GĐ3 review). shared.notifications is one global list with one is_read flag (no per-user read
-# state yet), and it carries admin-only alerts: platform.* events (DFS balance, Jev credit, rerun
-# waves, retention), spend budget alerts, tenant CTA review claims, master lifecycle. A role without
-# ops.read (content) sees, counts and clears only the rows targeted at a content role and
-# never a platform.* / spend alert, so one click on "Mark all read" can not hide an admin's alert.
-# Admin (and a machine caller, which holds the secret) sees every row. Longer term: per-user read
-# state (a notification_reads table), so one user's click never clears another user's bell.
-
-# 'reviewer' stays in the array for rows written before CIS 363 merged that role into content (no writer targets it).
-_NOTIF_CONTENT_SCOPE = (
-    "(target_roles && ARRAY['content','reviewer']::text[]"
-    " AND event_type NOT LIKE 'platform.%'"
-    " AND event_type <> 'spend_budget_alert')"
-)
-
-
-# AA-986 L3: rows written only for tenants (tour.discontinued / tour.reinstated, target_roles {tenant}) belong to
-# the tenant's bell (GET /v1/notifications); the staff bell never shows, counts or clears them, so a staff "Mark all
-# read" cannot mark a tenant's warning read. Staff see the same change through the staff event (tour.source.* /
-# tour.master.*) and the lifecycle preview / record.
-_NOTIF_STAFF_ROWS = "NOT (target_roles <@ ARRAY['tenant']::text[])"
-
-
-# AA-1035 R2 slice 2: the bell of a role that reads neither ops nor content (customer_success, support, finance): only
-# the rows targeted at that role by name, never a platform.* or spend alert. No writer targets them yet, so their bell
-# is empty until one does; it no longer answers 403.
-# S268 fix round 2: and only the tenants the member's scope reaches (api/core/tenant_scope.py, the rule of
-# require_tenant_scope: customer_success its book, support its book and the pool, finance every tenant). A row of the
-# AA internal tenant (the platform rows: shared.notifications.tenant_id is NOT NULL) stays role-targeted only.
-_NOTIF_ROLE_SCOPE = (
-    "(target_roles && ARRAY['{role}']::text[]"
-    " AND event_type NOT LIKE 'platform.%'"
-    " AND event_type <> 'spend_budget_alert'"
-    " AND (notifications.tenant_id IS NULL OR notifications.tenant_id = '{internal}'::uuid OR {tenants}))"
-)
-
-
-def notification_scope(x_admin_role: Optional[str], staff_id: Optional[str] = None) -> str:
-    """SQL predicate on shared.notifications for the caller's role (a constant, never user input: a role is put into
-    the SQL only when it is one of the ROLE_PERMS keys, which are fixed lower-case identifiers; ``staff_id``, the
-    caller's admin_users.id for the desk roles' tenant scope, only re-validated as a UUID by tenant_scope_sql)."""
-    if x_admin_role is None or has_perm(x_admin_role, OPS_READ):
-        return _NOTIF_STAFF_ROWS
-    if has_perm(x_admin_role, CONTENT_READ):
-        return _NOTIF_CONTENT_SCOPE
-    if x_admin_role in ROLE_PERMS and x_admin_role.replace("_", "").isalpha() and x_admin_role.islower():
-        tenants = tenant_scope_sql(scope_for_role(x_admin_role), staff_id, "notifications.tenant_id")
-        return _NOTIF_ROLE_SCOPE.format(role=x_admin_role, internal=AA_INTERNAL_TENANT, tenants=tenants)
-    return "FALSE"
+# The rule (AA-882 role scope, AA-986 L3 staff rows, AA-1035 desk roles, AA-1368 reviewer clause) lives in
+# api/services/bell_scope.py, shared with Today's unread alerts (api/services/open_items.py unread_alerts).
 
 
 def _bell_scope(request: Request, x_admin_role: Optional[str]) -> str:
-    """notification_scope for this request: the staff id is read only for a desk role (the only scope that needs it)."""
-    from services.quality.review_assignment import bell_audience_sql   # AA-1368: a review reminder is its reviewer's
-    desk = (isinstance(x_admin_role, str) and x_admin_role in ROLE_PERMS
-            and not has_perm(x_admin_role, OPS_READ) and not has_perm(x_admin_role, CONTENT_READ))
-    scope = notification_scope(x_admin_role, staff_id_of(request) if desk else None)
-    return f"{bell_audience_sql(staff_id_of(request))} AND {scope}"
+    """The bell predicate for this request (bell_scope.bell_visibility_sql with the caller's staff id)."""
+    return bell_visibility_sql(x_admin_role, staff_id_of(request))
 
 
 # ── GET /admin/notifications/count ────────────────────────────────────────────

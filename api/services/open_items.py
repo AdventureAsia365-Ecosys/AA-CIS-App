@@ -27,6 +27,8 @@ from zoneinfo import ZoneInfo
 import asyncpg
 import structlog
 
+from api.services.bell_scope import bell_visibility_sql
+
 logger = structlog.get_logger()
 
 CONTRACT = "open_items.v1"
@@ -323,11 +325,11 @@ async def deploy_hold(pool) -> dict:
 
 
 async def unread_alerts(conn, role: Optional[str], staff_id: Optional[str]) -> Optional[dict]:
-    """The bell's unread count in the bell's own scope (admin.notification_scope), with the oldest unread time."""
-    from api.routers.admin import notification_scope
+    """The bell's unread count in the bell's own predicate (bell_scope.bell_visibility_sql, the one the bell routes
+    use: role scope + AA-1368 reviewer clause), with the oldest unread time."""
     try:
         row = await conn.fetchrow("SELECT count(*) AS n, min(created_at) AS oldest FROM shared.notifications "
-                                  f"WHERE is_read = FALSE AND {notification_scope(role, staff_id)}")
+                                  f"WHERE is_read = FALSE AND {bell_visibility_sql(role, staff_id)}")
     except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError):
         return None
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}

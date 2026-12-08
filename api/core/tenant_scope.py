@@ -265,7 +265,7 @@ _SQL_COLUMN = re.compile(r"[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?\Z")
 def tenant_scope_sql(scope: Optional[str], staff_id: Optional[str], column: str) -> str:
     """A SQL predicate: the uuid ``column`` names a tenant ``scope`` reaches for this staff member — the rule of
     :func:`in_scope` / :func:`tenant_scope_filter` (same book and pool queries as :data:`SQL_IN_BOOK` /
-    :data:`SQL_IN_POOL`) for a query over many rows (the desk roles' bell, api/routers/admin.py notification_scope).
+    :data:`SQL_IN_POOL`) for a query over many rows (the desk roles' bell, api/services/bell_scope.py).
 
     Built from constants only: ``column`` must be a plain (optionally table-qualified) identifier, and ``staff_id`` is
     re-validated as a UUID before it is inlined as a literal; a missing or invalid staff id reaches no book (FALSE),

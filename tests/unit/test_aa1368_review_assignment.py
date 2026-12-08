@@ -186,6 +186,34 @@ def test_the_bell_routes_put_the_reviewer_clause_before_the_role_scope(monkeypat
     assert sql == f"{ra.bell_audience_sql(me)} AND {admin.notification_scope('content')}"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role", ["admin", "content", "support"])
+async def test_today_unread_alerts_use_the_bell_routes_predicate(monkeypatch, role):
+    """Fix round 3 (review): Today's "Unread alerts" counts with the bell's own predicate, reviewer clause included,
+    so another reviewer's reminder is never counted on Today while the bell hides it."""
+    from api.routers import admin
+    from api.services import bell_scope, open_items
+    me, other = "11111111-2222-3333-4444-555555555555", "99999999-8888-7777-6666-555555555555"
+
+    class Conn:
+        sql: list = []
+
+        async def fetchrow(self, sql, *args):
+            self.sql.append(sql)
+            return {"n": 0, "oldest": None}
+
+    conn = Conn()
+    assert await open_items.unread_alerts(conn, role, me) == {"count": 0, "oldest_at": None}
+    monkeypatch.setattr(admin, "staff_id_of", lambda _r: me)
+    bell = admin._bell_scope(SimpleNamespace(headers={}), role)
+    (today,) = conn.sql
+    assert bell == bell_scope.bell_visibility_sql(role, me)
+    assert today.endswith(f"WHERE is_read = FALSE AND {bell}")
+    assert ra.bell_audience_sql(me) in today and other not in today
+    # the reminder filter is the same text on both sides: only the caller's own reminder passes
+    assert f"(event_type <> '{ra.REMINDER_EVENT}' OR entity_id = '{me}')" in today
+
+
 def test_the_assign_sql_is_scoped_to_the_master_tenant():
     assert "tenant_id = $5::uuid" in ra.ASSIGN_SQL and "tenant_id = $2::uuid" in ra.DECISION_ROW_SQL
 
