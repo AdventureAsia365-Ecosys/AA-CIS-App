@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from api.core.error_ref import log_exception_ref, new_error_ref, public_error
 from api.core.staff_authz import staff_policy
+from api.services import llm_usage_tree
 from services.quality import edit_gate
 from services.quality.registry import threshold_reader
 from api.routers.admin import verify_admin_secret
@@ -1050,15 +1051,9 @@ async def get_llm_usage_tree(
     since, until = _resolve_window(days, start, end)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
-        rows = await conn.fetch(_TREE_SQL, since, until)
-    branches = []
-    for r in rows:
-        d = dict(r)
-        d["last_call_at"] = d["last_call_at"].isoformat() if d["last_call_at"] else None
-        d["avg_atoms_extracted"] = float(d["avg_atoms_extracted"]) if d["avg_atoms_extracted"] is not None else None
-        d["avg_output_len_chars"] = float(d["avg_output_len_chars"]) if d["avg_output_len_chars"] is not None else None
-        d["ok_rate"] = (d["ok_count"] / d["ok_eligible_count"]) if d["ok_eligible_count"] else None
-        branches.append(d)
+        # AA-1209: closed days from the daily rollup (CIS 527), the rest raw; _TREE_SQL when nothing is rolled.
+        rows = await llm_usage_tree.read_tree(conn, since, until, _TREE_SQL)
+    branches = [llm_usage_tree.branch(r) for r in rows]
     logger.info("admin_llm_usage_tree_queried", days=days, since=since.isoformat(), branch_count=len(branches))
     return {**_window_meta(days, since, until), "branches": branches}
 

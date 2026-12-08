@@ -259,22 +259,28 @@ TENANT_TABLE_BY_NAME: dict[str, TenantTable] = {t.table: t for t in TENANT_TABLE
 DELETE_SETTINGS: dict[str, tuple[str, str]] = {"learn.statement": ("learn.retention_purge", "on")}
 
 # merge SQL per table ($1 = tenant id as text). Sums the tenant's rows into the NULL-tenant row of the same key.
+# AA-1209 (S308): every additive column of llm_call_daily (_LLM_DAILY_SUMS: the ledger v2 ones of CIS 319, the External
+# Spend tree's of CIS 527) and the newest last_call_at. The merge used to keep only calls, fallbacks, tokens and cost,
+# so the NULL-tenant row lost the erased tenant's other counts (b2b_ops TENANT_SPEND_SQL reads refused_calls) once the
+# closed-day roll started filling the rollup with recent days.
+_LLM_DAILY_SUMS = ("calls", "fallback_calls", "tokens_in", "tokens_out", "cost_usd", "cache_read_tokens",
+                   "cache_write_tokens", "estimate_calls", "refused_calls", "error_calls", "latency_ms_sum",
+                   "latency_ms_count", "ok_calls", "ok_eligible_calls", "truncated_calls", "atoms_extracted_sum",
+                   "atoms_extracted_count", "output_len_chars_sum", "output_len_chars_count")
+_LLM_DAILY_SET = ",\n               ".join(f"{c} = d.{c} + EXCLUDED.{c}" for c in _LLM_DAILY_SUMS)
 MERGE_SQL: dict[str, str] = {
-    "shared.llm_call_daily": """
+    "shared.llm_call_daily": f"""
         INSERT INTO shared.llm_call_daily AS d
                (day, app, tenant_id, stage, role, model, provider, account, is_shadow,
-                calls, fallback_calls, tokens_in, tokens_out, cost_usd, updated_at)
+                {", ".join(_LLM_DAILY_SUMS)}, last_call_at, updated_at)
         SELECT day, app, NULL, stage, role, model, provider, account, is_shadow,
-               sum(calls), sum(fallback_calls), sum(tokens_in), sum(tokens_out), sum(cost_usd), now()
+               {", ".join(f"sum({c})" for c in _LLM_DAILY_SUMS)}, max(last_call_at), now()
           FROM shared.llm_call_daily
          WHERE tenant_id = $1::uuid
          GROUP BY day, app, stage, role, model, provider, account, is_shadow
         ON CONFLICT (day, app, tenant_id, stage, role, model, provider, account, is_shadow) DO UPDATE SET
-               calls = d.calls + EXCLUDED.calls,
-               fallback_calls = d.fallback_calls + EXCLUDED.fallback_calls,
-               tokens_in = d.tokens_in + EXCLUDED.tokens_in,
-               tokens_out = d.tokens_out + EXCLUDED.tokens_out,
-               cost_usd = d.cost_usd + EXCLUDED.cost_usd,
+               {_LLM_DAILY_SET},
+               last_call_at = GREATEST(d.last_call_at, EXCLUDED.last_call_at),
                updated_at = now()
     """,
     # One tenant row per key at most (the unique key includes tenant_id), so no GROUP BY: each row lands on the

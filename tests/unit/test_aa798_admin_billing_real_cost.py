@@ -20,11 +20,13 @@ import pytest
 from fastapi import HTTPException
 
 from api.routers import _billing, admin, admin_overview, admin_pipeline, admin_settings, admin_tenant360, v1_tours
+from api.services import llm_cost_split
 
 # AA-1028 R1 slice 3: the plan readers that replaced PLAN_LIMITS answer with the CIS 355 seed (tests/unit/conftest.py)
 pytestmark = pytest.mark.usefixtures("seeded_plans")
 
 _SECRET = "test-admin-secret"
+_NOTHING_ROLLED = {"days": [], "first_at": None, "last_at": None}
 TENANT_ID = str(uuid.uuid4())
 MONTH = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -246,7 +248,12 @@ async def test_aa1035_details_cost_is_null_for_support(role, money):
     conn = AsyncMock()
     tenant = {"name": "T", "slug": "t", "plan_tier": "growth", "rate_limit_rpm": 300, "created_at": MONTH}
     usage = {"api_calls_used": 5, "quota_calls_pct": Decimal("1.0"), "api_calls_quota_monthly": 500}
-    conn.fetchrow = AsyncMock(side_effect=[tenant, usage, None])
+    # AA-1209: the cost read plans first (llm_cost_split.ROLLED_DAYS_SQL, once per window); nothing rolled, so the
+    # raw-only cost sums run, inside the caller's snapshot
+    rows = [tenant, usage, None]
+    conn.fetchrow = AsyncMock(side_effect=lambda sql, *a: _NOTHING_ROLLED if sql == llm_cost_split.ROLLED_DAYS_SQL
+                              else rows.pop(0))
+    conn.is_in_transaction = MagicMock(return_value=True)
     conn.fetchval = AsyncMock(side_effect=[3, Decimal("2.5"), Decimal("1.5")])
     run = {"batch_id": uuid.uuid4(), "started_at": MONTH, "tours_total": 2, "tours_passed": 2,
            "llm_model": "model-x", "cost_usd": Decimal("0.75"), "status": "completed"}
