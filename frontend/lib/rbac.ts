@@ -163,7 +163,6 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/data-coverage", caps: ["ops.read"], roles: ["admin"] },     // AA-992 — counts from raw upload to CRM (incl. CRM)
   { prefix: "/admin/reports", caps: ["ops.read"], roles: ["admin"] },          // AA-1003 — report register, KPI scorecard runs
   { prefix: "/admin/today", caps: MY_WORK_CAPS, roles: MY_WORK },              // AA-1254 — Today, the landing page: the caller's queues (open_items.v1)
-  { prefix: "/admin/my-work", caps: MY_WORK_CAPS, roles: MY_WORK },            // AA-1156 / AA-1190 — now a 307 to /admin/today (next.config.ts)
   // AA-1039 (S266): also the Tenants group pages /admin/tenants/agencies (was /admin/platform/agencies) and
   // /admin/tenants/data-erasure (was /admin/data-erasure).
   // AA-1035 R2: the more specific Tenants pages first (pageRule takes the first match); the directory and Tenant 360

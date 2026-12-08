@@ -293,7 +293,8 @@ def test_the_page_rule_opens_my_work_to_exactly_the_roles_with_a_tile():
     with_route = {r for r, perms in ROLE_PERMS.items() if route & set(perms)}
     assert page_roles == with_tile == with_route == set(EXPECTED)
     # AA-1155: the rule is decided by the capabilities; MY_WORK_CAPS = the backend route's any_of
-    assert '{ prefix: "/admin/my-work", caps: MY_WORK_CAPS, roles: MY_WORK }' in rbac
+    assert '{ prefix: "/admin/today", caps: MY_WORK_CAPS, roles: MY_WORK }' in rbac  # AA-1254: My work became Today
+    assert 'prefix: "/admin/my-work"' not in rbac  # a retired redirect stays out of PAGE_RULES (AA-656 smoke)
     caps = re.search(r"const MY_WORK_CAPS: Capability\[\] = \[([^\]]*)\]", rbac)
     assert caps and set(re.findall(r'"([a-z_.]+)"', caps.group(1))) == route
 

@@ -49,7 +49,7 @@ const session = { role: "custom_content", capabilities: CONTENT };
 
 test("2. a custom session sees what its capabilities open", () => {
   assert.ok(isStaffSubject(session));
-  for (const page of ["/admin/my-work", "/admin/master-content", "/admin/review", "/admin/upload", "/admin/photos",
+  for (const page of ["/admin/today", "/admin/master-content", "/admin/review", "/admin/upload", "/admin/photos",
     "/admin/atom-curation", "/admin/tenant-qa", "/admin/lab", "/admin/docs", "/admin/tenants"]) {
     assert.ok(canSeePage(session, page), page);
   }
