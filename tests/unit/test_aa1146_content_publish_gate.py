@@ -24,7 +24,7 @@ def test_refusal(switch, perms, actor, author, expected):
 
 
 def test_every_refusal_has_a_message():
-    assert set(gate.MESSAGES) == {gate.TWO_PERSON_REQUIRED, gate.SAME_PERSON}
+    assert set(gate.MESSAGES) == {gate.TWO_PERSON_REQUIRED, gate.SAME_PERSON, gate.APPROVAL_REQUIRED}   # AA-1393
 
 
 class _Tx:

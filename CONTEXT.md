@@ -86,6 +86,7 @@ to [`docs/context/`](docs/context/); read the page of the area you change before
 | [Deploy and CI](docs/context/deploy-ci.md) | Workflows, required checks, deploy, migrations on Dev and the guards |
 | [Contracts with other apps](docs/context/contracts.md) | The views, HTTP APIs and events CIS publishes or reads |
 | [Staff roles and permissions](docs/context/staff-roles.md) | Staff roles and permissions, administrator MFA, the admin navigation, the audit trail, cost per app, the alerts catalogue and the retired Booking staff token |
+| [Content role charter](docs/context/content-role-charter.md) | The content staff member's preset (Content + B2B desk), jobs, pages, what she may change and what waits for the business owner |
 | [Tenant control plane, lifecycle and DB role](docs/context/tenancy.md) | Tenants, plans and entitlements, lifecycle and the tenant DB role |
 | [Content pipeline domain language](docs/context/domain-language.md) | The glossary of master, platform-derived and tenant content, model operations and Jev decisions |
 | [Writing memory](docs/context/writing-memory.md) | Governed writing memory: rules, examples, gates (platform and tenant) |

@@ -62,6 +62,7 @@ CONTENT_PUBLISH = "content.publish"   # AA-1146 D1: publish a tour version; two-
 MASTER_ADMIN, ATOMS_WRITE = "master.admin", "atoms.write"
 PHOTOS_WRITE, A4_UNPUBLISH = "photos.write", "a4.unpublish"
 QUALITY_WRITE = "quality.write"              # T2/T9 quality: sentence cut/rewrite, labels, place cards
+PLACES_READ, PLACE_CARDS_REVIEW = "places.read", "place_cards.review"   # AA-1393: Places pages; a card's status only
 CONTENT_SETTINGS_WRITE = "content.settings.write"   # gates, brand, SEO
 TENANT_READ, TENANT_WRITE = "tenant.read", "tenant.write"
 OPS_READ = "ops.read"
@@ -145,16 +146,17 @@ ROLE_PERMS: dict[str, frozenset[str]] = {
         TENANT_CONTENT_READ, CATALOG_READ, TENANT_BOOK_READ, TENANT_BOOK_ACCOUNT_READ, TENANT_MEMBER_WRITE,
         TENANT_ASSIGN, BILLING_READ, BILLING_WRITE, WAVE_RUN, LAB_READ, TENANT_MEMBER_RESEND, TENANT_BOOK_WRITE,
         TENANT_VIEW_AS, NOTIFICATIONS_READ, REFERENCE_PRICE_READ, REFERENCE_PRICE_WRITE, SETTINGS_WRITE,
-        SETTINGS_APPROVE, LEARN_PREVIEW, COMPLIANCE_READ, COMPLIANCE_WRITE,
+        SETTINGS_APPROVE, LEARN_PREVIEW, COMPLIANCE_READ, COMPLIANCE_WRITE, PLACES_READ, PLACE_CARDS_REVIEW,
     },
     # AA Catalogue W, Tenant QA W, Writing Lab R (wave, review queue, master content, atoms / photos, SEO).
     "content_lead": _CONTENT_WORK | {
         CONTENT_PUBLISH, MASTER_ADMIN, ATOMS_WRITE, PHOTOS_WRITE, A4_UNPUBLISH, QUALITY_WRITE, CONTENT_SETTINGS_WRITE,
         CATALOG_READ, TENANT_CONTENT_READ, LAB_READ, WAVE_RUN, NOTIFICATIONS_READ, REFERENCE_PRICE_READ,
-        LEARN_PREVIEW,
+        LEARN_PREVIEW, PLACES_READ, PLACE_CARDS_REVIEW,
     },
     # AA Catalogue R + W of the writing (upload, S1 rewrite, review); never master lifecycle, atoms or tenants.
-    "content": _CONTENT_WORK | {CATALOG_READ, NOTIFICATIONS_READ, REFERENCE_PRICE_READ},
+    "content": _CONTENT_WORK | {CATALOG_READ, NOTIFICATIONS_READ, REFERENCE_PRICE_READ,   # AA-1393: photos, places
+                                PHOTOS_WRITE, PLACES_READ, PLACE_CARDS_REVIEW},
     # Tenant QA W, AA Catalogue R, Writing Lab R.
     "tenant_qa": frozenset({CONTENT_READ, CATALOG_READ, TENANT_CONTENT_READ, QUALITY_WRITE, A4_UNPUBLISH, LAB_READ,
                             NOTIFICATIONS_READ}),
@@ -519,8 +521,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/a4/content-log"): TENANT_CONTENT_READ,
     ("GET", "/admin/a4/gate-telemetry"): TENANT_CONTENT_READ,
     ("GET", "/admin/a4/platform-stats"): TENANT_CONTENT_READ,
-    ("GET", "/admin/a4/publish-log"): TENANT_CONTENT_READ,
-    ("GET", "/admin/a4/review-log"): TENANT_CONTENT_READ,
+    ("GET", "/admin/a4/publish-log"): TENANT_CONTENT_READ, ("GET", "/admin/a4/review-log"): TENANT_CONTENT_READ,
     # ── admin_content_quality — T2/T9 quality (admin-only page; the BFF API_WRITE_RULES agree).
     # The reads show every tenant's pieces and tour versions: tenant_content.read; the lists, details and stats also
     # tenant_content.book.read (customer_success: the own book only, filtered in the routes).
@@ -529,9 +530,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/content-quality/fallback-writes"): TENANT_CONTENT_READ,
     ("GET", "/admin/content-quality/pieces/{piece_id}"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/pieces/{piece_id}/label"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards/duplicates"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards/{card_id}"): TENANT_CONTENT_READ,
+    **{("GET", "/admin/content-quality/place-cards" + p): any_of(TENANT_CONTENT_READ, PLACES_READ)   # AA-1393
+       for p in ("", "/duplicates", "/{card_id}")},
     ("GET", "/admin/content-quality/stats"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions/{version_id}"): _TENANT_QA_READ,
@@ -552,7 +552,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/content-quality/requests/{request_id}/regenerate-angles"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/build"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/rebuild"): QUALITY_WRITE,  # AA-784
-    ("PATCH", "/admin/content-quality/place-cards/{card_id}"): QUALITY_WRITE,
+    ("PATCH", "/admin/content-quality/place-cards/{card_id}"): any_of(QUALITY_WRITE, PLACE_CARDS_REVIEW),  # status only
     ("PATCH", "/admin/content-quality/place-cards/{card_id}/facts"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/{keep_id}/merge"): QUALITY_WRITE,
     # AA-814 — platform Facts Entries (every tenant's T9 seed reads them); reads open to every staff role

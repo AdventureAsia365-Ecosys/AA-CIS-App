@@ -35,6 +35,8 @@ const ALL_STAFF: StaffRole[] = ["admin", "content", "viewer", "content_lead", "t
 const CONTENT_WORKERS: StaffRole[] = ["admin", "content", "content_lead"];
 // AA-1035: tenant content QA (quality.write) and the Writing Lab readers.
 const TENANT_QA: StaffRole[] = ["admin", "content_lead", "tenant_qa"];
+// AA-1393: AA Catalogue › Place cards (quality.write or places.read).
+const PLACE_CARD_READERS: StaffRole[] = [...TENANT_QA, "content"];
 // AA-1035 (S267 fix pass): the Writing Lab pages — the readers above plus ai_ops (Writing Lab W: lab.read and the
 // ai.admin writes). Slice 2: ai_ops reads the tenant-text panels too, through lab.tenant_text.read, which the backend
 // logs per read (api/core/lab_read_log.py); the Writing memory page says so to that role.
@@ -179,12 +181,14 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/usage", caps: ["spend.read"], roles: AI_SPEND },             // AA-1045 — usage explorer (AI & spend)
   { prefix: "/admin/jobs", caps: ["ops.read"], roles: ["admin"] },              // AA-650
   { prefix: "/admin/decisions", caps: ["ops.read"], roles: ["admin"] },         // AA-660
-  { prefix: "/admin/photos", caps: ["photos.write"], roles: ["admin", "content_lead"] },            // AA-708
+  // AA-708; AA-1393: the content role too (photos are part of making a tour)
+  { prefix: "/admin/photos", caps: ["photos.write"], roles: ["admin", "content_lead", "content"] },
   // AA-1039 R6 rest (tech lead, option A, 05/11/2026): Place cards moved from Content quality's Cards tab to AA
-  // Catalogue; it keeps the Cards tab's roles (TENANT_QA) on its own route, so it must come before the admin-only
-  // /admin/places rule (pageRule takes the first match). Nobody gains or loses access (lib/adminIa.test.mjs 12).
-  { prefix: "/admin/places/cards", caps: ["quality.write"], roles: TENANT_QA },
-  { prefix: "/admin/places", caps: ["ops.read"], roles: ["admin"] },            // AA-847 — coverage + content validity, fixes
+  // Catalogue; it keeps the Cards tab's roles (TENANT_QA) on its own route, so it must come before the
+  // /admin/places rule (pageRule takes the first match). AA-1393: the content roles read both pages (places.read) and
+  // set a card's status (place_cards.review); merge, build, facts and the place fixes stay quality.write / ops.write.
+  { prefix: "/admin/places/cards", caps: ["quality.write", "places.read"], roles: PLACE_CARD_READERS },
+  { prefix: "/admin/places", caps: ["ops.read", "places.read"], roles: CONTENT_WORKERS },   // AA-847 — coverage, validity, fixes
   { prefix: "/admin/seo-intelligence", caps: ["content.settings.write"], roles: ["admin", "content_lead"] },  // AA-705
   { prefix: "/admin/atom-curation", caps: ["atoms.write"], roles: ["admin", "content_lead"] },     // AA-527
   // AA-1039 (S266) — Tenant content QA: quality (was /admin/content-quality, AA-769), trace (was
@@ -301,8 +305,9 @@ export const API_WRITE_RULES: { prefix: string; caps: readonly Capability[]; rol
   // AA-923 WM-32 — the human label of an A1 (S1) rewrite (T2 version labels sit under tour-versions/ above)
   { prefix: "content-quality/a1-content/", caps: ["quality.write"], roles: TENANT_QA },
   // AA-774 (S235) — place-card writes (verdict, merge, build job, fact edits) change what every
-  // tenant's T9 seed reads; the backend re-checks the role on the fact edit.
-  { prefix: "content-quality/place-cards", caps: ["quality.write"], roles: TENANT_QA },
+  // tenant's T9 seed reads; the backend re-checks the role on the fact edit. AA-1393: place_cards.review passes here
+  // for the status PATCH only; the backend refuses it merge, build and facts (quality.write).
+  { prefix: "content-quality/place-cards", caps: ["quality.write", "place_cards.review"], roles: PLACE_CARD_READERS },
   // AA-1039 R6 — releasing a held piece (AA-subject gate) lets that text publish (backend: QUALITY_WRITE)
   { prefix: "tenant-qa/compliance/", caps: ["quality.write"], roles: TENANT_QA },
   // AA-797 — every write to a tenant account: POST tenants (create), PATCH tenants/{id}
@@ -472,7 +477,10 @@ export type Capability =
   | "settings.write" | "settings.approve"
   | "docs.read"                   // AA-1133 B7: the docs reader (every role, owner pages stay filtered server side)
   // AA-1105 — AA Academy: draft modules visible on the academy host (read by the learning API, not an admin page)
-  | "learn.preview";
+  | "learn.preview"
+  // AA-1393 — the Places and Place cards pages (places.read) and a place card's status only (place_cards.review: never
+  // merge, build or facts, which stay quality.write)
+  | "places.read" | "place_cards.review";
 
 export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
   admin: [
@@ -483,17 +491,17 @@ export const ROLE_PERMS: Record<StaffRole, readonly Capability[]> = {
     "tenant.member.write", "tenant.assign", "billing.read", "billing.write", "wave.run", "lab.read",
     "tenant.member.resend", "tenant.book.write", "tenant.view_as", "notifications.read",
     "reference_price.read", "reference_price.write", "settings.write", "settings.approve", "learn.preview",
-    "docs.read", "content.publish", "compliance.read", "compliance.write",
+    "docs.read", "content.publish", "compliance.read", "compliance.write", "places.read", "place_cards.review",
   ],
   content_lead: [
     "content.read", "content.write", "review.act", "master.admin", "atoms.write", "photos.write",
     "a4.unpublish", "quality.write", "content.settings.write", "catalog.read", "tenant_content.read",
     "lab.read", "wave.run", "notifications.read", "reference_price.read", "learn.preview",
-    "docs.read", "content.publish",
+    "docs.read", "content.publish", "places.read", "place_cards.review",
   ],
   content: [
     "content.read", "content.write", "review.act", "catalog.read", "notifications.read", "reference_price.read",
-    "docs.read",
+    "docs.read", "photos.write", "places.read", "place_cards.review",
   ],
   tenant_qa: [
     "content.read", "catalog.read", "tenant_content.read", "quality.write", "a4.unpublish", "lab.read",

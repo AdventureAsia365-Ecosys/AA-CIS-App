@@ -8,6 +8,10 @@ admin only, maker_checker): a policy value, never a code literal or an env var (
 - :func:`refusal` is the pure decision: with the switch on, a caller without ``content.publish`` gets
   ``two_person_required`` and the author of the draft gets ``same_person``; with it off, nothing is refused here (the
   route capability and the re-check gate still apply).
+- AA-1393 (S308): a CUSTOM role (``custom_<name>``) publishes only when it holds ``content.publish`` itself, whatever
+  the switch: one without it (the "Content writer" role of the Content + B2B desk preset) gets ``approval_required``,
+  its drafts wait for an administrator or a content lead (the business owner approves tour content). The built-in
+  ``content`` role keeps "review.act publishes while the switch is off" (unchanged).
 - :func:`switch_on` reads the switch inside the caller's transaction (never the 30 s process cache, the rule of
   ``settings_registry.two_person_on``), failing closed: an unreadable row or a value that is not a boolean counts as
   on. Before CIS 458 is applied the row cannot exist and the definition's default (off) applies.
@@ -27,6 +31,7 @@ PUBLISH_TWO_PERSON_KEY = "cis.content.publish_two_person"
 CONTENT_PUBLISH = "content.publish"     # api/core/staff_authz.CONTENT_PUBLISH (kept literal: no import cycle)
 TWO_PERSON_REQUIRED = "two_person_required"
 SAME_PERSON = "same_person"
+APPROVAL_REQUIRED = "approval_required"   # AA-1393: a custom role without content.publish, whatever the switch
 
 _SWITCH_SQL = """
     SELECT value::text AS value_text FROM shared.setting_value
@@ -38,6 +43,8 @@ MESSAGES = {
     TWO_PERSON_REQUIRED: ("Two-person publishing is on: a content lead or an administrator publishes this version. "
                           "Ask one of them to publish it."),
     SAME_PERSON: ("Two-person publishing is on: you wrote this version, so someone else must publish it."),
+    APPROVAL_REQUIRED: ("Your staff role sends tour content for approval: an administrator or a content lead publishes "
+                        "it. Save your draft; it stays ready for them."),
 }
 
 
@@ -71,12 +78,20 @@ async def switch_on(conn: Any) -> bool:
     return value is not False
 
 
+def needs_approval(perms: Iterable[str], custom: bool) -> bool:
+    """AA-1393: a custom role without ``content.publish`` never publishes (switch on or off). Pure."""
+    return custom and CONTENT_PUBLISH not in set(perms)
+
+
 def refusal(*, switch: bool, perms: Iterable[str], actor: Optional[str],
-            author: Optional[str]) -> Optional[str]:
+            author: Optional[str], custom: bool = False) -> Optional[str]:
     """The refusal code for a publish, or None. Pure.
 
     ``perms`` are the caller's role capabilities; ``actor`` the publisher (admin:<id> or admin), ``author`` the
-    draft's author (None when unknown: a writer run, a version from before CIS 457)."""
+    draft's author (None when unknown: a writer run, a version from before CIS 457); ``custom`` the caller holds a
+    custom role (AA-1393: then it needs content.publish whatever the switch)."""
+    if needs_approval(perms, custom):
+        return APPROVAL_REQUIRED
     if not switch:
         return None
     if CONTENT_PUBLISH not in set(perms):
@@ -86,5 +101,5 @@ def refusal(*, switch: bool, perms: Iterable[str], actor: Optional[str],
     return None
 
 
-__all__ = ["CONTENT_PUBLISH", "MESSAGES", "PUBLISH_TWO_PERSON_KEY", "SAME_PERSON", "TWO_PERSON_REQUIRED", "refusal",
-           "switch_on"]
+__all__ = ["APPROVAL_REQUIRED", "CONTENT_PUBLISH", "MESSAGES", "PUBLISH_TWO_PERSON_KEY", "SAME_PERSON",
+           "TWO_PERSON_REQUIRED", "needs_approval", "refusal", "switch_on"]

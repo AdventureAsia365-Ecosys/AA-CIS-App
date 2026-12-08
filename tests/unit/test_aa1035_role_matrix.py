@@ -37,9 +37,11 @@ EXPECTED_PERMS = {
                      "reference_price.read",   # AA-1091 (write dropped in AA-1146 D5)
                      "content.publish",   # AA-1146 D1
                      "learn.preview",   # AA-1105 (AA Academy drafts)
-                     "docs.read"},      # AA-1133 B7: every staff role reads /admin/docs
+                     "docs.read",       # AA-1133 B7: every staff role reads /admin/docs
+                     "places.read", "place_cards.review"},   # AA-1393: Places pages, a card's status only
     "content": {"content.read", "content.write", "review.act", "catalog.read", "notifications.read",
-                "reference_price.read", "docs.read"},   # AA-1091; AA-1133
+                "reference_price.read", "docs.read",   # AA-1091; AA-1133
+                "photos.write", "places.read", "place_cards.review"},   # AA-1393: Photos, Places, a card's status
     "tenant_qa": {"content.read", "catalog.read", "tenant_content.read", "quality.write", "a4.unpublish", "lab.read",
                   "notifications.read", "docs.read"},
     # slice 2: + read-only view-as of the own book (tenant.view_as) and the bell (notifications.read)

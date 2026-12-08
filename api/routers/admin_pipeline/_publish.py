@@ -25,11 +25,20 @@ def request_actor(request: Request) -> str:
     return f"admin:{admin_id}" if admin_id else "admin"
 
 
+def _principal(request: Request) -> Any:
+    return principal_from_role((getattr(request, "headers", None) or {}).get("x-admin-role"),
+                               request_staff_identity(request))
+
+
 def request_perms(request: Request) -> frozenset:
     """The caller's role capabilities (empty for the machine)."""
-    principal = principal_from_role((getattr(request, "headers", None) or {}).get("x-admin-role"),
-                                    request_staff_identity(request))
-    return frozenset(principal.perms)
+    return frozenset(_principal(request).perms)
+
+
+def request_is_custom(request: Request) -> bool:
+    """AA-1393: does the caller hold a CIS custom role (``custom_<name>``)? False for the machine and built-in roles."""
+    from api.core import staff_roles
+    return staff_roles.is_custom_code(_principal(request).role)
 
 
 def may_edit_price(request: Request) -> bool:
@@ -50,12 +59,15 @@ def price_read_only() -> HTTPException:
 async def enforce_publish_gate(conn: Any, request: Request, *, editors: Iterable[Optional[str]] = ()) -> None:
     """403 when cis.content.publish_two_person is on and the caller may not publish this version: no content.publish
     (``two_person_required``), or the caller wrote it (``same_person``; ``editors`` = everyone who wrote it). Reads
-    the switch in ``conn`` (fails closed)."""
-    if not await gate.switch_on(conn):
+    the switch in ``conn`` (fails closed). AA-1393: a custom role without content.publish gets ``approval_required``
+    whatever the switch."""
+    perms, custom = request_perms(request), request_is_custom(request)
+    switch = await gate.switch_on(conn)
+    if not switch and not gate.needs_approval(perms, custom):
         return
     actor = request_actor(request)
     wrote = actor if actor != "admin" and actor in {e for e in editors if e} else None
-    code = gate.refusal(switch=True, perms=request_perms(request), actor=actor, author=wrote)
+    code = gate.refusal(switch=switch, perms=perms, actor=actor, author=wrote, custom=custom)
     if code is not None:
         raise HTTPException(status_code=403, detail={"code": code, "message": gate.MESSAGES[code]},
                             headers={"X-Error-Code": code})
@@ -74,10 +86,10 @@ async def facts_editors(conn: Any, tour_id: Any) -> list:
 async def review_publish_gate(conn: Any, request: Request, review_id: str, tenant_id: str) -> None:
     """The publish gate of a Review Queue approve (api/routers/v1_pipeline.py approve_review): the editors are the
     version's draft editors, its last hand editor (reviewed_by) and, for a hand-made tour, the writers of its facts
-    since the last publish (AA-1148). No extra read while the switch is off."""
+    since the last publish (AA-1148). No extra read while the switch is off (AA-1393: the custom-role rule still runs)."""
     from services.content_generation import tour_draft as td
     if not await gate.switch_on(conn):
-        return
+        return await enforce_publish_gate(conn, request)
     row = await conn.fetchrow("""
         SELECT gc.reviewed_by::text AS reviewed_by, gc.edit_diff, rq.tour_id::text AS tour_id
           FROM silver_aa_internal.review_queue rq

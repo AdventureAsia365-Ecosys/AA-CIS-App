@@ -112,10 +112,11 @@ async def publish_supply_content(entity_id: UUID, version_id: UUID, request: Req
                                  x_admin_user_id: Optional[str] = Header(None),
                                  x_admin_role: Optional[str] = Header(None)):
     async with request.app.state.pool.acquire() as conn:
-        # AA-1151: the two-person rule of tour content applies to supply content too (no extra read while it is off).
-        if await publish_gate.switch_on(conn):
-            await enforce_publish_gate(conn, request,
-                                       editors=await review.version_editors(conn, str(entity_id), str(version_id)))
+        # AA-1151: the two-person rule of tour content applies to supply content too (no extra read while it is off);
+        # AA-1393: so does the custom-role rule (a custom role without content.publish never publishes).
+        editors = (await review.version_editors(conn, str(entity_id), str(version_id))
+                   if await publish_gate.switch_on(conn) else [])
+        await enforce_publish_gate(conn, request, editors=editors)
         try:
             return await review.publish(conn, str(entity_id), str(version_id),
                                         actor=_actor(x_admin_user_id, x_admin_role), note=body.note if body else None)

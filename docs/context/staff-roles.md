@@ -37,6 +37,14 @@ would lose those rights); CRM roles are untouched; one audit row with `details.p
 "Business owner" (`preset="business_owner"`: CIS admin + Booking admin, CRM unchanged) and "Content + Product &
 operations" (`preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM role until custom roles exist,
 tech lead decision Q1); every other role (the three fields and the Pricing team preset) is behind "Show all roles".
+**Content + B2B desk (AA-1393, S308, CIS 532 + bk-094)**: preset `content_b2b_desk` = CIS custom role
+`custom_content_writer` "Content writer" (the "Content" custom role without `content.publish`, `master.admin`,
+`quality.write` and `wave.run`, plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_desk`
+"B2B desk" (Sales without `bill.read`: no supplier bills, payouts or bank details), CRM roles cleared; `content_ops` is
+relabelled "Content only". A custom role publishes tour content only when it holds `content.publish` itself, whatever
+the two-person switch (403 `approval_required`, `api/services/content_publish_gate.py`). The built-in `content` role
+also gained Photos (`photos.write`) and Places / Place cards (`places.read`, `place_cards.review`: a card's status only;
+merge, build and facts stay `quality.write`, place fixes `ops.write`). Charter: [content-role-charter.md](content-role-charter.md).
 Add staff offers the same presets (the create fills the role fields from them). **Presets as data (AA-1155 T14,
 CIS 465)**: the presets above are rows of `shared.staff_role_preset` (code, label, description, the CIS role or a CIS
 custom role, the Booking mode keep / set / clear + role, the CRM mode keep / replace / add + roles, `additive_only`
