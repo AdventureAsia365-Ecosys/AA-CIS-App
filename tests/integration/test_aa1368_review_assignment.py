@@ -197,7 +197,7 @@ async def test_assign_unassigned_covers_only_the_page_view(conn, no_secret):
 async def test_assign_never_touches_another_tenants_row(conn, no_secret):
     writer = await _staff(conn, "Bram Quell", "content")
     rid = await _review_row(conn)
-    other = await conn.fetchval("SELECT id FROM shared.tenants WHERE id <> $1::uuid LIMIT 1", MASTER)
+    other = await conn.fetchval("SELECT tenant_id FROM shared.tenants WHERE tenant_id <> $1::uuid LIMIT 1", MASTER)
     if other is None:
         pytest.skip("no second tenant in the replayed database")
     await conn.execute("UPDATE silver_aa_internal.review_queue SET tenant_id = $2 WHERE id = $1::uuid", rid, other)
