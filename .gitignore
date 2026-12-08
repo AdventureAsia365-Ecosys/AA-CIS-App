@@ -54,6 +54,8 @@ SESSION_START_*.md
 !/docs/calibration/data/*.json
 # AA-976: copies of the root HTTP contracts this repo serves (byte-identical; tests validate the routes against them).
 !/docs/contracts/*.openapi.yaml
+# AA-1389: byte copies of the root contract rules files (workqueue.registry.v1.json; a test compares the keys).
+!/docs/contracts/rules/*.json
 # AA-899: the generated OpenAPI document (scripts/export_openapi.py); code-derived, no host or resource ID.
 !/docs/api/openapi.json
 # K-16 / DM-6.10: security investigations kept in the private root repo (docs/archive/cis-investigations/).
