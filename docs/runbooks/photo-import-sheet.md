@@ -18,6 +18,11 @@ While the old folders are renamed, a folder that still carries the trip name can
 "Photo sync: match a folder by tour name when it has no SKU" in Platform › Settings, on by default). Switch it off when
 the report shows no folder matched by name.
 
+When the sync moves a photo to another tour (a folder renamed to a different SKU, or the name match switched off), the
+tour cover and in-article facts an earlier import set on that photo are cleared: they belonged to the old tour. They do
+not come back by themselves when the folder matches again. After renaming a folder that was matched to the wrong tour,
+download the template again and import the photo types of that tour once more.
+
 ### The rename report
 
 The Import sheet tab shows, per country:
@@ -53,7 +58,7 @@ The sheet says what each synced photo is for. It never uploads photos: the photo
 |---|---|---|
 | Country | yes | the country as in CIS (filled in) |
 | Photo type | to use the row | Country cover (one per country), Tour cover (one per tour), In article |
-| Tour SKU | for Tour cover and In article | the tour SKU; empty for a Country cover |
+| Tour SKU | no | the tour SKU (see below) |
 | File name | yes | the file name in Drive with its extension (jpg, jpeg, png, webp, heic, tif, tiff) |
 | Order | no | 1 to 999, In article only (1 shows first) |
 | Place | no | the place the photo shows, up to 200 characters |
@@ -63,17 +68,31 @@ The sheet says what each synced photo is for. It never uploads photos: the photo
 | Licence | no | AA owned, Reuse allowed, No reuse |
 | Valid until | no | the date the licence ends: YYYY-MM-DD or DD/MM/YYYY |
 | Identifiable person | no | Yes when a person can be recognised, else No |
+| Drive folder | no | the photo's folder in Drive (filled in); it only picks between photos with the same file name |
 
-The columns ending in "(for reading)" help you find the photo; the import ignores them.
+"Tour (for reading)" shows the tour the photo is matched to now; the import ignores it.
+
+**Tour SKU.** Most tours have no SKU yet. On a Tour cover or In article row:
+
+- with a Tour SKU, the photo must be in the folder of that tour (named after the SKU and synced);
+- without a Tour SKU, the photo keeps the tour it is matched to now, by folder name or by hand on the Folders tab (check
+  "Tour (for reading)"). A photo matched to no tour is an error: give its folder the tour SKU or assign it by hand.
+
+On a Country cover row the Tour SKU and the Drive folder only help pick the photo when two synced photos of the country
+have the same file name (for example `1.jpg` in two tour folders).
 
 ### Rules the check applies
 
-- The photo must be synced and stored, and for a tour row it must be in the folder of that tour (named after the SKU).
+- The photo must be synced and stored. A tour row with a Tour SKU needs the photo in the folder of that tour; without one
+  the photo must be matched to a tour.
 - A cover is at least 1,600 pixels wide and an in-article photo at least 1,000 (defaults; the administrator changes them
   in Platform › Settings, "Photo import sheet: narrowest …").
 - One file holds at most 1,000 photo rows (default; "Photo import sheet: rows per file").
-- One tour cover per tour and one country cover per country. A new cover replaces the previous one.
-- A licence that ended before today is a warning: such a photo will be hidden.
+- One tour cover per tour and one country cover per country. A new cover replaces the previous one; two photos can swap
+  roles in one file (the country cover becomes a tour cover and the other way round).
+- A licence that ended before today is a warning. Nothing is hidden yet (see below).
+- If another import or the sync changes a cover between the check and the import, the import stops with "nothing was
+  saved": run the check again, then import.
 
 ### What the business owner decided about use (applied in a later release)
 

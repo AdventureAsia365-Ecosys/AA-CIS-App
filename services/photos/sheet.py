@@ -3,8 +3,10 @@ cover or an in-article photo, in which order, with its caption, place, source, a
 person can be recognised in it.
 
 The photos themselves still come from Google Drive (services/photos/sync.py: a tour folder named after the tour SKU).
-The sheet only describes photos the sync already stored; a row names a photo by its country, its tour SKU and its file
-name. Flow (Content › Photos › Import sheet):
+The sheet only describes photos the sync already stored; a row names a photo by its country and its file name, plus
+the tour SKU when it has one: with a SKU the photo must sit in that tour's folder; without one (S306: most tours have
+no SKU yet) a tour row keeps the tour the photo is matched to now (by name or by hand). The "Drive folder" column
+tells apart two photos with the same file name. Flow (Content › Photos › Import sheet):
 
 1. ``template_bytes`` — the .xlsx template of one country, prefilled with one row per stored photo of that country
    (tour SKU, file name, author from the file's own credit, any fact a previous import set), a "Read me" sheet and
@@ -14,8 +16,8 @@ name. Flow (Content › Photos › Import sheet):
 3. ``plan_rows`` — the DRY RUN: every row checked against the synced photos, the active tours' SKUs and the settings
    (services/photos/policy.py); per row the action (update / unchanged / skipped / error) with its reasons. Pure.
 4. ``apply_plan`` — the import: refused while any row has an error; otherwise one transaction writes the changed rows
-   only, so a second run of the same sheet writes nothing (idempotent). A new tour / country cover first clears the
-   previous one (one cover per tour and per country, CIS 528's unique indexes).
+   only, so a second run of the same sheet writes nothing (idempotent). Every cover role that moves is cleared before
+   any row is written (one cover per tour and per country, CIS 528's unique indexes), so a swap of two covers works.
 
 The read side (the catalogue showing the tour cover first, the in-article order, and the owner's rules: a recognisable
 person or a no-reuse licence keeps a photo off the agency channels, an expired photo is hidden) is a later slice: the
@@ -39,6 +41,7 @@ from services.photos.policy import ImportPolicy
 SHEET = "Photos"
 README = "Read me"
 MAX_FILE_BYTES = 5 * 1024 * 1024   # technical-constant: base64 adds ~33 %, the request stays under API Gateway's 10 MB
+SCAN_MAX = 20_000   # technical-constant: rows read at most, blank ones included (styled empty rows cost time too)
 TEXT_MAX = {"caption": 300, "place": 200, "source": 200, "author": 200}   # = CIS 528's CHECK lengths
 ORDER_MIN, ORDER_MAX = 1, 999                                              # = CIS 528's CHECK on sort_order
 IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "webp", "heic", "tif", "tiff")  # what the sync can render (Pillow)
@@ -49,13 +52,14 @@ LICENCES = {"aa owned": "aa_owned", "reuse allowed": "reuse_allowed", "no reuse"
 LICENCE_LABEL = {v: k.capitalize().replace("Aa ", "AA ") for k, v in LICENCES.items()}
 YES, NO = ("yes", "y", "true", "1", "có"), ("no", "n", "false", "0", "không")
 
-# (header, field, width). Fields with a None key are for reading only (ignored by the import).
+# (header, field, width). A None field is for reading only (ignored by the import). "Drive folder" only picks between
+# photos with the same file name.
 COLUMNS: tuple[tuple[str, Optional[str], int], ...] = (
     ("Country", "country", 16), ("Photo type", "kind", 14), ("Tour SKU", "sku", 16), ("File name", "file_name", 36),
     ("Order", "order", 8), ("Place", "place", 24), ("Caption", "caption", 40), ("Source", "source", 20),
     ("Author", "author", 22), ("Licence", "licence", 16), ("Valid until", "valid_until", 13),
     ("Identifiable person", "identifiable", 12), ("Tour (for reading)", None, 44),
-    ("Drive folder (for reading)", None, 44),
+    ("Drive folder", "folder", 44),
 )
 REQUIRED_HEADERS = ("country", "kind", "file_name")
 FACTS = ("photo_kind", "sort_order", "caption", "place_name", "photo_source", "author", "licence", "valid_until",
@@ -71,6 +75,7 @@ def _norm_header(text: Any) -> str:
 
 
 _HEADER_FIELD = {_norm_header(h): f for h, f, _w in COLUMNS if f}
+COVERS = ("tour_cover", "country_cover")
 
 
 def _cell(value: Any) -> Any:
@@ -106,6 +111,9 @@ def read_rows(content: bytes, max_rows: int) -> list[SheetRow]:
         raise SheetError("Missing column(s): " + ", ".join(missing))
     out: list[SheetRow] = []
     for n, raw in enumerate(rows, start=2):
+        if n > SCAN_MAX:
+            raise SheetError(f"The sheet has more than {SCAN_MAX} rows, empty ones included: delete the empty rows "
+                             "at the end")
         values = {f: _cell(raw[i]) for i, f in cols.items() if i < len(raw)}
         if not any(v not in (None, "") for v in values.values()):
             continue
@@ -129,6 +137,12 @@ class Photo:
     stored: bool
     width: Optional[int]
     facts: dict   # FACTS -> current value
+    folder_path: Optional[str] = None
+
+
+def cover_key(kind: Optional[str], tour_id: Optional[str], country: str) -> tuple:
+    """The scope of one cover (CIS 528's unique indexes): a tour cover per tour, a country cover per country."""
+    return (kind, tour_id if kind == "tour_cover" else country)
 
 
 @dataclass
@@ -137,15 +151,16 @@ class Context:
     skus: SkuIndex
     policy: ImportPolicy
     today: date
+    other_covers: list[Photo] = field(default_factory=list)   # covers held by photos of countries not in the sheet
 
     def __post_init__(self):
         self.countries = {p.country.lower(): p.country for p in self.photos}
         self.by_file: dict[tuple[str, str], list[Photo]] = {}
         for p in self.photos:
             self.by_file.setdefault((p.country.lower(), p.file_name.casefold()), []).append(p)
-        self.covers = {(p.facts.get("photo_kind"), (p.tour_id if p.facts.get("photo_kind") == "tour_cover"
-                                                     else p.country)): p.id
-                       for p in self.photos if p.facts.get("photo_kind") in ("tour_cover", "country_cover")}
+        # A SKU names a tour of any country, so a tour's current cover can sit in a country the sheet does not name.
+        self.covers = {cover_key(p.facts.get("photo_kind"), p.tour_id, p.country): p.id
+                       for p in (*self.other_covers, *self.photos) if p.facts.get("photo_kind") in COVERS}
 
 
 @dataclass
@@ -161,6 +176,8 @@ class RowResult:
     photo_id: Optional[str] = None
     replaces: Optional[str] = None     # the photo whose cover role this row takes over
     facts: dict = field(default_factory=dict)
+    old_kind: Optional[str] = None     # the photo's photo_kind before this import
+    tour_id: Optional[str] = None      # the tour of the photo (tour kinds)
 
     def as_dict(self) -> dict:
         return {"line": self.line, "country": self.country, "kind": self.kind, "sku": self.sku,
@@ -235,7 +252,8 @@ def _valid_until(res: RowResult, row: SheetRow, today: date) -> Optional[date]:
     if d is None:
         res.errors.append(f"Valid until '{raw}' is not a date (use YYYY-MM-DD or DD/MM/YYYY)")
     elif d < today:
-        res.warnings.append(f"The licence ended on {d.isoformat()}: the photo will be hidden")
+        res.warnings.append(f"The licence ended on {d.isoformat()}: the catalogue will hide this photo once it "
+                            "applies the licence rules (a later release)")
     return d
 
 
@@ -263,39 +281,63 @@ def _texts(res: RowResult, row: SheetRow) -> dict:
 
 
 def _tour_of(res: RowResult, ctx: Context) -> Optional[str]:
-    """The tour the row's SKU names (tour kinds), None with an error when it names none or several."""
-    if res.kind == "country_cover":
-        if res.sku:
-            res.warnings.append("A country cover belongs to no tour: the Tour SKU is ignored")
-            res.sku = None
-        return None
+    """The tour the row's SKU names; None without a SKU (a tour row then keeps the tour the photo is matched to now).
+    A SKU that names no tour or several is an error on a tour row; on a country cover (where the SKU only helps pick
+    among photos with the same file name) it is a warning and ignored."""
     key = sku_key(res.sku)
     if not key:
-        res.errors.append("Tour SKU is required for a tour cover or an in-article photo")
         return None
+    problem = None
     if key in ctx.skus.duplicates:
-        res.errors.append(f"SKU {key} is used by {len(ctx.skus.duplicates[key])} active tours: fix the SKU first")
+        problem = f"SKU {key} is used by {len(ctx.skus.duplicates[key])} active tours: fix the SKU first"
+    elif key not in ctx.skus.tours:
+        problem = f"No active tour has the SKU {key}"
+    if problem and res.kind == "country_cover":
+        res.warnings.append(problem + " (ignored on a country cover)")
         return None
-    tid = ctx.skus.tours.get(key)
-    if not tid:
-        res.errors.append(f"No active tour has the SKU {key}")
-    return tid
+    if problem:
+        res.errors.append(problem)
+        return None
+    return ctx.skus.tours[key]
 
 
-def _photo_of(res: RowResult, ctx: Context, country: str, tour_id: Optional[str]) -> Optional[Photo]:
+def _norm_folder(text: Optional[str]) -> str:
+    return " ".join(str(text or "").split()).casefold()
+
+
+def _in_folder(p: Photo, folder: str) -> bool:
+    return folder in (_norm_folder(p.folder_path), _norm_folder(p.folder))
+
+
+def _photo_of(res: RowResult, ctx: Context, country: str, tour_id: Optional[str],
+              folder: Optional[str]) -> Optional[Photo]:
+    """The synced photo the row names: country + file name, narrowed by the Drive folder column (when filled), then by
+    the SKU tour (when given) or, for a tour row without a SKU, to photos matched to a tour."""
     same_name = ctx.by_file.get((country.lower(), (res.file_name or "").casefold()), [])
-    cands = [p for p in same_name if p.tour_id == tour_id] if res.kind != "country_cover" else same_name
+    in_folder = [p for p in same_name if _in_folder(p, _norm_folder(folder))] if folder else same_name
+    if tour_id:
+        cands = [p for p in in_folder if p.tour_id == tour_id]
+    elif res.kind != "country_cover":
+        cands = [p for p in in_folder if p.tour_id]
+    else:
+        cands = in_folder
     if len(cands) == 1:
         return cands[0]
+    where = ", ".join(sorted({p.folder_path or p.folder or "the country folder" for p in (cands or same_name)}))
     if len(cands) > 1:
-        res.errors.append(f"{len(cands)} synced photos are named {res.file_name}: rename one in Drive and sync again")
-    elif same_name:
-        where = ", ".join(sorted({p.folder or "the country folder" for p in same_name}))
-        res.errors.append(f"{res.file_name} is in {where}, which is not matched to tour {res.sku}: name the folder "
-                          "after the SKU and run the sync")
-    else:
+        res.errors.append(f"{len(cands)} synced photos are named {res.file_name} ({where}): fill the Drive folder "
+                          "column (or the Tour SKU) to pick one")
+    elif not same_name:
         res.errors.append(f"No synced photo named {res.file_name} in {country}: put it in the Drive folder and run the "
                           "sync")
+    elif not in_folder:
+        res.errors.append(f"No synced photo named {res.file_name} in the folder '{folder}' (it is in {where})")
+    elif tour_id:
+        res.errors.append(f"{res.file_name} is in {where}, which is not matched to tour {sku_key(res.sku)}: name the "
+                          "folder after the SKU and run the sync")
+    else:
+        res.errors.append(f"{res.file_name} is in {where}, which is not matched to any tour: name the folder after the "
+                          "tour SKU (or assign it on the Folders tab) and run the sync")
     return None
 
 
@@ -331,13 +373,14 @@ def _check_row(row: SheetRow, ctx: Context) -> RowResult:
              "valid_until": _valid_until(res, row, ctx.today), "identifiable_person": _identifiable(res, row)}
     tour_id = _tour_of(res, ctx) if res.kind else None
     if res.kind and country and res.file_name and not res.errors:
-        photo = _photo_of(res, ctx, country, tour_id)
+        photo = _photo_of(res, ctx, country, tour_id, _text(row, "folder"))
         if photo:
-            res.photo_id, res.country = photo.id, country
+            res.photo_id, res.country, res.old_kind = photo.id, country, photo.facts.get("photo_kind")
+            res.tour_id = photo.tour_id if res.kind != "country_cover" else None
             _check_photo(res, ctx, photo)
             res.facts = facts
             res.action = "update" if any(photo.facts.get(k) != facts[k] for k in FACTS) else "unchanged"
-            res.replaces = _replaced(ctx, res.kind, tour_id, country, photo.id)
+            res.replaces = _replaced(ctx, res.kind, res.tour_id, country, photo.id)
     if res.errors:
         res.action = "error"
     res.facts = facts if not res.errors else {}
@@ -345,9 +388,9 @@ def _check_row(row: SheetRow, ctx: Context) -> RowResult:
 
 
 def _replaced(ctx: Context, kind: str, tour_id: Optional[str], country: str, photo_id: str) -> Optional[str]:
-    if kind not in ("tour_cover", "country_cover"):
+    if kind not in COVERS:
         return None
-    old = ctx.covers.get((kind, tour_id if kind == "tour_cover" else country))
+    old = ctx.covers.get(cover_key(kind, tour_id, country))
     return old if old and old != photo_id else None
 
 
@@ -355,15 +398,14 @@ def _one_per_photo_and_cover(results: list[RowResult], ctx: Context) -> None:
     """A photo named twice, or two covers of one tour / one country: the later row is an error."""
     photos: dict[str, int] = {}
     covers: dict[tuple, int] = {}
-    tour_of = {p.id: p.tour_id for p in ctx.photos}
     for r in results:
         if r.action == "error" or not r.photo_id:
             continue
         if r.photo_id in photos:
             r.errors.append(f"The same photo is already on line {photos[r.photo_id]}")
         photos.setdefault(r.photo_id, r.line)
-        if r.kind in ("tour_cover", "country_cover"):
-            key = (r.kind, tour_of[r.photo_id] if r.kind == "tour_cover" else r.country)
+        if r.kind in COVERS:
+            key = cover_key(r.kind, r.tour_id, r.country)
             if key in covers:
                 r.errors.append(f"Line {covers[key]} already names the {KIND_LABEL[r.kind].lower()}")
             covers.setdefault(key, r.line)
@@ -380,11 +422,18 @@ def plan_rows(rows: Iterable[SheetRow], ctx: Context) -> Plan:
 
 # ── reading the context and applying ──────────────────────────────────────────────────────────────────────────────
 
+_FACT_COLUMNS = ", ".join("p." + f for f in FACTS)
+_PHOTO_COLUMNS = f"""p.id::text AS id, p.country, p.file_name, p.tour_id::text AS tour_id, p.tour_folder,
+           p.folder_path, (p.s3_key_small IS NOT NULL AND p.status <> 'error') AS stored, p.width, {_FACT_COLUMNS}"""
 PHOTOS_SQL = f"""
-    SELECT p.id::text AS id, p.country, p.file_name, p.tour_id::text AS tour_id, p.tour_folder,
-           (p.s3_key_small IS NOT NULL AND p.status <> 'error') AS stored, p.width, {", ".join("p." + f for f in FACTS)}
+    SELECT {_PHOTO_COLUMNS}
       FROM shared.place_photo p
      WHERE p.status <> 'rejected' AND ($1::text[] IS NULL OR lower(p.country) = ANY($1::text[]))"""
+# Every current cover (a handful per country): a row may take over a tour cover held in another country.
+COVERS_SQL = f"""
+    SELECT {_PHOTO_COLUMNS}
+      FROM shared.place_photo p
+     WHERE p.status <> 'rejected' AND p.photo_kind IN ('tour_cover', 'country_cover')"""
 SKU_SQL = """SELECT rt.tour_id::text AS tour_id, rt.sku FROM silver_aa_internal.raw_tours rt
               WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND btrim(coalesce(rt.sku, '')) <> ''"""
 CLEAR_COVER_SQL = """UPDATE shared.place_photo SET photo_kind = NULL, sort_order = NULL, sheet_imported_at = now(),
@@ -400,24 +449,32 @@ SET_FACTS_SQL = """UPDATE shared.place_photo
 def photo_from_row(r) -> Photo:
     return Photo(id=r["id"], country=r["country"], file_name=r["file_name"], tour_id=r["tour_id"],
                  folder=r["tour_folder"], stored=bool(r["stored"]), width=r["width"],
-                 facts={f: r[f] for f in FACTS})
+                 facts={f: r[f] for f in FACTS}, folder_path=r["folder_path"])
 
 
 async def load_context(conn, countries: Optional[list[str]], policy: ImportPolicy, today: date) -> Context:
     photos = [photo_from_row(r) for r in await conn.fetch(PHOTOS_SQL, countries)]
+    ids = {p.id for p in photos}
+    other = [p for p in map(photo_from_row, await conn.fetch(COVERS_SQL)) if p.id not in ids]
     skus = build_sku_index((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_SQL))
-    return Context(photos=photos, skus=skus, policy=policy, today=today)
+    return Context(photos=photos, skus=skus, policy=policy, today=today, other_covers=other)
 
 
 async def apply_plan(conn, plan: Plan) -> int:
-    """Write the changed rows (call inside a transaction, only with 0 errors). Returns the photos written."""
+    """Write the changed rows (call inside a transaction, only with 0 errors). Returns the photos written.
+
+    Every cover role that moves is cleared before any row is written, so no write can meet a cover still held by
+    another photo (CIS 528's one-cover indexes): first the covers a row takes over from a photo the sheet does not
+    name, then the cover each changed row gives up (a swap of the country cover and a tour cover included)."""
     changed = [r for r in plan.rows if r.action == "update"]
     named = {r.photo_id for r in plan.rows if r.photo_id}
-    for r in changed:   # clear the previous covers first: one cover per tour / country (CIS 528)
+    for r in changed:
         if r.replaces and r.replaces not in named:
             await conn.execute(CLEAR_COVER_SQL, r.replaces, r.kind)
-    # A photo the sheet moves away from a cover role is written before the photo that takes the role over.
-    for r in sorted(changed, key=lambda x: x.kind in ("tour_cover", "country_cover")):
+    for r in changed:
+        if r.old_kind in COVERS and r.old_kind != r.kind:
+            await conn.execute(CLEAR_COVER_SQL, r.photo_id, r.old_kind)
+    for r in changed:
         f = r.facts
         await conn.execute(SET_FACTS_SQL, r.photo_id, f["photo_kind"], f["sort_order"], f["caption"],
                            f["place_name"], f["photo_source"], f["author"], f["licence"], f["valid_until"],
@@ -450,15 +507,21 @@ def _readme(policy: ImportPolicy) -> list[str]:
         "Country: as in CIS (the template fills it).",
         "Photo type: Country cover (one per country), Tour cover (one per tour) or In article (photos in the tour "
         "article, ordered by Order).",
-        "Tour SKU: the SKU of the tour (required for Tour cover and In article, empty for Country cover).",
+        "Tour SKU: the SKU of the tour. When filled, the photo must be in that tour's folder (named after the SKU). "
+        "When empty, a Tour cover or In article row keeps the tour the photo is matched to now (see 'Tour (for "
+        "reading)'); most tours have no SKU yet. On a Country cover it only helps pick between photos with the same "
+        "file name.",
         "File name: the file name in Drive, with its extension (" + ", ".join(IMAGE_EXTENSIONS) + ").",
         f"Order: {ORDER_MIN} to {ORDER_MAX}, In article only (1 is shown first).",
         f"Place, Caption, Source, Author: free text (Caption up to {TEXT_MAX['caption']} characters, the others up "
         f"to {TEXT_MAX['place']}).",
-        "Licence: AA owned, Reuse allowed or No reuse (a No reuse photo is kept off the agency channels).",
-        "Valid until: the date the licence ends (YYYY-MM-DD or DD/MM/YYYY); an expired photo is hidden.",
-        "Identifiable person: Yes when a person can be recognised (such a photo is not handed to agencies by "
-        "default), else No.",
+        "Drive folder: the photo's folder in Drive (filled in). It only picks between photos with the same file name.",
+        "Licence: AA owned, Reuse allowed or No reuse.",
+        "Valid until: the date the licence ends (YYYY-MM-DD or DD/MM/YYYY).",
+        "Identifiable person: Yes when a person can be recognised, else No.",
+        "Licence, Valid until and Identifiable person are recorded now. The rules the business owner set for them (a "
+        "No reuse photo or one with a recognisable person kept off the agency channels, an expired photo hidden) are "
+        "applied in a later release: until then the catalogue does not act on them.",
         "",
         f"Size rules: a cover is at least {policy.min_cover_width} pixels wide, an in-article photo at least "
         f"{policy.min_body_width} (the administrator sets them in Platform > Settings). One file holds at most "
@@ -467,7 +530,7 @@ def _readme(policy: ImportPolicy) -> list[str]:
         "In CIS admin > Content > Photos > Import sheet, choose the file and run the check (DRY RUN): it lists every "
         "row with an error and changes nothing. Fix the file and check again; Import is possible once there is no "
         "error. Importing the same file again changes nothing.",
-        "The columns ending in '(for reading)' help you find the photo; the import ignores them.",
+        "The column ending in '(for reading)' helps you find the photo; the import ignores it.",
     ]
 
 

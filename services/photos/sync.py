@@ -42,7 +42,9 @@ MAX_CONSECUTIVE_ERRORS = 10   # Drive quota reached: stop the job, the next sync
 class DriveQuotaStop(RuntimeError):
     pass
 MAX_BYTES = 40 * 1024 * 1024
-FOLDER_REPORT_MAX = 300   # technical-constant: folders listed by name in one job result (the counts are complete)
+# Folders listed by name in one job result; the counts are complete and GET /admin/photos/sku-report lists every
+# folder, so shared.job.result stays small.
+FOLDER_REPORT_MAX = 25   # technical-constant
 
 # Jira CON board, PHOTOS column (01/10/2026). Laos (CON-31) has no folder link yet.
 CON_FOLDERS = [

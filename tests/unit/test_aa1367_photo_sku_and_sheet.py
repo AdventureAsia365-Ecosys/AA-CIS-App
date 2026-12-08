@@ -249,7 +249,8 @@ def test_a_good_sheet_plans_updates_and_takes_the_cover_over():
 @pytest.mark.parametrize("row,needle", [
     ({"country": "Nowhere", "kind": "In article", "sku": "ZQ-09", "file_name": "x2.jpg"}, "No synced photos in"),
     ({"country": "Somewhere", "kind": "Banner", "sku": "ZQ-09", "file_name": "x2.jpg"}, "Photo type 'Banner'"),
-    ({"country": "Somewhere", "kind": "In article", "file_name": "x2.jpg"}, "Tour SKU is required"),
+    ({"country": "Somewhere", "kind": "In article", "file_name": "root.jpg"}, "not matched to any tour"),
+    ({"country": "Somewhere", "kind": "In article", "file_name": "x2.jpg", "folder": "B trip"}, "in the folder"),
     ({"country": "Somewhere", "kind": "In article", "sku": "NOPE-1", "file_name": "x2.jpg"}, "No active tour"),
     ({"country": "Somewhere", "kind": "In article", "sku": "DUP-1", "file_name": "x2.jpg"}, "used by 2 active"),
     ({"country": "Somewhere", "kind": "In article", "sku": "ZQ-09", "file_name": "x2.pdf"}, "must end in"),
@@ -290,12 +291,35 @@ def test_a_past_end_date_and_an_order_on_a_cover_are_warnings():
     assert r.action == "update" and len(r.warnings) == 2 and r.facts["sort_order"] is None
 
 
-def test_same_name_twice_in_the_tour_is_ambiguous():
-    photos = [SH.Photo("p1", "Somewhere", "x1.jpg", T1, "ZQ-09 A", True, 2000, _facts()),
-              SH.Photo("p9", "Somewhere", "X1.jpg", T1, "ZQ-09 A › sub", True, 2000, _facts())]
-    r = SH.plan_rows(_rows({"country": "Somewhere", "kind": "In article", "sku": "ZQ-09", "file_name": "x1.jpg"}),
-                     _ctx(photos)).rows[0]
-    assert r.action == "error" and "2 synced photos" in r.errors[0]
+def test_same_name_twice_in_the_tour_is_ambiguous_until_the_drive_folder_picks_one():
+    photos = [SH.Photo("p1", "Somewhere", "x1.jpg", T1, "ZQ-09 A", True, 2000, _facts(), "ZQ-09 A"),
+              SH.Photo("p9", "Somewhere", "X1.jpg", T1, "sub", True, 2000, _facts(), "ZQ-09 A › sub")]
+    row = {"country": "Somewhere", "kind": "In article", "sku": "ZQ-09", "file_name": "x1.jpg"}
+    r = SH.plan_rows(_rows(row), _ctx(photos)).rows[0]
+    assert r.action == "error" and "2 synced photos" in r.errors[0] and "Drive folder" in r.errors[0]
+    r = SH.plan_rows(_rows({**row, "folder": " zq-09 a  ›  SUB "}), _ctx(photos)).rows[0]
+    assert (r.action, r.photo_id) == ("update", "p9")
+
+
+def test_a_tour_row_without_sku_keeps_the_tour_the_photo_is_matched_to():
+    # S306: most tours have no SKU yet; their folders match by name (or by hand), and the sheet still works for them.
+    plan = SH.plan_rows(_rows(
+        {"country": "Somewhere", "kind": "Tour cover", "file_name": "y.jpg"},
+        {"country": "Somewhere", "kind": "Tour cover", "file_name": "x1.jpg"},
+    ), _ctx())
+    assert [(r.action, r.photo_id, r.tour_id) for r in plan.rows] == [("update", "p4", T2), ("update", "p1", T1)]
+    assert plan.rows[0].replaces is None and plan.rows[1].replaces == "p5"
+
+
+def test_a_country_cover_with_a_common_file_name_is_picked_by_folder_or_sku():
+    photos = [SH.Photo("a", "Somewhere", "1.jpg", T1, "ZQ-09 A", True, 2000, _facts(), "ZQ-09 A"),
+              SH.Photo("b", "Somewhere", "1.jpg", T2, "B trip", True, 2000, _facts(), "B trip")]
+    row = {"country": "Somewhere", "kind": "Country cover", "file_name": "1.jpg"}
+    assert SH.plan_rows(_rows(row), _ctx(photos)).rows[0].action == "error"
+    assert SH.plan_rows(_rows({**row, "folder": "B trip"}), _ctx(photos)).rows[0].photo_id == "b"
+    assert SH.plan_rows(_rows({**row, "sku": "zq-09"}), _ctx(photos)).rows[0].photo_id == "a"
+    r = SH.plan_rows(_rows({**row, "sku": "NOPE-1", "folder": "B trip"}), _ctx(photos)).rows[0]
+    assert (r.action, r.photo_id) == ("update", "b") and "ignored on a country cover" in r.warnings[0]
 
 
 def test_a_rerun_of_the_same_sheet_is_unchanged():
@@ -327,14 +351,116 @@ def test_apply_clears_the_old_cover_first_and_writes_only_changed_rows():
     assert rec.calls[1][0] == SH.SET_FACTS_SQL and rec.calls[1][1][0] == "p1" and len(rec.calls) == 2
 
 
-def test_apply_moves_the_old_cover_named_in_the_sheet_before_the_new_one():
+def test_apply_clears_the_cover_a_named_photo_gives_up_before_any_write():
     plan = SH.plan_rows(_rows(
         {"country": "Somewhere", "kind": "Tour cover", "sku": "ZQ-09", "file_name": "x1.jpg"},
         {"country": "Somewhere", "kind": "In article", "sku": "ZQ-09", "file_name": "old.jpg"},
     ), _ctx())
     rec = _Recorder()
     asyncio.run(SH.apply_plan(rec, plan))
-    assert [c[1][0] for c in rec.calls] == ["p5", "p1"] and all(c[0] == SH.SET_FACTS_SQL for c in rec.calls)
+    assert [(c[0], c[1][0]) for c in rec.calls] == [(SH.CLEAR_COVER_SQL, "p5"), (SH.SET_FACTS_SQL, "p1"),
+                                                     (SH.SET_FACTS_SQL, "p5")]
+
+
+class _CoverDb:
+    """A fake connection holding photo_kind per photo, with CIS 528's one-cover indexes enforced on every write."""
+
+    def __init__(self, photos):
+        self.kind = {p.id: p.facts.get("photo_kind") for p in photos}
+        self.scope = {p.id: (p.tour_id, p.country) for p in photos}
+
+    async def execute(self, sql, *a):
+        if sql == SH.CLEAR_COVER_SQL:
+            if self.kind[a[0]] == a[1]:
+                self.kind[a[0]] = None
+            return
+        self.kind[a[0]] = a[1]
+        held = [SH.cover_key(k, *self.scope[pid]) for pid, k in self.kind.items() if k in SH.COVERS]
+        if len(held) != len(set(held)):
+            raise RuntimeError("unique violation: " + a[1])
+
+
+@pytest.mark.parametrize("a_now,a_new,b_new", [
+    ("country_cover", "Tour cover", "Country cover"),   # the country cover becomes the tour cover, B the new one
+    ("tour_cover", "Country cover", "Tour cover"),      # and the other way round
+])
+def test_apply_swaps_two_covers_without_hitting_the_one_cover_indexes(a_now, a_new, b_new):
+    photos = [SH.Photo("A", "Somewhere", "a.jpg", T1, "ZQ-09 A", True, 2000, _facts(photo_kind=a_now)),
+              SH.Photo("B", "Somewhere", "b.jpg", T1, "ZQ-09 A", True, 2000, _facts())]
+    plan = SH.plan_rows(_rows(
+        {"country": "Somewhere", "kind": b_new, "sku": "ZQ-09", "file_name": "b.jpg"},
+        {"country": "Somewhere", "kind": a_new, "sku": "ZQ-09", "file_name": "a.jpg"},
+    ), _ctx(photos))
+    assert plan.summary()["errors"] == 0 and plan.rows[0].replaces == "A"
+    db = _CoverDb(photos)
+    assert asyncio.run(SH.apply_plan(db, plan)) == 2
+    assert db.kind == {"A": SH.KINDS[a_new.lower()], "B": SH.KINDS[b_new.lower()]}
+
+
+def test_a_tour_cover_held_in_another_country_is_taken_over():
+    # The SKU index is global: a folder in one country can carry the SKU of a tour whose cover sits in another.
+    other = SH.Photo("far", "Elsewhere", "far.jpg", T1, "ZQ-09", True, 2000, _facts(photo_kind="tour_cover"))
+    photos = [SH.Photo("p1", "Somewhere", "x1.jpg", T1, "ZQ-09 A", True, 2000, _facts())]
+    ctx = SH.Context(photos=photos, skus=M.build_sku_index([(T1, "ZQ-09")]), policy=POLICY, today=date(2026, 12, 8),
+                     other_covers=[other])
+    plan = SH.plan_rows(_rows({"country": "Somewhere", "kind": "Tour cover", "sku": "ZQ-09", "file_name": "x1.jpg"}),
+                        ctx)
+    assert plan.rows[0].replaces == "far"
+    db = _CoverDb([*photos, other])
+    asyncio.run(SH.apply_plan(db, plan))
+    assert db.kind == {"p1": "tour_cover", "far": None}
+
+
+def test_import_maps_a_cover_conflict_to_409_nothing_saved(monkeypatch):
+    import asyncpg
+    from fastapi import HTTPException
+    from api.routers import admin_photos as AP
+    from services.photos import policy as PO
+
+    class _Tx:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+    class _Conn:
+        def transaction(self):
+            return _Tx()
+
+    class _Acquire:
+        async def __aenter__(self):
+            return _Conn()
+
+        async def __aexit__(self, *exc):
+            return False
+
+    class _Pool:
+        def acquire(self):
+            return _Acquire()
+
+    class _Req:
+        class app:
+            class state:
+                pool = _Pool()
+
+    async def _policy():
+        return POLICY
+
+    async def _ctx_of(*_a):
+        return _ctx()
+
+    async def _boom(*_a):
+        raise asyncpg.UniqueViolationError("duplicate key value violates unique constraint")
+
+    monkeypatch.setattr(PO, "import_policy", _policy)
+    monkeypatch.setattr(SH, "load_context", _ctx_of)
+    monkeypatch.setattr(SH, "apply_plan", _boom)
+    content = _xlsx(["Country", "Photo type", "Tour SKU", "File name"], ["Somewhere", "Tour cover", "ZQ-09", "x1.jpg"])
+    body = AP.PhotoImportBody(file_base64=__import__("base64").b64encode(content).decode(), dry_run=False)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(AP.import_sheet(body, _Req(), "tester"))
+    assert exc.value.status_code == 409 and "nothing was saved" in exc.value.detail["message"]
 
 
 # ── reading and the template ────────────────────────────────────────────────────────────────────────────────────────
@@ -357,6 +483,13 @@ def test_read_rows_finds_columns_by_header_and_drops_blank_rows():
     rows = SH.read_rows(content, 10)
     assert [(r.line, r.get("file_name"), r.get("kind")) for r in rows] == [(2, "a.jpg", "In article"),
                                                                            (4, "b.jpg", None)]
+
+
+def test_read_rows_stops_at_the_scan_limit_even_on_blank_rows(monkeypatch):
+    monkeypatch.setattr(SH, "SCAN_MAX", 5)
+    content = _xlsx(["Country", "Photo type", "File name"], *([[None, None, None]] * 4), ["S", None, "late.jpg"])
+    with pytest.raises(SH.SheetError, match="more than 5 rows"):
+        SH.read_rows(content, 10)
 
 
 def test_read_rows_refuses_a_missing_column_too_many_rows_and_a_non_workbook():

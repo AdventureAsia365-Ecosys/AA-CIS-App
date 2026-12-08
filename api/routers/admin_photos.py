@@ -35,6 +35,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
+import asyncpg
 import boto3
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -414,6 +415,7 @@ FOLDER_ASSIGN_SQL = """
 # AA-1367 (CIS 528): a tour set by hand has no automatic rule. A sheet fact bound to the tour (tour cover, in-article
 # photo and its order) is cleared when the tour changes, and a cover role (tour or country) when the photo is rejected
 # or brought back from a rejection, so the one-cover-per-tour / per-country indexes can never refuse an assignment.
+# sort_order is cleared exactly when photo_kind is (the same rule as FOLDER_ASSIGN_SQL and the sync's UPSERT_SQL).
 ASSIGN_SQL = """
     UPDATE shared.place_photo
        SET tour_id = $2::uuid, destination_id = $3::uuid, status = $4,
@@ -423,7 +425,9 @@ ASSIGN_SQL = """
                                   AND (status = 'rejected' OR $4 = 'rejected') THEN NULL
                              WHEN photo_kind IN ('tour_cover', 'body') AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
                              ELSE photo_kind END,
-           sort_order = CASE WHEN photo_kind = 'body' AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
+           sort_order = CASE WHEN photo_kind IN ('tour_cover', 'country_cover')
+                                  AND (status = 'rejected' OR $4 = 'rejected') THEN NULL
+                             WHEN photo_kind IN ('tour_cover', 'body') AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
                              ELSE sort_order END
      WHERE id = $1::uuid
 """
@@ -496,7 +500,8 @@ async def import_template(request: Request, country: str = Query(..., min_length
     from services.photos.policy import import_policy
     async with request.app.state.pool.acquire() as conn:
         rows = await conn.fetch(sheet.TEMPLATE_SQL, country)
-    content = sheet.template_bytes(list(rows), await import_policy())
+    # openpyxl is synchronous: build the workbook off the event loop
+    content = await asyncio.to_thread(sheet.template_bytes, list(rows), await import_policy())
     return {"filename": sheet.template_filename(country), "rows": len(rows), "content_type": XLSX,
             "content_base64": base64.b64encode(content).decode("ascii")}
 
@@ -510,7 +515,9 @@ class PhotoImportBody(BaseModel):
 @router.post("/import", summary="Check (DRY RUN) or apply a photo import sheet")
 async def import_sheet(body: PhotoImportBody, request: Request, x_admin_user_id: Optional[str] = Header(None)):
     """DRY RUN by default: every row checked, nothing written. dry_run false applies the sheet in one transaction,
-    refused (422, nothing saved) while any row has an error; rows already as the sheet says are not written again."""
+    refused (422, nothing saved) while any row has an error; rows already as the sheet says are not written again.
+    A cover another write took between the check and the import (a concurrent import, the sync) is a 409, nothing
+    saved."""
     from services.photos import sheet
     from services.photos.policy import import_policy
     try:
@@ -521,21 +528,31 @@ async def import_sheet(body: PhotoImportBody, request: Request, x_admin_user_id:
         raise HTTPException(status_code=413, detail="The file is larger than 5 MB: split it by country")
     policy = await import_policy()
     try:
-        rows = sheet.read_rows(content, policy.max_rows)
+        # openpyxl is synchronous: read the workbook off the event loop
+        rows = await asyncio.to_thread(sheet.read_rows, content, policy.max_rows)
     except sheet.SheetError as e:
         raise HTTPException(status_code=422, detail=str(e)) from None
     countries = sorted({str(r.get("country")).lower() for r in rows if r.get("country")})
     applied = 0
-    async with request.app.state.pool.acquire() as conn, conn.transaction():
-        ctx = await sheet.load_context(conn, countries, policy, datetime.now(timezone.utc).date())
-        plan = sheet.plan_rows(rows, ctx)
-        summary = plan.summary()
-        if not body.dry_run:
-            if summary["errors"]:
-                raise HTTPException(status_code=422, detail={
-                    "message": f"{summary['errors']} row(s) have errors: fix them and import again (nothing was saved)",
-                    "summary": summary, "rows": [r.as_dict() for r in plan.rows]})
-            applied = await sheet.apply_plan(conn, plan)
+    try:
+        async with request.app.state.pool.acquire() as conn, conn.transaction():
+            ctx = await sheet.load_context(conn, countries, policy, datetime.now(timezone.utc).date())
+            plan = sheet.plan_rows(rows, ctx)
+            summary = plan.summary()
+            if not body.dry_run:
+                if summary["errors"]:
+                    raise HTTPException(status_code=422, detail={
+                        "message": f"{summary['errors']} row(s) have errors: fix them and import again "
+                                   "(nothing was saved)",
+                        "summary": summary, "rows": [r.as_dict() for r in plan.rows]})
+                applied = await sheet.apply_plan(conn, plan)
+    except asyncpg.UniqueViolationError:
+        # The transaction rolled back. The plan was checked against the covers read in this transaction, so only a
+        # write made meanwhile (another import, the sync) can get here.
+        logger.warning("admin_photo_import_cover_conflict", actor=x_admin_user_id or "unknown")
+        raise HTTPException(status_code=409, detail={
+            "message": "Another change took one of these cover roles while the import ran: nothing was saved. "
+                       "Run the check again, then import."}) from None
     logger.info("admin_photo_import", dry_run=body.dry_run, rows=summary["rows"], changes=summary["changes"],
                 errors=summary["errors"], applied=applied, actor=x_admin_user_id or "unknown")
     return {"dry_run": body.dry_run, "applied": applied, "summary": summary, "policy": policy.as_dict(),

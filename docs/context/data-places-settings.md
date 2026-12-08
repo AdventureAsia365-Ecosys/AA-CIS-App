@@ -81,10 +81,12 @@
   `GET /admin/photos/sku-report` serves the same per country (Content › Photos › Import sheet). Most live tours have no
   SKU yet (S306: 839 of 845), so their folders keep matching by name until the SKU is added in the source sheet.
   **Photo import sheet** (`services/photos/sheet.py`, `GET /admin/photos/import/template`, `POST /admin/photos/import`,
-  DRY RUN by default): an .xlsx naming synced photos by country + tour SKU + file name and saying what each is for
-  (`photo_kind` country_cover / tour_cover / body, `sort_order`, caption, place, source, author, licence, valid until,
-  identifiable person; one tour cover per tour and one country cover per country, unique indexes). The import is refused
-  while a row has an error and writes only changed rows (idempotent); a new cover clears the old one; the sync clears a
+  DRY RUN by default): an .xlsx naming synced photos by country + file name (narrowed by the Drive folder column and
+  the tour SKU when given; a tour row without a SKU keeps the photo's current tour, since most tours have none) and
+  saying what each is for (`photo_kind` country_cover / tour_cover / body, `sort_order`, caption, place, source, author,
+  licence, valid until, identifiable person; one tour cover per tour and one country cover per country, unique indexes).
+  The import is refused while a row has an error and writes only changed rows (idempotent); every moving cover role is
+  cleared before any write (swaps work; a concurrent change is a 409, nothing saved); the sync clears a
   tour-bound fact (tour cover, in-article + order) when it moves the photo to another tour, the assign route also on a
   reject. Size rules and the row cap are settings (`cis.content.photo_import.*`). Not yet read by the photo views (a
   later slice): the cover first, the in-article order, and D13's rules (recognisable person or no-reuse licence off the
