@@ -9,7 +9,6 @@ export const SHELL_MESSAGES = defineMessages(
   {
     language: "Language",
     openMenu: "Open navigation menu",
-    openSearch: "Open global search",
     searchPlaceholder: "Search tours, tenants, jobs…",
     search: "Search",
     admin: "Admin",
@@ -24,7 +23,12 @@ export const SHELL_MESSAGES = defineMessages(
     viewAllNotifications: "View all",
     openToday: "Open Today",
     openNotification: (title: string) => `Open: ${title}`,
-    accountMenu: "Account menu",
+    // WCAG 2.5.3 (label in name, axe label-content-name-mismatch): a control's accessible name holds its visible
+    // words, in order. The account button shows the user's name; the bell shows the unread count; a nav item shows its
+    // label and its pending count.
+    accountMenuFor: (name: string) => `${name} — account menu`,
+    notificationsUnread: (count: string) => `Notifications, ${count} unread`,
+    navItemCount: (label: string, count: string) => `${label} ${count} waiting`,
     settings: "Settings",
     security: "Security",
     signOut: "Sign out",
@@ -81,7 +85,6 @@ export const SHELL_MESSAGES = defineMessages(
   {
     language: "Ngôn ngữ",
     openMenu: "Mở menu điều hướng",
-    openSearch: "Mở tìm kiếm",
     searchPlaceholder: "Tìm tour, tenant, job…",
     search: "Tìm kiếm",
     admin: "Quản trị",
@@ -96,7 +99,9 @@ export const SHELL_MESSAGES = defineMessages(
     viewAllNotifications: "Xem tất cả",
     openToday: "Mở Hôm nay",
     openNotification: (title: string) => `Mở: ${title}`,
-    accountMenu: "Menu tài khoản",
+    accountMenuFor: (name: string) => `${name} — menu tài khoản`,
+    notificationsUnread: (count: string) => `Thông báo, ${count} chưa đọc`,
+    navItemCount: (label: string, count: string) => `${label} ${count} đang chờ`,
     settings: "Cài đặt",
     security: "Bảo mật",
     signOut: "Đăng xuất",

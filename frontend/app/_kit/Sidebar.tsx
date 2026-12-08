@@ -123,12 +123,16 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={LOGO_SRC} alt="Adventure Asia" width={38} height={24}
+          <img src={LOGO_SRC} alt="" width={38} height={24}
             style={{ width: 38, height: "auto", flexShrink: 0, display: "block" }} />
           <span className="aa-sidebar-label" style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
             <span style={{ display: "block", fontFamily: serif, fontSize: TYPE.body, fontWeight: 500, color: "var(--aa-side-title)", letterSpacing: "-0.01em", lineHeight: 1.2 }}>
               Adventure Asia
             </span>
+            {/* A space between the two lines: without it the visible text reads "Adventure AsiaCIS Admin" and the
+                button's name ("Adventure Asia CIS Admin — …") does not hold it (WCAG 2.5.3, axe
+                label-content-name-mismatch). The logo's alt is empty: the words beside it already say it. */}
+            {" "}
             <span style={{ display: "block", fontSize: TYPE.caption, textTransform: "uppercase" as const, letterSpacing: "0.18em", color: K.accent, fontWeight: 600, marginTop: 1 }}>
               {t("adminSubtitle")}
             </span>
@@ -287,7 +291,12 @@ function NavItem({ entry, active, badge, onClick }: {
   entry: NavEntry; active: boolean; badge?: number; onClick: () => void;
 }) {
   const accent = K.accent;
+  const t = useT(SHELL_MESSAGES);
   const label = useNavLabel()(entry.label);
+  const badgeText = badge == null ? null : badge > 99 ? "99+" : String(badge);
+  // The name holds every visible word in order (WCAG 2.5.3): the label, then the pending count when there is one
+  // ("Review 12 waiting"). The aria-label stays because the icon rail hides the label text.
+  const name = badgeText == null ? label : t("navItemCount", label, badgeText);
   return (
     <button
       onClick={onClick}
@@ -295,7 +304,7 @@ function NavItem({ entry, active, badge, onClick }: {
       data-external={entry.external ? "true" : undefined}
       data-href={entry.external ? entry.href : undefined}
       title={label}
-      aria-label={label}
+      aria-label={name}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
         padding: "8px 10px", borderRadius: 7, border: "none",
@@ -317,7 +326,7 @@ function NavItem({ entry, active, badge, onClick }: {
             background: K.accent, color: "var(--aa-on-accent)",
             borderRadius: 999, fontSize: 9, fontWeight: 700,
             minWidth: 15, height: 15, display: "none", placeItems: "center", padding: "0 3px",
-          }}>{badge > 99 ? "99+" : badge}</span>
+          }}>{badgeText}</span>
         )}
       </span>
       <span className="aa-sidebar-label" style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -328,13 +337,15 @@ function NavItem({ entry, active, badge, onClick }: {
           <ArrowUpRight size={12} />
         </span>
       )}
+      {/* A space keeps the label and the count two words ("Review 12", not "Review12") for the name check. */}
+      {badge != null && " "}
       {badge != null && (
         <span className="aa-sidebar-badge-pill" style={{
           background: K.accent, color: "var(--aa-on-accent)",
           borderRadius: 999, fontSize: TYPE.caption, fontWeight: 700,
           minWidth: 18, height: 16, display: "grid", placeItems: "center",
           padding: "0 5px", flexShrink: 0,
-        }}>{badge > 99 ? "99+" : badge}</span>
+        }}>{badgeText}</span>
       )}
     </button>
   );

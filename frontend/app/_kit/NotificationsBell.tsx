@@ -61,6 +61,7 @@ export function NotificationsBell() {
     staleTime: 60_000,
     retry: false,
   });
+  const unreadText = unread > 99 ? "99+" : String(unread);
 
   function toggle() {
     const next = !open;
@@ -84,10 +85,12 @@ export function NotificationsBell() {
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <button onClick={toggle} title={t("notifications")} aria-label={t("notifications")} aria-expanded={open}
+      {/* The name holds the visible unread count (WCAG 2.5.3 label in name): "Notifications, 5 unread". */}
+      <button onClick={toggle} title={t("notifications")}
+        aria-label={unread > 0 ? t("notificationsUnread", unreadText) : t("notifications")} aria-expanded={open}
         data-testid="bell-toggle" style={bellButton}>
         <Bell size={17} />
-        {unread > 0 && <span style={badge} data-testid="bell-unread">{unread > 99 ? "99+" : unread}</span>}
+        {unread > 0 && <span style={badge} data-testid="bell-unread">{unreadText}</span>}
       </button>
       {open && (
         <div style={panel} data-testid="bell-panel">

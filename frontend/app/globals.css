@@ -227,6 +227,11 @@ body {
   .aa-topbar-spacer { display: block !important; }
 }
 
+/* AA-1393 axe follow-up: the topbar avatar initial is generated content, not a text node, so the account button's
+   visible words are only the user's name and its accessible name ("<name> — account menu") can hold them in order
+   (WCAG 2.5.3 label in name; as text the initial ran into the name: "RRoute Check Admin"). */
+.aa-topbar-avatar::before { content: attr(data-initial); }
+
 /* AA-883 (S241 polish) — the kit PageHeader layout (text beside the actions; a header with a description AND actions
    stacks on a phone) moved into the kit itself in AA-1131: core/primitives.tsx PAGE_HEADER_CSS, hoisted once. */
 
