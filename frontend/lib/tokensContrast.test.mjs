@@ -218,6 +218,39 @@ test("S308 v2: inside an app shell --aa-bg is the surface-page canvas; outside i
   assert.equal(themes.light.bg, "#F8F6F2", "TripPlanner's public pages keep the cream page");
 });
 
+// S308 review (visual refresh v2): the shell canvas (surface-page) is one step darker than --aa-bg, so a few legacy
+// strong tones that read on the card no longer read on the canvas. They are card-only: text on a card, a raised
+// surface or a pill, never on the page canvas (page text uses the role / status tokens checked on surface-page above).
+// Any other text token checked on the card must also read on the canvas, so a new card-only tone is a deliberate entry.
+const CARD_ONLY_TEXT = ["amber-strong", "amber-orange", "blue-deep"];
+// Indicator fills (a dot, a bar, a KPI tone edge) at 3:1 on the card only; on the canvas, the sunken band or the header
+// band they are under 3:1, so they are not drawn there as the only cue (the KPI edge and the band stripe sit on card).
+const CARD_ONLY_INDICATOR = ["green-strong", "warning-solid", "amber-orange2"];
+
+for (const theme of ["light", "dark"]) {
+  test(`S308 v2: text tokens that read on the card read on the shell canvas, except the card-only ones (${theme})`, () => {
+    const t = themes[theme];
+    for (const fg of CARD_ONLY_TEXT) {
+      for (const bg of ["card", "surface-raised"]) assert.ok(contrastRatio(t[fg], t[bg]) >= 4.5, `${fg} on ${bg}`);
+    }
+    const onCard = [...new Set(PAIRS.filter(([, bg]) => bg === "card").map(([fg]) => fg))];
+    const fails = onCard.filter((fg) => !CARD_ONLY_TEXT.includes(fg))
+      .filter((fg) => contrastRatio(t[fg], t["surface-page"]) < 4.5)
+      .map((fg) => `${fg} ${round(contrastRatio(t[fg], t["surface-page"]))}`);
+    assert.deepEqual(fails, []);
+    for (const fg of CARD_ONLY_INDICATOR) assert.ok(contrastRatio(t[fg], t.card) >= 3, `${fg} on card (3:1)`);
+  });
+}
+
+test("S308 v2: the DataTable search box and page-size select draw the 3:1 input border and a focus ring", () => {
+  const table = readFileSync(new URL("../app/_kit/core/DataTable.tsx", import.meta.url), "utf8");
+  const rows = readFileSync(new URL("../app/_kit/core/dataTableRows.tsx", import.meta.url), "utf8");
+  assert.match(table, /\{\.\.\.TABLE_SEARCH_PROPS\}\s*style=\{\{[^}]*border: `1px solid \$\{K\.borderInput\}`/);
+  assert.match(table, /data-kit-page-size=""[\s\S]{0,400}?border: `1px solid \$\{K\.borderInput\}`/);
+  assert.match(rows, /\[data-kit-table-search\]:focus\{border-color:\$\{K\.accentDeep\} !important;box-shadow:0 0 0 1px/);
+  assert.match(rows, /className: "aa-kit-filter-control"/, "focus.css leaves its outline to the kit ring");
+});
+
 test("the font tokens use the next/font variable with the brand family as fallback", () => {
   for (const [name, family] of [["sans", "Poppins"], ["display", "Fahkwang"], ["mono", "JetBrains Mono"]]) {
     assert.match(css, new RegExp(`--aa-font-${name}:\\s*var\\(--font-[\\w-]+, "${family}"\\)`), name);

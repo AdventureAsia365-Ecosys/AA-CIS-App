@@ -82,7 +82,7 @@
   --aa-neutral-fg2:   #5F6673;   /* S248 AA-760: was #6B7280 (4.39:1 on neutral-bg) → 5.25:1; still lighter than neutral-fg */
   --aa-neutral-border:#C9CFD8;   /* S308 v2: the neutral chip border (was #E5E7EB, 1.2:1 on card) */
   /* strong green text/border (status pills that used #16A34A / #047857 / #065F46 / #86EFAC / #BBF7D0 / #D1FAE5 / #F0FDF4) */
-  --aa-green-strong:  #16A34A;
+  --aa-green-strong:  #16A34A;   /* S308 v2: indicator fill on card only (3.30:1; 2.75:1 on surface-page) */
   --aa-green-deep:    #047857;
   --aa-green-darkest: #065F46;
   --aa-green-border:  #86EFAC;
@@ -92,10 +92,10 @@
   --aa-green-bg3:     #EAF3DE;
   --aa-green-border3: #B8DFA0;
   /* strong amber / orange text + tints (#B45309 #D97706 #92400E #C2410C #B5791F #FEF9C3 #FEF3C7 #FFEDD5 #FEFCE8 #FFFBEB #FEF9C3 #FDE68A #FED7AA #FFF7ED #FFF9E6 #FFF0C4) */
-  --aa-amber-strong:  #B45309;
+  --aa-amber-strong:  #B45309;   /* S308 v2: card-only text (5.02:1 card; 4.19:1 on surface-page) */
   --aa-amber-deep:    #92400E;
-  --aa-amber-orange:  #C2410C;
-  --aa-amber-orange2: #D97706;
+  --aa-amber-orange:  #C2410C;   /* S308 v2: card-only text (4.32:1 on surface-page) */
+  --aa-amber-orange2: #D97706;   /* S308 v2: indicator fill on card only (3.19:1 card) */
   --aa-amber-bg:      #FEF3C7;
   --aa-amber-bg2:     #FEF9C3;
   --aa-amber-bg3:     #FFEDD5;
@@ -108,7 +108,7 @@
   --aa-amber-border2: #FED7AA;
   /* blue (info variants used by status maps / links #3B82F6 #2563EB #1E40AF #1D4ED8 #EFF6FF #DBEAFE #F8FAFF) */
   --aa-blue:          #3B82F6;
-  --aa-blue-deep:     #2563EB;
+  --aa-blue-deep:     #2563EB;   /* S308 v2: card-only text (4.31:1 on surface-page) */
   --aa-blue-darkest:  #1E40AF;
   --aa-blue-link:     #1D4ED8;
   --aa-blue-bg:       #EFF6FF;
@@ -185,7 +185,8 @@
   /* Status roles: text (on card and on its soft fill), soft fill, 1px chip border, solid (a KPI tone edge, a bar). The
      text and soft values equal the legacy tone tokens (green, kit-amber, info, purple, neutral-fg; lib/tokensContrast
      keeps them equal); danger text is a little softer than --aa-red, the brand alert red kept for solid fills. The info
-     soft fill is --aa-info-soft, the neutral one --aa-neutral-bg and its chip border --aa-neutral-border. */
+     soft fill is --aa-info-soft, the neutral one --aa-neutral-bg and its chip border --aa-neutral-border. A solid is an
+     indicator on the card: --aa-warning-solid is under 3:1 on the canvas, sunken and band surfaces (lib/tokensContrast). */
   --aa-success-text:   #17694A;  --aa-success-soft:   #DCF1E5;  --aa-success-border:   #8FCBAA;  --aa-success-solid:   #1F8A5F;
   --aa-warning-text:   #A04005;  --aa-warning-soft:   #FFE6D1;  --aa-warning-border:   #F2A66B;  --aa-warning-solid:   #D97706;
   --aa-danger-text:    #B42318;  --aa-danger-soft:    #FDE6E3;  --aa-danger-border:    #F0A99F;  --aa-danger-solid:    #D92D20;
@@ -211,6 +212,8 @@
   --aa-btn-drop:       35%;
   --aa-btn-drop-far:   30%;
   --aa-btn-drop-base:  transparent;
+  /* The 1px edge: the accent mixed towards black by this amount (a tenant accent gets the same edge). */
+  --aa-btn-edge:       14%;
 }
 
 /* ── DARK (explicit dark OR system dark with no stored choice) ─────────────────
@@ -350,6 +353,7 @@
   --aa-btn-drop:       0%;
   --aa-btn-drop-far:   0%;
   --aa-btn-drop-base:  rgba(0, 0, 0, 0.50);
+  --aa-btn-edge:       14%;
 }
 
 /* Inside an app shell (core/ShellFrame.tsx, data-kit-shell="frame") the page canvas is the v2 surface-page: every

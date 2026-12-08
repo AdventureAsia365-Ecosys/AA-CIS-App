@@ -219,9 +219,10 @@ function capsText(caps: boolean, variant: ButtonVariant, size: ButtonSize): CSSP
 
 // S308 v2 (direction A+): the primary pill is a soft vertical gradient of the accent with a darker edge, so a tenant's
 // accent (brandTheme.ts) gets the same gloss on its own colour. The amounts are tokens (--aa-btn-lift / -sink: the
-// gradient moves away from the label, tokens.css); white and black here are only the mix endpoints, never a colour.
+// gradient moves away from the label, tokens.css; --aa-btn-edge: the edge); white and black here are only the mix
+// endpoints, never a colour.
 const PRIMARY_FILL = `linear-gradient(180deg, color-mix(in srgb, ${K.accent}, #fff ${K.btnLift}), color-mix(in srgb, ${K.accent}, #000 ${K.btnSink}))`;
-const PRIMARY_EDGE = `color-mix(in srgb, ${K.accent} 86%, #000)`;
+const PRIMARY_EDGE = `color-mix(in srgb, ${K.accent}, #000 ${K.btnEdge})`;
 
 export function Button(props: ButtonProps) {
   const { children, variant = "secondary", size: ownSize = "md", caps = false, style = {}, className, ...rest } = props;

@@ -85,7 +85,7 @@ export const K = {
   shadowLg: "var(--aa-shadow-lg)",
   // Visual refresh v2 (S308, direction A+; tokens.css "Visual refresh v2"): the role surfaces, the input border, the
   // header band, the sidebar gradient stop / edge / active label, the elevation levels (1 cards, 2 popovers, 3 drawers
-  // and dialogs) and the primary button sheen. Status roles: TONE in Badge.tsx.
+  // and dialogs) and the primary button sheen. Status roles: STATUS below (read by Badge.tsx TONE).
   surfacePage: "var(--aa-surface-page)",
   surfaceRaised: "var(--aa-surface-raised)",
   surfaceSunken: "var(--aa-surface-sunken)",
@@ -105,6 +105,27 @@ export const K = {
   btnDrop: "var(--aa-btn-drop)",
   btnDropFar: "var(--aa-btn-drop-far)",
   btnDropBase: "var(--aa-btn-drop-base)",
+  // How far the primary button's 1px edge mixes the accent towards black (S308 review: a token like the fill amounts).
+  btnEdge: "var(--aa-btn-edge)",
+} as const;
+
+/** The status roles of tokens.css (S308 v2): text (on card and on its soft fill), soft fill, the 1px chip border and the
+ *  solid (a KPI tone edge, a bar; an indicator on the card, not a text colour). Read through here, never as a raw
+ *  `var(--aa-…)` string: lib/kitBadge.test.mjs checks every name exists in both theme blocks. Neutral's soft fill is
+ *  --aa-neutral-bg. The legacy K names (K.success, K.amber, …) carry the same text and soft values. */
+const statusRole = (name: string, soft = `${name}-soft`) => ({
+  text: `var(--aa-${name}-text)`,
+  soft: `var(--aa-${soft})`,
+  border: `var(--aa-${name}-border)`,
+  solid: `var(--aa-${name}-solid)`,
+});
+export const STATUS = {
+  success: statusRole("success"),
+  warning: statusRole("warning"),
+  danger: statusRole("danger"),
+  info: statusRole("info"),
+  discovery: statusRole("discovery"),
+  neutral: statusRole("neutral", "neutral-bg"),
 } as const;
 
 // AA-601 part B — alpha(color, pct): a translucent version of a colour that works with CSS

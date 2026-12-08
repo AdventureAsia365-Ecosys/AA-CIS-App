@@ -2,7 +2,9 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-import { ACCENT_TEXT_RULES, BRAND_RULES, NATIVE_DIALOG_RULES, SCALE_RULES, STAGED_RULES, kitConfig } from "./app/_kit/core/eslint-kit.mjs";
+import {
+  ACCENT_TEXT_RULES, BRAND_RULES, NATIVE_DIALOG_RULES, SCALE_RULES, STAGED_RULES, brandConfig, kitConfig,
+} from "./app/_kit/core/eslint-kit.mjs";
 
 // AA-994 S1c (root ADR 0016 decision 7) — UI kit conformance rules, shipped with the kit core
 // (app/_kit/core/eslint-kit.mjs, byte-identical in every app that vendors the core). The `inline` preset
@@ -19,7 +21,7 @@ import { ACCENT_TEXT_RULES, BRAND_RULES, NATIVE_DIALOG_RULES, SCALE_RULES, STAGE
 // spacing scale: TYPE / TEXT, SPACE / space() from core/tokens.ts), CIS first; every existing literal is frozen in
 // eslint-suppressions.json and the count only shrinks (codemod PRs by area: shell, tables, pages).
 // AA-1227 (S308): the staged rule 14 `no-brand-object` (no raw BRAND palette in page code: the theme-aware K token), CIS
-// first and with no use left.
+// first and with no use left; brandConfig() runs it alone on components/, lib/ and the root .ts files too.
 //
 // Existing violations (of these and of the Next rules) are frozen in eslint-suppressions.json (ESLint bulk
 // suppressions). The file may only shrink: CI ("Frontend Lint") runs `eslint --prune-suppressions`, fails when
@@ -46,6 +48,8 @@ const eslintConfig = defineConfig([
     ignores: ["app/_kit/**"],
     rules: { ...STAGED_RULES, ...ACCENT_TEXT_RULES, ...NATIVE_DIALOG_RULES, ...SCALE_RULES, ...BRAND_RULES },
   }),
+  // Rule 14 alone on the shared code outside app/ (S308 review: the page preset covers app/** only).
+  brandConfig({ files: ["components/**/*.{ts,tsx,js,jsx}", "lib/**/*.{ts,tsx,js,jsx}", "*.ts"] }),
 ]);
 
 export default eslintConfig;

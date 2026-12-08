@@ -13,10 +13,10 @@
 //     contrast pairs of tokens.css (lib/tokensContrast.test.mjs) still hold for everything a tenant cannot change.
 //   - A value is used only when it is "#rrggbb" (lower or upper case, normalised to lower). Anything else is dropped.
 //   - The light theme gets every themable token; then each WCAG pair below is checked against the kit's light
-//     surfaces (card, bg) and the tenant's own colours: a pair under its threshold drops the tenant's text token (the
-//     kit value comes back), and when that is not enough, the tenant's background token. `on-accent` is picked for
-//     contrast (the kit's dark ink or white) when the tenant did not set one or set one that does not read on its
-//     accent. The accent against the page has no pair: the kit's own gold is under 3:1 on white and its buttons and
+//     surfaces (card, bg, the app shell canvas surface-page) and the tenant's own colours: a pair under its threshold
+//     drops the tenant's text token (the kit value comes back), and when that is not enough, the tenant's background
+//     token. `on-accent` is picked for contrast (the kit's dark ink or white) when the tenant did not set one or set
+//     one that does not read on its accent. The accent against the page has no pair: the kit's own gold is under 3:1 on white and its buttons and
 //     focus rings carry their own contrast (borders, accent-deep), as in tokens.css.
 //   - The dark theme takes the tenant's `accent` (and its picked `on-accent`) only when the accent keeps 3:1 against
 //     the kit's dark card (a button, WCAG 1.4.11); the deep / soft / tint / border tokens stay the kit's dark values.
@@ -39,7 +39,7 @@ export const BRAND_TOKENS = ["accent", "accent-deep", "accent-soft", "accent-tin
 export type BrandToken = (typeof BRAND_TOKENS)[number];
 
 /** The kit's values this module checks against (tokens.css; lib/kitBrandTheme.test.mjs keeps them equal). */
-export const KIT_LIGHT: Record<BrandToken | "card" | "bg", string> = {
+export const KIT_LIGHT: Record<BrandToken | "card" | "bg" | "surface-page", string> = {
   accent: "#db9628",
   "accent-deep": "#875d12",
   "accent-soft": "#f4e2c2",
@@ -48,6 +48,10 @@ export const KIT_LIGHT: Record<BrandToken | "card" | "bg", string> = {
   "on-accent": "#1a1206",
   card: "#ffffff",
   bg: "#f8f6f2",
+  // The app shell canvas (tokens.css maps --aa-bg to it inside [data-kit-shell="frame"]): the darkest light surface a
+  // tenant's accent-deep text sits on (crumbs, secondary buttons, links on the page). band-top and surface-sunken are
+  // lighter, so a pass here covers them (S308 review: #0066ee passed 4.70 on bg and drew 4.24 on this canvas).
+  "surface-page": "#efeae0",
 };
 export const KIT_DARK_CARD = "#19212c";
 const INK = "#1a1206";
@@ -58,6 +62,7 @@ export const BRAND_PAIRS: ReadonlyArray<readonly [string, string, number]> = [
   ["on-accent", "accent", 4.5],        // labels on the primary button and badges
   ["accent-deep", "card", 4.5],        // links, active tab, gold text
   ["accent-deep", "bg", 4.5],
+  ["accent-deep", "surface-page", 4.5], // the same text on the app shell canvas (the darkest light surface)
   ["accent-deep", "accent-tint", 4.5],
   ["accent-deep", "accent-soft", 4.5],
 ];

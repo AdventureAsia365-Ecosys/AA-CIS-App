@@ -62,8 +62,11 @@
 //  14 no-brand-object        no use of the core's raw brand palette `BRAND` (core/brand.ts) in page code (AA-1227, S300
 //                            audit 5.4): its hex values ignore the dark theme and a tenant's brand. Read the token
 //                            (K.<name> inline, the Tailwind token class). Any binding imported under the name BRAND is
-//                            flagged, wherever it is imported from. STAGED on its own (BRAND_RULES): CIS turns it on
-//                            with no use left; each consumer turns it on in its sync PR with its uses frozen.
+//                            flagged, wherever it is imported from, and so are `ns.BRAND` / `const { BRAND } = ns` on a
+//                            namespace import and a re-export `export { BRAND } from`. STAGED on its own (BRAND_RULES):
+//                            CIS turns it on with no use left; each consumer turns it on in its sync PR with its uses
+//                            frozen. brandConfig() applies it alone to code outside the preset's files (components/,
+//                            lib/), where the other page rules do not apply.
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -539,13 +542,36 @@ export const RULES = {
     },
     create: (context) => {
       const sc = context.sourceCode ?? context.getSourceCode();
+      const nameOf = (n) => (n.type === "Identifier" ? n.name : n.value);
+      const isBrandKey = (key, computed) => (computed ? key.type === "Literal" && key.value === "BRAND"
+        : key.type === "Identifier" && key.name === "BRAND");
+      /** The nodes that read BRAND off a namespace reference: `ns.BRAND`, `ns["BRAND"]`, `const { BRAND } = ns`. */
+      const brandReadsOf = (id) => {
+        const parent = id.parent;
+        if (parent.type === "MemberExpression" && parent.object === id) {
+          return isBrandKey(parent.property, parent.computed) ? [parent] : [];
+        }
+        if (parent.type !== "VariableDeclarator" || parent.init !== id || parent.id.type !== "ObjectPattern") return [];
+        return parent.id.properties.filter((p) => p.type === "Property" && isBrandKey(p.key, p.computed));
+      };
       return {
         ImportSpecifier(node) {
-          const imported = node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
-          if (imported !== "BRAND") return;
+          if (nameOf(node.imported) !== "BRAND") return;
           for (const v of sc.getDeclaredVariables(node)) {
             for (const ref of v.references) context.report({ node: ref.identifier, messageId: "kit" });
           }
+        },
+        // S308 review: `import * as kit from …; kit.BRAND.gold` or `const { BRAND } = kit` read it through a namespace.
+        ImportNamespaceSpecifier(node) {
+          for (const v of sc.getDeclaredVariables(node)) {
+            for (const ref of v.references) {
+              for (const hit of brandReadsOf(ref.identifier)) context.report({ node: hit, messageId: "kit" });
+            }
+          }
+        },
+        // A page re-exporting it (`export { BRAND } from "@/app/_kit"`) hands it on to other code.
+        ExportSpecifier(node) {
+          if (node.parent.source && nameOf(node.local) === "BRAND") context.report({ node, messageId: "kit" });
         },
       };
     },
@@ -653,6 +679,12 @@ export const SCALE_RULES = { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-
 /** Rule 14 (AA-1227), staged on its own like rules 10-13: an app adds `...BRAND_RULES` in the PR that removes or freezes
  *  (eslint-suppressions.json) its existing BRAND uses. */
 export const BRAND_RULES = { "aa-kit/no-brand-object": "error" };
+
+/** Rule 14 alone on `files` (code outside the page preset's files: components/, lib/; S308 review). */
+export function brandConfig({ files, ignores = [] }) {
+  if (!Array.isArray(files) || files.length === 0) throw new Error("eslint-kit: brandConfig needs `files`");
+  return { name: "aa-kit/brand", files, ignores, plugins: { "aa-kit": plugin }, rules: { ...BRAND_RULES } };
+}
 
 /** The rule map of a preset, every rule at `severity` (default "error"). */
 export function kitRules(preset, severity = "error") {

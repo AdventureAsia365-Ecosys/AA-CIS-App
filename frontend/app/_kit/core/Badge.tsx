@@ -22,7 +22,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { CircleAlert, CircleCheck, Clock, Info, Sparkles, type LucideIcon } from "lucide-react";
-import { K, LEADING, TYPE, RADIUS, sans, SPACE } from "./tokens";
+import { K, LEADING, STATUS, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { enumLabel } from "./format";
 
 export type Tone =
@@ -47,16 +47,17 @@ export type ToneStyle = {
   icon: LucideIcon | null;
 };
 
-const v = (name: string) => `var(--aa-${name})`;
-
 export const TONE: Record<Tone, ToneStyle> = {
-  neutral: { bg: K.neutralBg, fg: K.neutralFg, border: v("neutral-border"), solid: v("neutral-solid"), icon: null },
+  neutral: { bg: K.neutralBg, fg: K.neutralFg, border: STATUS.neutral.border, solid: STATUS.neutral.solid, icon: null },
   accent: { bg: K.accentTint, fg: K.accentDeep, border: K.accentBorder, solid: K.accent, icon: null },
-  success: { bg: K.successSoft, fg: K.success, border: v("success-border"), solid: v("success-solid"), icon: CircleCheck },
-  warning: { bg: K.amberSoft, fg: K.amber, border: v("warning-border"), solid: v("warning-solid"), icon: Clock },
-  danger: { bg: v("danger-soft"), fg: v("danger-text"), border: v("danger-border"), solid: v("danger-solid"), icon: CircleAlert },
-  info: { bg: K.infoSoft, fg: K.info, border: v("info-border"), solid: v("info-solid"), icon: Info },
-  purple: { bg: K.purpleSoft, fg: K.purple, border: v("discovery-border"), solid: v("discovery-solid"), icon: Sparkles },
+  success: { bg: K.successSoft, fg: K.success, border: STATUS.success.border, solid: STATUS.success.solid,
+    icon: CircleCheck },
+  warning: { bg: K.amberSoft, fg: K.amber, border: STATUS.warning.border, solid: STATUS.warning.solid, icon: Clock },
+  danger: { bg: STATUS.danger.soft, fg: STATUS.danger.text, border: STATUS.danger.border, solid: STATUS.danger.solid,
+    icon: CircleAlert },
+  info: { bg: K.infoSoft, fg: K.info, border: STATUS.info.border, solid: STATUS.info.solid, icon: Info },
+  purple: { bg: K.purpleSoft, fg: K.purple, border: STATUS.discovery.border, solid: STATUS.discovery.solid,
+    icon: Sparkles },
 };
 
 /** The icon in front of the label: the caller's (`null` = none), else the tone's when `dot` is on. */

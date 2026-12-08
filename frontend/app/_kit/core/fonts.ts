@@ -14,9 +14,12 @@
 //
 // S308 (AA-1231, merged into the visual refresh v2): Poppins has no Vietnamese subset, so the letters with stacked
 // diacritics (ạ ầ ể ố ự …, U+1EA0 to U+1EF9) fell back to a system font. Be Vietnam Pro follows Poppins in the sans stack
-// (tokens.css --aa-font-sans, brand.ts FONT_SANS) and loads only its `vietnamese` subset, whose unicode-range covers just
-// those letters: Latin text stays Poppins, a Vietnamese page gets its diacritics from a face drawn to sit with it. Not
-// preloaded (an English page never asks for it).
+// (tokens.css --aa-font-sans, brand.ts FONT_SANS). In next/font, `subsets` only picks what is preloaded: every subset
+// face is still declared, each with its unicode-range, and the browser fetches a face only when the page has a
+// character in that range. So a Latin letter is drawn by Poppins (first in the stack), and Be Vietnam Pro is fetched
+// only for what Poppins lacks: the precomposed U+1EA0 to U+1EF9 letters (ă đ ơ ư come from Poppins latin-ext) and the
+// combining marks of decomposed (NFD) text, U+0300 / 0301 / 0303 / 0309 / 0323, which then sit on a Poppins base letter
+// (a mixed cluster, only when text arrives decomposed). `preload: false`: an English page never asks for it.
 //
 // A face an app alone uses (Booking's Satisfy script face, TripPlanner's own set) stays in that app.
 import { Be_Vietnam_Pro, Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";

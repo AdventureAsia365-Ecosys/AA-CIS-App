@@ -41,8 +41,9 @@ Defined in both theme blocks of `tokens.css`; `K` in `tokens.ts` names them for 
 | `--aa-btn-sheen` | `K.btnSheen` | The primary button's top highlight (the kit button's class sheet sets it) |
 | `--aa-btn-lift`, `--aa-btn-sink` | `K.btnLift`, `K.btnSink` | How far the primary gradient mixes the accent towards white (top) and black (bottom); kit 18% / 0% |
 | `--aa-btn-drop`, `--aa-btn-drop-far`, `--aa-btn-drop-base` | `K.btnDrop`, `K.btnDropFar`, `K.btnDropBase` | The primary drop shadow: `--aa-accent-deep` at these alphas (light), a plain black drop (dark) |
+| `--aa-btn-edge` | `K.btnEdge` | How far the primary button's 1px edge mixes the accent towards black; 14% |
 | `--aa-side-bg-2`, `--aa-side-edge`, `--aa-side-active-text` | `K.sideBg2`, `K.sideEdge`, `K.sideActiveText` | Sidebar gradient bottom stop, its edge, the active item label |
-| `--aa-{success,warning,danger,info,discovery,neutral}-{text,soft,border,solid}` | `TONE[tone]` in `Badge.tsx` | The status roles: text (on card and on its soft fill), soft fill, chip border, solid (an edge or a bar, never text) |
+| `--aa-{success,warning,danger,info,discovery,neutral}-{text,soft,border,solid}` | `STATUS.<role>.text/soft/border/solid` (`tokens.ts`; `TONE[tone]` in `Badge.tsx` reads them) | The status roles: text (on card and on its soft fill), soft fill, chip border, solid (an indicator on the card: an edge or a bar, never text). Neutral's soft fill is `--aa-neutral-bg` |
 
 The status text and soft values equal the legacy tone tokens the pages already read (`--aa-green`,
 `--aa-kit-amber`, `--aa-info`, `--aa-purple`, `--aa-neutral-fg` and their soft fills); a test keeps them equal, so a
@@ -55,9 +56,19 @@ little softer than `--aa-red`, the brand alert red that stays for solid fills (c
 and page use of `K.bg` inside an app shell takes the v2 canvas with no page change, while TripPlanner's public pages
 (no ShellFrame) keep the cream `--aa-bg`. The contrast test checks every text token on `surface-page` too.
 
+**Card-only colours.** The canvas is one step darker than `--aa-bg`, so a few legacy strong tones that read on a card
+do not read on it. Text: `--aa-amber-strong` (4.19:1 on the canvas), `--aa-amber-orange` (4.32), `--aa-blue-deep`
+(4.31): use them on a card, a raised surface or a pill only; page text uses the role tokens. Indicator fills at 3:1 on
+the card only: `--aa-green-strong`, `--aa-warning-solid`, `--aa-amber-orange2` (2.66 to 2.93:1 on the canvas, the
+sunken band and the header band). `lib/tokensContrast.test.mjs` lists them, and any other text token checked on the
+card must also read on the canvas.
+
 ### Tenant themes
 
-A tenant's brand theme (`core/brandTheme.ts`) still overrides only the accent family. The v2 parts that use the
+A tenant's brand theme (`core/brandTheme.ts`) still overrides only the accent family. Its `accent-deep` (links, crumbs,
+the secondary button label) is checked on the card, `--aa-bg`, the tint, the soft fill and the app shell canvas
+(`surface-page`, the darkest light surface it sits on); a value under 4.5:1 on any of them is dropped (S308 review: a
+blue at 4.70:1 on `--aa-bg` drew 4.24:1 on the canvas). The v2 parts that use the
 accent derive from it at run time: the primary button gradient and edge are `color-mix()` of `var(--aa-accent)`, its
 drop shadow is `var(--aa-accent-deep)` (a blue tenant gets a blue drop, not a brown one), the KPI tile's default edge
 is `var(--aa-accent)`, the sidebar active bar is the accent. A tenant page therefore gets the same gloss on its own
@@ -71,7 +82,9 @@ slate) keeps the top at the flat accent and sinks the bottom towards black (`bra
 `--aa-btn-lift:0%;--aa-btn-sink:18%` next to that accent, light and dark). Every stop then contrasts with the label at
 least as much as the flat accent, which is the pair already checked. `lib/kitBrandTheme.test.mjs` checks the label on
 both stops for a set of common tenant accents in both themes; `lib/tokensContrast.test.mjs` does it for the kit's own
-gold (8.82:1 light, 10.22:1 dark on the top stop).
+gold (8.82:1 light, 10.22:1 dark on the top stop). The kit's top stop is #E1A94F (the accent mixed 18% towards
+white), a little lighter and less saturated than the audit artboard's #E6A740 (8.80:1); it is derived from the accent
+so a tenant gets the same gloss.
 
 The hover state (`filter: brightness(.96)`) still darkens every primary button by 4%. For a tenant with a dark label
 right at 4.5:1 on its accent this dips under 4.5:1 while hovered; the kit gold keeps 6.8:1. Not guarded yet.
@@ -91,7 +104,9 @@ right at 4.5:1 on its accent this dips under 4.5:1 while hovered; the kit gold k
   active item look (gold tint, 3px bar, `--aa-side-active-text`) is drawn by each app's own sidebar; CIS has it,
   Booking and the agency app take it with the one app shell work.
 - **DataTable, Section, Drawer, Modal, RowMenu, Toast, InfoTip, FilterBar, form controls, NeedsYouNow**: read the role
-  tokens above; no API change. Every overlay (dialog, drawer, menu, popover, toast) paints `--aa-surface-raised`.
+  tokens above; no API change. The DataTable toolbar search box and the rows-per-page select draw
+  `--aa-border-input` (3:1) like every other field, and the search box takes FilterBar's focus (an accent-deep border
+  and 1px ring; the `aa-kit-filter-control` class keeps the `focus.css` field outline off it). Every overlay (dialog, drawer, menu, popover, toast) paints `--aa-surface-raised`.
 - **Form field focus** (accepted, S308 review): a focused kit control changes its 1px `--aa-border-input` to a 2px
   `--aa-accent-deep` border. The two colours are close in luminance (1.45:1 light, 2.52:1 dark), so the state is
   carried by the doubled width and the hue change, not by contrast between the states. WCAG 2.4.7 (AA) asks only for a

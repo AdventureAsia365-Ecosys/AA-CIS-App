@@ -121,3 +121,19 @@ test("v2 tones read the status role tokens (text, soft, border, solid)", () => {
   assert.equal(P.TONE.danger.solid, "var(--aa-danger-solid)");
   assert.equal(P.TONE.accent.solid, "var(--aa-accent)", "the accent edge follows a tenant's accent");
 });
+
+// S308 review: the status roles are read through tokens.ts STATUS; a typo in a role name would render no colour, so
+// every variable a tone or a STATUS role names must exist in both theme blocks of tokens.css.
+test("every variable TONE and STATUS name is a token of both themes", async () => {
+  const { readThemeTokens } = await import("./contrast.mjs");
+  const themes = readThemeTokens(readFileSync(join(CORE, "tokens.css"), "utf8"));
+  const T = await import(pathToFileURL(join(dir, "tokens.mjs")).href);
+  const values = [...Object.values(P.TONE).flatMap((t) => [t.bg, t.fg, t.border, t.solid]),
+    ...Object.values(T.STATUS).flatMap((r) => Object.values(r))];
+  assert.equal(Object.keys(T.STATUS).length, 6);
+  for (const value of values) {
+    const name = value.match(/^var\(--aa-([\w-]+)\)$/)?.[1];
+    assert.ok(name, `${value} is a kit variable`);
+    for (const theme of ["light", "dark"]) assert.ok(name in themes[theme], `--aa-${name} in ${theme}`);
+  }
+});

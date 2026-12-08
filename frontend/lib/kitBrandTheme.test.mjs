@@ -66,6 +66,26 @@ test("a pair under its threshold drops the tenant's token", () => {
   assert.ok(label.dropped.some((d) => d.token === "on-accent"));
 });
 
+// S308 review (visual refresh v2): inside an app shell --aa-bg is the darker surface-page canvas, so an accent-deep
+// checked only against bg could draw crumbs, links and secondary buttons under 4.5:1 there.
+test("accent-deep is checked on the app shell canvas (surface-page), not only on bg", () => {
+  assert.ok(BRAND_PAIRS.some(([fg, bg, min]) => fg === "accent-deep" && bg === "surface-page" && min === 4.5));
+  const blue = { accent: "#0066ee", "accent-deep": "#0066ee", "accent-soft": "#ffffff", "accent-tint": "#ffffff" };
+  assert.ok(contrast(blue["accent-deep"], KIT_LIGHT.bg) >= 4.5, "passes on bg (4.70)");
+  assert.ok(contrast(blue["accent-deep"], KIT_LIGHT["surface-page"]) < 4.5, "fails on the shell canvas (4.24)");
+  const r = resolveBrandTheme(blue);
+  assert.equal(r.light["accent-deep"], undefined);
+  assert.ok(r.dropped.some((d) => d.token === "accent-deep" && d.reason === "contrast_accent-deep_on_surface-page"));
+  // Sweep: no accent-deep the layer accepts reads under 4.5:1 on any light surface the kit draws it on.
+  const surfaces = ["card", "bg", "surface-page", "surface-sunken", "band-top"].map((t) => themes.light[t].toLowerCase());
+  for (let r8 = 0; r8 < 256; r8 += 17) for (let g8 = 0; g8 < 256; g8 += 17) for (let b8 = 0; b8 < 256; b8 += 17) {
+    const deep = `#${[r8, g8, b8].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+    const kept = resolveBrandTheme({ "accent-deep": deep, "accent-soft": "#ffffff", "accent-tint": "#ffffff" });
+    if (kept.light["accent-deep"] !== deep) continue;
+    for (const bg of surfaces) assert.ok(contrast(deep, bg) >= 4.5, `${deep} on ${bg}`);
+  }
+});
+
 test("the dark theme takes the accent only when it keeps 3:1 on the dark card", () => {
   const bright = resolveBrandTheme({ accent: "#e07a1f" });
   assert.equal(bright.dark.accent, "#e07a1f");
@@ -83,7 +103,8 @@ test("the CSS block is safe <style> text and wins over tokens.css", () => {
 
 // S300 UI audit X-2: a tenant without a usable accent wore the kit's gold, which is Adventure Asia's brand.
 test("a tenant without a usable accent gets the neutral slate family, never the kit's gold", () => {
-  const golds = new Set(Object.values(KIT_LIGHT).filter((v) => v !== KIT_LIGHT.card && v !== KIT_LIGHT.bg));
+  const surfaces = new Set([KIT_LIGHT.card, KIT_LIGHT.bg, KIT_LIGHT["surface-page"]]);
+  const golds = new Set(Object.values(KIT_LIGHT).filter((v) => !surfaces.has(v)));
   for (const token of BRAND_TOKENS) {
     assert.ok(token in NEUTRAL_TENANT_THEME, `${token} is set`);
     assert.ok(!golds.has(NEUTRAL_TENANT_THEME[token]), `${token} is not a kit gold`);

@@ -60,7 +60,7 @@ import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
-import { DataTableStyles, rowOpenProps } from "./dataTableRows";
+import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRows";
 import { useConfirm } from "./Modal";
 
 type PersistedState = {
@@ -432,10 +432,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder={box.placeholder}
               aria-label={box.label}
+              {...TABLE_SEARCH_PROPS}
               style={{
                 padding: "7px 12px 7px 32px",
                 borderRadius: RADIUS.pill,
-                border: `1px solid ${K.line}`,
+                border: `1px solid ${K.borderInput}`,
                 fontSize: TYPE.small,
                 fontFamily: sans,
                 color: K.ink,
@@ -787,8 +788,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
               onChange={(e) =>
                 sp ? sp.onChange(0, Number(e.target.value)) : setPageSizeState(Number(e.target.value))
               }
-              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.line}`, fontSize: TYPE.caption,
-                fontFamily: sans, color: K.ink3, cursor: "pointer" }}
+              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.borderInput}`,
+                fontSize: TYPE.caption, fontFamily: sans, color: K.ink3, cursor: "pointer" }}
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>

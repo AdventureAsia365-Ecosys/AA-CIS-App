@@ -224,11 +224,18 @@ tester.run("aa-kit/no-brand-object", RULES["no-brand-object"], {
     page(`const BRAND = { a: 1 }; const x = BRAND.a;`),
     page(`import { FONT_SANS } from "@/app/_kit"; const f = FONT_SANS;`),
     page(`import { BRAND } from "@/app/_kit";`),
+    page(`import * as kit from "@/app/_kit"; const c = kit.K.accentDeep; const { K } = kit;`),
+    page(`const BRAND = 1; export { BRAND };`),
   ],
   invalid: [
     bad(`import { BRAND } from "@/app/_kit"; const P = () => <p style={{ color: BRAND.accentDeep }} />;`),
     bad(`import { BRAND as B } from "../_kit/core/brand"; const c = B.accent; const d = B["slate"];`, 2),
     bad(`import { BRAND } from "@/app/_kit"; const palette = BRAND;`),
+    // S308 review: through a namespace import, destructured from it, and handed on by a re-export.
+    bad(`import * as kit from "@/app/_kit"; const c = kit.BRAND.gold; const d = kit["BRAND"].slate;`, 2),
+    bad(`import * as kit from "@/app/_kit"; const { BRAND, K } = kit;`),
+    bad(`export { BRAND } from "@/app/_kit";`),
+    bad(`export { BRAND as palette } from "../_kit/core/brand";`),
   ],
 });
 
@@ -366,6 +373,12 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   assert.equal(kitCfg.rules["aa-kit/no-raw-main"], undefined, "the kit (shell, DataTable, Modal) is exempt");
   const libCfg = await eslint.calculateConfigForFile(join(FRONTEND, "lib", "contrast.mjs"));
   assert.equal(libCfg.rules["aa-kit/no-hex-colour"], undefined, "lib/ helpers are not page code");
+  // S308 review: rule 14 alone covers the shared code outside app/ (components/, lib/, root .ts files).
+  for (const file of [["components", "X.tsx"], ["lib", "x.ts"], ["proxy.ts"]]) {
+    const cfg = await eslint.calculateConfigForFile(join(FRONTEND, ...file));
+    assert.deepEqual(cfg.rules["aa-kit/no-brand-object"], [2], `rule 14 on ${file.join("/")}`);
+    assert.equal(cfg.rules["aa-kit/no-raw-main"], undefined, `no page rule on ${file.join("/")}`);
+  }
 });
 
 test("a raw <main> in a new page fails lint with the kit message (the PR evidence case)", async () => {
