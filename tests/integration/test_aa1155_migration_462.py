@@ -98,7 +98,9 @@ def test_the_content_custom_role_is_seeded_exactly(conn):
     cur = conn.cursor()
     cur.execute("SELECT label, based_on::text AS based_on, archived FROM shared.staff_role WHERE code = 'custom_content'")
     assert cur.fetchone() == ("Content", "content_lead", False)
-    cur.execute("SELECT capability FROM shared.staff_role_capability WHERE role_code = 'custom_content'")
+    # The rows 462 wrote (CIS 531, AA-1393, adds photos.bulk later, which the test database also applies).
+    cur.execute("SELECT capability FROM shared.staff_role_capability "
+                "WHERE role_code = 'custom_content' AND created_by = 'migration:462'")
     caps = {r[0] for r in cur.fetchall()}
     assert caps == CONTENT_SEED
     assert "content.settings.write" not in caps and "tenant.read" in caps
