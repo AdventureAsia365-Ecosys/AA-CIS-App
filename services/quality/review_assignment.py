@@ -319,9 +319,9 @@ def reminder_message(name: str, open_: int, late: int, due_today: int) -> str:
 
 REMINDER_INSERT_SQL = """
     INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, payload, target_roles)
-    SELECT $1::uuid, 'system', $2, 'staff', $3, $4::jsonb, ARRAY['admin', 'content']
+    SELECT $1::uuid, 'system', $2::text, 'staff', $3::text, $4::jsonb, ARRAY['admin', 'content']
      WHERE NOT EXISTS (SELECT 1 FROM shared.notifications
-                        WHERE event_type = $2 AND entity_id = $3 AND payload ->> 'day' = $5)
+                        WHERE event_type = $2::text AND entity_id = $3::text AND payload ->> 'day' = $5::text)
 """
 
 
