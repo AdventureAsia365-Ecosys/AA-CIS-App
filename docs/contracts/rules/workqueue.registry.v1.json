@@ -1,0 +1,347 @@
+{
+  "registry": "workqueue.registry.v1",
+  "contract": "workqueue.counts.v1",
+  "about": "The closed enum of queue keys per app for workqueue.counts.v1 (root ADR 0025 decision 6.1). Per key: its band (late, due_today, decide, do, watch), whether it counts toward the Today total, the English label the consuming Today shows, the path on the owning app's host and the static query of that list (the consumer builds the link from its configured peer host; peers never send links), and due: 'overdue' when every item counted is late (late = counted, due_today null) or 'none' (no due-date concept: late and due_today null). A serving app answers only its own keys, in this order, each only for a person who may act on it; a consumer drops a key it does not find here. The root file is the source; CIS, Booking and Partner each keep a byte copy at docs/contracts/rules/ and test their keys against it. Partner keys come with the Partner staff Today (its queues list is empty until then).",
+  "bands": [
+    "late",
+    "due_today",
+    "decide",
+    "do",
+    "watch"
+  ],
+  "apps": {
+    "cis": {
+      "queues": {
+        "settings_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Settings to approve",
+          "path": "/admin/platform/settings",
+          "query": {
+            "pending": "1"
+          },
+          "due": "none"
+        },
+        "compliance_exceptions_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Compliance exceptions to approve",
+          "path": "/admin/platform/compliance",
+          "query": {
+            "tab": "exceptions"
+          },
+          "due": "none"
+        },
+        "erasure_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Data erasure to approve",
+          "path": "/admin/tenants/data-erasure",
+          "query": {
+            "tab": "offboarding"
+          },
+          "due": "none"
+        },
+        "review_waiting": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Review Queue: ready to review",
+          "path": "/admin/review",
+          "query": {
+            "policy": "none"
+          },
+          "due": "none"
+        },
+        "supply_drafts": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "Supply copy: drafts to review",
+          "path": "/admin/supply-content",
+          "query": {
+            "has_draft": "1"
+          },
+          "due": "none"
+        },
+        "supply_no_description": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "Hotels and services with no description",
+          "path": "/admin/supply-content",
+          "query": {
+            "status": "draft"
+          },
+          "due": "none"
+        },
+        "aa_content_drafts": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "AA content: drafts",
+          "path": "/admin/aa-content",
+          "query": {
+            "status": "draft"
+          },
+          "due": "none"
+        },
+        "compliance_holds": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "Compliance holds",
+          "path": "/admin/tenant-qa/compliance",
+          "query": {},
+          "due": "none"
+        },
+        "ops_open_problems": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "Platform problems open",
+          "path": "/admin/overview",
+          "query": {},
+          "due": "none"
+        },
+        "review_held_by_policy": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Held by policy",
+          "path": "/admin/review",
+          "query": {
+            "policy": "elephant_riding"
+          },
+          "due": "none"
+        },
+        "place_cards_to_review": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Place cards to review",
+          "path": "/admin/places/cards",
+          "query": {
+            "status": "auto_checked"
+          },
+          "due": "none"
+        },
+        "tours_without_cover": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Live tours without a cover photo",
+          "path": "/admin/photos",
+          "query": {},
+          "due": "none"
+        }
+      }
+    },
+    "booking": {
+      "queues": {
+        "my_open_cases": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "My open cases",
+          "path": "/cases",
+          "query": {
+            "tab": "mine"
+          },
+          "due": "none"
+        },
+        "trip_checks_overdue": {
+          "band": "late",
+          "counts_toward_total": true,
+          "label": "Trip checks overdue: yours",
+          "path": "/trip-checks",
+          "query": {
+            "due": "overdue",
+            "owner": "me"
+          },
+          "due": "overdue"
+        },
+        "trip_checks_unassigned": {
+          "band": "late",
+          "counts_toward_total": true,
+          "label": "Trip checks overdue: no owner",
+          "path": "/trip-checks",
+          "query": {
+            "due": "overdue",
+            "owner": "none"
+          },
+          "due": "overdue"
+        },
+        "b2b_on_request": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "On-request lines",
+          "path": "/b2b-desk",
+          "query": {},
+          "due": "none"
+        },
+        "supplier_bills_overdue": {
+          "band": "late",
+          "counts_toward_total": true,
+          "label": "Supplier bills overdue",
+          "path": "/billing",
+          "query": {
+            "bill_status": "open",
+            "bill_due": "overdue"
+          },
+          "due": "overdue"
+        },
+        "supplier_bills_due_soon": {
+          "band": "do",
+          "counts_toward_total": true,
+          "label": "Supplier bills due soon",
+          "path": "/billing",
+          "query": {
+            "bill_status": "open",
+            "bill_due": "soon"
+          },
+          "due": "none"
+        },
+        "agency_invoices_overdue": {
+          "band": "late",
+          "counts_toward_total": true,
+          "label": "Agency invoices overdue",
+          "path": "/agency-billing",
+          "query": {
+            "status": "overdue"
+          },
+          "due": "overdue"
+        },
+        "contracts_ending_soon": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Contracts ending soon",
+          "path": "/suppliers",
+          "query": {
+            "contracts": "ending"
+          },
+          "due": "none"
+        },
+        "supplier_bills_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Supplier bills to approve",
+          "path": "/billing",
+          "query": {
+            "bill_status": "received",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "supplier_bills_to_pay": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Supplier bills to pay",
+          "path": "/billing",
+          "query": {
+            "bill_status": "approved",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "agency_payments_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Agency payments to approve",
+          "path": "/agency-billing",
+          "query": {
+            "tab": "payments",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "stop_sales_to_review": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Stop-sales to review",
+          "path": "/stop-sales",
+          "query": {
+            "review": "me"
+          },
+          "due": "none"
+        },
+        "suppliers_to_activate": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Suppliers to activate",
+          "path": "/suppliers",
+          "query": {
+            "status": "pending",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "billing_changes_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Billing changes to approve",
+          "path": "/agency-billing",
+          "query": {
+            "tab": "settings",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "supplier_bank_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Bank account changes to approve",
+          "path": "/suppliers",
+          "query": {
+            "bank": "pending",
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "price_versions_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Price versions to approve",
+          "path": "/pricing/workbench",
+          "query": {
+            "pending_versions": "me"
+          },
+          "due": "none"
+        },
+        "addons_to_publish": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Add-ons to publish",
+          "path": "/add-ons",
+          "query": {
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "season_changes_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Season changes to approve",
+          "path": "/pricing/seasons",
+          "query": {
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "holiday_events_to_approve": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Holiday events to approve",
+          "path": "/pricing/holiday-events",
+          "query": {
+            "approvable": "me"
+          },
+          "due": "none"
+        },
+        "owner_self_approvals": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Business-owner self-approvals",
+          "path": "/audit-log",
+          "query": {
+            "owner_self_approved": "true"
+          },
+          "due": "none"
+        }
+      }
+    },
+    "partner": {
+      "queues": {}
+    }
+  }
+}

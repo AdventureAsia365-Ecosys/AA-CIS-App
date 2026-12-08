@@ -91,6 +91,7 @@ The BFF parses the same name the same way (``frontend/lib/staffSession.ts``).
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import time
 from contextvars import ContextVar
@@ -304,8 +305,15 @@ SQL_TOUCH_LOGIN = "UPDATE shared.admin_users SET last_login_at = now() WHERE id 
 _cache: dict[tuple[str, str], tuple[float, Optional[StaffRow], bool]] = {}
 
 
+# AA-1389 (root ADR 0025 6.4): the bound-only lookup of the workqueue serve route, its own namespace. Key (iss, sub,
+# client_id, grant fingerprint of the token's groups) -> (expires_at, row); positive entries only (a miss is read
+# again, so a person who signs in to CIS for the first time is counted on the next peer call).
+_bound_cache: dict[tuple[str, str, str, str], tuple[float, StaffRow]] = {}
+
+
 def clear_cache() -> None:
     _cache.clear()
+    _bound_cache.clear()
 
 
 def _row(record: Any, grant: Optional[staff_roles.CustomGrant] = None) -> StaffRow:
@@ -383,6 +391,36 @@ async def _cached_row(db: Any, principal: Principal, *, touch_login: bool) -> tu
     return row, True
 
 
+def grant_fingerprint(groups: Iterable[str]) -> str:
+    """A short stable digest of the token's groups (the grant set), for the bound-only cache key."""
+    return hashlib.sha256("\n".join(sorted(set(groups or ()))).encode()).hexdigest()[:16]
+
+
+async def _bound_row(db: Any, principal: Principal) -> tuple[Optional[StaffRow], bool]:
+    """AA-1389: (row or None, loaded_now) by ``(iss, sub)`` only: never the first link by e-mail, never a write.
+    An inactive row reads as None. Only rows are cached (STAFF_STATE_TTL_S), never a miss."""
+    key = (principal.iss, principal.sub, principal.client_id, grant_fingerprint(principal.groups))
+    now = time.monotonic()
+    hit = _bound_cache.get(key)
+    if hit and hit[0] > now:
+        return hit[1], False
+    try:
+        async with db.acquire() as conn:
+            record = await conn.fetchrow(SQL_BY_IDENTITY, principal.iss, principal.sub)
+            if record is None or not record["is_active"]:
+                return None, True
+            custom_role = record.get("custom_role")
+            grant = await staff_roles.load_cis_grant(conn, custom_role) if custom_role else None
+    except Exception as exc:  # noqa: BLE001 - a directory outage is 503, never a 500 or an open door
+        logger.error("staff_identity_directory_unavailable", error=type(exc).__name__, bound_only=True)
+        raise StaffAuthError(503, "Staff directory is unavailable", "directory_unavailable") from exc
+    row = _row(record, grant)
+    if len(_bound_cache) >= STAFF_STATE_MAX:
+        _bound_cache.clear()
+    _bound_cache[key] = (now + STAFF_STATE_TTL_S, row)
+    return row, True
+
+
 async def _touch(db: Any, row: StaffRow) -> bool:
     """Best effort ``last_login_at = now()``: bookkeeping, not authentication. A failure is logged and the
     sign-in still succeeds (the next verify-admin call retries)."""
@@ -406,9 +444,14 @@ def _custom_grant(row: StaffRow, principal: Principal) -> staff_roles.CustomRole
     return grant.role
 
 
-async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = False) -> StaffIdentity:
+async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = False,
+                        bind: bool = True) -> StaffIdentity:
     """The CIS staff member behind a verified WORKFORCE token, or StaffAuthError (403 no CIS group or an unreadable
-    custom role, 401 unknown / inactive / bound to another identity, 503 directory unavailable)."""
+    custom role, 401 unknown / inactive / bound to another identity, 503 directory unavailable).
+
+    ``bind=False`` (AA-1389, the workqueue serve route of another app's relay): the row is read by ``(iss, sub)`` only
+    (:func:`_bound_row`: no first link by e-mail, no ``last_login_at``, its own cache without misses); every other
+    step is the same."""
     from api.core.staff_authz import ROLE_PERMS  # noqa: PLC0415 - staff_authz reads this module lazily
 
     role = role_from_groups(principal.groups)
@@ -419,7 +462,8 @@ async def resolve_staff(db: Any, principal: Principal, *, touch_login: bool = Fa
         raise StaffAuthError(403, "No CIS staff group", "no_cis_group")
     if db is None:
         raise StaffAuthError(503, "Staff directory is unavailable", "no_pool")
-    row, loaded_now = await _cached_row(db, principal, touch_login=touch_login)
+    row, loaded_now = (await _cached_row(db, principal, touch_login=touch_login) if bind
+                       else await _bound_row(db, principal))
     if row is None:
         raise StaffAuthError(401, "Staff user is inactive or unknown", "inactive_or_unknown")
     # AA-1054 (rule 5g): the pilot fence refuses every E2E identity first, whatever its own Dev-only rules allow.

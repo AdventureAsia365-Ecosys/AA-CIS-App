@@ -123,6 +123,10 @@ ALLOWED_PUBLIC: dict[tuple[str, str], str] = {
 INLINE_REVIEWED: dict[tuple[str, str], str] = {
     ("GET", "/v1/tours/{tour_id}/full"):
         "admin secret or verify_tenant_jwt, inline, before any DB access; 401 otherwise (reviewed S241)",
+    ("GET", "/workqueue/v1/counts"):
+        "AA-1389 (root ADR 0025 decision 6): route class workqueue; its own verifier (WORKFORCE x booking-staff / "
+        "crm-staff only, api.core.workqueue_identity) runs inline before any DB read; 401 / 403 otherwise; counts "
+        "only (tests/unit/test_aa1389_workqueue_counts.py)",
 }
 
 # Non-APIRoute entries (mounts, plain Starlette routes). path -> reason. Empty today.

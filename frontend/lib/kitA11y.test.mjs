@@ -15,6 +15,9 @@
 //   5. CIS shell sidebar (app/_kit/Sidebar.tsx, not core): the Collapse toggle sits outside the scrolling part;
 //   6. LangSwitch: each button's accessible name is its visible code (no aria-label), the endonym is its title
 //      (WCAG 2.5.3 label in name, axe label-content-name-mismatch; AA-1394).
+//   7. CIS admin shell (Topbar, Sidebar, NotificationsBell; not core) and the Photos page (AA-1393 axe follow-up): every
+//      aria-label holds the control's visible words in order, checked the way axe does (tokens, contiguous), EN + VI;
+//      the Photos drop-downs are named and its in-text job links are underlined.
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -38,6 +41,8 @@ let P; // primitives
 let I; // useI18n (the provider)
 let M; // kit.messages
 let L; // LangSwitch
+let SH; // the CIS shell messages (app/_kit/shell.messages.ts)
+let PHM; // the Photos page messages (app/admin/photos/messages.ts)
 let React;
 let render;
 
@@ -64,6 +69,13 @@ before(async () => {
   I = await load("useI18n.mjs");
   M = await load("kit.messages.mjs");
   L = await load("LangSwitch.mjs");
+  // Two app (non-core) dictionaries, transpiled beside the core with their i18n import pointed at it.
+  for (const [rel, out] of [[["shell.messages.ts"], "shell.messages.mjs"], [["..", "admin", "photos", "messages.ts"], "photos.messages.mjs"]]) {
+    const src = readFileSync(join(FRONTEND, "app", "_kit", ...rel), "utf8").replace(/(["'])(?:\.\/|\.\.\/\.\.\/_kit\/)core\/i18n\1/, '"./i18n.mjs"');
+    writeFileSync(join(dir, out), ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
+  }
+  SH = (await load("shell.messages.mjs")).SHELL_MESSAGES;
+  PHM = (await load("photos.messages.mjs")).PH;
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
 });
@@ -271,4 +283,73 @@ test("each language button is named by its visible code; the endonym is only its
     }
   }
   assert.match(langSwitch("en"), /role="group"[^>]*aria-label="Language"/);
+});
+
+// ── 7. CIS admin shell + Photos (AA-1393 axe follow-up) ────────────────────────────────────────────────────────────
+
+/** axe label-content-name-mismatch, reduced: lower case, parentheticals and non letters/digits dropped, the visible
+ *  words must appear in the name as a contiguous run. */
+function words(text) {
+  let t = text.normalize("NFKD").toLowerCase();
+  for (let prev = ""; prev !== t;) { prev = t; t = t.replace(/\([^()]*\)/g, ""); }
+  return t.replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean);
+}
+function labelInName(visible, name) {
+  const v = words(visible);
+  const n = words(name);
+  return n.some((_, i) => v.every((w, j) => n[i + j] === w));
+}
+const SHELL_SRC = (file) => readFileSync(join(FRONTEND, "app", "_kit", file), "utf8");
+
+test("the word check matches axe on the findings it fixed (a name without the visible words fails)", () => {
+  assert.equal(labelInName("Search tours, tenants, jobs…", "Open global search"), false);
+  assert.equal(labelInName("RRoute Check Admin", "Account menu"), false);
+  assert.equal(labelInName("Review Queue12", "Review Queue"), false);
+  assert.equal(labelInName("Adventure AsiaCIS Admin", "Adventure Asia CIS Admin — go to your start page"), false);
+  assert.equal(labelInName("Collapse", "Collapse sidebar"), true);
+});
+
+test("the shell's composed names hold the visible words first, in both languages", () => {
+  for (const lang of ["en", "vi"]) {
+    const m = SH[lang];
+    assert.ok(labelInName("Route Check Admin", m.accountMenuFor("Route Check Admin")), `account menu (${lang})`);
+    for (const n of ["5", "99+"]) assert.ok(labelInName(n, m.notificationsUnread(n)), `bell ${n} (${lang})`);
+    assert.ok(labelInName("Review Queue 12", m.navItemCount("Review Queue", "12")), `nav item (${lang})`);
+    assert.ok(labelInName("12", m.navItemCount("Review Queue", "12")), `nav item in the icon rail (${lang})`);
+    assert.ok(labelInName(`Adventure Asia ${m.adminSubtitle}`, m.logoAria), `logo (${lang})`);
+    assert.ok(labelInName(m.collapse, m.collapseSidebar), `collapse (${lang})`);
+  }
+});
+
+test("the topbar: the search pill is named by its words, the avatar initial is not a text node", () => {
+  const src = SHELL_SRC("Topbar.tsx");
+  const pill = src.slice(src.indexOf('className="aa-topbar-search"'), src.indexOf("</button>", src.indexOf('className="aa-topbar-search"')));
+  assert.doesNotMatch(pill, /aria-label=/, "the search pill takes its name from its visible words");
+  assert.match(pill, /<kbd aria-hidden="true"/);
+  assert.match(pill, /aria-keyshortcuts=/);
+  assert.match(src, /aria-label=\{t\("accountMenuFor", userName\)\}/);
+  assert.match(src, /className="aa-topbar-avatar" aria-hidden="true" data-initial=\{[^}]+\}[^>]*\/>/s);
+  assert.match(readFileSync(join(FRONTEND, "app", "globals.css"), "utf8"), /\.aa-topbar-avatar::before \{ content: attr\(data-initial\); \}/);
+});
+
+test("the sidebar and the bell put their visible count in the name", () => {
+  const side = SHELL_SRC("Sidebar.tsx");
+  assert.match(side, /aria-label=\{name\}/);
+  assert.match(side, /t\("navItemCount", label, badgeText\)/);
+  assert.match(side, /\{badge != null && " "\}/, "a space keeps the label and the count two words");
+  assert.match(side, /<img src=\{LOGO_SRC\} alt="" /);
+  const bell = SHELL_SRC("NotificationsBell.tsx");
+  assert.match(bell, /aria-label=\{unread > 0 \? t\("notificationsUnread", unreadText\) : t\("notifications"\)\}/);
+});
+
+test("the Photos page names its drop-downs and underlines its in-text links", () => {
+  const src = readFileSync(join(FRONTEND, "app", "admin", "photos", "page.tsx"), "utf8");
+  const selects = [...src.matchAll(/<Select\b[^>]*>/g)].map(([tag]) => tag);
+  assert.ok(selects.length >= 4);
+  for (const tag of selects) assert.match(tag, /aria-label=\{t\("[a-zA-Z]+"\)\}/, tag);
+  for (const key of ["countryFilter", "folderFilter", "tourPicker", "statusFilter"]) {
+    for (const lang of ["en", "vi"]) assert.ok(typeof PHM[lang][key] === "string" && PHM[lang][key].length > 0, `${key} (${lang})`);
+  }
+  assert.match(src, /const inTextLink = \{[^}]*textDecoration: "underline"/);
+  assert.doesNotMatch(src, /<a href=\{`\/admin\/jobs[^>]*style=\{\{ color: K\.accentDeep/, "no colour-only job link");
 });

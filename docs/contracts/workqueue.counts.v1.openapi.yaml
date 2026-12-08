@@ -1,0 +1,120 @@
+openapi: 3.1.0
+info:
+  title: workqueue.counts.v1 (AA-CIS-App, AA-Booking, AA-Partner → each other's Today relays; cross-app open-item counts)
+  version: "1.0"
+  description: >-
+    What waits for one staff member in another app, as counts only (root ADR 0025 decision 6). Each app serves one
+    GET route of the route class `workqueue` (ADR 0006 §8 rule 6 as amended by ADR 0025): CIS
+    `/workqueue/v1/counts`, Booking `/booking/workqueue/v1/counts`, Partner `/crm/workqueue/v1/counts`. The caller is
+    the relay of another app (CIS `/admin/today/peers`, Booking `/booking/today/peers`, Partner
+    `/crm/staff/v1/today/peers`), which forwards the person's own WORKFORCE access token it verified for this request.
+    Accepted clients (WORKFORCE only, access tokens only). CIS accepts booking-staff and crm-staff; Booking accepts
+    cis-admin and crm-staff; Partner accepts cis-admin and booking-staff. Each serve route refuses the app's own
+    client, breakglass, academy-web, every preview client, the PARTNER, EXTERNAL and M2M pools and ID tokens
+    (401 when the token does not verify, 403 wrong_audience for a verified token of another client). A token whose
+    `scope` holds `aws.cognito.signin.user.admin` is refused 403 scope_refused (Phase A and Phase B). A view-as header
+    is refused 403 view_as_refused. Phase B (before the first prod environment or paying tenant) adds the
+    audience-bound token (`aud` = the workqueue resource, scope `workqueue/counts.read`).
+    Authorization. The receiving app recomputes the person's grants read-only (no provisioning, binding, last-seen,
+    last-login or audit row) and counts each queue with the same WHERE as the list page the queue links to. A person
+    with no group, no row or an inactive row in this app is not an error: 200 with `access` none and no queues.
+    `link_required`: a valid group but never signed in to that app (Booking only; CIS cannot tell, it answers none).
+    `mfa_required`: the owning app's administrator MFA rule refused the session.
+    Shape. No query string (400 no_params), GET only (405), `Cache-Control: no-store`, no CORS headers, strict body.
+    `key` comes from the closed per-app enum of the registry `docs/contracts/rules/workqueue.registry.v1.json` (byte
+    copy in each app); a consumer drops unknown keys. Peers never send links: the consumer builds the link from its
+    configured peer host, the registry path and its static query. `counted`, `late`, `due_today` are integers 0 to
+    100000 or null (null: the queue has no due-date concept, or the queue could not be read, `available` false).
+    Never money, names, ids, an oldest time, filters or free text (CI field policy). Limits: per person and per peer
+    client per minute (429 rate_limited with Retry-After; in memory per task, so the effective limit is the number of
+    tasks times the setting); switched off: 503 workqueue_disabled.
+  x-aa-contract: workqueue.counts.v1
+  x-aa-producer: AA-CIS-App, AA-Booking, AA-Partner
+  x-aa-consumers: [AA-CIS-App, AA-Booking, AA-Partner]
+  x-aa-issues: [AA-1389, AA-1390]
+security:
+  - workforceAccessToken: []
+paths:
+  /workqueue/v1/counts:
+    get:
+      operationId: getCisWorkqueueCounts
+      summary: CIS open-item counts of the caller (booking-staff or crm-staff token)
+      responses: &countsResponses
+        "200":
+          description: Counts of the caller's queues in this app (access none = no queues)
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkqueueCounts"}
+        "400": {$ref: "#/components/responses/Refused"}
+        "401": {$ref: "#/components/responses/Refused"}
+        "403": {$ref: "#/components/responses/Refused"}
+        "405": {$ref: "#/components/responses/Refused"}
+        "429": {$ref: "#/components/responses/Refused"}
+        "503": {$ref: "#/components/responses/Refused"}
+  /booking/workqueue/v1/counts:
+    get:
+      operationId: getBookingWorkqueueCounts
+      summary: Booking open-item counts of the caller (cis-admin or crm-staff token)
+      responses: *countsResponses
+  /crm/workqueue/v1/counts:
+    get:
+      operationId: getPartnerWorkqueueCounts
+      summary: Partner open-item counts of the caller (cis-admin or booking-staff token)
+      responses: *countsResponses
+components:
+  securitySchemes:
+    workforceAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The person's own WORKFORCE access token, relayed by the calling app's API (never by a browser).
+  responses:
+    Refused:
+      description: A refusal with a fixed code, never a peer error body or free text
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Refusal"}
+  schemas:
+    WorkqueueCounts:
+      type: object
+      additionalProperties: false
+      required: [contract, app, checked_at, access, queues]
+      properties:
+        contract: {type: string, const: workqueue.counts.v1}
+        app: {type: string, enum: [cis, booking, partner]}
+        checked_at: {type: string, format: date-time, description: When the serving app counted (UTC)}
+        access:
+          type: string
+          enum: [granted, none, link_required, mfa_required]
+        queues:
+          type: array
+          maxItems: 64
+          items: {$ref: "#/components/schemas/QueueCount"}
+    QueueCount:
+      type: object
+      additionalProperties: false
+      required: [key, band, counted, late, due_today, available]
+      properties:
+        key: {type: string, pattern: "^[a-z][a-z0-9_]{1,63}$", description: A key of the app's closed registry enum}
+        band: {type: string, enum: [late, due_today, decide, do, watch]}
+        counted: {$ref: "#/components/schemas/Count"}
+        late: {$ref: "#/components/schemas/Count"}
+        due_today: {$ref: "#/components/schemas/Count"}
+        available: {type: boolean, description: False when the queue could not be counted (its counts are null)}
+    Count:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 100000
+    Refusal:
+      type: object
+      additionalProperties: false
+      required: [detail]
+      properties:
+        detail:
+          type: string
+          enum: [no_params, missing_bearer_token, invalid_token, wrong_audience, scope_refused, view_as_refused,
+                 rate_limited, workqueue_disabled, auth_unavailable, unavailable, method_not_allowed,
+                 "Method Not Allowed"]

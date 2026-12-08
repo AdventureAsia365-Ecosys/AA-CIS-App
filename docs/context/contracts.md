@@ -258,3 +258,32 @@ address limit minus one), the limit the academy web applies to each of its visit
 P4b. Tests: `tests/unit/test_aa1105_learn_api.py` (bodies validated against the contract copy
 `docs/contracts/learn.http.v1.openapi.yaml`, pinned by sha256), `tests/unit/test_aa1105_learn_rules.py`,
 `tests/integration/test_aa1105_learn_store.py`.
+
+### Cross-app open-item counts (AA-1389, root ADR 0025 decision 6, contract workqueue.counts.v1)
+
+`GET /workqueue/v1/counts` (`api/routers/workqueue.py`, counters `api/services/workqueue_counts.py`) answers the
+Booking and CRM Today relays: what waits for one staff member in CIS, counts only. **Its own route class
+`workqueue`**, outside `STAFF_PATH_PREFIXES` like `/learn/v1`: its own verifier (`api/core/workqueue_identity.py`),
+WORKFORCE x {`booking-staff`, `crm-staff`} only (Dev client ids are code constants, used only while `ENVIRONMENT`
+is dev / test / local, with the env overrides `COGNITO_BOOKING_STAFF_CLIENT_ID` / `COGNITO_CRM_STAFF_CLIENT_ID`; a
+missing value outside Dev or a value equal to a CIS client fails closed, 503).
+The peer clients are never in `cis_staff_issuers()`. Refusals: a query string 400 `no_params`, no Bearer or a bad
+token 401, a CIS client (`cis-admin`, `breakglass`, preview), `academy-web` or another pool 403 `wrong_audience`, the
+self-service scope `aws.cognito.signin.user.admin` 403 `scope_refused`, a view-as header 403 `view_as_refused`,
+30 a minute per person and 300 per peer client 429 `rate_limited` (in memory per task; both windows checked before
+either is counted), the switch off 503 `workqueue_disabled`. **The person**: no CIS group is 200 `access: none` at
+once (no directory read, no `staff_identity_refused` line); else `resolve_staff(..., bind=False)`: the row by `(iss, sub)` only (never the
+first link by e-mail, no `last_login_at`, its own cache keyed by `(iss, sub, client_id, grant fingerprint)` without
+negative entries), then the pilot fence, E2E caps, custom role and `staff_mfa.check`. No CIS group, an unknown,
+never-linked or inactive row: 200 `access: none` (CIS cannot tell "never signed in" without the e-mail lookup, so it
+never answers `link_required`); the MFA rule: `access: mfa_required`. **Queues** are the My work tiles
+(`tiles_for`, so the business owner never gets `ops_open_problems`) whose keys are in the registry
+`docs/contracts/rules/workqueue.registry.v1.json` (byte copy of the root), each counted by its tile counter in one
+READ ONLY transaction (`statement_timeout` 1500 ms, a savepoint per counter; a failed counter answers
+`available: false`, never 0; one 1.8 s deadline for every counter of a request, a counter that would start after it
+answers `available: false`). Switches: the admin settings `cis.platform.workqueue.serve_enabled`, `.serve_per_minute`,
+`.serve_per_client_per_minute` (CIS 534, Platform > Settings, single approval: one admin action, audited, read through
+`settings.aget` so an "off" applies on the next request in the approving task and within 30 s elsewhere; clamped in
+code; unreadable = off). Outside dev / test / local the switch reads as off until root ADR 0025 Phase B is live
+(`PHASE_B_LIVE`, a code change). The live route also needs the API Gateway resource `/workqueue/v1/counts`
+(AA-CIS-Infra).

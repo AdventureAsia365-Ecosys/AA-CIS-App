@@ -96,6 +96,8 @@ function Thumbs({ urls, h = 56 }: { urls: string[]; h?: number }) {
   );
 }
 
+// A link inside running text is underlined, not told apart by its colour alone (axe link-in-text-block, WCAG 1.4.1).
+const inTextLink = { color: K.accentDeep, textDecoration: "underline", textUnderlineOffset: 2 } as const;
 const selectStyle = { padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 8, border: `1px solid ${K.line}`, fontFamily: sans, fontSize: TYPE.small };
 
 // AA-1006: the per-country table is a kit DataTable too; a click on a row opens that country's tours (the Tours tab
@@ -320,7 +322,7 @@ export default function PhotosPage() {
           description={t("description")}
           actions={
             <>
-              <Select value={country} onChange={e => { setCountry(e.target.value); setOffset(0); }} style={selectStyle}>
+              <Select aria-label={t("countryFilter")} value={country} onChange={e => { setCountry(e.target.value); setOffset(0); }} style={selectStyle}>
                 <option value="">{t("allCountries")}</option>
                 {countries.map(c => <option key={c.country} value={c.country}>{c.country}</option>)}
               </Select>
@@ -382,7 +384,7 @@ export default function PhotosPage() {
                           {c.status ?? t("notRun")}
                         </Badge>
                         {c.errors != null && <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{t("errShort", c.errors)}</span>}
-                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ color: K.accentDeep, fontSize: TYPE.caption }}>{t("job")}</a>}
+                        {c.job_id && <a href={`/admin/jobs?job=${c.job_id}`} style={{ ...inTextLink, fontSize: TYPE.caption }}>{t("job")}</a>}
                       </span>
                     ))}
                   </div>
@@ -396,7 +398,7 @@ export default function PhotosPage() {
                 <div style={{ fontSize: TYPE.small, color: K.body }}>
                   <Badge tone={lastJob.status === "succeeded" ? "success" : lastJob.status === "failed" ? "danger" : "warning"}>{lastJob.status}</Badge>{" "}
                   {t("jobTimes", fmtTime(lastJob.created_at), fmtTime(lastJob.finished_at))}{" "}
-                  <a href={`/admin/jobs?job=${lastJob.id}`} style={{ color: K.accentDeep }}>{t("jobId", lastJob.id.slice(0, 8))}</a>
+                  <a href={`/admin/jobs?job=${lastJob.id}`} style={inTextLink}>{t("jobId", lastJob.id.slice(0, 8))}</a>
                   {lastJob.error && <div style={{ color: K.danger, marginTop: SPACE.xs, fontFamily: mono, fontSize: TYPE.caption }}>{lastJob.error}</div>}
                 </div>
               ) : <div style={{ fontSize: TYPE.small, color: K.muted }}>{t("noSync")}</div>}
@@ -423,7 +425,7 @@ export default function PhotosPage() {
         {tab === "folders" && (
           <>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md }}>
-              <Select value={folderFilter} onChange={e => setFolderFilter(e.target.value)} style={selectStyle}>
+              <Select aria-label={t("folderFilter")} value={folderFilter} onChange={e => setFolderFilter(e.target.value)} style={selectStyle}>
                 <option value="all">{t("allFolders", folders.length)}</option>
                 <option value="unmatched">{t("notMatchedFolders", folders.filter(f => !f.tour_id).length)}</option>
                 <option value="matched">{t("matchedFolders", folders.filter(f => !!f.tour_id).length)}</option>
@@ -448,7 +450,7 @@ export default function PhotosPage() {
                     </div>
                     {assignFolder && assignFolder.folder_path === f.folder_path && assignFolder.country === f.country ? (
                       <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center" }}>
-                        <Select value={pickTour} onChange={e => setPickTour(e.target.value)} style={{ ...selectStyle, maxWidth: 320 }}>
+                        <Select aria-label={t("tourPicker")} value={pickTour} onChange={e => setPickTour(e.target.value)} style={{ ...selectStyle, maxWidth: 320 }}>
                           <option value="">{t("chooseTour")}</option>
                           {tourOpts.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
                         </Select>
@@ -471,7 +473,7 @@ export default function PhotosPage() {
         {tab === "gallery" && (
           <>
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
-              <Select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} style={selectStyle}>
+              <Select aria-label={t("statusFilter")} value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} style={selectStyle}>
                 <option value="">{t("allStatuses")}</option>
                 {Object.keys(STATUS_COLOR).map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
               </Select>

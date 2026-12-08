@@ -112,6 +112,11 @@ export const PH = defineMessages(
     placeValue: (name: string) => `Place: ${name}`,
     reject: "Reject",
     noPhotos: "No photos for this filter.",
+    // The names of the page's drop-downs (a select needs an accessible name: axe select-name, WCAG 4.1.2).
+    countryFilter: "Country",
+    folderFilter: "Folders to show",
+    tourPicker: "Tour for this folder",
+    statusFilter: "Photo status",
   },
   {
     tabOverview: "Tổng quan",
@@ -221,5 +226,9 @@ export const PH = defineMessages(
     placeValue: (name: string) => `Địa điểm: ${name}`,
     reject: "Loại",
     noPhotos: "Không có ảnh nào với bộ lọc này.",
+    countryFilter: "Quốc gia",
+    folderFilter: "Thư mục hiển thị",
+    tourPicker: "Tour cho thư mục này",
+    statusFilter: "Trạng thái ảnh",
   },
 );
