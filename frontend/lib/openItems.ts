@@ -1,0 +1,94 @@
+// frontend/lib/openItems.ts
+// AA-1254 (root ADR 0025 "Today inbox", decision 2) — the CIS Today page (/admin/today) turns its one source, the My
+// work summary with ?items (open_items.v1: api/routers/admin_my_work.py + api/services/open_items.py), into the rows
+// of the kit NeedsYouNow. Pure, tested in lib/openItems.test.mjs.
+//
+// Rules:
+// - The owning app counts: a row shows the count the backend sent, never a recount.
+// - A queue whose whole count fits in the items the backend listed shows as its named items (one row each, one link);
+//   a larger queue shows as ONE queue row (its count, its oldest item's due time, the list page with the same filter),
+//   so the total never counts a queue twice ("a large backlog is one folded row").
+// - Bands come from the backend (late, due_today, decide, do, watch); a band this build does not know falls back to
+//   the tile's group (approve -> decide, work and platform -> do, watch -> watch).
+// - The business owner (viewer.is_business_owner) does not see the Engineering rows (platform problems) or the deploy
+//   chip: a display filter only, the backend already leaves the platform tile out for her.
+// - The bell's unread alerts are one Keep an eye on row (shown, never in the total).
+
+import type { NeedsBand, NeedsRow } from "../app/_kit/core/needsYouNow.ts";
+import { knownTiles, tileHref, type MyWorkSummary, type MyWorkTile, type OpenItem } from "./myWork.ts";
+
+const KNOWN_BANDS: readonly string[] = ["late", "due_today", "decide", "do", "watch"];
+const GROUP_BAND: Record<string, NeedsBand> = { approve: "decide", work: "do", platform: "do", watch: "watch" };
+
+/** The groups shown under Engineering (hidden for the business owner). */
+export const ENGINEERING_GROUPS: readonly string[] = ["platform"];
+
+export interface TodayText {
+  /** The queue's name for a key ("Review Queue: ready to review"). */
+  queueLabel: (key: string) => string;
+  /** The row action's label ("Open"). */
+  open: string;
+  /** The name of the unread alerts row. */
+  alerts: string;
+}
+
+/** The band of a tile (or of an item of that tile). */
+export function bandFor(band: string | undefined | null, group: string | undefined | null): NeedsBand {
+  if (band && KNOWN_BANDS.includes(band)) return band as NeedsBand;
+  return GROUP_BAND[group ?? ""] ?? "do";
+}
+
+/** Engineering rows are hidden for the business owner. */
+export function hidesEngineering(summary: Pick<MyWorkSummary, "viewer"> | null | undefined): boolean {
+  return summary?.viewer?.is_business_owner === true;
+}
+
+/** True when the queue shows as its named items: every item waiting was listed. */
+export function showsItems(tile: MyWorkTile): boolean {
+  const items = tile.items ?? [];
+  return tile.available && items.length > 0 && tile.count !== null && tile.count <= items.length;
+}
+
+function itemRow(tile: MyWorkTile, item: OpenItem, text: TodayText): NeedsRow {
+  return {
+    kind: "item", id: `${tile.key}:${item.id}`, source: "cis", band: bandFor(item.band, tile.group),
+    type: item.type, title: item.label, reason: text.queueLabel(tile.key), since: item.entered_at ?? null,
+    dueAt: item.due_at ?? null, action: { label: text.open, href: item.href },
+  };
+}
+
+function queueRow(tile: MyWorkTile, path: string, text: TodayText): NeedsRow {
+  return {
+    kind: "queue", id: tile.key, source: "cis", band: bandFor(tile.band, tile.group), label: text.queueLabel(tile.key),
+    count: tile.available ? (tile.count ?? 0) : null, available: tile.available, oldestAt: tile.oldest_at,
+    dueAt: tile.due_at ?? null, countsTowardTotal: tile.counts_toward_total !== false,
+    href: tile.href || tileHref({ path }, tile.filter), actionLabel: text.open,
+  };
+}
+
+/** The NeedsYouNow rows of the Today page. */
+export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText): NeedsRow[] | undefined {
+  if (!summary) return undefined;
+  const hide = hidesEngineering(summary);
+  const rows: NeedsRow[] = [];
+  for (const { tile, def } of knownTiles(summary)) {
+    if (hide && ENGINEERING_GROUPS.includes(tile.group ?? "")) continue;
+    if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
+    else rows.push(queueRow(tile, def.path, text));
+  }
+  if (summary.alerts) {
+    rows.push({
+      kind: "queue", id: "alerts_unread", source: "cis", band: "watch", label: text.alerts, count: summary.alerts.count,
+      oldestAt: summary.alerts.oldest_at ?? null, countsTowardTotal: false, href: summary.alerts.href,
+      actionLabel: text.open,
+    });
+  }
+  return rows;
+}
+
+/** The deploy chip to show, or null (no chip for a caller without it, and never for the business owner). */
+export function deployChip(summary: MyWorkSummary | null | undefined): "hold" | "clear" | "unknown" | null {
+  const hold = summary?.deploy_hold;
+  if (!hold || hidesEngineering(summary)) return null;
+  return hold.state === "hold" || hold.state === "clear" ? hold.state : "unknown";
+}

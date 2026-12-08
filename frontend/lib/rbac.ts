@@ -58,6 +58,8 @@ const MY_WORK: StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
 // AA-1156 / AA-1190 (S295 D1) — these roles land on My work after sign-in, admin included (Overview is one click away:
 // Home group, the platform tile); the viewer keeps the Review Queue.
 const MY_WORK_LANDING: readonly StaffRole[] = ["admin", "content_lead", "content", "tenant_qa"];
+// AA-1254 (root ADR 0025): the landing page of those roles is Today (My work redirects there).
+export const TODAY_PAGE = "/admin/today";
 // The capabilities that open My work (the backend route's any_of, api/core/staff_authz.py POLICY).
 const MY_WORK_CAPS: Capability[] = [
   "review.act", "content.write", "quality.write", "settings.approve", "compliance.write", "tenant.write", "ops.write",
@@ -157,7 +159,8 @@ export const PAGE_RULES: PageRule[] = [
   { prefix: "/admin/overview", caps: ["ops.read"], roles: ["admin"] },          // AA-664
   { prefix: "/admin/data-coverage", caps: ["ops.read"], roles: ["admin"] },     // AA-992 — counts from raw upload to CRM (incl. CRM)
   { prefix: "/admin/reports", caps: ["ops.read"], roles: ["admin"] },          // AA-1003 — report register, KPI scorecard runs
-  { prefix: "/admin/my-work", caps: MY_WORK_CAPS, roles: MY_WORK },            // AA-1156 / AA-1190 — the landing page: the caller's queues (tiles by capability)
+  { prefix: "/admin/today", caps: MY_WORK_CAPS, roles: MY_WORK },              // AA-1254 — Today, the landing page: the caller's queues (open_items.v1)
+  { prefix: "/admin/my-work", caps: MY_WORK_CAPS, roles: MY_WORK },            // AA-1156 / AA-1190 — now a 307 to /admin/today (next.config.ts)
   // AA-1039 (S266): also the Tenants group pages /admin/tenants/agencies (was /admin/platform/agencies) and
   // /admin/tenants/data-erasure (was /admin/data-erasure).
   // AA-1035 R2: the more specific Tenants pages first (pageRule takes the first match); the directory and Tenant 360
@@ -202,6 +205,8 @@ export const PAGE_RULES: PageRule[] = [
   // AA-898 — docs catalog reader (synced by root CI). AA-1133 B7 (tech lead S283: "all staff after fix"): every staff
   // role reads it (backend docs.read); owner-only pages stay filtered by the backend, the feedback view stays admin.
   { prefix: "/admin/docs", caps: ["docs.read"], roles: EVERY_STAFF },
+  // AA-1254: the bell's "View all" (every staff role; the backend scopes the rows by role)
+  { prefix: "/admin/notifications", caps: ["notifications.read"], roles: EVERY_STAFF },
   // AA-883 — Platform pages (staff directory first). Matches /admin/platform and /admin/platform/…
   // only, never a sibling such as /admin/platform-x (pageRule compares prefix or prefix + "/").
   // AA-1170 — Platform › Compliance (readiness per framework): compliance.read (admin at first; a custom role may hold
@@ -428,7 +433,7 @@ export function canWriteAdminPath(subject: StaffSubject, method: string, path: s
 export function landingPage(subject: StaffSubject): string {
   const role = subjectRole(subject);
   if (isCustomRole(role)) return customLanding(capabilitiesOf(subject));   // AA-1155
-  if (MY_WORK_LANDING.includes(role as StaffRole)) return "/admin/my-work";   // AA-1156, AA-1190 (admin too)
+  if (MY_WORK_LANDING.includes(role as StaffRole)) return TODAY_PAGE;   // AA-1156, AA-1190 (admin too), AA-1254 Today
   if (role === "customer_success" || role === "support" || role === "finance") return "/admin/tenants";   // AA-1035
   if (role === "ai_ops") return "/admin/ai-gateway";
   return "/admin/review";
@@ -525,7 +530,7 @@ export const CAPABILITIES: readonly Capability[] = Array.from(new Set(Object.val
  *  roles' order: My work (AA-1190: also for ops.read), Tenants, AI gateway, Review Queue, else the docs). */
 function customLanding(caps: readonly Capability[]): string {
   const holds = (...c: Capability[]) => c.some((x) => caps.includes(x));
-  if (holds(...MY_WORK_CAPS)) return "/admin/my-work";   // AA-1190: ops.read too (was Overview)
+  if (holds(...MY_WORK_CAPS)) return TODAY_PAGE;   // AA-1190: ops.read too (was Overview); AA-1254 Today
   if (holds("tenant.read", "tenant.book.read", "billing.read")) return "/admin/tenants";
   if (holds("spend.read")) return "/admin/ai-gateway";
   if (holds("content.read")) return "/admin/review";

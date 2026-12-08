@@ -44,9 +44,10 @@ test("2. My work opens to exactly the roles with a tile", () => {
   for (const r of ["viewer", "finance", "support", "customer_success", "ai_ops"]) assert.ok(!page.includes(r), r);
 });
 
-test("3. landing pages: admin and content roles My work, viewer Review Queue; never a refused page", () => {
-  for (const r of ["admin", "content", "content_lead", "tenant_qa"]) assert.equal(landingPage(r), "/admin/my-work", r);
-  assert.equal(landingPage({ role: "custom_ops", capabilities: ["ops.read"] }), "/admin/my-work");
+test("3. landing pages: admin and content roles Today (AA-1254, was My work), viewer Review Queue; never a refused page", () => {
+  for (const r of ["admin", "content", "content_lead", "tenant_qa"]) assert.equal(landingPage(r), "/admin/today", r);
+  assert.equal(landingPage({ role: "custom_ops", capabilities: ["ops.read"] }), "/admin/today");
+  assert.ok(canSeePage({ role: "custom_ops", capabilities: ["ops.read"] }, "/admin/today"));
   assert.ok(canSeePage({ role: "custom_ops", capabilities: ["ops.read"] }, "/admin/my-work"));
   assert.equal(landingPage("viewer"), "/admin/review");
   for (const r of STAFF_ROLES) assert.ok(canSeePage(r, landingPage(r)), `${r} lands on ${landingPage(r)}`);

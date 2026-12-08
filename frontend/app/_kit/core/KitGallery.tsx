@@ -477,10 +477,10 @@ function NeedsDemo() {
       action: { label: t("needsReview"), href: go } },
     { kind: "queue", id: "agency-invoices", source: "booking", band: "due_today", label: t("needsInvoices"), count: 3,
       oldestAt: "2026-10-06T01:00:00Z", dueAt: "2026-10-09T17:00:00Z", href: go },
-    { kind: "queue", id: "covers", source: "cis", band: "waiting", label: t("needsCovers"), count: 312,
+    { kind: "queue", id: "covers", source: "cis", band: "do", label: t("needsCovers"), count: 312,
       oldestAt: "2026-09-30T00:00:00Z", href: go, actionLabel: t("needsOpenOldest") },
     ...[2, 3, 4].map((i): NeedsRow => ({
-      kind: "item", id: `tour-${DEMO_TRIPS[i].id}`, source: "cis", band: "waiting", type: t("needsTypeTour"),
+      kind: "item", id: `tour-${DEMO_TRIPS[i].id}`, source: "cis", band: "decide", type: t("needsTypeTour"),
       title: DEMO_TRIPS[i].name, reason: t("needsTourReason"), since: `2026-10-0${i + 3}T08:00:00Z`,
       action: { label: t("needsReview"), href: go },
     })),

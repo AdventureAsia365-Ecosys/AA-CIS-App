@@ -89,6 +89,27 @@ export function safeNextPath(raw: string | null | undefined): string {
 }
 
 /**
+ * AA-1254 (root ADR 0025 decision 9: deep links survive sign-in): where a sign-in lands. A same-site admin page the
+ * person asked for before signing in (`/login?next=…`, kept through the sealed OAuth transaction), else
+ * POST_LOGIN_PATH (the retired dashboard, which the proxy sends on to the role's landing page). Only /admin pages, no
+ * dot segments and no encoded separators, so the value can never leave the admin app or reach an API route.
+ */
+export function signInReturnPath(raw: string | null | undefined): string {
+  const safe = safeNextPath(raw);
+  if (safe === POST_LOGIN_PATH) return POST_LOGIN_PATH;
+  if (!(safe === "/admin" || safe.startsWith("/admin/") || safe.startsWith("/admin?"))) return POST_LOGIN_PATH;
+  if (/(^|\/)\.{1,2}(\/|$|\?|#)/.test(safe) || /%2e|%2f|%5c/i.test(safe)) return POST_LOGIN_PATH;
+  return safe;
+}
+
+/** The `next` query value of the sign-in page for the page the proxy refused without a session (none for the
+ *  default landing). */
+export function loginNextFor(pathname: string, search: string): string | null {
+  const target = signInReturnPath(pathname + search);
+  return target === POST_LOGIN_PATH || target === "/admin" ? null : target;
+}
+
+/**
  * LEGACY_ADMIN_LOGIN_ENABLED (ADR 0006 D3): gates only the CIS UI password login. AA-816 S2: default OFF,
  * like the API (api/core/staff_identity.py legacy_login_enabled), which refuses every HS256 session on
  * /auth/verify-admin unless its own flag is on, so a password form here could no longer sign anyone in. Only an

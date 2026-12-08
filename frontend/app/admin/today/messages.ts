@@ -1,13 +1,23 @@
-// app/admin/my-work/messages.ts — AA-1156 / AA-1190: the My work page (the landing page: what waits for the signed-in
-// person, in bands), English and Vietnamese. The tile keys match lib/myWork.ts MY_WORK_TILES (and the backend's TILES).
+// app/admin/today/messages.ts — AA-1156 / AA-1190 My work, AA-1254 Today (the landing page: what waits for the
+// signed-in person, in bands Late, Due today, Decide, Do, Keep an eye on), English and Vietnamese. The tile keys match
+// lib/myWork.ts MY_WORK_TILES (and the backend's TILES).
 
 import { defineMessages } from "../../_kit/core/i18n";
 
 export const MY_WORK = defineMessages(
   {
-    title: "My work",
-    description: "What is waiting for you. Each tile opens its page with the same filter, so the number there matches "
-      + "the number here.",
+    title: "Today",
+    description: "What is waiting for you, the most urgent first. Each row opens its page with the same filter, so the "
+      + "number there matches the number here.",
+    deployHold: "Deploys: hold",
+    deployClear: "Deploys: clear",
+    deployUnknown: "Deploys: not checked",
+    deployHoldTitle: (reasons: string) => `Do not merge or deploy backend now: ${reasons}`,
+    deployClearTitle: "No CIS job is queued or running and no rerun wave is open.",
+    deployUnknownTitle: "The deploy gate could not be read. Check Jobs before a deploy.",
+    alertsUnread: "Unread alerts",
+    engineeringHidden: "Engineering rows are hidden on your Today page.",
+    nextWatch: (label: string, n: number) => `${label}: ${n} waiting`,
     bandApprove: "Needs your approval",
     bandApproveDesc: "Changes another person made that you may approve. Your own proposals are left out while a second "
       + "person must approve them.",
@@ -72,8 +82,18 @@ export const MY_WORK = defineMessages(
     coverShare: (have: number, total: number) => `${have} of ${total} live tours have a cover`,
   },
   {
-    title: "Việc của tôi",
-    description: "Những việc đang chờ bạn. Mỗi ô mở đúng trang với cùng bộ lọc, nên con số ở đó khớp với con số ở đây.",
+    title: "Hôm nay",
+    description: "Những việc đang chờ bạn, việc gấp nhất trước. Mỗi dòng mở đúng trang với cùng bộ lọc, nên con số ở "
+      + "đó khớp với con số ở đây.",
+    deployHold: "Deploy: tạm dừng",
+    deployClear: "Deploy: được",
+    deployUnknown: "Deploy: chưa kiểm được",
+    deployHoldTitle: (reasons: string) => `Chưa merge hay deploy backend lúc này: ${reasons}`,
+    deployClearTitle: "Không có job CIS nào đang chờ hay đang chạy và không có wave chạy lại nào đang mở.",
+    deployUnknownTitle: "Không đọc được cổng deploy. Xem trang Jobs trước khi deploy.",
+    alertsUnread: "Cảnh báo chưa đọc",
+    engineeringHidden: "Các dòng kỹ thuật được ẩn trên trang Hôm nay của bạn.",
+    nextWatch: (label: string, n: number) => `${label}: ${n} đang chờ`,
     bandApprove: "Cần bạn duyệt",
     bandApproveDesc: "Thay đổi do người khác lập mà bạn được duyệt. Đề xuất của chính bạn không tính khi cần người thứ "
       + "hai duyệt.",

@@ -132,6 +132,7 @@ const UNLISTED = new Set([
   "/admin/content-workspace/[tourId]",       // AA-1148: a hand-made tour, opened from the content workspace list
   "/admin/content-workspace/supplier-links", // AA-1148: Supplier links of the content workspace list
   "/admin/review/[id]",                      // AA-1376: one review, opened from a Review Queue row
+  "/admin/notifications",                    // AA-1254: the bell's "View all" (topbar, every page)
 ]);
 
 test("5. every admin page is in the nav or reached from another page", () => {
@@ -200,10 +201,11 @@ test("8. every nav label has an English and a Vietnamese row", () => {
 test("9. a content worker sees the AA Catalogue group only; the viewer sees its read pages", () => {
   for (const role of ["content"]) {
     const groups = ADMIN_IA.filter((g) => g.items.some((i) => !i.hidden && canSeeNavItem(role, i))).map((g) => g.label);
-    // AA-1133 B7: plus the Docs reader, every staff role's page (the only Platform item it sees); AA-1156: Home › My work
+    // AA-1133 B7: plus the Docs reader, every staff role's page (the only Platform item it sees); AA-1156: Home › My work,
+    // AA-1254: now Home › Today
     assert.deepEqual(groups, ["Home", "AA Catalogue", "Platform"], role);
     const home = ADMIN_IA.find((g) => g.label === "Home").items.filter((i) => canSeeNavItem(role, i));
-    assert.deepEqual(home.map((i) => i.href), ["/admin/my-work"], role);
+    assert.deepEqual(home.map((i) => i.href), ["/admin/today"], role);
     const platform = ADMIN_IA.find((g) => g.label === "Platform").items.filter((i) => canSeeNavItem(role, i));
     // AA-1366 follow-up: plus Security, the person's own page (test 14)
     assert.deepEqual(platform.map((i) => i.href), ["/security", "/admin/docs"], role);

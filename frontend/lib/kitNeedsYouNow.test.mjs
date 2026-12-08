@@ -82,8 +82,10 @@ const ok = (id, extra = {}) => ({ id, label: id.toUpperCase(), state: "ok", chec
 // ── 1. rules ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("bands: the display order, and an unknown band reads as waiting (a newer server never hides a row)", () => {
-  assert.deepEqual([...N.NEEDS_BANDS], ["late", "due_today", "waiting", "watch"]);
-  assert.equal(N.bandOf({ band: "decide" }), "waiting");
+  assert.deepEqual([...N.NEEDS_BANDS], ["late", "due_today", "decide", "do", "waiting", "watch"]);
+  assert.equal(N.bandOf({ band: "decide" }), "decide");
+  assert.equal(N.bandOf({ band: "do" }), "do");
+  assert.equal(N.bandOf({ band: "someday" }), "waiting");
   assert.equal(N.bandOf({ band: "late" }), "late");
 });
 
