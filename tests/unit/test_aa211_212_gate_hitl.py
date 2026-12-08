@@ -135,6 +135,14 @@ _GATE_CLEAN = {"generated_content_id": GCID, "human_edited": False, "fix_pass_ap
                "failure_codes": [], "brand_audit_status": "pass", "brand_audit_codes": []}
 
 
+@pytest.fixture(autouse=True)
+def decision_audit():
+    """AA-1368: the JWT approve / reject write one review.decided row after the decision (its own connection); kept
+    out of the mocked conn's fetchrow sequence here, asserted by the two claim tests below."""
+    with patch("services.quality.review_assignment.record_decision", new=AsyncMock()) as rec:
+        yield rec
+
+
 def _make_pool(conn):
     ctx = AsyncMock()
     ctx.__aenter__ = AsyncMock(return_value=conn)
@@ -152,7 +160,7 @@ def _make_request(pool):
 
 
 @pytest.mark.asyncio
-async def test_approve_null_token_exports_once_then_409_on_second_call():
+async def test_approve_null_token_exports_once_then_409_on_second_call(decision_audit):
     """NULL token → direct export; second approve claims nothing → 409, export still once.
 
     This is the EventBridge-double-fire regression test: process_export (NOT idempotent against
@@ -178,12 +186,15 @@ async def test_approve_null_token_exports_once_then_409_on_second_call():
         assert first["exported"] is True
         assert first["sf_notified"] is False
         mock_export.assert_awaited_once_with(str(GCID), contract_exit="approve", lock_by="admin")
+        assert decision_audit.await_args.args[1:] == (REVIEW_ID, "sell")
+        assert decision_audit.await_args.kwargs["actor"] == f"jwt:{MASTER_TENANT}"
 
         with pytest.raises(HTTPException) as exc:
             await v1_pipeline.approve_review(REVIEW_ID, req, TENANT)
         assert exc.value.status_code == 409
-        # double-fire guard holds: export NOT called again
+        # double-fire guard holds: export NOT called again, and the refused second approve is no decision
         assert mock_export.call_count == 1
+        assert decision_audit.await_count == 1
 
 
 @pytest.mark.asyncio
@@ -211,7 +222,7 @@ async def test_approve_with_token_uses_sfn_not_export():
 
 
 @pytest.mark.asyncio
-async def test_reject_claims_then_409_and_never_exports():
+async def test_reject_claims_then_409_and_never_exports(decision_audit):
     """pending → rejected; second reject → 409; process_export never called."""
     from api.routers import v1_pipeline
 
@@ -235,10 +246,13 @@ async def test_reject_claims_then_409_and_never_exports():
         assert first["status"] == "rejected"
         assert first["sf_notified"] is False
         mock_reject.assert_awaited_once_with(conn, TOUR_ID)
+        assert decision_audit.await_args.args[1:] == (REVIEW_ID, "fix")
+        assert decision_audit.await_args.kwargs["has_note"] is False
 
         with pytest.raises(HTTPException) as exc:
             await v1_pipeline.reject_review(REVIEW_ID, req, TENANT)
         assert exc.value.status_code == 409
+        assert decision_audit.await_count == 1
 
     mock_export.assert_not_called()
 
