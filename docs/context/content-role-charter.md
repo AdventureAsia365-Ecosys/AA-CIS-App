@@ -17,7 +17,7 @@ The Staff page preset **Content + B2B desk** (`content_b2b_desk`) gives her, in 
 
 | App | Role | What it is |
 | --- | --- | --- |
-| CIS | `custom_content_writer` "Content writer" (custom role, based on Content Lead) | The CIS "Content" custom role without publishing, without tour lifecycle (go live, retire, trip pages, AA content for agencies), without Tenant QA writes and without paid wave reruns. Plus Photos and Places / Place cards. |
+| CIS | `custom_content_writer` "Content writer" (custom role, based on Content Lead) | The CIS "Content" custom role without publishing, without tour lifecycle (go live, retire, trip pages, AA content for agencies), without Tenant QA writes, without paid wave reruns, without live atom edits and without agency takedowns. Plus Photos and Places / Place cards. |
 | Booking | `custom_b2b_desk` "B2B desk" (custom role, cloned from Sales) | Sales without `bill.read`: the B2B desk, trip cases, customers, supplier requests and operations, never supplier bills, payouts or bank details. |
 | CRM | none | No CRM staff role. |
 
@@ -36,7 +36,7 @@ otherwise. Neither preset ever sets the owner flag.
 ## Pages she opens
 
 - CIS: My work, Upload, S1 rewrite, Review Queue, Master content (read), Content workspace, Supply content, Facts
-  (read), Reference prices (read), Photos, Places (read only), Place cards, Atoms & routes, Docs.
+  (read), Reference prices (read), Photos, Places (read only), Place cards, Docs.
 - Booking: the B2B desk, trip cases, customers, operations and supplier requests, the catalogue (read), pricing (read,
   to quote).
 - Never: CIS Platform, Tenants, AI & spend, Jobs, Settings registry; Booking supplier bills and payouts, supplier bank
@@ -48,6 +48,7 @@ otherwise. Neither preset ever sets the owner flag.
 | --- | --- | --- |
 | Tour text | Save drafts, rewrite, edit, reject, dismiss, label claims | Publish a version (Review Queue approve or publish, promote, a draft's publish): 403 `approval_required` |
 | Tour lifecycle | Nothing | Go live, retire, trash, restore, trip pages, AA content for agencies (`master.admin`) |
+| Atoms and agency pieces | Read | Edit or delete a published tour's atom text, run atomize (`atoms.write`); take an agency's published piece down (`a4.unpublish`) |
 | Photos | Sync, assign, match to places, backfill renditions | — |
 | Places | Read coverage, validity, lines and merges | Any fix, backfill, shape, merge, dedupe or relocate (`ops.write`) |
 | Place cards | Read, verify, reject, reset to auto-checked | Merge, build, rebuild, edit facts (`quality.write`) |

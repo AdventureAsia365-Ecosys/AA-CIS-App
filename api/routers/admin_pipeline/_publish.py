@@ -86,7 +86,8 @@ async def facts_editors(conn: Any, tour_id: Any) -> list:
 async def review_publish_gate(conn: Any, request: Request, review_id: str, tenant_id: str) -> None:
     """The publish gate of a Review Queue approve (api/routers/v1_pipeline.py approve_review): the editors are the
     version's draft editors, its last hand editor (reviewed_by) and, for a hand-made tour, the writers of its facts
-    since the last publish (AA-1148). No extra read while the switch is off (AA-1393: the custom-role rule still runs)."""
+    since the last publish (AA-1148). No extra read while the switch is off (AA-1393: the custom-role rule still
+    runs)."""
     from services.content_generation import tour_draft as td
     if not await gate.switch_on(conn):
         return await enforce_publish_gate(conn, request)
