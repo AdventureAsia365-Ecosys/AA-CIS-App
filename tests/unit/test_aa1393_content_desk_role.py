@@ -47,7 +47,8 @@ def test_needs_approval_is_custom_and_no_publish():
 
 
 def _request():
-    return SimpleNamespace(headers={"x-admin-role": "content", "x-admin-user-id": "11111111-1111-4111-8111-111111111393"},
+    return SimpleNamespace(headers={"x-admin-role": "content",
+                                    "x-admin-user-id": "11111111-1111-4111-8111-111111111393"},
                            state=SimpleNamespace())
 
 
