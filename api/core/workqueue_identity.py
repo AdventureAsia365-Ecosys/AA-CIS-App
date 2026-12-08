@@ -1,4 +1,5 @@
-"""WORKFORCE tokens of the other apps' staff clients on the CIS workqueue serve route (AA-1389, root ADR 0025 decision 6).
+"""WORKFORCE tokens of the other apps' staff clients on the CIS workqueue serve route (AA-1389, root ADR 0025
+decision 6).
 
 ``GET /workqueue/v1/counts`` is the route class ``workqueue`` (ADR 0006 §8 rule 6 as amended by ADR 0025): the Booking
 and Partner relays forward the person's own WORKFORCE access token, verified by them for that request, and CIS counts

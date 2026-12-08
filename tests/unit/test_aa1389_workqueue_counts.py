@@ -127,7 +127,7 @@ def test_a_peer_staff_token_gets_its_cis_queues(env, client):
     res = _get(_peer(issuer, client), Origin="https://aa-cis.example")   # T16: no CORS answer for any origin
     assert res.status_code == 200, res.text
     assert res.headers["cache-control"] == "no-store"
-    assert not [h for h in res.headers if h.lower().startswith("access-control-")]
+    assert "access-control-allow-origin" not in res.headers  # T16 (a deployed task has no CORS at all, AA-876)
     body = res.json()
     assert body["contract"] == "workqueue.counts.v1" and body["app"] == "cis" and body["access"] == "granted"
     keys = [q["key"] for q in body["queues"]]

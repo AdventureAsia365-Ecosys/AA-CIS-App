@@ -75,7 +75,60 @@ async def _business_owner(pool, admin_id: str) -> bool:
         return False
 
 
-@router.get("/counts", response_model=wc.WorkqueueCounts, summary="CIS open-item counts of a staff member of another app (counts only)")
+class _Refused(Exception):  # noqa: N818 - carries the refusal response out of a step
+    def __init__(self, response: JSONResponse) -> None:
+        super().__init__(response.status_code)
+        self.response = response
+
+
+async def _peer_principal(request: Request, limits: wc.Limits) -> tuple[str, object, str]:
+    """(token, principal, client kind) of an accepted peer request, else :class:`_Refused` (steps 3-5)."""
+    token = _bearer(request)
+    if token is None:
+        raise _Refused(_refuse(401, "missing_bearer_token"))
+    if _view_as(request):
+        raise _Refused(_refuse(403, "view_as_refused"))
+    try:
+        principal = await workqueue_identity.verify_peer_token(token)
+    except workqueue_identity.WrongAudience as exc:
+        raise _Refused(_refuse(403, "wrong_audience")) from exc
+    except InvalidToken as exc:
+        raise _Refused(_refuse(401, "invalid_token")) from exc
+    except (AuthUnavailable, ValueError) as exc:
+        logger.error("workqueue_counts_verifier_unavailable", error=type(exc).__name__)
+        raise _Refused(_refuse(503, "auth_unavailable")) from exc
+    client = workqueue_identity.client_kind(principal.client_id)
+    if workqueue_identity.self_service_scope(token):
+        raise _Refused(_refuse(403, "scope_refused", client=client))
+    retry = wc.rate_limited(principal.iss, principal.sub, principal.client_id, limits)
+    if retry is not None:
+        raise _Refused(_refuse(429, "rate_limited", client=client, headers={"Retry-After": str(retry)}))
+    return token, principal, client
+
+
+async def _person_queues(pool, principal, token: str, client: str) -> tuple[str, str, list[dict]]:
+    """(access, reason, queues) of the person, read only (step 6-7); :class:`_Refused` when CIS cannot answer."""
+    try:
+        identity = await staff_identity.resolve_staff(pool, principal, bind=False)
+        staff_mfa.check(identity, token)
+    except staff_identity.StaffAuthError as exc:
+        if exc.status == 503:
+            raise _Refused(_refuse(503, "unavailable", client=client)) from exc
+        access = wc.MFA_REQUIRED if exc.detail == staff_mfa.MFA_REQUIRED else wc.NONE
+        return access, exc.reason, []
+    owner = await _business_owner(pool, identity.admin_id)
+    viewer = Viewer(role=identity.role, perms=identity.capabilities, actor=f"admin:{identity.admin_id}",
+                    is_business_owner=owner)
+    try:
+        queues = await wc.count_queues(pool, viewer)
+    except Exception as exc:  # noqa: BLE001 - a pool failure: the relay shows "unavailable", never 0
+        logger.error("workqueue_counts_unavailable", app=wc.APP, error=type(exc).__name__)
+        raise _Refused(_refuse(503, "unavailable", client=client)) from exc
+    return wc.GRANTED, "ok", queues
+
+
+@router.get("/counts", response_model=wc.WorkqueueCounts,
+            summary="CIS open-item counts of a staff member of another app (counts only)")
 async def workqueue_counts(request: Request) -> JSONResponse:
     started = time.monotonic()
     if request.url.query:
@@ -83,46 +136,11 @@ async def workqueue_counts(request: Request) -> JSONResponse:
     limits = wc.Limits.current()
     if not limits.serve_enabled:
         return _refuse(503, "workqueue_disabled")
-    token = _bearer(request)
-    if token is None:
-        return _refuse(401, "missing_bearer_token")
-    if _view_as(request):
-        return _refuse(403, "view_as_refused")
     try:
-        principal = await workqueue_identity.verify_peer_token(token)
-    except workqueue_identity.WrongAudience:
-        return _refuse(403, "wrong_audience")
-    except InvalidToken:
-        return _refuse(401, "invalid_token")
-    except (AuthUnavailable, ValueError) as exc:
-        logger.error("workqueue_counts_verifier_unavailable", error=type(exc).__name__)
-        return _refuse(503, "auth_unavailable")
-    client = workqueue_identity.client_kind(principal.client_id)
-    if workqueue_identity.self_service_scope(token):
-        return _refuse(403, "scope_refused", client=client)
-    retry = wc.rate_limited(principal.iss, principal.sub, principal.client_id, limits)
-    if retry is not None:
-        return _refuse(429, "rate_limited", client=client, headers={"Retry-After": str(retry)})
-
-    pool = request.app.state.pool
-    access, reason, queues = wc.GRANTED, "ok", []
-    try:
-        identity = await staff_identity.resolve_staff(pool, principal, bind=False)
-        staff_mfa.check(identity, token)
-    except staff_identity.StaffAuthError as exc:
-        if exc.status == 503:
-            return _refuse(503, "unavailable", client=client)
-        access = wc.MFA_REQUIRED if exc.detail == staff_mfa.MFA_REQUIRED else wc.NONE
-        reason = exc.reason
-    if access == wc.GRANTED:
-        owner = await _business_owner(pool, identity.admin_id)
-        viewer = Viewer(role=identity.role, perms=identity.capabilities, actor=f"admin:{identity.admin_id}",
-                        is_business_owner=owner)
-        try:
-            queues = await wc.count_queues(pool, viewer)
-        except Exception as exc:  # noqa: BLE001 - a pool failure: the relay shows "unavailable", never 0
-            logger.error("workqueue_counts_unavailable", app=wc.APP, error=type(exc).__name__)
-            return _refuse(503, "unavailable", client=client)
+        token, principal, client = await _peer_principal(request, limits)
+        access, reason, queues = await _person_queues(request.app.state.pool, principal, token, client)
+    except _Refused as refused:
+        return refused.response
     logger.info("workqueue_counts_served", app=wc.APP, client=client, sub=principal.sub, access=access,
                 queues=len(queues), reason=reason, ms=int((time.monotonic() - started) * 1000))
     return JSONResponse(wc.body(access, queues), headers=NO_STORE)
