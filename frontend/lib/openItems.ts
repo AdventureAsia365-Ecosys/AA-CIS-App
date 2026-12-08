@@ -80,22 +80,28 @@ export const STATUS_REPLACES_TILE = "ops_open_problems";
 export function todayRows(summary: MyWorkSummary | null | undefined, text: TodayText,
   { statusSource = false }: { statusSource?: boolean } = {}): NeedsRow[] | undefined {
   if (!summary) return undefined;
-  const hide = hidesEngineering(summary);
   const rows: NeedsRow[] = [];
-  for (const { tile, def } of knownTiles(summary)) {
-    if (hide && ENGINEERING_GROUPS.includes(tile.group ?? "")) continue;
-    if (statusSource && tile.key === STATUS_REPLACES_TILE) continue;
+  for (const { tile, def } of shownTiles(summary, statusSource)) {
     if (showsItems(tile)) rows.push(...(tile.items ?? []).map((item) => itemRow(tile, item, text)));
     else rows.push(queueRow(tile, def.path, text));
   }
-  if (summary.alerts) {
-    rows.push({
-      kind: "queue", id: "alerts_unread", source: "cis", band: "watch", label: text.alerts, count: summary.alerts.count,
-      oldestAt: summary.alerts.oldest_at ?? null, countsTowardTotal: false, href: summary.alerts.href,
-      actionLabel: text.open,
-    });
-  }
+  if (summary.alerts) rows.push(alertsRow(summary.alerts, text));
   return rows;
+}
+
+/** The tiles Today draws: Engineering left out for the business owner, the platform tile left out when the status
+ *  page is the platform source. */
+function shownTiles(summary: MyWorkSummary, statusSource: boolean): ReturnType<typeof knownTiles> {
+  const hide = hidesEngineering(summary);
+  return knownTiles(summary).filter(({ tile }) => !(hide && ENGINEERING_GROUPS.includes(tile.group ?? ""))
+    && !(statusSource && tile.key === STATUS_REPLACES_TILE));
+}
+
+function alertsRow(alerts: NonNullable<MyWorkSummary["alerts"]>, text: TodayText): NeedsRow {
+  return {
+    kind: "queue", id: "alerts_unread", source: "cis", band: "watch", label: text.alerts, count: alerts.count,
+    oldestAt: alerts.oldest_at ?? null, countsTowardTotal: false, href: alerts.href, actionLabel: text.open,
+  };
 }
 
 /** The deploy chip to show, or null (no chip for a caller without it, and never for the business owner). */
