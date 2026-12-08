@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 529_aa1384_mail_role_mailboxes_setting.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -7643,6 +7643,50 @@
      "lower": "Tắt: quản trị viên làm việc với đăng nhập mã e-mail như hiện nay; phiên của họ chỉ được ghi log.",
      "when": "Chỉ bật sau khi mọi quản trị viên đã cài ứng dụng xác thực và một lần đăng nhập thử cho thấy mã đã được dùng; chỉ tắt để cho một quản trị viên vào lại trong lúc đặt lại ứng dụng xác thực.",
      "example": "Với mặc định tắt, quản trị viên đăng nhập bằng mã e-mail vẫn mở được trang quản trị; khi bật, cùng phiên đó nhận lỗi yêu cầu đăng nhập kèm mã xác thực."
+    }
+   }
+  },
+  {
+   "key": "cis.platform.mail_role_mailboxes",
+   "app": "cis",
+   "area": "platform",
+   "label": "Role mailboxes of system e-mail",
+   "description": "Which company mailbox answers each kind of e-mail the AA systems send. technical: alerts, reports and the sign-in and security e-mail to staff (the CIS ops alert, report and staff invitation e-mails, the Booking contract expiry e-mail). agency: e-mail to agencies (the CIS retired-tour notice, the Booking invoice reminders). supplier: e-mail to suppliers and DMCs (the Booking booking requests, their reminders and withdrawals, the purchase orders). Each mail kind goes out From the verified sender of the SES domain with Reply-To its role's address, so a reply reaches that mailbox. copy_roles: the roles whose e-mail also goes to the role mailbox as a blind copy, so the team keeps what was sent; only in prod (outside prod agency and supplier e-mail already goes to the staff inbox). Read by the CIS worker on each send and by AA-Booking through the view catalog.v_mail_role_mailboxes_v1 on each send. A role mailbox is never a sign-in: staff keep their own named accounts. The CRM system e-mail to agency members has its own key on the CRM tab.",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {
+    "technical": "admin@adventure.asia",
+    "agency": "sales@adventure.asia",
+    "supplier": "info@adventure.asia",
+    "copy_roles": [
+     "agency",
+     "supplier"
+    ]
+   },
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Decides which company mailbox receives the replies to each kind of system e-mail: technical (admin), agency (sales) and supplier or DMC (info), and which of them also get a copy of what was sent.",
+     "raise": "Changing an address: from the next e-mail on, replies of that kind go to the new mailbox. Adding a role to copy_roles: in prod that mailbox also gets a blind copy of every e-mail of the role.",
+     "lower": "Taking a role out of copy_roles: no more copies of that role's e-mail; replies still reach the role mailbox. An address must stay a working mailbox: a wrong one loses the replies of that kind.",
+     "when": "Change an address when the business owner moves a role to another mailbox or forwarder. Keep the copies on while the team works from the shared mailboxes.",
+     "example": "With the default: a DMC answers a booking request and the reply lands in info@adventure.asia; an agency answers an invoice reminder and it lands in sales@adventure.asia; a reply to an ops alert lands in admin@adventure.asia."
+    },
+    "vi": {
+     "what": "Quyết định hộp thư công ty nào nhận thư trả lời cho từng loại thư hệ thống: kỹ thuật (admin), đại lý (sales) và nhà cung cấp hoặc DMC (info), và loại nào được gửi thêm một bản sao thư đã gửi.",
+     "raise": "Đổi một địa chỉ: từ thư kế tiếp, thư trả lời loại đó về hộp thư mới. Thêm một vai trò vào copy_roles: trên prod hộp thư đó nhận thêm bản sao ẩn của mọi thư thuộc vai trò đó.",
+     "lower": "Bỏ một vai trò khỏi copy_roles: không còn bản sao thư của vai trò đó; thư trả lời vẫn về hộp thư vai trò. Địa chỉ phải là hộp thư đang dùng được: sai địa chỉ là mất thư trả lời loại đó.",
+     "when": "Đổi địa chỉ khi chủ doanh nghiệp chuyển một vai trò sang hộp thư hoặc địa chỉ chuyển tiếp khác. Giữ bản sao khi nhóm làm việc từ các hộp thư dùng chung.",
+     "example": "Với mặc định: DMC trả lời một yêu cầu đặt dịch vụ, thư về info@adventure.asia; đại lý trả lời thư nhắc hoá đơn, thư về sales@adventure.asia; trả lời một cảnh báo vận hành về admin@adventure.asia."
     }
    }
   },

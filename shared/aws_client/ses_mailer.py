@@ -15,6 +15,9 @@ only as the Terraform `ses_from_address` (IAM condition `ses:FromAddress`) and o
 send nothing. AA-816: `sender_config()` is the same sender without the operator mailbox, for the staff
 invitation (services/jobs/staff_invite_email_job.py) and, since AA-913, for the ops alert e-mail (its recipients
 are resolved when the job runs). AA-913: `Message.to` is one address or a tuple of addresses (all in `To`).
+AA-1384: `Message.reply_to` / `Message.bcc` (set by `shared.mail_roles.route()` from the mail's role: technical,
+agency or supplier, setting cis.platform.mail_role_mailboxes) become SES `ReplyToAddresses` / `BccAddresses`; the From
+stays SES_FROM_ADDRESS (the role mailboxes are not on the SES identity's domain).
 Used from job handlers only, never from a request or an LLM call path: the boto3 call blocks, so it runs in a
 thread.
 
@@ -65,6 +68,10 @@ class Message:
     subject: str
     text: str
     html: str
+    # AA-1384: set by shared.mail_roles.route() from the message's role (Reply-To the role mailbox; in prod a blind
+    # copy for the copy roles). Empty = no Reply-To header / no copy.
+    reply_to: tuple[str, ...] = ()
+    bcc: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -135,9 +142,12 @@ def _error_code(exc: BaseException) -> Optional[str]:
 async def send(client: SesClient, message: Message, *, sender: str,
                configuration_set: Optional[str] = None) -> str:
     """Send one message; returns the SES MessageId. Raises MailError on an SES refusal."""
+    destination: dict[str, Any] = {"ToAddresses": to_addresses(message.to)}
+    if message.bcc:
+        destination["BccAddresses"] = list(message.bcc)
     kwargs: dict[str, Any] = {
         "FromEmailAddress": sender,
-        "Destination": {"ToAddresses": to_addresses(message.to)},
+        "Destination": destination,
         "Content": {
             "Simple": {
                 "Subject": {"Data": message.subject, "Charset": "UTF-8"},
@@ -148,6 +158,8 @@ async def send(client: SesClient, message: Message, *, sender: str,
             }
         },
     }
+    if message.reply_to:
+        kwargs["ReplyToAddresses"] = list(message.reply_to)
     if configuration_set:
         kwargs["ConfigurationSetName"] = configuration_set
     try:

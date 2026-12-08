@@ -30,6 +30,7 @@ from api.services import staff_sign_in_reset as reset
 from api.services.staff_directory import is_breakglass
 from services.acp_shared.audit_log import write_audit_log
 from shared.aws_client import ses_mailer
+from shared import mail_roles
 from shared.aws_client.ses_mailer import Message
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
@@ -166,6 +167,7 @@ async def run(ctx: JobContext) -> dict:
         return {"staff_id": staff_id, "status": "skipped", "skip_reason": reason}
     message = render_notice(to=row["email"].strip().lower(), display_name=row.get("display_name"),
                             actor_name=await _actor_name(ctx.pool, payload.get("requested_by")))
+    message = mail_roles.route(message, mail_roles.KIND_ROLES[KIND])
     message_id = await _send(ctx, cfg, message, staff_id)
     await _audit(ctx.pool, SENT, staff_id, {"job_id": ctx.job_id, "message_id": message_id,
                                             "event": payload.get("event"), "requested_by": payload.get("requested_by"),
