@@ -59,7 +59,7 @@ export const filterControlStyle: CSSProperties = {
   height: 36,
   boxSizing: "border-box",
   borderRadius: RADIUS.md,
-  border: `1px solid ${K.line}`,
+  border: `1px solid ${K.borderInput}`,
   background: K.card,
   padding: `0 ${SPACE.md}`,
   fontSize: TYPE.small,
@@ -70,7 +70,7 @@ export const filterControlStyle: CSSProperties = {
 export const FILTER_CONTROL_CLASS = "aa-kit-filter-control";
 
 const FILTER_CSS =
-  `.${FILTER_CONTROL_CLASS}:focus{border-color:${K.accentBorder} !important}` +
+  `.${FILTER_CONTROL_CLASS}:focus{border-color:${K.accentDeep} !important;box-shadow:0 0 0 1px ${K.accentDeep}}` +
   `.${FILTER_CONTROL_CLASS}[aria-invalid="true"]{border-color:${K.danger} !important}` +
   `.aa-kit-filter-reset{color:${K.danger}}` +
   `.aa-kit-filter-reset:disabled{color:${K.muted2}}` +

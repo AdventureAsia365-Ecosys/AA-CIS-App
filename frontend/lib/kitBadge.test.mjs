@@ -92,3 +92,48 @@ test("StatusBadge keeps its spinner and label on one line", () => {
   const html = render(h(P.StatusBadge, { status: "running" }));
   assert.match(outerStyle(html), /white-space:nowrap/);
 });
+
+// S308 visual refresh v2 (direction A+, the status chip of direction B): a light fill, a 1px border in the tone and an
+// icon per status tone instead of the 5px dot; the label tones (neutral, accent) carry no icon.
+test("v2 chip: every tone has a 1px border, the status tones an icon, the label tones none", () => {
+  for (const tone of ["neutral", "accent", "success", "warning", "danger", "info", "purple"]) {
+    const html = render(h(P.Badge, { tone }, "Label"));
+    const style = outerStyle(html);
+    assert.ok(style.includes(`border:1px solid ${P.TONE[tone].border}`), tone);
+    assert.match(style, /border-radius:var\(--aa-radius-sm\)|border-radius:6px/, tone);
+    const icon = /<svg[^>]*data-kit-badge-icon=""/.test(html);
+    assert.equal(icon, tone !== "neutral" && tone !== "accent", `${tone} icon`);
+    if (icon) assert.match(html, /<svg[^>]*aria-hidden="true"/, `${tone} icon is decorative`);
+    assert.doesNotMatch(html, /width:5px;height:5px/, "the v1 dot is gone");
+  }
+});
+
+test("v2 chip: dot={false} hides the icon, `icon` replaces it, icon={null} removes it", () => {
+  assert.doesNotMatch(render(h(P.Badge, { tone: "danger", dot: false }, "Admin")), /<svg/);
+  assert.match(render(h(P.Badge, { tone: "info", icon: h("b", null, "*") }, "Custom")), /<b>\*<\/b>/);
+  assert.doesNotMatch(render(h(P.Badge, { tone: "success", icon: null }, "Plain")), /<svg/);
+});
+
+test("v2 tones read the status role tokens (text, soft, border, solid)", () => {
+  assert.equal(P.TONE.warning.fg, "var(--aa-kit-amber)");
+  assert.equal(P.TONE.warning.border, "var(--aa-warning-border)");
+  assert.equal(P.TONE.danger.fg, "var(--aa-danger-text)");
+  assert.equal(P.TONE.danger.solid, "var(--aa-danger-solid)");
+  assert.equal(P.TONE.accent.solid, "var(--aa-accent)", "the accent edge follows a tenant's accent");
+});
+
+// S308 review: the status roles are read through tokens.ts STATUS; a typo in a role name would render no colour, so
+// every variable a tone or a STATUS role names must exist in both theme blocks of tokens.css.
+test("every variable TONE and STATUS name is a token of both themes", async () => {
+  const { readThemeTokens } = await import("./contrast.mjs");
+  const themes = readThemeTokens(readFileSync(join(CORE, "tokens.css"), "utf8"));
+  const T = await import(pathToFileURL(join(dir, "tokens.mjs")).href);
+  const values = [...Object.values(P.TONE).flatMap((t) => [t.bg, t.fg, t.border, t.solid]),
+    ...Object.values(T.STATUS).flatMap((r) => Object.values(r))];
+  assert.equal(Object.keys(T.STATUS).length, 6);
+  for (const value of values) {
+    const name = value.match(/^var\(--aa-([\w-]+)\)$/)?.[1];
+    assert.ok(name, `${value} is a kit variable`);
+    for (const theme of ["light", "dark"]) assert.ok(name in themes[theme], `--aa-${name} in ${theme}`);
+  }
+});

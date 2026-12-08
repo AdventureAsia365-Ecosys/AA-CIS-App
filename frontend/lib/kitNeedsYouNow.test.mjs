@@ -475,3 +475,27 @@ test("the gallery shows both entries the visual spec opens, and the barrel expor
     assert.match(barrel, new RegExp(`\\b${name}\\b`), name);
   }
 });
+
+// ── 6. S308 visual refresh v2: the KPI tile treatment ─────────────────────────────────────────────────────────────
+
+test("v2 tile: Poppins 600 tabular value at TYPE.metric, a 3px tone edge on top, card elevation", () => {
+  const html = render(h(KT.KpiTile, { label: "Bookings", value: 12 }));
+  const value = html.match(/data-kit-kpi-value="" style="([^"]*)"/)[1];
+  assert.match(value, /font-family:var\(--font-poppins/);
+  assert.match(value, /font-size:var\(--aa-type-metric\)/);
+  assert.match(value, /font-variant-numeric:tabular-nums/);
+  assert.match(html, /border-top:3px solid var\(--aa-accent\)/, "no tone: the accent edge (a tenant's on its pages)");
+  assert.match(html, /box-shadow:var\(--aa-elev-1\)/);
+  assert.match(render(h(KT.KpiTile, { label: "Late", value: 3, valueTone: "danger" })), /border-top:3px solid var\(--aa-danger-solid\)/,
+    "valueTone is the default tone");
+  assert.match(render(h(KT.KpiTile, { label: "Due", value: 3, tone: "warning", valueTone: "danger" })),
+    /border-top:3px solid var\(--aa-warning-solid\)/, "tone wins over valueTone");
+});
+
+test("v2 tile: the icon sits in a tile tinted in the tone, before the label", () => {
+  const html = render(h(KT.KpiTile, { label: "Collected", value: 9, tone: "success", icon: h("svg", { id: "i" }) }));
+  const at = html.indexOf('data-kit-kpi-icon="success"');
+  assert.ok(at > 0 && at < html.indexOf(">Collected<"), "icon tile first");
+  assert.match(html, /data-kit-kpi-icon="success" style="[^"]*background:var\(--aa-green-soft\)[^"]*border:1px solid var\(--aa-success-border\)/);
+  assert.equal(KT.kpiTone({}), "accent");
+});

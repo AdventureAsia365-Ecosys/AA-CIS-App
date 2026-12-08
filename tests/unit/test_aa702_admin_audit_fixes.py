@@ -150,13 +150,20 @@ async def test_dashboard_model_usage_from_llm_call_log():
 def test_tenant_detail_cost_query_reads_llm_call_log():
     import inspect
     src = inspect.getsource(admin.get_tenant_details)
-    assert "conn.fetchval(_t360.TENANT_COST_TOTAL_SQL, tenant_id, is_internal)" in src
-    assert "conn.fetchval(_t360.TENANT_COST_WINDOW_SQL, tenant_id, is_internal, _cost_since, _now)" in src
+    # AA-1209 (S308): one call, both sums in one snapshot; rolled days from shared.llm_call_daily, the rest raw, and the
+    # two raw-only statements below, verbatim, when nothing is rolled (api/services/tenant360_lists.tenant_cost)
+    assert "await _t360.tenant_cost(conn, tenant_id, is_internal, _cost_since, _now)" in src
+    tsrc = inspect.getsource(t360.tenant_cost_between)
+    assert "conn.fetchval(TENANT_COST_TOTAL_SQL, tenant_id, is_internal)" in tsrc
+    assert "conn.fetchval(TENANT_COST_WINDOW_SQL, tenant_id, is_internal," in tsrc
     # AA-838 (S291): the tenant rows and the internal NULL-tenant rows as two index-friendly branches, no OR
     for sql in (t360.TENANT_COST_TOTAL_SQL, t360.TENANT_COST_WINDOW_SQL):
         assert sql.count("FROM shared.llm_call_log") == 2 and "UNION ALL" in sql
         assert "WHERE tenant_id = $1" in sql and "WHERE $2 AND tenant_id IS NULL" in sql
         assert " OR " not in sql
+    for sql in (t360.TENANT_COST_SPLIT_SQL, t360.TENANT_COST_SPLIT_SCAN_SQL):
+        assert sql.count("FROM shared.llm_call_daily d") == 2 and " OR " not in sql
+        assert "d.tenant_id = $1" in sql and "$2 AND d.tenant_id IS NULL" in sql
 
 
 # ── 8. job dedup matches a NULL batch (AA-1024 A2: model_tier left the key) ─────────────────────────────

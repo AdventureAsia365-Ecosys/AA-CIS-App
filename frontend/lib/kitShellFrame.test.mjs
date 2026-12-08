@@ -250,3 +250,21 @@ test("Badge shows a raw machine token as a sentence-case label (AA-1199 review)"
   assert.match(render(h(P.Badge, { tone: "warning" }, "held_volume")), />Held volume<\/span><\/span>$/);  // AA-1111: label in an ellipsis span
   assert.match(render(h(P.Badge, null, "Ready")), />Ready<\/span><\/span>$/);
 });
+
+// S308 visual refresh v2 (direction A+): the shell owns the sidebar surface (navy gradient and an edge to the page,
+// over the app slot's own solid colour) and the page canvas; a landing page opts into the header band.
+test("v2: the sidebar gradient and edge win over the slot's own background; the frame paints surface-page", () => {
+  assert.match(S.SHELL_CSS, /\[data-kit-shell="sidebar"\] > \* \{\s*background: linear-gradient\(180deg, var\(--aa-side-bg\), var\(--aa-side-bg-2\)\) !important;\s*box-shadow: inset -1px 0 0 var\(--aa-side-edge\) !important;/);
+  const html = render(h(S.ShellFrame, { sidebar: h("nav", null, "n") }, h("p", null, "page")));
+  assert.match(html, /data-kit-shell="frame"[^>]*style="[^"]*background:var\(--aa-surface-page\)/);
+});
+
+test("v2: PageFrame band is opt-in and scrolls with the page", async () => {
+  const PF = await import(pathToFileURL(join(dir, "PageFrame.mjs")).href);
+  const plain = render(h(PF.PageFrame, null, "x"));
+  assert.doesNotMatch(plain, /data-kit-frame-band|--aa-band-top/);
+  const band = render(h(PF.PageFrame, { band: true, title: "Today" }, "x"));
+  assert.match(band, /data-kit-frame-band=""/);
+  assert.match(band, /background-image:linear-gradient\(180deg, var\(--aa-band-top\), transparent 220px\)/);
+  assert.match(band, /background-attachment:local/);
+});

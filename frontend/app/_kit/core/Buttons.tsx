@@ -82,6 +82,9 @@ const FOCUS_RING = "outline:2px solid var(--aa-focus-ring)";
 const FOCUS = `${FOCUS_RING};outline-offset:2px;box-shadow:0 0 0 2px var(--aa-focus-halo)`;
 // Inset variant for buttons that fill their row (ListButton): an outside ring would be clipped by the popup.
 const FOCUS_INSET = `${FOCUS_RING};outline-offset:-2px;box-shadow:inset 0 0 0 4px var(--aa-focus-halo)`;
+// The primary pill's sheen and drop: the drop is the accent-deep (a tenant's own) at token alphas, black in dark.
+const PRIMARY_SHADOW = `${K.btnSheen},0 1px 2px color-mix(in srgb,${K.accentDeep} ${K.btnDrop},${K.btnDropBase}),` +
+  `0 2px 6px -2px color-mix(in srgb,${K.accentDeep} ${K.btnDropFar},transparent)`;
 
 // One stylesheet for every button state. Inline styles win over a class, so a state that changes a colour the inline
 // base sets uses !important.
@@ -89,6 +92,8 @@ const BUTTONS_CSS =
   `.${BUTTON_CLASS}:focus-visible{${FOCUS}}` +
   `.${BUTTON_CLASS}:disabled{cursor:not-allowed !important;opacity:.5}` +
   // Button
+  // S308 v2: the gold pill has the sheen (a top highlight and a warm drop); the focus ring below still wins (two classes).
+  `.aa-kit-btn--primary{box-shadow:${PRIMARY_SHADOW}}` +
   `.aa-kit-btn--primary:not(:disabled):hover{filter:brightness(.96)}` +
   `.aa-kit-btn--secondary:not(:disabled):hover,.aa-kit-btn--dashed:not(:disabled):hover{background:${K.accentTint} !important}` +
   `.aa-kit-btn--danger:not(:disabled):hover{border-color:${K.danger} !important}` +
@@ -212,6 +217,13 @@ function capsText(caps: boolean, variant: ButtonVariant, size: ButtonSize): CSSP
   return caps && (variant === "primary" || variant === "secondary") && size !== "sm" ? BTN_PRIMARY_TEXT : {};
 }
 
+// S308 v2 (direction A+): the primary pill is a soft vertical gradient of the accent with a darker edge, so a tenant's
+// accent (brandTheme.ts) gets the same gloss on its own colour. The amounts are tokens (--aa-btn-lift / -sink: the
+// gradient moves away from the label, tokens.css; --aa-btn-edge: the edge); white and black here are only the mix
+// endpoints, never a colour.
+const PRIMARY_FILL = `linear-gradient(180deg, color-mix(in srgb, ${K.accent}, #fff ${K.btnLift}), color-mix(in srgb, ${K.accent}, #000 ${K.btnSink}))`;
+const PRIMARY_EDGE = `color-mix(in srgb, ${K.accent}, #000 ${K.btnEdge})`;
+
 export function Button(props: ButtonProps) {
   const { children, variant = "secondary", size: ownSize = "md", caps = false, style = {}, className, ...rest } = props;
   const size = useContext(ButtonSizeContext) ?? ownSize;
@@ -219,7 +231,7 @@ export function Button(props: ButtonProps) {
   const fz = { sm: TYPE.caption, md: TYPE.small, lg: TYPE.body }[size];
   // secondary is the adventure.asia gold outline (EXPLORE); primary is the gold pill (ENQUIRE).
   const base: Record<ButtonVariant, CSSProperties> = {
-    primary: { background: K.accent, color: "var(--aa-on-accent)", border: `1px solid ${K.accent}` },
+    primary: { background: PRIMARY_FILL, color: "var(--aa-on-accent)", border: `1px solid ${PRIMARY_EDGE}` },
     secondary: { background: "transparent", color: K.accentDeep, border: `1px solid ${K.accentBorder}` },
     danger: { background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}` },
     ghost: { background: "transparent", color: K.muted, border: `1px solid ${K.line}` },
@@ -600,7 +612,7 @@ export function SegmentedControl<V extends string>({
                 background: on ? K.card : "transparent",
                 color: on ? K.ink : K.muted,
                 fontWeight: on ? 600 : 400,
-                boxShadow: on ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                boxShadow: on ? K.elev1 : "none",
               };
           return (
             <button

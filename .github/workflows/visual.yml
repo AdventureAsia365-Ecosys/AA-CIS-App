@@ -25,6 +25,8 @@ name: Visual
 #             incl. the ShellFrame demo). It first runs the SELF-TEST: the gallery with a planted overflow (document
 #             and frame) must make the run fail, and summary.mjs --selftest checks that each planted capture was
 #             caught; a self-test that passes is red.
+#             AA-1229: then the kit pixel baselines (tests/e2e/visual/kit-pixels.sh --no-build): every gallery entry and
+#             opened state at 1440, light and dark, against the committed PNGs (docs/context/kit-pixel-baselines.md).
 #   deployed  workflow_call from deploy-admin-dev.yml after the verified ECS deploy on main, and dispatch from main with
 #             base_url: the changed pages (or `pages`) on the deployed host: public pages without a session, staff pages
 #             signed in as the Cognito E2E user (the smoke setup: email code from the mailbox via the read-only OIDC
@@ -122,7 +124,7 @@ jobs:
             exit 0
           fi
           MATCHED=$(printf '%s\n' "$FILES" \
-            | grep -E '^(frontend/|tests/e2e/visual/|tests/e2e/smoke/smoke-helpers\.ts$|playwright\.config\.ts$|\.github/workflows/visual\.yml$)' \
+            | grep -E '^(frontend/|tests/e2e/visual/|tests/e2e/smoke/smoke-helpers\.ts$|playwright\.config\.ts$|package(-lock)?\.json$|\.github/workflows/visual\.yml$)' \
             || true)
           if [ -n "$MATCHED" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
@@ -172,6 +174,7 @@ jobs:
           echo "Changed pages: ${SLUGS:-none}"
 
       - name: Build the frontend with the kit gallery (KIT_GALLERY=1) and start it
+        id: build
         if: steps.scope.outputs.run == 'true'
         working-directory: frontend
         env:
@@ -216,6 +219,28 @@ jobs:
           VISUAL_GALLERY: "1"
           VISUAL_SLUGS: ${{ steps.pages.outputs.slugs }}
         run: npx playwright test -c playwright.config.ts --project=visual-1440 --project=visual-390 --reporter=list
+
+      # AA-1229 (root ADR 0016 decision 9): every kit gallery entry and opened state at 1440, light and dark, against
+      # the committed PNGs in tests/e2e/visual/kit-baselines/ (small threshold, kit-pixels.spec.ts), rendered in the
+      # pinned mcr.microsoft.com/playwright image by the same script a developer runs. Never writes a baseline here
+      # (--update-snapshots=none): a moved picture, a missing or a stale baseline is red until the author runs
+      # `tests/e2e/visual/kit-pixels.sh --update` and commits the PNGs. Its own self-tests (a planted radius change and a
+      # planted 6-step colour shift must be caught) run in the same command, with their planted diffs in
+      # tests/e2e/results/kit-pixels-selftest/ (not uploaded). Runs after a red capture too, so one queue run reports
+      # both; skipped on a cancelled run (a dequeued group), which would pull the Playwright image for nothing.
+      - name: Kit pixel baselines (gallery vs the committed PNGs)
+        if: "!cancelled() && steps.scope.outputs.run == 'true' && steps.build.outcome == 'success'"
+        run: bash tests/e2e/visual/kit-pixels.sh --no-build
+
+      # expected / actual / diff PNG of every mismatch, for the reviewer (no session, no secret on this page).
+      - name: Upload kit pixel diffs
+        if: failure() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kit-pixels-diff-${{ github.run_id }}
+          path: tests/e2e/results/kit-pixels/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Summary
         if: always() && steps.scope.outputs.run == 'true'
