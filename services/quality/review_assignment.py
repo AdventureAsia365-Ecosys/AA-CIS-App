@@ -108,6 +108,11 @@ def reminder_hour_ict() -> int:
 
 # ── due dates (pure) ───────────────────────────────────────────────────────────────────────────────────────────────
 
+def utc_now() -> datetime:
+    """Now (aware, UTC). The admin_pipeline routers call this so their package namespace keeps one ``datetime``."""
+    return datetime.now(timezone.utc)
+
+
 def end_of_day(d: date) -> datetime:
     """23:59:59 ICT of ``d``, as an aware datetime."""
     return datetime.combine(d, time(23, 59, 59), tzinfo=ICT)

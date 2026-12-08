@@ -2,7 +2,6 @@
 # Moved verbatim out of the single admin_pipeline.py module (AA-1097); see __init__.py.
 
 import re
-from datetime import datetime, timezone
 from fastapi import Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from typing import Optional
@@ -200,7 +199,7 @@ def _assignment_where(where: list[str], params: list, *, assignee: Optional[str]
         params.append(target)
         where.append(f"rq.assigned_to = ${len(params)}::uuid")
     if due in ("late", "today"):
-        now = datetime.now(timezone.utc)
+        now = ra.utc_now()
         params.append(now)
         where.append(f"rq.due_at < ${len(params)}" if due == "late" else
                      f"rq.due_at >= ${len(params)} AND rq.due_at <= ${len(params) + 1}")
@@ -416,7 +415,7 @@ def _assignment_view(r) -> Optional[dict]:
     return {"assignee_id": r["assigned_to"], "assignee_name": name, "assignee_active": bool(r.get("assignee_active")),
             "assigned_at": r["assigned_at"].isoformat() if r.get("assigned_at") else None,
             "due_at": due.isoformat() if due else None,
-            "due_state": ra.due_state(due, datetime.now(timezone.utc)) if r["review_status"] == "pending" else None}
+            "due_state": ra.due_state(due, ra.utc_now()) if r["review_status"] == "pending" else None}
 
 
 def _policy_review_view(r, policy_gate: dict) -> dict:

@@ -236,7 +236,12 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     failure_class: (r.failure_class as FailureClass) || null,
     retryable: r.retryable !== false,
     hint: typeof r.hint === "string" ? r.hint : "",
-    policyReview: r.policy_review && typeof r.policy_review === "object" ? (r.policy_review as PolicyReview) : null,
-    assignment: r.assignment && typeof r.assignment === "object" ? (r.assignment as Assignment) : null,
+    policyReview: objectOrNull<PolicyReview>(r.policy_review),
+    assignment: objectOrNull<Assignment>(r.assignment),
   };
+}
+
+/** A server-computed object field as its type, or null when the payload has none (older payloads, unassigned). */
+function objectOrNull<T>(v: unknown): T | null {
+  return v && typeof v === "object" ? (v as T) : null;
 }

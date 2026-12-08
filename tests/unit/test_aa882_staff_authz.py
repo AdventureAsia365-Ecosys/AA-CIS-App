@@ -133,6 +133,8 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         # AA-1133 B7: the docs reader is every staff role's (docs.read); the feedback view stays ops.read
         ("GET", "/admin/docs/manifest"), ("GET", "/admin/docs/page"), ("GET", "/admin/docs/asset"),
         ("GET", "/admin/docs/search"),
+        # AA-1368: the Review Queue's reviewer picker (review.act, the same capability that decides)
+        ("GET", "/admin/review-queue/reviewers"),
     }
     for open_read in ["/admin/llm-config", "/admin/job-runner/jobs/{job_id}", "/admin/review-queue",
                       "/admin/search"]:
@@ -200,6 +202,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/review-queue/{review_id}/dismiss", "/admin/review-queue/{review_id}/supersede",
         "/admin/review-queue/{review_id}/claims/label",
         "/admin/review-queue/{review_id}/publish",                        # AA-1377: Publish to Master
+        "/admin/review-queue/reviewers", "/admin/review-queue/assign",    # AA-1368: reviewer + due date
         "/admin/tours/{tour_id}/country", "/admin/tours/{tour_id}/raw",
         "/admin/tours/{tour_id}/generated/{content_id}",
         "/admin/tours/{tour_id}/generated/{content_id}/revalidate",

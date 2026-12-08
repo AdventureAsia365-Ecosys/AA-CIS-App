@@ -184,7 +184,7 @@
     `place_geocode`, `tour_graph_build` — AA-712, `place_shape`, `place_dedupe` — AA-847, `place_relocate` — AA-997, the five `retention_*` kinds — AA-825,
     `ops_alert_email` — AA-828, `data_erasure` — AA-839, the writing-memory kinds `writing_signal_backfill`,
     `writing_signal_fact_filter`, `writing_memory_mine` — AA-917, `writing_memory_r0` — AA-918, `writing_memory_r2`,
-    `writing_memory_shadow` — AA-919, `writing_memory_post_activation` — AA-920, `writing_memory_kpi_weekly` — AA-922, `golden_weekly_eval` — AA-1281 (paid, weekly cap, deploy-blocking), `kpi_snapshot_daily`, `report_generate`,
+    `writing_memory_shadow` — AA-919, `writing_memory_post_activation` — AA-920, `writing_memory_kpi_weekly` — AA-922, `golden_weekly_eval` — AA-1281 (paid, weekly cap, deploy-blocking), `review_assignment_tick` — AA-1368 (daily Review Queue auto-assign + reviewer reminders, $0, deploy-gate exempt), `kpi_snapshot_daily`, `report_generate`,
     `inquiry_handoff_check` (a no-op since the R0 hotfix: TP-03 retired), `report_email` — AA-1003, `quality_funnel_watch` — AA-900 W0, `tenant_backup` — AA-1093, `tenant_erasure_saga` — AA-1093 L2). Every claim merges `progress.attempt_started_at` (AA-751, F18):
     `started_at` keeps the first attempt's start, so per-attempt age reads the progress key.
   - **Background kinds (AA-712)**: `@job_kind(..., background=True)` kinds never take the worker's

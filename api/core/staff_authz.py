@@ -481,9 +481,9 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
     # admin_pipeline — Review Queue + tour edits, every staff role
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
-       for a in ("approve", "publish")},
-    **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT for a in ("reject", "dismiss", "supersede")},
-    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT, **{(m, "/admin/review-queue/" + p): REVIEW_ACT for m, p in (("GET", "reviewers"), ("POST", "assign"))},  # noqa: E501 — AA-845 one sentence "unsupported"; AA-1368 reviewer picker + assign
+       for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
+    **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
+       for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

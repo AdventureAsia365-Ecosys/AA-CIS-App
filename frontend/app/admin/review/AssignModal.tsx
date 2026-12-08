@@ -8,7 +8,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
 import { useState } from "react";
-import { K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay } from "../../_kit";
+import {
+  K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay, type Lang, type Translator,
+} from "../../_kit";
 import { A } from "./assign.messages";
 import { assignReviews, fetchReviewers, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
@@ -21,73 +23,112 @@ export function ictDay(iso: string | Date): string {
 
 export type AssignTarget = { ids: string[] } | { allUnassigned: true; policy: string };
 
+type Reviewers = Awaited<ReturnType<typeof fetchReviewers>>;
+
+/** The preselected reviewer: the default reviewer, else the first one listed ("" when nobody may review). */
+function defaultReviewerId(reviewers: Reviewers["reviewers"]): string {
+  return (reviewers.find((r) => r.is_default) ?? reviewers[0])?.id ?? "";
+}
+
+/** The request body's scope: the listed rows, or every unassigned row of the page's policy filter. */
+function scopeOf(target: AssignTarget) {
+  return "ids" in target ? { review_ids: target.ids } : { all_unassigned: true, policy: target.policy };
+}
+
+/** The dialog's state: the reviewer and the due day (preselected from the API until the person picks), and submit. */
+function useAssignForm(target: AssignTarget, onDone: (result: AssignResult) => void, failed: string) {
+  const query = useQuery({ queryKey: ["review-reviewers"], queryFn: fetchReviewers });
+  const [picked, setPicked] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reviewers = query.data?.reviewers ?? [];
+  const reviewerId = picked ?? defaultReviewerId(reviewers);
+  const dueDay = day ?? (query.data ? ictDay(query.data.default_due_at) : "");
+
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await assignReviews({ ...scopeOf(target), assignee_id: reviewerId, due_date: dueDay || undefined }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { query, reviewers, reviewerId, setPicked, dueDay, setDay, busy, error, submit };
+}
+
+const NOTE = { fontSize: TYPE.small, color: K.danger } as const;
+
 export function AssignModal({ target, onClose, onDone }: {
   target: AssignTarget;
   onClose: () => void;
   onDone: (result: AssignResult) => void;
 }) {
   const t = useT(A);
-  const { data, isLoading, isError } = useQuery({ queryKey: ["review-reviewers"], queryFn: fetchReviewers });
-  const [picked, setPicked] = useState<string | null>(null);
-  const [day, setDay] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const reviewers = data?.reviewers ?? [];
-  const reviewerId = picked ?? reviewers.find((r) => r.is_default)?.id ?? reviewers[0]?.id ?? "";
-  const dueDay = day ?? (data ? ictDay(data.default_due_at) : "");
-  const today = ictDay(new Date());
-  const many = "ids" in target ? target.ids.length : 0;
-
-  async function submit() {
-    setBusy(true);
-    setError(null);
-    try {
-      const scope = "ids" in target ? { review_ids: target.ids } : { all_unassigned: true, policy: target.policy };
-      onDone(await assignReviews({ ...scope, assignee_id: reviewerId, due_date: dueDay || undefined }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("assignFailed"));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const f = useAssignForm(target, onDone, t("assignFailed"));
+  const { data, isLoading, isError } = f.query;
+  const selected = "ids" in target;
+  const nobody = !isLoading && !isError && f.reviewers.length === 0;
 
   return (
     <Modal
       open
-      onClose={() => { if (!busy) onClose(); }}
-      title={"ids" in target ? t("titleSelected", many) : t("titleUnassigned")}
+      onClose={() => { if (!f.busy) onClose(); }}
+      title={selected ? t("titleSelected", target.ids.length) : t("titleUnassigned")}
       width={520}
       footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-          <span data-testid="review-assign-confirm">
-            <Button variant="primary" size="sm" disabled={busy || !reviewerId || !dueDay} onClick={submit}>
-              <UserCheck size={12} /> {t("assign")}
-            </Button>
-          </span>
-        </>
+        <AssignFooter busy={f.busy} ready={!!f.reviewerId && !!f.dueDay} onCancel={onClose} onSubmit={f.submit} />
       }
     >
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{t("body")}</p>
-      {isError && <p style={{ fontSize: TYPE.small, color: K.danger }}>{t("loadFailed")}</p>}
-      {!isLoading && !isError && reviewers.length === 0 && (
-        <p style={{ fontSize: TYPE.small, color: K.danger }}>{t("noReviewers")}</p>
-      )}
+      {isError && <p style={NOTE}>{t("loadFailed")}</p>}
+      {nobody && <p style={NOTE}>{t("noReviewers")}</p>}
       <div style={{ display: "grid", gap: SPACE.md }}>
         <Field label={t("reviewer")}>
-          <Select value={reviewerId} onChange={(e) => setPicked(e.target.value)} disabled={busy || isLoading}>
-            {reviewers.map((r) => (
+          <Select value={f.reviewerId} onChange={(e) => f.setPicked(e.target.value)} disabled={f.busy || isLoading}>
+            {f.reviewers.map((r) => (
               <option key={r.id} value={r.id}>{r.is_default ? t("reviewerDefault", r.name) : r.name}</option>
             ))}
           </Select>
         </Field>
         <Field label={t("dueDate")} hint={data ? t("dueHint", data.due_days) : undefined}>
-          <DateField value={dueDay} onChange={setDay} min={today} disabled={busy} aria-label={t("dueDate")} />
+          <DateField value={f.dueDay} onChange={f.setDay} min={ictDay(new Date())} disabled={f.busy}
+            aria-label={t("dueDate")} />
         </Field>
       </div>
-      {error && <p style={{ fontSize: TYPE.small, color: K.danger, marginTop: SPACE.md }}>{error}</p>}
+      {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
     </Modal>
   );
+}
+
+function AssignFooter({ busy, ready, onCancel, onSubmit }: {
+  busy: boolean;
+  ready: boolean;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  const t = useT(A);
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{t("cancel")}</Button>
+      <span data-testid="review-assign-confirm">
+        <Button variant="primary" size="sm" disabled={busy || !ready} onClick={onSubmit}>
+          <UserCheck size={12} /> {t("assign")}
+        </Button>
+      </span>
+    </>
+  );
+}
+
+/** The due chip's label: Late, Due today, or the due day; null when the row has no due date. */
+function dueLabel(a: Assignment, t: Translator<(typeof A)["en"]>, lang: Lang) {
+  if (a.due_state === "late") return t("late");
+  if (a.due_state === "today") return t("dueToday");
+  return a.due_at ? t("due", formatDay(ictDay(a.due_at), lang)) : null;
 }
 
 const DUE_TONE = { late: "danger", today: "warning", upcoming: "neutral" } as const;
@@ -97,8 +138,7 @@ export function ReviewerCell({ a }: { a: Assignment | null }) {
   const t = useT(A);
   const lang = useLang();
   if (!a) return <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("unassigned")}</span>;
-  const label = a.due_state === "late" ? t("late") : a.due_state === "today" ? t("dueToday")
-    : a.due_at ? t("due", formatDay(ictDay(a.due_at), lang)) : null;
+  const label = dueLabel(a, t, lang);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start", maxWidth: 160 }}>
       <span style={{ fontSize: TYPE.caption, color: K.ink, fontWeight: 600 }}>

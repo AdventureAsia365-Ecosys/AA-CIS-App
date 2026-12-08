@@ -47,7 +47,7 @@
 --
 -- Number. 533 (assigned by the S308 orchestrator). If the owner main max + 1 differs at merge, renumber: git grep
 -- '533_' and "'533'" (this file, shared/settings/compiled_defaults.json's _generated line,
--- tests/integration/test_aa1368_migration_533.py, docs/implementation-notes/AA-1368.md, api/core/readiness.py).
+-- tests/integration/test_aa1368_review_assignment.py, docs/implementation-notes/AA-1368.md, api/core/readiness.py).
 --
 -- Preflight (read-only; expected: table 1, new columns 0, pending rows a few hundred at most on Dev):
 --   SELECT to_regclass('silver_aa_internal.review_queue') IS NOT NULL AS table_present,

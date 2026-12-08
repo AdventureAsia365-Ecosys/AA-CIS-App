@@ -10,7 +10,7 @@
                                        page's policy filter. No ``assignee_id`` = the default reviewer; no ``due_date``
                                        = the setting. Closed rows are skipped. One audit row (review.assigned).
 """
-from datetime import date, datetime, timezone
+import datetime
 from typing import Optional
 
 from fastapi import Header, HTTPException, Request
@@ -28,7 +28,7 @@ class AssignBody(BaseModel):
     policy: Optional[str] = None
     assignee_id: Optional[str] = None
     # the due day (ICT); the deadline is its end. None = today + cis.content.review.due_days
-    due_date: Optional[date] = None
+    due_date: Optional[datetime.date] = None
 
 
 @router.get("/review-queue/reviewers", summary="Staff who may review, the default first, and the default due date")
@@ -38,7 +38,7 @@ async def admin_review_reviewers(request: Request, x_admin_secret: str = Header(
 
     async with request.app.state.pool.acquire() as conn:
         people = await ra.reviewers(conn)
-    now = datetime.now(timezone.utc)
+    now = ra.utc_now()
     return {"reviewers": people, "due_days": ra.due_days(), "default_due_at": ra.default_due_at(now).isoformat(),
             "default_choice": ra.default_reviewer_choice()}
 
@@ -59,7 +59,7 @@ async def _unassigned_ids(conn, policy: Optional[str]) -> list[str]:
     return [r["id"] for r in rows]
 
 
-def _due_at(body: AssignBody, now: datetime) -> datetime:
+def _due_at(body: AssignBody, now: datetime.datetime) -> datetime.datetime:
     from services.quality import review_assignment as ra
 
     if body.due_date is None:
@@ -81,7 +81,7 @@ async def admin_review_assign(body: AssignBody, request: Request, x_admin_secret
         raise HTTPException(status_code=422, detail="every review id must be a UUID")
     if body.assignee_id is not None and not _is_uuid(body.assignee_id):
         raise HTTPException(status_code=422, detail="assignee_id must be a UUID")
-    now = datetime.now(timezone.utc)
+    now = ra.utc_now()
     due_at = _due_at(body, now)
     actor = f"admin:{staff_id_of(request) or 'unknown'}"
     async with request.app.state.pool.acquire() as conn:

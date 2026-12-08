@@ -10,7 +10,7 @@ Payload: {"trigger": "schedule" | "manual"}. Schedule: queued by the api's ops m
 api/core/ops_metrics_sampler.sample_once) once per ICT day from ``cis.content.review.reminder_hour_ict`` (idempotency
 key ``review_assignment_tick:<ICT day>``), so two api tasks during a rolling deploy queue one run. A retry of the same
 day writes no second bell row (the reminder insert is deduplicated per reviewer and day) and assigns only what is
-still unassigned. concurrency 1, max_attempts 2.
+still unassigned. concurrency 1, max_attempts 2, background, deploy-gate exempt (monitor lane).
 """
 from __future__ import annotations
 
@@ -59,7 +59,10 @@ async def tick_part(pool, kinds: dict, now: datetime, out: dict) -> None:
         out[KIND] = {"job_id": job_id, "key": key}
 
 
-@job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=30)
+# Background + deploy-gate exempt + monitor lane, like the other daily database-only checks: a re-run after a deploy
+# is harmless (assigns only what is still unassigned, one bell row per reviewer and day).
+@job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=30, background=True, deploy_gate_exempt=True,
+          monitor=True)
 async def run(ctx: JobContext) -> dict:
     from services.quality import review_assignment as ra
 
