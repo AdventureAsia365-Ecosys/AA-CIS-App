@@ -106,9 +106,11 @@ test("Button: same look as before, type=button by default, ARIA / data / testId 
   assert.match(out, /aria-label="Save the case"/);
   assert.match(out, /id="b1"/);
   assert.match(out, /class="aa-kit-btn aa-kit-btn--primary mt-3"/);
-  // S308 v2: the gold pill is a gradient derived from the accent (a tenant's accent gets the same gloss), with the sheen
+  // S308 v2: the gold pill is a gradient derived from the accent (a tenant's accent gets the same gloss), its amounts
+  // the --aa-btn-lift / --aa-btn-sink tokens (the gradient moves away from the label, so the label's contrast on every
+  // stop is at least its contrast on the flat accent; brandThemeCss flips them for a white label), with the sheen
   // shadow in the class stylesheet so the focus ring still wins.
-  assert.match(out, /background:linear-gradient\(180deg, color-mix\(in srgb, var\(--aa-accent\) 82%, #fff\), var\(--aa-accent\)\)/);
+  assert.match(out, /background:linear-gradient\(180deg, color-mix\(in srgb, var\(--aa-accent\), #fff var\(--aa-btn-lift\)\), color-mix\(in srgb, var\(--aa-accent\), #000 var\(--aa-btn-sink\)\)\)/);
   assert.match(out, /border:1px solid color-mix\(in srgb, var\(--aa-accent\) 86%, #000\)/);
   assert.doesNotMatch(out, /box-shadow/, "no inline shadow: it would beat the focus ring");
   assert.match(out, /color:var\(--aa-on-accent\)/);

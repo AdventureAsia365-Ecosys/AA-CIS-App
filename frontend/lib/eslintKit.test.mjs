@@ -13,7 +13,7 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  ACCENT_TEXT_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES, STAGED_RULES, isModule, kitConfig, kitRules,
+  ACCENT_TEXT_RULES, BRAND_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES, STAGED_RULES, isModule, kitConfig, kitRules,
   plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
@@ -217,6 +217,21 @@ tester.run("aa-kit/no-native-dialog", RULES["no-native-dialog"], {
   ],
 });
 
+// AA-1227 — rule 14: no use of the raw BRAND palette in page code; the K tokens and a local BRAND are fine.
+tester.run("aa-kit/no-brand-object", RULES["no-brand-object"], {
+  valid: [
+    page(`import { K } from "@/app/_kit"; const P = () => <p style={{ color: K.accentDeep }} />;`),
+    page(`const BRAND = { a: 1 }; const x = BRAND.a;`),
+    page(`import { FONT_SANS } from "@/app/_kit"; const f = FONT_SANS;`),
+    page(`import { BRAND } from "@/app/_kit";`),
+  ],
+  invalid: [
+    bad(`import { BRAND } from "@/app/_kit"; const P = () => <p style={{ color: BRAND.accentDeep }} />;`),
+    bad(`import { BRAND as B } from "../_kit/core/brand"; const c = B.accent; const d = B["slate"];`, 2),
+    bad(`import { BRAND } from "@/app/_kit"; const palette = BRAND;`),
+  ],
+});
+
 // AA-1201 rule 12: raw font sizes (style key, SVG attribute, font shorthand, CSS text, Tailwind arbitrary size).
 tester.run("aa-kit/no-raw-font-size", RULES["no-raw-font-size"], {
   valid: [
@@ -313,6 +328,10 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   assert.deepEqual(NATIVE_DIALOG_RULES, { "aa-kit/no-native-dialog": "error" });
   assert.ok(plugin.rules["no-native-dialog"]);
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-native-dialog"));
+  // AA-1227: rule 14 is staged on its own too.
+  assert.deepEqual(BRAND_RULES, { "aa-kit/no-brand-object": "error" });
+  assert.ok(plugin.rules["no-brand-object"]);
+  for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-brand-object"));
   // AA-1201: rules 12-13 are staged on their own too (a kit sync must not turn a consumer's lint red).
   assert.deepEqual(SCALE_RULES, { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-spacing": "error" });
   for (const n of ["no-raw-font-size", "no-raw-spacing"]) {
@@ -337,7 +356,8 @@ test("kit-new-rules: a rule is new only when on at the head and off at the base 
 test("frontend eslint.config.mjs: kit preset at error on page code, the kit folder exempt", async () => {
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
-  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog", "no-raw-font-size", "no-raw-spacing"]) {
+  for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog", "no-raw-font-size", "no-raw-spacing",
+    "no-brand-object"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));

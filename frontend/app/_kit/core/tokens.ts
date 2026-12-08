@@ -97,7 +97,14 @@ export const K = {
   elev1: "var(--aa-elev-1)",
   elev2: "var(--aa-elev-2)",
   elev3: "var(--aa-elev-3)",
+  elevDrawer: "var(--aa-elev-drawer)",
   btnSheen: "var(--aa-btn-sheen)",
+  // The primary button's gradient and drop amounts (percentages, not colours; tokens.css explains the direction rule).
+  btnLift: "var(--aa-btn-lift)",
+  btnSink: "var(--aa-btn-sink)",
+  btnDrop: "var(--aa-btn-drop)",
+  btnDropFar: "var(--aa-btn-drop-far)",
+  btnDropBase: "var(--aa-btn-drop-base)",
 } as const;
 
 // AA-601 part B — alpha(color, pct): a translucent version of a colour that works with CSS

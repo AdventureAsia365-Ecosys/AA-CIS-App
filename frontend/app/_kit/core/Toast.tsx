@@ -187,7 +187,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 gap: 10,
                 padding: "11px 13px",
                 borderRadius: RADIUS.md,
-                background: K.card,
+                background: K.surfaceRaised, // an overlay, like the dialog, drawer and menus (the lighter dark tone)
                 border: `1px solid ${s.border}`,
                 borderLeft: `3px solid ${s.border}`,
                 boxShadow: K.elev2,

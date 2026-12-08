@@ -59,6 +59,11 @@
 //                            variable are not flagged. STAGED (SCALE_RULES): an
 //                            app turns rules 12 and 13 on with its existing literals frozen in eslint-suppressions.json,
 //                            whose counts may only shrink (each codemod PR prunes them).
+//  14 no-brand-object        no use of the core's raw brand palette `BRAND` (core/brand.ts) in page code (AA-1227, S300
+//                            audit 5.4): its hex values ignore the dark theme and a tenant's brand. Read the token
+//                            (K.<name> inline, the Tailwind token class). Any binding imported under the name BRAND is
+//                            flagged, wherever it is imported from. STAGED on its own (BRAND_RULES): CIS turns it on
+//                            with no use left; each consumer turns it on in its sync PR with its uses frozen.
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -523,6 +528,29 @@ export const RULES = {
     },
   },
 
+  "no-brand-object": {
+    meta: {
+      type: "problem",
+      docs: { description: "No raw brand palette (BRAND) in page code; read the theme-aware token (K / Tailwind)" },
+      messages: {
+        kit: "No BRAND in page code: its raw hex values ignore the dark theme and a tenant's brand. Read the token (K.<name> inline, the Tailwind token class) from " + `${KIT}. (AA-1227)`,
+      },
+      schema: [],
+    },
+    create: (context) => {
+      const sc = context.sourceCode ?? context.getSourceCode();
+      return {
+        ImportSpecifier(node) {
+          const imported = node.imported.type === "Identifier" ? node.imported.name : node.imported.value;
+          if (imported !== "BRAND") return;
+          for (const v of sc.getDeclaredVariables(node)) {
+            for (const ref of v.references) context.report({ node: ref.identifier, messageId: "kit" });
+          }
+        },
+      };
+    },
+  },
+
   "no-raw-font-size": {
     meta: {
       type: "problem",
@@ -621,6 +649,10 @@ export const NATIVE_DIALOG_RULES = { "aa-kit/no-native-dialog": "error" };
  *  its existing raw font sizes and spacing in eslint-suppressions.json (`npx eslint --suppress-rule aa-kit/no-raw-font-size
  *  --suppress-rule aa-kit/no-raw-spacing`); the counts then only shrink, one codemod PR at a time. */
 export const SCALE_RULES = { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-spacing": "error" };
+
+/** Rule 14 (AA-1227), staged on its own like rules 10-13: an app adds `...BRAND_RULES` in the PR that removes or freezes
+ *  (eslint-suppressions.json) its existing BRAND uses. */
+export const BRAND_RULES = { "aa-kit/no-brand-object": "error" };
 
 /** The rule map of a preset, every rule at `severity` (default "error"). */
 export function kitRules(preset, severity = "error") {

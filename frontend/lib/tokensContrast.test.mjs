@@ -176,6 +176,42 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+// S308 review: the composited pairs a plain token pair cannot express. The primary button is a gradient of the accent
+// (Buttons.tsx PRIMARY_FILL: the top mixed towards white by --aa-btn-lift, the bottom towards black by --aa-btn-sink),
+// so its label is checked on both stops; the sidebar's active item is the accent at 18 % (Sidebar.tsx navItemLook)
+// over both stops of the navy sidebar gradient.
+const mixHex = (a, b, pct) => {
+  const [p, q] = [parseHex(a), parseHex(b)];
+  return `#${p.map((c, i) => Math.round(c * (1 - pct / 100) + q[i] * (pct / 100)).toString(16).padStart(2, "0")).join("")}`;
+};
+const ACTIVE_TINT = 18;
+
+for (const theme of ["light", "dark"]) {
+  test(`S308 v2: on-accent reads on both gradient stops of the primary button and the sidebar active tint (${theme})`, () => {
+    const t = themes[theme];
+    const pct = (name) => Number(/^(\d+(?:\.\d+)?)%$/.exec(t[name])?.[1] ?? NaN);
+    assert.ok(pct("btn-lift") >= 0 && pct("btn-sink") >= 0, "the gradient amounts are percentages");
+    const stops = { top: mixHex(t.accent, "#FFFFFF", pct("btn-lift")), bottom: mixHex(t.accent, "#000000", pct("btn-sink")) };
+    const fails = [];
+    for (const [name, stop] of Object.entries(stops)) {
+      const ratio = round(contrastRatio(t["on-accent"], stop));
+      if (ratio < 4.5) fails.push(`on-accent ${t["on-accent"]} on the ${name} stop ${stop}: ${ratio}`);
+    }
+    const [r, g, b] = parseHex(t.accent);
+    for (const side of ["side-bg", "side-bg-2"]) {
+      const tint = compositeOver(`rgba(${r}, ${g}, ${b}, ${ACTIVE_TINT / 100})`, t[side]);
+      const ratio = round(contrastRatio(t["side-active-text"], tint));
+      if (ratio < 4.5) fails.push(`side-active-text on the active tint over ${side} (${tint}): ${ratio}`);
+    }
+    assert.deepEqual(fails, []);
+  });
+}
+
+test("S308 v2: the checked active tint is the one the CIS sidebar draws", () => {
+  const sidebar = readFileSync(new URL("../app/_kit/Sidebar.tsx", import.meta.url), "utf8");
+  assert.match(sidebar, new RegExp(`background: alpha\\(K\\.accent, ${ACTIVE_TINT}\\), color: K\\.sideActiveText`));
+});
+
 test("S308 v2: inside an app shell --aa-bg is the surface-page canvas; outside it keeps its value", () => {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(code, /\[data-kit-shell="frame"\]\s*\{\s*--aa-bg:\s*var\(--aa-surface-page\);\s*\}/);

@@ -197,7 +197,20 @@
   --aa-elev-1:         0 1px 2px rgba(23, 34, 53, 0.06), 0 3px 8px -2px rgba(23, 34, 53, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --aa-elev-2:         0 8px 20px -6px rgba(23, 34, 53, 0.18), 0 2px 4px rgba(23, 34, 53, 0.06);
   --aa-elev-3:         0 24px 48px -12px rgba(23, 34, 53, 0.28), 0 8px 16px -8px rgba(23, 34, 53, 0.12);
-  --aa-btn-sheen:      inset 0 1px 0 rgba(255, 255, 255, 0.40), 0 1px 2px rgba(135, 93, 18, 0.35), 0 2px 6px -2px rgba(135, 93, 18, 0.30);
+  /* Level 3 cast to the left, for the full-height right drawer (a downward drop leaves its left edge to the 1px line). */
+  --aa-elev-drawer:    -24px 0 48px -12px rgba(23, 34, 53, 0.28), -8px 0 16px -8px rgba(23, 34, 53, 0.12);
+  /* The primary button (Buttons.tsx). Sheen: the top highlight. Fill: a vertical gradient of the accent, its top
+     mixed towards white by --aa-btn-lift and its bottom towards black by --aa-btn-sink. The gradient always moves away
+     from the label colour, so the label's contrast on every stop is at least its contrast on the flat accent (the pair
+     brandTheme.ts checks): the kit's dark label lifts the top; a tenant's white label gets lift 0% and sink 18% from
+     brandThemeCss. Drop shadow: --aa-accent-deep (a tenant's own deep colour) at these alphas over
+     --aa-btn-drop-base; dark mode is a plain black drop (0% deep over a black base). */
+  --aa-btn-sheen:      inset 0 1px 0 rgba(255, 255, 255, 0.40);
+  --aa-btn-lift:       18%;
+  --aa-btn-sink:       0%;
+  --aa-btn-drop:       35%;
+  --aa-btn-drop-far:   30%;
+  --aa-btn-drop-base:  transparent;
 }
 
 /* ── DARK (explicit dark OR system dark with no stored choice) ─────────────────
@@ -330,7 +343,13 @@
   --aa-elev-1:         inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.45);
   --aa-elev-2:         inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 24px -6px rgba(0, 0, 0, 0.60);
   --aa-elev-3:         inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 48px -12px rgba(0, 0, 0, 0.70);
-  --aa-btn-sheen:      inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 1px 2px rgba(0, 0, 0, 0.50);
+  --aa-elev-drawer:    inset 0 1px 0 rgba(255, 255, 255, 0.06), -24px 0 48px -12px rgba(0, 0, 0, 0.70);
+  --aa-btn-sheen:      inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  --aa-btn-lift:       18%;
+  --aa-btn-sink:       0%;
+  --aa-btn-drop:       0%;
+  --aa-btn-drop-far:   0%;
+  --aa-btn-drop-base:  rgba(0, 0, 0, 0.50);
 }
 
 /* Inside an app shell (core/ShellFrame.tsx, data-kit-shell="frame") the page canvas is the v2 surface-page: every

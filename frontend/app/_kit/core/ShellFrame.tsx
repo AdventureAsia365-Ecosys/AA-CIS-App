@@ -156,6 +156,8 @@ function drawerCss(bp: ShellBreakpoint): string {
 // S308 v2 (direction A+): the shell owns the sidebar surface: a navy gradient (--aa-side-bg to --aa-side-bg-2) and a 1px
 // edge towards the page (in dark the sidebar and the page are 1.09:1, so the edge is what separates them). The app's
 // sidebar slot paints its own solid --aa-side-bg; the rule wins over it (!important), so every app gets the same panel.
+// Contract of the slot: ONE child, the sidebar panel itself. The rule paints every direct child and replaces its
+// background and box-shadow, so a second child or a child with its own shadow is silently overridden: wrap them.
 export const SHELL_CSS = `[data-kit-shell="sidebar"] { display: flex; flex: none; }
 [data-kit-shell="sidebar"] > * {
   background: linear-gradient(180deg, var(--aa-side-bg), var(--aa-side-bg-2)) !important;

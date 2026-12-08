@@ -161,7 +161,7 @@ export function Drawer({
           height: "100%",
           background: K.surfaceRaised,
           borderLeft: `1px solid ${K.line}`,
-          boxShadow: K.elev3,
+          boxShadow: K.elevDrawer,
           display: "flex",
           flexDirection: "column",
           animation: "kit-drawer-in .18s ease",

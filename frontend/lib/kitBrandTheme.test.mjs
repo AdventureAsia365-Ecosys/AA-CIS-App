@@ -12,8 +12,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { BRAND_PAIRS, BRAND_TOKENS, KIT_DARK_CARD, KIT_LIGHT, NEUTRAL_TENANT_THEME, brandThemeCss, contrast, onColour,
-  resolveBrandTheme, tenantTheme } from "../app/_kit/core/brandTheme.ts";
+import { BRAND_PAIRS, BRAND_TOKENS, BUTTON_FILL_MIX, KIT_DARK_CARD, KIT_LIGHT, NEUTRAL_TENANT_THEME, brandThemeCss,
+  buttonFill, contrast, mixHex, onColour, resolveBrandTheme, tenantTheme } from "../app/_kit/core/brandTheme.ts";
 import { TOKENS_PROFILE } from "../app/_kit/core/check-kit-copy.mjs";
 import { readThemeTokens } from "./contrast.mjs";
 
@@ -99,6 +99,58 @@ test("a tenant without a usable accent gets the neutral slate family, never the 
   const teal = { accent: "#1f6f8b" };
   assert.equal(tenantTheme(teal), teal);
   assert.match(brandThemeCss(tenantTheme({})), /--aa-accent:#35495e;/);
+});
+
+// S308 review (visual refresh v2): the primary button is a gradient of the accent, so the label must read on both
+// stops, not only on the flat accent. Common tenant accents with a white label (5.17:1 on flat #2563eb) fell to 3.76:1
+// on a top mixed 18 % towards white; the gradient now moves away from the label (buttonFill).
+const TENANT_ACCENTS = ["#2563eb", "#1d70b8", "#0f7b6c", "#0e7490", "#1d4e89", "#1f6f8b", "#e07a1f", "#f2c94c",
+  "#db9628", "#7c3aed", "#b42318", "#35495e", "#5b8def", "#16a34a"];
+
+/** The two gradient stops a theme block gives: the amounts it writes, else the kit's (tokens.css). */
+function stopsFrom(block, accent) {
+  const lift = Number(/--aa-btn-lift:(\d+)%/.exec(block)?.[1] ?? BUTTON_FILL_MIX);
+  const sink = Number(/--aa-btn-sink:(\d+)%/.exec(block)?.[1] ?? 0);
+  return [mixHex(accent, "#ffffff", lift), mixHex(accent, "#000000", sink)];
+}
+
+test("the kit's gradient amounts are tokens.css's, in both themes", () => {
+  for (const theme of ["light", "dark"]) {
+    assert.equal(themes[theme]["btn-lift"], `${BUTTON_FILL_MIX}%`, theme);
+    assert.equal(themes[theme]["btn-sink"], "0%", theme);
+  }
+  assert.deepEqual(buttonFill(KIT_LIGHT.accent, KIT_LIGHT["on-accent"]), { lift: BUTTON_FILL_MIX, sink: 0 });
+  assert.equal(mixHex("#db9628", "#ffffff", 18), "#e1a94f");
+});
+
+test("the label reads (4.5:1) on both stops of the primary button gradient, every tenant accent, light and dark", () => {
+  const failures = [];
+  for (const accent of TENANT_ACCENTS) {
+    const css = brandThemeCss({ accent });
+    const r = resolveBrandTheme({ accent });
+    const light = /html\[data-theme=light\] body\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const dark = /html\[data-theme=dark\] body\{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const [theme, block, values] of [["light", light, r.light], ["dark", dark, r.dark]]) {
+      if (!values.accent) continue;
+      for (const stop of [values.accent, ...stopsFrom(block, values.accent)]) {
+        const ratio = contrast(values["on-accent"], stop);
+        if (ratio < 4.5) failures.push(`${theme} ${values["on-accent"]} on ${stop} (accent ${accent}): ${ratio.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
+});
+
+test("a white label flips the gradient (the bottom darkens); a dark label keeps the kit's lighter top", () => {
+  const blue = brandThemeCss({ accent: "#2563eb" });
+  assert.match(blue, /html\[data-theme=light\] body\{[^}]*--aa-on-accent:#ffffff;--aa-btn-lift:0%;--aa-btn-sink:18%;\}/);
+  const slate = brandThemeCss(NEUTRAL_TENANT_THEME);
+  assert.match(slate, /--aa-btn-lift:0%;--aa-btn-sink:18%;/);
+  const gold = brandThemeCss({ accent: "#f2c94c" });
+  assert.doesNotMatch(gold, /--aa-btn-/);
+  // The dark block flips too when its accent carries a white label (#2563eb keeps 3.14:1 on the dark card).
+  assert.match(blue, /html\[data-theme=dark\] body\{--aa-accent:#2563eb;--aa-on-accent:#ffffff;--aa-btn-lift:0%;--aa-btn-sink:18%;\}$/);
+  assert.doesNotMatch(blue, /["'<>&]/);
 });
 
 test("brandTheme.ts is a tokens-profile file and imports nothing", () => {
