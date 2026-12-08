@@ -59,10 +59,13 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "1f79d320d10af7560c080c5332d73f9aa1fd1311cffdb6f2079454b1de24586e"
+      "sha256": "29ff87cea6fec2c21dd661ed6796ce766de1c3be4ce581311e3f4cac8968f974"
+    },
+    "KitLink.tsx": {
+      "sha256": "956069b68462ac263f7796d6d5f92ba93a06bc0185bf570ad96386032974b17a"
     },
     "KpiTile.tsx": {
-      "sha256": "7e88f33e84c560f2ef91a8b6f1afbe2392dda6e4fa9f9f9d27eb73785c9a15d9"
+      "sha256": "51739dcceaa5601270d70a8c66ab6063febef3ec42c356477c69908eee2126d4"
     },
     "LangSwitch.tsx": {
       "sha256": "7a46b97428fe9f19b401fafb68e2d5d4500c84f7156429e83e809e5390445bfe"
@@ -81,6 +84,9 @@
     },
     "NavGroup.tsx": {
       "sha256": "02db03ae6d5101dd34b21dbbd4de22fab2e7bacdc21f908ec58608abc3a77cf3"
+    },
+    "NeedsYouNow.tsx": {
+      "sha256": "6fb8eaa9b10f4ef5b59ce1d478614f58226188b4369571971e880e100cdc9e5d"
     },
     "PageFrame.tsx": {
       "sha256": "769f9a08a3dbdfd30999b5b1ec5d4915d7f406459fc7796b3e55889591edcdaa"
@@ -170,7 +176,7 @@
       "sha256": "aefec4aac26531a098b8e3b556f7b6f8d606eaba55aae0a9eb8afd2798face61"
     },
     "format.ts": {
-      "sha256": "24b5d7489389052932be49f5e0942f95b777f0c0622ff499658b02f2a9fa12ce"
+      "sha256": "4b1dfda2e851e1644cb57168b4b6c57e8d7000c868def78c7d280d1f79c1bfdd"
     },
     "guide.ts": {
       "sha256": "2f98d7ba5a97579d96ab4b77f7e502167714177171ce8392c488c311cfdd2660"
@@ -182,7 +188,13 @@
       "sha256": "a9e391442532a634c75d0a594d8a13a00f5304ce57ed75ae588c993f553651ed"
     },
     "kitGallery.messages.ts": {
-      "sha256": "fa0262d2e078d9d7167390bebb6d432aeaafd1ec46f1819d56c5ef6ca5d1de6f"
+      "sha256": "6869256499986ee0b2db65e2f187eed1baa62831f8101fe2a49f26323b694b63"
+    },
+    "needsYouNow.messages.ts": {
+      "sha256": "5ab0a3cea11f0e43d02c05801a59cc845340052e68f58ae12cd760e81940faa4"
+    },
+    "needsYouNow.ts": {
+      "sha256": "32c4d678fa9b8c555433dee532dc592fbf07dcf3d2d42bd84dd08f3443bc9308"
     },
     "primitives.tsx": {
       "sha256": "86158c52f813d5a63515c851e78220458df8a7946d86b335f9960658ac06141e"
