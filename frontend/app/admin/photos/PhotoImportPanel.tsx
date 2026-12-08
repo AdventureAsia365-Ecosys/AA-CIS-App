@@ -13,7 +13,7 @@ import {
   Badge, Button, DataTable, Eyebrow, Input, K, Section, SPACE, TYPE, mono, useT, useToast, type ColumnDef, type Tone,
 } from "../../_kit";
 import { errorMessage, fromBase64, toBase64 } from "../../../lib/referencePrices";
-import { PI } from "./importMessages";
+import { PI } from "./PhotoImportPanel.messages";
 
 type CountryReport = {
   country: string; tours: number; tours_with_sku: number; tours_without_sku: number; folders_sku: number;

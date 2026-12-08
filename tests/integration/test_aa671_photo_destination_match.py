@@ -186,11 +186,13 @@ async def _seed(c, *, tour, destination=None, source=None, match_source="auto", 
 
 async def _sync(c, drive_id, *, tour, answer, keep=False, rematch=False):
     """One upsert as sync_folder sends it for an unchanged file (no download): $8 the folder's tour, $9 this run's
-    destination answer, $10 the status from them, $19 keep the tour (manual / rejected row), $20 re-match."""
+    destination answer, $10 the status from them, $19 keep the tour (manual / rejected row), $20 re-match, $24 the
+    tour match rule (AA-1367, CIS 528)."""
     from services.photos.sync import UPSERT_SQL
     status = "matched" if (tour or answer) else "unmatched"
     await c.execute(UPSERT_SQL, drive_id, "root", "f", COUNTRY, "f", "p.jpg", "p", tour, answer, status,
-                    None, None, None, None, None, None, None, None, keep, rematch, None, None, None)
+                    None, None, None, None, None, None, None, None, keep, rematch, None, None, None,
+                    "sku" if tour else None)
     return await c.fetchrow("SELECT tour_id::text AS tour, destination_id::text AS dest, "
                             "destination_match_source AS source, status FROM shared.place_photo "
                             "WHERE drive_file_id = $1", drive_id)

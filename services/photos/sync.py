@@ -43,8 +43,8 @@ class DriveQuotaStop(RuntimeError):
     pass
 MAX_BYTES = 40 * 1024 * 1024
 # Folders listed by name in one job result; the counts are complete and GET /admin/photos/sku-report lists every
-# folder, so shared.job.result stays small.
-FOLDER_REPORT_MAX = 25   # technical-constant
+# folder.
+FOLDER_REPORT_MAX = 25   # technical-constant: keeps shared.job.result small; the counts stay complete
 
 # Jira CON board, PHOTOS column (01/10/2026). Laos (CON-31) has no folder link yet.
 CON_FOLDERS = [

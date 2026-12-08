@@ -1,6 +1,6 @@
-// app/admin/photos/importMessages.ts — AA-1367: the "Import sheet" tab of Content › Photos (folder rename report and
-// the photo import sheet) in English and Vietnamese. Country names, folder names, SKUs, file names and the API's row
-// messages stay as sent.
+// app/admin/photos/PhotoImportPanel.messages.ts — AA-1367: the "Import sheet" tab of Content › Photos (folder
+// rename report and the photo import sheet) in English and Vietnamese. Country names, folder names, SKUs, file names
+// and the API's row messages stay as sent.
 
 import { defineMessages } from "../../_kit/core/i18n";
 
