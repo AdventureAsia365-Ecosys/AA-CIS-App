@@ -56,7 +56,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Optional
+from typing import Annotated, Any, Awaitable, Callable, Optional
 
 import asyncpg
 import structlog
@@ -332,8 +332,9 @@ async def _is_business_owner(request: Request, conn) -> bool:
 async def my_work_summary(
     request: Request,
     principal: StaffPrincipal = Depends(staff_policy),
-    items: int = Query(0, ge=0, le=open_items.MAX_ITEMS,
-                       description="AA-1254 Today: the oldest N items of each queue (0 = counts only)"),
+    # Annotated, so a direct call (tests, other routers) gets the plain default 0, never the Query marker
+    items: Annotated[int, Query(ge=0, le=open_items.MAX_ITEMS,
+                                description="AA-1254 Today: the oldest N items of each queue (0 = counts only)")] = 0,
 ) -> MyWorkSummary:
     now = datetime.now(timezone.utc)
     pool = request.app.state.pool
