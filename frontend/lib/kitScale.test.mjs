@@ -112,7 +112,7 @@ test("one radius table: RADIUS (px numbers) equals --aa-radius-*", () => {
 
 /** Raw spacing literals still in the kit core components (off-scale 1 / 3 / 5 / 6 / 7 / 9 / 10 / 14 / 18 / 22 px and
  *  mixed shorthands). Lower it when a change removes some; it may never grow. */
-const CORE_RAW_SPACING_MAX = 121;
+const CORE_RAW_SPACING_MAX = 120;
 
 function lintCore() {
   const linter = new Linter({ configType: "flat" });

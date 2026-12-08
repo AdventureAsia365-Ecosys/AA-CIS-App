@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 529_aa1384_mail_role_mailboxes_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -2223,6 +2223,150 @@
      "lower": "Tắt: mọi địa điểm phải chọn từ danh mục nên địa điểm nào cũng có trên bản đồ, nhưng địa điểm thiếu trong danh mục chặn xuất bản cho tới khi được thêm.",
      "when": "Tắt khi danh mục đã đủ các địa điểm AA bán; giữ bật khi nhà cung cấp hay gửi địa điểm danh mục chưa có.",
      "example": "Với mặc định (bật): nhân viên gõ \"Quiet Bay\", thẻ ngày ghi là địa điểm gõ tay và danh sách bắt buộc thêm một gợi ý; tour vẫn xuất bản được."
+    }
+   }
+  },
+  {
+   "key": "cis.content.photo_import.max_rows",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo import sheet: rows per file",
+   "description": "The most photo rows one photo import sheet (Content > Photos > Import sheet) may hold. A larger file is refused before any row is checked; split it by country. Read by services/photos/policy.py. 10-5000.",
+   "value_type": "int",
+   "unit": "rows",
+   "min_value": 10,
+   "max_value": 5000,
+   "allowed_values": null,
+   "default_value": 1000,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many photo rows one import sheet may contain.",
+     "raise": "Higher: a whole large country fits in one file, but the check takes longer and its result list is longer to read.",
+     "lower": "Lower: short files that are quick to check; staff split a big country into several files.",
+     "when": "Raise it if staff often have to split one country's sheet; lower it if checks of large sheets are slow.",
+     "example": "With the default of 1000: a sheet with 1,200 photo rows is refused with a message to split it."
+    },
+    "vi": {
+     "what": "Một file nhập ảnh được chứa tối đa bao nhiêu dòng ảnh.",
+     "raise": "Cao hơn: cả một nước lớn nằm gọn trong một file, nhưng bước kiểm lâu hơn và danh sách kết quả dài hơn.",
+     "lower": "Thấp hơn: file ngắn, kiểm nhanh; nhân viên chia một nước lớn thành nhiều file.",
+     "when": "Tăng nếu nhân viên hay phải chia file của một nước; giảm nếu kiểm file lớn bị chậm.",
+     "example": "Với mặc định 1000: file có 1.200 dòng ảnh bị từ chối kèm lời nhắc chia nhỏ."
+    }
+   }
+  },
+  {
+   "key": "cis.content.photo_import.min_body_width_px",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo import sheet: narrowest in-article photo (pixels)",
+   "description": "The narrowest a photo named as an in-article photo in a photo import sheet may be, in pixels of its original width (as the photo sync measured it). A narrower photo is an error of the dry run and the sheet cannot be applied until it is replaced. Read by services/photos/policy.py. 400-6000.",
+   "value_type": "int",
+   "unit": "pixels",
+   "min_value": 400,
+   "max_value": 6000,
+   "allowed_values": null,
+   "default_value": 1000,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The smallest width, in pixels, an in-article photo may have.",
+     "raise": "Higher: every photo in a tour article stays sharp, but fewer photos qualify.",
+     "lower": "Lower: more photos can be used in articles, but small ones look blurred on large screens.",
+     "when": "Raise it if in-article photos look soft; lower it for a tour whose only photos are small.",
+     "example": "With the default of 1000: an in-article photo 800 pixels wide is refused by the dry run."
+    },
+    "vi": {
+     "what": "Chiều rộng tối thiểu (pixel) của ảnh trong bài.",
+     "raise": "Cao hơn: mọi ảnh trong bài tour đều nét, nhưng ít ảnh đạt hơn.",
+     "lower": "Thấp hơn: dùng được nhiều ảnh hơn trong bài, nhưng ảnh nhỏ bị mờ trên màn hình lớn.",
+     "when": "Tăng nếu ảnh trong bài bị mờ; giảm cho tour chỉ có ảnh nhỏ.",
+     "example": "Với mặc định 1000: ảnh trong bài rộng 800 pixel bị bước kiểm thử từ chối."
+    }
+   }
+  },
+  {
+   "key": "cis.content.photo_import.min_cover_width_px",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo import sheet: narrowest cover photo (pixels)",
+   "description": "The narrowest a photo named as a country cover or a tour cover in a photo import sheet may be, in pixels of its original width (as the photo sync measured it). A narrower cover is an error of the dry run and the sheet cannot be applied until it is replaced. Covers are shown large (TripPlanner hero, agency catalogue header). Read by services/photos/policy.py. 600-6000.",
+   "value_type": "int",
+   "unit": "pixels",
+   "min_value": 600,
+   "max_value": 6000,
+   "allowed_values": null,
+   "default_value": 1600,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The smallest width, in pixels, a country or tour cover photo may have.",
+     "raise": "Higher: covers stay sharp on large screens, but fewer photos qualify and staff must find bigger originals.",
+     "lower": "Lower: more photos can be covers, but a small one looks blurred in a wide header.",
+     "when": "Raise it if covers look soft on desktop; lower it only for a country whose best photos are small.",
+     "example": "With the default of 1600: a cover photo 1200 pixels wide is refused by the dry run."
+    },
+    "vi": {
+     "what": "Chiều rộng tối thiểu (pixel) của ảnh bìa quốc gia hoặc ảnh bìa tour.",
+     "raise": "Cao hơn: ảnh bìa nét trên màn hình lớn, nhưng ít ảnh đạt hơn và nhân viên phải tìm ảnh gốc lớn hơn.",
+     "lower": "Thấp hơn: nhiều ảnh làm bìa được hơn, nhưng ảnh nhỏ bị mờ ở phần đầu trang rộng.",
+     "when": "Tăng nếu ảnh bìa bị mờ trên máy tính; chỉ giảm cho nước có ảnh đẹp nhất nhưng kích thước nhỏ.",
+     "example": "Với mặc định 1600: ảnh bìa rộng 1200 pixel bị bước kiểm thử từ chối."
+    }
+   }
+  },
+  {
+   "key": "cis.content.photo_sync.name_fallback",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo sync: match a folder by tour name when it has no SKU",
+   "description": "The photo sync (job photo_sync, Content > Photos) matches a Google Drive folder to a tour by the tour SKU first: a folder whose name starts with the SKU of exactly one active tour belongs to that tour. When this is on, a folder that starts with no known SKU may still match a tour by comparing its name with the tour name (the old rule, kept while the content staff rename the folders). When off, such a folder stays unmatched until it is renamed or assigned by hand. A folder that starts with a SKU two tours share is never matched. Read by services/photos/policy.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": true,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a photo folder that is not named after a tour SKU yet may still be matched to a tour by its name.",
+     "raise": "On: folders that still carry the trip name keep their photos on their tours while the rename goes on, but a name match can pick the wrong tour when two tours have similar names.",
+     "lower": "Off: only folders named after a SKU match; every folder not renamed yet loses its automatic tour at the next sync and shows under 'Matched by name or not matched' until it is renamed or assigned by hand.",
+     "when": "Keep it on while the content staff rename the old folders; switch it off when the rename report on Content > Photos > Import sheet lists no folder matched by name.",
+     "example": "With the default (on): a folder named 'Best of Bhutan - 9 days' still matches the tour of that name, and the report lists it as matched by name so staff know to rename it."
+    },
+    "vi": {
+     "what": "Thư mục ảnh chưa được đặt tên theo SKU của tour có còn được khớp với tour theo tên hay không.",
+     "raise": "Bật: các thư mục còn mang tên chuyến đi vẫn giữ ảnh trên tour của chúng trong lúc đổi tên, nhưng khớp theo tên có thể chọn nhầm tour khi hai tour có tên gần giống nhau.",
+     "lower": "Tắt: chỉ thư mục đặt tên theo SKU mới khớp; mọi thư mục chưa đổi tên sẽ mất tour tự động ở lần đồng bộ sau và hiện trong mục 'Khớp theo tên hoặc chưa khớp' cho tới khi được đổi tên hoặc gán tay.",
+     "when": "Giữ bật trong lúc nhân viên nội dung đổi tên các thư mục cũ; tắt khi báo cáo đổi tên ở Content > Photos > Import sheet không còn thư mục nào khớp theo tên.",
+     "example": "Với mặc định (bật): thư mục 'Best of Bhutan - 9 days' vẫn khớp với tour cùng tên, và báo cáo ghi là khớp theo tên để nhân viên biết cần đổi tên."
     }
    }
   },
