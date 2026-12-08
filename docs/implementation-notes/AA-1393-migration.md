@@ -19,8 +19,10 @@ only seeds rows.
   one back on the Staff page (audited).
 - `photos.write` is per photo only from the code PR on: the bulk photo jobs (Drive sync, its schedule, the rendition
   backfill, the destination match, the import sheet) move to the new `photos.bulk`, which the writer role does not
-  get. `custom_content` gains `photos.bulk` here so it keeps the jobs it had through photos.write (only when it still
-  holds photos.write; nothing else of custom_content changes).
+  get. `custom_content` is left as it is (first draft of this round granted it photos.bulk; dropped: 462's own guard
+  wants exactly 18 seeded rows and the integration tests re-apply 462; the staff member holds content_ops, i.e. the
+  built-in content_lead, which keeps photos.bulk in code). A
+  custom_content holder loses the bulk photo jobs; an owner can add photos.bulk on the Staff page (audited).
 - Preset `content_b2b_desk` "Content + B2B desk": CIS custom_content_writer, Booking set `custom_b2b_desk` (bk-092),
   CRM replaced by none, not additive, sort 25.
 - `content_ops` relabelled "Content only" only while it still carries the seeded label (an owner's edit is kept).
@@ -28,16 +30,12 @@ only seeds rows.
 ## Changed
 - `api/migrations/531_aa1393_content_desk_preset.sql`, `tests/integration/test_aa1393_migration_531.py`.
 - `tests/integration/test_aa1155_migration_465.py`: the seed label of content_ops (the test database applies 531 too).
-- `tests/integration/test_aa1155_migration_462.py`: compares only the rows 462 wrote (`created_by = 'migration:462'`),
-  since 531 adds photos.bulk to custom_content and the test database applies every migration.
 
 ## Tradeoffs
 - A seed fixes the role's capabilities at one point in time; the guard and the test fail if the file drifts.
-- Between the code deploy and this apply, custom_content cannot start the bulk photo jobs (the code needs photos.bulk,
-  the row is not there yet). Dev only, minutes; the order code first is still required (below).
 
 ## Should know
-- Ship after the code PR (the resolver drops `places.read` / `place_cards.review` / `photos.bulk` until that code is
+- Ship after the code PR (the resolver drops `places.read` / `place_cards.review` until that code is
   deployed; and under the old code `review.act` still publishes for a custom role while the two-person switch is off)
   and apply after Booking bk-092 (the preset apply refuses an unknown Booking custom role with 400).
 - Number: first given as 532; renumbered to 531 = main max + 1 (530) in fix round 1. If another lane merges 531 first,

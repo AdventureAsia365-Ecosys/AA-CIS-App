@@ -3,7 +3,7 @@ relabel of content_ops to "Content only", against real Postgres.
 
 The SQL runs for real, errors NOT swallowed. The module fixture applies 462, 465 and 531 twice (re-runnable). Then:
 the role holds exactly its 12 capabilities (never a publish, lifecycle, Tenant QA write, atom edit, takedown, agency
-read, bulk photo job or paid rerun capability) and is based on content, custom_content gains photos.bulk, the
+read, bulk photo job or paid rerun capability) and is based on content, the
 preset holds exactly its rules, content_ops keeps its rules under the new label, and an owner's later relabel is kept
 on a re-run. Invented codes only; every test rolls back."""
 import os
@@ -85,15 +85,8 @@ def test_the_writer_role_is_the_content_role_without_publishing_plus_places(conn
     cur.execute("SELECT capability FROM shared.staff_role_capability WHERE role_code = 'custom_content'")
     content = {r[0] for r in cur.fetchall()}
     dropped = {"content.publish", "master.admin", "quality.write", "wave.run", "atoms.write", "a4.unpublish",
-               "tenant.read", "tenant_content.read", "photos.bulk"}
+               "tenant.read", "tenant_content.read"}
     assert WRITER_CAPS == (content - dropped) | {"places.read", "place_cards.review"}
-
-
-def test_custom_content_keeps_its_bulk_photo_jobs(conn):
-    cur = conn.cursor()
-    cur.execute("SELECT capability, created_by FROM shared.staff_role_capability "
-                "WHERE role_code = 'custom_content' AND capability IN ('photos.write', 'photos.bulk') ORDER BY 1")
-    assert cur.fetchall() == [("photos.bulk", "migration:531"), ("photos.write", "migration:462")]
 
 
 def test_the_content_desk_preset_holds_exactly_its_rules(conn):

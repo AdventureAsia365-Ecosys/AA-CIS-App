@@ -1,5 +1,5 @@
 -- Migration 531: AA-1393 (S308) — the "Content + B2B desk" people-role preset and its CIS custom role "Content writer";
--- the preset content_ops is relabelled "Content only"; custom_content keeps its bulk photo jobs (photos.bulk).
+-- the preset content_ops is relabelled "Content only".
 --
 -- Why. The staff member who writes tours and content and looks after B2B bookings holds content_ops, which clears the
 -- Booking grant: she cannot open the B2B desk. The CIS custom role custom_content (CIS 462) holds content.publish (and
@@ -25,22 +25,22 @@
 --      custom_b2b_desk (Booking bk-092: Sales without bill.read), CRM roles replaced by none, not additive, sort 25.
 --   3. content_ops relabelled "Content only" (its rules are unchanged), only while it still carries the seeded label
 --      (an owner's edit on the Staff page is kept).
---   4. custom_content (CIS 462) gains photos.bulk: the code PR moves the Drive sync, its schedule, the rendition
---      backfill, the destination match and the import sheet from photos.write to photos.bulk; custom_content had them
---      through photos.write, so it keeps them. Nothing else of custom_content changes.
---   5. Register 531.
+--   4. Register 531.
+--   Not here: custom_content (CIS 462) is left as it is. The code PR moves the bulk photo jobs (Drive sync, its
+--   schedule, the rendition backfill, the destination match, the import sheet) from photos.write to photos.bulk, so a
+--   custom_content holder loses them (an owner adds photos.bulk on the Staff page, audited, if wanted). Adding a row to
+--   custom_content would also break 462's own guard (exactly 18 seeded capabilities) on a re-run.
 --
 -- Guards (RAISE, nothing changes): 0. before: CIS 462 and 465 applied. 1. after: the role holds exactly its 12
 -- capabilities (none of content.publish, master.admin, quality.write, wave.run, atoms.write, a4.unpublish,
 -- tenant.read, tenant_content.read, photos.bulk, content.settings.write, staff.*) and is based on content; the preset
--- holds exactly its rules; content_ops keeps its rules; custom_content holds photos.bulk.
+-- holds exactly its rules; content_ops keeps its rules.
 --
 -- Class: CONTRACT by the house rule for seeds (root ADR 0017 d3: rows a later code path reads; no new object). No
 -- migrate directive line. No readiness raise: no code depends on these rows (the Staff page lists presets from the
 -- table, the apply checks the roles live). The places.read / place_cards.review / photos.bulk capabilities are known
 -- to the code from the AA-1393 code PR on; the custom-role resolver drops a capability the running code does not
--- know, so merge and deploy that code PR first (otherwise the role works without Places, and custom_content without
--- the bulk photo jobs, until it is deployed). The Booking role custom_b2b_desk comes from bk-092: apply bk-092 before
+-- know, so merge and deploy that code PR first (otherwise the role works without Places until it is deployed). The Booking role custom_b2b_desk comes from bk-092: apply bk-092 before
 -- this file is used (the preset apply refuses an unknown Booking custom role with 400, nothing is half-applied).
 -- DM-6.1: no personal data (codes, labels, capability names; actors are migration tags).
 --
@@ -54,7 +54,7 @@
 -- X1. One BEGIN … COMMIT block, no role switch (the runner is cis_owner, the owner of schema shared).
 --
 -- Rollback (a new forward migration): archive the preset and the role (rows are never deleted: the Staff page keeps
--- the history); give content_ops its old label back if wanted; photos.bulk on custom_content may stay.
+-- the history); give content_ops its old label back if wanted.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';
@@ -101,13 +101,6 @@ UPDATE shared.staff_role_preset
    SET label = 'Content only', updated_at = now(), updated_by = 'migration:531'
  WHERE code = 'content_ops' AND label = 'Content + Product & operations';
 
--- ── 4. custom_content keeps its bulk photo jobs (photos.write -> photos.bulk in the code PR) ─────────────────────
-INSERT INTO shared.staff_role_capability (role_code, capability, created_by)
-SELECT 'custom_content', 'photos.bulk', 'migration:531'
- WHERE EXISTS (SELECT 1 FROM shared.staff_role_capability
-                WHERE role_code = 'custom_content' AND capability = 'photos.write')
-ON CONFLICT (role_code, capability) DO NOTHING;
-
 -- ── Guard 1: what this file promises ─────────────────────────────────────────────────────────────────────────────
 DO $$
 DECLARE
@@ -147,17 +140,11 @@ BEGIN
         RAISE EXCEPTION 'migration 531: the relabel changed the content_ops rules';
     END IF;
 
-    IF EXISTS (SELECT 1 FROM shared.staff_role_capability
-                WHERE role_code = 'custom_content' AND capability = 'photos.write')
-       AND NOT EXISTS (SELECT 1 FROM shared.staff_role_capability
-                        WHERE role_code = 'custom_content' AND capability = 'photos.bulk') THEN
-        RAISE EXCEPTION 'migration 531: custom_content holds photos.write without photos.bulk';
-    END IF;
 END $$;
 
--- ── 5. Register ──────────────────────────────────────────────────────────────────────────────────────────────────
+-- ── 4. Register ──────────────────────────────────────────────────────────────────────────────────────────────────
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('531', now(), 'AA-1393: CIS custom role custom_content_writer (Content without publishing, plus Places), preset content_b2b_desk (Content + B2B desk), content_ops relabelled Content only, custom_content keeps photos.bulk')
+VALUES ('531', now(), 'AA-1393: CIS custom role custom_content_writer (Content without publishing, plus Places), preset content_b2b_desk (Content + B2B desk), content_ops relabelled Content only')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
