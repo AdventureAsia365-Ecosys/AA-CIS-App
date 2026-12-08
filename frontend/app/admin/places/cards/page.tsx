@@ -8,12 +8,14 @@
 //   merge them into one card; AA-774 (S235): "Facts" opens a drawer to re-kind / edit / drop a card's facts.
 // View state (status, search, page) in the URL (lib/placeCardsView.ts), read with useLinkFilters (useSearchParams):
 // S286 live check F1, a window.location read during render missed the My work tile's ?status= on a client-side click.
+// AA-1393: the content roles read this page (places.read) and verify / reject a card (place_cards.review, the status
+// only); duplicates, merge, build and facts stay quality.write (the backend refuses the rest).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import {
   K, mono,
-  Button,
+  Button, useCanWrite,
   Badge, ConfirmModal, DataTable, PageHeader, ToastProvider, apiGet, apiSend, useT, useToast,
   type ColumnDef,
   PageFrame,
@@ -148,14 +150,54 @@ function DuplicatesPanel() {
   );
 }
 
+/** AA-1393: the card's status buttons (quality.write or place_cards.review) and its facts editor (quality.write). */
+function CardActions({ card, busy, onVerdict, onFacts }: {
+  card: PlaceCard; busy: boolean; onVerdict: (status: string) => void; onFacts: () => void;
+}) {
+  const t = useT(PC);
+  const review = useCanWrite(["quality.write", "place_cards.review"]);
+  const full = useCanWrite("quality.write");
+  return (
+    <div style={{ display: "flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}>
+      {review && <Button size="sm" disabled={busy || card.status === "verified"} onClick={() => onVerdict("verified")}>{t("verify")}</Button>}
+      {review && <Button size="sm" variant="danger" disabled={busy || card.status === "rejected"} onClick={() => onVerdict("rejected")}>{t("reject")}</Button>}
+      {full && <Button size="sm" variant="secondary" onClick={onFacts}>{t("facts")}</Button>}
+    </div>
+  );
+}
+
+/** AA-1393: build the missing cards of one tour (a job; quality.write only). */
+function BuildCards() {
+  const t = useT(PC);
+  const toast = useToast();
+  const allowed = useCanWrite("quality.write");
+  const [tourId, setTourId] = useState("");
+  const [force, setForce] = useState(false);
+  const build = useMutation({
+    mutationFn: () => apiSend<{ job_id: string }>(`/api/admin/content-quality/place-cards/build`, { body: { tour_id: tourId.trim(), force }, admin: true }),
+    onSuccess: (r) => { toast.success(t("jobQueued", r.job_id)); setTourId(""); setForce(false); },
+    onError: (e) => toast.error(t("couldNotQueue", String(e))),
+  });
+  if (!allowed) return null;
+  return (
+    <>
+      <Input value={tourId} onChange={(e) => setTourId(e.target.value)} placeholder="tour_id (uuid)" aria-label={t("tourIdAria")} style={{ ...inputStyle, fontFamily: mono, minWidth: 260 }} />
+      <Button size="sm" disabled={!/^[0-9a-f-]{36}$/i.test(tourId.trim()) || build.isPending} onClick={() => build.mutate()}>{t("buildCards")}</Button>
+      <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.ink3 }} title={t("retryMissesTitle")}>
+        <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)} aria-label={t("retryMissesAria")} />
+        {t("retryMisses")}
+      </label>
+    </>
+  );
+}
+
 function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<View>) => void }) {
   const t = useT(PC);
   const status = useT(CARD_STATUS);
   const statusOf = useLookup(CARD_STATUS);
   const toast = useToast();
   const qc = useQueryClient();
-  const [tourId, setTourId] = useState("");
-  const [force, setForce] = useState(false);
+  const mayMerge = useCanWrite("quality.write");   // AA-1393: the duplicates panel merges
   const [editing, setEditing] = useState<string | null>(null);
   const qs = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(view.page * PAGE_SIZE) });
   if (view.status) qs.set("status", view.status);
@@ -170,11 +212,6 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["cq-cards"] }); },
     onError: (e) => toast.error(t("couldNotSave", String(e))),
   });
-  const build = useMutation({
-    mutationFn: () => apiSend<{ job_id: string }>(`/api/admin/content-quality/place-cards/build`, { body: { tour_id: tourId.trim(), force }, admin: true }),
-    onSuccess: (r) => { toast.success(t("jobQueued", r.job_id)); setTourId(""); setForce(false); },
-    onError: (e) => toast.error(t("couldNotQueue", String(e))),
-  });
   const columns = useMemo<ColumnDef<PlaceCard, unknown>[]>(() => [
     { accessorKey: "display_name", header: t("colPlace"),
       cell: (c) => { const p = c.row.original; return <div><b>{p.display_name}</b><div style={{ fontSize: TYPE.caption, color: K.muted }}>{[p.locality, p.region, p.country].filter(Boolean).join(", ")}</div></div>; } },
@@ -185,16 +222,14 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
       cell: (c) => <Badge tone={c.row.original.status === "verified" ? "success" : c.row.original.status === "rejected" ? "danger" : "neutral"} dot={false}>{statusOf(c.row.original.status)}</Badge> },
     { id: "actions", header: "", enableSorting: false,
       cell: (c) => (
-        <div style={{ display: "flex", gap: SPACE.xs }} onClick={(e) => e.stopPropagation()}>
-          <Button size="sm" disabled={verdict.isPending || c.row.original.status === "verified"} onClick={() => verdict.mutate({ id: c.row.original.card_id, status: "verified" })}>{t("verify")}</Button>
-          <Button size="sm" variant="danger" disabled={verdict.isPending || c.row.original.status === "rejected"} onClick={() => verdict.mutate({ id: c.row.original.card_id, status: "rejected" })}>{t("reject")}</Button>
-          <Button size="sm" variant="secondary" onClick={() => setEditing(c.row.original.card_id)}>{t("facts")}</Button>
-        </div>
+        <CardActions card={c.row.original} busy={verdict.isPending}
+          onVerdict={(status) => verdict.mutate({ id: c.row.original.card_id, status })}
+          onFacts={() => setEditing(c.row.original.card_id)} />
       ) },
   ], [verdict, t, statusOf]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
-    <DuplicatesPanel />
+    {mayMerge && <DuplicatesPanel />}
     <DataTable<PlaceCard>
       data={data?.data ?? []} columns={columns} tableId="admin-content-quality-cards" getRowId={(r) => r.card_id}
       loading={isLoading} error={error ? String(error) : null} onRetry={() => refetch()}
@@ -210,12 +245,7 @@ function PlaceCardsTable({ view, update }: { view: View; update: (p: Partial<Vie
             <option value="">{t("allStatuses")}</option>
             {(["auto_checked", "verified", "rejected"] as const).map((s) => <option key={s} value={s}>{status(s)}</option>)}
           </Select>
-          <Input value={tourId} onChange={(e) => setTourId(e.target.value)} placeholder="tour_id (uuid)" aria-label={t("tourIdAria")} style={{ ...inputStyle, fontFamily: mono, minWidth: 260 }} />
-          <Button size="sm" disabled={!/^[0-9a-f-]{36}$/i.test(tourId.trim()) || build.isPending} onClick={() => build.mutate()}>{t("buildCards")}</Button>
-          <label style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, color: K.ink3 }} title={t("retryMissesTitle")}>
-            <Checkbox checked={force} onChange={(e) => setForce(e.target.checked)} aria-label={t("retryMissesAria")} />
-            {t("retryMisses")}
-          </label>
+          <BuildCards />
         </div>
       }
     />

@@ -12,7 +12,9 @@
 //      elements left out);
 //   3. PageFrame: the <main> of both variants is position: relative (an sr-only child cannot grow the document);
 //   4. PageHeader: the kit's own layout CSS (text basis 420 px when description AND actions, stack below 768 px);
-//   5. CIS shell sidebar (app/_kit/Sidebar.tsx, not core): the Collapse toggle sits outside the scrolling part.
+//   5. CIS shell sidebar (app/_kit/Sidebar.tsx, not core): the Collapse toggle sits outside the scrolling part;
+//   6. LangSwitch: each button's accessible name is its visible code (no aria-label), the endonym is its title
+//      (WCAG 2.5.3 label in name, axe label-content-name-mismatch; AA-1394).
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -35,6 +37,7 @@ let F; // PageFrame
 let P; // primitives
 let I; // useI18n (the provider)
 let M; // kit.messages
+let L; // LangSwitch
 let React;
 let render;
 
@@ -60,6 +63,7 @@ before(async () => {
   P = await load("primitives.mjs");
   I = await load("useI18n.mjs");
   M = await load("kit.messages.mjs");
+  L = await load("LangSwitch.mjs");
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
 });
@@ -240,4 +244,31 @@ test("the CIS sidebar keeps the Collapse toggle outside the scrolling part", () 
   assert.match(src.slice(scroll, scroll + 200), /minHeight: 0, overflowY: "auto"/);
   assert.ok(src.indexOf('data-testid="admin-nav"') > scroll && src.indexOf('data-testid="sidebar-apps"') > scroll);
   assert.ok(src.indexOf('data-testid="sidebar-collapse"') > src.indexOf('data-testid="sidebar-apps"'));
+});
+
+// ── 6. LangSwitch ────────────────────────────────────────────────────────────────────────────────────────────────
+
+function langSwitch(lang) {
+  // The server render reads initialLang (the store's server snapshot).
+  const store = { subscribe: () => () => {}, getSnapshot: () => lang, setLang: () => {} };
+  return render(h(I.I18nProvider, { store, initialLang: lang }, h(L.LangSwitch, {})));
+}
+
+test("each language button is named by its visible code; the endonym is only its title", () => {
+  for (const lang of ["en", "vi"]) {
+    const html = langSwitch(lang);
+    const buttons = [...html.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
+    assert.equal(buttons.length, 2, `two buttons (${lang})`);
+    const byLang = Object.fromEntries(buttons.map(([, attrs, text]) => [attrs.match(/data-lang="([^"]+)"/)?.[1], { attrs, text }]));
+    for (const [code, short, name] of [["en", "EN", "English"], ["vi", "VI", "Tiếng Việt"]]) {
+      const b = byLang[code];
+      assert.ok(b, `a ${code} button (${lang})`);
+      assert.equal(b.text, short, "the visible code is the button's text, so it is its name");
+      assert.doesNotMatch(b.attrs, /aria-label=/, "no aria-label hides the visible word from the name");
+      assert.match(b.attrs, new RegExp(`title="${name}"`));
+      assert.match(b.attrs, new RegExp(`lang="${code}"`));
+      assert.match(b.attrs, new RegExp(`aria-pressed="${code === lang}"`));
+    }
+  }
+  assert.match(langSwitch("en"), /role="group"[^>]*aria-label="Language"/);
 });

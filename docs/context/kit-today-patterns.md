@@ -36,14 +36,16 @@ A queue with `available: false` (its table is not there yet) says "Not available
 
 ### Bands
 
-Rows are drawn in four bands, in this order. Inside a band: the earliest due first, then the oldest first; ties
+Rows are drawn in six bands, in this order. Inside a band: the earliest due first, then the oldest first; ties
 keep the server's order.
 
 | Band | Colour | In the total |
 |---|---|---|
 | Late | red | yes |
 | Due today | amber | yes |
-| Waiting | blue | yes (a queue can opt out with `countsTowardTotal: false`) |
+| Decide (`decide`) | purple | yes: approvals and decisions the viewer may give |
+| Do (`do`) | blue | yes: work the viewer does |
+| Waiting | blue | yes (a queue can opt out with `countsTowardTotal: false`); an app that does not split decide / do |
 | Keep an eye on (`watch`) | grey | never |
 
 An unknown band from a newer server reads as Waiting, so no row is hidden. A band heading shows the items the band

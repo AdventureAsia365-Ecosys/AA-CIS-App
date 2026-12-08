@@ -38,6 +38,9 @@ const nextConfig: NextConfig = {
       { source: "/catalog", destination: "/admin/master-content", permanent: false },
       { source: "/brand", destination: "/admin/settings?tab=brand", permanent: false },
       { source: "/admin/brand", destination: "/admin/settings?tab=brand", permanent: false },
+      // AA-1254 (root ADR 0025): My work became Today. 307 with the query string kept, so a deep link still opens.
+      // A retired path like /admin/llm-usage: not in lib/rbac.ts PAGE_RULES (the AA-656 smoke reads a redirect there as a page).
+      { source: "/admin/my-work", destination: "/admin/today", permanent: false },
       // AA-665 — External Spend became Cost Operations (AA-1039 R6 slice 3: now Spend at /admin/spend, one hop).
       // 307 (not 308) so the old URL can be reused. AA-804 UI part 2:
       // the old page was the LLM spend, so a bare link opens the AI & data spend tab (its LLM view, UI part 3); a

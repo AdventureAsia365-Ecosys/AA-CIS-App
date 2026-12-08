@@ -9,7 +9,7 @@
 // would sign the user straight back in through the managed-login session cookie.
 import { cookies, headers } from "next/headers";
 import { cognitoSignInAvailable, workforceSignInHost } from "@/lib/cognito";
-import { legacyAdminLoginEnabled } from "@/lib/staffSession";
+import { POST_LOGIN_PATH, legacyAdminLoginEnabled, signInReturnPath } from "@/lib/staffSession";
 import { langFromCookie } from "../_kit/core/i18n";
 import { LANG_COOKIE } from "../_kit/i18n";
 import LoginForm from "./LoginForm";
@@ -23,6 +23,8 @@ export default async function LoginPage({
   const host = (await headers()).get("host");
   const params = await searchParams;
   const errorKey = typeof params.error === "string" ? params.error : "";
+  // AA-1254: the page asked for before sign-in (proxy.ts adds ?next=), kept through the sign-in.
+  const returnTo = signInReturnPath(typeof params.next === "string" ? params.next : null);
   // AA-994: the UI language chosen in the admin (cookie `cis_lang`, absent = English), read here so the form renders
   // in it from the first paint.
   const lang = langFromCookie((await cookies()).get(LANG_COOKIE)?.value);
@@ -33,6 +35,10 @@ export default async function LoginPage({
       signInHost={workforceSignInHost()}
       initialError={Object.hasOwn(LOGIN_ERRORS, errorKey) ? LOGIN_ERRORS[errorKey as keyof typeof LOGIN_ERRORS] : null}
       initialLang={lang}
+      returnTo={returnTo}
+      signInHref={returnTo === POST_LOGIN_PATH
+        ? "/api/auth/signin/cognito"
+        : `/api/auth/signin/cognito?${new URLSearchParams({ next: returnTo }).toString()}`}
     />
   );
 }

@@ -70,7 +70,8 @@ export const PAGES: VisualPage[] = [
   { slug: "lab-stage", route: "/admin/lab/[stage]", path: "/admin/lab/t2-rewrite", auth: "staff" },
   { slug: "master-content", route: "/admin/master-content", path: "/admin/master-content", auth: "staff" },
   { slug: "overview", route: "/admin/overview", path: "/admin/overview", auth: "staff" },
-  { slug: "my-work", route: "/admin/my-work", path: "/admin/my-work", auth: "staff" },
+  { slug: "today", route: "/admin/today", path: "/admin/today", auth: "staff" },   // AA-1254 (was My work)
+  { slug: "notifications", route: "/admin/notifications", path: "/admin/notifications", auth: "staff" },   // AA-1254
   { slug: "photos", route: "/admin/photos", path: "/admin/photos", auth: "staff" },
   { slug: "places", route: "/admin/places", path: "/admin/places", auth: "staff" },
   { slug: "places-cards", route: "/admin/places/cards", path: "/admin/places/cards", auth: "staff" },

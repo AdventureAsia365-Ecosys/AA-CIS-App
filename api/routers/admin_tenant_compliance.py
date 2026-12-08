@@ -72,8 +72,9 @@ LIST_SQL = f"""
      LIMIT $4 OFFSET $5
 """
 COUNT_SQL = f"SELECT count(*) FROM acp_shared.content_compliance_flag f WHERE {FILTER_SQL}"
-SUMMARY_SQL = (f"SELECT count(*) AS n, min(f.created_at) AS oldest FROM acp_shared.content_compliance_flag f "
-               f"WHERE {FILTER_SQL}")
+# AA-1254: one FROM / WHERE for the My work count and the Today items (api/services/open_items.py).
+SUMMARY_FROM = f"FROM acp_shared.content_compliance_flag f WHERE {FILTER_SQL}"
+SUMMARY_SQL = f"SELECT count(*) AS n, min(f.created_at) AS oldest {SUMMARY_FROM}"
 OPEN_COUNTS_SQL = """
     SELECT kind, count(*)::int AS n FROM acp_shared.content_compliance_flag WHERE state = 'open' GROUP BY kind
 """
@@ -113,10 +114,16 @@ async def list_flags(request: Request,
                             "tour_retired": counts.get("tour_retired", 0)}}
 
 
+def summary_params(*, state: str = "open") -> tuple:
+    """The parameters of SUMMARY_FROM for the My work count ($1 state, every kind and tenant). The count below and the
+    Today items (api/services/open_items.py) both bind them from here (AA-1254)."""
+    return (state, None, None)
+
+
 async def summary(conn, *, state: str = "open") -> dict:
     """AA-1156 My work: the flags the page lists by default (state open, every kind and tenant) and the oldest one's
     creation time. Raises asyncpg.UndefinedTableError before CIS 360 (the caller leaves the tile out)."""
-    row = await conn.fetchrow(SUMMARY_SQL, state, None, None)
+    row = await conn.fetchrow(SUMMARY_SQL, *summary_params(state=state))
     return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
 
 

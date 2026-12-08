@@ -55,13 +55,14 @@ logger = structlog.get_logger()
 
 # ── Capabilities ────────────────────────────────────────────────────────────────────────────────
 
-CONTENT_READ = "content.read"
-CONTENT_WRITE = "content.write"              # upload, S1 rewrite, regenerate
+CONTENT_READ, CONTENT_WRITE = "content.read", "content.write"   # content.write: upload, S1 rewrite, regenerate
 REVIEW_ACT = "review.act"
 CONTENT_PUBLISH = "content.publish"   # AA-1146 D1: publish a tour version; two-person rule: content_publish_gate.py
 MASTER_ADMIN, ATOMS_WRITE = "master.admin", "atoms.write"
-PHOTOS_WRITE, A4_UNPUBLISH = "photos.write", "a4.unpublish"
+PHOTOS_WRITE, A4_UNPUBLISH = "photos.write", "a4.unpublish"   # photos.write: one photo / folder assign
+PHOTOS_BULK = "photos.bulk"   # AA-1393: Drive sync, rendition backfill, destination match, import sheet (jobs)
 QUALITY_WRITE = "quality.write"              # T2/T9 quality: sentence cut/rewrite, labels, place cards
+PLACES_READ, PLACE_CARDS_REVIEW = "places.read", "place_cards.review"   # AA-1393: Places pages; a card's status only
 CONTENT_SETTINGS_WRITE = "content.settings.write"   # gates, brand, SEO
 TENANT_READ, TENANT_WRITE = "tenant.read", "tenant.write"
 OPS_READ = "ops.read"
@@ -141,20 +142,21 @@ ROLE_PERMS: dict[str, frozenset[str]] = {
     "admin": _CONTENT_WORK | {
         CONTENT_PUBLISH, MASTER_ADMIN, ATOMS_WRITE, PHOTOS_WRITE, A4_UNPUBLISH, QUALITY_WRITE, CONTENT_SETTINGS_WRITE,
         TENANT_READ, TENANT_WRITE, OPS_READ, OPS_WRITE, AI_ADMIN, SPEND_READ, SPEND_WRITE,
-        STAFF_READ, AUDIT_READ, ALERTS_WRITE,
+        STAFF_READ, AUDIT_READ, ALERTS_WRITE, PHOTOS_BULK,
         TENANT_CONTENT_READ, CATALOG_READ, TENANT_BOOK_READ, TENANT_BOOK_ACCOUNT_READ, TENANT_MEMBER_WRITE,
         TENANT_ASSIGN, BILLING_READ, BILLING_WRITE, WAVE_RUN, LAB_READ, TENANT_MEMBER_RESEND, TENANT_BOOK_WRITE,
         TENANT_VIEW_AS, NOTIFICATIONS_READ, REFERENCE_PRICE_READ, REFERENCE_PRICE_WRITE, SETTINGS_WRITE,
-        SETTINGS_APPROVE, LEARN_PREVIEW, COMPLIANCE_READ, COMPLIANCE_WRITE,
+        SETTINGS_APPROVE, LEARN_PREVIEW, COMPLIANCE_READ, COMPLIANCE_WRITE, PLACES_READ, PLACE_CARDS_REVIEW,
     },
     # AA Catalogue W, Tenant QA W, Writing Lab R (wave, review queue, master content, atoms / photos, SEO).
     "content_lead": _CONTENT_WORK | {
         CONTENT_PUBLISH, MASTER_ADMIN, ATOMS_WRITE, PHOTOS_WRITE, A4_UNPUBLISH, QUALITY_WRITE, CONTENT_SETTINGS_WRITE,
         CATALOG_READ, TENANT_CONTENT_READ, LAB_READ, WAVE_RUN, NOTIFICATIONS_READ, REFERENCE_PRICE_READ,
-        LEARN_PREVIEW,
+        LEARN_PREVIEW, PLACES_READ, PLACE_CARDS_REVIEW, PHOTOS_BULK,
     },
     # AA Catalogue R + W of the writing (upload, S1 rewrite, review); never master lifecycle, atoms or tenants.
-    "content": _CONTENT_WORK | {CATALOG_READ, NOTIFICATIONS_READ, REFERENCE_PRICE_READ},
+    "content": _CONTENT_WORK | {CATALOG_READ, NOTIFICATIONS_READ, REFERENCE_PRICE_READ,   # AA-1393: photos, places
+                                PHOTOS_WRITE, PLACES_READ, PLACE_CARDS_REVIEW},
     # Tenant QA W, AA Catalogue R, Writing Lab R.
     "tenant_qa": frozenset({CONTENT_READ, CATALOG_READ, TENANT_CONTENT_READ, QUALITY_WRITE, A4_UNPUBLISH, LAB_READ,
                             NOTIFICATIONS_READ}),
@@ -431,7 +433,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # real action in a rolled-back transaction (row locks, job and notification writes) and returns per-tenant
     # derivative counts.
     ("GET", "/admin/tours/{tour_id}/lifecycle-preview"): MASTER_ADMIN,
-    # admin — source tours (Upload page, every staff role)
+    # admin — source tours (Upload page, every staff role; a published key: _publish.refuse_live_change, AA-1393)
     ("PATCH", "/admin/tours/{tour_id}/trash"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/restore"): CONTENT_WRITE,
     # admin — the notification bell (Topbar, every staff role)
@@ -471,7 +473,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/view-as/sessions/{session_id}"): TENANT_VIEW_AS,
     ("POST", "/admin/view-as/sessions/{session_id}/end"): TENANT_VIEW_AS,
 
-    # ── admin_pipeline — Upload (S0), every staff role
+    # ── admin_pipeline — Upload (S0), every staff role (restore / set-active: _publish.refuse_live_change, AA-1393)
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
     ("POST", "/admin/upload-staging/{staging_id}/decide"): CONTENT_WRITE,
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE,
@@ -519,8 +521,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/a4/content-log"): TENANT_CONTENT_READ,
     ("GET", "/admin/a4/gate-telemetry"): TENANT_CONTENT_READ,
     ("GET", "/admin/a4/platform-stats"): TENANT_CONTENT_READ,
-    ("GET", "/admin/a4/publish-log"): TENANT_CONTENT_READ,
-    ("GET", "/admin/a4/review-log"): TENANT_CONTENT_READ,
+    ("GET", "/admin/a4/publish-log"): TENANT_CONTENT_READ, ("GET", "/admin/a4/review-log"): TENANT_CONTENT_READ,
     # ── admin_content_quality — T2/T9 quality (admin-only page; the BFF API_WRITE_RULES agree).
     # The reads show every tenant's pieces and tour versions: tenant_content.read; the lists, details and stats also
     # tenant_content.book.read (customer_success: the own book only, filtered in the routes).
@@ -529,9 +530,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/content-quality/fallback-writes"): TENANT_CONTENT_READ,
     ("GET", "/admin/content-quality/pieces/{piece_id}"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/pieces/{piece_id}/label"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards/duplicates"): TENANT_CONTENT_READ,
-    ("GET", "/admin/content-quality/place-cards/{card_id}"): TENANT_CONTENT_READ,
+    **{("GET", "/admin/content-quality/place-cards" + p): any_of(TENANT_CONTENT_READ, PLACES_READ)   # AA-1393
+       for p in ("", "/duplicates", "/{card_id}")},
     ("GET", "/admin/content-quality/stats"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions"): _TENANT_QA_READ,
     ("GET", "/admin/content-quality/tour-versions/{version_id}"): _TENANT_QA_READ,
@@ -552,7 +552,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/content-quality/requests/{request_id}/regenerate-angles"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/build"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/rebuild"): QUALITY_WRITE,  # AA-784
-    ("PATCH", "/admin/content-quality/place-cards/{card_id}"): QUALITY_WRITE,
+    ("PATCH", "/admin/content-quality/place-cards/{card_id}"): any_of(QUALITY_WRITE, PLACE_CARDS_REVIEW),  # status only
     ("PATCH", "/admin/content-quality/place-cards/{card_id}/facts"): QUALITY_WRITE,
     ("POST", "/admin/content-quality/place-cards/{keep_id}/merge"): QUALITY_WRITE,
     # AA-814 — platform Facts Entries (every tenant's T9 seed reads them); reads open to every staff role
@@ -575,12 +575,12 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("GET", "/admin/platform/" + p): OPS_READ for p in ("catalogue", "delivery", "web-vitals")},  # AA-1106/1108/1201
     **{("GET", "/admin/platform/compliance" + p): COMPLIANCE_READ for p in ("", "/controls", "/controls/{control_id}", "/obligations", "/exceptions", "/reviews", "/calendar")},  # noqa: E501 — AA-1174 /obligations, AA-1173 exceptions + monthly reviews, AA-1184 calendar
     **{("POST", "/admin/platform/compliance" + p): COMPLIANCE_WRITE for p in ("/refresh", "/exceptions", "/reviews", *(f"/exceptions/{{exception_id}}/{a}" for a in ("approve", "reject", "revoke")))},  # noqa: E501 — AA-1170 refresh, AA-1173 maker-checker
-    # ── admin_photos — Drive sync + assignment (Photos page, admin-only)
-    ("POST", "/admin/photos/sync"): PHOTOS_WRITE, ("POST", "/admin/photos/sync/schedule"): PHOTOS_WRITE,  # AA-844 daily
-    ("POST", "/admin/photos/medium-backfill"): PHOTOS_WRITE,   # AA-995, 960 w rendition backfill
-    ("POST", "/admin/photos/destination-match"): PHOTOS_WRITE,   # AA-671 S257, photo -> place of its tour
+    # ── admin_photos — Drive sync + assignment (Photos page). AA-1393: bulk jobs photos.bulk (admin, content_lead)
+    ("POST", "/admin/photos/sync"): PHOTOS_BULK, ("POST", "/admin/photos/sync/schedule"): PHOTOS_BULK,  # AA-844 daily
+    ("POST", "/admin/photos/medium-backfill"): PHOTOS_BULK,   # AA-995, 960 w rendition backfill
+    ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,   # AA-671 S257, photo -> place of its tour
     ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE,
-    ("POST", "/admin/photos/import"): PHOTOS_WRITE,   # AA-1367, photo import sheet (DRY RUN by default)
+    ("POST", "/admin/photos/import"): PHOTOS_BULK,   # AA-1367, photo import sheet (DRY RUN by default)
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)

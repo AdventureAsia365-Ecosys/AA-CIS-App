@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from api.core.staff_authz import MACHINE_ROUTES, PHOTOS_WRITE, POLICY
+from api.core.staff_authz import MACHINE_ROUTES, PHOTOS_BULK, POLICY
 from api.routers import admin_photos
 from services.jobs import photo_sync_job
 from services.photos import sync as S
@@ -110,7 +110,7 @@ def test_photo_image_404_for_rejected_or_missing(monkeypatch):
 
 def test_schedule_route_is_a_policy_write_and_a_machine_route():
     key = ("POST", "/admin/photos/sync/schedule")
-    assert POLICY[key] == PHOTOS_WRITE
+    assert POLICY[key] == PHOTOS_BULK   # AA-1393: the bulk photo jobs
     assert "AA-844" in MACHINE_ROUTES[key]
     paths = [r.path for r in admin_photos.router.routes]
     # Declared before /{photo_id}/assign (literal path first).

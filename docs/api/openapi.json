@@ -4586,6 +4586,49 @@
         "title": "DedupeRunRequest",
         "type": "object"
       },
+      "DeployHold": {
+        "properties": {
+          "active_jobs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Jobs"
+          },
+          "open_waves": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Waves"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "title": "DeployHold",
+        "type": "object"
+      },
       "DestinationMatchRequest": {
         "properties": {
           "country": {
@@ -8000,6 +8043,31 @@
       },
       "MyWorkSummary": {
         "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnreadAlerts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "default": "open_items.v1",
+            "title": "Contract",
+            "type": "string"
+          },
+          "deploy_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeployHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "generated_at": {
             "format": "date-time",
             "title": "Generated At",
@@ -8022,6 +8090,16 @@
             },
             "title": "Tiles",
             "type": "array"
+          },
+          "viewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Viewing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8037,6 +8115,11 @@
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "band": {
+            "default": "do",
+            "title": "Band",
+            "type": "string"
           },
           "capability": {
             "title": "Capability",
@@ -8057,6 +8140,29 @@
             "title": "Counts Toward Total",
             "type": "boolean"
           },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "due_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Today"
+          },
           "filter": {
             "additionalProperties": {
               "type": "string"
@@ -8068,9 +8174,39 @@
             "title": "Group",
             "type": "string"
           },
+          "href": {
+            "default": "",
+            "title": "Href",
+            "type": "string"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpenItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
           },
           "oldest_at": {
             "anyOf": [
@@ -8083,6 +8219,22 @@
               }
             ],
             "title": "Oldest At"
+          },
+          "severity": {
+            "default": "info",
+            "title": "Severity",
+            "type": "string"
+          },
+          "sla_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Hours"
           },
           "total": {
             "anyOf": [
@@ -8118,6 +8270,75 @@
           "reason"
         ],
         "title": "OffboardRequest",
+        "type": "object"
+      },
+      "OpenItem": {
+        "description": "AA-1254: one named item of a queue (open_items.v1 ``items[]``), CIS only.",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S"
+          },
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "entered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered At"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "href",
+          "band"
+        ],
+        "title": "OpenItem",
         "type": "object"
       },
       "OverrideIn": {
@@ -15320,6 +15541,36 @@
         "title": "UnlockBody",
         "type": "object"
       },
+      "UnreadAlerts": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/notifications",
+            "title": "Href",
+            "type": "string"
+          },
+          "oldest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest At"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "UnreadAlerts",
+        "type": "object"
+      },
       "UpdateBody": {
         "properties": {
           "note": {
@@ -15851,6 +16102,19 @@
           "name"
         ],
         "title": "ViewBody",
+        "type": "object"
+      },
+      "Viewing": {
+        "properties": {
+          "is_business_owner": {
+            "title": "Is Business Owner",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_business_owner"
+        ],
+        "title": "Viewing",
         "type": "object"
       },
       "WaveCreate": {
@@ -37780,6 +38044,20 @@
         "operationId": "my_work_summary_admin_my_work_summary_get",
         "parameters": [
           {
+            "description": "Today: the oldest N items of each queue (0 = counts only)",
+            "in": "query",
+            "name": "items",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Today: the oldest N items of each queue (0 = counts only)",
+              "maximum": 5,
+              "minimum": 0,
+              "title": "Items",
+              "type": "integer"
+            }
+          },
+          {
             "in": "header",
             "name": "x-admin-secret",
             "required": false,
@@ -49549,7 +49827,7 @@
     },
     "/admin/raw-tours/{tour_id}/set-active": {
       "post": {
-        "description": "Make this version the live one of its source group; the others are superseded (their Masters switched off).\nAA-986 L2: through services/tour_lifecycle; a trashed version → 409 source_trashed (restore it instead).",
+        "description": "Make this version the live one of its source group; the others are superseded (their Masters switched off).\nAA-986 L2: through services/tour_lifecycle; a trashed version → 409 source_trashed (restore it instead).\nAA-1393: on a key that was ever published, a role that sends tour content for approval gets 403 approval_required\n(it can switch a Master back on, or the live one off).",
         "operationId": "set_tour_active_admin_raw_tours__tour_id__set_active_post",
         "parameters": [
           {
@@ -59412,7 +59690,7 @@
     },
     "/admin/tours/{tour_id}/country": {
       "patch": {
-        "description": "Set a source tour's country. AA-1181 d: a hand-made tour's country is a fact of the content workspace (409\n``manual_tour_use_workspace``, as PATCH /raw); a change writes one history row (raw_tour_revision, staff_edit) and\none audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw.",
+        "description": "Set a source tour's country. AA-1181 d: a hand-made tour's country is a fact of the content workspace (409\n``manual_tour_use_workspace``, as PATCH /raw); a change writes one history row (raw_tour_revision, staff_edit) and\none audit row (raw_tour.fields_edited) in its transaction, like PATCH /raw. AA-1393: on a tour whose key was ever\npublished, a role that sends tour content for approval gets 403 ``approval_required`` (as PATCH /raw).",
         "operationId": "update_tour_country_admin_tours__tour_id__country_patch",
         "parameters": [
           {
@@ -60429,7 +60707,7 @@
     },
     "/admin/tours/{tour_id}/raw": {
       "patch": {
-        "description": "Edit fields of the source tour. AA-1146 (S285): every edit keeps the old values: one history row\n(silver_aa_internal.raw_tour_revision, source staff_edit) and one audit row (raw_tour.fields_edited, before / after)\nin the edit's transaction; an optional ``reason`` (3..500 characters) is stored with both. ``price_raw`` needs\nreference_price.write (D5: 403 for content and content_lead). AA-1148: a hand-made tour's facts are edited in the\ncontent workspace (409 ``manual_tour_use_workspace``; the price text stays here).",
+        "description": "Edit fields of the source tour. AA-1146 (S285): every edit keeps the old values: one history row\n(silver_aa_internal.raw_tour_revision, source staff_edit) and one audit row (raw_tour.fields_edited, before / after)\nin the edit's transaction; an optional ``reason`` (3..500 characters) is stored with both. ``price_raw`` needs\nreference_price.write (D5: 403 for content and content_lead). AA-1148: a hand-made tour's facts are edited in the\ncontent workspace (409 ``manual_tour_use_workspace``; the price text stays here). AA-1393: the live view\n(catalog._live_tour, CIS 516) serves these columns for a published tour, so on a tour whose key was ever published a\nrole that sends tour content for approval gets 403 ``approval_required`` before any write; an administrator or a\ncontent lead edits it (a never-published tour stays hers).",
         "operationId": "update_raw_tour_fields_admin_tours__tour_id__raw_patch",
         "parameters": [
           {
@@ -61734,7 +62012,7 @@
     },
     "/admin/upload-staging/{staging_id}/decide": {
       "post": {
-        "description": "Apply decision for one staged duplicate row.\n\nbypass     → discard incoming; delete staging row\nreplace    → incoming INSERT as active; old active → superseded (its Master switched off); delete staging\nupdate     → same as replace (alias)\nkeep_both  → incoming INSERT as superseded; active unchanged; delete staging\n             (replace / update / keep_both / merge on a hand-made match → 409, AA-1181: Bypass or Create new)\nrestore    → (matched tour deleted at S0/A0 only) restore the deleted tour, discard incoming (Q6)\ncreate_new → incoming INSERT as a new tour (new key), the matched one untouched (Q6)\n\nAA-986 L2: every write goes through services/tour_lifecycle; replace / update / keep_both on a deleted tour → 409\nsource_deleted (never a silent revival).",
+        "description": "Apply decision for one staged duplicate row.\n\nbypass     → discard incoming; delete staging row\nreplace    → incoming INSERT as active; old active → superseded (its Master switched off); delete staging\nupdate     → same as replace (alias)\nkeep_both  → incoming INSERT as superseded; active unchanged; delete staging\n             (replace / update / keep_both / merge on a hand-made match → 409, AA-1181: Bypass or Create new)\nrestore    → (matched tour deleted at S0/A0 only) restore the deleted tour, discard incoming (Q6); AA-1393: on a\n             key that was ever published, a role that sends tour content for approval gets 403 approval_required\ncreate_new → incoming INSERT as a new tour (new key), the matched one untouched (Q6)\n\nAA-986 L2: every write goes through services/tour_lifecycle; replace / update / keep_both on a deleted tour → 409\nsource_deleted (never a silent revival).",
         "operationId": "decide_staging_admin_upload_staging__staging_id__decide_post",
         "parameters": [
           {
