@@ -10,7 +10,8 @@ Settings (Platform › Settings, CIS 533; never a code literal):
 - ``cis.content.review.default_reviewer``: ``business_owner`` (default) or ``platform_owner``; the other one is the
   fallback when the chosen person is missing, inactive or lacks ``review.act``;
 - ``cis.content.review.auto_assign``: the daily pass assigns the unassigned pending rows to the default reviewer;
-- ``cis.content.review.reminders_enabled``: the daily pass writes one bell row per reviewer with open rows;
+- ``cis.content.review.reminders_enabled``: the daily pass writes one bell row per reviewer with open rows, shown
+  only to that reviewer (:func:`bell_audience_sql`);
 - ``cis.content.review.reminder_hour_ict``: the ICT hour from which the daily pass is queued.
 
 A read that fails falls back to the compiled default, and a key that is not compiled (a checkout without CIS 533) to
@@ -49,6 +50,8 @@ ASSIGNED_ACTION = "review.assigned"
 DECIDED_ACTION = "review.decided"
 DECISIONS = ("sell", "fix")
 MAX_BULK = 500
+# A sanity bound on a hand-picked due date (a typo such as 2099 is refused), not a policy: the policy is due_days.
+MAX_DUE_AHEAD_DAYS = 365
 # The AA master tenant: the Review Queue's one tenant (api/routers/admin_pipeline/review.py _REVIEW_TENANT_ID).
 MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
 
@@ -127,6 +130,11 @@ def default_due_at(now: datetime, days: Optional[int] = None) -> datetime:
     return end_of_day(ict_day(now) + timedelta(days=due_days() if days is None else days))
 
 
+def latest_due_day(now: datetime) -> date:
+    """The latest due day a person may pick (ICT): :data:`MAX_DUE_AHEAD_DAYS` after today."""
+    return ict_day(now) + timedelta(days=MAX_DUE_AHEAD_DAYS)
+
+
 def due_state(due_at: Optional[datetime], now: datetime) -> Optional[str]:
     """``late`` / ``today`` / ``upcoming``; None for an unassigned row."""
     if due_at is None:
@@ -201,7 +209,7 @@ async def reviewers(conn) -> list[dict]:
 ASSIGN_SQL = """
     UPDATE silver_aa_internal.review_queue
        SET assigned_to = $2::uuid, assigned_by = $3, assigned_at = now(), due_at = $4
-     WHERE id = ANY($1::uuid[]) AND review_status = 'pending'
+     WHERE id = ANY($1::uuid[]) AND review_status = 'pending' AND tenant_id = $5::uuid
     RETURNING id::text AS id
 """
 
@@ -214,7 +222,8 @@ async def assign(conn, review_ids: list[str], *, assignee_id: str, due_at: datet
     from services.acp_shared.audit_log import write_audit_log
 
     async with conn.transaction():
-        rows = await conn.fetch(ASSIGN_SQL, list(review_ids)[:MAX_BULK], assignee_id, actor[:100], due_at)
+        rows = await conn.fetch(ASSIGN_SQL, list(review_ids)[:MAX_BULK], assignee_id, actor[:100], due_at,
+                                MASTER_TENANT)
         changed = [r["id"] for r in rows]
         if changed:
             await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=actor[:100], action=ASSIGNED_ACTION,
@@ -226,38 +235,62 @@ async def assign(conn, review_ids: list[str], *, assignee_id: str, due_at: datet
 
 DECISION_ROW_SQL = """
     SELECT assigned_to::text AS assigned_to, due_at, review_status::text AS review_status
-      FROM silver_aa_internal.review_queue WHERE id = $1::uuid
+      FROM silver_aa_internal.review_queue WHERE id = $1::uuid AND tenant_id = $2::uuid
 """
-NOTE_SQL = "UPDATE silver_aa_internal.review_queue SET reviewer_notes = $2 WHERE id = $1::uuid"
 
 
-async def record_decision(pool, review_id: str, decision: str, *, actor: str, note: Optional[str] = None,
+def fix_note(text: Optional[str]) -> Optional[str]:
+    """The reviewer's "fix" note as stored: trimmed, None when blank."""
+    return (text or "").strip() or None
+
+
+async def record_decision(pool, review_id: str, decision: str, *, actor: str, has_note: bool = False,
                           now: Optional[datetime] = None) -> None:
-    """After an approve (``sell``) or reject (``fix``) committed: the writer's note (fix) on the row and one
-    ``review.decided`` audit row (decision, reviewer, assignee, due date, late or not). Best-effort: the decision
-    itself already committed, so a failure here is logged, never raised."""
+    """After an approve / publish (``sell``) or reject (``fix``) committed: one ``review.decided`` audit row
+    (decision, reviewer, assignee, due date, late or not, whether the writer got a note; the note itself is written by
+    the reject's own claim, api/routers/v1_pipeline.py reject_review). Best-effort: the decision already committed,
+    so a failure here is logged, never raised."""
     from services.acp_shared.audit_log import write_audit_log
 
     now = now or datetime.now(timezone.utc)
     try:
         async with pool.acquire() as conn:
-            async with conn.transaction():
-                row = await conn.fetchrow(DECISION_ROW_SQL, review_id)
-                if row is None:
-                    return
-                if note:
-                    await conn.execute(NOTE_SQL, review_id, note)
-                due = row["due_at"]
-                await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=actor[:100], action=DECIDED_ACTION,
-                                      resource_type="review_queue", resource_id=review_id,
-                                      details={"decision": decision, "status": row["review_status"],
-                                               "assignee_id": row["assigned_to"],
-                                               "by_assignee": bool(row["assigned_to"])
-                                               and actor == f"admin:{row['assigned_to']}",
-                                               "due_at": due.isoformat() if due else None,
-                                               "late": bool(due and due < now), "has_note": bool(note)})
+            row = await conn.fetchrow(DECISION_ROW_SQL, review_id, MASTER_TENANT)
+            if row is None:
+                return
+            due = row["due_at"]
+            await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=actor[:100], action=DECIDED_ACTION,
+                                  resource_type="review_queue", resource_id=review_id,
+                                  details={"decision": decision, "status": row["review_status"],
+                                           "assignee_id": row["assigned_to"],
+                                           "by_assignee": bool(row["assigned_to"])
+                                           and actor == f"admin:{row['assigned_to']}",
+                                           "due_at": due.isoformat() if due else None,
+                                           "late": bool(due and due < now), "has_note": has_note})
     except Exception as e:  # noqa: BLE001 — best-effort by contract
         logger.warning("review_decision_audit_failed", review_id=review_id, decision=decision, error=repr(e)[:200])
+
+
+async def record_jwt_decision(pool, review_id: str, decision: str, tenant: Optional[dict], *,
+                              has_note: bool = False) -> None:
+    """The decision audit of the ``/v1/pipeline/review-queue/{id}/approve|reject`` routes (JWT path). Their admin
+    aliases call them with ``tenant=None`` and write the row themselves (with the staff id), so None writes nothing."""
+    if tenant is None:
+        return
+    await record_decision(pool, review_id, decision, actor=f"jwt:{tenant.get('sub') or '-'}", has_note=has_note)
+
+
+def bell_audience_sql(staff_id: Optional[str]) -> str:
+    """SQL predicate on ``shared.notifications``: a review reminder shows only to its reviewer (``entity_id`` = the
+    caller's staff id); every other row is left to the role scope. The id goes into the SQL only as a parsed UUID."""
+    import uuid
+
+    try:
+        sid = str(uuid.UUID(str(staff_id))) if staff_id else None
+    except ValueError:
+        sid = None
+    mine = f" OR entity_id = '{sid}'" if sid else ""
+    return f"(event_type <> '{REMINDER_EVENT}'{mine})"
 
 
 # ── the daily pass ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -317,9 +350,11 @@ def reminder_message(name: str, open_: int, late: int, due_today: int) -> str:
     return f"{tours} wait for {name}'s review" + (f" ({', '.join(parts)})" if parts else "") + "."
 
 
+# target_roles {content}: the content bell scope lets it through for content / content_lead, the staff scope for admin;
+# bell_audience_sql then keeps it to the one reviewer (entity_id). Not 'admin': the overview's admin alerts skip it.
 REMINDER_INSERT_SQL = """
     INSERT INTO shared.notifications (tenant_id, actor_type, event_type, entity_type, entity_id, payload, target_roles)
-    SELECT $1::uuid, 'system', $2::text, 'staff', $3::text, $4::jsonb, ARRAY['admin', 'content']
+    SELECT $1::uuid, 'system', $2::text, 'staff', $3::text, $4::jsonb, ARRAY['content']
      WHERE NOT EXISTS (SELECT 1 FROM shared.notifications
                         WHERE event_type = $2::text AND entity_id = $3::text AND payload ->> 'day' = $5::text)
 """
@@ -362,6 +397,6 @@ async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
 
 
 __all__ = ["ALL", "AUTO_ASSIGN", "DEFAULT_REVIEWER", "DUE_DAYS", "REMINDERS_ENABLED", "REMINDER_HOUR_ICT", "SEED",
-           "assign", "auto_assign", "can_review", "daily_pass", "default_due_at", "default_reviewer", "due_days",
-           "due_state", "record_decision", "reminder_hour_ict", "reminder_message", "reminders_enabled",
-           "reviewers"]
+           "assign", "auto_assign", "bell_audience_sql", "can_review", "daily_pass", "default_due_at",
+           "default_reviewer", "due_days", "due_state", "fix_note", "latest_due_day", "record_decision",
+           "record_jwt_decision", "reminder_hour_ict", "reminder_message", "reminders_enabled", "reviewers"]

@@ -199,8 +199,10 @@ def _assignment_where(where: list[str], params: list, *, assignee: Optional[str]
         params.append(target)
         where.append(f"rq.assigned_to = ${len(params)}::uuid")
     if due in ("late", "today"):
+        # a due state is a pending row's (a decided row has none on the page), whatever the status filter says
         now = ra.utc_now()
         params.append(now)
+        where.append("rq.review_status = 'pending'")
         where.append(f"rq.due_at < ${len(params)}" if due == "late" else
                      f"rq.due_at >= ${len(params)} AND rq.due_at <= ${len(params) + 1}")
         if due == "today":
@@ -601,13 +603,13 @@ async def admin_reject_review(
     x_admin_user_id: Optional[str] = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
-    from api.routers.v1_pipeline import reject_review
-    out = await reject_review(review_id=review_id, request=request, tenant=None)
+    from api.routers.v1_pipeline import ReviewRejectBody, reject_review
+    from services.quality import review_assignment as ra   # AA-1368: "fix"; the note is written by the reject's claim
+    note = ra.fix_note(body.note if body else None)
+    out = await reject_review(review_id=review_id, request=request, tenant=None, body=ReviewRejectBody(note=note))
     await _record_review_reason(request.app.state.pool, review_id, "reject", body.reason_code if body else None,
                                 x_admin_user_id)
-    from services.quality import review_assignment as ra   # AA-1368: "fix" with the writer's note, one audit row
-    note = ((body.note or "").strip() or None) if body else None
-    await ra.record_decision(request.app.state.pool, review_id, "fix", note=note,
+    await ra.record_decision(request.app.state.pool, review_id, "fix", has_note=bool(note),
                              actor=f"admin:{staff_id_of(request) or '-'}")
     return out
 

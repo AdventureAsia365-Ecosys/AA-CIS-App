@@ -955,6 +955,17 @@
             ],
             "title": "Assignee Id"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
           "due_date": {
             "anyOf": [
               {
@@ -985,6 +996,22 @@
             "maxItems": 500,
             "title": "Review Ids",
             "type": "array"
+          },
+          "score": {
+            "default": "all",
+            "title": "Score",
+            "type": "string"
+          },
+          "tour_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Id"
           }
         },
         "title": "AssignBody",
@@ -12233,6 +12260,25 @@
           }
         },
         "title": "ReviewReasonBody",
+        "type": "object"
+      },
+      "ReviewRejectBody": {
+        "description": "AA-1368: optional body of a reject (the reviewer's \"fix\"): ``note`` for the writer, added to reviewer_notes.",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "ReviewRejectBody",
         "type": "object"
       },
       "ReviewResult": {
@@ -73677,7 +73723,7 @@
     },
     "/v1/pipeline/review-queue/{review_id}/approve": {
       "post": {
-        "description": "Approve a tour in review queue.\n\nS271 W0 (root ADR 0020, AA-900 l16): an UNEDITED version must pass the auto-publish checks\n(services/quality/approve_gate.py: score floor, hard codes, grounding ran and left no unsupported sentence,\nbrand audit not flagged-unfixed / manual_check). Otherwise 409 ``approve_blocked`` with the reasons, unless the\nbody carries an ``override_reason`` (recorded on the review row). A tour held only by the elephant-riding policy\n(its code is the only brand code AND the detector hits the version text or the raw source) is approved as\n``policy_keep``. A human-edited version keeps the AA-234 re-validation gate below.\n\nAA-212: atomic-claim the pending row so a double-click cannot double-export. The claim\nonly succeeds while review_status='pending'; a second call claims nothing → 409, and\nprocess_export (which is NOT idempotent against its EventBridge re-fire) runs at most once.\nToken branch: a legacy Step Functions token → send_task_success; NULL token (admin/direct\nenqueue path) → forward export via process_export.",
+        "description": "Approve a tour in review queue.\n\nS271 W0 (root ADR 0020, AA-900 l16): an UNEDITED version must pass the auto-publish checks\n(services/quality/approve_gate.py: score floor, hard codes, grounding ran and left no unsupported sentence,\nbrand audit not flagged-unfixed / manual_check). Otherwise 409 ``approve_blocked`` with the reasons, unless the\nbody carries an ``override_reason`` (recorded on the review row). A tour held only by the elephant-riding policy\n(its code is the only brand code AND the detector hits the version text or the raw source) is approved as\n``policy_keep``. A human-edited version keeps the AA-234 re-validation gate below.\n\nAA-212: atomic-claim the pending row (a second call claims nothing → 409), so process_export (NOT idempotent\nagainst its EventBridge re-fire) runs at most once. A legacy Step Functions token → send_task_success; NULL token\n(admin/direct enqueue path) → forward export via process_export. AA-1368: one review.decided audit row (JWT path).",
         "operationId": "approve_review_v1_pipeline_review_queue__review_id__approve_post",
         "parameters": [
           {
@@ -73772,7 +73818,7 @@
     },
     "/v1/pipeline/review-queue/{review_id}/reject": {
       "post": {
-        "description": "Reject a tour → send_task_failure → SF goes to TourRejected.\n\nAA-212: atomic-claim the pending row (pending→rejected in one statement). A second call\nclaims nothing → 409. No export on the reject path.\n\nAA-441 (bug #5, AA-438-00-SUMMARY #5): this used to only flip review_queue.review_status,\nnever generated_content.status — a rejected tour stayed stuck at 'hitl' forever, invisible\nto the Review Queue's default \"pending\" filter (it's neither pending nor approved) while\nalso not reading as rejected anywhere. Mirrors approve_review()'s own pattern just above\n(which does update generated_content.status = 'approved' on its claim) — content_status_enum\nalready has a 'rejected' value (migration 002) for exactly this.",
+        "description": "Reject a tour → send_task_failure → SF goes to TourRejected.\n\nAA-212: atomic-claim the pending row (pending→rejected in one statement). A second call claims nothing → 409. No\nexport on the reject path. AA-441: also sets generated_content.status = 'rejected' (it used to stay 'hitl').\nAA-1368: the claim adds the reviewer's ``note`` to reviewer_notes (same statement); one review.decided audit row.",
         "operationId": "reject_review_v1_pipeline_review_queue__review_id__reject_post",
         "parameters": [
           {
@@ -73817,6 +73863,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewRejectBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

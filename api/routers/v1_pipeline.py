@@ -25,7 +25,7 @@ from shared.tour_liveness import (
 from services.content_generation.graph import build_graph
 from shared.llm_client.errors import is_llm_access_denied
 from shared.llm_client.tenant_budget import approval_stop_in, counter_unavailable_in
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from api.core.model_tier import refuse_model_tier
 import asyncpg
@@ -505,6 +505,11 @@ class ReviewApproveBody(BaseModel):
     override_reason: Optional[str] = None
 
 
+class ReviewRejectBody(BaseModel):
+    """AA-1368: optional body of a reject (the reviewer's "fix"): ``note`` for the writer, added to reviewer_notes."""
+    note: Optional[str] = Field(None, max_length=2000)
+
+
 # S271 W0: the stored version an approve checks (approve_gate.blockers) — the review's version, its latest score row,
 # only while the review is pending on a live source (otherwise the claim below answers, as before). The page text and
 # the raw source are read for the elephant-riding policy only (approve_gate.is_policy_keep runs the detector on them).
@@ -549,11 +554,9 @@ async def approve_review(
     (its code is the only brand code AND the detector hits the version text or the raw source) is approved as
     ``policy_keep``. A human-edited version keeps the AA-234 re-validation gate below.
 
-    AA-212: atomic-claim the pending row so a double-click cannot double-export. The claim
-    only succeeds while review_status='pending'; a second call claims nothing → 409, and
-    process_export (which is NOT idempotent against its EventBridge re-fire) runs at most once.
-    Token branch: a legacy Step Functions token → send_task_success; NULL token (admin/direct
-    enqueue path) → forward export via process_export.
+    AA-212: atomic-claim the pending row (a second call claims nothing → 409), so process_export (NOT idempotent
+    against its EventBridge re-fire) runs at most once. A legacy Step Functions token → send_task_success; NULL token
+    (admin/direct enqueue path) → forward export via process_export. AA-1368: one review.decided audit row (JWT path).
     """
     pool = request.app.state.pool
     # AA-229: CIS is single-tenant; review_queue rows are enqueued under master
@@ -658,10 +661,7 @@ async def approve_review(
         async with pool.acquire() as conn:
             await record_s1_exit(conn, generated_content_id, "approve", actual="approved")
         try:
-            sfn = _boto3.client(
-                "stepfunctions",
-                region_name=os.environ.get("AWS_REGION", "us-west-1"),
-            )
+            sfn = _boto3.client("stepfunctions", region_name=os.environ.get("AWS_REGION", "us-west-1"))
             sfn.send_task_success(
                 taskToken=task_token,
                 output=json.dumps({
@@ -689,6 +689,8 @@ async def approve_review(
                 version_id=generated_content_id, error=str(e),
             )
 
+    from services.quality import review_assignment as ra   # AA-1368 (the admin alias passes tenant=None, audits itself)
+    await ra.record_jwt_decision(pool, review_id, "sell", tenant)
     return {
         "status": "approved",
         "review_id": review_id,
@@ -707,18 +709,13 @@ async def reject_review(
     review_id: str,
     request: Request,
     tenant=Depends(_require_admin),
+    body: Optional[ReviewRejectBody] = None,
 ):
     """Reject a tour → send_task_failure → SF goes to TourRejected.
 
-    AA-212: atomic-claim the pending row (pending→rejected in one statement). A second call
-    claims nothing → 409. No export on the reject path.
-
-    AA-441 (bug #5, AA-438-00-SUMMARY #5): this used to only flip review_queue.review_status,
-    never generated_content.status — a rejected tour stayed stuck at 'hitl' forever, invisible
-    to the Review Queue's default "pending" filter (it's neither pending nor approved) while
-    also not reading as rejected anywhere. Mirrors approve_review()'s own pattern just above
-    (which does update generated_content.status = 'approved' on its claim) — content_status_enum
-    already has a 'rejected' value (migration 002) for exactly this.
+    AA-212: atomic-claim the pending row (pending→rejected in one statement). A second call claims nothing → 409. No
+    export on the reject path. AA-441: also sets generated_content.status = 'rejected' (it used to stay 'hitl').
+    AA-1368: the claim adds the reviewer's ``note`` to reviewer_notes (same statement); one review.decided audit row.
     """
     pool = request.app.state.pool
     # AA-229: CIS is single-tenant; review_queue rows are enqueued under master
@@ -726,13 +723,18 @@ async def reject_review(
     # review fetch is deferred to ACP.
     tenant_id = "00000000-0000-0000-0000-000000000001"
 
+    from services.quality import review_assignment as ra
+    note = ra.fix_note(body.note if body else None)
     async with pool.acquire() as conn:
         claimed = await conn.fetchrow("""
             UPDATE silver_aa_internal.review_queue
-            SET review_status = 'rejected', reviewed_at = NOW()
+            SET review_status = 'rejected', reviewed_at = NOW(),
+                reviewer_notes = CASE WHEN $3::text IS NULL THEN reviewer_notes
+                                      WHEN COALESCE(reviewer_notes, '') = '' THEN $3
+                                      ELSE reviewer_notes || E'\n' || $3 END
             WHERE id = $1::uuid AND tenant_id = $2::uuid AND review_status = 'pending'
             RETURNING step_fn_task_token, generated_content_id
-        """, review_id, tenant_id)
+        """, review_id, tenant_id, note)
 
         if not claimed:
             raise HTTPException(status_code=409, detail="Review already processed or not found")
@@ -760,10 +762,7 @@ async def reject_review(
     # Send task failure to Step Functions only when a real token exists (is None → no SF, no export).
     if task_token is not None:
         try:
-            sfn = _boto3.client(
-                "stepfunctions",
-                region_name=os.environ.get("AWS_REGION", "us-west-1"),
-            )
+            sfn = _boto3.client("stepfunctions", region_name=os.environ.get("AWS_REGION", "us-west-1"))
             sfn.send_task_failure(
                 taskToken=task_token,
                 error="TourRejectedByReviewer",
@@ -773,6 +772,7 @@ async def reject_review(
             import structlog as _sl
             _sl.get_logger().warning("send_task_failure_failed", error=str(e))
 
+    await ra.record_jwt_decision(pool, review_id, "fix", tenant, has_note=bool(note))
     return {"status": "rejected", "review_id": review_id, "sf_notified": task_token is not None}
 
 

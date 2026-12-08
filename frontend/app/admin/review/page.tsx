@@ -39,7 +39,9 @@ import { M } from "./messages";
 import { can } from "@/lib/rbac";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
-import { AssignModal, ReviewerCell, type AssignTarget } from "./AssignModal";
+import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
+import { AssignControls } from "./AssignControls";
+import { assignForStatus } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
 import {
@@ -137,17 +139,23 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // AA-1190: a link may open the queue filtered by policy (?policy=none from My work's "ready to review" tile,
   // ?policy=elephant_riding from "Held by policy"). The link comes from useSearchParams (ReviewQueueFromUrl below).
   const [filterPolicy, setPolicyRaw] = useState(link.policy);
+  // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
+  const [filterAssign, setAssignRaw] = useState(link.assign);
   // AA-739: server-side paging. Any filter change goes back to the first page.
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const setFilterStatus = (v: string) => { setFilterStatusRaw(v); setPageIndex(0); };
+  // AA-1368: Late / Due today belong to the pending status; another status puts the reviewer filter back to "all"
+  const setFilterStatus = (v: string) => {
+    setFilterStatusRaw(v);
+    setAssignRaw((a) => assignForStatus(v, a));
+    setPageIndex(0);
+  };
   const setCountry = (v: string) => { setCountryRaw(v); setPageIndex(0); };
   const setScore = (v: string) => { setScoreRaw(v); setPageIndex(0); };
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
-  // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
-  const [filterAssign, setAssignRaw] = useState(link.assign);
   const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
+  const [clearOnAssign, setClearOnAssign] = useState<(() => void) | null>(null);
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
   const router = useRouter();
@@ -580,20 +588,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <option value={POLICY_FILTER}>{t("policyFilter", policyCount)}</option>
               <option value={NO_POLICY_FILTER}>{t("noPolicyFilter")}</option>
             </Select>
-            <Select value={filterAssign} onChange={(e) => setAssign(e.target.value)} style={selectStyle}
-              aria-label={ta("filterAria")}>
-              <option value="all">{ta("filterAll")}</option>
-              <option value="me">{ta("filterMe")}</option>
-              <option value="none">{ta("filterNone")}</option>
-              <option value="late">{ta("filterLate")}</option>
-              <option value="today">{ta("filterToday")}</option>
-            </Select>
-            {canAct && filterStatus === "pending" && (
-              <Button variant="ghost" size="sm" title={ta("assignUnassignedTitle")}
-                onClick={() => setAssignTarget({ allUnassigned: true, policy: filterPolicy })}>
-                <UserCheck size={12} /> {ta("assignUnassigned")}
-              </Button>
-            )}
+            <AssignControls status={filterStatus} value={filterAssign} onChange={setAssign} canAct={canAct}
+              selectStyle={selectStyle} onAssignUnassigned={() => setAssignTarget({ allUnassigned: true,
+                view: { policy: filterPolicy, country: filterCountry, score: filterScore, tourId: tourFilter } })} />
             <Button variant="ghost" size="sm" onClick={() => refetch()}>
               <RotateCcw size={12} style={{ animation: isFetching ? "spin .8s linear infinite" : undefined }} /> {t("refresh")}
             </Button>
@@ -610,8 +607,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const noneRetryable = retryable.length === 0;
           return (<>
             <Button variant="ghost" size="sm" onClick={() => {
+              // the selection stays until the dialog assigns (Cancel keeps it)
               setAssignTarget({ ids: selectedRows.map((r) => r.id) });
-              clearSelection();
+              setClearOnAssign(() => clearSelection);
             }}>
               <UserCheck size={12} /> {ta("assignSelected", selectedRows.length)}
             </Button>
@@ -654,8 +652,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
 
       {assignTarget && (
         <AssignModal target={assignTarget} onClose={() => setAssignTarget(null)} onDone={(r) => {
-          if (r.assigned > 0) toast.success(ta("assigned", r.assigned, r.assignee.name));
-          else toast.info(ta("nothingAssigned"));
+          toastAssigned(toast, ta, r);
+          clearOnAssign?.();
+          setClearOnAssign(null);
           setAssignTarget(null);
           invalidate();
         }} />

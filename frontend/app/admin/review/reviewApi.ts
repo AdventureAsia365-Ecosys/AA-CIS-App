@@ -75,9 +75,11 @@ export function fetchReviewers(): Promise<ReviewersResponse> {
   return apiGet<ReviewersResponse>("/api/admin/review-queue/reviewers", { admin: true });
 }
 
-export type AssignRequest = { review_ids?: string[]; all_unassigned?: boolean; policy?: string;
-  assignee_id?: string; due_date?: string };
-export type AssignResult = { assigned: number; skipped: number; review_ids: string[];
+// all_unassigned: the unassigned pending rows of the page's view (policy, country, score, tour_id: the list's filters)
+export type AssignRequest = { review_ids?: string[]; all_unassigned?: boolean; policy?: string; country?: string;
+  score?: string; tour_id?: string; assignee_id?: string; due_date?: string };
+// remaining: the view's unassigned rows over the API's 500-per-call cap, left for another call
+export type AssignResult = { assigned: number; skipped: number; remaining: number; review_ids: string[];
   assignee: { id: string; name: string }; due_at: string };
 
 export function assignReviews(body: AssignRequest): Promise<AssignResult> {

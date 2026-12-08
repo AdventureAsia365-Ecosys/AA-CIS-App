@@ -204,7 +204,7 @@
   approving; a future real failure is enqueued again — AA-626, `review_status_enum` value
   `dismissed`).
   Since AA-1368 (CIS 533) each pending row has a reviewer and a due date, assigned on the page or by the daily
-  `review_assignment_tick` pass, with a daily bell reminder; Approve is the reviewer's "sell", Reject with a note the
+  `review_assignment_tick` pass, with a daily bell reminder to that reviewer; Approve is the reviewer's "sell", Reject with a note the
   "fix" ([staff roles](staff-roles.md), "Review Queue reviewer and due date").
   - **S271 W0 safety interim** (root ADR 0020, AA-900; notes `docs/implementation-notes/AA-900-l16-w0-t2s1.md`):
     the **hitl exit** (retries used up below the line) no longer ends the graph: `hitl_exit` → brand_audit →

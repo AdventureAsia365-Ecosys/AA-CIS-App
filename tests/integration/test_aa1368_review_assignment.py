@@ -5,8 +5,10 @@ settings as compiled; a re-run of 533 changes nothing. Then the flow: the review
 may review (no viewer, no Dev E2E mailbox), the business owner first; assign (one and bulk "all unassigned") writes
 the row and one audit row, skips closed rows; the list route's assignee / due filters and the assignment view; the
 daily pass assigns the unassigned pending rows to the default reviewer and writes one bell row per reviewer and day
-(a second pass the same day writes none); a decision writes the fix note and one review.decided audit row; the My
-work tile counts the caller's rows. Each test runs in one transaction that is rolled back. Invented names only.
+(a second pass the same day writes none) and shows only to its reviewer; "all unassigned" covers only the page view;
+assign skips another tenant's row; the reject route appends the fix note in its own claim and writes one
+review.decided audit row (the JWT route too); the My work tile counts the caller's rows. Each test runs in one
+transaction that is rolled back. Invented names only.
 """
 import json
 import os
@@ -74,12 +76,12 @@ async def _staff(conn, name: str, role: str = "content", *, owner=False, busines
         f"zz1368-{uuid.uuid4().hex[:8]}", role, name, email, owner, business_owner))
 
 
-async def _review_row(conn, status: str = "pending") -> str:
+async def _review_row(conn, status: str = "pending", country: str = "Thailand") -> str:
     tour = uuid.uuid4()
     await conn.execute(
         "INSERT INTO silver_aa_internal.raw_tours (tour_id, tenant_id, batch_id, src_name, country, duration, "
-        "src_itineraries) VALUES ($1, $2, $3, 'Quillmere Ridge 3D', 'Thailand', '3 days', 'Day 1: Arrive in "
-        "Quillmere. Day 2: Walk the Brannoch forest trail.')", tour, MASTER, BATCH_ID)
+        "src_itineraries) VALUES ($1, $2, $3, 'Quillmere Ridge 3D', $4, '3 days', 'Day 1: Arrive in "
+        "Quillmere. Day 2: Walk the Brannoch forest trail.')", tour, MASTER, BATCH_ID, country)
     gc = await conn.fetchval(
         "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_summary, "
         "aa_highlights, status) VALUES ($1, $2, 1, 'Quillmere Ridge', 'Three days in the hills', '[]'::jsonb, "
@@ -161,14 +163,45 @@ async def test_assign_one_and_all_unassigned_with_an_audit_row(conn, no_secret):
     row = await conn.fetchrow("SELECT assigned_to::text AS t, assigned_by, due_at FROM silver_aa_internal.review_queue "
                               "WHERE id = $1::uuid", a)
     assert row["t"] == writer and row["assigned_by"] == f"admin:{writer}"
-    assert row["due_at"] == ra.default_due_at(NOW) or row["due_at"] > NOW
+    assert row["due_at"] == ra.default_due_at(ra.utc_now())
     audit = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = 'review.assigned' "
                                 "ORDER BY id DESC LIMIT 1")
     assert audit["actor"] == f"admin:{writer}" and json.loads(audit["details"])["review_ids"] == [a]
     # all unassigned, default reviewer: b only (a is assigned, closed is not pending)
     out = await review_assign.admin_review_assign(review_assign.AssignBody(all_unassigned=True), req,
                                                   x_admin_secret="x")
-    assert out["review_ids"] == [b] and out["assignee"]["name"] == "Ilse Varrow"
+    assert out["review_ids"] == [b] and out["assignee"]["name"] == "Ilse Varrow" and out["remaining"] == 0
+
+
+@pytest.mark.asyncio
+async def test_assign_unassigned_covers_only_the_page_view(conn, no_secret):
+    await _staff(conn, "Ilse Varrow", "admin", business_owner=True)
+    writer = await _staff(conn, "Bram Quell", "content")
+    vn = [await _review_row(conn, country="Vietnam") for _ in range(2)]
+    th = await _review_row(conn, country="Thailand")
+    no_secret.setattr(admin_pipeline, "staff_id_of", lambda _r: writer)
+    out = await review_assign.admin_review_assign(
+        review_assign.AssignBody(all_unassigned=True, country="Vietnam", assignee_id=writer), _req(conn),
+        x_admin_secret="x")
+    # the Vietnam view: its two rows, never the Thailand one outside the view
+    assert sorted(out["review_ids"]) == sorted(vn) and out["remaining"] == 0
+    assert await conn.fetchval("SELECT assigned_to FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               th) is None
+    # the count the dialog shows before the write = the list's total with the unassigned filter
+    page = await admin_pipeline.admin_review_queue(_req(conn), x_admin_secret="x", assignee="none", country="Thailand",
+                                                   page_size=1)
+    assert page["pagination"]["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_assign_never_touches_another_tenants_row(conn, no_secret):
+    writer = await _staff(conn, "Bram Quell", "content")
+    rid = await _review_row(conn)
+    other = await conn.fetchval("SELECT id FROM shared.tenants WHERE id <> $1::uuid LIMIT 1", MASTER)
+    if other is None:
+        pytest.skip("no second tenant in the replayed database")
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET tenant_id = $2 WHERE id = $1::uuid", rid, other)
+    assert await ra.assign(conn, [rid], assignee_id=writer, due_at=ra.default_due_at(NOW), actor="admin:test") == []
 
 
 @pytest.mark.asyncio
@@ -214,21 +247,47 @@ async def test_the_daily_pass_assigns_and_reminds_once_a_day(conn):
     bell = await conn.fetchrow("SELECT payload, target_roles FROM shared.notifications "
                                "WHERE event_type = 'review.assignment.reminder' AND entity_id = $1", owner)
     payload = json.loads(bell["payload"])
-    assert payload["open"] == 3 and "Ilse Varrow" in payload["message"] and set(bell["target_roles"]) == {
-        "admin", "content"}
+    assert payload["open"] == 3 and "Ilse Varrow" in payload["message"] and list(bell["target_roles"]) == ["content"]
+    # the bell shows it to its reviewer only
+    seen = "SELECT count(*) FROM shared.notifications WHERE event_type = 'review.assignment.reminder' AND {}"
+    assert await conn.fetchval(seen.format(ra.bell_audience_sql(owner))) == 1
+    assert await conn.fetchval(seen.format(ra.bell_audience_sql(str(uuid.uuid4())))) == 0
     again = await ra.daily_pass(_OneConnPool(conn), now=NOW)
     assert again["assigned"] == 0 and again["reminders_sent"] == 0
 
 
 @pytest.mark.asyncio
-async def test_a_decision_writes_the_note_and_one_audit_row(conn):
+async def test_the_reject_route_adds_the_note_in_its_claim_and_writes_one_audit_row(conn, no_secret):
     me = await _staff(conn, "Bram Quell", "content")
     rid = await _review_row(conn)
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET reviewer_notes = 'Earlier note.' "
+                       "WHERE id = $1::uuid", rid)
     await ra.assign(conn, [rid], assignee_id=me, due_at=NOW - timedelta(days=1), actor="admin:test")
-    await conn.execute("UPDATE silver_aa_internal.review_queue SET review_status = 'rejected' WHERE id = $1::uuid", rid)
-    await ra.record_decision(_OneConnPool(conn), rid, "fix", actor=f"admin:{me}", note="Say the ride is optional.")
-    assert await conn.fetchval("SELECT reviewer_notes FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
-                               rid) == "Say the ride is optional."
-    details = json.loads(await conn.fetchval(
-        "SELECT details FROM acp_shared.audit_log WHERE action = 'review.decided' AND resource_id = $1", rid))
+    no_secret.setattr(admin_pipeline, "staff_id_of", lambda _r: me)
+    out = await admin_pipeline.admin_reject_review(
+        rid, _req(conn), body=admin_pipeline.ReviewReasonBody(note=" Say the ride is optional. "), x_admin_secret="x",
+        x_admin_user_id=me)
+    assert out["status"] == "rejected"
+    row = await conn.fetchrow("SELECT review_status::text AS s, reviewer_notes FROM silver_aa_internal.review_queue "
+                              "WHERE id = $1::uuid", rid)
+    # appended to the earlier note, as every other writer of reviewer_notes does
+    assert row["s"] == "rejected" and row["reviewer_notes"] == "Earlier note.\nSay the ride is optional."
+    rows = await conn.fetch("SELECT actor, details FROM acp_shared.audit_log WHERE action = 'review.decided' "
+                            "AND resource_id = $1", rid)
+    assert len(rows) == 1 and rows[0]["actor"] == f"admin:{me}"
+    details = json.loads(rows[0]["details"])
     assert details["decision"] == "fix" and details["late"] is True and details["by_assignee"] is True
+    assert details["has_note"] is True and details["status"] == "rejected"
+
+
+@pytest.mark.asyncio
+async def test_a_reject_without_a_note_keeps_the_notes_and_a_jwt_reject_is_audited(conn):
+    from api.routers import v1_pipeline
+    rid = await _review_row(conn)
+    out = await v1_pipeline.reject_review(review_id=rid, request=_req(conn), tenant={"sub": "svc-1"}, body=None)
+    assert out["status"] == "rejected"
+    assert await conn.fetchval("SELECT reviewer_notes FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               rid) is None
+    actor = await conn.fetchval("SELECT actor FROM acp_shared.audit_log WHERE action = 'review.decided' "
+                                "AND resource_id = $1", rid)
+    assert actor == "jwt:svc-1"

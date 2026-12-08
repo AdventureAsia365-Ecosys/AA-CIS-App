@@ -36,3 +36,20 @@ export function reviewLinkFromSearch(search: string): { policy: string; tourId: 
   return { policy: policyFromSearch(search), tourId: new URLSearchParams(search).get("tour_id") || null,
     assign: assignFromSearch(search) };
 }
+
+/** The reviewer filter values a status offers: Late and Due today are a pending row's states (the API's ?due= lists
+ *  pending rows only), so another status offers only all / me / none. */
+export function assignFiltersFor(status: string): readonly string[] {
+  return status === "pending" ? ASSIGN_FILTERS : ASSIGN_FILTERS.filter((v) => v !== "late" && v !== "today");
+}
+
+/** The reviewer filter kept when the status changes: a value that status does not offer goes back to "all". */
+export function assignForStatus(status: string, assign: string): string {
+  return assignFiltersFor(status).includes(assign) ? assign : "all";
+}
+
+/** "Assign unassigned" belongs to a view that can hold unassigned pending rows: the pending status, and the reviewer
+ *  filter "all" or "unassigned" (me / late / today list assigned rows only). */
+export function canAssignUnassigned(status: string, assign: string): boolean {
+  return status === "pending" && (assign === "all" || assign === "none");
+}

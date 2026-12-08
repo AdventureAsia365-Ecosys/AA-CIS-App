@@ -6,9 +6,11 @@
   GET  /admin/review-queue/reviewers   the active staff who may review (review.act), the default reviewer first, and
                                        the due date a new assignment gets (setting cis.content.review.due_days)
   POST /admin/review-queue/assign      assign pending rows to one reviewer with a due date: the listed ``review_ids``
-                                       (at most 500) or, with ``all_unassigned``, every unassigned pending row of the
-                                       page's policy filter. No ``assignee_id`` = the default reviewer; no ``due_date``
-                                       = the setting. Closed rows are skipped. One audit row (review.assigned).
+                                       (at most 500) or, with ``all_unassigned``, the unassigned pending rows of the
+                                       page's view (its policy, country, score band and tour filters; the oldest 500
+                                       per call, ``remaining`` says how many are left). No ``assignee_id`` = the
+                                       default reviewer; no ``due_date`` = the setting (a picked day: today to a year
+                                       ahead, ICT). Closed rows are skipped. One audit row (review.assigned).
 """
 import datetime
 from typing import Optional
@@ -24,8 +26,12 @@ from api.routers.admin_pipeline._shared import _is_uuid, logger, router
 class AssignBody(BaseModel):
     review_ids: list[str] = Field(default_factory=list, max_length=500)
     all_unassigned: bool = False
-    # the page's policy filter for all_unassigned (all | elephant_riding | none)
+    # the page's view for all_unassigned, the same filters as GET /admin/review-queue: policy (all |
+    # elephant_riding | none), country, score band (all | critical | low | ok), tour
     policy: Optional[str] = None
+    country: Optional[str] = None
+    score: str = "all"
+    tour_id: Optional[str] = None
     assignee_id: Optional[str] = None
     # the due day (ICT); the deadline is its end. None = today + cis.content.review.due_days
     due_date: Optional[datetime.date] = None
@@ -43,20 +49,24 @@ async def admin_review_reviewers(request: Request, x_admin_secret: str = Header(
             "default_choice": ra.default_reviewer_choice()}
 
 
-async def _unassigned_ids(conn, policy: Optional[str]) -> list[str]:
+async def _unassigned_ids(conn, body: AssignBody) -> tuple[list[str], int]:
+    """The unassigned pending rows of the page's view (the list route's WHERE, with ``assignee=none``): the oldest
+    :data:`MAX_BULK` ids, and how many there are in all."""
     from api.routers.admin_pipeline.review import _REVIEW_TENANT_ID, _check_review_queue_filters, _review_queue_where
     from services.quality import review_assignment as ra
 
-    _check_review_queue_filters("pending", "all", None if policy in (None, "all") else policy)
-    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status="pending",
-                                                  policy=None if policy == "all" else policy)
+    policy = None if body.policy in (None, "all") else body.policy
+    _check_review_queue_filters("pending", body.score, policy)
+    where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status="pending", country=body.country or None,
+                                                  score=body.score, tour_id=body.tour_id or None, policy=policy,
+                                                  assignee="none")
     rows = await conn.fetch(f"""
-        SELECT rq.id::text AS id FROM silver_aa_internal.review_queue rq
+        SELECT rq.id::text AS id, count(*) OVER () AS total FROM silver_aa_internal.review_queue rq
           JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
-         WHERE {" AND ".join(where)} AND rq.assigned_to IS NULL
+         WHERE {" AND ".join(where)}
          ORDER BY rq.created_at LIMIT {ra.MAX_BULK}
     """, *params)
-    return [r["id"] for r in rows]
+    return [r["id"] for r in rows], int(rows[0]["total"]) if rows else 0
 
 
 def _due_at(body: AssignBody, now: datetime.datetime) -> datetime.datetime:
@@ -66,6 +76,8 @@ def _due_at(body: AssignBody, now: datetime.datetime) -> datetime.datetime:
         return ra.default_due_at(now)
     if body.due_date < ra.ict_day(now):
         raise HTTPException(status_code=422, detail="due_date must be today or later (Vietnam time)")
+    if body.due_date > ra.latest_due_day(now):
+        raise HTTPException(status_code=422, detail=f"due_date must be at most {ra.MAX_DUE_AHEAD_DAYS} days ahead")
     return ra.end_of_day(body.due_date)
 
 
@@ -94,10 +106,15 @@ async def admin_review_assign(body: AssignBody, request: Request, x_admin_secret
             who = next((p for p in people if p["id"] == body.assignee_id), None)
             if who is None:
                 raise HTTPException(status_code=422, detail="the reviewer is not an active staff member who may review")
-        ids = list(body.review_ids)
+        ids, in_view = list(body.review_ids), 0
         if body.all_unassigned:
-            ids = list(dict.fromkeys(ids + await _unassigned_ids(conn, body.policy)))[:ra.MAX_BULK]
+            view_ids, in_view = await _unassigned_ids(conn, body)
+            ids = list(dict.fromkeys(ids + view_ids))[:ra.MAX_BULK]
         changed = await ra.assign(conn, ids, assignee_id=who["id"], due_at=due_at, actor=actor) if ids else []
-    logger.info("review_assigned", count=len(changed), skipped=len(ids) - len(changed), assignee=who["id"])
+    remaining = max(0, in_view - len(changed))
+    logger.info("review_assigned", count=len(changed), skipped=len(ids) - len(changed), remaining=remaining,
+                assignee=who["id"])
     return {"assigned": len(changed), "skipped": len(ids) - len(changed), "review_ids": changed,
+            # all_unassigned: the unassigned rows of the view this call did not reach (over the 500 cap)
+            "remaining": remaining,
             "assignee": {"id": who["id"], "name": who["name"]}, "due_at": due_at.isoformat()}

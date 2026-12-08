@@ -1,9 +1,10 @@
 "use client";
 // app/admin/review/AssignModal.tsx — AA-1368. Give Review Queue rows a reviewer and a due date: the selected rows, or
-// every unassigned pending row of the page's policy filter. The reviewer list and the default due date come from the
-// API (GET /admin/review-queue/reviewers: active staff with the review permission, the default reviewer first; the
-// due days are the setting cis.content.review.due_days). The due date is a day in Vietnam time; the deadline is its
-// end. Also the Reviewer cell of the queue (name + due chip).
+// the unassigned pending rows of the page's view (its policy, country, score and tour filters; the dialog shows how
+// many before the write, and the API takes the oldest 500 per call). The reviewer list and the default due date come
+// from the API (GET /admin/review-queue/reviewers: active staff with the review permission, the default reviewer
+// first; the due days are the setting cis.content.review.due_days). The due date is a day in Vietnam time; the
+// deadline is its end. Also the Reviewer cell of the queue (name + due chip).
 
 import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
@@ -12,7 +13,7 @@ import {
   K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay, type Lang, type Translator,
 } from "../../_kit";
 import { A } from "./assign.messages";
-import { assignReviews, fetchReviewers, type AssignResult } from "./reviewApi";
+import { assignReviews, fetchReviewers, fetchReviewQueue, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
 
 /** "YYYY-MM-DD" of an instant, in Vietnam time (UTC+7, no daylight saving). */
@@ -21,7 +22,20 @@ export function ictDay(iso: string | Date): string {
   return new Date(t).toISOString().slice(0, 10);
 }
 
-export type AssignTarget = { ids: string[] } | { allUnassigned: true; policy: string };
+/** The page's view that "Assign unassigned" covers: the same filters as the list ("all" = no filter). */
+export type AssignView = { policy: string; country: string; score: string; tourId: string | null };
+
+export type AssignTarget = { ids: string[] } | { allUnassigned: true; view: AssignView };
+
+/** The API's cap on one assign call (api/routers/admin_pipeline/review_assign.py, MAX_BULK). */
+export const ASSIGN_CAP = 500;
+
+/** The latest due day a person may pick: a year after today (the API refuses later days). */
+function latestDueDay(): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + 365);
+  return ictDay(d);
+}
 
 type Reviewers = Awaited<ReturnType<typeof fetchReviewers>>;
 
@@ -30,9 +44,29 @@ function defaultReviewerId(reviewers: Reviewers["reviewers"]): string {
   return (reviewers.find((r) => r.is_default) ?? reviewers[0])?.id ?? "";
 }
 
-/** The request body's scope: the listed rows, or every unassigned row of the page's policy filter. */
+/** The request body's scope: the listed rows, or the unassigned rows of the page's view. */
 function scopeOf(target: AssignTarget) {
-  return "ids" in target ? { review_ids: target.ids } : { all_unassigned: true, policy: target.policy };
+  if ("ids" in target) return { review_ids: target.ids };
+  const v = target.view;
+  return {
+    all_unassigned: true, policy: v.policy, score: v.score,
+    ...(v.country !== "all" ? { country: v.country } : {}), ...(v.tourId ? { tour_id: v.tourId } : {}),
+  };
+}
+
+/** How many unassigned pending rows the view holds (the list's total with the "unassigned" filter); null for a
+ *  selection or while loading. */
+function useUnassignedCount(target: AssignTarget): number | null {
+  const view = "view" in target ? target.view : null;
+  const query = useQuery({
+    queryKey: ["review-unassigned-count", view],
+    enabled: view !== null,
+    queryFn: () => fetchReviewQueue({
+      status: "pending", page: 1, pageSize: 1, country: view?.country, score: view?.score, tourId: view?.tourId,
+      policy: view?.policy, assign: "none",
+    }),
+  });
+  return view && query.data ? query.data.pagination?.total ?? query.data.data.length : null;
 }
 
 /** The dialog's state: the reviewer and the due day (preselected from the API until the person picks), and submit. */
@@ -73,6 +107,7 @@ export function AssignModal({ target, onClose, onDone }: {
   const { data, isLoading, isError } = f.query;
   const selected = "ids" in target;
   const nobody = !isLoading && !isError && f.reviewers.length === 0;
+  const count = useUnassignedCount(target);
 
   return (
     <Modal
@@ -81,10 +116,12 @@ export function AssignModal({ target, onClose, onDone }: {
       title={selected ? t("titleSelected", target.ids.length) : t("titleUnassigned")}
       width={520}
       footer={
-        <AssignFooter busy={f.busy} ready={!!f.reviewerId && !!f.dueDay} onCancel={onClose} onSubmit={f.submit} />
+        <AssignFooter busy={f.busy} ready={!!f.reviewerId && !!f.dueDay && (selected || !!count)} onCancel={onClose}
+          onSubmit={f.submit} />
       }
     >
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{t("body")}</p>
+      {count !== null && <ViewCount count={count} />}
       {isError && <p style={NOTE}>{t("loadFailed")}</p>}
       {nobody && <p style={NOTE}>{t("noReviewers")}</p>}
       <div style={{ display: "grid", gap: SPACE.md }}>
@@ -96,12 +133,33 @@ export function AssignModal({ target, onClose, onDone }: {
           </Select>
         </Field>
         <Field label={t("dueDate")} hint={data ? t("dueHint", data.due_days) : undefined}>
-          <DateField value={f.dueDay} onChange={f.setDay} min={ictDay(new Date())} disabled={f.busy}
+          <DateField value={f.dueDay} onChange={f.setDay} min={ictDay(new Date())} max={latestDueDay()}
+            disabled={f.busy}
             aria-label={t("dueDate")} />
         </Field>
       </div>
       {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
     </Modal>
+  );
+}
+
+/** The page's toast after an assign: how many went to whom (or nothing to assign), and what the 500 cap left over. */
+export function toastAssigned(toast: { success: (m: string) => void; info: (m: string) => void },
+  t: Translator<(typeof A)["en"]>, r: AssignResult) {
+  if (r.assigned > 0) toast.success(t("assigned", r.assigned, r.assignee.name));
+  else toast.info(t("nothingAssigned"));
+  if (r.remaining > 0) toast.info(t("remaining", r.remaining));
+}
+
+/** "N unassigned tours in this view go to the reviewer" (and the 500 cap when the view holds more). */
+function ViewCount({ count }: { count: number }) {
+  const t = useT(A);
+  return (
+    <p data-testid="review-assign-count" style={{ fontSize: TYPE.small, color: K.ink, fontWeight: 600,
+      margin: `0 0 ${SPACE.md}` }}>
+      {count === 0 ? t("viewNone") : t("viewCount", count)}
+      {count > ASSIGN_CAP && <span style={{ fontWeight: 400, color: K.body }}> {t("viewCap", ASSIGN_CAP)}</span>}
+    </p>
   );
 }
 

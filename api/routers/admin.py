@@ -2009,9 +2009,11 @@ def notification_scope(x_admin_role: Optional[str], staff_id: Optional[str] = No
 
 def _bell_scope(request: Request, x_admin_role: Optional[str]) -> str:
     """notification_scope for this request: the staff id is read only for a desk role (the only scope that needs it)."""
+    from services.quality.review_assignment import bell_audience_sql   # AA-1368: a review reminder is its reviewer's
     desk = (isinstance(x_admin_role, str) and x_admin_role in ROLE_PERMS
             and not has_perm(x_admin_role, OPS_READ) and not has_perm(x_admin_role, CONTENT_READ))
-    return notification_scope(x_admin_role, staff_id_of(request) if desk else None)
+    scope = notification_scope(x_admin_role, staff_id_of(request) if desk else None)
+    return f"{bell_audience_sql(staff_id_of(request))} AND {scope}"
 
 
 # ── GET /admin/notifications/count ────────────────────────────────────────────
@@ -2084,14 +2086,11 @@ async def list_notifications(
         "tour.pipeline.completed":  "Pipeline completed",
         "tour.pipeline.failed":     "Pipeline failed",
         "tour.brand_audit.flagged": "Brand audit flagged", "tour.brand_audit.fixed": "Brand audit fixed",
-        "tour.dedup.staged":        "Duplicate staged for review",
-        "tour.dedup.promoted":      "Duplicate promoted",
-        "tour.source.trashed":      "Source tour trashed",
-        "tour.source.restored":     "Source tour restored",
+        "tour.dedup.staged":        "Duplicate staged for review", "tour.dedup.promoted": "Duplicate promoted",
+        "tour.source.trashed":      "Source tour trashed", "tour.source.restored": "Source tour restored",
         "tour.master.activated":    "Master tour activated",
         "tour.master.deactivated":  "Master tour deactivated",
-        "tour.master.trashed":      "Master tour trashed",
-        "tour.master.restored":     "Master tour restored",
+        "tour.master.trashed":      "Master tour trashed", "tour.master.restored": "Master tour restored",
         "tenant.cta.review_claim":  "Tenant CTA mentions reviews or ratings",  # AA-819 follow-up
         "tenant.addon.requested":   "Add-on requested",  # AA-1036 R3 (Tenant 360 › Subscription decides)
         "llm_circuit_open":         "LLM connection paused",  # AA-1018 (connection-level circuit)
@@ -2099,6 +2098,7 @@ async def list_notifications(
         "platform.provider_credit.low": "Provider credit low",  # AA-1025 B5 (vendor API credit ledger)
         "llm_model_lifecycle":      "LLM model end of life",  # AA-1024 D2 (routed model EOL within 90 days)
         "platform.tripplanner.spend_degraded": "TripPlanner spend check degraded",  # AA-1126 L4 (tp-034 relay)
+        "review.assignment.reminder": "Tours to review",  # AA-1368 (shown only to the reviewer it names)
     }
 
     items = []
@@ -2113,7 +2113,7 @@ async def list_notifications(
         item["target_roles"] = list(item["target_roles"]) if item["target_roles"] else []
         item["dispatched_at"] = item["dispatched_at"].isoformat()
         item["created_at"] = item["created_at"].isoformat()
-        item["title"] = _event_labels.get(item["event_type"]) or payload.get("title") or item["event_type"]  # AA-1368
+        item["title"] = _event_labels.get(item["event_type"], item["event_type"])
         if item["event_type"].startswith((OPS_CHECK_EVENT_PREFIX, "platform.ops_status.")):  # S263 checks, AA-1198 push
             item["title"] = payload.get("title") or "Ops check"
         item["message"] = payload.get("tour_name") or payload.get("message") or ""

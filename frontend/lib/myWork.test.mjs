@@ -21,7 +21,9 @@ import { MY_WORK_TILES, knownTiles, splitBands, tileDef, tileHref, totalWaiting 
 import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
-import { assignQuery, policyFromSearch, reviewLinkFromSearch } from "./reviewPolicy.ts";
+import {
+  assignForStatus, assignFiltersFor, assignQuery, canAssignUnassigned, policyFromSearch, reviewLinkFromSearch,
+} from "./reviewPolicy.ts";
 import { erasureTabFromSearch } from "./erasureView.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
@@ -99,6 +101,15 @@ test("5b. AA-1190 target pages read the new filters", () => {
   assert.deepEqual(assignQuery("me"), { assignee: "me" });
   assert.deepEqual(assignQuery("today"), { due: "today" });
   assert.deepEqual(assignQuery("all"), {});
+  // a due state is a pending row's: other statuses drop Late / Due today, and the filter falls back to "all"
+  assert.deepEqual([...assignFiltersFor("approved")], ["all", "me", "none"]);
+  assert.equal(assignForStatus("approved", "late"), "all");
+  assert.equal(assignForStatus("approved", "me"), "me");
+  assert.equal(assignForStatus("pending", "today"), "today");
+  // "Assign unassigned" only where the view can hold unassigned pending rows
+  assert.ok(canAssignUnassigned("pending", "all") && canAssignUnassigned("pending", "none"));
+  assert.ok(!canAssignUnassigned("pending", "me") && !canAssignUnassigned("pending", "late"));
+  assert.ok(!canAssignUnassigned("approved", "all"));
   assert.match(read("app/admin/review/page.tsx"), /reviewLinkFromSearch\(useSearchParams\(\)\.toString\(\)\)/);
   assert.match(read("app/admin/platform/settings/SettingsRegistry.tsx"), /params\.get\("pending"\) === "1"/);
   const items = [{ proposals: [] }, { proposals: [{ id: "a" }, { id: "b" }] }, { proposals: [{ id: "c" }] }];

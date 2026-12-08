@@ -12,7 +12,8 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-from api.routers.admin_pipeline import review, review_assign
+from api.routers import v1_pipeline
+from api.routers.admin_pipeline import review, review_assign, review_days
 from services.jobs import review_assignment_tick_job as job
 from services.quality import review_assignment as ra
 from shared import settings
@@ -91,7 +92,8 @@ def test_the_list_filters_and_their_422s():
     me = "11111111-2222-3333-4444-555555555555"
     review._assignment_where(where, params, assignee="me", due="today", viewer_id=me)
     assert where[1] == "rq.assigned_to = $2::uuid" and params[1] == me
-    assert where[2] == "rq.due_at >= $3 AND rq.due_at <= $4" and len(params) == 4
+    # a due state is a pending row's: the due filter lists pending rows only, whatever the status filter
+    assert where[2:] == ["rq.review_status = 'pending'", "rq.due_at >= $3 AND rq.due_at <= $4"] and len(params) == 4
     for bad in ({"assignee": "someone"}, {"due": "soon"}):
         with pytest.raises(HTTPException) as e:
             review._check_review_queue_filters("pending", "all", None, bad.get("assignee"), bad.get("due"))
@@ -116,6 +118,8 @@ def _req():
     ({"review_ids": ["11111111-2222-3333-4444-555555555555"], "assignee_id": "bob"}, "assignee_id must be a UUID"),
     ({"review_ids": ["11111111-2222-3333-4444-555555555555"], "due_date": "2020-01-01"},
      "due_date must be today or later (Vietnam time)"),
+    ({"review_ids": ["11111111-2222-3333-4444-555555555555"], "due_date": "2099-01-01"},
+     f"due_date must be at most {ra.MAX_DUE_AHEAD_DAYS} days ahead"),
 ])
 async def test_assign_checks_its_body(monkeypatch, body, detail):
     monkeypatch.setattr(review_assign, "verify_admin_secret", lambda _s: None)
@@ -172,3 +176,127 @@ async def test_the_decision_audit_never_raises():
             yield  # pragma: no cover
 
     await ra.record_decision(Broken(), "11111111-2222-3333-4444-555555555555", "sell", actor="admin:x")
+
+
+def test_a_reminder_shows_only_to_its_reviewer():
+    me = "11111111-2222-3333-4444-555555555555"
+    assert ra.bell_audience_sql(me) == f"(event_type <> '{ra.REMINDER_EVENT}' OR entity_id = '{me}')"
+    # no caller id, or one that is not a UUID: nobody's reminder, every other row untouched (never SQL from input)
+    for bad in (None, "", "x' OR '1'='1"):
+        assert ra.bell_audience_sql(bad) == f"(event_type <> '{ra.REMINDER_EVENT}')"
+
+
+def test_the_bell_routes_put_the_reviewer_clause_before_the_role_scope(monkeypatch):
+    from api.routers import admin
+    me = "11111111-2222-3333-4444-555555555555"
+    monkeypatch.setattr(admin, "staff_id_of", lambda _r: me)
+    sql = admin._bell_scope(SimpleNamespace(headers={}), "content")
+    assert sql == f"{ra.bell_audience_sql(me)} AND {admin.notification_scope('content')}"
+
+
+def test_the_assign_sql_is_scoped_to_the_master_tenant():
+    assert "tenant_id = $5::uuid" in ra.ASSIGN_SQL and "tenant_id = $2::uuid" in ra.DECISION_ROW_SQL
+
+
+@pytest.mark.asyncio
+async def test_assign_passes_the_master_tenant():
+    class Conn:
+        def transaction(self):
+            @asynccontextmanager
+            async def tx():
+                yield
+            return tx()
+
+        fetch = AsyncMock(return_value=[])
+
+    conn = Conn()
+    assert await ra.assign(conn, ["a"], assignee_id="b", due_at=NOW, actor="admin:x") == []
+    assert conn.fetch.await_args.args[-1] == ra.MASTER_TENANT
+
+
+@pytest.mark.asyncio
+async def test_unassigned_ids_follow_the_page_view():
+    conn = SimpleNamespace(fetch=AsyncMock(return_value=[{"id": "r1", "total": 7}]))
+    body = review_assign.AssignBody(all_unassigned=True, policy="none", country="Vietnam", score="low",
+                                    tour_id="11111111-2222-3333-4444-555555555555")
+    ids, total = await review_assign._unassigned_ids(conn, body)
+    assert (ids, total) == (["r1"], 7)
+    sql, *params = conn.fetch.await_args.args
+    where, expected, _fw, _fp = review._review_queue_where(
+        review._REVIEW_TENANT_ID, status="pending", country="Vietnam", score="low",
+        tour_id="11111111-2222-3333-4444-555555555555", policy="none", assignee="none")
+    assert params == expected and " AND ".join(where) in sql and "rq.assigned_to IS NULL" in sql
+    assert "rt.country = $3" in sql
+    with pytest.raises(HTTPException) as e:
+        await review_assign._unassigned_ids(conn, review_assign.AssignBody(all_unassigned=True, score="bad"))
+    assert e.value.status_code == 422
+
+
+# ── every decision route writes one review.decided row ──────────────────────────────────────────────────────────
+
+ME = "11111111-2222-3333-4444-555555555555"
+RID = "22222222-3333-4444-5555-666666666666"
+
+
+@pytest.fixture
+def spy(monkeypatch):
+    rec = AsyncMock()
+    monkeypatch.setattr(ra, "record_decision", rec)
+    monkeypatch.setattr(review, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(review, "staff_id_of", lambda _r: ME)
+    return rec
+
+
+@pytest.mark.asyncio
+async def test_the_admin_approve_records_sell(monkeypatch, spy):
+    monkeypatch.setattr(v1_pipeline, "approve_review", AsyncMock(return_value={"status": "approved"}))
+    monkeypatch.setattr(review, "_record_grounding_approved_outcome", AsyncMock())
+    await review.admin_approve_review(RID, _req(), body=None, x_admin_secret="x")
+    spy.assert_awaited_once()
+    assert spy.await_args.args[1:] == (RID, "sell") and spy.await_args.kwargs["actor"] == f"admin:{ME}"
+
+
+@pytest.mark.asyncio
+async def test_the_admin_reject_hands_the_note_to_the_claim_and_records_fix(monkeypatch, spy):
+    v1 = AsyncMock(return_value={"status": "rejected"})
+    monkeypatch.setattr(v1_pipeline, "reject_review", v1)
+    monkeypatch.setattr(review, "_record_review_reason", AsyncMock())
+    body = review.ReviewReasonBody(note="  Say the ride is optional.  ")
+    await review.admin_reject_review(RID, _req(), body=body, x_admin_secret="x", x_admin_user_id=ME)
+    assert v1.await_args.kwargs["body"].note == "Say the ride is optional."
+    spy.assert_awaited_once()
+    assert spy.await_args.args[1:] == (RID, "fix") and spy.await_args.kwargs["has_note"] is True
+    spy.reset_mock()
+    await review.admin_reject_review(RID, _req(), body=None, x_admin_secret="x", x_admin_user_id=ME)
+    assert v1.await_args.kwargs["body"].note is None and spy.await_args.kwargs["has_note"] is False
+
+
+@pytest.mark.asyncio
+async def test_the_publish_records_sell(monkeypatch, spy):
+    import api.core.tenant_scope as ts
+    monkeypatch.setattr(review_days, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(review_days, "publish_open_draft", AsyncMock(return_value={"status": "published"}))
+    monkeypatch.setattr(ts, "staff_id_of", lambda _r: ME)
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, timeout=None):
+            yield SimpleNamespace(fetchval=AsyncMock(return_value="tour-1"))
+
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=Pool())), headers={})
+    out = await review_days.admin_review_publish(RID, req, body=None, x_admin_secret="x")
+    assert out["review_id"] == RID
+    spy.assert_awaited_once()
+    assert spy.await_args.args[1:] == (RID, "sell") and spy.await_args.kwargs["actor"] == f"admin:{ME}"
+
+
+@pytest.mark.asyncio
+async def test_the_jwt_routes_record_and_their_admin_aliases_do_not_twice(monkeypatch):
+    rec = AsyncMock()
+    monkeypatch.setattr(ra, "record_decision", rec)
+    await ra.record_jwt_decision(object(), RID, "sell", None)          # the admin alias: it records itself
+    rec.assert_not_awaited()
+    await ra.record_jwt_decision(object(), RID, "fix", {"sub": "svc-1"}, has_note=True)
+    assert rec.await_args.args[1:] == (RID, "fix")
+    assert rec.await_args.kwargs == {"actor": "jwt:svc-1", "has_note": True}
+    assert ra.fix_note("  ") is None and ra.fix_note(" a ") == "a"
