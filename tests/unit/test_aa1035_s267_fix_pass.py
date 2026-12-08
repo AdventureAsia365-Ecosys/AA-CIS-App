@@ -28,7 +28,7 @@ from api.core import readiness, staff_authz
 from api.core import tenant_scope as ts
 from api.routers import admin
 from api.routers import admin_tenant360 as t360
-from api.services import crm_console
+from api.services import crm_console, llm_cost_split
 from services.tenant_membership import session as studio
 from services.tenant_membership import writer
 
@@ -324,7 +324,12 @@ class DetailsDb(FakeDb):
             return {"name": "T", "slug": "t", "plan_tier": "starter", "rate_limit_rpm": 60, "created_at": NOW}
         if "shared.v_tenant_monthly_usage" in sql:
             return {"api_calls_used": 5, "quota_calls_pct": 10, "api_calls_quota_monthly": 50}
+        if sql == llm_cost_split.ROLLED_DAYS_SQL:       # AA-1209: nothing rolled, the raw-only cost sums run
+            return {"days": [], "first_at": None, "last_at": None}
         raise AssertionError(f"unexpected fetchrow {sql}")
+
+    def is_in_transaction(self) -> bool:                 # AA-1209: the cost reads' snapshot is the caller's
+        return True
 
     async def fetchval(self, sql: str, *args: Any) -> Any:
         self.sql.append(sql)

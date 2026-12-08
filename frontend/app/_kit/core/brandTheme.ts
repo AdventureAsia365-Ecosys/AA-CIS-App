@@ -13,10 +13,10 @@
 //     contrast pairs of tokens.css (lib/tokensContrast.test.mjs) still hold for everything a tenant cannot change.
 //   - A value is used only when it is "#rrggbb" (lower or upper case, normalised to lower). Anything else is dropped.
 //   - The light theme gets every themable token; then each WCAG pair below is checked against the kit's light
-//     surfaces (card, bg) and the tenant's own colours: a pair under its threshold drops the tenant's text token (the
-//     kit value comes back), and when that is not enough, the tenant's background token. `on-accent` is picked for
-//     contrast (the kit's dark ink or white) when the tenant did not set one or set one that does not read on its
-//     accent. The accent against the page has no pair: the kit's own gold is under 3:1 on white and its buttons and
+//     surfaces (card, bg, the app shell canvas surface-page) and the tenant's own colours: a pair under its threshold
+//     drops the tenant's text token (the kit value comes back), and when that is not enough, the tenant's background
+//     token. `on-accent` is picked for contrast (the kit's dark ink or white) when the tenant did not set one or set
+//     one that does not read on its accent. The accent against the page has no pair: the kit's own gold is under 3:1 on white and its buttons and
 //     focus rings carry their own contrast (borders, accent-deep), as in tokens.css.
 //   - The dark theme takes the tenant's `accent` (and its picked `on-accent`) only when the accent keeps 3:1 against
 //     the kit's dark card (a button, WCAG 1.4.11); the deep / soft / tint / border tokens stay the kit's dark values.
@@ -24,6 +24,12 @@
 //     with no usable accent is replaced by NEUTRAL_TENANT_THEME (a slate accent family) through tenantTheme(). The
 //     dark theme of that family is the consumer's derivation (TripPlanner lib/tenantBrand.ts darkFamily) until the
 //     derivation moves here; this module alone keeps the kit's dark accent for it (slate is under 3:1 on dark card).
+//   - The primary button is a gradient of the accent (tokens.css --aa-btn-lift / --aa-btn-sink), not the flat accent.
+//     The gradient always moves away from the label (buttonFill): a label darker than the accent lightens the top (the
+//     kit's look), a lighter label (a white label on a blue or teal accent) darkens the bottom instead. So the label
+//     reads at least as well on every stop as on the flat accent the pairs check, and brandThemeCss writes the flipped
+//     amounts next to the accent whenever the label is the lighter colour (S308 review: white on #2563eb fell from 5.17
+//     on the flat accent to 3.76 on a lightened top).
 //   - Output selectors name the theme the restore script writes on <html data-theme>, plus the no-script default,
 //     with one more element than tokens.css so the block wins whatever order the stylesheets load in. The block has no
 //     quote, angle bracket or ampersand, so it renders as the text of a <style> element as it is.
@@ -33,7 +39,7 @@ export const BRAND_TOKENS = ["accent", "accent-deep", "accent-soft", "accent-tin
 export type BrandToken = (typeof BRAND_TOKENS)[number];
 
 /** The kit's values this module checks against (tokens.css; lib/kitBrandTheme.test.mjs keeps them equal). */
-export const KIT_LIGHT: Record<BrandToken | "card" | "bg", string> = {
+export const KIT_LIGHT: Record<BrandToken | "card" | "bg" | "surface-page", string> = {
   accent: "#db9628",
   "accent-deep": "#875d12",
   "accent-soft": "#f4e2c2",
@@ -42,6 +48,10 @@ export const KIT_LIGHT: Record<BrandToken | "card" | "bg", string> = {
   "on-accent": "#1a1206",
   card: "#ffffff",
   bg: "#f8f6f2",
+  // The app shell canvas (tokens.css maps --aa-bg to it inside [data-kit-shell="frame"]): the darkest light surface a
+  // tenant's accent-deep text sits on (crumbs, secondary buttons, links on the page). band-top and surface-sunken are
+  // lighter, so a pass here covers them (S308 review: #0066ee passed 4.70 on bg and drew 4.24 on this canvas).
+  "surface-page": "#efeae0",
 };
 export const KIT_DARK_CARD = "#19212c";
 const INK = "#1a1206";
@@ -52,6 +62,7 @@ export const BRAND_PAIRS: ReadonlyArray<readonly [string, string, number]> = [
   ["on-accent", "accent", 4.5],        // labels on the primary button and badges
   ["accent-deep", "card", 4.5],        // links, active tab, gold text
   ["accent-deep", "bg", 4.5],
+  ["accent-deep", "surface-page", 4.5], // the same text on the app shell canvas (the darkest light surface)
   ["accent-deep", "accent-tint", 4.5],
   ["accent-deep", "accent-soft", 4.5],
 ];
@@ -77,6 +88,22 @@ export function contrast(a: string, b: string): number {
 /** The label colour for a button of `background`: the kit's dark ink or white, whichever contrasts more. */
 export function onColour(background: string): string {
   return contrast(INK, background) >= contrast(WHITE, background) ? INK : WHITE;
+}
+
+/** How far the primary button's gradient mixes the accent towards white (top) or black (bottom), in percent
+ * (tokens.css --aa-btn-lift / --aa-btn-sink; lib/kitBrandTheme.test.mjs keeps them equal). */
+export const BUTTON_FILL_MIX = 18;
+
+/** The gradient amounts for a label on an accent: away from the label, so no stop lowers the label's contrast. */
+export function buttonFill(accent: string, label: string): { lift: number; sink: number } {
+  return luminance(label) <= luminance(accent) ? { lift: BUTTON_FILL_MIX, sink: 0 } : { lift: 0, sink: BUTTON_FILL_MIX };
+}
+
+/** CSS `color-mix(in srgb, a, b pct%)` of two opaque "#rrggbb" colours, as "#rrggbb" (the gradient stops in tests). */
+export function mixHex(a: string, b: string, pct: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  const out = [1, 3, 5].map((i) => Math.round(ch(a, i) * (1 - pct / 100) + ch(b, i) * (pct / 100)));
+  return `#${out.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** The accent family of a tenant's pages when its theme sets no usable accent: slate, never the kit's gold (S300 UI
@@ -153,11 +180,19 @@ function declarations(values: Partial<Record<BrandToken, string>>): string {
   return BRAND_TOKENS.filter((t) => values[t]).map((t) => `--aa-${t}:${values[t]};`).join("");
 }
 
+/** The flipped gradient amounts when the label is lighter than the accent ("" for the kit's own direction). */
+function fillDeclarations(accent: string, label: string): string {
+  const { lift, sink } = buttonFill(accent, label);
+  return lift === BUTTON_FILL_MIX ? "" : `--aa-btn-lift:${lift}%;--aa-btn-sink:${sink}%;`;
+}
+
 /** One CSS block for a <style> element (empty string when nothing applies). */
 export function brandThemeCss(theme: unknown): string {
   const { light, dark } = resolveBrandTheme(theme);
-  const lightDecl = declarations(light);
-  const darkDecl = declarations(dark);
+  let lightDecl = declarations(light);
+  let darkDecl = declarations(dark);
+  if (lightDecl) lightDecl += fillDeclarations(light.accent ?? KIT_LIGHT.accent, light["on-accent"] ?? KIT_LIGHT["on-accent"]);
+  if (dark.accent && dark["on-accent"]) darkDecl += fillDeclarations(dark.accent, dark["on-accent"]);
   let css = "";
   if (lightDecl) css += `html:not([data-theme]) body,html[data-theme=light] body{${lightDecl}}`;
   if (darkDecl) css += `html[data-theme=dark] body{${darkDecl}}`;

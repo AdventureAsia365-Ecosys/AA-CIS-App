@@ -169,10 +169,10 @@ export function Modal({
           maxWidth: "100%",
           // pinFooter: the box's height and scrolling are MODAL_CSS's (a 90vh fallback before dvh, a media query).
           ...(pinFooter ? {} : { maxHeight: "90vh", overflow: "auto" }),
-          background: K.card,
+          background: K.surfaceRaised,
           borderRadius: RADIUS.lg,
           border: `1px solid ${K.line}`,
-          boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
+          boxShadow: K.elev3,
         }}
       >
         {title != null && (
@@ -224,7 +224,7 @@ export function Modal({
                 textAlign: "center",
                 fontSize: TYPE.caption,
                 color: K.muted,
-                background: `linear-gradient(to bottom, transparent, ${K.card} 60%)`,
+                background: `linear-gradient(to bottom, transparent, ${K.surfaceRaised} 60%)`,
                 pointerEvents: "none",
               }}
             >

@@ -106,7 +106,13 @@ test("Button: same look as before, type=button by default, ARIA / data / testId 
   assert.match(out, /aria-label="Save the case"/);
   assert.match(out, /id="b1"/);
   assert.match(out, /class="aa-kit-btn aa-kit-btn--primary mt-3"/);
-  assert.match(out, /background:var\(--aa-accent\)/);
+  // S308 v2: the gold pill is a gradient derived from the accent (a tenant's accent gets the same gloss), its amounts
+  // the --aa-btn-lift / --aa-btn-sink tokens (the gradient moves away from the label, so the label's contrast on every
+  // stop is at least its contrast on the flat accent; brandThemeCss flips them for a white label), with the sheen
+  // shadow in the class stylesheet so the focus ring still wins.
+  assert.match(out, /background:linear-gradient\(180deg, color-mix\(in srgb, var\(--aa-accent\), #fff var\(--aa-btn-lift\)\), color-mix\(in srgb, var\(--aa-accent\), #000 var\(--aa-btn-sink\)\)\)/);
+  assert.match(out, /border:1px solid color-mix\(in srgb, var\(--aa-accent\), #000 var\(--aa-btn-edge\)\)/);
+  assert.doesNotMatch(out, /box-shadow/, "no inline shadow: it would beat the focus ring");
   assert.match(out, /color:var\(--aa-on-accent\)/);
   // AA-1199 (S300 audit Q11): sentence case by default; `caps` turns the brand uppercase on (public pages).
   assert.doesNotMatch(out, /text-transform:uppercase/, "md primary is sentence case by default");

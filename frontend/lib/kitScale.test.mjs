@@ -50,7 +50,7 @@ for (const f of ["brand", "tokens"]) {
 const tokens = await import(pathToFileURL(join(scratch, "tokens.mjs")).href);
 
 test("productive type scale: TYPE / LEADING point at --aa-type-* / --aa-leading-* with the agreed sizes", () => {
-  const want = { caption: [12, 16], small: [13, 18], body: [14, 20], h3: [16, 24], h2: [20, 28], h1: [24, 32], metric: [28, 36] };
+  const want = { caption: [12, 16], small: [13, 18], body: [14, 20], h3: [16, 24], h2: [20, 28], h1: [24, 32], metric: [30, 36] };
   assert.deepEqual(Object.keys(tokens.TYPE), Object.keys(want));
   for (const [step, [size, line]] of Object.entries(want)) {
     assert.equal(varName(tokens.TYPE[step]), `--aa-type-${step}`);

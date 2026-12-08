@@ -60,7 +60,7 @@ import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
-import { DataTableStyles, rowOpenProps } from "./dataTableRows";
+import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRows";
 import { useConfirm } from "./Modal";
 
 type PersistedState = {
@@ -432,10 +432,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
               onChange={(e) => setGlobalFilter(e.target.value)}
               placeholder={box.placeholder}
               aria-label={box.label}
+              {...TABLE_SEARCH_PROPS}
               style={{
                 padding: "7px 12px 7px 32px",
                 borderRadius: RADIUS.pill,
-                border: `1px solid ${K.line}`,
+                border: `1px solid ${K.borderInput}`,
                 fontSize: TYPE.small,
                 fontFamily: sans,
                 color: K.ink,
@@ -640,8 +641,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
                             style={{
                               fontSize: TYPE.caption,
                               fontWeight: 600,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.06em",
                               color: K.muted,
                               flexShrink: 0,
                             }}
@@ -674,6 +673,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             overflow: "auto",
             maxHeight: maxBodyHeight,
             background: K.card,
+            boxShadow: K.elev1,
           }}
         >
           <table style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
@@ -692,12 +692,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         style={{
                           padding: `10px ${padX}px`,
                           fontSize: TYPE.caption,
+                          // S308 v2: a sunken header band in sentence case (no upper case tracking).
                           fontWeight: 600,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.1em",
                           color: K.muted,
                           textAlign: align,
-                          background: K.bg,
+                          background: K.surfaceSunken,
                           borderBottom: `1px solid ${K.line}`,
                           cursor: canSort ? "pointer" : "default",
                           userSelect: "none",
@@ -789,8 +788,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
               onChange={(e) =>
                 sp ? sp.onChange(0, Number(e.target.value)) : setPageSizeState(Number(e.target.value))
               }
-              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.line}`, fontSize: TYPE.caption,
-                fontFamily: sans, color: K.ink3, cursor: "pointer" }}
+              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.borderInput}`,
+                fontSize: TYPE.caption, fontFamily: sans, color: K.ink3, cursor: "pointer" }}
             >
               {pageSizeOptions.map((n) => (
                 <option key={n} value={n}>
@@ -842,10 +841,10 @@ const menuBox: React.CSSProperties = {
   top: "calc(100% + 6px)",
   right: 0,
   minWidth: 200,
-  background: K.card,
+  background: K.surfaceRaised,
   border: `1px solid ${K.line}`,
   borderRadius: RADIUS.md,
-  boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+  boxShadow: K.elev2,
   padding: 6,
   zIndex: 50,
   maxHeight: 300,
