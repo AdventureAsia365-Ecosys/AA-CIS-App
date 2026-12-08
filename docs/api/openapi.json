@@ -4586,6 +4586,49 @@
         "title": "DedupeRunRequest",
         "type": "object"
       },
+      "DeployHold": {
+        "properties": {
+          "active_jobs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Jobs"
+          },
+          "open_waves": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Waves"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reasons"
+        ],
+        "title": "DeployHold",
+        "type": "object"
+      },
       "DestinationMatchRequest": {
         "properties": {
           "country": {
@@ -8000,6 +8043,31 @@
       },
       "MyWorkSummary": {
         "properties": {
+          "alerts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnreadAlerts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "default": "open_items.v1",
+            "title": "Contract",
+            "type": "string"
+          },
+          "deploy_hold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeployHold"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "generated_at": {
             "format": "date-time",
             "title": "Generated At",
@@ -8022,6 +8090,16 @@
             },
             "title": "Tiles",
             "type": "array"
+          },
+          "viewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Viewing"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8037,6 +8115,11 @@
           "available": {
             "title": "Available",
             "type": "boolean"
+          },
+          "band": {
+            "default": "do",
+            "title": "Band",
+            "type": "string"
           },
           "capability": {
             "title": "Capability",
@@ -8057,6 +8140,29 @@
             "title": "Counts Toward Total",
             "type": "boolean"
           },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "due_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Today"
+          },
           "filter": {
             "additionalProperties": {
               "type": "string"
@@ -8068,9 +8174,39 @@
             "title": "Group",
             "type": "string"
           },
+          "href": {
+            "default": "",
+            "title": "Href",
+            "type": "string"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OpenItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
           "key": {
             "title": "Key",
             "type": "string"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late"
           },
           "oldest_at": {
             "anyOf": [
@@ -8083,6 +8219,22 @@
               }
             ],
             "title": "Oldest At"
+          },
+          "severity": {
+            "default": "info",
+            "title": "Severity",
+            "type": "string"
+          },
+          "sla_hours": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sla Hours"
           },
           "total": {
             "anyOf": [
@@ -8118,6 +8270,75 @@
           "reason"
         ],
         "title": "OffboardRequest",
+        "type": "object"
+      },
+      "OpenItem": {
+        "description": "AA-1254: one named item of a queue (open_items.v1 ``items[]``), CIS only.",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age S"
+          },
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due At"
+          },
+          "entered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered At"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "href",
+          "band"
+        ],
+        "title": "OpenItem",
         "type": "object"
       },
       "OverrideIn": {
@@ -15320,6 +15541,36 @@
         "title": "UnlockBody",
         "type": "object"
       },
+      "UnreadAlerts": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/notifications",
+            "title": "Href",
+            "type": "string"
+          },
+          "oldest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest At"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "UnreadAlerts",
+        "type": "object"
+      },
       "UpdateBody": {
         "properties": {
           "note": {
@@ -15851,6 +16102,19 @@
           "name"
         ],
         "title": "ViewBody",
+        "type": "object"
+      },
+      "Viewing": {
+        "properties": {
+          "is_business_owner": {
+            "title": "Is Business Owner",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_business_owner"
+        ],
+        "title": "Viewing",
         "type": "object"
       },
       "WaveCreate": {
@@ -37779,6 +38043,20 @@
       "get": {
         "operationId": "my_work_summary_admin_my_work_summary_get",
         "parameters": [
+          {
+            "description": "AA-1254 Today: the oldest N items of each queue (0 = counts only)",
+            "in": "query",
+            "name": "items",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "AA-1254 Today: the oldest N items of each queue (0 = counts only)",
+              "maximum": 5,
+              "minimum": 0,
+              "title": "Items",
+              "type": "integer"
+            }
+          },
           {
             "in": "header",
             "name": "x-admin-secret",

@@ -72,8 +72,9 @@ LIST_SQL = f"""
      LIMIT $4 OFFSET $5
 """
 COUNT_SQL = f"SELECT count(*) FROM acp_shared.content_compliance_flag f WHERE {FILTER_SQL}"
-SUMMARY_SQL = (f"SELECT count(*) AS n, min(f.created_at) AS oldest FROM acp_shared.content_compliance_flag f "
-               f"WHERE {FILTER_SQL}")
+# AA-1254: one FROM / WHERE for the My work count and the Today items (api/services/open_items.py).
+SUMMARY_FROM = f"FROM acp_shared.content_compliance_flag f WHERE {FILTER_SQL}"
+SUMMARY_SQL = f"SELECT count(*) AS n, min(f.created_at) AS oldest {SUMMARY_FROM}"
 OPEN_COUNTS_SQL = """
     SELECT kind, count(*)::int AS n FROM acp_shared.content_compliance_flag WHERE state = 'open' GROUP BY kind
 """

@@ -96,6 +96,8 @@ COUNT_SQL = f"SELECT count(*) {_LIST_FROM}"
 # AA-1156 My work: the list's count for a filter, and the oldest newest-version start among the rows (for the draft
 # filter the newest version is the waiting draft, so it is when the oldest waiting draft was started).
 SUMMARY_SQL = f"SELECT count(*) AS n, min(nv.created_at) AS oldest {_LIST_FROM}"
+# AA-1254: the same FROM / WHERE for the Today items (api/services/open_items.py; $1..$4 as SUMMARY_SQL).
+LIST_FROM = _LIST_FROM
 
 
 class ContentNotFound(LookupError):

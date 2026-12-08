@@ -1,0 +1,317 @@
+"""AA-1254 (S308; root ADR 0025 decision 2) — the ``open_items.v1`` fields of the CIS My work summary, read by the
+Today page (/admin/today): each queue's band, severity, due time, late and due-today counts, its oldest items by name,
+the deploy hold chip and the unread alerts. The My work count itself stays in api/routers/admin_my_work.py.
+
+Bands (the order Today draws): ``late`` → ``due_today`` → ``decide`` → ``do`` → ``watch``. A queue's base band comes
+from its My work group (approve → decide; work and platform → do; watch → watch). An item is due when it entered its
+queue plus the queue's allowed hours (api/services/today_settings.py, CIS 531); a queue whose oldest item is past due is
+``late``, one whose oldest item falls due before 23:59 ICT today is ``due_today``. A watch queue is never late.
+
+Same WHERE as the count (the My work parity rule extends to the items): every item source below reads the FROM / WHERE
+constant the tile's own counting helper reads (compliance_exceptions.PROPOSED_FROM, tenant_erasure.store
+AWAITING_APPROVAL_FROM, review.review_queue_from, supply_content.review SUMMARY_FROM, aa_content.store LIST_FROM,
+admin_tenant_compliance.SUMMARY_FROM, ops_status.store OPEN_PROBLEMS_FROM; settings_registry.open_proposals for
+settings), so the late and due-today counts are parts of the tile's count and the items are rows of its page.
+
+Labels are names a person reads (a tour, a setting, an agency); never a UUID, pipeline code or issue id. Items never
+leave CIS (decision 2 rule 1). Read-only, no LLM.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta, timezone
+from typing import Any, Awaitable, Callable, Optional
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+import asyncpg
+import structlog
+
+logger = structlog.get_logger()
+
+CONTRACT = "open_items.v1"
+ICT = ZoneInfo("Asia/Ho_Chi_Minh")
+BANDS: tuple[str, ...] = ("late", "due_today", "decide", "do", "watch")
+BASE_BAND = {"approve": "decide", "work": "do", "platform": "do", "watch": "watch"}
+SEVERITY = {"late": "danger", "due_today": "warn", "decide": "info", "do": "info", "watch": "neutral"}
+# The contract's upper bound of items per queue (decision 2 rule 2), not a policy value.
+MAX_ITEMS = 5  # technical-constant: open_items.v1 contract bound
+
+
+# ── bands and due times (pure) ──────────────────────────────────────────────────────────────────────────────────────
+
+
+def end_of_today_ict(now: datetime) -> datetime:
+    """23:59:59.999999 ICT of ``now``'s ICT day, as an aware UTC instant."""
+    day = now.astimezone(ICT).date()
+    return datetime.combine(day, time.max, tzinfo=ICT).astimezone(timezone.utc)
+
+
+def due_at(entered: Optional[datetime], sla_hours: Optional[int]) -> Optional[datetime]:
+    """When an item that entered its queue at ``entered`` is due; None without an entry time or an allowed time."""
+    if entered is None or not sla_hours:
+        return None
+    return entered + timedelta(hours=sla_hours)
+
+
+def band_of(group: str, due: Optional[datetime], now: datetime) -> str:
+    """The band of a queue (its oldest item's due time) or of one item (its own)."""
+    base = BASE_BAND.get(group, "do")
+    if base == "watch" or due is None:
+        return base
+    if due < now:
+        return "late"
+    if due <= end_of_today_ict(now):
+        return "due_today"
+    return base
+
+
+def cutoffs(now: datetime, sla_hours: int) -> tuple[datetime, datetime]:
+    """(late_before, due_today_before): an item that entered before the first is late; before the second, due today."""
+    span = timedelta(hours=sla_hours)
+    return now - span, end_of_today_ict(now) - span
+
+
+def queue_fields(group: str, count: Optional[int], oldest_at: Optional[datetime], sla_hours: Optional[int],
+                 now: datetime) -> dict:
+    """band, severity and due_at of a queue from its count and oldest item (no read)."""
+    due = due_at(oldest_at, sla_hours) if count else None
+    band = band_of(group, due, now)
+    return {"band": band, "severity": SEVERITY[band], "due_at": due}
+
+
+def item_out(group: str, sla_hours: Optional[int], now: datetime, *, ident: str, label: str, href: str,
+             entered: Optional[datetime], type_: str) -> dict:
+    due = due_at(entered, sla_hours)
+    age = int((now - entered).total_seconds()) if entered is not None else None
+    return {"id": ident, "label": label, "type": type_, "href": href, "entered_at": entered,
+            "age_s": max(0, age) if age is not None else None, "due_at": due, "band": band_of(group, due, now)}
+
+
+# ── item sources (same FROM / WHERE as each tile's count) ──────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ItemSource:
+    """How to list a queue's items: the count's FROM / WHERE, its parameters, the entry time, the id, the label."""
+    from_where: Callable[[], str]
+    params: Callable[[Any, Any], Awaitable[list]]
+    entered: str
+    ident: str
+    label: str
+    type_: str
+    # (row id, the queue's link) -> the item's link
+    href: Callable[[str, str], str] = lambda _id, queue_href: queue_href
+
+
+async def _no_params(_conn, _viewer) -> list:
+    return []
+
+
+def _ce_from() -> str:
+    from api.services import compliance_exceptions
+    return compliance_exceptions.PROPOSED_FROM
+
+
+async def _ce_params(conn, viewer) -> list:
+    from api.services import compliance_exceptions
+    return [await compliance_exceptions.proposed_own(conn, viewer.actor)]
+
+
+def _erasure_from() -> str:
+    from services.tenant_erasure import store
+    return store.AWAITING_APPROVAL_FROM
+
+
+def _erasure_entered() -> str:
+    from services.tenant_erasure import store
+    return store.AWAITING_APPROVAL_ENTERED
+
+
+def _review_from() -> str:
+    from api.routers.admin_pipeline.review import NO_POLICY_FILTER, review_queue_from
+    return review_queue_from(status="pending", policy=NO_POLICY_FILTER)[0]
+
+
+async def _review_params(_conn, _viewer) -> list:
+    from api.routers.admin_pipeline.review import NO_POLICY_FILTER, review_queue_from
+    return list(review_queue_from(status="pending", policy=NO_POLICY_FILTER)[1])
+
+
+def _supply_from() -> str:
+    from services.supply_content import review
+    return review.SUMMARY_FROM
+
+
+def _supply_entered() -> str:
+    from services.supply_content import review
+    return review.SUMMARY_ENTERED
+
+
+def _supply_params(status: Optional[str], has_draft: Optional[bool]):
+    async def params(_conn, _viewer) -> list:
+        return [status, None, has_draft]
+    return params
+
+
+def _aa_content_from() -> str:
+    from services.aa_content import store
+    return store.LIST_FROM
+
+
+async def _aa_content_params(_conn, _viewer) -> list:
+    return [None, None, "draft", None]
+
+
+def _holds_from() -> str:
+    from api.routers import admin_tenant_compliance
+    return admin_tenant_compliance.SUMMARY_FROM
+
+
+async def _holds_params(_conn, _viewer) -> list:
+    return ["open", None, None]
+
+
+def _ops_from() -> str:
+    from api.services.ops_status import store
+    return store.OPEN_PROBLEMS_FROM
+
+
+async def _ops_params(_conn, _viewer) -> list:
+    from api.services.ops_status import store
+    return [list(store.OPEN_PROBLEM_KINDS)]
+
+
+def _review_href(tour_id: str, _queue_href: str) -> str:
+    return "/admin/review?" + urlencode({"policy": "none", "tour_id": tour_id})
+
+
+_TENANT_NAME = "(SELECT t.name FROM shared.tenants t WHERE t.tenant_id = {col})"
+
+SOURCES: dict[str, ItemSource] = {
+    "compliance_exceptions_to_approve": ItemSource(
+        _ce_from, _ce_params, "proposed_at", "exception_id", "title", "Compliance exception"),
+    "erasure_to_approve": ItemSource(
+        _erasure_from, _no_params, "", "r.request_id",
+        "coalesce(" + _TENANT_NAME.format(col="r.tenant_id") + ", 'Tenant')", "Data erasure"),
+    "review_waiting": ItemSource(
+        _review_from, _review_params, "rq.created_at", "rq.tour_id",
+        "coalesce((SELECT pt.aa_name FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = rq.tour_id), "
+        "rt.src_name)", "Tour", _review_href),
+    "supply_drafts": ItemSource(
+        _supply_from, _supply_params(None, True), "", "e.id", "e.title", "Hotel or service"),
+    "supply_no_description": ItemSource(
+        _supply_from, _supply_params("draft", None), "", "e.id", "e.title", "Hotel or service"),
+    "aa_content_drafts": ItemSource(
+        _aa_content_from, _aa_content_params, "nv.created_at", "i.content_id", "coalesce(nv.title, i.group_key)",
+        "AA content"),
+    "compliance_holds": ItemSource(
+        _holds_from, _holds_params, "f.created_at", "f.flag_id",
+        "coalesce(" + _TENANT_NAME.format(col="f.tenant_id") + ", 'Agency content')", "Agency content"),
+    "ops_open_problems": ItemSource(
+        _ops_from, _ops_params, "occurred_at", "event_id", "title", "Platform problem"),
+}
+# Sources whose entry time is a helper constant (read at call time, never copied).
+_ENTERED: dict[str, Callable[[], str]] = {
+    "erasure_to_approve": _erasure_entered, "supply_drafts": _supply_entered, "supply_no_description": _supply_entered,
+}
+
+
+def _entered(key: str, src: ItemSource) -> str:
+    return _ENTERED[key]() if key in _ENTERED else src.entered
+
+
+def counts_sql(from_where: str, entered: str, n_params: int) -> str:
+    a, b = n_params + 1, n_params + 2
+    return (f"SELECT count(*) FILTER (WHERE ({entered}) < ${a}) AS late, "
+            f"count(*) FILTER (WHERE ({entered}) >= ${a} AND ({entered}) < ${b}) AS due_today {from_where}")
+
+
+def items_sql(from_where: str, entered: str, ident: str, label: str, n_params: int) -> str:
+    return (f"SELECT ({ident})::text AS item_id, ({label})::text AS item_label, ({entered}) AS item_entered "
+            f"{from_where} ORDER BY 3 ASC NULLS LAST, 1 LIMIT ${n_params + 1}")
+
+
+async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any, *, sla_hours: Optional[int],
+                       limit: int, now: datetime) -> dict:
+    """late, due_today and the oldest ``limit`` items of one queue. A queue with no item source (the watch backlog)
+    answers nulls and no items; a missing table answers the same (the tile already says not available)."""
+    if key == "settings_to_approve":
+        return await _settings_detail(conn, group, viewer, sla_hours=sla_hours, limit=limit, now=now)
+    src = SOURCES.get(key)
+    if src is None:
+        return {"late": None, "due_today": None, "items": []}
+    entered = _entered(key, src)
+    from_where = src.from_where()
+    params = await src.params(conn, viewer)
+    out: dict = {"late": None, "due_today": None, "items": []}
+    try:
+        if sla_hours:
+            row = await conn.fetchrow(counts_sql(from_where, entered, len(params)), *params, *cutoffs(now, sla_hours))
+            out["late"], out["due_today"] = int(row["late"] or 0), int(row["due_today"] or 0)
+        if limit > 0:
+            rows = await conn.fetch(items_sql(from_where, entered, src.ident, src.label, len(params)), *params, limit)
+            out["items"] = [item_out(group, sla_hours, now, ident=r["item_id"], label=_label(r["item_label"], src),
+                                     href=src.href(r["item_id"], queue_href), entered=r["item_entered"],
+                                     type_=src.type_) for r in rows]
+    except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
+        logger.warning("open_items_queue_unavailable", queue=key, error=type(exc).__name__)
+        return {"late": None, "due_today": None, "items": []}
+    return out
+
+
+def _label(value: Optional[str], src: ItemSource) -> str:
+    text = (value or "").strip()
+    return text[:160] if text else src.type_
+
+
+async def _settings_detail(conn, group: str, viewer: Any, *, sla_hours: Optional[int], limit: int,
+                           now: datetime) -> dict:
+    from api.services import settings_registry
+    rows = sorted(await settings_registry.open_proposals(conn, viewer=viewer.actor),
+                  key=lambda rd: (rd[0]["proposed_at"], rd[0]["key"]))
+    out: dict = {"late": None, "due_today": None, "items": []}
+    if sla_hours:
+        late_before, today_before = cutoffs(now, sla_hours)
+        out["late"] = sum(1 for r, _d in rows if r["proposed_at"] < late_before)
+        out["due_today"] = sum(1 for r, _d in rows if late_before <= r["proposed_at"] < today_before)
+    out["items"] = [
+        item_out(group, sla_hours, now, ident=r["key"], label=d.label or r["key"], type_="Setting",
+                 href="/admin/platform/settings?" + urlencode({"app": d.app, "key": r["key"], "pending": "1"}),
+                 entered=r["proposed_at"])
+        for r, d in rows[:limit]]
+    return out
+
+
+# ── deploy hold and unread alerts ──────────────────────────────────────────────────────────────────────────────────
+
+
+async def deploy_hold(pool) -> dict:
+    """The "Deploys: hold" chip (DM-11.4): hold while the CIS deploy gate says no (an open rerun wave, a running or
+    due deploy-blocking job, an ECS exec script) or any job of the CIS job table is queued or running. Booking and
+    the CRM keep their own job tables, which CIS may not read (their own Today pages show theirs). ``state``:
+    ``hold`` | ``clear`` | ``unknown`` (the gate could not be read: never shown as clear)."""
+    from shared.jobs.worker import deploy_gate_status
+    try:
+        gate = await deploy_gate_status(pool)
+    except Exception as e:  # noqa: BLE001 - an unreadable gate is "unknown", never "clear"
+        logger.warning("today_deploy_gate_unreadable", error=repr(e)[:200])
+        return {"state": "unknown", "reasons": [], "open_waves": None, "active_jobs": None}
+    active = int(gate.get("active") or 0)
+    reasons = list(gate.get("blocked_by") or [])
+    if active:
+        reasons.append(f"{active} job(s) queued or running in the CIS job table")
+    hold = bool(reasons) or not gate.get("safe_to_deploy", False)
+    return {"state": "hold" if hold else "clear", "reasons": reasons, "open_waves": int(gate.get("open_waves") or 0),
+            "active_jobs": active}
+
+
+async def unread_alerts(conn, role: Optional[str], staff_id: Optional[str]) -> Optional[dict]:
+    """The bell's unread count in the bell's own scope (admin.notification_scope), with the oldest unread time."""
+    from api.routers.admin import notification_scope
+    try:
+        row = await conn.fetchrow("SELECT count(*) AS n, min(created_at) AS oldest FROM shared.notifications "
+                                  f"WHERE is_read = FALSE AND {notification_scope(role, staff_id)}")
+    except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError):
+        return None
+    return {"count": int(row["n"] or 0), "oldest_at": row["oldest"]}
