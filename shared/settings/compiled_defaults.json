@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -17953,6 +17953,330 @@
      "lower": "Pilot có hạn luôn ngắn; pilot dài hơn chạy không có ngày và được kết thúc bằng tay.",
      "when": "Tăng khi pilot thường cần thêm thời gian trước go-live.",
      "example": "Với mặc định 8 tuần, pilot tạo ngày 1/3 kết thúc muộn nhất ngày 26/4."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_aa_content_drafts",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"AA content: drafts\" (hours)",
+   "description": "How long an item of the My work / Today queue aa_content_drafts may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 72,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"AA content: drafts\" (AA content) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 72 hours, an item that entered the queue at 09:00 on Monday shows as late 72 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Nội dung AA: bản nháp\" (AA content) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 72 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 72 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_compliance_exceptions_to_approve",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Compliance exceptions to approve\" (hours)",
+   "description": "How long an item of the My work / Today queue compliance_exceptions_to_approve may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 72,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Compliance exceptions to approve\" (Compliance readiness > Exceptions) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 72 hours, an item that entered the queue at 09:00 on Monday shows as late 72 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Ngoại lệ tuân thủ chờ duyệt\" (Compliance readiness > Exceptions) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 72 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 72 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_compliance_holds",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Compliance holds\" (hours)",
+   "description": "How long an item of the My work / Today queue compliance_holds may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 48,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Compliance holds\" (Tenant QA > Compliance) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 48 hours, an item that entered the queue at 09:00 on Monday shows as late 48 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Nội dung đại lý bị giữ\" (Tenant QA > Compliance) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 48 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 48 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_erasure_to_approve",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Data erasure to approve\" (hours)",
+   "description": "How long an item of the My work / Today queue erasure_to_approve may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 72,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Data erasure to approve\" (Tenants > Data erasure) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 72 hours, an item that entered the queue at 09:00 on Monday shows as late 72 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Yêu cầu xoá dữ liệu chờ duyệt\" (Tenants > Data erasure) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 72 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 72 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_ops_open_problems",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Platform problems open\" (hours)",
+   "description": "How long an item of the My work / Today queue ops_open_problems may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 4,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Platform problems open\" (Overview) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 4 hours, an item that entered the queue at 09:00 on Monday shows as late 4 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Sự cố nền tảng đang mở\" (Overview) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 4 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 4 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_review_waiting",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Review Queue: ready to review\" (hours)",
+   "description": "How long an item of the My work / Today queue review_waiting may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 48,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Review Queue: ready to review\" (Review Queue) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 48 hours, an item that entered the queue at 09:00 on Monday shows as late 48 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Review Queue: chờ duyệt\" (Review Queue) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 48 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 48 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_settings_to_approve",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Settings to approve\" (hours)",
+   "description": "How long an item of the My work / Today queue settings_to_approve may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 48,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Settings to approve\" (Platform > Settings) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 48 hours, an item that entered the queue at 09:00 on Monday shows as late 48 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Setting chờ duyệt\" (Platform > Settings) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 48 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 48 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_supply_drafts",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Supply copy: drafts to review\" (hours)",
+   "description": "How long an item of the My work / Today queue supply_drafts may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 72,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Supply copy: drafts to review\" (Supply content) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 72 hours, an item that entered the queue at 09:00 on Monday shows as late 72 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Nội dung supply: bản nháp chờ duyệt\" (Supply content) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 72 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 72 giờ."
+    }
+   }
+  },
+  {
+   "key": "cis.today.sla_hours_supply_no_description",
+   "app": "cis",
+   "area": "today",
+   "label": "Today: time allowed for \"Hotels and services with no description\" (hours)",
+   "description": "How long an item of the My work / Today queue supply_no_description may wait before Today shows it as late. The item's due time is when it entered the queue plus this many hours; Today puts it in the Late band once that time has passed and in the Due today band when it falls before 23:59 ICT today. It changes only how Today sorts and colours the rows: the count, the list page and every approval rule stay as they are. Read by api/services/today_settings.py. 1-720 hours.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 1,
+   "max_value": 720,
+   "allowed_values": null,
+   "default_value": 168,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many hours an item of \"Hotels and services with no description\" (Supply content) may wait before the Today page shows it as late.",
+     "raise": "Items stay in their normal band longer before they turn red: a calmer page, but slow items are noticed later.",
+     "lower": "Items turn late sooner and rise to the top of Today: problems show earlier, but more rows are red at once.",
+     "when": "Raise it when the team cannot reach this queue as fast and the red rows hide what is really urgent; lower it when items of this queue wait too long unseen.",
+     "example": "With the default of 168 hours, an item that entered the queue at 09:00 on Monday shows as late 168 hours later."
+    },
+    "vi": {
+     "what": "Một mục của \"Khách sạn và dịch vụ chưa có mô tả\" (Supply content) được chờ bao nhiêu giờ trước khi trang Today báo trễ.",
+     "raise": "Mục ở lâu hơn trong nhóm bình thường trước khi chuyển đỏ: trang yên hơn, nhưng việc chậm được thấy muộn hơn.",
+     "lower": "Mục chuyển trễ sớm hơn và lên đầu trang Today: vấn đề lộ ra sớm hơn, nhưng nhiều dòng đỏ cùng lúc hơn.",
+     "when": "Tăng khi nhóm không kịp xử lý hàng này và các dòng đỏ che mất việc thật sự gấp; giảm khi mục của hàng này chờ quá lâu mà không ai thấy.",
+     "example": "Với mặc định 168 giờ, một mục vào hàng lúc 09:00 thứ Hai sẽ báo trễ sau 168 giờ."
     }
    }
   },
