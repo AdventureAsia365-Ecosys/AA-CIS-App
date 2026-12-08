@@ -38,6 +38,7 @@ import structlog
 
 from shared import alert_recipients, ops_alerts
 from shared.aws_client import ses_mailer
+from shared import mail_roles
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
 logger = structlog.get_logger()
@@ -94,7 +95,7 @@ async def run(ctx: JobContext) -> dict:
         reason = "no confirmed recipient and ALERT_EMAIL_TO unset"
         logger.info("ops_alert_email_skipped", job_id=ctx.job_id, reason=reason)
         return {"status": "skipped", "reason": reason, **notes}
-    message = render(ctx.payload, to=tuple(to))
+    message = mail_roles.route(render(ctx.payload, to=tuple(to)), mail_roles.KIND_ROLES[ops_alerts.KIND])
     client = ctx.resources.get("ses") or ses_mailer.ses_client(cfg.region)
     try:
         message_id = await ses_mailer.send(client, message, sender=cfg.sender,

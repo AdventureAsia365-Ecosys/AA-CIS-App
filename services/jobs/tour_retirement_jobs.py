@@ -30,6 +30,7 @@ import structlog
 
 from services.tour_lifecycle import fanout, notice_mail
 from shared.aws_client import ses_mailer
+from shared import mail_roles
 from shared.jobs.registry import JobContext, NonRetryable, enqueue, job_kind
 
 logger = structlog.get_logger()
@@ -279,7 +280,8 @@ async def _send_tenant(ctx: JobContext, cfg, tenant_id: str, notices: list[dict]
     if not to:
         await ctx.pool.execute(DEFER_SQL, ids, "no owner or content member with a verified address")
         return {"tenant_id": tenant_id, "status": "deferred", "reason": "no_recipient"}
-    message = notice_mail.render(notices, to=tuple(to), agency=agency)
+    message = mail_roles.route(notice_mail.render(notices, to=tuple(to), agency=agency),
+                               mail_roles.KIND_ROLES[MAIL_KIND])
     try:
         message_id = await ses_mailer.send(ses, message, sender=cfg.sender, configuration_set=cfg.configuration_set)
     except ses_mailer.MailError as exc:

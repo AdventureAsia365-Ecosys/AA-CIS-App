@@ -31,6 +31,7 @@ from api.services import staff_invite as si
 from api.services.staff_directory import StaffAudit, is_breakglass
 from services.acp_shared.audit_log import write_audit_log
 from shared.aws_client import ses_mailer
+from shared import mail_roles
 from shared.jobs.registry import JobContext, NonRetryable, job_kind
 
 logger = structlog.get_logger()
@@ -130,6 +131,7 @@ async def run(ctx: JobContext) -> dict:
     actor = await _actor_name(ctx.pool, payload.get("requested_by"))
     message = si.render_invite(to=row["email"].strip().lower(), display_name=row.get("display_name"),
                                actor_name=actor, role=row.get("role"), booking_role=row.get("booking_role"))
+    message = mail_roles.route(message, mail_roles.KIND_ROLES[KIND])
     client = ctx.resources.get("ses") or ses_mailer.ses_client(cfg.region)
     try:
         message_id = await ses_mailer.send(client, message, sender=cfg.sender,

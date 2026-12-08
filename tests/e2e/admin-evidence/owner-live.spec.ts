@@ -7,8 +7,8 @@
 //   3. Platform > Compliance > Refresh (POST /admin/platform/compliance/refresh 200; the CRM evidence must not be
 //      mfa_required);
 //   4. optional, E2EOWNER_INVITE=1: Platform > Staff > Add info@adventure.asia as the CIS custom role Content
-//      (custom_content), no Booking role, send the invite (201). A 409 (the row exists) stops the step: report it.
-//      This mails the real company mailbox; the tech lead asked for it once — never set it on a re-run;
+//      (custom_content): since AA-1384 (business owner decision D16: a role mailbox is never a sign-in) the API
+//      refuses it with 400 role_mailbox and nothing is mailed; the step checks that refusal;
 //   5. Booking, same browser (silent reuse): /booking/staff/me role admin; view as sales and Back;
 //   6. optional, BOOKING_SYNTHETIC_PLAN=<source id of a SYNTHETIC trip plan, A10e-2 / A10e-3 only, never a catalogue
 //      tour>: read its operability, record a sale exception for one blocking rule (SALE_EXCEPTION_RULE, default the
@@ -19,8 +19,8 @@
 //   cd apps/AA-CIS-App && AWS_PROFILE=aa365-sso E2EOWNER=1 [E2EOWNER_INVITE=1] [BOOKING_SYNTHETIC_PLAN=<id>] \
 //     npx playwright test --project=admin-evidence owner-live
 //
-// Writes on Dev: two view-as sessions (started and ended), one compliance refresh, optionally one staff row + invite job
-// and one sale exception (recorded then revoked). Every audit row names the E2E owner ("E2E owner (agent, Dev only)").
+// Writes on Dev: two view-as sessions (started and ended), one compliance refresh and optionally one sale exception
+// (recorded then revoked); the invite step writes nothing (refused). Every audit row names the E2E owner ("E2E owner (agent, Dev only)").
 // Output: tests/e2e/results/admin-evidence/owner-live-*.png and owner-live.json (statuses and ids only, no tokens).
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'fs';
@@ -81,20 +81,15 @@ test('A10h E2E owner: owner-only live checks in CIS and Booking', async ({ page 
   await page.waitForTimeout(1500);
   await shot(page, 'cis-compliance');
 
-  // 4. Optional: invite info@adventure.asia as Content (the CIS custom role).
+  // 4. Optional: a role mailbox (info@) as a staff account is refused (AA-1384, D16): 400 role_mailbox, no mail.
   if (INVITE) {
-    const list = await page.request.get(`${CIS}/api/admin/platform/staff`);
-    const rows = ((await list.json().catch(() => ({}))) as { staff?: { email?: string }[] }).staff || [];
-    if (rows.some((r) => (r.email || '').toLowerCase() === INVITEE)) {
-      report.invite = 'skipped: a row for the invitee exists';
-    } else {
-      const created = await page.request.post(`${CIS}/api/admin/platform/staff`, {
-        data: { email: INVITEE, display_name: 'Adventure Asia info', role: 'custom_content', booking_role: null,
-          send_invite: true },
-      });
-      report.invite = created.status();
-      expect(created.status(), await created.text()).toBe(201);
-    }
+    const created = await page.request.post(`${CIS}/api/admin/platform/staff`, {
+      data: { email: INVITEE, display_name: 'Adventure Asia info', role: 'custom_content', booking_role: null,
+        send_invite: true },
+    });
+    report.invite = created.status();
+    expect(created.status(), await created.text()).toBe(400);
+    expect(await created.text()).toContain('role_mailbox');
     await page.goto(`${CIS}/admin/platform/staff`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
     await shot(page, 'cis-staff');
