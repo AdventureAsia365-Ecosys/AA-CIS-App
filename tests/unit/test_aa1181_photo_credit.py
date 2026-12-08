@@ -206,7 +206,8 @@ def test_the_sync_passes_the_file_credit_as_the_last_argument():
 
 def test_the_upsert_writes_the_credit_only_with_a_download():
     flat = " ".join(S.UPSERT_SQL.split())
-    assert "destination_match_source, credit)" in flat and "'auto' END, $23)" in flat
+    # AA-1367 (CIS 528) appended tour_match_rule ($24) after the credit
+    assert "destination_match_source, credit, tour_match_rule)" in flat and "'auto' END, $23, $24)" in flat
     assert "credit = CASE WHEN $11::text IS NOT NULL THEN $23 ELSE place_photo.credit END" in flat
 
 

@@ -107,7 +107,8 @@ class _Conn:
                      "destination_id": "22222222-2222-2222-2222-222222222222",
                      "destination_name": "Tango Monastery", "place_name": "Tango Lhakhang"}]
         if "raw_tours" in sql:
-            return [{"tour_id": "11111111-1111-1111-1111-111111111111", "src_name": "THE DRUK PATH", "aa_name": None}]
+            return [{"tour_id": "11111111-1111-1111-1111-111111111111", "src_name": "THE DRUK PATH", "aa_name": None,
+                     "sku": None}]
         if "shared.destinations" in sql:
             return [{"id": "22222222-2222-2222-2222-222222222222", "name": "Tango Monastery"}]
         if "place_photo" in sql:

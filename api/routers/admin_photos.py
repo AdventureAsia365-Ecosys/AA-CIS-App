@@ -12,6 +12,11 @@ Admin (`/admin/photos`, behind the admin BFF):
                                      one incremental photo_sync job per country, idempotent per day.
   - POST /destination-match       — AA-671 S257: enqueue a `photo_destination_match` job (DRY RUN by default).
   - POST /{photo_id}/assign       — set tour / destination by hand, or reject (admin secret).
+  - GET  /sku-report?country=     — AA-1367: Drive folders matched by tour SKU / by name only / by hand / not at all,
+                                     active tours without a SKU, SKUs two tours share (the rename report).
+  - GET  /import/template?country= — AA-1367: the photo import sheet (.xlsx, base64) of one country, prefilled.
+  - POST /import                  — AA-1367: {file_base64, dry_run: true}: check the sheet (DRY RUN, 0 writes) or
+                                     apply it (refused while a row has an error; idempotent).
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
 the TripPlanner (`cover_image_url`, `og:image`) and the Booking admin use (API Gateway `/content/*`
@@ -25,7 +30,9 @@ photo_medium_backfill has rendered it (sync.SIZE_FALLBACK).
 from __future__ import annotations
 
 import asyncio
+import base64
 import uuid
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 import boto3
@@ -33,7 +40,7 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from api.core.staff_authz import staff_policy
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.admin import verify_admin_secret
 from services.places.store import MASTER_TENANT_ID
@@ -196,6 +203,7 @@ async def list_photos(request: Request, country: Optional[str] = None, status: O
             SELECT p.id, p.country, p.folder_path, p.tour_folder, p.file_name, p.place_label, p.tour_id,
                    rt.src_name AS tour_name, p.destination_id, d.name AS destination_name, p.match_source,
                    p.status, p.width, p.height, p.bytes, p.error, p.synced_at, p.drive_file_id,
+                   p.tour_match_rule, p.photo_kind,
                    (p.s3_key_small IS NOT NULL) AS has_file, count(*) OVER () AS total
               FROM shared.place_photo p
               LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
@@ -224,6 +232,8 @@ async def folders(request: Request, country: Optional[str] = None):
                   min(p.tour_id::text) FILTER (WHERE p.tour_id IS NOT NULL) AS tour_id,
                   count(DISTINCT p.tour_id) AS tours,
                   bool_or(p.match_source = 'manual') AS manual,
+                  CASE WHEN bool_or(p.tour_match_rule = 'sku') THEN 'sku'
+                       WHEN bool_or(p.tour_match_rule = 'name') THEN 'name' END AS match_rule,
                   (array_agg(p.id::text ORDER BY p.file_name) FILTER (WHERE p.s3_key_small IS NOT NULL))[1:4] AS sample
              FROM shared.place_photo p
              LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
@@ -386,6 +396,11 @@ async def destination_match(body: DestinationMatchRequest, request: Request, x_a
 FOLDER_ASSIGN_SQL = """
     UPDATE shared.place_photo
        SET tour_id = $3::uuid, status = 'matched', match_source = 'manual', updated_at = now(),
+           tour_match_rule = NULL,
+           photo_kind = CASE WHEN tour_id IS DISTINCT FROM $3::uuid AND photo_kind IN ('tour_cover', 'body')
+                             THEN NULL ELSE photo_kind END,
+           sort_order = CASE WHEN tour_id IS DISTINCT FROM $3::uuid AND photo_kind IN ('tour_cover', 'body')
+                             THEN NULL ELSE sort_order END,
            destination_id = CASE WHEN tour_id IS DISTINCT FROM $3::uuid
                                       AND destination_match_source IS DISTINCT FROM 'manual'
                                  THEN NULL ELSE destination_id END,
@@ -393,6 +408,24 @@ FOLDER_ASSIGN_SQL = """
                                                 AND destination_match_source IS DISTINCT FROM 'manual'
                                            THEN NULL ELSE destination_match_source END
      WHERE country = $1 AND folder_path = $2 AND status <> 'rejected' AND id <> $4::uuid
+"""
+
+
+# AA-1367 (CIS 528): a tour set by hand has no automatic rule. A sheet fact bound to the tour (tour cover, in-article
+# photo and its order) is cleared when the tour changes, and a cover role (tour or country) when the photo is rejected
+# or brought back from a rejection, so the one-cover-per-tour / per-country indexes can never refuse an assignment.
+ASSIGN_SQL = """
+    UPDATE shared.place_photo
+       SET tour_id = $2::uuid, destination_id = $3::uuid, status = $4,
+           destination_match_source = CASE WHEN $3::uuid IS NULL THEN NULL ELSE 'manual' END,
+           match_source = 'manual', tour_match_rule = NULL, updated_at = now(),
+           photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover')
+                                  AND (status = 'rejected' OR $4 = 'rejected') THEN NULL
+                             WHEN photo_kind IN ('tour_cover', 'body') AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
+                             ELSE photo_kind END,
+           sort_order = CASE WHEN photo_kind = 'body' AND tour_id IS DISTINCT FROM $2::uuid THEN NULL
+                             ELSE sort_order END
+     WHERE id = $1::uuid
 """
 
 
@@ -427,11 +460,7 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
         status = "rejected" if body.reject else "matched"
         # A destination given here is a person's choice ('manual', CIS 303): the sync and the destination job never
         # change it. Without one the photo's destination is emptied, and the sync fills it from the (new) tour.
-        await conn.execute(
-            """UPDATE shared.place_photo SET tour_id = $2::uuid, destination_id = $3::uuid, status = $4,
-                      destination_match_source = CASE WHEN $3::uuid IS NULL THEN NULL ELSE 'manual' END,
-                      match_source = 'manual', updated_at = now() WHERE id = $1::uuid""",
-            pid, None if body.reject else tour_id, None if body.reject else dest_id, status)
+        await conn.execute(ASSIGN_SQL, pid, None if body.reject else tour_id, None if body.reject else dest_id, status)
         folder_count = 1
         if tour_id and not body.reject and body.whole_folder:
             # Same tour for the rest of the folder; rejections and hand-set destinations are kept. An automatic
@@ -446,6 +475,71 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
             covers = await fill_destination_covers(conn)
     return {"id": pid, "status": status, "tour_id": tour_id, "destination_id": dest_id,
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
+
+
+# ── AA-1367: the rename report and the photo import sheet ───────────────────────────────────────────────────────
+
+_IMPORT_B64_MAX = 7 * 1024 * 1024   # technical-constant: base64 of the 5 MB file limit (services/photos/sheet.py)
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/sku-report", summary="Drive folders by match rule (SKU / name / hand / none), tours without a SKU")
+async def sku_report(request: Request, country: Optional[str] = Query(None, max_length=80)):
+    from services.photos.sku_report import report
+    async with request.app.state.pool.acquire() as conn:
+        return await report(conn, country)
+
+
+@router.get("/import/template", summary="The photo import sheet of one country (.xlsx, base64), prefilled")
+async def import_template(request: Request, country: str = Query(..., min_length=2, max_length=80)):
+    from services.photos import sheet
+    from services.photos.policy import import_policy
+    async with request.app.state.pool.acquire() as conn:
+        rows = await conn.fetch(sheet.TEMPLATE_SQL, country)
+    content = sheet.template_bytes(list(rows), await import_policy())
+    return {"filename": sheet.template_filename(country), "rows": len(rows), "content_type": XLSX,
+            "content_base64": base64.b64encode(content).decode("ascii")}
+
+
+class PhotoImportBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    file_base64: str = Field(min_length=1, max_length=_IMPORT_B64_MAX)
+    dry_run: bool = True
+
+
+@router.post("/import", summary="Check (DRY RUN) or apply a photo import sheet")
+async def import_sheet(body: PhotoImportBody, request: Request, x_admin_user_id: Optional[str] = Header(None)):
+    """DRY RUN by default: every row checked, nothing written. dry_run false applies the sheet in one transaction,
+    refused (422, nothing saved) while any row has an error; rows already as the sheet says are not written again."""
+    from services.photos import sheet
+    from services.photos.policy import import_policy
+    try:
+        content = base64.b64decode(body.file_base64, validate=True)
+    except ValueError:   # binascii.Error is a ValueError
+        raise HTTPException(status_code=400, detail="The file is not valid base64") from None
+    if len(content) > sheet.MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="The file is larger than 5 MB: split it by country")
+    policy = await import_policy()
+    try:
+        rows = sheet.read_rows(content, policy.max_rows)
+    except sheet.SheetError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
+    countries = sorted({str(r.get("country")).lower() for r in rows if r.get("country")})
+    applied = 0
+    async with request.app.state.pool.acquire() as conn, conn.transaction():
+        ctx = await sheet.load_context(conn, countries, policy, datetime.now(timezone.utc).date())
+        plan = sheet.plan_rows(rows, ctx)
+        summary = plan.summary()
+        if not body.dry_run:
+            if summary["errors"]:
+                raise HTTPException(status_code=422, detail={
+                    "message": f"{summary['errors']} row(s) have errors: fix them and import again (nothing was saved)",
+                    "summary": summary, "rows": [r.as_dict() for r in plan.rows]})
+            applied = await sheet.apply_plan(conn, plan)
+    logger.info("admin_photo_import", dry_run=body.dry_run, rows=summary["rows"], changes=summary["changes"],
+                errors=summary["errors"], applied=applied, actor=x_admin_user_id or "unknown")
+    return {"dry_run": body.dry_run, "applied": applied, "summary": summary, "policy": policy.as_dict(),
+            "rows": [r.as_dict() for r in plan.rows]}
 
 
 @public_router.get("/{photo_id}", summary="Photo image (redirect to S3)", include_in_schema=False)
