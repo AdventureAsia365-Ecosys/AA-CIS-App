@@ -21,11 +21,15 @@ import { defineConfig, devices } from '@playwright/test';
 //     MIME parser unit test in the same folder needs nothing. No retries (a retry asks for another code),
 //     no automatic screenshots or traces (the code page could be captured); the spec takes its own.
 // S292: one more, "admin-routes" — every admin page rendered as the administrator on a stub API (see below).
+// AA-1229: one more, "kit-pixels" — the kit gallery's committed pixel baselines (see below; tests/e2e/visual/kit-pixels.sh).
 // AA-816 A10b (S252, root ADR 0006a A10b): one more, agent-only:
 //   • "admin-evidence" — tests/e2e/admin-evidence/*.spec.ts, the Dev-only E2E CIS admin (e2e-cis-admin@) signs in on
 //     the production admin host and screenshots the admin-only pages. Skipped unless E2EADMIN=1, which no workflow
 //     sets (unit guard tests/unit/test_aa816_e2e_cis_admin.py); its code mail is readable only by the admin profile,
 //     so the orchestrator runs it locally with AWS_PROFILE=aa365-sso. Same hygiene as "cognito".
+// AA-1229: the kit pixel spec runs only in its own project (kit-pixels), never in the visual-* captures.
+const KIT_PIXELS_SPEC = /visual\/kit-pixels\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60000,
@@ -79,13 +83,32 @@ export default defineConfig({
         launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
       };
       return [
-        { name: `visual-${vp}`, testMatch: /visual\/.*\.spec\.ts$/, retries: 0, timeout: 120000, use },
+        { name: `visual-${vp}`, testMatch: /visual\/.*\.spec\.ts$/, testIgnore: KIT_PIXELS_SPEC, retries: 0, timeout: 120000, use },
         {
-          name: `visual-staff-${vp}`, testMatch: /visual\/.*\.spec\.ts$/, retries: 0, timeout: 120000, use,
-          dependencies: ['smoke-setup'],
+          name: `visual-staff-${vp}`, testMatch: /visual\/.*\.spec\.ts$/, testIgnore: KIT_PIXELS_SPEC, retries: 0,
+          timeout: 120000, use, dependencies: ['smoke-setup'],
         },
       ];
     }),
+    // AA-1229 (root ADR 0016 decision 9) — the kit gallery pixel baselines (tests/e2e/visual/kit-pixels.spec.ts): every
+    // gallery entry and opened state at 1440 x 900, light and dark, compared with the committed PNGs in
+    // tests/e2e/visual/kit-baselines/. Only through tests/e2e/visual/kit-pixels.sh, which renders inside the pinned
+    // mcr.microsoft.com/playwright image (the same fonts and Chromium on every machine and in CI); the spec skips
+    // itself without KIT_PIXELS=1. Fixed UTC clock zone and en-US locale (the demo dates), scrollbars hidden (pixels,
+    // not overflow: the visual-* projects measure that), no retries (a flaky pixel is a finding).
+    {
+      name: 'kit-pixels',
+      testMatch: KIT_PIXELS_SPEC,
+      retries: 0,
+      timeout: 180000,
+      outputDir: 'tests/e2e/results/kit-pixels',
+      snapshotPathTemplate: '{testDir}/visual/kit-baselines/{arg}{ext}',
+      use: {
+        ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1,
+        reducedMotion: 'reduce', timezoneId: 'UTC', locale: 'en-US',
+        screenshot: 'off', trace: 'off', video: 'off',
+      },
+    },
     // S292 (follow-up of the S291 hotfix) — the admin route check (tests/e2e/admin-routes, .github/workflows/
     // admin-routes.yml): every admin page the administrator may open, on the runner's own `next start` with the CIS API
     // replaced by tests/e2e/admin-routes/stub-api.mjs and an unsigned stand-in session only the stub accepts (no real
