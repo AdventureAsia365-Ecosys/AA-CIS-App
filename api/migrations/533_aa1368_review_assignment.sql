@@ -5,7 +5,7 @@
 -- Why. Held tours (for example the elephant-riding policy holds) waited in the Review Queue with no owner and no
 -- deadline. The business owner chose: "assign one staff member to read each tour and decide sell or fix". In the S308
 -- team (root ADR 0025, Note S308) the business owner approves tour content, so she is the default reviewer
--- (configurable). The AA-1368 code in this PR assigns rows one at a time or in bulk, shows "Late" / "Due today", sends
+-- (configurable). The AA-1368 code PR assigns rows one at a time or in bulk, shows "Late" / "Due today", sends
 -- a daily reminder through the admin bell and writes one audit row per decision.
 --
 -- What:
