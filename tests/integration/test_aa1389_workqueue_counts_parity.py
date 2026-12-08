@@ -86,7 +86,7 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
 
 @pytest.mark.asyncio
 async def test_migration_531_seeds_the_switch_and_limits_equal_to_the_compiled_defaults(conn):
-    """CIS 531: the three cis.platform.workqueue.* definitions, single approval, the bounds the code clamps to."""
+    """CIS 534: the three cis.platform.workqueue.* definitions, single approval, the bounds the code clamps to."""
     from shared import settings
 
     rows = await conn.fetch(
@@ -99,4 +99,4 @@ async def test_migration_531_seeds_the_switch_and_limits_equal_to_the_compiled_d
         d = settings.definition(r["key"])
         assert r["approval"] == "single" and r["scope_kind"] == "platform" and r["value_type"] == d.value_type
         assert (r["min_value"], r["max_value"]) == (d.min_value, d.max_value)
-    assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '531'") == 1
+    assert await conn.fetchval("SELECT 1 FROM shared.schema_versions WHERE version = '534'") == 1

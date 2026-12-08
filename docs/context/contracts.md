@@ -282,7 +282,7 @@ never answers `link_required`); the MFA rule: `access: mfa_required`. **Queues**
 READ ONLY transaction (`statement_timeout` 1500 ms, a savepoint per counter; a failed counter answers
 `available: false`, never 0; one 1.8 s deadline for every counter of a request, a counter that would start after it
 answers `available: false`). Switches: the admin settings `cis.platform.workqueue.serve_enabled`, `.serve_per_minute`,
-`.serve_per_client_per_minute` (CIS 531, Platform > Settings, single approval: one admin action, audited, read through
+`.serve_per_client_per_minute` (CIS 534, Platform > Settings, single approval: one admin action, audited, read through
 `settings.aget` so an "off" applies on the next request in the approving task and within 30 s elsewhere; clamped in
 code; unreadable = off). Outside dev / test / local the switch reads as off until root ADR 0025 Phase B is live
 (`PHASE_B_LIVE`, a code change). The live route also needs the API Gateway resource `/workqueue/v1/counts`

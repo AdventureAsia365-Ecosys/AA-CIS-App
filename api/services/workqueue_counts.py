@@ -16,7 +16,7 @@ for that person in CIS, counts only:
   that would start after the deadline is not run (``available: false``), so a slow database never holds a pooled
   connection for long after the relay gave up.
 - **Switches and limits** (:class:`Limits`): the admin settings ``cis.platform.workqueue.serve_enabled``,
-  ``.serve_per_minute`` and ``.serve_per_client_per_minute`` (CIS 531, Platform > Settings, single approval: one
+  ``.serve_per_minute`` and ``.serve_per_client_per_minute`` (CIS 534, Platform > Settings, single approval: one
   administrator action, audited, effective in this task at once and in the others within the cache window). Values are
   clamped in code (ADR 0025 6.7). **Phase B fence:** outside dev / test / local the switch reads as off whatever the
   setting says until :data:`PHASE_B_LIVE` is true (a code change, made only with root ADR 0025 Phase B: the
@@ -76,7 +76,7 @@ QUEUES: dict[str, str] = {
     "tours_without_cover": "watch",
 }
 
-# The admin settings (CIS 531), full keys so the settings lint finds their reader.
+# The admin settings (CIS 534), full keys so the settings lint finds their reader.
 SERVE_ENABLED = "cis.platform.workqueue.serve_enabled"
 SERVE_PER_MINUTE = "cis.platform.workqueue.serve_per_minute"
 SERVE_PER_CLIENT_PER_MINUTE = "cis.platform.workqueue.serve_per_client_per_minute"
@@ -115,7 +115,7 @@ def _clamp(value: Any, low: int, high: int, default: int) -> int:
 
 
 async def _setting(key: str, default: Any) -> Any:
-    """The admin setting ``key`` in force (CIS 531), or ``default`` when it cannot be read
+    """The admin setting ``key`` in force (CIS 534), or ``default`` when it cannot be read
     (the switch then reads as off: fail closed). ``aget`` re-reads the database once the snapshot is older than the
     key's cache window, or at once after an approval in this process (the registry invalidates the reader), so an
     administrator's "off" applies on the next request here and within 30 s in the other API tasks."""

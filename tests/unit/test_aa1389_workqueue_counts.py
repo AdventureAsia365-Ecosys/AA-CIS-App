@@ -441,7 +441,7 @@ def test_an_unreadable_switch_is_off(monkeypatch):
 
 
 def test_the_switches_are_admin_settings_with_the_code_bounds():
-    """6.9 #12 / T17: seeded by CIS 531, single approval (off is one action, no second approver), bounds equal to the
+    """6.9 #12 / T17: seeded by CIS 534, single approval (off is one action, no second approver), bounds equal to the
     code clamps, and only the admin role may propose or approve a value (a non-admin cannot turn an edge on)."""
     from api.core import staff_authz as az
     from shared import settings

@@ -1,4 +1,4 @@
--- Migration 531: AA-1389 (S308; root ADR 0025 decision 6.7, threat T17) — the switch and the limits of the CIS serve
+-- Migration 534: AA-1389 (S308; root ADR 0025 decision 6.7, threat T17) — the switch and the limits of the CIS serve
 -- route of the cross-app open-item counts, GET /workqueue/v1/counts: cis.platform.workqueue.*.
 --
 -- Why. The route answers the Booking and CRM Today relays with CIS counts (contract workqueue.counts.v1). ADR 0025 6.7:
@@ -18,7 +18,7 @@
 --        cis.platform.workqueue.serve_per_minute            int   30    (1-120, per person and minute, per ECS task)
 --        cis.platform.workqueue.serve_per_client_per_minute int   300   (10-3000, per peer client and minute, per task)
 --      Plain label and EN + VI operator guide on each seed row (CIS 416 rule).
---   2. A post-check, and register 531.
+--   2. A post-check, and register 534.
 --
 -- Behaviour on apply. None for running code before the AA-1389 code PR: nothing on main reads these keys. After it, the
 -- seeded defaults equal the values the route used (on in Dev, 30, 300).
@@ -27,9 +27,10 @@
 -- Shipped with its reader in the AA-1389 code PR (the reader serves the compiled defaults, the same values, until the
 -- rows exist). DM-6.1: no personal data. DM-7.1: no new table.
 --
--- Number. 531 (the next free CIS number at lane time, S308 wave 2). If the owner main max + 1 differs at merge,
--- renumber: git grep '531_' and "'531'" (this file, compiled_defaults.json's _generated line,
--- docs/implementation-notes/AA-1389.md, tests/unit/test_aa1389_workqueue_counts.py).
+-- Number. 534 (531 at lane time, S308 wave 2; renumbered behind 531 Today, 532 staff preset and 533 review queue
+-- assignment). If the owner main max + 1 differs at merge, renumber: git grep '534_' and "'534'" (this file,
+-- compiled_defaults.json's _generated line, docs/implementation-notes/AA-1389.md,
+-- tests/unit/test_aa1389_workqueue_counts.py).
 --
 -- Locks. One INSERT ... ON CONFLICT of three rows (the definition guard trigger allows the file's role, cis_owner).
 -- lock_timeout 5s. Idempotent, one transaction, self-registering.
@@ -42,11 +43,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration 531: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 534: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration 531: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 534: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -76,12 +77,12 @@ BEGIN
          WHERE key IN ('cis.platform.workqueue.serve_enabled', 'cis.platform.workqueue.serve_per_minute',
                        'cis.platform.workqueue.serve_per_client_per_minute')
            AND area = 'platform' AND approval = 'single') <> 3 THEN
-        RAISE EXCEPTION 'migration 531: the cis.platform.workqueue.* settings are not the settings of this file';
+        RAISE EXCEPTION 'migration 534: the cis.platform.workqueue.* settings are not the settings of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('531', now(), 'AA-1389: cross-app counts serve switch and limits (cis.platform.workqueue.*)')
+VALUES ('534', now(), 'AA-1389: cross-app counts serve switch and limits (cis.platform.workqueue.*)')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
