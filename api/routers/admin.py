@@ -975,12 +975,11 @@ async def get_tenant_details(
         # AA-702: real LLM spend from shared.llm_call_log (same source as External Spend). The old
         # pipeline_runs sum only saw the legacy S1 batch path, so tenants showed $0.000. Internal
         # work is logged both as NULL and as the aa_internal UUID (api/services/tenant360_lists.py).
-        total_cost = await conn.fetchval(_t360.TENANT_COST_TOTAL_SQL, tenant_id, is_internal)
-
         # AA-718 bug 2: a windowed cost (rolling 30d, UTC) that reconciles with External Spend's
-        # own 30-day window, alongside the all-time figure above. External Spend buckets by
+        # own 30-day window, alongside the all-time figure. External Spend buckets by
         # created_at in [now-30d, now) over the same llm_call_log — matching that here.
-        cost_window = await conn.fetchval(_t360.TENANT_COST_WINDOW_SQL, tenant_id, is_internal, _cost_since, _now)
+        # AA-1209: both read rolled days from shared.llm_call_daily and the rest raw, in one snapshot.
+        total_cost, cost_window = await _t360.tenant_cost(conn, tenant_id, is_internal, _cost_since, _now)
 
         # v_tenant_monthly_usage has one row per tenant per billing_month;
         # ORDER BY DESC so we always get the current/most-recent month.

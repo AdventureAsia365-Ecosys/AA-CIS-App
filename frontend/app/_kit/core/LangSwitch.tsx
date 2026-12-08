@@ -4,6 +4,9 @@
 // AA-994 — the one language switch of an app (EN | VI), placed once in the app shell. Reads and sets the language of
 // the nearest I18nProvider (core/useI18n.ts). Each option is labelled with its own endonym ("English",
 // "Tiếng Việt"), the usual convention, so it reads the same in either UI language.
+// Each button's name is its visible code ("EN", "VI") and the endonym is its title (the description a screen reader
+// reads after the name, and the mouse tooltip): an aria-label "Tiếng Việt" on a button that shows "VI" hid the visible
+// word from the name (WCAG 2.5.3 label in name, axe label-content-name-mismatch).
 
 import { K, TYPE, alpha, sans, SPACE } from "./tokens";
 import { LANGS, LANG_LABEL, type Lang } from "./i18n";
@@ -34,7 +37,6 @@ export function LangSwitch({ ariaLabel }: { ariaLabel?: string }) {
             onClick={() => { if (!active) setLang(l); }}
             aria-pressed={active}
             title={LANG_LABEL[l].name}
-            aria-label={LANG_LABEL[l].name}
             data-lang={l}
             style={{
               minWidth: 30, height: 26, padding: "0 6px", borderRadius: 6, border: "none",

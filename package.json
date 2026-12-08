@@ -11,7 +11,9 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:smoke": "playwright test --project=smoke-public --project=smoke",
-    "test:e2e:smoke-public": "playwright test --project=smoke-public"
+    "test:e2e:smoke-public": "playwright test --project=smoke-public",
+    "kit:pixels": "bash tests/e2e/visual/kit-pixels.sh",
+    "kit:pixels:update": "bash tests/e2e/visual/kit-pixels.sh --update"
   },
   "keywords": [],
   "author": "",

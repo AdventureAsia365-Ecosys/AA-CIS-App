@@ -17,7 +17,13 @@ export function rowKeyOpens(key: string, targetIsRow: boolean): boolean {
 // The focus ring of a clickable row: inset (a table row has no room outside, the scroll box would clip it), accent-deep
 // like every kit focus ring (3:1 on card, lib/tokensContrast.test.mjs).
 export const DATATABLE_CSS =
-  `[data-kit-row-open]:focus-visible{outline:2px solid ${K.accentDeep};outline-offset:-2px}`;
+  `[data-kit-row-open]:focus-visible{outline:2px solid ${K.accentDeep};outline-offset:-2px}` +
+  `[data-kit-table-search]:focus{border-color:${K.accentDeep} !important;box-shadow:0 0 0 1px ${K.accentDeep}}`;
+
+// The global search box of the toolbar is a filter control: the input border (K.borderInput, 3:1 on card, WCAG 1.4.11)
+// and, on focus, the accent-deep border and ring of FilterBar's controls (the `aa-kit-filter-control` class keeps the
+// zero-specificity field outline of focus.css off it, so the box has exactly one focus indicator).
+export const TABLE_SEARCH_PROPS = { className: "aa-kit-filter-control", "data-kit-table-search": "" } as const;
 
 export function DataTableStyles() {
   return <style href="aa-kit-datatable" precedence="default">{DATATABLE_CSS}</style>;

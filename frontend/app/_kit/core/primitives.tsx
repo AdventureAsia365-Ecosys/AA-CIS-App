@@ -21,7 +21,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from
 import { K, TYPE, RADIUS, sans, serif, SPACE, space } from "./tokens";
 import { ButtonSizeScope, ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
-import { enumLabel } from "./format";
+import { Badge, type Tone } from "./Badge";
 import { PageHeaderStyles } from "./PageHeaderStyles";
 import { HeaderCrumbs, titleHooks, type Crumb } from "./PageHeaderParts";
 import { useT } from "./useI18n";
@@ -79,85 +79,10 @@ export type {
   IconButtonVariant, IconButtonSize, ChipButtonProps, SwitchProps, SegmentedOption, ListButtonProps, PressableProps,
 } from "./Buttons";
 
-// ── Tone system ───────────────────────────────────────────────────────────────
-// One tone vocabulary the whole kit shares. Both the admin Badge `color` union and the portal
-// Badge `variant` union map onto these.
-export type Tone =
-  | "neutral"
-  | "accent"
-  | "success"
-  | "warning"
-  | "danger"
-  | "info"
-  | "purple";
-
-export const TONE: Record<Tone, { bg: string; fg: string }> = {
-  neutral: { bg: K.neutralBg, fg: K.neutralFg },
-  accent: { bg: K.accentTint, fg: K.accentDeep },
-  success: { bg: K.successSoft, fg: K.success },
-  warning: { bg: K.amberSoft, fg: K.amber },
-  danger: { bg: K.dangerSoft, fg: K.danger },
-  info: { bg: K.infoSoft, fg: K.info },
-  purple: { bg: K.purpleSoft, fg: K.purple },
-};
-
-// ── Badge ───────────────────────────────────────────────────────────────────
-// AA-1199 (S300 audit Q11): sentence case by default ("Ready", "Needs review"), as the text is written; `caps` turns on
-// the brand upper case with tracking, for public pages only. A plain lower-case machine token as the child
-// ("held_volume", "ingested") is shown through enumLabel ("Held volume", "Ingested"), as the upper case used to hide it.
-// One line (nowrap), never wider than its container: a text label that does not fit ends in an ellipsis and keeps its
-// full text as the tooltip. A page whose long machine tokens should break passes `style={{ whiteSpace: "normal" }}`.
-export function Badge({
-  children,
-  tone = "neutral",
-  dot = true,
-  caps = false,
-  style,
-}: {
-  children: React.ReactNode;
-  tone?: Tone;
-  dot?: boolean;
-  /** Upper case with tracking (public pages); default sentence case. */
-  caps?: boolean;
-  style?: React.CSSProperties;
-}) {
-  const t = TONE[tone];
-  const label = typeof children === "string" ? enumLabel(children) : null;
-  return (
-    <span
-      title={label ?? undefined}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        whiteSpace: "nowrap", maxWidth: "100%", minWidth: 0, // one line, never wider than its container (AA-1111)
-        fontSize: TYPE.caption,
-        fontWeight: 600,
-        padding: "3px 9px",
-        borderRadius: RADIUS.pill,
-        ...(caps ? { letterSpacing: "0.04em", textTransform: "uppercase" as const } : {}),
-        background: t.bg,
-        color: t.fg,
-        fontFamily: sans,
-        ...style,
-      }}
-    >
-      {dot && (
-        <span
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: "50%",
-            background: t.fg,
-            display: "block",
-            flexShrink: 0,
-          }}
-        />
-      )}
-      {label !== null ? <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{label}</span> : children}
-    </span>
-  );
-}
+// ── Tone system + Badge ────────────────────────────────────────────────────────────────────────────────────────
+// The one tone vocabulary and the status chip live in ./Badge (S308 visual refresh v2); re-exported here so every
+// barrel that does `export * from "./core/primitives"` keeps exporting them.
+export { Badge, TONE, type Tone, type ToneStyle } from "./Badge";
 
 // ── Eyebrow ─────────────────────────────────────────────────────────────────
 // The small uppercase label over a group of fields, a list or a block of figures ("Retry policy", "Last 30 days"):
@@ -741,7 +666,7 @@ export function Tabs({
               fontWeight: on ? 600 : 400,
               cursor: t.disabled ? "not-allowed" : "pointer",
               fontFamily: sans,
-              boxShadow: on ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+              boxShadow: on ? K.elev1 : "none",
               transition: "all .15s",
               whiteSpace: "nowrap",
               flexShrink: 0,
@@ -1016,7 +941,7 @@ export function InfoTip({
           textAlign: "left",
           whiteSpace: "normal",
           overflowWrap: "anywhere",
-          boxShadow: "0 6px 20px rgba(0, 0, 0, 0.18)",
+          boxShadow: K.elev2,
           pointerEvents: "auto",
         }}
       >
