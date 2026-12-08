@@ -49,6 +49,7 @@ os.environ.setdefault("DEPLOY_GATE_ECSX", "off")
 
 from _llm_cache_reset import cold_llm_gateway  # noqa: E402,F401 — S283: after the env defaults (see the module)
 from _header_trust import header_trust_on  # noqa: E402,F401 — AA-1111 SA-04: header trust on (see the module)
+from _no_sts import _no_sts_caller_identity  # noqa: E402,F401 — AA-902: no STS call (see the module)
 _SCHEMA_APPLIED = False
 
 # AA-1028 R1 slice 2 (CIS 356): the grants CI's legacy app_user (a writer of shared.tenants here only) needs for 356's
@@ -801,12 +802,6 @@ def _apply_schema(conn):
 
     cur.close()
     _SCHEMA_APPLIED = True
-
-
-@pytest.fixture(autouse=True)
-def _no_sts_caller_identity(monkeypatch):
-    """AA-902: no integration test calls STS; the caller's account (acc2 on ECS) is AWS's doc example."""
-    monkeypatch.setattr("shared.aws_client.bronze.caller_account_id", lambda: "111122223333")
 
 
 @pytest.fixture(autouse=True)

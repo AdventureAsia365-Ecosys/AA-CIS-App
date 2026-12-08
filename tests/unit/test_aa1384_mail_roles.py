@@ -262,6 +262,17 @@ async def test_staff_create_refuses_a_role_mailbox(value, address):
 
 
 def test_staff_guard_sits_in_create_staff():
+    from api.services import staff_address_rules as rules, staff_directory as sd
+
+    assert "require_personal_address(email)" in inspect.getsource(sd.create_staff)
+    assert "mail_roles.is_role_mailbox(email)" in inspect.getsource(rules.require_personal_address)
+
+
+@pytest.mark.asyncio
+async def test_staff_create_keeps_the_breakglass_403_for_admin():
     from api.services import staff_directory as sd
 
-    assert "mail_roles.is_role_mailbox(email)" in inspect.getsource(sd.create_staff)
+    with pytest.raises(sd.StaffDirectoryError) as info:
+        await sd.create_staff(MagicMock(), MagicMock(), actor_id="admin-1", email="admin@adventure.asia",
+                              display_name="Team", role="content")
+    assert info.value.status == 403 and info.value.code == "breakglass"

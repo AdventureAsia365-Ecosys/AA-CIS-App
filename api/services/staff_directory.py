@@ -92,7 +92,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from api.core import e2e_staff, identity_config, staff_identity, staff_roles, view_as
 from api.services import staff_custom_roles as scr, staff_invite   # AA-1155: custom roles, business-owner marker
-from shared import mail_roles  # AA-1384: a role mailbox is never a staff sign-in
+from api.services.staff_address_rules import require_personal_address  # AA-1384: no break-glass / role mailbox
 from api.services import staff_e2e_owner as e2e_owner   # AA-1176 (A10h D5): the E2E owner's Staff page limits
 # Presets are data since AA-1155 T14 (CIS 465); the retired Booking roles (AA-1150) stay a code rule, re-exported.
 from api.services import staff_presets
@@ -682,13 +682,7 @@ async def create_staff(pool: Any, cognito: CognitoDirectory, *, actor_id: str, e
     crm_roles = require_crm_roles(crm_roles)
     require_e2e_test_scope(email, role, booking_role, crm_roles)
     require_dev_only_e2e_environment(email)
-    if email in BREAKGLASS_EMAILS:
-        raise StaffDirectoryError(403, "The break-glass address cannot be a directory account", "breakglass")
-    if mail_roles.is_role_mailbox(email):
-        # AA-1384 (D16 scope 4): admin@ / sales@ / info@ (Platform › Settings, cis.platform.mail_role_mailboxes) answer
-        # system e-mail for a team; a person signs in with their own named address.
-        raise StaffDirectoryError(400, "A role mailbox (admin, sales or info) cannot be a staff sign-in: use the "
-                                  "person's own address", "role_mailbox")
+    require_personal_address(email)   # break-glass 403, role mailbox 400 (AA-1384, D16 scope 4)
 
     created = False
     invite = INVITE_NOT_REQUESTED
