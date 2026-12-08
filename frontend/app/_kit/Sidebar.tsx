@@ -276,6 +276,13 @@ function AppLinkItem({ app }: { app: AppLink }) {
   );
 }
 
+/** S308 v2: the active item is a gold tint with a 3px gold bar and a gold label (K.sideActiveText, 8.7:1). */
+function navItemLook(active: boolean): React.CSSProperties {
+  return active
+    ? { background: alpha(K.accent, 18), color: K.sideActiveText, fontWeight: 600 }
+    : { background: "transparent", color: "var(--aa-side-text)", fontWeight: 500 };
+}
+
 function NavItem({ entry, active, badge, onClick }: {
   entry: NavEntry; active: boolean; badge?: number; onClick: () => void;
 }) {
@@ -292,15 +299,14 @@ function NavItem({ entry, active, badge, onClick }: {
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
         padding: "8px 10px", borderRadius: 7, border: "none",
-        background: active ? alpha(accent, 9) : "transparent",
-        color: active ? "var(--aa-on-solid)" : "var(--aa-side-text)",
-        fontSize: TYPE.small, fontWeight: 500, cursor: "pointer",
+        ...navItemLook(active),
+        fontSize: TYPE.small, cursor: "pointer",
         textAlign: "left" as const, fontFamily: sans, position: "relative",
         transition: "background .15s, color .15s",
       }}
     >
       {active && (
-        <span style={{ position: "absolute", left: 0, top: 8, bottom: 8, width: 2, background: accent, borderRadius: "0 2px 2px 0" }} />
+        <span style={{ position: "absolute", left: 0, top: 6, bottom: 6, width: 3, background: accent, borderRadius: "0 3px 3px 0" }} />
       )}
       <span style={{ flexShrink: 0, opacity: active ? 1 : 0.75, position: "relative", display: "flex" }}>
         {entry.icon}

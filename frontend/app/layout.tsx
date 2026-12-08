@@ -1,12 +1,14 @@
 // app/layout.tsx
 // AA-605: brand fonts (Fahkwang display, Poppins body, JetBrains Mono for IDs). AA-1199 (S300 audit Q15): self-hosted by
 // next/font through the kit (app/_kit/core/fonts.ts: KIT_FONT_CLASS on <html> sets the --font-* variables tokens.css
-// reads); no Google Fonts request at run time. globals.css sets the brand sans as the body default.
+// reads); no Google Fonts request at run time. globals.css sets the brand sans as the body default. S308 (AA-1231): the
+// Vietnamese fallback face comes from app/_kit/core/fontsVietnamese.ts (KIT_VIETNAMESE_FONT_CLASS), next to it.
 
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
 import { KIT_FONT_CLASS } from "./_kit/core/fonts";
+import { KIT_VIETNAMESE_FONT_CLASS } from "./_kit/core/fontsVietnamese";
 import { Providers } from "./_kit/core/Providers";
 import { WebVitalsReporter } from "./_kit/core/WebVitalsReporter";
 import { themeStore } from "./_kit/theme";
@@ -27,7 +29,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     // The head scripts set data-theme / data-sidebar / lang before paint, so <html> attributes may differ from the
     // server HTML on purpose.
-    <html lang="en" data-theme="light" className={KIT_FONT_CLASS} suppressHydrationWarning>
+    <html lang="en" data-theme="light" className={`${KIT_FONT_CLASS} ${KIT_VIETNAMESE_FONT_CLASS}`} suppressHydrationWarning>
       <head>
         {/* AA-601 part B — theme restore (runs before paint, no wrong-theme flash).
             localStorage.cis_theme holds the CHOICE: 'light' | 'dark' | (absent === system).

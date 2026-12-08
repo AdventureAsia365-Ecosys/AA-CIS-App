@@ -46,7 +46,10 @@ const ROW_GAP = 0;
 
 const BAND_TONE: Record<NeedsBand, Tone> = { late: "danger", due_today: "warning", waiting: "info", watch: "neutral" };
 /** The band stripe on the row's left edge (a strong colour, not the soft fill). */
-const BAND_STRIPE: Record<NeedsBand, string> = { late: K.danger, due_today: K.amber, waiting: K.info, watch: K.slate };
+// S308 v2: the stripe takes the tone's solid colour (the status roles of tokens.css), as the KPI tone edge does.
+const BAND_STRIPE: Record<NeedsBand, string> = {
+  late: TONE.danger.solid, due_today: TONE.warning.solid, waiting: TONE.info.solid, watch: TONE.neutral.solid,
+};
 const BAND_LABEL = { late: "bandLate", due_today: "bandDueToday", waiting: "bandWaiting", watch: "bandWatch" } as const;
 
 type T = Translator<typeof NEEDS_MESSAGES.en>;
@@ -521,7 +524,7 @@ export function NeedsYouNow(props: NeedsYouNowProps) {
       className={className}
       style={{
         display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0, padding: SPACE.lg,
-        borderRadius: RADIUS.lg, border: `1px solid ${K.line}`, background: K.card, boxShadow: K.shadowSm,
+        borderRadius: RADIUS.lg, border: `1px solid ${K.line}`, background: K.card, boxShadow: K.elev1,
         fontFamily: sans, ...style,
       }}
     >

@@ -144,6 +144,13 @@
   (job `deployed`, called by `deploy-admin-dev.yml` job `visual-production`; or a dispatch from `main` with `base_url`):
   the changed pages on the host, staff pages signed in through the smoke setup (Cognito E2E user, environment `e2e`).
   `tests/e2e/visual/pages.ts` lists every route or excludes it with a reason (guard `frontend/lib/visualPages.test.mjs`).
+- **Kit pixel baselines (AA-1229, root ADR 0016 decision 9)**: in the same job `pr`, after the captures,
+  `tests/e2e/visual/kit-pixels.sh --no-build` compares every kit gallery entry and opened state (menu, dialogs, toasts,
+  drawer, info tip; each marked `data-kit-gallery-state` in the gallery) at 1440 x 900, light and dark, with the committed PNGs in `tests/e2e/visual/kit-baselines/` (Playwright
+  project `kit-pixels`, rendered in the pinned `mcr.microsoft.com/playwright` image). CI never writes a baseline: a
+  moved picture, a missing or a stale baseline is red until the author runs `npm run kit:pixels:update` and commits the
+  PNGs; mismatches upload as the artifact `kit-pixels-diff-<run id>`. Two self-tests (project `kit-pixels-selftest`: a planted
+  radius change and a 6-step grey shift) must be caught on every run; skipped on a cancelled run. Workflow: [kit pixel baselines](kit-pixel-baselines.md).
 - **Admin routes (S292, release safety, `.github/workflows/admin-routes.yml`)**: job
   `Admin routes (next start, stub API, administrator)` on every pull request, the merge queue and dispatch (no `paths:`;
   its Scope step skips every later step, green, when no frontend or check file changed). It renders every admin page

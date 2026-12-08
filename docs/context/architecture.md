@@ -119,6 +119,8 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     closes only the dialog); `undoableToast()` (`Toast.tsx`, pure core `undoable.ts`) shows a light change at once and
     stores it when the toast closes, Undo cancels it. ESLint rule 11 `no-native-dialog` (staged, `NATIVE_DIALOG_RULES`)
     is on in CIS with no use left; the admin shell mounts one `ToastProvider` for every admin page.
+    **AA-1227 (S308):** ESLint rule 14 `no-brand-object` (staged, `BRAND_RULES`) is on in CIS with no use left: page
+    code reads the theme-aware `K` tokens, never the raw `BRAND` palette of `core/brand.ts`.
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing

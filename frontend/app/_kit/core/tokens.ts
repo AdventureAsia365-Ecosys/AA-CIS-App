@@ -83,6 +83,49 @@ export const K = {
   shadowSm: "var(--aa-shadow-sm)",
   shadowMd: "var(--aa-shadow-md)",
   shadowLg: "var(--aa-shadow-lg)",
+  // Visual refresh v2 (S308, direction A+; tokens.css "Visual refresh v2"): the role surfaces, the input border, the
+  // header band, the sidebar gradient stop / edge / active label, the elevation levels (1 cards, 2 popovers, 3 drawers
+  // and dialogs) and the primary button sheen. Status roles: STATUS below (read by Badge.tsx TONE).
+  surfacePage: "var(--aa-surface-page)",
+  surfaceRaised: "var(--aa-surface-raised)",
+  surfaceSunken: "var(--aa-surface-sunken)",
+  bandTop: "var(--aa-band-top)",
+  borderInput: "var(--aa-border-input)",
+  sideBg2: "var(--aa-side-bg-2)",
+  sideEdge: "var(--aa-side-edge)",
+  sideActiveText: "var(--aa-side-active-text)",
+  elev1: "var(--aa-elev-1)",
+  elev2: "var(--aa-elev-2)",
+  elev3: "var(--aa-elev-3)",
+  elevDrawer: "var(--aa-elev-drawer)",
+  btnSheen: "var(--aa-btn-sheen)",
+  // The primary button's gradient and drop amounts (percentages, not colours; tokens.css explains the direction rule).
+  btnLift: "var(--aa-btn-lift)",
+  btnSink: "var(--aa-btn-sink)",
+  btnDrop: "var(--aa-btn-drop)",
+  btnDropFar: "var(--aa-btn-drop-far)",
+  btnDropBase: "var(--aa-btn-drop-base)",
+  // How far the primary button's 1px edge mixes the accent towards black (S308 review: a token like the fill amounts).
+  btnEdge: "var(--aa-btn-edge)",
+} as const;
+
+/** The status roles of tokens.css (S308 v2): text (on card and on its soft fill), soft fill, the 1px chip border and the
+ *  solid (a KPI tone edge, a bar; an indicator on the card, not a text colour). Read through here, never as a raw
+ *  `var(--aa-…)` string: lib/kitBadge.test.mjs checks every name exists in both theme blocks. Neutral's soft fill is
+ *  --aa-neutral-bg. The legacy K names (K.success, K.amber, …) carry the same text and soft values. */
+const statusRole = (name: string, soft = `${name}-soft`) => ({
+  text: `var(--aa-${name}-text)`,
+  soft: `var(--aa-${soft})`,
+  border: `var(--aa-${name}-border)`,
+  solid: `var(--aa-${name}-solid)`,
+});
+export const STATUS = {
+  success: statusRole("success"),
+  warning: statusRole("warning"),
+  danger: statusRole("danger"),
+  info: statusRole("info"),
+  discovery: statusRole("discovery"),
+  neutral: statusRole("neutral", "neutral-bg"),
 } as const;
 
 // AA-601 part B — alpha(color, pct): a translucent version of a colour that works with CSS
@@ -137,7 +180,7 @@ export { BTN_RADIUS, BTN_PRIMARY_TEXT };
 // aa-kit/no-raw-spacing (core/eslint-kit.mjs) count raw literals, and each app's count may only shrink.
 
 /** Productive type scale (admin apps, agency app), font sizes: caption 12 (the floor), small 13, body 14 (default UI
- *  and table text), h3 16 (section title), h2 20 (sub-page or drawer title), h1 24 (the page title), metric 28 (KPI
+ *  and table text), h3 16 (section title), h2 20 (sub-page or drawer title), h1 24 (the page title), metric 30 (KPI
  *  value, with tabular-nums). The public pages keep the fluid --aa-text-* scale (Tailwind text-display/h1/h2/h3). */
 export const TYPE = {
   caption: "var(--aa-type-caption)",
