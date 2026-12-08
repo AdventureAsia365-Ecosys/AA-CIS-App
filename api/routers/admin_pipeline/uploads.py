@@ -14,6 +14,7 @@ from api.routers.admin import verify_admin_secret
 from shared.aws_client.bronze import bronze_bucket
 from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, source_state
 
+from api.routers.admin_pipeline._publish import refuse_live_change
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 
 
@@ -531,7 +532,8 @@ async def decide_staging(
     update     → same as replace (alias)
     keep_both  → incoming INSERT as superseded; active unchanged; delete staging
                  (replace / update / keep_both / merge on a hand-made match → 409, AA-1181: Bypass or Create new)
-    restore    → (matched tour deleted at S0/A0 only) restore the deleted tour, discard incoming (Q6)
+    restore    → (matched tour deleted at S0/A0 only) restore the deleted tour, discard incoming (Q6); AA-1393: on a
+                 key that was ever published, a role that sends tour content for approval gets 403 approval_required
     create_new → incoming INSERT as a new tour (new key), the matched one untouched (Q6)
 
     AA-986 L2: every write goes through services/tour_lifecycle; replace / update / keep_both on a deleted tour → 409
@@ -589,6 +591,7 @@ async def decide_staging(
                         raise HTTPException(status_code=409, detail="not_deleted: the matched tour is not deleted; "
                                                                     "choose Replace, Keep both or Bypass",
                                             headers={"X-Error-Code": "not_deleted"})
+                    await refuse_live_change(request, matched_tour_id, conn)   # AA-1393: published key, approver
                     outcome = await restore_source(conn, info["trashed_tour_id"], actor=actor)
                     restored_tour_id = outcome.tour_id
                 else:
@@ -627,13 +630,16 @@ async def set_tour_active(
     x_admin_user_id: Optional[str] = Header(None),
 ):
     """Make this version the live one of its source group; the others are superseded (their Masters switched off).
-    AA-986 L2: through services/tour_lifecycle; a trashed version → 409 source_trashed (restore it instead)."""
+    AA-986 L2: through services/tour_lifecycle; a trashed version → 409 source_trashed (restore it instead).
+    AA-1393: on a key that was ever published, a role that sends tour content for approval gets 403 approval_required
+    (it can switch a Master back on, or the live one off)."""
     verify_admin_secret(x_admin_secret)
     from services.tour_lifecycle import LifecycleError, run_after_commit, set_active
     actor = x_admin_user_id[:64] if isinstance(x_admin_user_id, str) and x_admin_user_id else "admin"
     pool = request.app.state.pool
     try:
         async with pool.acquire() as conn:
+            await refuse_live_change(request, tour_id, conn)   # AA-1393: a published key's live version: approver
             outcome = await set_active(conn, tour_id, actor=actor)
     except LifecycleError as e:
         raise _lifecycle_http(e)

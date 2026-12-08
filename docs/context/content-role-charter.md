@@ -50,7 +50,7 @@ otherwise. Neither preset ever sets the owner flag.
 | Area | She may | She may not |
 | --- | --- | --- |
 | Tour text | Save drafts, run the S1 rewrite, edit, reject, dismiss, label claims | Publish a version (Review Queue approve or publish, promote, a draft's publish): 403 `approval_required`. An S1 run she starts never auto-publishes: a version that passes every check waits in the Review Queue |
-| Tour lifecycle | Nothing | Go live, retire, trash, restore, trip pages, AA content for agencies (`master.admin`) |
+| Tour lifecycle | On a tour never published (S0/A0 only, no Master): trash, restore and set the live version of its source (nothing goes live) | Go live, retire, trip pages, AA content for agencies (`master.admin`). On a tour whose key was ever published: trash it (`master.admin`), restore it (Restore on the Upload page or an upload's Restore decision) or set another version active: 403 `approval_required`, because they switch a Master back on or the live one off |
 | Atoms and agency pieces | Read a tour's atoms | Edit or delete a published tour's atom text, run atomize (`atoms.write`); read agencies' pieces, plans or costs (`tenant_content.read`, `tenant.read`); take an agency's published piece down (`a4.unpublish`) |
 | Supply content (hotels, activities) | Edit, regenerate a draft, reject | Publish it or take it off Booking (unpublish): 403 `approval_required` |
 | Photos | Assign a photo or a folder to a tour or place, reject a photo (`photos.write`) | The bulk jobs: Drive sync and its daily schedule, rendition backfill, destination match (it may rewrite the place covers TripPlanner shows), the import sheet (`photos.bulk`: administrator, content lead) |
@@ -67,6 +67,11 @@ otherwise. Neither preset ever sets the owner flag.
   - every person-triggered publish she tries (Review Queue approve or publish, promote, a draft's or a fact draft's
     publish, supply content publish and unpublish) is refused with "Your staff role sends tour content for approval"
     (403 `approval_required`, `api/services/content_publish_gate.py`);
+  - so is every lifecycle change that can put a published tour live again, on a tour whose key was ever published:
+    PATCH `/admin/tours/{id}/restore`, POST `/admin/raw-tours/{id}/set-active` and the `restore` decision of POST
+    `/admin/upload-staging/{id}/decide` (403 `approval_required`, before any write; `refuse_live_change` in
+    `api/routers/admin_pipeline/_publish.py`, the same `needs_approval` rule as the publish gate). The route policy
+    keeps `content.write` on them, so she still restores or switches versions of a tour that was never published;
   - an S1 run she starts (POST `/admin/run-tour`, `/admin/run-tour-async`, `/admin/s1-batch/submit`) is held: the
     server reads her role (never the request body) and sets `hold_for_approval` on the run; when the AI gate passes,
     the version moves to `hitl` and enters the Review Queue as pending (even for a live tour) instead of the S1 auto
@@ -97,6 +102,12 @@ otherwise. Neither preset ever sets the owner flag.
 
 - Publish, Approve and Promote buttons still show for the Content writer (they read `review.act`); a click answers
   403 "Your staff role sends tour content for approval". Hiding them by "needs approval" is a follow-up UI slice.
+- The Restore and Set active controls of the Upload page still show for the Content writer; on a published tour a
+  click answers 403 "this tour was published, so an administrator or a content lead restores it".
+- A Replace or Update decision on an upload whose matched tour is published supersedes the live version and switches
+  its Master off (the key pauses until the new version is published, Q11). It puts nothing live, so she keeps it (it is
+  how she uploads a new version of a sheet), but it takes the live tour down until an approver publishes the new one.
+  Whether that pause should also wait for an approver is an open decision for the tech lead.
 - The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").
 - A maker-only Booking pricing role, for the day she enters prices (see "Prices").
 

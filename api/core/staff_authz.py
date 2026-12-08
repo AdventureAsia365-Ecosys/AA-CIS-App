@@ -433,7 +433,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # real action in a rolled-back transaction (row locks, job and notification writes) and returns per-tenant
     # derivative counts.
     ("GET", "/admin/tours/{tour_id}/lifecycle-preview"): MASTER_ADMIN,
-    # admin — source tours (Upload page, every staff role)
+    # admin — source tours (Upload page, every staff role; a published key: _publish.refuse_live_change, AA-1393)
     ("PATCH", "/admin/tours/{tour_id}/trash"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/restore"): CONTENT_WRITE,
     # admin — the notification bell (Topbar, every staff role)
@@ -473,7 +473,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/view-as/sessions/{session_id}"): TENANT_VIEW_AS,
     ("POST", "/admin/view-as/sessions/{session_id}/end"): TENANT_VIEW_AS,
 
-    # ── admin_pipeline — Upload (S0), every staff role
+    # ── admin_pipeline — Upload (S0), every staff role (restore / set-active: _publish.refuse_live_change, AA-1393)
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
     ("POST", "/admin/upload-staging/{staging_id}/decide"): CONTENT_WRITE,
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE,
