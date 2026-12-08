@@ -200,6 +200,8 @@ async def _page_totals(conn, monkeypatch) -> dict:
     req = _req(conn)
     review = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", page_size=1, policy="none")
     held = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", page_size=1, policy="elephant_riding")
+    # AA-1368: "assigned to me" for a caller with no staff id (this summary's principal): the page lists nothing
+    mine = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", page_size=1, assignee="me")
     supply_drafts = await supply.list_entities(conn, has_draft=True, limit=1, offset=0)
     supply_none = await supply.list_entities(conn, status="draft", limit=1, offset=0)
     aa = await store.list_items(conn, kind=None, locale=None, status="draft", country=None, limit=1, offset=0)
@@ -219,6 +221,7 @@ async def _page_totals(conn, monkeypatch) -> dict:
             "compliance_exceptions_to_approve": exceptions["counts"]["proposed"],
             "erasure_to_approve": sum(1 for r in erasures if r["phase"] == "awaiting_approval"),
             "review_held_by_policy": held["pagination"]["total"],
+            "review_assigned_to_me": mine["pagination"]["total"],
             "review_waiting": review["pagination"]["total"], "supply_drafts": supply_drafts["total"],
             "supply_no_description": supply_none["total"], "aa_content_drafts": aa["total"],
             "place_cards_to_review": cards["total"], "compliance_holds": flags["total"]}
@@ -269,6 +272,7 @@ async def test_every_tile_counts_what_its_target_page_lists(conn, monkeypatch):
     assert tiles["settings_to_approve"].filter == {"pending": "1", "app": "cis"}
     assert not tiles["place_cards_to_review"].counts_toward_total
     assert not tiles["review_held_by_policy"].counts_toward_total
+    assert not tiles["review_assigned_to_me"].counts_toward_total and tiles["review_assigned_to_me"].count == 0
     assert not tiles["tours_without_cover"].counts_toward_total
     assert tiles["tours_without_cover"].total is not None and tiles["tours_without_cover"].oldest_at is None
 
@@ -337,5 +341,5 @@ async def test_a_trashed_source_leaves_the_review_tile_like_the_page(conn, monke
 @pytest.mark.asyncio
 async def test_a_content_role_gets_only_its_tiles(conn):
     assert list(await _summary(conn, "content")) == [
-        "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts", "review_held_by_policy"]
+        "review_assigned_to_me", "review_waiting", "supply_drafts", "supply_no_description", "aa_content_drafts", "review_held_by_policy"]
     assert list(await _summary(conn, "tenant_qa")) == ["compliance_holds", "place_cards_to_review"]

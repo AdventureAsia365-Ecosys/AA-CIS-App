@@ -258,7 +258,7 @@ async def admin_review_queue(
 
     where, params, facet_where, facet_params = _review_queue_where(
         tenant_id, status=status, country=country, score=score, tour_id=tour_id, policy=policy, assignee=assignee,
-        due=due, viewer_id=staff_id_of(request))
+        due=due, viewer_id=staff_id_of(request) if assignee == "me" else None)   # only "me" reads the caller
     where_sql = " AND ".join(where)
 
     async with pool.acquire() as conn:
