@@ -39,10 +39,10 @@ least as many raw rows as rolled calls and a different total (a row inserted or 
   `truncated_calls`, `atoms_extracted_sum` / `_count`, `output_len_chars_sum` / `_count` (averages are sum / count,
   so they add up across days and raw rows) and `last_call_at`. Constant defaults, no rewrite. Contract class (ALTER of
   an existing table, root ADR 0017 d3), applied by hand with the job tables idle.
-- **Rows rolled before 527 keep 0 / NULL.** On Dev that is one day, 17/09/2026 (5 rows). Its raw rows are partly deleted,
-  so a backfill from raw would be wrong; the tree shows no ok-rate or average for that day (its eligible count is 0, so
-  it does not move the rate) and its calls, tokens and cost stay right. It is 82 days old, outside the tree's default
-  30-day window.
+- **Rows rolled before 527 keep 0 / NULL.** On Dev that is one day, 17/09/2026 (5 rows, the S239 retention proof run).
+  Its raw rows are partly deleted (see "Blocker 1" above), so a backfill from raw would be wrong; the tree shows no
+  ok-rate or average for that day (its eligible count is 0, so it does not move the rate) and its calls, tokens and
+  cost stay right. It is 82 days old, outside the tree's default 30-day window.
 - **A second writer keeps the rollup current** (ported from S307): `rollups.roll_closed_days`, called by the scheduled
   `ai_usage_rollup` run (`schedule` mode only, every 15 minutes), rolls every closed UTC day that ended
   `CLOSED_DAY_GRACE` (6 h, = the hourly rollup's `LATE_HOURS`) ago, bounded below by the newest rolled day + 1 (an empty
