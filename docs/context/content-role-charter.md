@@ -3,7 +3,7 @@
 > Detail page of [CONTEXT.md](../../CONTEXT.md), next to [Staff roles and permissions](staff-roles.md). It says what
 > the content staff member does in CIS and Booking, which pages she opens, what she may change, and what waits for the
 > business owner. The code is the authority: `api/core/staff_authz.py` (CIS capabilities and route policy),
-> `frontend/lib/rbac.ts` (pages), the CIS custom role and the preset rows (CIS 531), the Booking custom role (bk-092).
+> `frontend/lib/rbac.ts` (pages), the CIS custom role and the preset rows (CIS 532), the Booking custom role (bk-092).
 
 ## Who
 
@@ -106,7 +106,7 @@ otherwise. Neither preset ever sets the owner flag.
   Places, Place cards (no Sync, no Import sheet); Booking shows the B2B desk, a supplier page without the Bills and
   Bank accounts tabs, and refuses bills, payouts and the supplier bank account list (403).
 - Ship order: deploy the CIS code (the "sends for approval" rule) and the Booking code (the bank list rule) before
-  anyone applies the preset; CIS 531 only seeds rows, but with the old CIS code the Content writer (`review.act`
+  anyone applies the preset; CIS 532 only seeds rows, but with the old CIS code the Content writer (`review.act`
   without `content.publish`) still publishes while the two-person switch is off.
 - The live preset check (`scripts/ops/staff_preset_check.py`) prints, for the active non-E2E staff accounts, how many
   hold each preset: counts only, no names or e-mails.

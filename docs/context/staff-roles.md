@@ -35,9 +35,9 @@ slot (CIS `viewer`, no Booking grant), keeps a role that already has those right
 would lose those rights); CRM roles are untouched; one audit row with `details.preset`. **Lean people-role presets
 (AA-1150, S286)**: the Staff page leads with three presets, "Administrator" (the `platform_owner` preset above),
 "Business owner" (`preset="business_owner"`: CIS admin + Booking admin, CRM unchanged) and "Content only" (was
-"Content + Product & operations" until CIS 531; `preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM
+"Content + Product & operations" until CIS 532; `preset="content_ops"`: CIS `content_lead`, no Booking role and no CRM
 role, tech lead decision Q1); every other role (the three fields and the Pricing team preset) is behind "Show all roles".
-**Content + B2B desk (AA-1393, S308, CIS 531 + bk-092)**: preset `content_b2b_desk` = CIS custom role
+**Content + B2B desk (AA-1393, S308, CIS 532 + bk-092)**: preset `content_b2b_desk` = CIS custom role
 `custom_content_writer` "Content writer" (based on `content`; the "Content" custom role without `content.publish`,
 `master.admin`, `quality.write`, `wave.run`, `atoms.write`, `a4.unpublish`, `tenant.read` and `tenant_content.read`,
 plus `places.read` and `place_cards.review`), Booking custom role `custom_b2b_desk` "B2B desk" (Sales without

@@ -3,7 +3,7 @@
 
 Runs inside the CIS api container (S3-mediated ECS exec, root runbook docs/ops/runbooks/ecs-exec-s3-mediated.md) with
 the container's ``DATABASE_URL`` (role ``cis_app``, SSL required). It reads ``shared.admin_users``,
-``shared.staff_app_grant``, ``shared.staff_crm_grant`` and ``shared.staff_role_preset`` (CIS 465 / 531) and prints
+``shared.staff_app_grant``, ``shared.staff_crm_grant`` and ``shared.staff_role_preset`` (CIS 465 / 532) and prints
 JSON with COUNTS ONLY: never a name, an e-mail, a username or an id. E2E test identities (``@e2e-mail.``) are left
 out of the people counts and counted on their own line.
 
