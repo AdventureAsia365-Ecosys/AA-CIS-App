@@ -116,6 +116,7 @@ A string or node value is drawn as given.
 | `trend` | Sparkline points, oldest first. `null` keeps the room while loading; fewer than two points draw nothing. |
 | `reserveHint` | Keeps the line under the value in every state, empty when there is nothing to say. Set it when the hint, or the "not enough data" words, only arrive with the data. |
 | `notEnoughData` | `true` or a sentence: the value is "—" and the tile says "Not enough data yet" (or the sentence). Use it instead of a 0 that is not a real zero, for example a margin before any supplier cost exists. |
+| `tone` | The tile's tone (visual refresh v2): the 3px edge on top and the tint of the `icon` tile. Default `valueTone`, else the accent. See [visual refresh v2](kit-visual-refresh.md). |
 
 No layout shift when the value arrives: the line under the value (hint, delta) is drawn in both states or in
 neither. It is there when the tile has a `hint` (shown as given while loading, as in v1), a `delta` (a skeleton bar

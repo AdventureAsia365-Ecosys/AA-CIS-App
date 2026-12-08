@@ -83,6 +83,21 @@ export const K = {
   shadowSm: "var(--aa-shadow-sm)",
   shadowMd: "var(--aa-shadow-md)",
   shadowLg: "var(--aa-shadow-lg)",
+  // Visual refresh v2 (S308, direction A+; tokens.css "Visual refresh v2"): the role surfaces, the input border, the
+  // header band, the sidebar gradient stop / edge / active label, the elevation levels (1 cards, 2 popovers, 3 drawers
+  // and dialogs) and the primary button sheen. Status roles: TONE in Badge.tsx.
+  surfacePage: "var(--aa-surface-page)",
+  surfaceRaised: "var(--aa-surface-raised)",
+  surfaceSunken: "var(--aa-surface-sunken)",
+  bandTop: "var(--aa-band-top)",
+  borderInput: "var(--aa-border-input)",
+  sideBg2: "var(--aa-side-bg-2)",
+  sideEdge: "var(--aa-side-edge)",
+  sideActiveText: "var(--aa-side-active-text)",
+  elev1: "var(--aa-elev-1)",
+  elev2: "var(--aa-elev-2)",
+  elev3: "var(--aa-elev-3)",
+  btnSheen: "var(--aa-btn-sheen)",
 } as const;
 
 // AA-601 part B — alpha(color, pct): a translucent version of a colour that works with CSS
@@ -137,7 +152,7 @@ export { BTN_RADIUS, BTN_PRIMARY_TEXT };
 // aa-kit/no-raw-spacing (core/eslint-kit.mjs) count raw literals, and each app's count may only shrink.
 
 /** Productive type scale (admin apps, agency app), font sizes: caption 12 (the floor), small 13, body 14 (default UI
- *  and table text), h3 16 (section title), h2 20 (sub-page or drawer title), h1 24 (the page title), metric 28 (KPI
+ *  and table text), h3 16 (section title), h2 20 (sub-page or drawer title), h1 24 (the page title), metric 30 (KPI
  *  value, with tabular-nums). The public pages keep the fluid --aa-text-* scale (Tailwind text-display/h1/h2/h3). */
 export const TYPE = {
   caption: "var(--aa-type-caption)",

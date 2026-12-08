@@ -26,6 +26,11 @@
 // of anything absolutely positioned inside the page (an `sr-only` file input, a popover): such an element now scrolls
 // and clips with the frame instead of making the document taller (Booking service page at 390 px: two scroll bars).
 //
+// `band` (S308 visual refresh v2, direction A+): a soft header band behind the top of a "page" frame, a gradient from
+// the warm --aa-band-top into the page canvas over the first 220px; it scrolls with the page. Opt in (the Today and
+// other landing pages), so the existing pages do not all grow a band at once. Text on it keeps 4.5:1
+// (lib/tokensContrast.test.mjs: ink, body, muted on --aa-band-top).
+//
 // `data-kit-frame` marks the frame for the automated visual job (root ADR 0016 decision 9: a page without it fails).
 import type { CSSProperties, ReactNode } from "react";
 import { PageHeader } from "./primitives";
@@ -51,10 +56,28 @@ type PageHeaderProps = {
   section?: string;
 };
 
+/** The header band of a landing page: the warm gradient into the page canvas (scrolls with the content). */
+const BAND: CSSProperties = {
+  backgroundImage: `linear-gradient(180deg, ${K.bandTop}, transparent 220px)`,
+  backgroundRepeat: "no-repeat",
+  backgroundAttachment: "local",
+};
+
+/** The page frame's band hook and style (the band only when asked for; the caller's style last). */
+function bandProps(band: boolean | undefined, style: CSSProperties | undefined) {
+  return {
+    "data-kit-frame-band": band ? "" : undefined,
+    style: {
+      flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", position: "relative", padding: FRAME_PADDING,
+      ...(band ? BAND : null), ...style,
+    } as CSSProperties,
+  };
+}
+
 export function PageFrame({
   children, style, testId, className, variant = "page", width = "full", title, description, actions, breadcrumbs,
-  documentTitle, section,
-}: FrameProps & PageHeaderProps & { variant?: "page" | "split"; width?: PageFrameWidth }) {
+  documentTitle, section, band,
+}: FrameProps & PageHeaderProps & { variant?: "page" | "split"; width?: PageFrameWidth; band?: boolean }) {
   if (variant === "split") {
     return (
       <main className="aa-admin-split" data-testid={testId} data-kit-frame="split"
@@ -67,7 +90,7 @@ export function PageFrame({
   const maxWidth = typeof width === "number" ? width : width === "full" ? undefined : FRAME_MAX[width];
   return (
     <main className={`aa-admin-main${className ? ` ${className}` : ""}`} data-testid={testId} data-kit-frame="page"
-      style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto", position: "relative", padding: FRAME_PADDING, ...style }}>
+      {...bandProps(band, style)}>
       {column ? (
         <div data-kit-frame-column="" style={{
           display: "flex", flexDirection: "column", gap: space(5), minWidth: 0, maxWidth, margin: "0 auto", width: "100%",

@@ -43,7 +43,7 @@ export const BRAND = {
 // without the variables, e.g. a Google Fonts <link>, still gets the face). A canvas or an SVG presentation attribute
 // cannot read var(): resolve it first (CIS lib/fontReady.ts resolveFontFamily).
 export const FONT_DISPLAY = "var(--font-fahkwang, 'Fahkwang'), var(--font-poppins, 'Poppins'), Georgia, serif"; // titles, big numbers
-export const FONT_SANS    = "var(--font-poppins, 'Poppins'), system-ui, -apple-system, sans-serif"; // UI + body
+export const FONT_SANS    = "var(--font-poppins, 'Poppins'), var(--font-be-vietnam-pro, 'Be Vietnam Pro'), system-ui, -apple-system, sans-serif"; // UI + body; Be Vietnam Pro: the Vietnamese diacritics (fonts.ts)
 export const FONT_MONO    = "var(--font-jetbrains-mono, 'JetBrains Mono'), 'IBM Plex Mono', monospace"; // IDs, codes
 
 // Buttons are pills on adventure.asia; the primary one is uppercase with light tracking.

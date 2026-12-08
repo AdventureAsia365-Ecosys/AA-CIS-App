@@ -190,7 +190,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 background: K.card,
                 border: `1px solid ${s.border}`,
                 borderLeft: `3px solid ${s.border}`,
-                boxShadow: "0 6px 20px rgba(0,0,0,0.10)",
+                boxShadow: K.elev2,
                 fontSize: TYPE.small,
                 color: K.body,
               }}

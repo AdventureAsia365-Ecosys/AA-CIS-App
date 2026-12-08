@@ -89,6 +89,8 @@ const BUTTONS_CSS =
   `.${BUTTON_CLASS}:focus-visible{${FOCUS}}` +
   `.${BUTTON_CLASS}:disabled{cursor:not-allowed !important;opacity:.5}` +
   // Button
+  // S308 v2: the gold pill has the sheen (a top highlight and a warm drop); the focus ring below still wins (two classes).
+  `.aa-kit-btn--primary{box-shadow:var(--aa-btn-sheen)}` +
   `.aa-kit-btn--primary:not(:disabled):hover{filter:brightness(.96)}` +
   `.aa-kit-btn--secondary:not(:disabled):hover,.aa-kit-btn--dashed:not(:disabled):hover{background:${K.accentTint} !important}` +
   `.aa-kit-btn--danger:not(:disabled):hover{border-color:${K.danger} !important}` +
@@ -212,6 +214,12 @@ function capsText(caps: boolean, variant: ButtonVariant, size: ButtonSize): CSSP
   return caps && (variant === "primary" || variant === "secondary") && size !== "sm" ? BTN_PRIMARY_TEXT : {};
 }
 
+// S308 v2 (direction A+): the primary gold pill is a soft vertical gradient with a darker edge. Both derive from the
+// accent with color-mix, so a tenant's accent (brandTheme.ts) gets the same gloss on its own colour; the label keeps
+// --aa-on-accent, which reads better on the lighter top than on the flat accent.
+const PRIMARY_FILL = `linear-gradient(180deg, color-mix(in srgb, ${K.accent} 82%, #fff), ${K.accent})`;
+const PRIMARY_EDGE = `color-mix(in srgb, ${K.accent} 86%, #000)`;
+
 export function Button(props: ButtonProps) {
   const { children, variant = "secondary", size: ownSize = "md", caps = false, style = {}, className, ...rest } = props;
   const size = useContext(ButtonSizeContext) ?? ownSize;
@@ -219,7 +227,7 @@ export function Button(props: ButtonProps) {
   const fz = { sm: TYPE.caption, md: TYPE.small, lg: TYPE.body }[size];
   // secondary is the adventure.asia gold outline (EXPLORE); primary is the gold pill (ENQUIRE).
   const base: Record<ButtonVariant, CSSProperties> = {
-    primary: { background: K.accent, color: "var(--aa-on-accent)", border: `1px solid ${K.accent}` },
+    primary: { background: PRIMARY_FILL, color: "var(--aa-on-accent)", border: `1px solid ${PRIMARY_EDGE}` },
     secondary: { background: "transparent", color: K.accentDeep, border: `1px solid ${K.accentBorder}` },
     danger: { background: K.dangerSoft, color: K.danger, border: `1px solid ${K.dangerBorder}` },
     ghost: { background: "transparent", color: K.muted, border: `1px solid ${K.line}` },
@@ -600,7 +608,7 @@ export function SegmentedControl<V extends string>({
                 background: on ? K.card : "transparent",
                 color: on ? K.ink : K.muted,
                 fontWeight: on ? 600 : 400,
-                boxShadow: on ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
+                boxShadow: on ? K.elev1 : "none",
               };
           return (
             <button

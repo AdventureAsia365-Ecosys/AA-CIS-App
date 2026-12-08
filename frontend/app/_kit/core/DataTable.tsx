@@ -640,8 +640,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
                             style={{
                               fontSize: TYPE.caption,
                               fontWeight: 600,
-                              textTransform: "uppercase",
-                              letterSpacing: "0.06em",
                               color: K.muted,
                               flexShrink: 0,
                             }}
@@ -674,6 +672,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             overflow: "auto",
             maxHeight: maxBodyHeight,
             background: K.card,
+            boxShadow: K.elev1,
           }}
         >
           <table style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
@@ -692,12 +691,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         style={{
                           padding: `10px ${padX}px`,
                           fontSize: TYPE.caption,
+                          // S308 v2: a sunken header band in sentence case (no upper case tracking).
                           fontWeight: 600,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.1em",
                           color: K.muted,
                           textAlign: align,
-                          background: K.bg,
+                          background: K.surfaceSunken,
                           borderBottom: `1px solid ${K.line}`,
                           cursor: canSort ? "pointer" : "default",
                           userSelect: "none",
@@ -842,10 +840,10 @@ const menuBox: React.CSSProperties = {
   top: "calc(100% + 6px)",
   right: 0,
   minWidth: 200,
-  background: K.card,
+  background: K.surfaceRaised,
   border: `1px solid ${K.line}`,
   borderRadius: RADIUS.md,
-  boxShadow: "0 10px 30px rgba(0,0,0,0.12)",
+  boxShadow: K.elev2,
   padding: 6,
   zIndex: 50,
   maxHeight: 300,

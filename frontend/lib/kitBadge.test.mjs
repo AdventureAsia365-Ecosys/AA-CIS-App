@@ -92,3 +92,32 @@ test("StatusBadge keeps its spinner and label on one line", () => {
   const html = render(h(P.StatusBadge, { status: "running" }));
   assert.match(outerStyle(html), /white-space:nowrap/);
 });
+
+// S308 visual refresh v2 (direction A+, the status chip of direction B): a light fill, a 1px border in the tone and an
+// icon per status tone instead of the 5px dot; the label tones (neutral, accent) carry no icon.
+test("v2 chip: every tone has a 1px border, the status tones an icon, the label tones none", () => {
+  for (const tone of ["neutral", "accent", "success", "warning", "danger", "info", "purple"]) {
+    const html = render(h(P.Badge, { tone }, "Label"));
+    const style = outerStyle(html);
+    assert.match(style, new RegExp(`border:1px solid ${P.TONE[tone].border.replace(/[()]/g, "\\$&")}`), tone);
+    assert.match(style, /border-radius:var\(--aa-radius-sm\)|border-radius:6px/, tone);
+    const icon = /<svg[^>]*data-kit-badge-icon=""/.test(html);
+    assert.equal(icon, tone !== "neutral" && tone !== "accent", `${tone} icon`);
+    if (icon) assert.match(html, /<svg[^>]*aria-hidden="true"/, `${tone} icon is decorative`);
+    assert.doesNotMatch(html, /width:5px;height:5px/, "the v1 dot is gone");
+  }
+});
+
+test("v2 chip: dot={false} hides the icon, `icon` replaces it, icon={null} removes it", () => {
+  assert.doesNotMatch(render(h(P.Badge, { tone: "danger", dot: false }, "Admin")), /<svg/);
+  assert.match(render(h(P.Badge, { tone: "info", icon: h("b", null, "*") }, "Custom")), /<b>\*<\/b>/);
+  assert.doesNotMatch(render(h(P.Badge, { tone: "success", icon: null }, "Plain")), /<svg/);
+});
+
+test("v2 tones read the status role tokens (text, soft, border, solid)", () => {
+  assert.equal(P.TONE.warning.fg, "var(--aa-kit-amber)");
+  assert.equal(P.TONE.warning.border, "var(--aa-warning-border)");
+  assert.equal(P.TONE.danger.fg, "var(--aa-danger-text)");
+  assert.equal(P.TONE.danger.solid, "var(--aa-danger-solid)");
+  assert.equal(P.TONE.accent.solid, "var(--aa-accent)", "the accent edge follows a tenant's accent");
+});

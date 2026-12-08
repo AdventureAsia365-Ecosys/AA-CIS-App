@@ -48,7 +48,7 @@
 //                            as `fontSize` (style key or SVG attribute) or inside a `font` shorthand, a Tailwind
 //                            arbitrary size `text-[13px]`, or arithmetic on a size literal (`fz - 1`). Inline: TYPE.<step>
 //                            or TEXT.<step> from core/tokens.ts (caption 12, small 13, body 14, h3 16, h2 20, h1 24,
-//                            metric 28); Tailwind: the token text classes. `inherit`, a percentage, a keyword or a
+//                            metric 30); Tailwind: the token text classes. `inherit`, a percentage, a keyword or a
 //                            variable is not flagged. STAGED (SCALE_RULES).
 //  13 no-raw-spacing         no raw spacing length (AA-1201): a non-zero number or px / rem / em / pt length as padding*,
 //                            margin*, gap, rowGap or columnGap (style key), or a Tailwind arbitrary spacing class
@@ -528,7 +528,7 @@ export const RULES = {
       type: "problem",
       docs: { description: "No raw font size in page code; use the kit type scale (TYPE / TEXT, Tailwind token classes)" },
       messages: {
-        kit: "Raw font size ({{what}}): use TYPE.<step> or TEXT.<step> from the kit (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric 28) or the Tailwind token text class, so every page reads one type scale. (AA-1201)",
+        kit: "Raw font size ({{what}}): use TYPE.<step> or TEXT.<step> from the kit (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric 30) or the Tailwind token text class, so every page reads one type scale. (AA-1201)",
       },
       schema: [],
     },

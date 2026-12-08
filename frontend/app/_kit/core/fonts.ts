@@ -12,14 +12,28 @@
 //   import { KIT_FONT_CLASS } from "@/app/_kit/core/fonts";        // Booking: "@/ui/core/fonts"
 //   <html lang="en" className={KIT_FONT_CLASS}>
 //
+// S308 (AA-1231, merged into the visual refresh v2): Poppins has no Vietnamese subset, so the letters with stacked
+// diacritics (ạ ầ ể ố ự …, U+1EA0 to U+1EF9) fell back to a system font. Be Vietnam Pro follows Poppins in the sans stack
+// (tokens.css --aa-font-sans, brand.ts FONT_SANS) and loads only its `vietnamese` subset, whose unicode-range covers just
+// those letters: Latin text stays Poppins, a Vietnamese page gets its diacritics from a face drawn to sit with it. Not
+// preloaded (an English page never asks for it).
+//
 // A face an app alone uses (Booking's Satisfy script face, TripPlanner's own set) stays in that app.
-import { Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";
+import { Be_Vietnam_Pro, Fahkwang, JetBrains_Mono, Poppins } from "next/font/google";
 
 const poppins = Poppins({
   subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-poppins",
+});
+
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ["vietnamese"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  preload: false,
+  variable: "--font-be-vietnam-pro",
 });
 
 const fahkwang = Fahkwang({
@@ -36,5 +50,5 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
-/** The class names that define the three font variables; put them on <html>. */
-export const KIT_FONT_CLASS = [poppins.variable, fahkwang.variable, jetbrainsMono.variable].join(" ");
+/** The class names that define the font variables; put them on <html>. */
+export const KIT_FONT_CLASS = [poppins.variable, beVietnamPro.variable, fahkwang.variable, jetbrainsMono.variable].join(" ");

@@ -566,7 +566,7 @@ export function KitGallery() {
 
       <Entry id="kpi" title={t("kpiTitle")}>
         <div data-kit-gallery-state="infotip-open" style={GRID}>
-          <KpiTile label={t("kpiBookings")} value="128" hint={t("kpiUp")} hintTone="success"
+          <KpiTile label={t("kpiBookings")} value="128" hint={t("kpiUp")} hintTone="success" tone="success"
             icon={<CalendarCheck size={16} />} info={t("kpiInfo")} />
           <KpiTile label={t("kpiRevenue")} value={<Money amount="48210.5" currency="USD" />} hint={t("kpiDown")}
             hintTone="danger" />
@@ -586,7 +586,7 @@ export function KitGallery() {
             info={t("kpiV2Info")} delta={{ value: 37, label: t("kpiV2LastWeek") }}
             target={{ value: 5000, editHref: "#kit-gallery-kpi-v2" }}
             trend={[4610, 4655, 4700, 4688, 4750, 4790, 4822, 4859]} />
-          <KpiTile label={t("kpiV2Lead")} value={2.4} unit="d" decimals={1}
+          <KpiTile label={t("kpiV2Lead")} value={2.4} unit="d" decimals={1} tone="info"
             delta={{ value: -12.5, percent: true, good: "down", label: t("kpiV2LastWeek") }}
             trend={[3.1, 2.9, 3.0, 2.7, 2.6, 2.4]} />
           <KpiTile label={t("kpiV2Margin")} value={null} notEnoughData={t("kpiV2NoCost")} trend={[]}

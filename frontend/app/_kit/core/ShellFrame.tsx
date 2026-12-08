@@ -145,7 +145,7 @@ function drawerCss(bp: ShellBreakpoint): string {
     position: fixed; top: 0; left: 0; bottom: 0; height: 100dvh; z-index: 1000;
     transform: translateX(-100%); visibility: hidden;
     transition: transform .22s ease, visibility .22s ease;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--aa-elev-3);
   }
   ${f} > [data-kit-shell="sidebar"] > * { height: 100% !important; max-height: 100%; }
   ${f}[data-drawer="open"] > [data-kit-shell="sidebar"] { transform: translateX(0); visibility: visible; }
@@ -153,11 +153,18 @@ function drawerCss(bp: ShellBreakpoint): string {
 }`;
 }
 
+// S308 v2 (direction A+): the shell owns the sidebar surface: a navy gradient (--aa-side-bg to --aa-side-bg-2) and a 1px
+// edge towards the page (in dark the sidebar and the page are 1.09:1, so the edge is what separates them). The app's
+// sidebar slot paints its own solid --aa-side-bg; the rule wins over it (!important), so every app gets the same panel.
 export const SHELL_CSS = `[data-kit-shell="sidebar"] { display: flex; flex: none; }
+[data-kit-shell="sidebar"] > * {
+  background: linear-gradient(180deg, var(--aa-side-bg), var(--aa-side-bg-2)) !important;
+  box-shadow: inset -1px 0 0 var(--aa-side-edge) !important;
+}
 [data-kit-shell="skip"] {
   position: fixed; top: 8px; left: 8px; z-index: 10002; padding: 8px 14px; border-radius: 999px;
   background: var(--aa-card); color: var(--aa-ink); font-size: var(--aa-type-body); font-weight: 600; text-decoration: none;
-  box-shadow: var(--aa-shadow-md); transform: translateY(-200%);
+  box-shadow: var(--aa-elev-2); transform: translateY(-200%);
 }
 [data-kit-shell="skip"]:focus, [data-kit-shell="skip"]:focus-visible { transform: none; }
 main[tabindex="-1"]:focus { outline: none; }
@@ -292,7 +299,7 @@ export function ShellFrame({
         data-drawer={drawerOpen ? "open" : "closed"}
         data-testid={testId}
         ref={frameRef}
-        style={{ display: "flex", ...(embedded ? { height: "100%" } : { minHeight: "100vh" }), background: K.bg, color: K.body, ...style }}
+        style={{ display: "flex", ...(embedded ? { height: "100%" } : { minHeight: "100vh" }), background: K.surfacePage, color: K.body, ...style }}
       >
         <a href={`#${mainId}`} data-kit-shell="skip" onClick={skipToMain} style={{ fontFamily: sans }}>
           {t("skipToContent")}

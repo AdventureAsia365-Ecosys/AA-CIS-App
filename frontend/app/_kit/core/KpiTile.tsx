@@ -29,11 +29,16 @@
 //   number comes) or `reserveHint` (an empty line kept for a hint that only arrives with the data, or for a value that
 //   may turn into "not enough data"); a hintless v1 tile has no such line, loading or loaded. The sparkline keeps its
 //   room while `trend` is null.
+//
+// S308 visual refresh v2 (direction A+, the KPI treatment of direction C): the value is Poppins 600 with tabular
+// numerals at 30 px (TYPE.metric; "sm" 20 px), not the display serif; the tile has a 3px edge on top in its tone and
+// the elevation of a card (K.elev1); `icon` sits in a small tile tinted in the tone, left of the label. The tone is
+// `tone`, else `valueTone`, else the accent (a tenant's accent on its own pages).
 
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { InfoTip, SkeletonBar, SkeletonStyle, TONE, type Tone } from "./primitives";
-import { K, TYPE, RADIUS, sans, serif, SPACE, alpha } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE, alpha } from "./tokens";
 import { formatNumber } from "./format";
 import { KIT_MESSAGES } from "./kit.messages";
 import { NEEDS_MESSAGES } from "./needsYouNow.messages";
@@ -112,11 +117,13 @@ export type KpiTileProps = {
   reserveHint?: boolean;
   /** Colour of the value; default ink. */
   valueTone?: Tone;
-  /** A small icon at the top right, in the accent colour. */
+  /** A small icon in a tile tinted in the tone, left of the label. */
   icon?: ReactNode;
+  /** The tile's tone: the 3px edge on top and the icon tile. Default `valueTone`, else the accent. */
+  tone?: Tone;
   /** Where the number comes from: an InfoTip next to the label (with `href`: the link's description and title). */
   info?: string;
-  /** "md" (default) 28px value, 20px padding; "sm" 20px value for dense rows. */
+  /** "md" (default) 30px value, 20px padding; "sm" 20px value for dense rows. */
   size?: "md" | "sm";
   /** The list this number counts: the tile is a link to it. */
   href?: string;
@@ -163,11 +170,26 @@ function valueColour(valueTone: Tone | undefined, noData: boolean): string {
   return valueTone ? toneColour(valueTone) : K.ink;
 }
 
-function KpiLabelRow({ label, sm, info, linked, icon, testId }: {
-  label: string; sm: boolean; info?: string; linked: boolean; icon?: ReactNode; testId?: string;
+/** The icon in a small tile tinted in the tile's tone (soft fill, 1px tone border, tone colour). */
+function KpiIcon({ tone, sm, children }: { tone: Tone; sm: boolean; children: ReactNode }) {
+  const t = TONE[tone];
+  const box = sm ? 22 : 28;
+  return (
+    <span aria-hidden="true" data-kit-kpi-icon={tone} style={{
+      display: "inline-grid", placeItems: "center", flexShrink: 0, width: box, height: box, borderRadius: RADIUS.md,
+      background: t.bg, color: t.fg, border: `1px solid ${t.border}`, boxSizing: "border-box",
+    }}>
+      {children}
+    </span>
+  );
+}
+
+function KpiLabelRow({ label, sm, info, linked, icon, tone, testId }: {
+  label: string; sm: boolean; info?: string; linked: boolean; icon?: ReactNode; tone: Tone; testId?: string;
 }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm, minWidth: 0 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minWidth: 0 }}>
+      {icon && <KpiIcon tone={tone} sm={sm}>{icon}</KpiIcon>}
       <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, minWidth: 0 }}>
         <span
           title={label}
@@ -184,7 +206,6 @@ function KpiLabelRow({ label, sm, info, linked, icon, testId }: {
         </span>
         {info && !linked && <InfoTip text={info} testId={testId ? `${testId}-info` : "kpi-info"} />}
       </span>
-      {icon && <span style={{ color: K.accent, display: "inline-flex", flexShrink: 0 }}>{icon}</span>}
     </div>
   );
 }
@@ -195,10 +216,11 @@ function KpiValue({ loading, sm, colour, children }: { loading: boolean; sm: boo
     <div
       data-kit-kpi-value=""
       style={{
-        fontFamily: serif,
+        fontFamily: sans,
         fontSize: sm ? TYPE.h2 : TYPE.metric,
         fontWeight: 600,
         lineHeight: 1,
+        letterSpacing: "-0.01em",
         color: colour,
         fontVariantNumeric: "tabular-nums",
         minWidth: 0,
@@ -208,7 +230,7 @@ function KpiValue({ loading, sm, colour, children }: { loading: boolean; sm: boo
       {loading ? (
         <div role="status" aria-label={t("loading")}>
           <SkeletonStyle />
-          <SkeletonBar w={64} h={sm ? 20 : 28} />
+          <SkeletonBar w={64} h={sm ? 20 : 30} />
         </div>
       ) : (
         children
@@ -301,7 +323,12 @@ function KpiTargetLine({ target, value, unit, fmt, linkAs, testId }: {
   );
 }
 
-function boxStyle(sm: boolean, style: CSSProperties | undefined): CSSProperties {
+/** The tile's tone: `tone`, else `valueTone`, else the accent. */
+export function kpiTone(p: Pick<KpiTileProps, "tone" | "valueTone">): Tone {
+  return p.tone ?? p.valueTone ?? "accent";
+}
+
+function boxStyle(sm: boolean, tone: Tone, style: CSSProperties | undefined): CSSProperties {
   return {
     display: "flex",
     flexDirection: "column",
@@ -310,7 +337,9 @@ function boxStyle(sm: boolean, style: CSSProperties | undefined): CSSProperties 
     padding: sm ? "10px 14px" : 20,
     borderRadius: sm ? RADIUS.md : RADIUS.lg,
     border: `1px solid ${K.line}`,
+    borderTop: `3px solid ${TONE[tone].solid}`,
     background: K.card,
+    boxShadow: K.elev1,
     fontFamily: sans,
     ...style,
   };
@@ -333,9 +362,10 @@ export function KpiTile(props: KpiTileProps) {
   const loading = value === undefined && !noData;
   const fmt: Fmt = (n) => formatNumber(n, lang, { maxDecimals: decimals });
   const num = noData ? null : numberOf(value);
+  const tone = kpiTone(props);
   const main = (
     <>
-      <KpiLabelRow label={label} sm={sm} info={info} linked={!!href} icon={icon} testId={testId} />
+      <KpiLabelRow label={label} sm={sm} info={info} linked={!!href} icon={icon} tone={tone} testId={testId} />
       <KpiValue loading={loading} sm={sm} colour={valueColour(valueTone, !!noData)}>{shownValue(props, fmt)}</KpiValue>
       {hasMetaLine(props, !!noData) && (
         <KpiMeta loading={loading} delta={delta} decimals={decimals} noData={noData} hint={hint} hintTone={hintTone} />
@@ -346,7 +376,7 @@ export function KpiTile(props: KpiTileProps) {
   const targetEl = target
     ? <KpiTargetLine target={target} value={num} unit={unit} fmt={fmt} linkAs={linkAs} testId={testId} />
     : null;
-  const box = boxStyle(sm, style);
+  const box = boxStyle(sm, tone, style);
   if (!href) {
     return (
       <div data-testid={testId} data-kit-kpi="" className={className} style={box}>

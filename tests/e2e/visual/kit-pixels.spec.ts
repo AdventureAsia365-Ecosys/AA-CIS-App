@@ -181,12 +181,13 @@ test.describe('kit gallery pixel baselines', () => {
       css: '[data-kit-gallery="buttons"] button, [data-kit-gallery="buttons"] a { border-radius: 0px !important; }',
       probe: { selector: '[data-kit-gallery="buttons"] button', property: 'border-top-left-radius', value: '0px' },
     },
-    // A quiet colour token edit: the light line grey (#E9E4DB) moved by 6 RGB steps on the table entry.
+    // A quiet colour token edit: the light line grey (#E1D9CB since the S308 visual refresh v2) moved by 6 RGB steps on
+    // the table entry.
     {
       id: 'colour',
       entry: 'table',
-      css: '[data-kit-gallery="table"] { --aa-line: #E3DED5 !important; }',
-      probe: { selector: '[data-kit-gallery="table"]', property: '--aa-line', value: '#E3DED5' },
+      css: '[data-kit-gallery="table"] { --aa-line: #DBD3C5 !important; }',
+      probe: { selector: '[data-kit-gallery="table"]', property: '--aa-line', value: '#DBD3C5' },
     },
   ];
   for (const plant of PLANTS) {
