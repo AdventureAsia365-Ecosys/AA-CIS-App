@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
+from api.routers.admin_pipeline._publish import refuse_closing_held
 from shared.tour_liveness import live_source_exists_sql, live_source_sql
 from services.writing_memory.reason_codes import ReasonCode  # AA-916 WM-06
 
@@ -562,6 +563,7 @@ async def admin_supersede_review(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
+        await refuse_closing_held(conn, request, review_id)   # AA-1393: a held row waits for an approver
         result = await conn.execute("""
             UPDATE silver_aa_internal.review_queue
             SET review_status = 'superseded'::review_status_enum
@@ -592,6 +594,7 @@ async def admin_dismiss_review(
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
+        await refuse_closing_held(conn, request, review_id)   # AA-1393: a held row waits for an approver
         result = await conn.execute("""
             UPDATE silver_aa_internal.review_queue
             SET review_status = 'dismissed'::review_status_enum, reviewed_at = NOW()

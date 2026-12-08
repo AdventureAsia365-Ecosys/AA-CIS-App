@@ -61,7 +61,8 @@ def test_role_perms_match_the_s241_matrix():
     # AA-1133 B7: + docs.read (the docs reader, every role)
     assert ROLE_PERMS["viewer"] == {"content.read", "notifications.read", "docs.read"}
     assert ROLE_PERMS["content"] == content_work | {"catalog.read", "notifications.read", "reference_price.read",
-                                                    "docs.read"}
+                                                    "docs.read",
+                                                    "photos.write", "places.read", "place_cards.review"}   # AA-1393
     assert ROLE_PERMS["admin"] == content_work | {
         "master.admin", "atoms.write", "photos.write", "a4.unpublish", "quality.write",
         "content.settings.write",
@@ -78,6 +79,8 @@ def test_role_perms_match_the_s241_matrix():
         "docs.read",                                       # AA-1133 B7 the docs reader (every role)
         "content.publish",                                 # AA-1146 D1 (admin, content_lead)
         "compliance.read", "compliance.write",             # AA-1170 Platform › Compliance (admin only at first)
+        "places.read", "place_cards.review",               # AA-1393 Places pages, a place card's status
+        "photos.bulk",                                     # AA-1393 the bulk photo jobs (admin, content_lead)
     }
     # admin holds every role capability but the Lab-only logged read of ai_ops and the book-scoped Tenant QA read of
     # customer_success (admin reads tenant text in its own right: tenant_content.read)
@@ -133,6 +136,9 @@ def test_policy_reads_are_admin_only_and_the_s1_reads_stay_open():
         # AA-1133 B7: the docs reader is every staff role's (docs.read); the feedback view stays ops.read
         ("GET", "/admin/docs/manifest"), ("GET", "/admin/docs/page"), ("GET", "/admin/docs/asset"),
         ("GET", "/admin/docs/search"),
+        # AA-1393: the Place cards page reads (places.read; tenant_content.read keeps them for Tenant QA)
+        ("GET", "/admin/content-quality/place-cards"), ("GET", "/admin/content-quality/place-cards/duplicates"),
+        ("GET", "/admin/content-quality/place-cards/{card_id}"),
     }
     for open_read in ["/admin/llm-config", "/admin/job-runner/jobs/{job_id}", "/admin/review-queue",
                       "/admin/search"]:
@@ -231,6 +237,11 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/atoms", "/admin/atoms/summary", "/admin/atoms/unatomized-tours", "/admin/tenants/{tenant_id}/details",
         # AA-1091: content reads the Reference prices page (reference_price.read; writes stay with the writers)
         "/admin/reference-prices", "/admin/reference-prices/export", "/admin/reference-prices/{source_key}/history",
+        # AA-1393: Photos per photo (assign / reject; the bulk jobs stay photos.bulk) and Place cards (the reads, a
+        # card's status only: PATCH {card_id})
+        "/admin/photos/{photo_id}/assign",
+        "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
+        "/admin/content-quality/place-cards/{card_id}",
     }
 
 
@@ -475,7 +486,7 @@ def test_machine_routes_cover_every_role_less_caller_and_nothing_else():
     }
 
 
-@pytest.mark.parametrize("key", _MACHINE_POLICY_ROUTES)
+@pytest.mark.parametrize("key", _MACHINE_POLICY_ROUTES)   # AA-1393: the daily sync trigger stays photos.bulk
 @pytest.mark.parametrize("role", ["content"])
 def test_app_tenant_proxy_staff_branch_refuses_reviewer_and_content(client, role, key):
     """POST /api/tenant/admin/jev-canary/check (and the other machine-allowed POLICY POSTs) by a

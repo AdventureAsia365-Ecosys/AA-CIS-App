@@ -1854,14 +1854,12 @@ async def restore_source_tour(
     x_admin_user_id: Optional[str] = Header(None),
 ):
     verify_admin_secret(x_admin_secret)
+    from api.routers.admin_pipeline._publish import refuse_live_change   # AA-1393: a published key needs an approver
     from services.tour_lifecycle import restore_source
+    await refuse_live_change(request, tour_id)
     out = await _run_lifecycle(request, restore_source, tour_id, actor=_lifecycle_actor(x_admin_user_id))
-    return {
-        "tour_id": out.tour_id,
-        "source_status": "active",
-        "master_reactivated": bool(out.masters_on),
-        "lifecycle": out.summary(),
-    }
+    return {"tour_id": out.tour_id, "source_status": "active", "master_reactivated": bool(out.masters_on),
+            "lifecycle": out.summary()}
 
 
 # ── GET /admin/tours/{tour_id}/lifecycle-preview — dry run for the confirm dialog (Q8) ──

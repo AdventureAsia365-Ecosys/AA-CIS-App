@@ -13,6 +13,8 @@
 //   Merges (AA-847 Problem 2) — the automatic duplicate merge: allow-list, dry run approval, merge log with undo
 //     (MergesTab.tsx).
 // Geocoded points come from Geoapify over OpenStreetMap data: the attribution footer is required (ADR 0007).
+// AA-1393: the content roles read every tab (places.read); every fix, backfill, shape and merge control is wrapped in
+// <WriteOnly> under a read-only provider unless the session holds ops.write (the backend refuses the writes too).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -21,7 +23,7 @@ import {
   Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
   Section, mono,
   Select,
-  LinkButton, useConfirm, SPACE, TYPE,
+  LinkButton, useConfirm, SPACE, TYPE, ReadOnlyProvider, WriteOnly, useCanWrite,
 } from "../../_kit";
 import { PL } from "./messages";
 import LinesTab from "./LinesTab";
@@ -98,6 +100,7 @@ export default function PlacesPage() {
   const t = useT(PL);
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: the kit ConfirmModal, not the browser's confirm()
   const { formatDateTime } = useFormat();
+  const mayFix = useCanWrite("ops.write");   // AA-1393: places.read holders read only
   const checkLabel = (c: string) => (CHECK_LABEL[c] ? t(CHECK_LABEL[c]) : c);
   // The loaders read the translator through a ref, so a language switch does not refetch.
   const tRef = useRef(t);
@@ -175,9 +178,9 @@ export default function PlacesPage() {
         const it = row.original;
         return <span style={{ fontSize: TYPE.caption, color: K.body }}>{it.detail ?? ""}
           {FIX_OF[it.reason] && (
-            <div><LinkButton size="sm" weight="regular" disabled={!!busy}
+            <WriteOnly><div><LinkButton size="sm" weight="regular" disabled={!!busy}
                          onClick={() => runFix({ check: FIX_OF[it.reason], source_id: it.source_id, country: it.country, dry_run: true })}>
-              {t("previewFixTour")}</LinkButton></div>
+              {t("previewFixTour")}</LinkButton></div></WriteOnly>
           )}</span>;
       } },
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runFix only reads state setters and the loaders
@@ -190,6 +193,7 @@ export default function PlacesPage() {
   const reasons = check && validity ? validity.reasons[check] ?? [] : Object.values(validity?.reasons ?? {}).flat();
 
   return (
+    <ReadOnlyProvider readOnly={!mayFix}>
     <PageFrame>
       {confirmDialog}
       <PageHeader
@@ -259,10 +263,10 @@ export default function PlacesPage() {
             </Select>
             <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("findings", validity.total)}</span>
             {reason && FIX_OF[reason] && (
-              <Button size="sm" disabled={!!busy}
+              <WriteOnly><Button size="sm" disabled={!!busy}
                    onClick={() => runFix({ check: FIX_OF[reason], country: country || null, dry_run: true })}>
                 {t("previewFix", `${reason}${country ? `, ${country}` : ""}`)}
-              </Button>
+              </Button></WriteOnly>
             )}
           </Section>
 
@@ -332,5 +336,6 @@ export default function PlacesPage() {
 
       <AttributionFooter a={validity?.attribution ?? DEFAULT_ATTRIBUTION} />
     </PageFrame>
+    </ReadOnlyProvider>
   );
 }

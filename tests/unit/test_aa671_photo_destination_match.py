@@ -7,7 +7,7 @@
 - photo_destination_match job: DRY RUN by default (writes nothing), counts every outcome per country with samples,
   one guarded UPDATE on apply (marked 'auto'), weak answers never written, covers filled only on request and
   previewed on every run, stops while a photo_sync runs, bad payloads are non-retryable.
-- POST /admin/photos/destination-match: a PHOTOS_WRITE policy route declared before /{photo_id}/assign, DRY RUN by
+- POST /admin/photos/destination-match: a PHOTOS_BULK (AA-1393) route declared before /{photo_id}/assign, DRY RUN by
   default, one job at a time (check + insert under one advisory lock).
 - POST /admin/photos/{id}/assign: a folder-wide tour change empties the automatic destinations of the rows whose tour
   changes; a destination given by hand is marked 'manual'.
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from api.core.staff_authz import PHOTOS_WRITE, POLICY
+from api.core.staff_authz import PHOTOS_BULK, POLICY
 from api.routers import admin_photos
 from services.jobs import photo_destination_match_job as J
 from services.photos import match as M
@@ -374,7 +374,7 @@ def test_bad_payload_is_non_retryable(payload):
 # ── the admin enqueue route ──────────────────────────────────────────────────────────────────────────────────────────
 
 def test_enqueue_route_is_a_policy_write_declared_before_the_catch_all():
-    assert POLICY[("POST", "/admin/photos/destination-match")] == PHOTOS_WRITE
+    assert POLICY[("POST", "/admin/photos/destination-match")] == PHOTOS_BULK   # AA-1393: the bulk photo jobs
     paths = [r.path for r in admin_photos.router.routes]
     assert paths.index("/admin/photos/destination-match") < paths.index("/admin/photos/{photo_id}/assign")
 

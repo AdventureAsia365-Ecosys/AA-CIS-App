@@ -43,6 +43,7 @@ async def run(ctx: JobContext) -> dict:
         tour_ids=p["tour_ids"],
         batch_id=p["batch_id"],
         seo_mode=p.get("seo_mode", "standard"),
+        hold_for_approval=bool(p.get("hold_for_approval")),   # AA-1393: set by the submit route from the caller
         poll=True,                              # AA-1024 A2: a payload's model_tier (older jobs) is ignored
     )
     await ctx.progress(phase="done", ingested=summary.get("ingested"))

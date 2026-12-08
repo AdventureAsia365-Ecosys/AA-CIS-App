@@ -35,7 +35,8 @@ EXPECTED = {
     "admin": ALL_KEYS,
     "content_lead": ["review_waiting", *CONTENT_KEYS, "compliance_holds", "review_held_by_policy",
                      "place_cards_to_review", "tours_without_cover"],
-    "content": ["review_waiting", *CONTENT_KEYS, "review_held_by_policy"],
+    "content": ["review_waiting", *CONTENT_KEYS, "review_held_by_policy",
+                "tours_without_cover"],   # AA-1393: content holds photos.write
     "tenant_qa": ["compliance_holds", "place_cards_to_review"],
 }
 REFUSED = ["viewer", "ai_ops", "finance", "support", "customer_success"]
