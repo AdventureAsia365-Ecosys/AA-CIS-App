@@ -31,15 +31,6 @@ export default function TodayPage() {
   const q = useQuery({ queryKey: KEY, queryFn: () => apiGet<MyWorkSummary>(TODAY_API), retry: false });
   const refresh = () => { void qc.invalidateQueries({ queryKey: KEY }); };
   const data = q.data;
-  const rows = todayRows(data, {
-    queueLabel: (key) => t(key as Parameters<typeof t>[0]),
-    open: t("open"),
-    alerts: t("alertsUnread"),
-  });
-  const sources: NeedsSource[] = [{
-    id: "cis", label: "CIS", state: q.isError ? "error" : data ? "ok" : "loading",
-    checkedAt: data?.generated_at ?? null, onRetry: refresh,
-  }];
 
   return (
     <PageFrame>
@@ -49,22 +40,43 @@ export default function TodayPage() {
         actions={<HeaderActions data={data} fetching={q.isFetching} onRefresh={refresh} />}
       />
       {q.isError && !data
-        ? <ErrorState message={(q.error as Error)?.message || t("loadError")} onRetry={refresh} />
-        : (
-          <div data-testid="today-list">
-            <NeedsYouNow
-              rows={rows}
-              sources={sources}
-              now={data ? Date.parse(data.generated_at) : 0}
-              linkAs={Link}
-              nextJob={nextJob(data, t)}
-            />
-          </div>
-        )}
-      {data && hidesEngineering(data) && (
+        ? <ErrorState message={errorText(q.error) || t("loadError")} onRetry={refresh} />
+        : <TodayList data={data} failed={q.isError} onRetry={refresh} />}
+      {hidesEngineering(data) && (
         <p data-testid="today-engineering-hidden" style={note}>{t("engineeringHidden")}</p>
       )}
     </PageFrame>
+  );
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "";
+}
+
+/** The CIS source chip: the time the summary was built, or its loading / error state. */
+function cisSource(data: MyWorkSummary | undefined, failed: boolean, onRetry: () => void): NeedsSource {
+  const state = failed ? "error" : data ? "ok" : "loading";
+  return { id: "cis", label: "CIS", state, checkedAt: data?.generated_at ?? null, onRetry };
+}
+
+/** The kit NeedsYouNow with the rows of the one source (lib/openItems.ts). */
+function TodayList({ data, failed, onRetry }: { data: MyWorkSummary | undefined; failed: boolean; onRetry: () => void }) {
+  const t = useT(MY_WORK);
+  const rows = todayRows(data, {
+    queueLabel: (key) => t(key as Parameters<typeof t>[0]),
+    open: t("open"),
+    alerts: t("alertsUnread"),
+  });
+  return (
+    <div data-testid="today-list">
+      <NeedsYouNow
+        rows={rows}
+        sources={[cisSource(data, failed, onRetry)]}
+        now={data ? Date.parse(data.generated_at) : 0}
+        linkAs={Link}
+        nextJob={nextJob(data, t)}
+      />
+    </div>
   );
 }
 

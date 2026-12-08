@@ -42,17 +42,9 @@ export default function NotificationsPage() {
   return (
     <PageFrame>
       <PageHeader title={t("title")} description={t("description")} actions={
-        <span style={{ display: "inline-flex", gap: SPACE.md, flexWrap: "wrap" }}>
-          <Button variant="secondary" size="sm" onClick={() => { setUnreadOnly((v) => !v); setPage(0); }}
-            aria-pressed={unreadOnly}>
-            {unreadOnly ? t("showAll") : t("unreadOnly")}
-          </Button>
-          {canMark && (
-            <Button variant="secondary" size="sm" onClick={() => mark("/api/admin/notifications/read-all")}>
-              {t("markAllRead")}
-            </Button>
-          )}
-        </span>
+        <HeaderActions unreadOnly={unreadOnly} canMark={canMark}
+          onToggle={() => { setUnreadOnly((v) => !v); setPage(0); }}
+          onMarkAll={() => mark("/api/admin/notifications/read-all")} />
       } />
       <Section testId="notifications-list">
         {q.isError && <ErrorState message={(q.error as Error)?.message || t("loadError")} onRetry={reload} />}
@@ -61,17 +53,42 @@ export default function NotificationsPage() {
           <Row key={n.id} n={n} href={notifLink(n, (p) => canSeePage(role, p))}
             onRead={canMark && !n.is_read ? () => mark(`/api/admin/notifications/${n.id}/read`) : undefined} />
         ))}
-        <div style={pager}>
-          <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
-            {t("newer")}
-          </Button>
-          <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("pageN", page + 1)}</span>
-          <Button variant="ghost" size="sm" disabled={items.length < PAGE_SIZE} onClick={() => setPage((p) => p + 1)}>
-            {t("older")}
-          </Button>
-        </div>
+        <Pager page={page} hasOlder={items.length >= PAGE_SIZE} setPage={setPage} />
       </Section>
     </PageFrame>
+  );
+}
+
+/** "Unread only" / "Show all" and, for a role that may clear the bell, "Mark all read". */
+function HeaderActions({ unreadOnly, canMark, onToggle, onMarkAll }: {
+  unreadOnly: boolean; canMark: boolean; onToggle: () => void; onMarkAll: () => void;
+}) {
+  const t = useT(NOTIFICATIONS);
+  return (
+    <span style={{ display: "inline-flex", gap: SPACE.md, flexWrap: "wrap" }}>
+      <Button variant="secondary" size="sm" onClick={onToggle} aria-pressed={unreadOnly}>
+        {unreadOnly ? t("showAll") : t("unreadOnly")}
+      </Button>
+      {canMark && <Button variant="secondary" size="sm" onClick={onMarkAll}>{t("markAllRead")}</Button>}
+    </span>
+  );
+}
+
+/** Newer / page N / Older (server paging: limit + offset). */
+function Pager({ page, hasOlder, setPage }: {
+  page: number; hasOlder: boolean; setPage: (f: (p: number) => number) => void;
+}) {
+  const t = useT(NOTIFICATIONS);
+  return (
+    <div style={pager}>
+      <Button variant="ghost" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+        {t("newer")}
+      </Button>
+      <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("pageN", page + 1)}</span>
+      <Button variant="ghost" size="sm" disabled={!hasOlder} onClick={() => setPage((p) => p + 1)}>
+        {t("older")}
+      </Button>
+    </div>
   );
 }
 
