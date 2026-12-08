@@ -1,8 +1,8 @@
 """AA-1368 — CIS 533 and the Review Queue assignment on real Postgres (conftest replays every migration).
 
-Checks: 533 registered; the four columns, the CHECK (reviewer and due date together) and the partial index; the five
-settings as compiled; a re-run of 533 changes nothing. Then the flow: the reviewer picker lists only active staff who
-may review (no viewer, no Dev E2E mailbox), the business owner first; assign (one and bulk "all unassigned") writes
+The migration itself (columns, CHECK, index, settings, re-run) is tests/integration/test_aa1368_migration_533.py. The
+flow: the reviewer picker lists only active staff who may review (no viewer, no Dev E2E mailbox), the business owner
+first; assign (one and bulk "all unassigned") writes
 the row and one audit row, skips closed rows; the list route's assignee / due filters and the assignment view; the
 daily pass assigns the unassigned pending rows to the default reviewer and writes one bell row per reviewer and day
 (a second pass the same day writes none) and shows only to its reviewer; "all unassigned" covers only the page view;
@@ -31,7 +31,6 @@ from services.quality import review_assignment as ra  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-M533 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations", "533_aa1368_review_assignment.sql")
 MASTER = "00000000-0000-0000-0000-000000000001"
 BATCH_ID = "00000000-0000-0000-0000-000000000002"
 NOW = datetime.now(timezone.utc)
@@ -96,44 +95,6 @@ async def _review_row(conn, status: str = "pending", country: str = "Thailand") 
 def no_secret(monkeypatch):
     monkeypatch.setattr(admin_pipeline, "verify_admin_secret", lambda _s: None)
     return monkeypatch
-
-
-# ── the migration ──────────────────────────────────────────────────────────────────────────────────────────────────
-
-@pytest.mark.asyncio
-async def test_533_registered_columns_check_index_and_settings(conn):
-    assert await conn.fetchval("SELECT count(*) FROM shared.schema_versions WHERE version = '533'") == 1
-    cols = {r["column_name"]: r["data_type"] for r in await conn.fetch(
-        "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'silver_aa_internal' "
-        "AND table_name = 'review_queue' AND column_name IN ('assigned_to', 'assigned_by', 'assigned_at', 'due_at')")}
-    assert cols == {"assigned_to": "uuid", "assigned_by": "text", "assigned_at": "timestamp with time zone",
-                    "due_at": "timestamp with time zone"}
-    assert await conn.fetchval("SELECT to_regclass('silver_aa_internal.idx_review_queue_assignee_pending') "
-                               "IS NOT NULL")
-    rid = await _review_row(conn)
-    with pytest.raises(asyncpg.exceptions.CheckViolationError):
-        async with conn.transaction():
-            await conn.execute("UPDATE silver_aa_internal.review_queue SET assigned_to = $2::uuid WHERE id = $1::uuid",
-                               rid, str(uuid.uuid4()))
-    for key in ra.ALL:
-        row = await conn.fetchrow("SELECT default_value::text AS d, area, approval, enforced, "
-                                  "shared.setting_guide_complete(guide) AS guided "
-                                  "FROM shared.setting_definition WHERE key = $1", key)
-        assert row is not None, key
-        assert json.loads(row["d"]) == settings.definition(key).default_value == ra.SEED[key][0]
-        assert (row["area"], row["approval"], row["enforced"], row["guided"]) == ("content", "single", True, True)
-
-
-@pytest.mark.asyncio
-async def test_a_rerun_of_533_changes_nothing(conn):
-    before = await conn.fetch("SELECT key, default_value::text AS d FROM shared.setting_definition "
-                              "WHERE key = ANY($1::text[]) ORDER BY key", list(ra.ALL))
-    with open(M533, encoding="utf-8") as f:
-        sql = f.read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
-    await conn.execute(sql)
-    after = await conn.fetch("SELECT key, default_value::text AS d FROM shared.setting_definition "
-                             "WHERE key = ANY($1::text[]) ORDER BY key", list(ra.ALL))
-    assert [dict(r) for r in before] == [dict(r) for r in after] and len(after) == 5
 
 
 # ── the flow ───────────────────────────────────────────────────────────────────────────────────────────────────────

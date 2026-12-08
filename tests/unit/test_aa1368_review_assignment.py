@@ -1,7 +1,7 @@
 """AA-1368 — the Review Queue's reviewer and due date, without a database: the due-date rules (end of the ICT day,
 late / due today), the default reviewer and its fallback, who may review, the bell sentence, the list filters' SQL
-and 422s, the assign route's checks, the daily schedule (ICT hour, one run per ICT day), the decision audit being
-best-effort, and that the code names exactly the CIS 533 settings."""
+and 422s, the assign route's checks, the daily schedule (ICT hour, one run per ICT day) and the decision audit being
+best-effort. The settings keys: tests/unit/test_aa1368_review_settings.py."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -20,14 +20,6 @@ from shared import settings
 
 # 2026-12-08 10:00 ICT
 NOW = datetime(2026, 12, 8, 3, 0, tzinfo=timezone.utc)
-
-
-def test_the_code_names_the_533_settings_and_the_seed_is_the_compiled_default():
-    for key in ra.ALL:
-        d = settings.definition(key)
-        assert d.default_value == ra.SEED[key][0], key
-        assert (d.min_value, d.max_value) == ra.SEED[key][1:], key
-    assert tuple(settings.definition(ra.DEFAULT_REVIEWER).allowed_values) == ra.REVIEWER_CHOICES
 
 
 def test_the_due_date_is_the_end_of_an_ict_day():

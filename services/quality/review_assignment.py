@@ -4,7 +4,7 @@ A pending Review Queue row (``silver_aa_internal.review_queue``, CIS 533 columns
 ``assigned_at`` / ``due_at``) gets one reviewer and a deadline. The reviewer decides "sell" (the existing approve) or
 "fix" (the existing reject, with a note for the writer); each decision writes one ``review.decided`` audit row.
 
-Settings (Platform › Settings, CIS 533; never a code literal):
+Settings (Platform › Settings, CIS 533; the keys live in :mod:`services.quality.review_settings`):
 
 - ``cis.content.review.due_days``: a new assignment is due at the end (23:59:59 ICT) of the day this many days ahead;
 - ``cis.content.review.default_reviewer``: ``business_owner`` (default) or ``platform_owner``; the other one is the
@@ -27,20 +27,12 @@ from typing import Any, Iterable, Optional
 
 import structlog
 
+from services.quality.review_settings import (  # noqa: F401 — the keys and seed, re-exported for the callers
+    ALL, AUTO_ASSIGN, DEFAULT_REVIEWER, DUE_DAYS, REMINDER_HOUR_ICT, REMINDERS_ENABLED, REVIEWER_CHOICES, SEED,
+)
 from shared import settings
 
 logger = structlog.get_logger()
-
-DUE_DAYS = "cis.content.review.due_days"
-DEFAULT_REVIEWER = "cis.content.review.default_reviewer"
-AUTO_ASSIGN = "cis.content.review.auto_assign"
-REMINDERS_ENABLED = "cis.content.review.reminders_enabled"
-REMINDER_HOUR_ICT = "cis.content.review.reminder_hour_ict"
-ALL = (DUE_DAYS, DEFAULT_REVIEWER, AUTO_ASSIGN, REMINDERS_ENABLED, REMINDER_HOUR_ICT)
-# The CIS 533 seed rows (default, min, max), read only when a key is not compiled: never edit one without its migration.
-SEED = {DUE_DAYS: (3, 1, 30), DEFAULT_REVIEWER: ("business_owner", None, None), AUTO_ASSIGN: (True, None, None),
-        REMINDERS_ENABLED: (True, None, None), REMINDER_HOUR_ICT: (8, 0, 23)}
-REVIEWER_CHOICES = ("business_owner", "platform_owner")
 
 ICT = timezone(timedelta(hours=7))
 REVIEW_ACT = "review.act"

@@ -22,7 +22,7 @@
 --      "assigned to me" filter, the My work tile and the daily reminder digest read only pending rows by reviewer.
 --   3. Five rows in shared.setting_definition (seed block below, read by scripts/settings/gen_compiled_defaults.py
 --      into shared/settings/compiled_defaults.json in this PR), app cis, area content, scope platform, single
---      approval, no evidence, no env override, enforced (services/quality/review_assignment.py names the keys):
+--      approval, no evidence, no env override, enforced (services/quality/review_settings.py names the keys):
 --        cis.content.review.due_days           int days 1-30, default 3 (a new assignment is due at the end of the
 --                                              ICT day this many days ahead)
 --        cis.content.review.default_reviewer   enum business_owner | platform_owner, default business_owner
@@ -36,18 +36,19 @@
 --
 -- Behaviour on apply. None for running code until the AA-1368 code PR ships: nothing on main reads or writes the new
 -- columns, the settings have no value row (the reader serves the compiled defaults), and the index covers no
--- assigned row. The code PR's readiness requires 533.
+-- assigned row. The code PR (applied after this file) raises readiness to 533.
 --
 -- PII (DM-6.1). assigned_to / assigned_by are internal staff ids (the same kind as reviewed_by); no name, no contact.
 -- DM-7.1: no new table (the columns follow the review queue's retention).
 --
 -- Class: CONTRACT (root ADR 0017 decision 3; no migrate directive line): additive columns, a constraint, an index and
--- config rows. It seeds settings, so it ships in ONE PR with the code that reads them (settings lint), applied on Dev
--- by Infra Migration Apply when every job table is idle (root ADR 0017a) before that PR merges.
+-- config rows. MIG-4 order: this file ships in a migration-only PR with services/quality/review_settings.py (the keys,
+-- for the settings-lint reader check) and the regenerated compiled defaults, Infra Migration Apply applies it on Dev
+-- when every job table is idle (root ADR 0017a), then the code PR merges.
 --
 -- Number. 533 (assigned by the S308 orchestrator). If the owner main max + 1 differs at merge, renumber: git grep
 -- '533_' and "'533'" (this file, shared/settings/compiled_defaults.json's _generated line,
--- tests/integration/test_aa1368_review_assignment.py, docs/implementation-notes/AA-1368.md, api/core/readiness.py).
+-- tests/integration/test_aa1368_migration_533.py, docs/implementation-notes/AA-1368*.md, api/core/readiness.py).
 --
 -- Preflight (read-only; expected: table 1, new columns 0, pending rows a few hundred at most on Dev):
 --   SELECT to_regclass('silver_aa_internal.review_queue') IS NOT NULL AS table_present,
