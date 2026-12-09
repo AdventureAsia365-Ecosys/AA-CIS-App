@@ -4,8 +4,9 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -86,7 +87,9 @@ test("the lint finds arrays of two or more different ISO codes, not comments, ty
 });
 
 test("this app holds no literal currency list (the kit core and tests excepted)", () => {
-  const out = execFileSync(process.execPath, ["app/_kit/core/check-currency-literals.mjs", "app", "lib", "components"], {
+  // components/ is scanned when it exists (AA-1228 deleted its one dead file).
+  const roots = ["app", "lib", "components"].filter((d) => existsSync(join(FRONTEND, d)));
+  const out = execFileSync(process.execPath, ["app/_kit/core/check-currency-literals.mjs", ...roots], {
     cwd: FRONTEND, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
   });
   assert.match(out, /0 literal currency lists/);
