@@ -231,10 +231,14 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
         due_sql = (f", count(*) FILTER (WHERE rq.review_status = 'pending' AND rq.due_at < ${n}) AS late"
                    f", count(*) FILTER (WHERE rq.review_status = 'pending' AND rq.due_at >= ${n}"
                    f" AND rq.due_at <= ${eod}) AS due_today")
-    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest, min(rq.due_at) AS due{due_sql} "
+    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest, min(rq.due_at) AS due, "
+                              f"min(rq.created_at) FILTER (WHERE rq.due_at IS NULL) AS oldest_undated{due_sql} "
                               f"{from_where}", *params)
-    # AA-1368: ``due_at`` is the earliest reviewer deadline of these rows (CIS 533), the band of the assigned tile
-    out = {"count": int(row["n"] or 0), "oldest_at": row["oldest"], "due_at": row["due"]}
+    # AA-1368: ``due_at`` is the earliest reviewer deadline of these rows (CIS 533), the band of the assigned tile.
+    # AA-1254 (S309 UAT F2): ``oldest_undated`` is the oldest row with no reviewer deadline (unassigned: the CHECK of
+    # CIS 533 ties assigned_to and due_at), the only rows Today still dates by their waiting time.
+    out = {"count": int(row["n"] or 0), "oldest_at": row["oldest"], "due_at": row["due"],
+           "oldest_undated": row["oldest_undated"]}
     if with_due:
         out.update(late=int(row["late"] or 0), due_today=int(row["due_today"] or 0))
     return out

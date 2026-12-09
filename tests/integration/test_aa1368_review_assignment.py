@@ -230,6 +230,53 @@ async def test_the_assigned_tile_counts_late_and_due_today_like_the_page(conn, n
 
 
 @pytest.mark.asyncio
+async def test_today_dates_assigned_rows_by_their_due_date_like_the_review_queue(conn, no_secret):
+    """AA-1254 (S309 UAT F2, tech lead decision): Today's "Review Queue: ready to review" row counts an assigned row
+    late by its reviewer's due date, as the Review Queue page and ?due=late / ?due=today do; only an unassigned row is
+    late by its waiting time. Rows that waited 59 days but are due in three days are not late on either page."""
+    from api.core.staff_authz import principal_from_role
+
+    me = await _staff(conn, "Bram Quell", "content")
+    ahead, past, today = [await _review_row(conn) for _ in range(3)]
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET created_at = now() - interval '59 days' "
+                       "WHERE review_status = 'pending'")
+    await ra.assign(conn, [ahead], assignee_id=me, due_at=ra.end_of_day(ra.ict_day(NOW) + timedelta(days=3)),
+                    actor="admin:test")
+    await ra.assign(conn, [past], assignee_id=me, due_at=NOW - timedelta(hours=1), actor="admin:test")
+    await ra.assign(conn, [today], assignee_id=me, due_at=ra.end_of_day(ra.ict_day(NOW)), actor="admin:test")
+    req = _req(conn)
+
+    async def page_total(**f) -> int:
+        page = await admin_pipeline.admin_review_queue(req, x_admin_secret="x", policy="none", page_size=1, **f)
+        return page["pagination"]["total"]
+
+    async def today_row():
+        out = await admin_my_work.my_work_summary(req, principal_from_role("admin"), items=open_items.MAX_ITEMS)
+        return next(t for t in out.tiles if t.key == "review_waiting")
+
+    row = await today_row()
+    assert (row.count, row.late, row.due_today) == (3, await page_total(due="late"), await page_total(due="today"))
+    assert (row.late, row.due_today) == (1, 1) and row.band == "late"
+    items = {i.id: i for i in row.items}
+    tours = dict(await conn.fetch("SELECT id::text, tour_id::text FROM silver_aa_internal.review_queue "
+                                  "WHERE id = ANY($1::uuid[])", [ahead, past, today]))
+    assert items[tours[ahead]].band == "decide" and items[tours[past]].band == "late"
+    assert items[tours[today]].band == "due_today"
+    # with only the row due in three days left, Today shows nothing late (it waited 59 days: the old rule said late)
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET review_status = 'dismissed' "
+                       "WHERE id = ANY($1::uuid[])", [past, today])
+    row = await today_row()
+    assert (row.count, row.late, row.due_today, row.band) == (1, 0, 0, "decide")
+    assert row.due_at == ra.end_of_day(ra.ict_day(NOW) + timedelta(days=3))
+    # an unassigned row keeps the waiting-time rule: 59 days is late on Today (the Review Queue shows no due date)
+    await _review_row(conn)
+    await conn.execute("UPDATE silver_aa_internal.review_queue SET created_at = now() - interval '59 days' "
+                       "WHERE review_status = 'pending' AND assigned_to IS NULL")
+    row = await today_row()
+    assert (row.count, row.late, row.band) == (2, 1, "late") and await page_total(due="late") == 0
+
+
+@pytest.mark.asyncio
 async def test_the_daily_pass_assigns_and_reminds_once_a_day(conn):
     owner = await _staff(conn, "Ilse Varrow", "admin", business_owner=True)
     rows = [await _review_row(conn) for _ in range(3)]
