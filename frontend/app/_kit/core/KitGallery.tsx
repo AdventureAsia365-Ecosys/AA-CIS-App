@@ -109,7 +109,7 @@ function TableDemo() {
   const noteRef = useRef<HTMLInputElement>(null);
   const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
     { id: "name", header: t("colTrip"), accessorKey: "name" },
-    // No column meta here: an app may type ColumnMeta with its own keys (Booking does), and the gallery is shared.
+    // No column meta here (the meta keys the kit reads are declared in DataTable.tsx; TableStatesDemo uses `priority`).
     { id: "days", header: t("colDays"), accessorKey: "days" },
     { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
   ], [t]);
@@ -150,7 +150,8 @@ function TableStatesDemo() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
       <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-grouped" getRowId={(r) => r.id}
-        searchable={false} paginate={false} groupBy={(r) => r.status} caption={t("tableGrouped")} />
+        searchable={false} paginate={false} groupBy={(r) => r.status} groupLabel={(k) => <StatusBadge status={k} />}
+        caption={t("tableGrouped")} />
       <DataTable<DemoTrip> data={[]} columns={columns} tableId="kit-gallery-nomatch" getRowId={(r) => r.id}
         searchable={false} filtered noMatchTitle={t("tableNoMatch")} onClearFilters={() => {}} />
       <DataTable<DemoTrip> data={DEMO_TRIPS.slice(0, 2)} columns={columns} tableId="kit-gallery-light"
