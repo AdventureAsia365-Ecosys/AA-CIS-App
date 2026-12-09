@@ -356,6 +356,42 @@
   --aa-btn-edge:       14%;
 }
 
+/* ── Role tier (AA-1227, S300 UI audit 5.4 "calm ink, warm paper, gold as a signature") ──────────────────────────────
+   Role names over the values above, so code can say what a colour is for (text, a fill, a surface) instead of its hue;
+   the hue names stay for the pages that use them until a codemod moves them. Nothing changes on screen: each role is a
+   var() of one theme token, so it takes that token's light or dark value. Text roles use the `fg` prefix because
+   `--aa-text-*` is the expressive type scale (font sizes, below).
+   The block is set on `body` as well as the root on purpose: a var() is resolved on the element that declares it, and a
+   tenant's brand theme (core/brandTheme.ts) overrides the accent family on `body`, so the accent roles must be resolved
+   there to follow the tenant (a root-only alias would keep AA gold on a tenant's page). It is set on every
+   `[data-theme]` element for the same reason: a subtree that pins its own theme (a sign-in frame or a legal page
+   pinned light inside a dark app) must re-resolve the roles against its own theme tokens, or it would keep the outer
+   theme's role values (light text on a light card). A tenant's accent on `body` still reaches a nested scope by
+   inheritance.
+   Brand gold rule: gold is a fill (the primary button, the active marker) and a signature; as text only through
+   fg-accent (the deep gold, 4.5:1 and more on every surface), never as a status or the only colour of a data value.
+   lib/tokensContrast.test.mjs reads this block, resolves each role in both themes and checks its pairs. */
+:root,
+body,
+[data-theme] {
+  /* Surfaces (the others are the v2 role tokens of each theme block: surface-page, surface-raised, surface-sunken). */
+  --aa-surface-card:          var(--aa-card);
+  --aa-surface-inverse:       var(--aa-side-bg);       /* the dark sidebar and tooltips: dark in both themes */
+  /* Text. */
+  --aa-fg-primary:            var(--aa-ink);           /* titles, table cells, values */
+  --aa-fg-body:               var(--aa-body);          /* running text */
+  --aa-fg-subtle:             var(--aa-muted);         /* secondary text, captions, help */
+  --aa-fg-link:               var(--aa-blue-link);     /* a link in running text */
+  --aa-fg-accent:             var(--aa-accent-deep);   /* the one gold text: an active label, a crumb, a gold link */
+  --aa-fg-on-inverse:         var(--aa-side-text);     /* text on surface-inverse */
+  --aa-fg-on-inverse-subtle:  var(--aa-side-text2);    /* group titles and hints on surface-inverse */
+  /* Brand fill: the primary button and the active marker; never text. Its label is --aa-on-accent. Hover is the fill
+     10% towards black (the S300 audit value, close to the kit button's brightness hover); a tenant accent gets the
+     same step. */
+  --aa-fill-accent:           var(--aa-accent);
+  --aa-fill-accent-hover:     color-mix(in srgb, var(--aa-accent) 90%, #000000);
+}
+
 /* Inside an app shell (core/ShellFrame.tsx, data-kit-shell="frame") the page canvas is the v2 surface-page: every
    kit and page use of --aa-bg there takes the warmer, one step darker canvas, while TripPlanner's public pages (no
    shell) keep --aa-bg. Both themes: the value follows the theme block above. */

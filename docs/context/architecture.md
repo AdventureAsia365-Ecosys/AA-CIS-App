@@ -120,7 +120,11 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     stores it when the toast closes, Undo cancels it. ESLint rule 11 `no-native-dialog` (staged, `NATIVE_DIALOG_RULES`)
     is on in CIS with no use left; the admin shell mounts one `ToastProvider` for every admin page.
     **AA-1227 (S308):** ESLint rule 14 `no-brand-object` (staged, `BRAND_RULES`) is on in CIS with no use left: page
-    code reads the theme-aware `K` tokens, never the raw `BRAND` palette of `core/brand.ts`.
+    code reads the theme-aware `K` tokens, never the raw `BRAND` palette of `core/brand.ts` (S309: the barrel no longer
+    re-exports `BRAND`; the role tier `K.fg*` / `K.fill*` / `K.surface*` is in [kit visual refresh](kit-visual-refresh.md)).
+    **AA-1228 (S309):** the kit lint covers every path that renders UI: `app/**` including the CIS-local kit parts
+    (`app/_kit/**` minus the core and the KX token names `adminTokens.ts`) and `components/**`; the shell's existing
+    violations are frozen in `eslint-suppressions.json` and only shrink.
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing
@@ -244,8 +248,10 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     one old violation never buys a new one elsewhere. The one exception is a rule the change switches on:
     `frontend/scripts/kit-new-rules.mjs <base-sha>` rebuilds the base ESLint config from git and lists the rules that
     are on at the head and off at the base for every file that suppresses them; `--new-rules` lets such a rule (with no
-    base suppressions) start its baseline once, after which it only shrinks. Inline disables of kit rules are not allowed: CI
-    (`check-kit-copy.mjs --no-kit-disable app --ignore _kit`) fails on an `eslint-disable…` that names an `aa-kit/`
+    base suppressions) start its baseline once, after which it only shrinks. AA-1228: when the lint scope widens (a rule
+    that ran on the pages now covers the shell too), the script prints `<rule>@<file>` for each file the rule newly
+    covers, and only those entries may start; the rule's other entries still only shrink. Inline disables of kit rules are not allowed: CI
+    (`check-kit-copy.mjs --no-kit-disable app --ignore _kit/core`) fails on an `eslint-disable…` that names an `aa-kit/`
     rule, on a bare `eslint-disable` / `-line` / `-next-line` (it switches every rule off) and on a
     `/* eslint aa-kit/…: off */` comment in page code; the suppressions file is the only baseline. Disables that name
     other rules (`react-hooks/…`, `@next/next/no-img-element`) stay allowed.

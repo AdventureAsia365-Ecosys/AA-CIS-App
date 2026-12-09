@@ -355,9 +355,20 @@ test("kit-new-rules: a rule is new only when on at the head and off at the base 
   // only under b.tsx, so it is new too.
   assert.deepEqual(await newRules(supp, head, base), ["M", "N"]);
   const baseOnForA = async (f) => ({ rules: f === "app/a.tsx" ? { N: [2], R: [2] } : {} });
-  assert.deepEqual(await newRules(supp, head, baseOnForA), ["M"], "N ran at the base for a.tsx: not new");
+  assert.deepEqual(await newRules(supp, head, baseOnForA), ["M", "N@app/b.tsx"],
+    "N ran at the base for a.tsx: not new as a whole, only for b.tsx (AA-1228)");
   const headOff = async () => ({ rules: { N: [0] } });
   assert.deepEqual(await newRules(supp, headOff, async () => ({ rules: {} })), [], "off at the head: not new");
+});
+
+test("kit-new-rules: AA-1228 a rule new for only some of its files is printed as rule@file for those files", async () => {
+  const supp = { "app/a.tsx": { R: { count: 1 } }, "app/_kit/Shell.tsx": { R: { count: 4 }, N: { count: 1 } } };
+  const head = async () => ({ rules: { R: [2], N: [2] } });
+  // R ran on the pages at the base but not on the shell: only the shell's entry is new. N is new everywhere it is listed.
+  const base = async (f) => ({ rules: f === "app/a.tsx" ? { R: [2] } : {} });
+  assert.deepEqual(await newRules(supp, head, base), ["N", "R@app/_kit/Shell.tsx"]);
+  const baseAll = async () => ({ rules: { R: [2], N: [2] } });
+  assert.deepEqual(await newRules(supp, head, baseAll), [], "on at the base everywhere: nothing");
 });
 
 test("frontend eslint.config.mjs: kit preset at error on page code, the kit folder exempt", async () => {
@@ -369,12 +380,21 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));
   assert.deepEqual(loginCfg.rules["aa-kit/no-raw-main"], [2], "every app/** file, not only admin");
-  const kitCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "_kit", "AdminShell.tsx"));
-  assert.equal(kitCfg.rules["aa-kit/no-raw-main"], undefined, "the kit (shell, DataTable, Modal) is exempt");
+  const coreCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "_kit", "core", "DataTable.tsx"));
+  assert.equal(coreCfg.rules["aa-kit/no-raw-main"], undefined, "the kit core (DataTable, Modal, Drawer) is exempt");
+  // AA-1228 (S300 audit P1-04): every path that renders UI is linted, the CIS-local kit parts and components/ too.
+  for (const file of [["app", "_kit", "AdminShell.tsx"], ["app", "_kit", "Sidebar.tsx"], ["components", "X.tsx"]]) {
+    const cfg = await eslint.calculateConfigForFile(join(FRONTEND, ...file));
+    for (const n of [...PRESETS.inline, "no-raw-form-control", "no-brand-object", "no-raw-spacing"]) {
+      assert.deepEqual(cfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} on ${file.join("/")}`);
+    }
+  }
+  const kxCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "_kit", "adminTokens.ts"));
+  assert.equal(kxCfg.rules["aa-kit/no-raw-aa-var"], undefined, "the KX token names are the var() mapping itself");
   const libCfg = await eslint.calculateConfigForFile(join(FRONTEND, "lib", "contrast.mjs"));
   assert.equal(libCfg.rules["aa-kit/no-hex-colour"], undefined, "lib/ helpers are not page code");
-  // S308 review: rule 14 alone covers the shared code outside app/ (components/, lib/, root .ts files).
-  for (const file of [["components", "X.tsx"], ["lib", "x.ts"], ["proxy.ts"]]) {
+  // S308 review: rule 14 alone covers the shared code that renders nothing (lib/, root .ts files).
+  for (const file of [["lib", "x.ts"], ["proxy.ts"]]) {
     const cfg = await eslint.calculateConfigForFile(join(FRONTEND, ...file));
     assert.deepEqual(cfg.rules["aa-kit/no-brand-object"], [2], `rule 14 on ${file.join("/")}`);
     assert.equal(cfg.rules["aa-kit/no-raw-main"], undefined, `no page rule on ${file.join("/")}`);

@@ -184,7 +184,8 @@ test("7. next.config.ts serves the moves; no link still points at an old URL", (
   };
   walk(APP);
   walk(join(FRONTEND, "lib"));
-  walk(join(FRONTEND, "components"));
+  // components/ held only a dead NavBar, deleted by AA-1228; walk it again if it comes back.
+  if (existsSync(join(FRONTEND, "components"))) walk(join(FRONTEND, "components"));
   assert.deepEqual(offenders, []);
 });
 

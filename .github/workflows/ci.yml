@@ -936,7 +936,7 @@ jobs:
 
       - name: No inline disable of a kit rule
         if: ${{ !cancelled() }}
-        run: node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit
+        run: node app/_kit/core/check-kit-copy.mjs --no-kit-disable app --ignore _kit/core  # AA-1228: the CIS-local kit parts are linted
 
       # AA-1097: the TypeScript half of the code-health ratchet (ESLint's complexity rule through
       # .github/scripts/code_health_eslint.mjs, this job's node_modules); the Python half and file size run in "Lint".

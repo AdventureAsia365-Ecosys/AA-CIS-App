@@ -21,7 +21,14 @@ import {
 // spacing scale: TYPE / TEXT, SPACE / space() from core/tokens.ts), CIS first; every existing literal is frozen in
 // eslint-suppressions.json and the count only shrinks (codemod PRs by area: shell, tables, pages).
 // AA-1227 (S308): the staged rule 14 `no-brand-object` (no raw BRAND palette in page code: the theme-aware K token), CIS
-// first and with no use left; brandConfig() runs it alone on components/, lib/ and the root .ts files too.
+// first and with no use left; brandConfig() runs it alone on lib/ and the root .ts files too.
+// AA-1228 (S309, S300 UI audit P1-04): every path that renders UI is in the kit lint, not only the pages: the CIS-local
+// kit parts (app/_kit/** minus the core: the admin shell, sidebar, topbar, command palette, Markdown and Mermaid views)
+// and components/**. Only two paths stay out, each with its reason:
+//   - app/_kit/core/**: the kit itself, where the raw elements belong (linted by its own RuleTester suite);
+//   - app/_kit/adminTokens.ts: the KX token names, the `var(--aa-…)` mapping itself (as core/tokens.ts is for K).
+// The shell's existing violations were frozen in eslint-suppressions.json when the paths came in (CI lets a rule that
+// is new for a file start its baseline once: scripts/kit-new-rules.mjs prints rule@file, AA-1228); they only shrink.
 //
 // Existing violations (of these and of the Next rules) are frozen in eslint-suppressions.json (ESLint bulk
 // suppressions). The file may only shrink: CI ("Frontend Lint") runs `eslint --prune-suppressions`, fails when
@@ -44,12 +51,12 @@ const eslintConfig = defineConfig([
 
   kitConfig({
     preset: "inline",
-    files: ["app/**/*.{ts,tsx,js,jsx,mjs}"],
-    ignores: ["app/_kit/**"],
+    files: ["app/**/*.{ts,tsx,js,jsx,mjs}", "components/**/*.{ts,tsx,js,jsx,mjs}"],
+    ignores: ["app/_kit/core/**", "app/_kit/adminTokens.ts"],
     rules: { ...STAGED_RULES, ...ACCENT_TEXT_RULES, ...NATIVE_DIALOG_RULES, ...SCALE_RULES, ...BRAND_RULES },
   }),
-  // Rule 14 alone on the shared code outside app/ (S308 review: the page preset covers app/** only).
-  brandConfig({ files: ["components/**/*.{ts,tsx,js,jsx}", "lib/**/*.{ts,tsx,js,jsx}", "*.ts"] }),
+  // Rule 14 alone on the shared code that renders nothing (S308 review): helpers in lib/ and the root .ts files.
+  brandConfig({ files: ["lib/**/*.{ts,tsx,js,jsx}", "*.ts"] }),
 ]);
 
 export default eslintConfig;

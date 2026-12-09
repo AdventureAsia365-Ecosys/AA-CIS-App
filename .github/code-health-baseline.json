@@ -368,8 +368,6 @@
   "frontend/app/_kit/core/check-kit-copy.mjs::main": 15,
   "frontend/app/_kit/core/check-kit-copy.mjs::readSuppressions": 14,
   "frontend/app/_kit/core/check-kit-copy.mjs::stripComments": 18,
-  "frontend/app/_kit/core/check-kit-copy.mjs::suppressionMain": 13,
-  "frontend/app/_kit/core/check-kit-copy.mjs::suppressionProblems": 27,
   "frontend/app/_kit/core/eslint-kit.mjs::colourProblem": 25,
   "frontend/app/_kit/core/eslint-kit.mjs::isModuleOrType": 13,
   "frontend/app/_kit/core/format.ts::formatMoney": 11,
@@ -633,8 +631,7 @@
   "frontend/lib/usageExplorer.ts::drillHref": 21,
   "frontend/lib/writingLab.ts::writerWeeks.map()": 12,
   "frontend/lib/writingMemory.ts::evidenceOk": 12,
-  "frontend/proxy.ts::verifyAdminToken": 11,
-  "frontend/scripts/kit-new-rules.mjs::newRules": 15
+  "frontend/proxy.ts::verifyAdminToken": 11
  },
  "files": {
   "api/core/staff_authz.py": 1115,
