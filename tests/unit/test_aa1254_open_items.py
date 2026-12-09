@@ -475,6 +475,21 @@ def test_every_bell_event_type_has_a_readable_label():
         assert page is None or page.startswith("/admin/")
 
 
+def test_a_bell_message_names_a_setting_by_its_label_not_its_key():
+    """S309 UAT F5: the ops check texts name thresholds by setting key; the bell shows the setting's label."""
+    label = settings.definition("cis.ops.reply_cut_alert_pct").label
+    text = ("stage t9_write: 5 of 22 replies were cut. More than the alert share (cis.ops.reply_cut_alert_pct, 5 % by "
+            "default) of the stage's billed replies.")
+    out = notification_labels.plain_message(text)
+    assert "cis.ops.reply_cut_alert_pct" not in out and f'(the setting "{label}", 5 % by default)' in out
+    assert notification_labels.plain_message("Window: cis.ops.jobs_starved_after_s.").endswith(
+        f'the setting "{settings.definition("cis.ops.jobs_starved_after_s").label}".')
+    # an unknown key, a host name and a pattern stay as written; no text stays empty
+    for keep in ("cis.nope.not_a_key", "https://aa-cis.lumiguides.it.com/admin", "cis.ops.qf_* thresholds", ""):
+        assert notification_labels.plain_message(keep) == keep
+    assert notification_labels.plain_message(None) == ""
+
+
 def test_label_and_page_rules():
     assert notification_labels.label_and_page("spend_budget_alert") == ("AI spending passed a budget line",
                                                                           "/admin/spend")
