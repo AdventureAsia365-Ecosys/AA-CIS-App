@@ -35,7 +35,7 @@ import SocialContentSubNav, { SocialContentSplit } from "../../_components/Socia
 import { TenantSelect } from "../../_components/TenantSelect";
 import {
   PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Badge, K, Section, mono,
-  serif, Button, ChipButton, DataTable, Drawer, Input, type ColumnDef, SPACE, TYPE, space,
+  serif, Button, ChipButton, DataTable, Drawer, type ColumnDef, SPACE, TYPE, space, DateField,
 } from "../../../_kit";
 import { STATS } from "./messages";
 import { fetchJson, EmptyState, ErrorState } from "../../_components/auditPanels";
@@ -443,14 +443,14 @@ function GateTelemetrySection() {
           </div>
         </div>
         <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
-          <Input
-            type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+          <DateField
+            value={dateFrom} onChange={setDateFrom}
             aria-label={t("fromDate")}
             size="sm" style={{ fontFamily: mono, fontSize: TYPE.caption }}
           />
           <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>→</span>
-          <Input
-            type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+          <DateField
+            value={dateTo} onChange={setDateTo}
             aria-label={t("toDate")}
             size="sm" style={{ fontFamily: mono, fontSize: TYPE.caption }}
           />

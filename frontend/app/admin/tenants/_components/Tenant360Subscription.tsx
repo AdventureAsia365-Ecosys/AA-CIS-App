@@ -19,7 +19,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select, Textarea,
-  ToastProvider, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
+  ToastProvider, mono, useT, useToast, type ColumnDef, SPACE, TYPE, DateField,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
@@ -266,7 +266,7 @@ function OverrideDrawer({ tenantId, existing, catalogue, rules, entitlements, re
           <Textarea rows={2} maxLength={500} value={d.reason} disabled={busy} onChange={(e) => set({ reason: e.target.value })} />
         </Field>
         <Field label={t("fieldExpires")} hint={t("fieldExpiresHint")} error={error === "expires" ? t("err_expires") : undefined}>
-          <Input type="date" value={d.expires} disabled={busy} onChange={(e) => set({ expires: e.target.value })} />
+          <DateField value={d.expires} disabled={busy} onChange={(v) => set({ expires: v })} />
         </Field>
         {feature && feature.product !== "content" && feature.product !== "platform" && <p style={small}>{t("appliesNote")}</p>}
         {!readOnly && shown && !FIELD_ERRORS.has(error) && <span style={{ fontSize: TYPE.caption, color: K.muted }}>{shown}</span>}

@@ -40,7 +40,7 @@ import {
   type ColumnDef,
   type Tone, PageFrame,
   Input, Select,
-  LinkButton, SPACE, TYPE,
+  LinkButton, SPACE, TYPE, DateField,
 } from "../../../_kit";
 import { BOOKING_AUDIT_LOG_URL } from "@/lib/apps";
 import { TenantName } from "../../_components/TenantSelect";
@@ -379,11 +379,11 @@ function FilterForm({ draft, setDraft, onSubmit, onReset }: {
       </label>
       <label style={labelStyle}>
         {t("from")}
-        <Input type="date" value={draft.since} onChange={(e) => set("since", e.target.value)} style={inputStyle} />
+        <DateField value={draft.since} onChange={(v) => set("since", v)} style={inputStyle} />
       </label>
       <label style={labelStyle}>
         {t("to")}
-        <Input type="date" value={draft.until} onChange={(e) => set("until", e.target.value)} style={inputStyle} />
+        <DateField value={draft.until} onChange={(v) => set("until", v)} style={inputStyle} />
       </label>
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         <Button type="submit" variant="primary" size="sm">{t("apply")}</Button>

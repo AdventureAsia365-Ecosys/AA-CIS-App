@@ -75,6 +75,13 @@
 //                            fmtCost…). Money is the kit Money, formatMoney / formatUsd or useFormat().formatUsd
 //                            (core/format.ts: one rule, forms "cents" / "whole" / "unit"). STAGED on its own
 //                            (MONEY_RULES); moneyConfig() applies it to lib/ code outside the page preset's files.
+//  16 no-native-date-input   no native date input: `type="date"` on any JSX element (<input>, the kit <Input>; a
+//                            `{ type: "date" }` object is not flagged: settings and column schemas use that shape)
+//                            (AA-1242, S300 audit P2-09). The browser draws its
+//                            text in its own locale ("10/28/2026" on an en-US machine) and month-first; the kit
+//                            DateField shows the kit day format, reads a typed day back in words and keeps the same
+//                            "YYYY-MM-DD" value contract. STAGED on its own (DATE_FIELD_RULES): an app turns it on in
+//                            the PR that converts or freezes (eslint-suppressions.json, shrinking) its existing uses.
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -645,6 +652,16 @@ export const RULES = {
     },
   },
 
+  "no-native-date-input": rule(
+    "No native date input (type=\"date\"); use the kit DateField",
+    `No native date input (type="date"): it shows the browser's locale and month-first order. Use the kit DateField from ${KIT} (same "YYYY-MM-DD" value, the kit day format, a typed day read back in words). (AA-1242)`,
+    (context) => ({
+      JSXAttribute(node) {
+        if (jsxName(node.name) === "type" && attrString(node.value) === "date") context.report({ node, messageId: "kit" });
+      },
+    }),
+  ),
+
   "no-class-name": rule(
     "No className on JSX in pages (inline preset: inline style + K tokens)",
     `No className on JSX in page code: use inline style with K.<token> and the kit components from ${KIT}. ${REF}`,
@@ -661,7 +678,7 @@ export const RULES = {
   ),
 };
 
-export const plugin = { meta: { name: "aa-kit", version: "1.4.0" }, rules: RULES };
+export const plugin = { meta: { name: "aa-kit", version: "1.5.0" }, rules: RULES };
 
 const SHARED = [
   "no-raw-main", "no-raw-table", "no-raw-dialog", "no-hex-colour", "no-hand-styled-button", "no-raw-aa-var",
@@ -700,6 +717,10 @@ export function moneyConfig({ files, ignores = [] }) {
   if (!Array.isArray(files) || files.length === 0) throw new Error("eslint-kit: moneyConfig needs `files`");
   return { name: "aa-kit/money", files, ignores, plugins: { "aa-kit": plugin }, rules: { ...MONEY_RULES } };
 }
+
+/** Rule 16 (AA-1242), staged on its own like rules 10-15: an app adds `...DATE_FIELD_RULES` in the PR that converts its
+ *  native date inputs to the kit DateField or freezes them in eslint-suppressions.json (the count then only shrinks). */
+export const DATE_FIELD_RULES = { "aa-kit/no-native-date-input": "error" };
 
 /** Rule 14 alone on `files` (code outside the page preset's files: components/, lib/; S308 review). */
 export function brandConfig({ files, ignores = [] }) {

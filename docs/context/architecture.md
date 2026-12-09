@@ -127,6 +127,12 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     **AA-1228 (S309):** the kit lint covers every path that renders UI: `app/**` including the CIS-local kit parts
     (`app/_kit/**` minus the core and the KX token names `adminTokens.ts`) and `components/**`; the shell's existing
     violations are frozen in `eslint-suppressions.json` and only shrink.
+    **AA-1240 / AA-1242 (S309, S300 UI audit P2-07 / P2-09):** `RoleGate.tsx` (one "only <role> can …" state:
+    readable-not-changeable in a disabled fieldset with `WriteOnly` hidden, or a locked panel; a display rule, the API
+    stays the authority), `country.ts` + `CountrySelect.tsx` (ISO alpha-2 values, names from `Intl.DisplayNames`, an
+    `allowed` list from the app's settings), and the `DateField` read-back (a typed day read back in words), its calendar
+    button kept at the box's edge and the kit control look by default. ESLint rule 16 `no-native-date-input` (staged,
+    `DATE_FIELD_RULES`) is on in CIS with no use left. Reference: [kit RoleGate and typed fields](kit-role-gate-and-typed-fields.md).
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing

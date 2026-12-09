@@ -3,7 +3,8 @@
 // AA-994 S4a — the demo text of the kit gallery (core/KitGallery.tsx), English and Vietnamese; S6a adds the form demo; the
 // button variants (core Buttons.tsx) add the buttons demo; AA-1008 the shell frame demo; AA-1131 the table and drawer demo;
 // AA-1217 the v2 confirm (object + consequence, useConfirm) and the toasts with Undo; AA-1201 the type, spacing and radius scale; AA-1234 the NeedsYouNow
-// states and the KpiTile v2 tiles; AA-1232 the chart colours and the Sparkline.
+// states and the KpiTile v2 tiles; AA-1232 the chart colours and the Sparkline; AA-1240 the RoleGate; AA-1242 the typed
+// fields (DateField read-back, CountrySelect).
 
 import { defineMessages } from "./i18n";
 
@@ -237,6 +238,24 @@ export const GALLERY_MESSAGES = defineMessages(
     needsOpenOldest: "Open the oldest",
     needsNext: "Content has 25 tasks waiting",
     needsRefresh: "Refresh",
+    roleGateTitle: "Role gate (display only: the API decides)",
+    roleGateRole: "the agency owner",
+    roleGateHolder: "Mira Solberg",
+    roleGatePrefix: "Trip number prefix",
+    roleGateTerms: "Deposit terms",
+    roleGateTermsValue: "30% at booking, the rest 45 days before departure.",
+    roleGateSave: "Save settings",
+    roleGateChangeNote: "Readable, not changeable: the values stay visible, the fields are disabled, Save is hidden.",
+    roleGateSeeNote: "Not readable: the panel replaces the content (which is never fetched for this role).",
+    roleGateSeeAction: "Open the summary",
+    typedTitle: "Typed fields: date read-back and country",
+    typedDate: "Takes effect on",
+    typedDateHint: "Type a day (03/11/2026): the line under the box reads it back in words.",
+    typedDestination: "Destination",
+    typedDestinationHint: "Only the countries this field accepts (from the app's settings).",
+    typedNationality: "Nationality",
+    typedStored: "Stored country",
+    typedStoredHint: "A stored value this field no longer offers stays visible, disabled.",
   },
   {
     sectionTitle: "Section",
@@ -467,5 +486,23 @@ export const GALLERY_MESSAGES = defineMessages(
     needsOpenOldest: "Mở mục cũ nhất",
     needsNext: "Nội dung có 25 việc đang chờ",
     needsRefresh: "Làm mới",
+    roleGateTitle: "Chặn theo vai trò (chỉ hiển thị: API quyết định)",
+    roleGateRole: "chủ đại lý",
+    roleGateHolder: "Mira Solberg",
+    roleGatePrefix: "Tiền tố số chuyến",
+    roleGateTerms: "Điều khoản đặt cọc",
+    roleGateTermsValue: "30% khi đặt, phần còn lại 45 ngày trước khởi hành.",
+    roleGateSave: "Lưu cài đặt",
+    roleGateChangeNote: "Đọc được, không sửa được: giá trị vẫn hiện, ô nhập bị khoá, nút Lưu bị ẩn.",
+    roleGateSeeNote: "Không đọc được: ô khoá thay cho nội dung (nội dung không bao giờ được tải cho vai trò này).",
+    roleGateSeeAction: "Mở bản tóm tắt",
+    typedTitle: "Ô có kiểu: đọc lại ngày và quốc gia",
+    typedDate: "Có hiệu lực từ",
+    typedDateHint: "Gõ một ngày (03/11/2026): dòng dưới ô đọc lại bằng chữ.",
+    typedDestination: "Điểm đến",
+    typedDestinationHint: "Chỉ các nước ô này nhận (từ cài đặt của ứng dụng).",
+    typedNationality: "Quốc tịch",
+    typedStored: "Quốc gia đã lưu",
+    typedStoredHint: "Giá trị đã lưu mà ô không còn cho chọn vẫn hiện, ở dạng khoá.",
   },
 );

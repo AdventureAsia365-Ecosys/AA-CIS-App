@@ -21,6 +21,8 @@
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
 // chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
 // Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
+// AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
+// calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -50,9 +52,8 @@ import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
-import { DateField } from "./DateField";
+import { FormDemo, RoleGateDemo, TypedFieldsDemo } from "./KitGalleryForms";
 import { ShellFrame } from "./ShellFrame";
-import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
 import { useLang, useT } from "./useI18n";
@@ -237,63 +238,6 @@ function ScaleDemo() {
               <span style={{ ...TEXT.caption, color: K.muted }}>{k} {r === RADIUS.pill ? "" : r}</span>
             </div>
           ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The form controls in their states; local state only, nothing is sent. */
-function FormDemo() {
-  const t = useT(GALLERY_MESSAGES);
-  const [name, setName] = useState(() => t("formNameValue"));
-  const [code, setCode] = useState("HAN-0");
-  const [currency, setCurrency] = useState("USD");
-  const [day, setDay] = useState("2026-11-14");
-  const [note, setNote] = useState("");
-  const [notify, setNotify] = useState(true);
-  const [pay, setPay] = useState("card");
-  return (
-    <div style={GRID}>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
-        <Field label={t("formName")} required hint={t("formNameHint")}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t("formCode")} required error={code.length < 6 ? t("formCodeError") : undefined}>
-          <Input value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-        <Field label={t("formCurrency")}>
-          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}
-            options={[{ value: "USD", label: "USD" }, { value: "EUR", label: "EUR" }, { value: "VND", label: "VND" }]} />
-        </Field>
-        <Field label={t("formStart")}>
-          <DateField value={day} onChange={setDay} style={{ height: 40, width: "100%" }} />
-        </Field>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
-        <Field label={t("formNote")} hint={t("formNoteHint")}>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("formNotePlaceholder")} />
-        </Field>
-        <Field label={t("formLockedLabel")} locked hint={t("formLockedHint")}>
-          <Input value="BK-2026-0142" disabled readOnly />
-        </Field>
-        <Field label={t("formPay")} as="div">
-          <div style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap" }}>
-            {(["card", "transfer"] as const).map((v) => (
-              <Radio key={v} name="kit-gallery-pay" value={v} checked={pay === v} onChange={() => setPay(v)}
-                label={t(v === "card" ? "formPayCard" : "formPayTransfer")} />
-            ))}
-          </div>
-        </Field>
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-          <Checkbox checked={notify} onChange={(e) => setNotify(e.target.checked)} label={t("formNotify")} />
-          <Checkbox checked={false} indeterminate onChange={() => {}} label={t("formSome")} />
-          <Checkbox checked disabled onChange={() => {}} label={t("formDisabled")} />
-        </div>
-        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
-          <Input size="sm" placeholder={t("formSmall")} aria-label={t("formSmall")} style={{ width: 180 }} />
-          <Select size="sm" aria-label={t("formStatus")} placeholder={t("formAnyStatus")} defaultValue=""
-            options={[{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }]} />
         </div>
       </div>
     </div>
@@ -764,6 +708,15 @@ export function KitGallery() {
 
       <Entry id="table-states" title={t("tableStatesTitle")}>
         <TableStatesDemo />
+        </Entry>
+
+      {/* AA-1240 / AA-1242: after the list patterns, so the entries above keep their place. */}
+      <Entry id="role-gate" title={t("roleGateTitle")}>
+        <RoleGateDemo />
+      </Entry>
+
+      <Entry id="typed-fields" title={t("typedTitle")}>
+        <TypedFieldsDemo />
       </Entry>
     </div>
   );

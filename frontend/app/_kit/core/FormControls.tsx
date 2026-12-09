@@ -59,7 +59,9 @@ const CONTROL_CSS =
   `.${CONTROL_CLASS}::placeholder{color:${K.muted2}}` +
   `.aa-kit-choice input:disabled+span{color:${K.muted}}`;
 
-function ControlStyle() {
+/** The controls' state stylesheet (focus, invalid, disabled), rendered once per page by any kit control that uses
+ *  CONTROL_CLASS (also the kit DateField). */
+export function ControlStyle() {
   return <style href="aa-kit-form-controls" precedence="default">{CONTROL_CSS}</style>;
 }
 
@@ -91,7 +93,8 @@ function joinClass(...names: (string | undefined)[]): string {
 }
 
 /** The ARIA wiring a control takes from its Field (its own props win). */
-function useFieldAria(props: {
+/** The aria a control takes from the Field around it (hint / error ids, invalid, required); kit controls only. */
+export function useFieldAria(props: {
   invalid?: boolean;
   "aria-describedby"?: string;
   "aria-invalid"?: InputHTMLAttributes<HTMLInputElement>["aria-invalid"];
