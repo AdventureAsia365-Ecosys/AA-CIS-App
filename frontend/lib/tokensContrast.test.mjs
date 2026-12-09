@@ -9,10 +9,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { compositeOver, contrastRatio, parseHex, parseRgba, readThemeTokens } from "./contrast.mjs";
+import { compositeOver, contrastRatio, parseHex, parseRgba, readResolvedTokens, readRoleTokens } from "./contrast.mjs";
 
 const css = readFileSync(new URL("../app/_kit/core/tokens.css", import.meta.url), "utf8");
-const themes = readThemeTokens(css);
+// The theme blocks plus the role tier (AA-1227) resolved in each theme.
+const themes = readResolvedTokens(css);
 const round = (x) => Math.round(x * 100) / 100;
 
 // [text token, background token], without the --aa- prefix.
@@ -63,6 +64,14 @@ const PAIRS = [
   // The navy sidebar gradient (both stops) and its active item label.
   ["side-text", "side-bg-2"], ["side-text2", "side-bg-2"], ["side-title", "side-bg-2"], ["accent", "side-bg-2"],
   ["side-active-text", "side-bg"], ["side-active-text", "side-bg-2"],
+  // AA-1227 role tier (tokens.css "Role tier"): the text roles on every surface role, the gold text on the gold tints,
+  // the inverse text on the inverse surface (both sidebar stops and its panel band), the label on the brand fill.
+  ...["fg-primary", "fg-body", "fg-subtle", "fg-link", "fg-accent"].flatMap((fg) =>
+    ["surface-card", "surface-page", "surface-sunken", "surface-raised", "band-top", "bg"].map((bg) => [fg, bg])),
+  ["fg-accent", "accent-tint"], ["fg-accent", "accent-soft"],
+  ...["fg-on-inverse", "fg-on-inverse-subtle"].flatMap((fg) =>
+    ["surface-inverse", "side-bg-2", "side-panel"].map((bg) => [fg, bg])),
+  ["on-accent", "fill-accent"], ["on-accent", "fill-accent-hover"],
 ];
 
 // Non-text pairs (WCAG 1.4.11 / 2.4.13, 3:1): the kit focus ring (Buttons.tsx FOCUS, accent-deep) on every surface a
@@ -268,3 +277,46 @@ test("the kit focus rule (core/focus.css): zero specificity, the two-tone ring o
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(globals, /@import "\.\/_kit\/core\/focus\.css" layer\(base\);/, "CIS imports it in Tailwind's base layer");
 });
+
+// AA-1227 (S300 UI audit 5.4, P1-01): the role tier. Each role is one theme token (or the hover step of the fill), so
+// it can never drift from the value the pages already draw; the table is the audit's, with the S308 v2 values.
+const ROLE_TABLE = {
+  "surface-card": "var(--aa-card)",
+  "surface-inverse": "var(--aa-side-bg)",
+  "fg-primary": "var(--aa-ink)",
+  "fg-body": "var(--aa-body)",
+  "fg-subtle": "var(--aa-muted)",
+  "fg-link": "var(--aa-blue-link)",
+  "fg-accent": "var(--aa-accent-deep)",
+  "fg-on-inverse": "var(--aa-side-text)",
+  "fg-on-inverse-subtle": "var(--aa-side-text2)",
+  "fill-accent": "var(--aa-accent)",
+  "fill-accent-hover": "color-mix(in srgb, var(--aa-accent) 90%, #000000)",
+};
+
+test("AA-1227: the role tier maps each role to its theme token, on the root and on body", () => {
+  assert.deepEqual(readRoleTokens(css), ROLE_TABLE);
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  // body as well as the root: a tenant theme overrides the accent family on body (core/brandTheme.ts), and a var() is
+  // resolved where it is declared, so a root-only fg-accent / fill-accent would keep AA gold on a tenant's page.
+  assert.match(code, /:root,\s*body\s*\{[^}]*--aa-fg-accent:/);
+  const brandTheme = readFileSync(new URL("../app/_kit/core/brandTheme.ts", import.meta.url), "utf8");
+  assert.match(brandTheme, /html\[data-theme=light\] body\{/, "tenant themes still override on body");
+  // `--aa-text-*` is the expressive type scale (sizes): a colour role must not take that prefix.
+  for (const name of Object.keys(ROLE_TABLE)) assert.ok(!name.startsWith("text-"), name);
+  assert.match(code, /--aa-text-body:\s*1rem;/, "the type scale keeps --aa-text-body");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`AA-1227: gold is a fill, never a text role, and the fill hover is the darker step (${theme})`, () => {
+    const t = themes[theme];
+    for (const fg of Object.keys(ROLE_TABLE).filter((n) => n.startsWith("fg-"))) {
+      assert.notEqual(t[fg].toLowerCase(), t.accent.toLowerCase(), `--aa-${fg} must not be the brand gold`);
+    }
+    assert.equal(t["fill-accent"], t.accent);
+    assert.ok(contrastRatio(t["fill-accent-hover"], "#000000") < contrastRatio(t["fill-accent"], "#000000"),
+      `hover ${t["fill-accent-hover"]} is darker than the fill ${t["fill-accent"]}`);
+    // The S300 audit's light hover was #C4841D; the derived step stays within a hair of it (dE76 < 3).
+    if (theme === "light") assert.ok(deltaE76(t["fill-accent-hover"], "#C4841D") < 3, t["fill-accent-hover"]);
+  });
+}

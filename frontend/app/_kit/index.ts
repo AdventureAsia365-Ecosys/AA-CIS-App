@@ -9,7 +9,8 @@
 
 // ── kit core (portable) ────────────────────────────────────────────────────────────────────────────────────
 export * from "./core/tokens";
-export { BRAND, FONT_DISPLAY, FONT_SANS, FONT_MONO, LOGO_SRC, SUPPORT_EMAIL, SITE_URL } from "./core/brand";
+// BRAND (the raw hex palette) is not re-exported (AA-1227, kit rule 14 no-brand-object): pages read the theme-aware K.
+export { FONT_DISPLAY, FONT_SANS, FONT_MONO, LOGO_SRC, SUPPORT_EMAIL, SITE_URL } from "./core/brand";
 export * from "./core/primitives";
 export * from "./core/Modal";
 export * from "./core/Drawer";

@@ -446,12 +446,53 @@ test("suppressions: a rule switched on by the change (--new-rules) starts its ba
   assert.equal(quiet(() => main(["--suppressions", basePath, headPath, "--new-rules", "X,Y"])), 1);
 });
 
+test("suppressions: AA-1228 a rule switched on for one more file (rule@file) starts that file's entry only", (t) => {
+  const d = scratch(t);
+  mkdirSync(join(d, "app"));
+  mkdirSync(join(d, "shell"));
+  for (const f of ["app/a.tsx", "shell/s.tsx", "shell/t.tsx"]) writeFileSync(join(d, f), "x");
+  const baseFiles = new Set(["app/a.tsx", "shell/s.tsx", "shell/t.tsx"]);
+  const base = readSuppressions(JSON.stringify(supp({ "app/a.tsx": { R: 2 } })));
+  const head = readSuppressions(JSON.stringify(supp({ "app/a.tsx": { R: 2 }, "shell/s.tsx": { R: 5 } })));
+  // Without the pair, R already ran at the base: a new entry in an old file is growth.
+  const strict = suppressionProblems(base, head, { root: d, baseFiles, newRules: new Set(["R"]) }).join("\n");
+  assert.match(strict, /shell\/s\.tsx: new R suppression in a file that already existed/);
+  assert.match(strict, /R: 2 -> 7 suppressed in total/);
+  assert.deepEqual(suppressionProblems(base, head, { root: d, baseFiles, newRules: new Set(["R@shell/s.tsx"]) }), []);
+  // The pair covers that file only: an entry in another file, or growth of the old one, still fails.
+  const more = readSuppressions(JSON.stringify(supp({ "app/a.tsx": { R: 3 }, "shell/s.tsx": { R: 5 }, "shell/t.tsx": { R: 1 } })));
+  const out = suppressionProblems(base, more, { root: d, baseFiles, newRules: new Set(["R@shell/s.tsx"]) }).join("\n");
+  assert.match(out, /app\/a\.tsx: R suppressed 2 -> 3/);
+  assert.match(out, /shell\/t\.tsx: new R suppression/);
+  assert.match(out, /R: 2 -> 9 suppressed in total \(5 from files newly in the rule's scope\)/);
+  // A pair for an entry the base already had does not let it grow.
+  const regrow = readSuppressions(JSON.stringify(supp({ "app/a.tsx": { R: 4 } })));
+  assert.match(suppressionProblems(base, regrow, { root: d, baseFiles, newRules: new Set(["R@app/a.tsx"]) }).join("\n"),
+    /app\/a\.tsx: R suppressed 2 -> 4/);
+  // On the CLI, next to whole rules (the list kit-new-rules.mjs prints).
+  const basePath = join(d, "base.json");
+  const headPath = join(d, "eslint-suppressions.json");
+  writeFileSync(basePath, JSON.stringify(supp({ "app/a.tsx": { R: 2 } })));
+  writeFileSync(headPath, JSON.stringify(supp({ "app/a.tsx": { R: 2, F: 1 }, "shell/s.tsx": { R: 5 } })));
+  const list = join(d, "base-files.txt");
+  writeFileSync(list, [...baseFiles].join("\n"));
+  const quiet = (fn) => {
+    const [log, err] = [console.log, console.error];
+    console.log = console.error = () => {};
+    try { return fn(); } finally { [console.log, console.error] = [log, err]; }
+  };
+  assert.equal(quiet(() => main(["--suppressions", basePath, headPath, "--base-files", list, "--new-rules", "F"])), 1);
+  assert.equal(quiet(() => main(["--suppressions", basePath, headPath, "--base-files", list,
+    "--new-rules", "F,R@shell/s.tsx"])), 0);
+});
+
 test("eslint-kit.mjs is core, in the tokens profile, and the committed suppressions file parses", () => {
   const manifest = buildManifest(CORE);
   assert.ok("eslint-kit.mjs" in manifest.files);
   assert.ok(manifest.profiles.tokens.includes("eslint-kit.mjs"), "TripPlanner gets the rules with the tokens");
   const s = readSuppressions(readFileSync(join(FRONTEND, "eslint-suppressions.json"), "utf8"));
-  assert.ok(Object.keys(s).every((f) => !f.startsWith("app/_kit/")), "the kit itself is never suppressed");
+  // AA-1228: the CIS-local kit parts (the shell) are linted and may carry frozen entries; the core never.
+  assert.ok(Object.keys(s).every((f) => !f.startsWith("app/_kit/core/")), "the kit core itself is never suppressed");
 });
 
 // ── AA-994 S4a: core/format.ts (upstreamed from AA-Booking Money.tsx / dates.ts / DateText.tsx) ─────────────────

@@ -1,2 +1,117 @@
 {
+  "app/_kit/BottomNav.tsx": {
+    "aa-kit/no-class-name": {
+      "count": 1
+    },
+    "aa-kit/no-hand-styled-button": {
+      "count": 2
+    },
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/_kit/CommandPalette.tsx": {
+    "aa-kit/no-hand-styled-button": {
+      "count": 1
+    },
+    "aa-kit/no-hex-colour": {
+      "count": 2
+    },
+    "aa-kit/no-raw-dialog": {
+      "count": 1
+    },
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-form-control": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 12
+    }
+  },
+  "app/_kit/MarkdownView.tsx": {
+    "aa-kit/no-class-name": {
+      "count": 8
+    },
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-table": {
+      "count": 1
+    }
+  },
+  "app/_kit/MermaidDiagram.tsx": {
+    "aa-kit/no-class-name": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 3
+    }
+  },
+  "app/_kit/NotificationsBell.tsx": {
+    "aa-kit/no-hand-styled-button": {
+      "count": 2
+    },
+    "aa-kit/no-hex-colour": {
+      "count": 1
+    },
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 5
+    }
+  },
+  "app/_kit/Sidebar.tsx": {
+    "aa-kit/no-accent-text": {
+      "count": 1
+    },
+    "aa-kit/no-class-name": {
+      "count": 10
+    },
+    "aa-kit/no-hand-styled-button": {
+      "count": 3
+    },
+    "aa-kit/no-hex-colour": {
+      "count": 2
+    },
+    "aa-kit/no-raw-aa-var": {
+      "count": 8
+    },
+    "aa-kit/no-raw-font-size": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 14
+    }
+  },
+  "app/_kit/StaffViewAsBanner.tsx": {
+    "aa-kit/no-raw-spacing": {
+      "count": 2
+    }
+  },
+  "app/_kit/Topbar.tsx": {
+    "aa-kit/no-accent-text": {
+      "count": 1
+    },
+    "aa-kit/no-class-name": {
+      "count": 13
+    },
+    "aa-kit/no-hand-styled-button": {
+      "count": 6
+    },
+    "aa-kit/no-hex-colour": {
+      "count": 1
+    },
+    "aa-kit/no-raw-aa-var": {
+      "count": 1
+    },
+    "aa-kit/no-raw-spacing": {
+      "count": 8
+    }
+  }
 }

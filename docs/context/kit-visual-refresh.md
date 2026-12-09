@@ -45,6 +45,28 @@ Defined in both theme blocks of `tokens.css`; `K` in `tokens.ts` names them for 
 | `--aa-side-bg-2`, `--aa-side-edge`, `--aa-side-active-text` | `K.sideBg2`, `K.sideEdge`, `K.sideActiveText` | Sidebar gradient bottom stop, its edge, the active item label |
 | `--aa-{success,warning,danger,info,discovery,neutral}-{text,soft,border,solid}` | `STATUS.<role>.text/soft/border/solid` (`tokens.ts`; `TONE[tone]` in `Badge.tsx` reads them) | The status roles: text (on card and on its soft fill), soft fill, chip border, solid (an indicator on the card: an edge or a bar, never text). Neutral's soft fill is `--aa-neutral-bg` |
 
+### Role tier: text, fill and surface roles (AA-1227)
+
+A second set of role names says what a colour is for, over the same values (S300 UI audit 5.4). Each is a `var()` of
+one theme token in the `:root, body` block of `tokens.css`, so nothing changes on screen and nothing can drift. Prefer
+them in new code; the hue names stay for existing pages until a codemod moves them.
+
+| Token | `K` | Is | Use |
+|---|---|---|---|
+| `--aa-surface-card` | `K.surfaceCard` | `--aa-card` | Cards, sections, tiles |
+| `--aa-surface-inverse` | `K.surfaceInverse` | `--aa-side-bg` | The dark sidebar and tooltips (dark in both themes) |
+| `--aa-fg-primary` / `-body` / `-subtle` | `K.fgPrimary` / `fgBody` / `fgSubtle` | `--aa-ink` / `--aa-body` / `--aa-muted` | Titles and values / running text / secondary text |
+| `--aa-fg-link` | `K.fgLink` | `--aa-blue-link` | A link in running text |
+| `--aa-fg-accent` | `K.fgAccent` | `--aa-accent-deep` | The one gold text: an active label, a crumb, a gold link |
+| `--aa-fg-on-inverse` / `-subtle` | `K.fgOnInverse` / `fgOnInverseSubtle` | `--aa-side-text` / `--aa-side-text2` | Text and group titles on the inverse surface |
+| `--aa-fill-accent` / `-hover` | `K.fillAccent` / `fillAccentHover` | `--aa-accent` / the accent 10% towards black | The brand fill (primary button, active marker); never text. Label: `--aa-on-accent` |
+
+Rules the tests hold: gold is a fill and a signature, as text only through `fg-accent` (no `fg-*` role resolves to the
+brand gold); text roles take the `fg` prefix because `--aa-text-*` is the expressive type scale (sizes); the block is
+declared on `body` too, because a tenant theme overrides the accent family there and a `var()` resolves where it is
+declared (a root-only alias would keep AA gold on a tenant page). `lib/tokensContrast.test.mjs` checks every text role
+on every surface role in both themes.
+
 The status text and soft values equal the legacy tone tokens the pages already read (`--aa-green`,
 `--aa-kit-amber`, `--aa-info`, `--aa-purple`, `--aa-neutral-fg` and their soft fills); a test keeps them equal, so a
 page that reads `K.success` or `K.amber` changes together with the chip. The danger text (`--aa-danger-text`) is a

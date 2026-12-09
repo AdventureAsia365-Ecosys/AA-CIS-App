@@ -23,6 +23,10 @@
 //                                             base did not run; AA-994 S6a) a listed rule with no suppression at the
 //                                             base may start its baseline: its entries are not growth. Once merged
 //                                             the rule has a base total, so from the next change on it only shrinks.
+//                                             An item `<rule>@<file>` (AA-1228: the lint scope widened to a file the
+//                                             rule did not cover at the base) lets that one entry start its baseline
+//                                             even when the rule has a base total; the rule's total may grow by
+//                                             exactly those entries, every other entry still only shrinks.
 //   node <core>/check-kit-copy.mjs --no-kit-disable <dir> [--ignore <path>]...
 //                                             no code file under <dir> (minus the --ignore paths, relative to <dir>)
 //                                             switches a kit rule off inline: no bare eslint-disable[-line|-next-line]
@@ -390,6 +394,9 @@ export function suppressionProblems(base, head, { root, baseFiles, newRules } = 
   const bt = suppressionTotals(base);
   // A rule switched on by this change (not run at the base) starts its baseline: only when the base suppressed none.
   const starts = (rule) => !!newRules && newRules.has(rule) && !bt[rule];
+  // AA-1228: a rule switched on for one more file (`<rule>@<file>`, the lint scope widened) starts that file's entry.
+  const scoped = (rule, file) => !!newRules && newRules.has(`${rule}@${file}`);
+  const scopedTotals = {};
   const gone = (file) => (root ? !existsSync(join(root, file)) : !(file in head));
   const added = {};
   const vanished = {};
@@ -403,6 +410,10 @@ export function suppressionProblems(base, head, { root, baseFiles, newRules } = 
       if (was !== undefined && n > was) out.push(`${file}: ${rule} suppressed ${was} -> ${n}`);
       if (was === undefined) {
         if (starts(rule)) continue;
+        if (scoped(rule, file)) {
+          scopedTotals[rule] = (scopedTotals[rule] || 0) + n;
+          continue;
+        }
         added[rule] = (added[rule] || 0) + n;
         if (baseFiles && baseFiles.has(file)) {
           out.push(`${file}: new ${rule} suppression in a file that already existed at the base (fix it instead)`);
@@ -417,7 +428,11 @@ export function suppressionProblems(base, head, { root, baseFiles, newRules } = 
   const ht = suppressionTotals(head);
   for (const rule of Object.keys(ht).sort()) {
     if (starts(rule)) continue;
-    if (ht[rule] > (bt[rule] || 0)) out.push(`${rule}: ${bt[rule] || 0} -> ${ht[rule]} suppressed in total`);
+    const allowed = (bt[rule] || 0) + (scopedTotals[rule] || 0);
+    if (ht[rule] > allowed) {
+      const why = scopedTotals[rule] ? ` (${scopedTotals[rule]} from files newly in the rule's scope)` : "";
+      out.push(`${rule}: ${bt[rule] || 0} -> ${ht[rule]} suppressed in total${why}`);
+    }
     else if ((added[rule] || 0) > (vanished[rule] || 0)) {
       out.push(`${rule}: ${added[rule]} new suppressed entries but only ${vanished[rule] || 0} came from ` +
         "deleted/renamed files");
@@ -660,6 +675,9 @@ function suppressionMain(basePath, headPath, baseFilesPath, newRules) {
   const ht = suppressionTotals(head);
   for (const rule of [...(newRules || [])].sort()) {
     if (!bt[rule] && ht[rule]) console.log(`check-kit-copy: ${rule} is switched on by this change: baseline of ${ht[rule]}`);
+    const at = rule.indexOf("@", 1); // a rule id may itself start with "@" (@typescript-eslint/…)
+    const n = at > 0 && !(base[rule.slice(at + 1)] || {})[rule.slice(0, at)] && (head[rule.slice(at + 1)] || {})[rule.slice(0, at)];
+    if (n) console.log(`check-kit-copy: ${rule.slice(0, at)} newly covers ${rule.slice(at + 1)}: baseline of ${n}`);
   }
   console.log(`check-kit-copy: ESLint suppressions did not grow: ${sum(base)} -> ${sum(head)} suppressed violations ` +
     `in ${Object.keys(head).length} file(s): OK`);

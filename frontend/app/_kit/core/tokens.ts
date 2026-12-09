@@ -107,6 +107,21 @@ export const K = {
   btnDropBase: "var(--aa-btn-drop-base)",
   // How far the primary button's 1px edge mixes the accent towards black (S308 review: a token like the fill amounts).
   btnEdge: "var(--aa-btn-edge)",
+  // Light text on a dark panel in both themes (chart tooltip, toast).
+  onDark: "var(--aa-on-dark)",
+  // Role tier (AA-1227; tokens.css "Role tier"): what a colour is for, not its hue. Prefer these in new code; the hue
+  // names above stay for existing pages. fg = text; gold as text only through fgAccent, gold as a fill fillAccent.
+  surfaceCard: "var(--aa-surface-card)",
+  surfaceInverse: "var(--aa-surface-inverse)",
+  fgPrimary: "var(--aa-fg-primary)",
+  fgBody: "var(--aa-fg-body)",
+  fgSubtle: "var(--aa-fg-subtle)",
+  fgLink: "var(--aa-fg-link)",
+  fgAccent: "var(--aa-fg-accent)",
+  fgOnInverse: "var(--aa-fg-on-inverse)",
+  fgOnInverseSubtle: "var(--aa-fg-on-inverse-subtle)",
+  fillAccent: "var(--aa-fill-accent)",
+  fillAccentHover: "var(--aa-fill-accent-hover)",
 } as const;
 
 /** The status roles of tokens.css (S308 v2): text (on card and on its soft fill), soft fill, the 1px chip border and the

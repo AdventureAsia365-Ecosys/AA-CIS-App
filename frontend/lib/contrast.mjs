@@ -65,3 +65,47 @@ export function readThemeTokens(css) {
     dark: block(/\[data-theme="dark"\]\s*\{/),
   };
 }
+
+/** The role tier of tokens.css (AA-1227): the `:root, body { … }` block, keyed without the prefix, as written
+ *  (`fg-primary` → "var(--aa-ink)"). Throws when the block is missing. */
+export function readRoleTokens(css) {
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const m = /:root,\s*body\s*\{/.exec(code);
+  if (!m) throw new Error("role tier block not found: `:root, body {`");
+  const body = code.slice(m.index + m[0].length, code.indexOf("}", m.index));
+  const out = {};
+  for (const d of body.matchAll(/--aa-([\w-]+)\s*:\s*([^;]+);/g)) out[d[1]] = d[2].trim();
+  return out;
+}
+
+/** One role value resolved against a theme's tokens: `var(--aa-x)` or `color-mix(in srgb, var(--aa-x) N%, #rrggbb)`,
+ *  the only two forms the role tier uses. Throws on anything else, so a new form gets a resolver before it ships. */
+export function resolveRole(expr, theme) {
+  const ref = (name) => {
+    const v = theme[name];
+    if (!v) throw new Error(`role refers to a token missing from the theme: --aa-${name}`);
+    return v;
+  };
+  let m = /^var\(--aa-([\w-]+)\)$/.exec(expr);
+  if (m) return ref(m[1]);
+  m = /^color-mix\(in srgb,\s*var\(--aa-([\w-]+)\)\s+(\d+(?:\.\d+)?)%,\s*(#[0-9a-fA-F]{6})\)$/.exec(expr);
+  if (m) {
+    const [a, b, pct] = [parseHex(ref(m[1])), parseHex(m[3]), Number(m[2]) / 100];
+    if (!a) throw new Error(`color-mix of a non-hex token: --aa-${m[1]}`);
+    return `#${a.map((c, i) => Math.round(c * pct + b[i] * (1 - pct)).toString(16).padStart(2, "0")).join("")}`;
+  }
+  throw new Error(`role form not understood: ${expr}`);
+}
+
+/** readThemeTokens plus the role tier resolved in each theme (a role name never shadows a theme token). */
+export function readResolvedTokens(css) {
+  const themes = readThemeTokens(css);
+  const roles = readRoleTokens(css);
+  for (const theme of Object.values(themes)) {
+    for (const [name, expr] of Object.entries(roles)) {
+      if (name in theme) throw new Error(`role --aa-${name} is also a theme token`);
+      theme[name] = resolveRole(expr, theme);
+    }
+  }
+  return themes;
+}
