@@ -31,7 +31,7 @@ const PLATFORM_OPEN = verdictWithoutDrills(STATUS.verdict as Verdict).open;
 const SUMMARY = {
   role: "admin", generated_at: AT, contract: "open_items.v1", viewer: { is_business_owner: false },
   deploy_hold: { state: "clear", reasons: [], open_waves: 0, active_jobs: 0 },
-  alerts: { count: UNREAD, oldest_at: AT, href: "/admin/notifications" },
+  alerts: { count: UNREAD, oldest_at: AT, href: "/admin/notifications?unread=1" },
   tiles: [
     { key: "review_waiting", capability: "review.act", group: "approve", counts_toward_total: true,
       filter: { policy: "none" }, available: true, count: 2, oldest_at: AT, band: "decide",

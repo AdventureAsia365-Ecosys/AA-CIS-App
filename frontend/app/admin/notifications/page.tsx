@@ -4,9 +4,11 @@
 // side: limit + offset), with the readable sentence, its details, the time and a link to the page that handles it
 // (lib/notifications.ts notifLink: only a page the person may open). "Unread only" filters on the server; "Mark all
 // read" and "Mark read" are refused to the read-only viewer (AA-878) and hidden for it.
+// S309 UAT D1: the filter lives in the address (?unread=1), so Today's "Unread alerts" row opens the unread list.
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button, EmptyState, ErrorState, K, PageFrame, PageHeader, Section, apiGet, sans, useAdminIdentity, useFormat, useT,
@@ -20,12 +22,34 @@ import { NOTIFICATIONS } from "./messages";
 const PAGE_SIZE = 50;
 
 export default function NotificationsPage() {
+  // useSearchParams (the unread filter): a Suspense boundary for `next build`.
+  return (
+    <Suspense>
+      <NotificationsList />
+    </Suspense>
+  );
+}
+
+/** The unread filter of the address (?unread=1) and the toggle that writes it. */
+function useUnreadFilter(onChange: () => void) {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const unreadOnly = params.get("unread") === "1";
+  const toggle = () => {
+    onChange();
+    router.replace(unreadOnly ? pathname : `${pathname}?unread=1`, { scroll: false });
+  };
+  return { unreadOnly, toggle };
+}
+
+function NotificationsList() {
   const t = useT(NOTIFICATIONS);
   const qc = useQueryClient();
   const { role } = useAdminIdentity();
   const canMark = !isReadOnlyRole(role);
   const [page, setPage] = useState(0);
-  const [unreadOnly, setUnreadOnly] = useState(false);
+  const { unreadOnly, toggle } = useUnreadFilter(() => setPage(0));
   const key = ["admin-notifications-page", page, unreadOnly] as const;
   const q = useQuery({
     queryKey: key,
@@ -43,7 +67,7 @@ export default function NotificationsPage() {
     <PageFrame>
       <PageHeader title={t("title")} description={t("description")} actions={
         <HeaderActions unreadOnly={unreadOnly} canMark={canMark}
-          onToggle={() => { setUnreadOnly((v) => !v); setPage(0); }}
+          onToggle={toggle}
           onMarkAll={() => mark("/api/admin/notifications/read-all")} />
       } />
       <Section testId="notifications-list">

@@ -130,7 +130,9 @@ def test_the_filters_are_the_target_pages_filters(client):
     assert tiles["place_cards_to_review"]["filter"] == {"status": "auto_checked"}
     assert tiles["compliance_holds"]["filter"] == {}             # Compliance opens on open flags
     assert tiles["ops_open_problems"]["filter"] == {}            # Overview
-    assert tiles["tours_without_cover"]["filter"] == {}          # Photos › Overview (Tours with photos)
+    # S309 UAT D1: Photos › Tours listing the live tours without a cover (its total = the count)
+    assert tiles["tours_without_cover"]["filter"] == {"cover": "missing", "tab": "tours"}
+    assert tiles["tours_without_cover"]["href"] == "/admin/photos?cover=missing&tab=tours"
 
 
 def test_bands_and_the_total_flag(client):

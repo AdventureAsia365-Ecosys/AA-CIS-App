@@ -21,7 +21,8 @@ says which band it belongs to and whether it counts toward the page's total.
       ops_open_problems                 platform  ops.write (**)     /admin/overview
       review_held_by_policy             watch     review.act         /admin/review?policy=elephant_riding
       place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
-      tours_without_cover               watch     photos.write       /admin/photos (Overview: Tours with photos)
+      tours_without_cover               watch     photos.write       /admin/photos?tab=tours&cover=missing (S309 UAT
+                                                                     D1: the list of those tours, total = the count)
 
       Counted by (each next to its page's list query): settings_registry.open_proposals_summary,
       compliance_exceptions.proposed_summary, tenant_erasure.store.awaiting_approval_summary, review_queue_summary
@@ -210,9 +211,11 @@ TILES: tuple[Tile, ...] = (
          counts_toward_total=False, path="/admin/review"),
     Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
          counts_toward_total=False, path="/admin/places/cards"),
-    # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total)
-    Tile("tours_without_cover", PHOTOS_WRITE, {}, _tours_without_cover, WATCH, counts_toward_total=False,
-         path="/admin/photos"),
+    # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total). AA-1254 (S309
+    # UAT D1): it opens the Tours tab listing exactly those tours (admin_photos.TOURS_WITHOUT_COVER_SQL), not the
+    # Overview, where the number appeared nowhere
+    Tile("tours_without_cover", PHOTOS_WRITE, {"cover": "missing", "tab": "tours"}, _tours_without_cover, WATCH,
+         counts_toward_total=False, path="/admin/photos"),
 )
 CAPABILITIES: tuple[str, ...] = tuple(dict.fromkeys(t.capability for t in TILES))
 # The route also opens to ops.read alone: a custom role with it lands on My work (lib/rbac.ts customLanding).
@@ -238,10 +241,14 @@ class DeployHold(BaseModel):
     active_jobs: Optional[int] = None
 
 
+# AA-1254 (S309 UAT D1): the alerts row opens View all on its unread filter, so the list shows the row's count
+UNREAD_ALERTS_HREF = "/admin/notifications?unread=1"
+
+
 class UnreadAlerts(BaseModel):
     count: int
     oldest_at: Optional[datetime] = None
-    href: str = "/admin/notifications"
+    href: str = UNREAD_ALERTS_HREF
 
 
 class Viewing(BaseModel):

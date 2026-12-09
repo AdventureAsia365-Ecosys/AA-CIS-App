@@ -140,3 +140,32 @@ async def test_the_my_work_cover_tile_equals_the_overview_kpi(conn):
     assert totals["tours_covered"] - before["tours_covered"] == 2      # the two-folder tour and the hand-made one
     assert tile["count"] == totals["active_tours"] - totals["tours_covered"]
     assert tile["total"] == totals["active_tours"] and tile["oldest_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_the_cover_tile_opens_a_list_whose_total_is_its_count(conn):
+    """AA-1254 (S309 UAT D1): the Today tile "Live tours without a cover photo" opens Photos › Tours with
+    ?cover=missing; that list holds exactly the tours the tile counts (same served set, same cover test), so its total
+    is the tile's number, and the country filter narrows it to that country's part."""
+    from api.routers import admin_photos as ap
+    req = MagicMock()
+    req.app.state.pool = _OneConnPool(conn)
+    bare = await _raw(conn, "Zz Amber Gorge Walk")
+    await _publish(conn, bare, "Zz Amber Gorge Walk")                       # served, no photo: listed
+    no_rendition = await _raw(conn, "Zz Brindle Salt Flats")
+    await _publish(conn, no_rendition, "Zz Brindle Salt Flats")             # served, photo with no rendition: listed
+    await _served_photo(conn, no_rendition, folder="z", rendition=False)
+    covered = await _raw(conn, "Zz Ostral Twin Lakes")
+    await _publish(conn, covered, "Zz Ostral Twin Lakes")                   # served with a cover: not listed
+    await _served_photo(conn, covered, folder="x")
+    unpublished = await _raw(conn, "Zz Hollow Pine Trail")                  # not served: not listed
+    tile = await ap.tours_without_cover_summary(conn)
+    listed = await ap.tour_coverage(req, cover="missing")
+    assert listed["cover"] == "missing" and listed["total"] == tile["count"] == len(listed["tours"])
+    ids = {t["tour_id"] for t in listed["tours"]}
+    assert {str(bare), str(no_rendition)} <= ids and not ids & {str(covered), str(unpublished)}
+    mine = await ap.tour_coverage(req, country=COUNTRY, cover="missing")
+    assert {t["tour_id"] for t in mine["tours"]} >= {str(bare), str(no_rendition)}
+    assert all(t["country"] == COUNTRY and t["published"] for t in mine["tours"])
+    row = next(t for t in mine["tours"] if t["tour_id"] == str(no_rendition))
+    assert row["photos"] == 0     # the Tours tab counts photos with a small file; this one has none either

@@ -5,6 +5,8 @@ Admin (`/admin/photos`, behind the admin BFF):
                                      rejected, errors; destinations with a cover; the last sync job.
   - GET  ""                       — photos, filter by country / status / Drive folder.
   - GET  /folders?country=        — Drive folders with photo / unmatched counts and matched tour.
+  - GET  /tour-coverage           — photos per active tour; AA-1254 ``?cover=missing``: the live tours without a
+                                     cover (the Today tile's list, same set as its count).
   - GET  /destinations?country=   — destination names for the manual assign picker.
   - GET  /tours?country=          — active tours for the manual assign picker.
   - POST /sync                    — enqueue a `photo_sync` job (admin secret).
@@ -107,10 +109,25 @@ SERVED_TOURS_SQL = (
 # matched photo with its rendition (s3_key_large), and for a hand-made tour the cover staff picked (CIS 505), which is
 # usually not linked by tour_id. The Overview KPI "Tours with photos" and the My work tile "Live tours without a cover
 # photo" both read it (cover_coverage), so the tile's number equals the page's.
+HAS_COVER_SQL = "EXISTS (SELECT 1 FROM shared.v_tour_photos v WHERE v.tour_id = s.tour_id AND v.position = 1)"
 COVER_COVERAGE_SQL = (
     "WITH served AS (" + SERVED_TOURS_SQL + ") "
-    "SELECT count(*) AS live, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM shared.v_tour_photos v "
-    "WHERE v.tour_id = s.tour_id AND v.position = 1)) AS covered FROM served s")
+    "SELECT count(*) AS live, count(*) FILTER (WHERE " + HAS_COVER_SQL + ") AS covered FROM served s")
+
+# AA-1254 (S309 UAT D1): the list the cover tile opens (Tours tab, ?cover=missing): the served tours WITHOUT that
+# cover, from the same served set and the same cover test as COVER_COVERAGE_SQL, so the list's total is the tile's
+# count ($1 master tenant, $2 country or NULL). The photo columns are the Tours tab's (matched photos with a small
+# file); a tour may have such photos and still no cover (no large rendition yet), which the row then shows.
+TOURS_WITHOUT_COVER_SQL = (
+    "WITH served AS (" + SERVED_TOURS_SQL + ") "
+    "SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.duration, TRUE AS published, "
+    "count(p.id) AS photos, (array_agg(p.id::text ORDER BY (p.match_source = 'manual') DESC, p.file_name) "
+    "FILTER (WHERE p.id IS NOT NULL))[1:4] AS sample "
+    "FROM served s JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = s.tour_id "
+    "LEFT JOIN shared.place_photo p ON p.tour_id = rt.tour_id AND p.status = 'matched' AND p.s3_key_small IS NOT NULL "
+    "WHERE NOT " + HAS_COVER_SQL + " AND ($2::text IS NULL OR s.country = $2) "
+    "GROUP BY rt.tour_id, rt.src_name, rt.country, rt.duration "
+    "ORDER BY rt.country, count(p.id), rt.src_name")
 
 
 async def cover_coverage(conn) -> dict:
@@ -249,7 +266,15 @@ async def folders(request: Request, country: Optional[str] = None):
 
 
 @router.get("/tour-coverage", summary="Photos per active tour (gaps first)")
-async def tour_coverage(request: Request, country: Optional[str] = None, only_missing: bool = False):
+async def tour_coverage(request: Request, country: Optional[str] = None, only_missing: bool = False,
+                        cover: Optional[Literal["missing"]] = None):
+    """Photos per active tour. AA-1254 (S309 UAT D1): ``cover=missing`` lists instead the live tours without the
+    cover travellers see, the set the Today tile "Live tours without a cover photo" counts (``only_missing`` does not
+    apply then: the list's total is the tile's number)."""
+    if cover == "missing":
+        rows = await request.app.state.pool.fetch(TOURS_WITHOUT_COVER_SQL, MASTER_TENANT_ID, country or None)
+        out = [{**dict(r), "sample": [_url(i) for i in (r["sample"] or [])]} for r in rows]
+        return {"tours": out, "with_photos": sum(1 for d in out if d["photos"]), "total": len(out), "cover": "missing"}
     rows = await request.app.state.pool.fetch(
         """SELECT rt.tour_id::text AS tour_id, rt.src_name, rt.country, rt.duration,
                   EXISTS (SELECT 1 FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = rt.tour_id) AS published,

@@ -46,7 +46,7 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   ops_open_problems: {},
   review_held_by_policy: { policy: "elephant_riding" },
   place_cards_to_review: { status: "auto_checked" },
-  tours_without_cover: {},
+  tours_without_cover: { cover: "missing", tab: "tours" },   // S309 UAT D1: the list of those tours
 };
 
 // Bands of at most five rows each, so no row hides behind "Show N more".
