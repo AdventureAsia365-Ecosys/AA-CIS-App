@@ -87,17 +87,29 @@ test("choices: every country sorted by name, or the allowed ones; a stored value
   assert.deepEqual(countryChoices("en", { allowed: [] }), []);
 });
 
-test("CountrySelect renders the placeholder, the names and a kept stored value", () => {
+test("CountrySelect server HTML: the placeholder and the stored value by its code, no ICU name (no hydration mismatch)", () => {
+  // react-dom/server renders the server snapshot (not hydrated): names come only in the first client render, because
+  // Node's and the browser's ICU name some countries differently (HK, MO, PS, FK) and React 418 drops the server HTML.
   const html = render(React.createElement(C.CountrySelect, {
     value: "JP", onChange: () => {}, allowed: ["LA", "KH"], "aria-label": "Destination",
   }));
   assert.match(html, /<select[^>]*aria-label="Destination"/);
-  assert.match(html, /<option value="">Choose a country<\/option><option value="KH">Cambodia<\/option><option value="LA">Laos<\/option>/);
-  assert.match(html, /<option value="JP" disabled=""( selected="")?>Japan \(not offered here\)<\/option>/);
+  assert.match(html, /<option value="">Choose a country<\/option><option value="JP" disabled=""( selected="")?>JP \(not offered here\)<\/option><\/select>/);
+  assert.doesNotMatch(html, /Cambodia|Laos|Japan/);
+  const hk = render(React.createElement(C.CountrySelect, { value: "hk", onChange: () => {} }));
+  assert.match(hk, /<option value="HK"( selected="")?>HK<\/option>/);
   const filter = render(React.createElement(C.CountrySelect, { defaultValue: "", placeholder: "All countries", allowed: ["TH"] }));
-  assert.match(filter, /<option value=""( selected="")?>All countries<\/option><option value="TH">Thailand<\/option>/);
+  assert.match(filter, /<option value=""( selected="")?>All countries<\/option><\/select>/);
   const none = render(React.createElement(C.CountrySelect, { value: "", onChange: () => {}, allowed: [] }));
   assert.match(none, /<option value=""( selected="")?>No country can be chosen here<\/option>/);
+  const old = render(React.createElement(C.CountrySelect, { value: "VNM", onChange: () => {} }));
+  assert.match(old, /<option value="VNM" disabled=""( selected="")?>VNM \(not a country code\)<\/option>/);
+});
+
+test("CountrySelect source: names and the full list only after hydration", () => {
+  const src = readFileSync(join(CORE, "CountrySelect.tsx"), "utf8");
+  assert.match(src, /const hydrated = useHydrated\(\);/);
+  assert.match(src, /const choices = hydrated \? all : all\.filter/);
 });
 
 test("the country picker and its rules are in the kit barrel", () => {

@@ -16,10 +16,15 @@
 // - The first option has the empty value: `placeholder` (default "Choose a country"), so an empty record and a filter
 //   with no country both read as a sentence.
 // - Every native <select> prop passes through to the kit `Select` (value, onChange, name, disabled, aria-*, size…).
+// - Names only after hydration: the server's ICU and the browser's do not name every country the same ("Hong Kong SAR
+//   China" in Node, "Hong Kong" in Chromium), and a text mismatch makes React drop the server HTML (error 418: the
+//   theme set before paint was lost with it). The server HTML and the hydrating render hold the placeholder and the
+//   stored value by its code only; the names and the full list come in the next client render.
 
-import { countryChoices } from "./country";
+import { countryChoices, countryCode } from "./country";
 import { COUNTRY_MESSAGES } from "./country.messages";
 import { Select, type SelectProps } from "./FormControls";
+import { useHydrated } from "./useHydrated";
 import { useLang, useT } from "./useI18n";
 
 export type CountrySelectProps = Omit<SelectProps, "options" | "children"> & {
@@ -31,8 +36,13 @@ export function CountrySelect({ allowed, value, defaultValue, placeholder, ...re
   const t = useT(COUNTRY_MESSAGES);
   const lang = useLang();
   const current = typeof value === "string" ? value : typeof defaultValue === "string" ? defaultValue : null;
-  const choices = countryChoices(lang, { allowed, current });
-  const offered = choices.some((c) => c.selectable);
+  const hydrated = useHydrated();
+  const all = countryChoices(lang, { allowed, current });
+  const offered = all.some((c) => c.selectable);
+  const stored = countryCode(current) || (current ?? "").trim();
+  // Before hydration: the stored value only, named by its code (identical on the server and the client).
+  const choices = hydrated ? all : all.filter((c) => c.code === stored);
+  const name = (c: (typeof all)[number]) => (hydrated ? c.name : c.code);
   return (
     <Select
       {...rest}
@@ -41,7 +51,7 @@ export function CountrySelect({ allowed, value, defaultValue, placeholder, ...re
       placeholder={offered ? (placeholder ?? t("choose")) : t("noneOffered")}
       options={choices.map((c) => ({
         value: c.code,
-        label: c.selectable ? c.name : c.reason === "unknown" ? t("unknownOption", c.code) : t("notOfferedOption", c.name),
+        label: c.selectable ? name(c) : c.reason === "unknown" ? t("unknownOption", c.code) : t("notOfferedOption", name(c)),
         disabled: !c.selectable,
       }))}
     />
