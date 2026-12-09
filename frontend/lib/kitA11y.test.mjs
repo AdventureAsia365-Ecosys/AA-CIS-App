@@ -69,9 +69,13 @@ before(async () => {
   I = await load("useI18n.mjs");
   M = await load("kit.messages.mjs");
   L = await load("LangSwitch.mjs");
-  // Two app (non-core) dictionaries, transpiled beside the core with their i18n import pointed at it.
+  // Two app (non-core) dictionaries, transpiled beside the core with their i18n import pointed at it (and the shell's
+  // product name, lib/productName.ts, beside them).
+  writeFileSync(join(dir, "productName.mjs"), ts.transpileModule(readFileSync(join(FRONTEND, "lib", "productName.ts"), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
   for (const [rel, out] of [[["shell.messages.ts"], "shell.messages.mjs"], [["..", "admin", "photos", "messages.ts"], "photos.messages.mjs"]]) {
-    const src = readFileSync(join(FRONTEND, "app", "_kit", ...rel), "utf8").replace(/(["'])(?:\.\/|\.\.\/\.\.\/_kit\/)core\/i18n\1/, '"./i18n.mjs"');
+    const src = readFileSync(join(FRONTEND, "app", "_kit", ...rel), "utf8").replace(/(["'])(?:\.\/|\.\.\/\.\.\/_kit\/)core\/i18n\1/, '"./i18n.mjs"')
+      .replace(/(["'])\.\.\/\.\.\/lib\/productName\1/, '"./productName.mjs"');
     writeFileSync(join(dir, out), ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
   }
   SH = (await load("shell.messages.mjs")).SHELL_MESSAGES;

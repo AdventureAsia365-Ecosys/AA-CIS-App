@@ -25,6 +25,7 @@ The opened states today:
 | `drawer-open` | The Drawer the table opens on a row click |
 | `infotip-open` | The info bubble next to a KPI label |
 | `needs-retried` | NeedsYouNow after Retry on the failed source |
+| `tabs-more-open` | Tabs v2: the "More" list of the track strip, open, first item focused |
 
 All files live in `tests/e2e/visual/kit-baselines/`. A new gallery entry is picked up from the page, so it needs a
 baseline the day it lands. A state that needs a click works the same way: the control (or region) that opens it

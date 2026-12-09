@@ -21,7 +21,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { RefreshCw, MapPin, AlertTriangle, CheckCircle2, Route } from "lucide-react";
 import {
   Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
-  Section, mono,
+  Section, mono, Callout,
   Select,
   LinkButton, useConfirm, SPACE, TYPE, ReadOnlyProvider, WriteOnly, useCanWrite,
 } from "../../_kit";
@@ -197,20 +197,16 @@ export default function PlacesPage() {
     <PageFrame>
       {confirmDialog}
       <PageHeader
-        title={t("title")}
         description={t("description")}
         actions={<Button onClick={() => { loadCoverage(); if (tab === "validity") loadValidity(); }} size="sm">
           <RefreshCw size={13} /> {t("refresh")}</Button>}
       />
 
       {error && (
-        <Section style={{ marginBottom: SPACE.lg, borderColor: K.dangerBorder, background: K.dangerTint }}>
-          <span style={{ color: K.danger, fontSize: TYPE.small }}>{error}</span>{" "}
-          <LinkButton tone="muted" weight="regular" onClick={() => setError(null)}>{t("dismiss")}</LinkButton>
-        </Section>
+        <Callout tone="danger" role="alert" onDismiss={() => setError(null)} style={{ marginBottom: SPACE.lg }}>{error}</Callout>
       )}
 
-      <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} /></div>
+      <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={TABS.map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} urlParam="tab" /></div>
 
       {tab === "coverage" && (
         <>

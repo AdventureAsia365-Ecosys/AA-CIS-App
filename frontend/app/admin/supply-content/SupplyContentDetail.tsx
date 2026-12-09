@@ -32,6 +32,7 @@ import {
   K,
   Modal,
   PageHeader,
+  usePageIa,
   adminHeaders,
   mono,
   useAdminIdentity,
@@ -85,6 +86,7 @@ function whenBlocked(blockers: string[], text: string): string | undefined {
 export default function SupplyContentDetail({ entityId }: { entityId: string }) {
   const t = useT(SC);
   const st = useSupplyText();
+  const ia = usePageIa();
   const { formatDateTime } = useFormat();
   const toast = useToast();
   const qc = useQueryClient();
@@ -111,13 +113,14 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
 
   const d = q.data;
   const title = d ? (d.entity.title || d.entity.source_id) : t("title");
-  const crumbs = [{ label: t("cisContent") }, { label: t("assets") }, { label: t("title"), href: "/admin/supply-content" }, { label: d ? title : "…" }];
+  // S300 UI audit X-5: no in-page crumb trail; the way back is the list's nav name (the shell's IA entry of this route).
+  const back = { href: "/admin/supply-content", label: ia?.title ?? t("title") };
 
   if (q.isError) {
     const status = (q.error as { status?: number }).status;
     return (
       <Shell>
-        <PageHeader title={t("title")} breadcrumbs={crumbs.slice(0, 3)} />
+        <PageHeader back={back} />
         <div data-testid="supply-error" style={{ ...card, color: status === 404 ? K.body : K.danger }}>
           {status === 404 || status === 422
             ? t("notFound")
@@ -127,7 +130,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
       </Shell>
     );
   }
-  if (!d) return <Shell><PageHeader title={t("title")} breadcrumbs={crumbs} /><div style={{ ...card, color: K.muted }}>{t("loading")}</div></Shell>;
+  if (!d) return <Shell><PageHeader back={back} /><div style={{ ...card, color: K.muted }}>{t("loading")}</div></Shell>;
 
   const { entity, current_draft: draft, published, media } = d;
   // A stale entity (newer facts applied) or an unpublished one whose facts moved on can never take the same
@@ -143,7 +146,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
     <Shell>
       <PageHeader
         title={title}
-        breadcrumbs={crumbs}
+        back={back}
         description={`${st.type[entity.entity_type]}${entity.service_type ? ` · ${entity.service_type}` : ""}${entity.country_code ? ` · ${entity.country_code}` : ""}${t("bookingId", entity.source_id)}`}
         actions={
           <>

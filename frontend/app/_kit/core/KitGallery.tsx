@@ -18,7 +18,8 @@
 // step, the spacing steps and the radius table (tokens.ts TYPE / TEXT, SPACE_STEPS / space(), RADIUS). AA-1234 adds the
 // KpiTile v2 tiles (link, grouped number, delta, target, sparkline, not enough data) and the NeedsYouNow states: two
 // sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
-// next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them.
+// next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. Tabs v2, Callout,
+// PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -36,6 +37,7 @@ import {
 import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
+import { NavPatternEntries } from "./KitGalleryNav";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
 import { NeedsYouNow } from "./NeedsYouNow";
@@ -677,6 +679,8 @@ export function KitGallery() {
           </div>
         </div>
       </Entry>
+
+      <NavPatternEntries Entry={Entry} />
 
       <Entry id="table" title={t("tableTitle")}>
         <TableDemo />

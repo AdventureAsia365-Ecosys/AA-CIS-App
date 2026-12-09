@@ -130,8 +130,6 @@ export default function SupplyContentList() {
   return (
     <PageFrame>
       <PageHeader
-        title={t("title")}
-        breadcrumbs={[{ label: t("cisContent") }, { label: t("assets") }, { label: t("title") }]}
         description={t("listDescription")}
         actions={
           <Button variant="secondary" size="sm" onClick={refresh} disabled={list.isFetching}>
