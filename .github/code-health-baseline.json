@@ -352,7 +352,6 @@
   "frontend/app/_kit/core/Buttons.tsx::ListButton": 13,
   "frontend/app/_kit/core/Buttons.tsx::SegmentedControl.map()": 11,
   "frontend/app/_kit/core/DataTable.tsx::DataTable": 61,
-  "frontend/app/_kit/core/DataTable.tsx::DataTable.map().map()#2": 11,
   "frontend/app/_kit/core/DateField.tsx::DateField": 18,
   "frontend/app/_kit/core/DateText.tsx::DateText": 12,
   "frontend/app/_kit/core/FilterBar.tsx::FilterBar": 22,
