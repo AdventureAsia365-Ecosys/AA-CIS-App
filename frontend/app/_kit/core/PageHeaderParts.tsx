@@ -77,6 +77,14 @@ export function usePageIa(): PageIa | null {
   return useContext(PageIaContext);
 }
 
+/** The header's title and tab section: the page's own, else (no `title` passed) the route's IA entry. An explicit
+ *  title never borrows the IA section. */
+export function useHeaderTitle(title: ReactNode | undefined, section: string | undefined): { title: ReactNode; section?: string } {
+  const ia = usePageIa();
+  if (title !== undefined) return { title, section };
+  return { title: ia?.title ?? "", section: section ?? ia?.section ?? undefined };
+}
+
 /** A detail page's way back to its list: "← Back to <label>" above the title. */
 export type PageBack = { href: string; label: string };
 

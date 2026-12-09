@@ -649,7 +649,6 @@
   "api/services/staff_directory.py": 1059,
   "api/services/usage_explorer.py": 824,
   "frontend/app/_kit/core/DataTable.tsx": 880,
-  "frontend/app/_kit/core/primitives.tsx": 955,
   "frontend/app/admin/_components/BrandIdentityEditor.tsx": 851,
   "frontend/app/admin/_components/TourDetailPanelV2.tsx": 881,
   "frontend/app/admin/atom-curation/page.tsx": 1268,

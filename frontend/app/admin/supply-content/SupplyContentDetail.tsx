@@ -83,10 +83,16 @@ function whenBlocked(blockers: string[], text: string): string | undefined {
   return blockers.length ? text : undefined;
 }
 
+/** S300 UI audit X-5: no in-page crumb trail; the way back is the list's nav name (the shell's IA entry of this route). */
+function useSupplyListBack(fallback: string) {
+  const ia = usePageIa();
+  return { href: "/admin/supply-content", label: ia?.title ?? fallback };
+}
+
 export default function SupplyContentDetail({ entityId }: { entityId: string }) {
   const t = useT(SC);
   const st = useSupplyText();
-  const ia = usePageIa();
+  const back = useSupplyListBack(t("title"));
   const { formatDateTime } = useFormat();
   const toast = useToast();
   const qc = useQueryClient();
@@ -113,8 +119,6 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
 
   const d = q.data;
   const title = d ? (d.entity.title || d.entity.source_id) : t("title");
-  // S300 UI audit X-5: no in-page crumb trail; the way back is the list's nav name (the shell's IA entry of this route).
-  const back = { href: "/admin/supply-content", label: ia?.title ?? t("title") };
 
   if (q.isError) {
     const status = (q.error as { status?: number }).status;

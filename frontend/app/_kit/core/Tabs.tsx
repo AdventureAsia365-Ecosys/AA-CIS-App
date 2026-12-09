@@ -156,6 +156,48 @@ function NavStyles() {
 
 const MORE_PANEL_WIDTH = 220;
 
+/** The "More" button's words: the active tab's label when it is behind the button (plain text labels only). */
+function moreLabelOf(items: TabItem[], active: string): string | null {
+  const label = items.find((it) => it.key === active)?.label;
+  return typeof label === "string" || typeof label === "number" ? String(label) : null;
+}
+
+/** The "More" button looks like a tab of its strip (selected while the active tab is behind it). */
+function moreButtonLook(underline: boolean, on: boolean): { className: string; style: React.CSSProperties } {
+  if (underline) return { className: `${BUTTON_CLASS} aa-kit-tab`, style: underlineTabStyle(on) };
+  return { className: BUTTON_CLASS, style: { ...trackTabStyle(on), display: "inline-flex", alignItems: "center" } };
+}
+
+function moreItemStyle(sel: boolean, disabled?: boolean): React.CSSProperties {
+  return {
+    display: "flex", width: "100%", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, textAlign: "left",
+    fontSize: TYPE.small, fontFamily: sans, border: "none", background: "transparent", textDecoration: "none",
+    boxSizing: "border-box", fontWeight: sel ? 600 : 400, color: sel ? K.ink : K.body,
+    cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
+  };
+}
+
+/** One entry of the "More" list: a link (links variant) or a button that picks the tab. */
+function MoreItem({ it, sel, onPick, linkAs }: { it: TabItem; sel: boolean; onPick: (k: string) => void; linkAs?: KitLinkComponent }) {
+  const count = it.count != null && <span style={{ marginLeft: "auto", fontSize: TYPE.caption, color: K.muted2 }}>{it.count}</span>;
+  if (it.href !== undefined) {
+    return (
+      <KitLink linkAs={linkAs} href={it.href} className="aa-kit-tabmore-item" style={moreItemStyle(sel)}
+        aria-current={sel ? "page" : undefined} data-kit-tabmore-item="">
+        {it.label}
+        {count}
+      </KitLink>
+    );
+  }
+  return (
+    <button type="button" className="aa-kit-tabmore-item" data-kit-tabmore-item="" aria-current={sel ? "true" : undefined}
+      disabled={it.disabled} title={it.title} onClick={() => onPick(it.key)} style={moreItemStyle(sel, it.disabled)}>
+      {it.label}
+      {count}
+    </button>
+  );
+}
+
 /** The "More" disclosure: a button after the strip and, open, a list of the overflow tabs (buttons, or links). */
 function TabsMore({
   items,
@@ -176,9 +218,8 @@ function TabsMore({
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLUListElement>(null);
   const open = pos !== null;
-  const current = items.find((it) => it.key === active);
-  const currentLabel = current && (typeof current.label === "string" || typeof current.label === "number")
-    ? String(current.label) : null;
+  const on = items.some((it) => it.key === active);
+  const currentLabel = moreLabelOf(items, active);
 
   useEffect(() => {
     if (!open) return;
@@ -220,12 +261,7 @@ function TabsMore({
     setPos({ top: r.bottom + 4, left });
   }
 
-  const on = !!current;
-  const itemStyle: React.CSSProperties = {
-    display: "flex", width: "100%", alignItems: "center", gap: SPACE.sm, padding: `${SPACE.sm} ${SPACE.md}`, textAlign: "left",
-    fontSize: TYPE.small, fontFamily: sans, border: "none", background: "transparent", color: K.body,
-    textDecoration: "none", cursor: "pointer", boxSizing: "border-box",
-  };
+  const look = moreButtonLook(underline, on);
   return (
     <div data-kit-tabs-more="" style={{ flexShrink: 0, display: "flex", alignItems: underline ? "flex-start" : "center" }}>
       <ButtonStyles />
@@ -237,8 +273,8 @@ function TabsMore({
         aria-controls={open ? listId : undefined}
         data-kit-tab-active={on ? "true" : undefined}
         onClick={toggle}
-        className={underline ? `${BUTTON_CLASS} aa-kit-tab` : BUTTON_CLASS}
-        style={underline ? underlineTabStyle(on) : { ...trackTabStyle(on), display: "inline-flex", alignItems: "center" }}
+        className={look.className}
+        style={look.style}
       >
         <span className="aa-kit-tab__label" style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
           {currentLabel ? t("tabsMoreWith", currentLabel) : t("tabsMore")}
@@ -260,28 +296,9 @@ function TabsMore({
             background: K.surfaceRaised, boxShadow: K.elev2,
           }}
         >
-          {items.map((it) => {
-            const sel = it.key === active;
-            const style = { ...itemStyle, fontWeight: sel ? 600 : 400, color: sel ? K.ink : K.body };
-            return (
-              <li key={it.key}>
-                {it.href !== undefined ? (
-                  <KitLink linkAs={linkAs} href={it.href} className="aa-kit-tabmore-item" style={style}
-                    aria-current={sel ? "page" : undefined} data-kit-tabmore-item="">
-                    {it.label}
-                    {it.count != null && <span style={{ marginLeft: "auto", fontSize: TYPE.caption, color: K.muted2 }}>{it.count}</span>}
-                  </KitLink>
-                ) : (
-                  <button type="button" className="aa-kit-tabmore-item" data-kit-tabmore-item="" aria-current={sel ? "true" : undefined}
-                    disabled={it.disabled} title={it.title} onClick={() => onPick(it.key)}
-                    style={{ ...style, cursor: it.disabled ? "not-allowed" : "pointer", opacity: it.disabled ? 0.5 : 1 }}>
-                    {it.label}
-                    {it.count != null && <span style={{ marginLeft: "auto", fontSize: TYPE.caption, color: K.muted2 }}>{it.count}</span>}
-                  </button>
-                )}
-              </li>
-            );
-          })}
+          {items.map((it) => (
+            <li key={it.key}><MoreItem it={it} sel={it.key === active} onPick={onPick} linkAs={linkAs} /></li>
+          ))}
         </ul>
       )}
     </div>
@@ -336,20 +353,7 @@ function TabLabel({ t }: { t: TabItem }) {
   );
 }
 
-export function Tabs({
-  tabs,
-  active,
-  onChange,
-  variant = "track",
-  ariaLabel,
-  gap = 24,
-  testId,
-  style,
-  className,
-  urlParam,
-  overflowAfter,
-  linkAs,
-}: {
+export type TabsProps = {
   tabs: TabItem[];
   active: string;
   /** track / underline: called with the picked key (required there); links: optional (the link navigates). */
@@ -372,37 +376,64 @@ export function Tabs({
   overflowAfter?: number;
   /** links: this strip's link component (default: the app's KitLinkProvider, else a plain <a>). */
   linkAs?: KitLinkComponent;
-}) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+};
+
+/** What every strip look renders from: the visible tabs, the tab stop, the handlers, the strip ref and its fade. */
+type StripModel = {
+  visible: TabItem[];
+  active: string;
+  current: number;
+  tabStop: number;
+  pick: (k: string) => void;
+  onKey: (e: React.KeyboardEvent<HTMLButtonElement>, from: number) => void;
+  stripFade: React.CSSProperties;
+  ariaLabel?: string;
+  /** The "More" disclosure, or null when every tab is visible. */
+  more: React.ReactNode;
+};
+
+/** The first enabled tab when the active one is hidden, disabled or unknown (one tab stop in the tablist). */
+function tabStopOf(visible: TabItem[], current: number): number {
+  return current >= 0 && !visible[current].disabled ? current : visible.findIndex((t) => !t.disabled);
+}
+
+/** The strip's ref callback (kept out of the model: a value used as `ref` is a ref to the React compiler lint). */
+type StripRef = (el: HTMLElement | null) => void;
+
+function useStripModel(p: TabsProps): [StripModel, StripRef] {
+  const { tabs, active, onChange, overflowAfter, linkAs, ariaLabel } = p;
   const [attachStrip, stripFade] = useTabStrip(active);
-  const links = variant === "links";
-  useTabUrl(links ? undefined : urlParam, active, tabs.filter((t) => !t.disabled).map((t) => t.key), onChange);
   const { visible, more } = splitOverflow(tabs, overflowAfter);
   const pick = (k: string) => {
     if (k !== active) onChange?.(k);
   };
-  const moreMenu = more.length > 0
-    ? <TabsMore items={more} active={active} onPick={pick} underline={variant !== "track"} linkAs={linkAs} />
-    : null;
+  const current = visible.findIndex((t) => t.key === active);
   // Both tab variants are an ARIA tab list (AA-1008 S6f: the track variant too, so a test or a screen reader finds a
   // tab by role "tab", never "button"): one tab stop (the active tab), arrow keys move and select (automatic
   // activation); ArrowUp / ArrowDown are left to the page (a horizontal list).
-  const current = visible.findIndex((t) => t.key === active);
-  const tabStop = current >= 0 && !visible[current].disabled ? current : visible.findIndex((t) => !t.disabled);
   const onKey = (e: React.KeyboardEvent<HTMLButtonElement>, from: number) => {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") return;
     const i = rovingTarget(visible, from, e.key);
     if (i === null) return;
     e.preventDefault();
     if (i < 0) return;
-    refs.current[i]?.focus();
+    // The strip's own tabs, in order (no refs: the tab list is the button's parent).
+    e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(':scope > [role="tab"]')[i]?.focus();
     pick(visible[i].key);
   };
-  // The focus ring is drawn around each tab's label (Buttons.tsx, .aa-kit-tab__label) and reaches 4px past it; the
-  // strip scrolls sideways (overflow clips), so it keeps 4px of room on the top / left / right, taken back with
-  // negative margins so the tabs stay where they were. The bottom is left alone (the label ring fits in the tab's
-  // 10px bottom padding), so a bottom margin or baseline from `className` keeps working.
-  const underlineStrip: React.CSSProperties = {
+  const moreMenu = more.length > 0
+    ? <TabsMore items={more} active={active} onPick={pick} underline={p.variant === "underline" || p.variant === "links"} linkAs={linkAs} />
+    : null;
+  const model = { visible, active, current, tabStop: tabStopOf(visible, current), pick, onKey, stripFade, ariaLabel, more: moreMenu };
+  return [model, attachStrip];
+}
+
+/** The focus ring is drawn around each tab's label (Buttons.tsx, .aa-kit-tab__label) and reaches 4px past it; the
+ *  strip scrolls sideways (overflow clips), so it keeps 4px of room on the top / left / right, taken back with
+ *  negative margins so the tabs stay where they were. The bottom is left alone (the label ring fits in the tab's 10px
+ *  bottom padding), so a bottom margin or baseline from `className` keeps working. */
+function underlineStrip(gap: number, fade: React.CSSProperties): React.CSSProperties {
+  return {
     display: "flex",
     gap,
     maxWidth: `calc(100% + ${2 * TAB_RING_ROOM}px)`,
@@ -414,15 +445,39 @@ export function Tabs({
     marginLeft: -TAB_RING_ROOM,
     marginRight: -TAB_RING_ROOM,
     fontFamily: sans,
-    ...stripFade,
+    ...fade,
   };
-  if (links) {
-    const nav = (
-      <nav ref={attachStrip} aria-label={ariaLabel} data-testid={more.length ? undefined : testId}
-        className={more.length ? undefined : className} style={more.length ? underlineStrip : { ...underlineStrip, ...style }}>
+}
+
+/** Where the outer hooks go: on the strip itself, or (with "More") on the box that holds the strip and the button. */
+type Outer = { testId?: string; className?: string; style?: React.CSSProperties };
+
+function outerOf(m: StripModel, o: Outer): { strip: Outer; box: Outer } {
+  return m.more ? { strip: {}, box: o } : { strip: o, box: {} };
+}
+
+/** underline / links with "More": the strip and the button side by side. */
+function WithMore({ m, box, gap, children }: { m: StripModel; box: Outer; gap: number; children: React.ReactNode }) {
+  if (!m.more) return <>{children}</>;
+  return (
+    <div data-testid={box.testId} className={box.className} style={{ display: "flex", gap, alignItems: "flex-start", minWidth: 0, ...box.style }}>
+      <div style={{ minWidth: 0, flex: "0 1 auto" }}>{children}</div>
+      {m.more}
+    </div>
+  );
+}
+
+function LinkStrip({ m, stripRef, linkAs, gap, outer }: {
+  m: StripModel; stripRef: StripRef; linkAs?: KitLinkComponent; gap: number; outer: Outer;
+}) {
+  const { strip, box } = outerOf(m, outer);
+  return (
+    <WithMore m={m} box={box} gap={gap}>
+      <nav ref={stripRef} aria-label={m.ariaLabel} data-testid={strip.testId} className={strip.className}
+        style={{ ...underlineStrip(gap, m.stripFade), ...strip.style }}>
         <NavStyles />
-        {visible.map((t) => {
-          const on = t.key === active;
+        {m.visible.map((t) => {
+          const on = t.key === m.active;
           return (
             <KitLink key={t.key} linkAs={linkAs} href={t.href ?? "#"} title={t.title} className="aa-kit-tablink"
               aria-current={on ? "page" : undefined} data-kit-tab-active={on ? "true" : undefined}
@@ -432,74 +487,59 @@ export function Tabs({
           );
         })}
       </nav>
-    );
-    if (!moreMenu) return nav;
-    return (
-      <div data-testid={testId} className={className} style={{ display: "flex", gap, alignItems: "flex-start", minWidth: 0, ...style }}>
-        <div style={{ minWidth: 0, flex: "0 1 auto" }}>{nav}</div>
-        {moreMenu}
-      </div>
-    );
-  }
-  if (variant === "underline") {
-    const list = (
-      <div
-        ref={attachStrip}
-        role="tablist"
-        aria-label={ariaLabel}
-        data-testid={moreMenu ? undefined : testId}
-        className={moreMenu ? undefined : className}
-        style={moreMenu ? underlineStrip : { ...underlineStrip, ...style }}
-      >
-        {visible.map((t, i) => {
-          const on = i === current;
-          return (
-            <button
-              key={t.key}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              data-kit-tab-active={on ? "true" : undefined}
-              disabled={t.disabled}
-              title={t.title}
-              tabIndex={i === tabStop ? 0 : -1}
-              onClick={() => pick(t.key)}
-              onKeyDown={(e) => onKey(e, i)}
-              className={`${BUTTON_CLASS} aa-kit-tab`}
-              style={underlineTabStyle(on, t.disabled)}
-            >
-              <TabLabel t={t} />
-            </button>
-          );
-        })}
-      </div>
-    );
-    return (
-      <>
-        <ButtonStyles />
-        {moreMenu ? (
-          <div data-testid={testId} className={className} style={{ display: "flex", gap, alignItems: "flex-start", minWidth: 0, ...style }}>
-            <div style={{ minWidth: 0, flex: "0 1 auto" }}>{list}</div>
-            {moreMenu}
-          </div>
-        ) : list}
-      </>
-    );
-  }
+    </WithMore>
+  );
+}
+
+/** One tab of a tablist (track or underline look). */
+function TabButton({ m, t, i, underline }: { m: StripModel; t: TabItem; i: number; underline: boolean }) {
+  const on = i === m.current;
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={on}
+      data-kit-tab-active={on ? "true" : undefined}
+      disabled={t.disabled}
+      title={t.title}
+      tabIndex={i === m.tabStop ? 0 : -1}
+      onClick={() => m.pick(t.key)}
+      onKeyDown={(e) => m.onKey(e, i)}
+      className={underline ? `${BUTTON_CLASS} aa-kit-tab` : undefined}
+      style={underline ? underlineTabStyle(on, t.disabled) : trackTabStyle(on, t.disabled)}
+    >
+      {underline ? <TabLabel t={t} /> : t.label}
+    </button>
+  );
+}
+
+function UnderlineStrip({ m, stripRef, gap, outer }: { m: StripModel; stripRef: StripRef; gap: number; outer: Outer }) {
+  const { strip, box } = outerOf(m, outer);
+  return (
+    <>
+      <ButtonStyles />
+      <WithMore m={m} box={box} gap={gap}>
+        <div ref={stripRef} role="tablist" aria-label={m.ariaLabel} data-testid={strip.testId} className={strip.className}
+          style={{ ...underlineStrip(gap, m.stripFade), ...strip.style }}>
+          {m.visible.map((t, i) => <TabButton key={t.key} m={m} t={t} i={i} underline />)}
+        </div>
+      </WithMore>
+    </>
+  );
+}
+
+function TrackStrip({ m, stripRef, testId }: { m: StripModel; stripRef: StripRef; testId?: string }) {
   const track = (
     <div
-      ref={attachStrip}
+      ref={stripRef}
       role="tablist"
-      aria-label={ariaLabel}
-      data-testid={moreMenu ? undefined : testId}
+      aria-label={m.ariaLabel}
+      data-testid={m.more ? undefined : testId}
       style={{
         display: "flex",
         gap: SPACE.xs,
-        padding: moreMenu ? 0 : SPACE.xs,
-        background: moreMenu ? "transparent" : K.line2,
+        padding: m.more ? 0 : SPACE.xs,
+        background: m.more ? "transparent" : K.line2,
         borderRadius: RADIUS.md,
         width: "fit-content",
         // S252 — more tabs than fit on a phone scroll inside the bar (like adminUi.TabBar since S224); the page never
@@ -507,35 +547,13 @@ export function Tabs({
         maxWidth: "100%",
         overflowX: "auto",
         fontFamily: sans,
-        ...stripFade,
+        ...m.stripFade,
       }}
     >
-      {visible.map((t, i) => {
-        const on = active === t.key;
-        return (
-          <button
-            key={t.key}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            data-kit-tab-active={on ? "true" : undefined}
-            disabled={t.disabled}
-            title={t.title}
-            tabIndex={i === tabStop ? 0 : -1}
-            onClick={() => pick(t.key)}
-            onKeyDown={(e) => onKey(e, i)}
-            style={trackTabStyle(on, t.disabled)}
-          >
-            {t.label}
-          </button>
-        );
-      })}
+      {m.visible.map((t, i) => <TabButton key={t.key} m={m} t={t} i={i} underline={false} />)}
     </div>
   );
-  if (!moreMenu) return track;
+  if (!m.more) return track;
   // With "More", the grey track holds the strip and the button together (the button is not a tab: it sits beside the
   // tablist, so the tablist keeps only tab children).
   return (
@@ -544,7 +562,17 @@ export function Tabs({
       width: "fit-content", maxWidth: "100%", alignItems: "center", fontFamily: sans,
     }}>
       <div style={{ minWidth: 0, flex: "0 1 auto", display: "flex" }}>{track}</div>
-      {moreMenu}
+      {m.more}
     </div>
   );
+}
+
+export function Tabs(props: TabsProps) {
+  const { tabs, active, onChange, variant, urlParam, testId, className, style, linkAs } = props;
+  const gap = props.gap ?? 24;
+  useTabUrl(variant === "links" ? undefined : urlParam, active, tabs.filter((t) => !t.disabled).map((t) => t.key), onChange);
+  const [m, stripRef] = useStripModel(props);
+  if (variant === "links") return <LinkStrip m={m} stripRef={stripRef} linkAs={linkAs} gap={gap} outer={{ testId, className, style }} />;
+  if (variant === "underline") return <UnderlineStrip m={m} stripRef={stripRef} gap={gap} outer={{ testId, className, style }} />;
+  return <TrackStrip m={m} stripRef={stripRef} testId={testId} />;
 }

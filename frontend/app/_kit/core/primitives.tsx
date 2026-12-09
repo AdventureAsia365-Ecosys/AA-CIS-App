@@ -23,7 +23,7 @@ import { ButtonSizeScope } from "./Buttons";
 import { KIT_MESSAGES } from "./kit.messages";
 import { Badge, type Tone } from "./Badge";
 import { PageHeaderStyles } from "./PageHeaderStyles";
-import { HeaderBack, HeaderCrumbs, titleHooks, usePageIa, type Crumb, type PageBack } from "./PageHeaderParts";
+import { HeaderBack, HeaderCrumbs, titleHooks, useHeaderTitle, type Crumb, type PageBack } from "./PageHeaderParts";
 import { useT } from "./useI18n";
 
 // ── Breadcrumb (AA-831) ───────────────────────────────────────────────────────
@@ -378,9 +378,7 @@ export function PageHeader({
   // Description AND actions = the "stack" kind (its actions get their own row on a phone, S241). Layout: CSS classes
   // (PageHeaderStyles.tsx, AA-1131), so the server HTML is right on a phone and an inline style never wins over it.
   const stack = !!description && !!actions;
-  const ia = usePageIa();
-  const title = titleProp ?? ia?.title ?? "";
-  const section = sectionProp ?? (titleProp === undefined ? ia?.section ?? undefined : undefined);
+  const { title, section } = useHeaderTitle(titleProp, sectionProp);
   return (
     <>
       <PageHeaderStyles />
