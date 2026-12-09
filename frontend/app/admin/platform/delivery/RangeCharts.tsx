@@ -11,14 +11,14 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  Button, CHART_TOOLTIP, DataTable, DateField, K, Pressable, Section, SegmentedControl, Select, controlStyle, formatDay,
+  Button, CHART, CHART_SERIES, CHART_TOOLTIP, DataTable, STATUS, DateField, K, Pressable, Section, SegmentedControl, Select, controlStyle, formatDay,
   useFormat, useLang, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import { fmtHours, type DeliveryApp } from "@/lib/deliveryMetrics";
 import type { ChurnRow, GitWindow, QueueReason, QueueSection } from "@/lib/deliveryActivity";
 import {
-  FLOW_POINTS, PRESETS, SERIES_VARS, TREND_METRICS, Y_AXIS, appTrendRows, customProblem, flowSteps, histRows,
+  FLOW_POINTS, PRESETS, TREND_METRICS, Y_AXIS, appTrendRows, customProblem, flowSteps, histRows,
   parseRange, rangeParams, rangeWhen, squarify, trendRows, weeklyRows, windowNote, type RangeMeta, type RangeProblem,
   type RangeWindow, type TrendMetric,
 } from "@/lib/deliveryRange";
@@ -26,8 +26,9 @@ import { RANGE } from "./range.messages";
 
 const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 const row = { display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" } as const;
-// AA-1135 follow-up: the DORA trend series (lib/deliveryRange SERIES_VARS: six hues apart in both themes)
-const SERIES = SERIES_VARS;
+// AA-1232: the DORA trend series are the kit chart slots (core/chart.ts), in their fixed order; they replace the
+// status hues this page used to borrow ("series 5" was the error red).
+const SERIES = CHART_SERIES;
 // the custom range's two date boxes: the kit control look, the width of their 150 px wrapper
 const DATE_BOX = { ...controlStyle("sm"), width: "100%" } as const;
 
@@ -168,19 +169,21 @@ export function SortPicker({ value, metrics, onChange }: {
 
 function useSeriesColors(n: number): string[] {
   const vars = Object.fromEntries(SERIES.map((v, i) => [`c${i}`, v]));
-  const c = useChartColors({ ...vars, axis: "--aa-muted" }) as Record<string, string>;
+  const c = useChartColors(vars) as Record<string, string>;
   return Array.from({ length: n }, (_, i) => c[`c${i % SERIES.length}`]);
 }
 
+// AA-1230: a chart drawn inside an aria-hidden wrapper (its numbers are in the table beside it) has no keyboard layer,
+// so it is never a hidden tab stop (axe aria-hidden-focus).
 function TrendChart({ rows, series, height = 220 }: {
   rows: Record<string, number | string | null>[]; series: { key: string; name: string }[]; height?: number;
 }) {
   const colors = useSeriesColors(series.length);
-  const axis = useChartColors({ axis: "--aa-muted" }).axis;
+  const axis = useChartColors({ axis: CHART.label }).axis;
   return (
     <div style={{ width: "100%", height }} aria-hidden>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 6, right: 10, bottom: 4, left: Y_AXIS.marginLeft }}>
+        <LineChart data={rows} margin={{ top: 6, right: 10, bottom: 4, left: Y_AXIS.marginLeft }} accessibilityLayer={false}>
           <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: axis }} interval="preserveStartEnd" minTickGap={10} />
           <YAxis tick={{ fontSize: Y_AXIS.fontSize, fill: axis }} width={Y_AXIS.width} />
           <Tooltip {...CHART_TOOLTIP} />
@@ -303,19 +306,19 @@ export function FlowDiagram({ app, stepLabel }: { app: DeliveryApp; stepLabel: (
 function SmallBars({ rows, dataKey, name, color, height = 180, vertical }: {
   rows: Record<string, unknown>[]; dataKey: string; name: string; color: string; height?: number; vertical?: boolean;
 }) {
-  const axis = useChartColors({ axis: "--aa-muted" }).axis;
+  const axis = useChartColors({ axis: CHART.label }).axis;
   return (
     <div style={{ width: "100%", height }} aria-hidden>
       <ResponsiveContainer width="100%" height="100%">
         {vertical ? (
-          <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }}>
+          <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 8 }} accessibilityLayer={false}>
             <XAxis type="number" allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: axis }} />
             <YAxis type="category" dataKey="label" width={120} tick={{ fontSize: TYPE.caption, fill: axis }} />
             <Tooltip {...CHART_TOOLTIP} />
             <Bar dataKey={dataKey} name={name} fill={color} isAnimationActive={false} />
           </BarChart>
         ) : (
-          <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: Y_AXIS.marginLeft }}>
+          <BarChart data={rows} margin={{ top: 4, right: 8, bottom: 4, left: Y_AXIS.marginLeft }} accessibilityLayer={false}>
             <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: axis }} interval={0} angle={-20} textAnchor="end"
               height={42} />
             <YAxis allowDecimals={false} tick={{ fontSize: Y_AXIS.fontSize, fill: axis }} width={Y_AXIS.width} />
@@ -337,7 +340,8 @@ export function QueueCharts({ queue, reasonLabel }: {
   queue: QueueSection; reasonLabel: (r: QueueReason) => string;
 }) {
   const t = useRangeT();
-  const c = useChartColors({ wait: "--aa-accent", reason: "--aa-red", rate: "--aa-kit-amber", axis: "--aa-muted" });
+  // AA-1232: a plain count is the first chart slot; ejections are failures, so they take the status roles.
+  const c = useChartColors({ wait: CHART_SERIES[0], reason: STATUS.danger.solid, rate: STATUS.warning.solid });
   const hist = histRows(queue.wait_histogram);
   const reasons = (queue.reasons ?? []).map((r) => ({ label: reasonLabel(r), n: r.n }));
   const weeks = weeklyRows(queue.weekly);

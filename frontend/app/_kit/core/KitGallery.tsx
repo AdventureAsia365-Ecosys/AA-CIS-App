@@ -18,8 +18,9 @@
 // step, the spacing steps and the radius table (tokens.ts TYPE / TEXT, SPACE_STEPS / space(), RADIUS). AA-1234 adds the
 // KpiTile v2 tiles (link, grouped number, delta, target, sparkline, not enough data) and the NeedsYouNow states: two
 // sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
-// next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. Tabs v2, Callout,
-// PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
+// next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
+// chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty).
+// Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -40,6 +41,8 @@ import { AiNotice } from "./AiNotice";
 import { NavPatternEntries } from "./KitGalleryNav";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
+import { Sparkline } from "./Sparkline";
+import { CHART, CHART_SERIES, CHART_TOOLTIP } from "./chart";
 import { NeedsYouNow } from "./NeedsYouNow";
 import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
@@ -172,6 +175,71 @@ function ShellDemo() {
       >
         {t("shellBody")}
       </ShellFrame>
+    </div>
+  );
+}
+
+function Swatch({ color, label, border }: { color: string; label: string; border?: boolean }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.caption, color: K.body }}>
+      <span aria-hidden="true" style={{
+        width: 14, height: 14, borderRadius: RADIUS.sm, background: color, flexShrink: 0,
+        border: border ? `1px solid ${K.line}` : undefined,
+      }} />
+      {label}
+    </span>
+  );
+}
+
+/** AA-1232 — the chart tokens and the kit Sparkline (fixed demo numbers). */
+function ChartDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const cell: React.CSSProperties = { display: "flex", flexDirection: "column", gap: SPACE.xs, minWidth: 0 };
+  const cap: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
+      <div style={cell}>
+        <span style={cap}>{t("chartSlots")}</span>
+        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
+          {CHART_SERIES.map((c, i) => <Swatch key={c} color={c} label={t("chartSlot", i + 1)} />)}
+        </div>
+      </div>
+      <div style={cell}>
+        <span style={cap}>{t("chartChrome")}</span>
+        <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
+          <Swatch color={CHART.grid} label={t("chartGrid")} border />
+          <Swatch color={CHART.axis} label={t("chartAxis")} />
+          <Swatch color={CHART.label} label={t("chartLabel")} />
+          <span style={{ ...CHART_TOOLTIP.contentStyle, padding: `${SPACE["2xs"]} ${SPACE.sm}` }}>{t("chartTooltip")}</span>
+        </div>
+      </div>
+      <div style={cell}>
+        <span style={cap}>{t("chartSparks")}</span>
+        <div style={GRID}>
+          <div style={cell}>
+            <span style={cap}>{t("chartSparkPlain")}</span>
+            <Sparkline values={[3.1, 2.9, 3.4, 3.2, 3.8, 3.6, 4.2]} width={120} testId="kit-gallery-spark-plain" />
+          </div>
+          <div style={cell}>
+            <span style={cap}>{t("chartSparkArea")}</span>
+            <Sparkline values={[4610, 4655, 4700, 4688, 4750, 4790, 4822, 4859]} width={120} area />
+          </div>
+          <div style={cell}>
+            <span style={cap}>{t("chartSparkMarks")}</span>
+            <Sparkline values={[38, 41, 52, 47, 63, 58, 71, 66]} width={120} height={44} min={0} max={95}
+              marks={[{ value: 70, tone: "warning" }, { value: 85, tone: "danger" }]} />
+          </div>
+          <div style={cell}>
+            <span style={cap}>{t("chartSparkGap")}</span>
+            <Sparkline values={[12, 14, null, 15, 13, 17]} width={120} color={CHART_SERIES[1]} />
+          </div>
+          <div style={cell}>
+            <span style={cap}>{t("chartSparkEmpty")}</span>
+            <Sparkline values={[9]} width={120} />
+          </div>
+        </div>
+      </div>
+      <div style={cap}>{t("chartNote")}</div>
     </div>
   );
 }
@@ -723,8 +791,13 @@ export function KitGallery() {
         />
       </Entry>
 
-      {/* Last, so the opened states above (the toasts at the viewport's foot) keep the same page behind them. */}
+      {/* After the opened states above (the toasts at the viewport's foot keep the same page behind them). */}
       <NavPatternEntries Entry={Entry} />
+      {/* AA-1232: last, so a taller entry above never moves (the pixel capture of an entry taller than the viewport
+          scrolls the page). */}
+      <Entry id="charts" title={t("chartTitle")}>
+        <ChartDemo />
+      </Entry>
     </div>
   );
 }

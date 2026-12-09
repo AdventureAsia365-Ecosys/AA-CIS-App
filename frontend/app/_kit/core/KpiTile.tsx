@@ -21,8 +21,8 @@
 // - `target`: the goal the app reads from its settings (never typed in the page: thresholds are editable in admin).
 //   The tile shows "Target 5,000 · 97% of target" with a thin bar, and "Edit target" only when the app passes
 //   `editHref` (the settings page, for a person allowed to change it).
-// - `trend`: a sparkline of the last points (oldest first); `null` keeps its room while loading; fewer than 2 points
-//   draw nothing. `notEnoughData`: the value is "—" and the hint says "Not enough data yet" (or the given text):
+// - `trend`: a sparkline of the last points (oldest first; the kit Sparkline, AA-1232); `null` keeps its room while
+//   loading; fewer than 2 points draw nothing. `notEnoughData`: the value is "—" and the hint says "Not enough data yet" (or the given text):
 //   never a 0 that is not a real zero.
 // - No layout shift while loading: the line under the value (hint / delta) is drawn in both states or in neither.
 //   It is there when the tile has a `hint` (shown as given while loading, like v1), a `delta` (a skeleton until the
@@ -38,11 +38,12 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { InfoTip, SkeletonBar, SkeletonStyle, TONE, type Tone } from "./primitives";
-import { K, TYPE, RADIUS, sans, SPACE, alpha } from "./tokens";
+import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { formatNumber } from "./format";
 import { KIT_MESSAGES } from "./kit.messages";
 import { NEEDS_MESSAGES } from "./needsYouNow.messages";
 import { KitLink, type KitLinkComponent } from "./KitLink";
+import { Sparkline } from "./Sparkline";
 import { useLang, useT } from "./useI18n";
 
 /** Hint / value text colour per tone (the TONE foregrounds; neutral is the muted grey, not the pill grey). */
@@ -75,36 +76,11 @@ export function deltaTone(delta: Pick<KpiDelta, "value" | "good">): Tone {
   return (delta.value > 0) === (good === "up") ? "success" : "danger";
 }
 
-/** The points of a sparkline in a 100 x `h` box (x spread evenly, y scaled to the range; a flat line in the middle). */
-export function sparkPoints(values: readonly number[], h = 24): [number, number][] {
-  const v = values.filter((x) => Number.isFinite(x));
-  if (v.length < 2) return [];
-  const min = Math.min(...v);
-  const max = Math.max(...v);
-  const pad = 2;
-  return v.map((x, i) => {
-    const px = (i / (v.length - 1)) * 100;
-    const py = max === min ? h / 2 : pad + (1 - (x - min) / (max - min)) * (h - 2 * pad);
-    return [Math.round(px * 100) / 100, Math.round(py * 100) / 100];
-  });
-}
+// AA-1232: the sparkline is the kit Sparkline (core/Sparkline.tsx: aria-hidden drawing + a text summary, the first
+// chart slot instead of the brand gold, which is 2.50:1 on white). sparkPoints moved there; re-exported for callers.
+export { sparkPoints } from "./Sparkline";
 
 const SPARK_H = 24;
-
-function Sparkline({ values, label }: { values: readonly number[]; label: string }) {
-  const pts = sparkPoints(values, SPARK_H);
-  if (!pts.length) return <div style={{ height: SPARK_H }} />;
-  const line = pts.map(([x, y]) => `${x},${y}`).join(" ");
-  const area = `0,${SPARK_H} ${line} 100,${SPARK_H}`;
-  return (
-    <svg role="img" aria-label={label} data-kit-kpi-spark="" viewBox={`0 0 100 ${SPARK_H}`} preserveAspectRatio="none"
-      width="100%" height={SPARK_H} style={{ display: "block", overflow: "visible" }}>
-      <polygon points={area} style={{ fill: alpha(K.accent, 14), stroke: "none" }} />
-      <polyline points={line} vectorEffect="non-scaling-stroke"
-        style={{ fill: "none", stroke: K.accent, strokeWidth: 1.75, strokeLinejoin: "round", strokeLinecap: "round" }} />
-    </svg>
-  );
-}
 
 export type KpiTileProps = {
   label: string;
@@ -292,7 +268,12 @@ function KpiSpark({ trend, loading, noData, fmt }: { trend: readonly number[] | 
     return <div style={{ height: SPARK_H }}><SkeletonBar w="100%" h={SPARK_H} r={RADIUS.sm} /></div>;
   }
   if (noData || trend.length < 2) return <div style={{ height: SPARK_H }} />;
-  return <Sparkline values={trend} label={tn("kpiTrend", trend.length, fmt(trend[0]), fmt(trend[trend.length - 1]))} />;
+  return (
+    <div data-kit-kpi-spark="">
+      <Sparkline values={trend} height={SPARK_H} area
+        summary={tn("kpiTrend", trend.length, fmt(trend[0]), fmt(trend[trend.length - 1]))} />
+    </div>
+  );
 }
 
 /** "Target 5,000 · 97% of target" with a thin bar, and "Edit target" when the app passes `editHref`. */

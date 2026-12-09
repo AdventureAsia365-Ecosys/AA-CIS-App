@@ -20,6 +20,8 @@
 // advises), so a screen reader hears the sort. `compact` narrows the cell padding (10 px a side instead of 16 px) for a
 // wide table that must fit its page without a sideways scroll (tenant portal My Content).
 //
+// AA-1230: the loader is a role="status" region (axe aria-prohibited-attr); blank headers: dataTableHeader.tsx.
+//
 // Column meta (S243): `meta: { align: "right" }` right-aligns a column's header AND cells (numbers),
 // so a header sits over its right-aligned values. AA-760: `meta: { hideLabelOnCard: true }` drops the
 // column's label row label in phone card mode (an actions column: the button says what it does). `paginate={false}` shows every row and no pager,
@@ -61,6 +63,8 @@ import { useT } from "./useI18n";
 import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
 import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRows";
+import { HeaderContent, columnLabel } from "./dataTableHeader";
+export { columnLabel } from "./dataTableHeader";
 import { useConfirm } from "./Modal";
 
 type PersistedState = {
@@ -507,7 +511,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       checked={c.getIsVisible()}
                       onChange={c.getToggleVisibilityHandler()}
                     />
-                    {typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}
+                    {columnLabel(c.columnDef.header, c.id, t("actionsColumn"))}
                   </label>
                 ))}
             </div>
@@ -561,7 +565,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       ) : loading ? (
         isPhone ? (
           // AA-760 — card-shaped on a phone, like the loaded view (a table grid made the layout jump).
-          <div aria-busy="true" aria-label={t("loading")} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <SkeletonStyle />
             {[0, 1, 2, 3].map((i) => (
               <div key={i} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -572,7 +576,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             ))}
           </div>
         ) : (
-          <div aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
+          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
             <TableSkeleton rows={6} cols={Math.min(allColumns.length, 5)} />
           </div>
         )
@@ -624,7 +628,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
                     {restCells.map((cell) => {
                       const header = cell.column.columnDef.header;
-                      const label = typeof header === "string" ? header : cell.column.id;
+                      const label = columnLabel(header, cell.column.id, t("actionsColumn"));
                       if (hideLabelOnCard(cell.column.columnDef)) {
                         return (
                           <div key={cell.id} style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -700,7 +704,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           borderBottom: `1px solid ${K.line}`,
                           cursor: canSort ? "pointer" : "default",
                           userSelect: "none",
-                          position: stickyHeader ? "sticky" : undefined,
+                          position: stickyHeader ? "sticky" : "relative",
                           top: stickyHeader ? 0 : undefined,
                           zIndex: stickyHeader ? 1 : undefined,
                           whiteSpace: "nowrap",
@@ -710,7 +714,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           display: "inline-flex", alignItems: "center", gap: SPACE.xs,
                           flexDirection: align === "right" ? "row-reverse" : "row",
                         }}>
-                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <HeaderContent header={header.column.columnDef.header} id={header.column.id}
+                            actionsWord={t("actionsColumn")}
+                            render={() => flexRender(header.column.columnDef.header, header.getContext())} />
                           {sorted === "asc" && <ArrowUp size={12} />}
                           {sorted === "desc" && <ArrowDown size={12} />}
                         </span>

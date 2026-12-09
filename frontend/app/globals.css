@@ -192,8 +192,10 @@ body {
   display: grid;
 }
 .aa-shell-sidebar[data-collapsed="true"] nav button,
+.aa-shell-sidebar[data-collapsed="true"] nav a,
 .aa-shell-sidebar[data-collapsed="true"] > div:last-child button,
 .aa-shell-sidebar[data-collapsed="true"] > div:first-child button,
+.aa-shell-sidebar[data-collapsed="true"] > div:first-child a,
 .aa-shell-sidebar[data-collapsed="true"] [data-testid^="sidebar-app-"] {
   justify-content: center;
 }
