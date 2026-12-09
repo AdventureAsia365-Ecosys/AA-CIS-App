@@ -13,7 +13,6 @@ import { usePathname } from "next/navigation";
 import { DataTable, K, Select, apiGet, useFormat, useLang, useUrlFilters, type ColumnDef, TYPE, SPACE } from "../../../_kit";
 import { fmtNum, type View } from "@/lib/opsStatus";
 import { agencyLabel, tenantParam, tenantsQuery, type AgencyRef, type TenantsResp } from "@/lib/opsStatusP2";
-import { fmtUsd } from "@/lib/numberFormat";
 import { Card, NotMeasured, rowWrap, small } from "./ui";
 import { useP2 } from "./Slo";
 
@@ -38,16 +37,14 @@ function Ranking<T extends AgencyRef>({ title, rows, cols, testId, t }: {
 }
 
 function Rankings({ d, t }: { d: TenantsResp; t: PT }) {
-  const lang = useLang();
-  const { formatDateTime } = useFormat();
-  const usd = (v: number) => fmtUsd(v, lang);
+  const { formatDateTime, formatUsd: usdText } = useFormat();
   type Spend = NonNullable<TenantsResp["ai_spend"]>[number];
   type Jobs = NonNullable<TenantsResp["failed_jobs"]>[number];
   type Errs = NonNullable<TenantsResp["ai_errors"]>[number];
   type Server = NonNullable<TenantsResp["server_errors"]>[number];
   const spend: ColumnDef<Spend>[] = [
     { id: "a", header: t("colAgency"), accessorFn: (r) => agencyLabel(r), cell: ({ row }) => nameCell(row.original) },
-    { id: "c", header: t("colCost"), accessorFn: (r) => r.cost_usd, cell: ({ row }) => usd(row.original.cost_usd) },
+    { id: "c", header: t("colCost"), accessorFn: (r) => r.cost_usd, cell: ({ row }) => usdText(row.original.cost_usd) },
     { id: "n", header: t("colCalls"), accessorFn: (r) => r.requests },
   ];
   const jobs: ColumnDef<Jobs>[] = [
@@ -80,7 +77,7 @@ function Rankings({ d, t }: { d: TenantsResp; t: PT }) {
           <Ranking title={t("agServer")} rows={d.server_errors} cols={server} testId="status-agencies-5xx" t={t} />)}
       </div>
       {d.api_calls != null && <span style={small}>{t("apiLine", d.api_calls)}</span>}
-      {d.platform && <span style={small}>{t("platformLine", usd(d.platform.cost_usd), d.platform.requests,
+      {d.platform && <span style={small}>{t("platformLine", usdText(d.platform.cost_usd), d.platform.requests,
         d.platform.failed)}</span>}
     </>
   );
@@ -126,8 +123,7 @@ function Limits({ d, t }: { d: TenantsResp; t: PT }) {
 }
 
 function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
-  const lang = useLang();
-  const { formatDateTime } = useFormat();
+  const { formatDateTime, formatUsd: usdText } = useFormat();
   const a = d.agency;
   if (!a) return null;
   type Stage = (typeof a.by_stage)[number];
@@ -138,7 +134,7 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
     <>
       {!a.known && <span style={small}>{t("agUnknown")}</span>}
       <span style={{ fontSize: TYPE.small, color: K.ink }} data-testid="status-agency-totals">
-        <b>{agencyLabel(a)}</b>{" · "}{t("agTotals", fmtUsd(a.cost_usd, lang), a.requests, a.ai_failed,
+        <b>{agencyLabel(a)}</b>{" · "}{t("agTotals", usdText(a.cost_usd), a.requests, a.ai_failed,
           a.jobs_failed)}
       </span>
       <div style={grid}>
@@ -149,7 +145,7 @@ function OneAgency({ d, t }: { d: TenantsResp; t: PT }) {
               compact tableMinWidth={280} getRowId={(r) => `${r.app}:${r.stage ?? ""}`} columns={[
                 { id: "s", header: t("colStage"), accessorFn: (r) => `${r.app} · ${r.stage ?? "—"}` },
                 { id: "c", header: t("colCost"), accessorFn: (r) => r.cost_usd,
-                  cell: ({ row }) => fmtUsd(row.original.cost_usd, lang) },
+                  cell: ({ row }) => usdText(row.original.cost_usd) },
                 { id: "f", header: t("colFailed"), accessorFn: (r) => r.failed },
               ]} />)}
         </div>

@@ -11,7 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Button, DataTable, Drawer, StatusBadge, apiGet, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
+  Button, DataTable, Drawer, StatusBadge, apiGet, formatUsd, useFormat, useT, type ColumnDef, Eyebrow, K, mono, serif, SPACE, TYPE, space,
 } from "../../_kit";
 import { TenantName } from "../_components/TenantSelect";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -20,7 +20,7 @@ import { traceHref } from "@/lib/aiGateway";
 import { accountName, withAccountNames } from "@/lib/awsAccounts";
 import { principalLabel } from "@/lib/jobPrincipal";
 import {
-  canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, usd, type Job, type JobAction, type JevBlock,
+  canCancel, fmtSeconds, isJevHeld, jevBlock, releases, runSeconds, stepProgress, type Job, type JobAction, type JevBlock,
 } from "./jobsShared";
 import { JOBS } from "./messages";
 
@@ -82,21 +82,21 @@ function JevSection({ jev }: { jev: JevBlock }) {
     { id: "stage", header: t("stage"), accessorKey: "stage", cell: ({ row }) => <span style={{ fontFamily: mono }}>{row.original.stage}</span> },
     {
       id: "est", header: t("jevEstCol"), accessorKey: "estCalls", meta: { align: "right" },
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{r.estCalls == null ? "—" : `${r.estCalls} · ${usd(r.estUsd, 4)}`}</span>,
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{r.estCalls == null ? "—" : `${r.estCalls} · ${formatUsd(r.estUsd)}`}</span>,
     },
     {
       id: "spent", header: t("jevSpentCol"), accessorKey: "calls", meta: { align: "right" },
-      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{r.calls == null ? "—" : `${r.calls} · ${usd(r.usd, 4)}`}</span>,
+      cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono }}>{r.calls == null ? "—" : `${r.calls} · ${formatUsd(r.usd)}`}</span>,
     },
   ], [t]);
-  const capText = jev.cap_usd == null ? t("jevCapNone") : `${usd(jev.cap_usd, 2)}${jev.hard_stop === false ? t("jevCapAlert") : ""}`;
+  const capText = jev.cap_usd == null ? t("jevCapNone") : `${formatUsd(jev.cap_usd)}${jev.hard_stop === false ? t("jevCapAlert") : ""}`;
   return (
     <div style={{ marginTop: SPACE.lg }} data-testid="job-drawer-jev">
       <Eyebrow>{t("jevTitle")}</Eyebrow>
       <Row label={t("jevScope")}>{jev.scope === "all" ? t("jevScopeAll") : t("jevScopeChanged", est?.segments ?? null)}</Row>
       <Row label={t("jevEstimate")}>
         {jev.estimate_error ? t("jevEstimateFailed", jev.estimate_error)
-          : est ? <span style={{ fontFamily: mono }}>{t("jevEstimateLine", est.new_calls, usd(est.usd, 4))}</span> : "—"}
+          : est ? <span style={{ fontFamily: mono }}>{t("jevEstimateLine", est.new_calls, formatUsd(est.usd))}</span> : "—"}
       </Row>
       <Row label={t("jevCap")}><span style={{ fontFamily: mono }}>{capText}</span></Row>
       {jev.released && (
@@ -104,7 +104,7 @@ function JevSection({ jev }: { jev: JevBlock }) {
       )}
       {spend && !spend.error && (
         <Row label={t("jevSpent")}>
-          <span style={{ fontFamily: mono }}>{t("jevSpentLine", spend.calls, usd(spend.usd, 4), spend.refused)}</span>
+          <span style={{ fontFamily: mono }}>{t("jevSpentLine", spend.calls, formatUsd(spend.usd), spend.refused)}</span>
         </Row>
       )}
       {rows.length > 0 && (
@@ -168,7 +168,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
     { id: "stage", header: t("stage"), accessorKey: "stage", cell: ({ row }) => <span style={{ fontFamily: mono }}>{row.original.stage}</span> },
     { id: "model", header: t("model"), accessorKey: "model", cell: ({ row }) => <span style={{ fontFamily: mono }}>{row.original.model}</span> },
     { id: "calls", header: t("callsCol"), accessorKey: "calls", meta: { align: "right" }, cell: ({ row }) => <span style={{ fontFamily: mono }}>{row.original.calls}</span> },
-    { id: "cost", header: t("cost"), accessorKey: "cost_usd", meta: { align: "right" }, cell: ({ row }) => <span style={{ fontFamily: mono }}>{usd(row.original.cost_usd, 5)}</span> },
+    { id: "cost", header: t("cost"), accessorKey: "cost_usd", meta: { align: "right" }, cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.cost_usd, { form: "unit" })}</span> },
   ], [t]);
   const callRows = useMemo<CallRow[]>(() => (llm?.calls ?? []).map((c, i) => ({ ...c, _i: i })), [llm]);
   const callColumns = useMemo<ColumnDef<CallRow, unknown>[]>(() => [
@@ -189,7 +189,7 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
       id: "tokens", header: t("tokens"), accessorFn: (c) => (c.tokens_in ?? 0) + (c.tokens_out ?? 0), meta: { align: "right" },
       cell: ({ row: { original: c } }) => <span style={{ fontFamily: mono }}>{c.tokens_in ?? 0}/{c.tokens_out ?? 0}</span>,
     },
-    { id: "cost", header: t("cost"), accessorKey: "cost_usd", meta: { align: "right" }, cell: ({ row }) => <span style={{ fontFamily: mono }}>{usd(row.original.cost_usd, 6)}</span> },
+    { id: "cost", header: t("cost"), accessorKey: "cost_usd", meta: { align: "right" }, cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.cost_usd, { form: "unit" })}</span> },
   ], [t, fmtTime, awsAccounts, accountText]);
 
   const header = (
@@ -262,9 +262,9 @@ export default function JobDrawer({ jobId, refetchMs, expectedSeconds, maxReleas
           <div style={{ marginTop: SPACE.lg }}>
             <Eyebrow>{t("cost")}</Eyebrow>
             <div style={{ display: "flex", gap: space(5), fontSize: TYPE.small, flexWrap: "wrap" }}>
-              <div>{t("total")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(total)}</span></div>
-              <div>{t("llm")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(llmCost)}</span> <span style={{ color: K.muted }}>{t("calls", llm?.totals.calls ?? 0)}</span></div>
-              <div>{t("other")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(Math.max(0, total - llmCost))}</span></div>
+              <div>{t("total")} <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(total)}</span></div>
+              <div>{t("llm")} <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(llmCost)}</span> <span style={{ color: K.muted }}>{t("calls", llm?.totals.calls ?? 0)}</span></div>
+              <div>{t("other")} <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(Math.max(0, total - llmCost))}</span></div>
               {/* AA-804: the job's calls across every paid ledger, on the AI providers page */}
               <a href={traceHref(job.id)} data-testid="job-drawer-open-trace" title={t("openTraceTitle")}
                 style={{ color: K.accentDeep }}>{t("openTrace")}</a>
