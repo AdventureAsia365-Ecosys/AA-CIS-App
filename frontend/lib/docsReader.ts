@@ -509,6 +509,29 @@ export function parseDocLang(v: unknown): DocLang {
   return v === "vi" ? "vi" : DEFAULT_DOC_LANG;
 }
 
+/** S309 UAT F1: the page language a reader address names (`?lang=en|vi`), null when it names none. A link that names
+ * its language (Today's "Your job here", a translation link) opens the page in it for that visit only; the reader
+ * remembers a language (localStorage DOC_LANG_STORAGE_KEY) only when the viewer clicks the EN / VI switch, so
+ * following one Vietnamese link never turns every later English link into Vietnamese. */
+export function addressDocLang(v: string | null | undefined): DocLang | null {
+  return v === "en" || v === "vi" ? v : null;
+}
+
+/** The page language the reader shows: the address's, else the viewer's remembered choice, else the admin UI's. */
+export function readerDocLang(address: DocLang | null, stored: DocLang | null, ui: DocLang): DocLang {
+  return address ?? stored ?? ui;
+}
+
+/** The reader address of a page: `?path=` (and `repo` when not the default), the language when one is named, and the
+ * heading hash as given ("#doc-…" or ""). */
+export function readerHref(o: { path: string; repo?: string | null; lang?: DocLang | null; hash?: string }): string {
+  const qs = new URLSearchParams();
+  qs.set("path", o.path);
+  if (o.repo) qs.set("repo", o.repo);
+  if (o.lang) qs.set("lang", o.lang);
+  return `/admin/docs?${qs.toString()}${o.hash ?? ""}`;
+}
+
 /** The pages the list shows: English pages only (a translation is reached through its page's language switch). An
  * older API answer without `lang` lists everything. */
 export function listedPages(pages: DocEntry[]): DocEntry[] {

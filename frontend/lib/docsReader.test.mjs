@@ -9,6 +9,7 @@ import {
   ALL,
   DEFAULT_DOC_LANG,
   Slugger,
+  addressDocLang,
   audienceOptions,
   groupBySection,
   listedPages,
@@ -18,6 +19,8 @@ import {
   parseDocLang,
   pickLanguage,
   outline,
+  readerDocLang,
+  readerHref,
   resolveImage,
   resolveLink,
   sectionOf,
@@ -134,6 +137,20 @@ test("originalOf maps a translation path back to its original", () => {
   assert.equal(originalOf("docs/guides/ceo.vi.md", by)?.path, "docs/guides/ceo.md");
   assert.equal(originalOf("docs/guides/ceo.md", by)?.path, "docs/guides/ceo.md");
   assert.equal(originalOf("docs/missing.md", by), undefined);
+});
+
+test("S309 UAT F1: the address names the language for that visit, ahead of the remembered choice", () => {
+  assert.equal(addressDocLang("en"), "en");
+  assert.equal(addressDocLang("vi"), "vi");
+  for (const v of [null, undefined, "", "VI", "fr"]) assert.equal(addressDocLang(v), null);
+  // a Vietnamese visit remembered nothing: the English link lands in English
+  assert.equal(readerDocLang("en", "vi", "vi"), "en");
+  assert.equal(readerDocLang("vi", "en", "en"), "vi");
+  assert.equal(readerDocLang(null, "vi", "en"), "vi");     // no language in the address: the switch's choice
+  assert.equal(readerDocLang(null, null, "vi"), "vi");     // nothing chosen: the admin UI language
+  assert.equal(readerHref({ path: "docs/guides/ceo.md", lang: "vi", hash: "#doc-a" }),
+    "/admin/docs?path=docs%2Fguides%2Fceo.md&lang=vi#doc-a");
+  assert.equal(readerHref({ path: "docs/a.md", repo: "AA-Booking" }), "/admin/docs?path=docs%2Fa.md&repo=AA-Booking");
 });
 
 test("parseDocLang falls back to English", () => {

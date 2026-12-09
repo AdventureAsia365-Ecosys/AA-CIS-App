@@ -15,7 +15,10 @@
 // Languages: English by default; a page with a published Vietnamese copy (<page>.vi.md, lang: vi, translation_of) gets
 // an EN / VI switch, remembered in this browser (localStorage "aa_docs_lang"); until the viewer picks one there, the
 // page language follows the admin UI language (AA-994: the topbar EN | VI). The list shows originals only; a page
-// without the chosen language shows English with a note. ```mermaid blocks are drawn as diagrams (MarkdownView).
+// without the chosen language shows English with a note. S309 UAT F1: an address may name the language (?lang=en|vi,
+// lib/docsReader.ts addressDocLang): it wins for that visit and is never remembered; a link straight to a translation
+// (?path=x.vi.md) becomes ?path=x.md&lang=vi the same way, so following one Vietnamese link no longer turns the next
+// English link into Vietnamese. Only a click on the switch is remembered. ```mermaid blocks are drawn as diagrams (MarkdownView).
 // AA-697: `![alt](x.svg)` shows an SVG of the bundle (GET /api/admin/docs/asset, checked server-side) through <img>.
 // AA-1064: a PNG / WebP screenshot a page links loads the same way (lib/docsAsset.ts decodes it in the BFF).
 // AA-1133 (reader v2, tech lead S283 decisions): every staff role (lib/rbac.ts; backend docs.read). The list is the
@@ -82,7 +85,9 @@ import {
   splitLeadingH1,
   listedPages,
   originalOf,
+  addressDocLang,
   parseDocLang,
+  readerDocLang,
   pickLanguage,
   outline,
   resolveImage,
@@ -463,10 +468,24 @@ function DocsReaderPage() {
   const [pendingHash, setPendingHash] = useState(() =>
     addressHeading(typeof window !== "undefined" ? window.location : undefined, HEADING_ID_PREFIX),
   );
-  // Page language: the viewer's last choice remembered in this browser (best effort); without one, the admin UI
-  // language (English by default).
-  const lang = useSyncExternalStore(subscribeDocLang, readDocLang, () => null) ?? uiLang;
-  const setLang = writeDocLang;
+  // Page language: the address's (?lang=, this visit only, S309 UAT F1), else the viewer's last choice remembered in
+  // this browser (best effort), else the admin UI language (English by default).
+  const addressLang = addressDocLang(params.get("lang"));
+  const storedLang = useSyncExternalStore(subscribeDocLang, readDocLang, () => null);
+  const lang = readerDocLang(addressLang, storedLang, parseDocLang(uiLang));
+  // A click on the switch is the viewer's choice: remembered, and written over a language the address names.
+  const setLang = useCallback(
+    (l: DocLang) => {
+      writeDocLang(l);
+      if (!addressLang || addressLang === l) return;
+      const qs = new URLSearchParams(params.toString());
+      qs.set("lang", l);
+      router.replace(`${pathname}?${qs.toString()}${typeof window !== "undefined" ? window.location.hash : ""}`, {
+        scroll: false,
+      });
+    },
+    [addressLang, params, router, pathname],
+  );
 
   const allPages = useMemo(() => data?.pages ?? [], [data]);
   const pages = useMemo(() => listedPages(allPages), [allPages]);
@@ -487,24 +506,26 @@ function DocsReaderPage() {
       setPendingHash(hash);
       const qs = new URLSearchParams();
       qs.set("path", path);
+      if (addressLang) qs.set("lang", addressLang);   // a visit in a named language stays in it
       router.push(`${pathname}?${qs.toString()}${headingHash(hash, HEADING_ID_PREFIX)}`, { scroll: false });
     },
-    [router, pathname, setPendingHash],
+    [router, pathname, setPendingHash, addressLang],
   );
   const back = () => router.push(pathname, { scroll: false });
   // AA-1133: the server full-text search while the bundle has an index; the title filter otherwise (or on an error).
   // AA-1133 follow-up: hits in the reader's language list first (its page language, else the admin UI language).
   const search = useDocsSearchPanel(query, data, open, lang);
 
-  // A link straight to a translation (?path=x.vi.md): show it through its original with that language chosen, so the
-  // switch and the list highlight work and a shared link keeps one address per page.
+  // A link straight to a translation (?path=x.vi.md): show it through its original with that language named in the
+  // address (?lang=vi, this visit only: S309 UAT F1, never remembered), so the switch and the list highlight work and
+  // a shared link keeps one address per page.
   useEffect(() => {
     if (!selectedPath || !selected || selected.path === selectedPath) return;
     const target = byPath.get(selectedPath);
-    if (target?.lang) writeDocLang(parseDocLang(target.lang));
     const qs = new URLSearchParams();
     qs.set("path", selected.path);
     if (selectedRepo !== DEFAULT_REPO) qs.set("repo", selectedRepo);
+    if (target?.lang) qs.set("lang", parseDocLang(target.lang));
     router.replace(`${pathname}?${qs.toString()}${typeof window !== "undefined" ? window.location.hash : ""}`, {
       scroll: false,
     });

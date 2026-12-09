@@ -6,6 +6,7 @@ import type { RoleGuideDoc } from "./roleGuide.ts";
 
 export const ROLE_GUIDE_VI: RoleGuideDoc = {
   path: "docs/guides/roles-who-does-what.vi.md",
+  lang: "vi",
   headings: {
     tech_lead: "Tech lead (quản trị)",
     business_owner: "Chủ doanh nghiệp",
