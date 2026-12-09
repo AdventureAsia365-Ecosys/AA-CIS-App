@@ -366,7 +366,8 @@ test("the DataTable loader is a status region, so its name is allowed (both layo
   const loader = html.match(/<div[^>]*aria-busy="true"[^>]*>/)?.[0] ?? "";
   assert.match(loader, /role="status"/, loader);
   assert.match(loader, /aria-label="Loading"/);
-  const src = readFileSync(join(CORE, "DataTable.tsx"), "utf8");
+  // AA-1236: the loaders moved to dataTableCards.tsx (DataTableLoading).
+  const src = readFileSync(join(CORE, "dataTableCards.tsx"), "utf8");
   const busy = [...src.matchAll(/<div[^>]*aria-busy="true"[^>]*>/g)].map(([m]) => m);
   assert.equal(busy.length, 2, "the phone card loader and the table loader");
   for (const tag of busy) assert.match(tag, /role="status"/, tag);

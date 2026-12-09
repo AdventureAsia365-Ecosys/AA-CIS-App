@@ -24,13 +24,11 @@
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
 
-import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import {
   Archive, CalendarCheck, ChevronRight, RefreshCw, Copy, Download, Eye, Lock, Menu, Pencil, Pin, Plus, Send, Trash2, X, XCircle,
 } from "lucide-react";
-import { Eyebrow, StatusBadge, Tabs } from "./primitives";
-import { DataTable, type ColumnDef } from "./DataTable";
-import { Drawer } from "./Drawer";
+import { Eyebrow, Tabs } from "./primitives";
 import {
   Button, ButtonGroup, ChipButton, IconButton, LinkButton, ListButton, Pressable, SegmentedControl, Switch,
 } from "./Buttons";
@@ -45,6 +43,7 @@ import { NeedsYouNow } from "./NeedsYouNow";
 import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
 import { FilterChips } from "./FilterChips";
+import { DEMO_TRIPS, TableDemo, TableStatesDemo } from "./kitGalleryTables";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
@@ -86,76 +85,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <div style={{ display: "flex", gap: SPACE.md, alignItems: "baseline", flexWrap: "wrap", fontSize: TYPE.small, color: K.body }}>
       <span style={{ width: 120, flexShrink: 0, color: K.muted }}>{label}</span>
       <span style={{ display: "inline-flex", gap: SPACE.lg, flexWrap: "wrap", minWidth: 0 }}>{children}</span>
-    </div>
-  );
-}
-
-type DemoTrip = { id: string; name: string; days: number; status: string };
-
-// Invented demo rows (no real tour): five, so the three-row page shows the pager and its page-size select.
-const DEMO_TRIPS: DemoTrip[] = [
-  { id: "t1", name: "Lantern Valley Walk", days: 4, status: "approved" },
-  { id: "t2", name: "Misty Ridge Cycle", days: 6, status: "pending" },
-  { id: "t3", name: "Coral Bay Kayak", days: 3, status: "approved" },
-  { id: "t4", name: "Pine Hollow Trek", days: 8, status: "held" },
-  { id: "t5", name: "Salt Flat Sunrise", days: 2, status: "rejected" },
-];
-
-/** AA-1131 — a DataTable whose rows open a Drawer: keyboard rows (Tab, Enter), the drawer's name, initial focus, trap and
- *  focus return, and the named page-size select. The visual job's keyboard check drives this entry. */
-function TableDemo() {
-  const t = useT(GALLERY_MESSAGES);
-  const [open, setOpen] = useState<DemoTrip | null>(null);
-  const noteRef = useRef<HTMLInputElement>(null);
-  const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
-    { id: "name", header: t("colTrip"), accessorKey: "name" },
-    // No column meta here (the meta keys the kit reads are declared in DataTable.tsx; TableStatesDemo uses `priority`).
-    { id: "days", header: t("colDays"), accessorKey: "days" },
-    { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
-  ], [t]);
-  return (
-    <div data-kit-gallery-state="drawer-open" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
-      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tableHint")}</div>
-      <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-trips" getRowId={(r) => r.id}
-        pageSize={3} pageSizeOptions={[3, 10]} searchable={false} onRowClick={setOpen} />
-      <Drawer open={open !== null} onClose={() => setOpen(null)} title={open?.name} initialFocusRef={noteRef}
-        testId="kit-gallery-drawer"
-        footer={<Button size="sm" onClick={() => setOpen(null)}>{t("drawerSave")}</Button>}>
-        {open && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <StatusBadge status={open.status} />
-              <span>{t("drawerDays", open.days)}</span>
-            </div>
-            <div>{t("drawerBody")}</div>
-            <Field label={t("drawerNote")}>
-              <Input ref={noteRef} defaultValue="" />
-            </Field>
-          </div>
-        )}
-      </Drawer>
-    </div>
-  );
-}
-
-/** AA-1236 — the DataTable states: groups (a header row per status), the no-match state of a filtered list, and the
- *  light chrome of a list that fits one page. Column `priority` (the phone card) is set on the grouped table. */
-function TableStatesDemo() {
-  const t = useT(GALLERY_MESSAGES);
-  const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
-    { id: "name", header: t("colTrip"), accessorKey: "name" },
-    { id: "days", header: t("colDays"), accessorKey: "days", meta: { priority: 1 } },
-    { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
-  ], [t]);
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
-      <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-grouped" getRowId={(r) => r.id}
-        searchable={false} paginate={false} groupBy={(r) => r.status} groupLabel={(k) => <StatusBadge status={k} />}
-        caption={t("tableGrouped")} />
-      <DataTable<DemoTrip> data={[]} columns={columns} tableId="kit-gallery-nomatch" getRowId={(r) => r.id}
-        searchable={false} filtered noMatchTitle={t("tableNoMatch")} onClearFilters={() => {}} />
-      <DataTable<DemoTrip> data={DEMO_TRIPS.slice(0, 2)} columns={columns} tableId="kit-gallery-light"
-        getRowId={(r) => r.id} searchable={false} caption={t("tableLight")} />
     </div>
   );
 }

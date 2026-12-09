@@ -11,13 +11,14 @@ import {
   Checkbox, Select,
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
-  ButtonGroup, DataTable, Drawer, FilterBar, IconButton, LinkButton, useUrlFilters, type ColumnDef,
+  ButtonGroup, DataTable, Drawer, IconButton, LinkButton, useUrlFilters, type ColumnDef,
   Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { pageSortProps, phoneCardColumns } from "@/lib/tableSort";
 import { M } from "./messages";
+import { CLEAR_MASTER_FILTERS, MF, MasterFilters } from "./MasterFilters";
 
 type T = Translator<typeof M.en>;
 import { BarChart2, Star, DollarSign } from "lucide-react";
@@ -757,13 +758,6 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 
-// AA-1235: the URL keys of the list filters (kit FilterBar). `tour` (the ⌘K deep link) stays its own key.
-const F_SEARCH = "q";
-const F_COUNTRY = "country";
-const F_SCORE = "score";
-const F_VERSION = "version";
-const F_STATUS = "status";
-
 export default function MasterContentPage() {
   // useSearchParams() needs a Suspense boundary in the App Router.
   return (
@@ -794,7 +788,7 @@ function MasterContentPageInner() {
   // AA-1235: the list filters and the status tab live in the URL (kit FilterBar + useUrlFilters): a reload or a shared
   // link keeps them, and a changed filter goes back to page 1.
   const { get: getFilter, set: setFilter, setMany: setFilters } = useUrlFilters();
-  const search = getFilter(F_SEARCH);
+  const search = getFilter(MF.search);
   const [detailTourId, setDetailTourId] = useState<string | null>(() => searchParams.get("tour"));
   const [detailTourName, setDetailTourName] = useState("");
   const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set());
@@ -811,16 +805,16 @@ function MasterContentPageInner() {
   // AA-718: server-side sort (whitelisted on the backend).
   const [sortKey, setSortKey]           = useState<"tour_name" | "country" | "quality_score" | "created_at" | "master_status">("created_at");
   const [sortDir, setSortDir]           = useState<"asc" | "desc">("desc");
-  const countryFilter = getFilter(F_COUNTRY);
-  const scoreFilter = getFilter(F_SCORE);
-  const versionFilter = getFilter(F_VERSION);
+  const countryFilter = getFilter(MF.country);
+  const scoreFilter = getFilter(MF.score);
+  const versionFilter = getFilter(MF.version);
   const [exporting, setExporting]       = useState(false);
   const [trashing, setTrashing]         = useState<string | null>(null);
   // AA-986 L2 (Q8) — retire / trash go through a confirm dialog with a dry run of what they affect.
   const [retireTarget, setRetireTarget] = useState<{ id: string; name: string; action: RetireAction } | null>(null);
   const [restoring, setRestoring]       = useState<string | null>(null);
   const [toggling, setToggling]         = useState<string | null>(null);
-  const masterStatusFilter = getFilter(F_STATUS);
+  const masterStatusFilter = getFilter(MF.status);
   const filterSig = [search, countryFilter, scoreFilter, versionFilter, masterStatusFilter].join("|");
   const [prevFilterSig, setPrevFilterSig] = useState(filterSig);
   if (filterSig !== prevFilterSig) {
@@ -1060,19 +1054,6 @@ function MasterContentPageInner() {
     } finally { setExporting(false); }
   }
 
-  const countryOptions = uniqueCountries.map(c => ({ label: c, value: c }));
-  const scoreOptions = [
-    { label: "9.5+", value: "9.5+" },
-    { label: "9.0+", value: "9.0+" },
-    { label: "8.0+", value: "8.0+" },
-    { label: t("lessThan8"), value: "below8" },
-  ];
-  const versionOptions = [
-    { label: t("v1Only"), value: "v1" },
-    { label: "v2+",     value: "v2+" },
-    { label: "v3+",     value: "v3+" },
-  ];
-
   const toggleExpand = useCallback(async (tourId: string) => {
     setExpandedTours(prev => {
       const next = new Set(prev);
@@ -1277,7 +1258,7 @@ function MasterContentPageInner() {
               ariaLabel={t("rewrittenTours")}
               style={{ marginBottom: NEG_HAIRLINE }}
               active={masterStatusFilter}
-              onChange={(k) => setFilter(F_STATUS, k || null)}
+              onChange={(k) => setFilter(MF.status, k || null)}
               tabs={[
                 { key: "active", label: t("tabActive") },
                 { key: "inactive", label: t("tabInactive") },
@@ -1331,19 +1312,7 @@ function MasterContentPageInner() {
           </div>
 
           {/* AA-1235: the kit FilterBar (URL state; a "Filters (n)" sheet with chips on a phone). */}
-          <div style={{ padding: `${SPACE.sm} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */,
-            borderBottom: `1px solid ${K.line}`, background: K.card, flexShrink: 0 }}>
-            <FilterBar
-              testId="master-content-filters"
-              search={{ key: F_SEARCH, placeholder: t("searchPlaceholder") }}
-              selects={[
-                { key: F_COUNTRY, label: t("colCountry"), allLabel: t("allCountries"), options: countryOptions, width: 180 },
-                { key: F_SCORE, label: t("colScore"), allLabel: t("allScores"), options: scoreOptions },
-                { key: F_VERSION, label: t("colVersions"), allLabel: t("allVersions"), options: versionOptions },
-              ]}
-              extraKeys={[F_STATUS]}
-            />
-          </div>
+          <MasterFilters countries={uniqueCountries} isPhone={isPhone} />
 
           {/* Scrollable table area */}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
@@ -1360,9 +1329,7 @@ function MasterContentPageInner() {
                   emptyTitle={t("noTours")}
                   filtered={anyFilterActive}
                   noMatchTitle={t("noMatch")}
-                  onClearFilters={() => setFilters({
-                    [F_SEARCH]: null, [F_COUNTRY]: null, [F_SCORE]: null, [F_VERSION]: null, [F_STATUS]: null,
-                  })}
+                  onClearFilters={() => setFilters(CLEAR_MASTER_FILTERS)}
                 />
               </div>
             ) : (

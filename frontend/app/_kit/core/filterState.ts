@@ -40,35 +40,42 @@ function optionLabel(options: FilterOption[], value: string): string {
   return options.find((o) => o.value === value)?.label ?? value;
 }
 
-/** The chips of the active filters, in the bar's order. `formatDate` turns a yyyy-mm-dd value into the app's form. */
-export function filterChips(
-  spec: FilterStateSpec,
-  get: (key: string) => string,
-  formatDate: (value: string) => string = (v) => v,
-): FilterChip[] {
-  const chips: FilterChip[] = [];
-  for (const s of spec.selects ?? []) {
+type Getter = (key: string) => string;
+
+/** Chips of option filters (selects, segments): the option's label, or the raw value no option has. */
+function optionChips(list: FilterStateSpec["selects"], get: Getter): FilterChip[] {
+  return (list ?? []).flatMap((s) => {
     const v = get(s.key);
-    if (v) chips.push({ id: s.key, label: s.label, value: optionLabel(s.options, v), keys: [s.key] });
-  }
-  for (const s of spec.segments ?? []) {
-    const v = get(s.key);
-    if (v) chips.push({ id: s.key, label: s.label, value: optionLabel(s.options, v), keys: [s.key] });
-  }
-  const dr = spec.dateRange;
-  if (dr) {
-    const from = get(dr.fromKey);
-    const to = get(dr.toKey);
-    if (from || to) {
-      const value = from && to ? `${formatDate(from)} – ${formatDate(to)}` : from ? `≥ ${formatDate(from)}` : `≤ ${formatDate(to)}`;
-      chips.push({ id: `${dr.fromKey}|${dr.toKey}`, label: dr.label, value, keys: [dr.fromKey, dr.toKey] });
-    }
-  }
-  for (const x of spec.extraChips ?? []) {
+    return v ? [{ id: s.key, label: s.label, value: optionLabel(s.options, v), keys: [s.key] }] : [];
+  });
+}
+
+/** The date range's one chip ("a – b", "≥ a" or "≤ b"), or none. */
+function dateRangeChip(dr: FilterStateSpec["dateRange"], get: Getter, formatDate: (value: string) => string): FilterChip[] {
+  if (!dr) return [];
+  const from = get(dr.fromKey);
+  const to = get(dr.toKey);
+  if (!from && !to) return [];
+  const value = from && to ? `${formatDate(from)} – ${formatDate(to)}` : from ? `≥ ${formatDate(from)}` : `≤ ${formatDate(to)}`;
+  return [{ id: `${dr.fromKey}|${dr.toKey}`, label: dr.label, value, keys: [dr.fromKey, dr.toKey] }];
+}
+
+/** Chips of the page's own keys that have a label. */
+function extraChipList(list: FilterStateSpec["extraChips"], get: Getter): FilterChip[] {
+  return (list ?? []).flatMap((x) => {
     const v = get(x.key);
-    if (v) chips.push({ id: x.key, label: x.label, value: x.valueLabel ? x.valueLabel(v) : v, keys: [x.key] });
-  }
-  return chips;
+    return v ? [{ id: x.key, label: x.label, value: x.valueLabel ? x.valueLabel(v) : v, keys: [x.key] }] : [];
+  });
+}
+
+/** The chips of the active filters, in the bar's order. `formatDate` turns a yyyy-mm-dd value into the app's form. */
+export function filterChips(spec: FilterStateSpec, get: Getter, formatDate: (value: string) => string = (v) => v): FilterChip[] {
+  return [
+    ...optionChips(spec.selects, get),
+    ...optionChips(spec.segments, get),
+    ...dateRangeChip(spec.dateRange, get, formatDate),
+    ...extraChipList(spec.extraChips, get),
+  ];
 }
 
 /** The number on the phone "Filters (n)" button: every active chip plus each set page key without a chip. */
@@ -82,4 +89,46 @@ export function activeFilterCount(spec: FilterStateSpec, get: (key: string) => s
 /** The chip's visible text ("Country: Vietnam"); the remove button's name starts with the kit's "Remove". */
 export function chipText(chip: Pick<FilterChip, "label" | "value">): string {
   return `${chip.label}: ${chip.value}`;
+}
+
+/** Every URL key the bar owns ("Clear filters" clears them all): search, selects, segments, date range, page keys. */
+export function filterKeys(spec: FilterStateSpec, searchKey?: string): string[] {
+  const dr = spec.dateRange;
+  return [
+    ...(searchKey ? [searchKey] : []),
+    ...(spec.selects ?? []).map((s) => s.key),
+    ...(spec.segments ?? []).map((s) => s.key),
+    ...(dr ? [dr.fromKey, dr.toKey] : []),
+    ...(spec.extraKeys ?? []),
+  ];
+}
+
+/** Everything the FilterBar decides from its props, the URL and the width (FilterBar.tsx only draws). */
+export function filterBarState(o: {
+  spec: FilterStateSpec;
+  get: Getter;
+  formatDate: (value: string) => string;
+  /** The search box's URL key, when the bar has one. */
+  searchKey?: string;
+  /** The text in the search box (not yet debounced into the URL). */
+  typed: string;
+  /** The page's own controls (`children`). */
+  hasChildren: boolean;
+  isPhone: boolean;
+  chips: "auto" | "always" | "never";
+}) {
+  const { spec, get } = o;
+  const keys = filterKeys(spec, o.searchKey);
+  const hasControls = [spec.selects?.length, spec.segments?.length, spec.dateRange, o.hasChildren].some(Boolean);
+  // Phone: the controls move into the sheet; the search box and the tools stay in the bar.
+  const folded = o.isPhone && hasControls;
+  return {
+    keys,
+    active: keys.some((k) => get(k)) || o.typed.trim() !== "",
+    chipList: filterChips(spec, get, o.formatDate),
+    sheetCount: activeFilterCount(spec, get),
+    folded,
+    hasRow2: !folded && (hasControls || keys.length > 0),
+    showChips: o.chips === "always" || (o.chips === "auto" && folded),
+  };
 }

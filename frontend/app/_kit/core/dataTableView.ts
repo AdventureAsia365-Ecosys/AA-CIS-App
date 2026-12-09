@@ -69,3 +69,57 @@ export function phoneCardColumns(columns: readonly { id: string; meta?: unknown 
   const unlabelled = rest.filter((c) => cardMeta(c.meta).hideLabelOnCard && !ranked.includes(c.id)).map((c) => c.id);
   return [...ranked, ...unlabelled];
 }
+
+/** The table's chrome for its rows: the body state, whether the no-match state can clear, and which of the pager, the
+ *  Columns button and the toolbar show. */
+export function tableChrome(o: {
+  total: number;
+  shown: number;
+  dataCount: number;
+  pageSize: number;
+  pageSizeOptions: readonly number[];
+  searchActive: boolean;
+  filtered?: boolean;
+  /** The page's `columnPicker` (undefined = by light chrome). */
+  columnPicker?: boolean;
+  /** `paginate` (client paging on). */
+  paginate: boolean;
+  /** Server paging (its total sizes the chrome). */
+  server?: { total: number };
+  /** The page can clear its own filters (`onClearFilters`). */
+  pageClears: boolean;
+  /** What else the toolbar holds besides the Columns button. */
+  toolbar: { search: boolean; extra: boolean; views: boolean; csv: boolean };
+}): { state: BodyState; canClear: boolean; showColumns: boolean; showPager: boolean; hasToolbar: boolean } {
+  const state = bodyState({ ...o, filtered: o.filtered === true });
+  const chromeRows = o.server ? o.server.total : o.dataCount;
+  const light = lightChrome(chromeRows, o.pageSize, o.pageSizeOptions);
+  const showColumns = o.columnPicker ?? !light;
+  const t = o.toolbar;
+  return {
+    state,
+    canClear: o.searchActive || o.pageClears,
+    showColumns,
+    showPager: (o.paginate || !!o.server) && !light,
+    hasToolbar: t.search || t.extra || t.views || t.csv || showColumns,
+  };
+}
+
+/** The page's rows in groups (`groupBy`), or one unnamed group holding them all. */
+export function pageGroups<R extends { original: unknown }>(
+  rows: readonly R[],
+  groupBy: ((row: R["original"]) => string) | undefined,
+): { key: string; rows: R[] }[] {
+  return groupBy ? groupRows(rows, (r) => groupBy(r.original)) : [{ key: "", rows: [...rows] }];
+}
+
+/** The scroll box's region attributes: a region named by the caption, else (while it overflows) by the scroll hint;
+ *  focusable only while it overflows (the keyboard scrolls it). */
+export function scrollRegionProps(overflows: boolean, caption: string | undefined, hint: string) {
+  const named = caption ?? (overflows ? hint : undefined);
+  return {
+    tabIndex: overflows ? 0 : undefined,
+    role: named ? "region" : undefined,
+    "aria-label": named,
+  } as const;
+}

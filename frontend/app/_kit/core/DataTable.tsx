@@ -59,16 +59,15 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
-  type Row,
   type RowData,
   type RowSelectionState,
   type Table as RTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Save, Search, SearchX } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Columns3, Download, Save, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { downloadCsv, toCsv } from "./csv";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
-import { EmptyState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primitives";
+import { EmptyState } from "./primitives";
 import { LoadError } from "./LoadError";
 import { useIsPhone } from "./useMediaQuery";
 import { KIT_MESSAGES } from "./kit.messages";
@@ -79,8 +78,9 @@ import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRo
 import { HeaderContent, columnLabel } from "./dataTableHeader";
 export { columnLabel } from "./dataTableHeader";
 import { useConfirm } from "./Modal";
-import { Button } from "./Buttons";
-import { bodyState, groupRows, lightChrome, phoneCardColumns } from "./dataTableView";
+import { pageGroups, scrollRegionProps, tableChrome } from "./dataTableView";
+import { DataTableCards, DataTableLoading, DataTableNoMatch, GroupHeader } from "./dataTableCards";
+import { DataTablePager, toolbarBtn } from "./dataTablePager";
 
 declare module "@tanstack/react-table" {
   // AA-1236: the column meta keys the kit reads (TanStack's documented module augmentation; both type parameters are
@@ -214,21 +214,6 @@ export type DataTableProps<T> = {
   onRowClick?: (row: T) => void;
 };
 
-const toolbarBtn: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "7px 12px",
-  borderRadius: RADIUS.pill,
-  border: `1px solid ${K.line}`,
-  background: K.card,
-  color: K.ink3,
-  fontSize: TYPE.caption,
-  fontWeight: 600,
-  cursor: "pointer",
-  fontFamily: sans,
-};
-
 export function DataTable<T>(props: DataTableProps<T>) {
   const {
     data,
@@ -256,7 +241,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
     emptyTitle: emptyTitleProp,
     emptyDescription,
     emptyAction,
-    filtered = false,
+    filtered,
     noMatchTitle,
     noMatchDescription,
     onClearFilters,
@@ -471,114 +456,28 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const padX = compact ? 10 : 16;
 
   // AA-1236 (dataTableView.ts): which body, and whether the chrome is light.
-  const searchActive = searchQueryOf(globalFilter).trim() !== "" || columnFilters.length > 0;
-  const state = bodyState({
+  const searchActive = isSearching(globalFilter, columnFilters);
+  const { state, canClear, showColumns, showPager, hasToolbar } = tableChrome({
     total: totalFiltered,
     shown: table.getFilteredRowModel().rows.length,
     dataCount: data.length,
+    pageSize: effPageSize,
+    pageSizeOptions,
     searchActive,
     filtered,
+    columnPicker,
+    paginate,
+    server: sp,
+    pageClears: !!onClearFilters,
+    toolbar: { search: searchable, extra: !!toolbarExtra, views: enableSavedViews, csv: enableCsv },
   });
-  const chromeRows = sp ? sp.total : data.length;
-  const light = lightChrome(chromeRows, effPageSize, pageSizeOptions);
-  const showColumns = columnPicker ?? !light;
-  const showPager = (paginate || sp) && !light;
-  const hasToolbar = searchable || !!toolbarExtra || enableSavedViews || showColumns || enableCsv;
   const clearAll = () => {
     setGlobalFilter("");
     setColumnFilters([]);
     onClearFilters?.();
   };
-  const groups = groupBy
-    ? groupRows(pageRows, (r) => groupBy(r.original))
-    : [{ key: "", rows: pageRows }];
-  // AA-752 — phone card mode (< 768px). First visible non-select column is the card title; the next columns render as
-  // label/value rows (AA-1236: only the ones with a `priority` when any has one; `phoneCard` draws the body itself).
-  // The selection checkbox (if on) sits top-right of each card, so bulk selection + row actions still work.
-  const renderCard = (row: Row<T>) => {
-    const cells = row.getVisibleCells();
-    const titleCell = cells.find((c) => c.column.id !== "__select");
-    const selectCell = cells.find((c) => c.column.id === "__select");
-    const order = phoneCardColumns(
-      cells.filter((c) => c.column.id !== "__select").map((c) => ({ id: c.column.id, meta: c.column.columnDef.meta })),
-      titleCell?.column.id,
-    );
-    const restCells = order.flatMap((id) => cells.filter((c) => c.column.id === id));
-    return (
-      <div
-        key={row.id}
-        data-testid={rowTestId ? rowTestId(row.original) : "kit-datatable-row"}
-        data-kit-row=""
-        {...rowOpenProps(onRowClick, row.original)}
-        style={{
-          border: `1px solid ${row.getIsSelected() ? K.accentBorder : K.line}`,
-          borderRadius: RADIUS.lg,
-          background: row.getIsSelected() ? K.accentTint : K.card,
-          padding: "12px 14px",
-          cursor: onRowClick ? "pointer" : undefined,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-          {phoneCard ? (
-            <div data-kit-card-template="" style={{ flex: 1, minWidth: 0 }}>{phoneCard(row.original)}</div>
-          ) : (
-            <div
-              className="aa-dt-card-title"
-              style={{ flex: 1, minWidth: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}
-            >
-              {titleCell && flexRender(titleCell.column.columnDef.cell, titleCell.getContext())}
-            </div>
-          )}
-          {selectCell && (
-            <div style={{ flexShrink: 0 }}>
-              {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
-            </div>
-          )}
-        </div>
-        {!phoneCard && restCells.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-            {restCells.map((cell) => {
-              const header = cell.column.columnDef.header;
-              const label = columnLabel(header, cell.column.id, t("actionsColumn"));
-              if (hideLabelOnCard(cell.column.columnDef)) {
-                return (
-                  <div key={cell.id} style={{ display: "flex", justifyContent: "flex-end" }}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </div>
-                );
-              }
-              return (
-                <div
-                  key={cell.id}
-                  style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md }}
-                >
-                  <span
-                    style={{
-                      fontSize: TYPE.caption,
-                      fontWeight: 600,
-                      color: K.muted,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {label}
-                  </span>
-                  <span style={{ fontSize: TYPE.small, color: K.body, minWidth: 0, textAlign: "right" }}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
-  const groupHeader = (key: string, rows: Row<T>[]): ReactNode => (
-    <>
-      {groupLabel ? groupLabel(key, rows.map((r) => r.original)) : key}
-      <span style={{ marginLeft: SPACE.sm, fontWeight: 500, color: K.muted }}>{rows.length}</span>
-    </>
-  );
+  const groups = pageGroups(pageRows, groupBy);
+  const stickyTh: CSSProperties = stickyHeader ? { position: "sticky", top: 0, zIndex: 1 } : { position: "relative" };
 
   return (
     <div style={{ fontFamily: sans, position: "relative" }}>
@@ -742,66 +641,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
           <LoadError bare detail={error} onRetry={onRetry} testId="kit-datatable-error" />
         </div>
       ) : loading ? (
-        isPhone ? (
-          // AA-760 — card-shaped on a phone, like the loaded view (a table grid made the layout jump).
-          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <SkeletonStyle />
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
-                <SkeletonBar w={`${70 - i * 8}%`} h={14} />
-                <SkeletonBar w="45%" h={11} />
-                <SkeletonBar w="30%" h={11} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
-            <TableSkeleton rows={6} cols={Math.min(allColumns.length, 5)} />
-          </div>
-        )
+        <DataTableLoading isPhone={isPhone} cols={Math.min(allColumns.length, 5)} label={t("loading")} />
       ) : state === "nomatch" ? (
-        <div data-testid="kit-datatable-nomatch">
-          <EmptyState icon={<SearchX size={30} aria-hidden />} title={noMatchTitle ?? t("noMatchTitle")}
-            description={noMatchDescription ?? t("noMatchDescription")}
-            action={searchActive || onClearFilters ? (
-              <Button variant="secondary" size="sm" onClick={clearAll} testId="kit-datatable-clear-filters">
-                {t("resetFilters")}
-              </Button>
-            ) : undefined} />
-        </div>
+        <DataTableNoMatch title={noMatchTitle} description={noMatchDescription} canClear={canClear} onClear={clearAll} />
       ) : state === "empty" ? (
         <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       ) : isPhone ? (
         // AA-752 — phone card mode (< 768px). First visible non-select column is the card title;
         // the remaining visible columns render as label/value rows. The selection checkbox (if on)
         // sits top-right of each card, so bulk selection + row actions still work.
-        <div data-testid="kit-datatable-body" role={caption ? "region" : undefined} aria-label={caption}
-          style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {/* Title cells are written for a narrow desktop column (one line + ellipsis); on a card the
-              title is the main content, so let it wrap. */}
-          <style>{`.aa-dt-card-title, .aa-dt-card-title * { white-space: normal !important; max-width: none !important; overflow-wrap: anywhere; }`}</style>
-          {groups.map((g) => {
-            const cards = g.rows.map((row) => renderCard(row));
-            if (!groupBy) return cards;
-            return (
-              <div key={`g:${g.key}`} role="group" aria-label={g.key} data-kit-group={g.key}
-                style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-                <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, paddingTop: SPACE.xs }}>
-                  {groupHeader(g.key, g.rows)}
-                </div>
-                {cards}
-              </div>
-            );
-          })}
-        </div>
+        <DataTableCards<T> groups={groups} grouped={!!groupBy} caption={caption} groupLabel={groupLabel}
+          onRowClick={onRowClick} rowTestId={rowTestId} phoneCard={phoneCard} actionsWord={t("actionsColumn")} />
       ) : (
         <div
           ref={setScrollEl}
           data-kit-scroll=""
           data-overflows={overflowsX ? "true" : "false"}
-          tabIndex={overflowsX ? 0 : undefined}
-          role={overflowsX || caption ? "region" : undefined}
-          aria-label={caption ?? (overflowsX ? t("scrollHint") : undefined)}
+          {...scrollRegionProps(overflowsX, caption, t("scrollHint"))}
           style={{
             border: `1px solid ${K.line}`,
             borderRadius: RADIUS.lg,
@@ -812,7 +668,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           }}
         >
           <table style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
-            {caption && <caption style={SR_ONLY}>{caption}</caption>}
+            <TableCaption caption={caption} />
             <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
@@ -836,9 +692,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           borderBottom: `1px solid ${K.line}`,
                           cursor: canSort ? "pointer" : "default",
                           userSelect: "none",
-                          position: stickyHeader ? "sticky" : "relative",
-                          top: stickyHeader ? 0 : undefined,
-                          zIndex: stickyHeader ? 1 : undefined,
+                          ...stickyTh,
                           whiteSpace: "nowrap",
                         }}
                       >
@@ -867,7 +721,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         padding: `${SPACE.sm} ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
                         color: K.ink3, background: K.surfaceSunken, borderBottom: `1px solid ${K.line}`,
                       }}>
-                      {groupHeader(g.key, g.rows)}
+                      <GroupHeader groupKey={g.key} rows={g.rows.map((r) => r.original)} groupLabel={groupLabel} />
                     </th>
                   </tr>
                 ) : null,
@@ -912,79 +766,45 @@ export function DataTable<T>(props: DataTableProps<T>) {
         </div>
       )}
 
-      {/* Footer / pagination */}
+      {/* Footer / pagination (dataTablePager.tsx) */}
       {showPager && !loading && !error && state === "rows" && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: SPACE.md,
-            marginTop: SPACE.md,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: TYPE.caption, color: K.muted }}>
-            <span>
-              {t(
-                "rangeOf",
-                (pageIndex * effPageSize + 1).toLocaleString(),
-                Math.min((pageIndex + 1) * effPageSize, totalFiltered).toLocaleString(),
-                totalFiltered.toLocaleString(),
-              )}
-            </span>
-            <select
-              aria-label={t("rowsPerPage")} data-kit-page-size=""
-              value={effPageSize}
-              onChange={(e) =>
-                sp ? sp.onChange(0, Number(e.target.value)) : setPageSizeState(Number(e.target.value))
-              }
-              style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: RADIUS.sm, border: `1px solid ${K.borderInput}`,
-                fontSize: TYPE.caption, fontFamily: sans, color: K.ink3, cursor: "pointer" }}
-            >
-              {pageSizeOptions.map((n) => (
-                <option key={n} value={n}>
-                  {t("perPage", n)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            <button
-              style={{ ...toolbarBtn, padding: "6px 10px", opacity: table.getCanPreviousPage() ? 1 : 0.4 }}
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              aria-label={t("previousPage")}
-            >
-              <ChevronLeft size={14} />
-            </button>
-            <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 70, textAlign: "center" }}>
-              {t("pageOf", pageIndex + 1, Math.max(pageCount, 1))}
-            </span>
-            <button
-              style={{ ...toolbarBtn, padding: "6px 10px", opacity: table.getCanNextPage() ? 1 : 0.4 }}
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              aria-label={t("nextPage")}
-            >
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        </div>
+        <DataTablePager
+          rangeText={t(
+            "rangeOf",
+            (pageIndex * effPageSize + 1).toLocaleString(),
+            Math.min((pageIndex + 1) * effPageSize, totalFiltered).toLocaleString(),
+            totalFiltered.toLocaleString(),
+          )}
+          pageText={t("pageOf", pageIndex + 1, Math.max(pageCount, 1))}
+          pageSize={effPageSize}
+          pageSizeOptions={pageSizeOptions}
+          perPage={(n) => t("perPage", n)}
+          labels={{ rowsPerPage: t("rowsPerPage"), previous: t("previousPage"), next: t("nextPage") }}
+          onPageSize={(n) => (sp ? sp.onChange(0, n) : setPageSizeState(n))}
+          canPrev={table.getCanPreviousPage()}
+          canNext={table.getCanNextPage()}
+          onPrev={() => table.previousPage()}
+          onNext={() => table.nextPage()}
+        />
       )}
     </div>
   );
-}
-
-/** AA-760 — `meta: { hideLabelOnCard: true }`: phone card mode shows the cell without its label. */
-function hideLabelOnCard(def: { meta?: unknown }): boolean {
-  return (def.meta as { hideLabelOnCard?: boolean } | undefined)?.hideLabelOnCard === true;
 }
 
 /** `meta: { align: "right" }` on a column definition → "right"; anything else → "left". */
 function columnAlign(def: { meta?: unknown }): "left" | "right" {
   const meta = def.meta as { align?: string } | undefined;
   return meta?.align === "right" ? "right" : "left";
+}
+
+/** AA-1236 — the table's own search box or column filters hold a value. */
+function isSearching(globalFilter: string, columnFilters: ColumnFiltersState): boolean {
+  return searchQueryOf(globalFilter).trim() !== "" || columnFilters.length > 0;
+}
+
+/** AA-1236 — the visually hidden caption (`caption`). */
+function TableCaption({ caption }: { caption?: string }) {
+  return caption ? <caption style={SR_ONLY}>{caption}</caption> : null;
 }
 
 const menuBox: React.CSSProperties = {

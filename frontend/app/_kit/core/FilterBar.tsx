@@ -28,7 +28,7 @@ import { Button, LinkButton, SegmentedControl } from "./Buttons";
 import { DateField } from "./DateField";
 import { Drawer } from "./Drawer";
 import { FilterChips } from "./FilterChips";
-import { activeFilterCount, filterChips, type FilterStateSpec } from "./filterState";
+import { filterBarState } from "./filterState";
 import { formatDay } from "./format";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
@@ -172,22 +172,16 @@ export function FilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const keys = [
-    ...(search ? [searchKey] : []),
-    ...selects.map((s) => s.key),
-    ...segments.map((s) => s.key),
-    ...(dateRange ? [dateRange.fromKey, dateRange.toKey] : []),
-    ...extraKeys,
-  ];
-  const active = keys.some((k) => get(k)) || q.trim() !== "";
-  const spec: FilterStateSpec = { selects, segments, dateRange, extraChips, extraKeys };
-  const chipList = filterChips(spec, get, (v) => formatDay(v, lang));
-  const sheetCount = activeFilterCount(spec, get);
-  const hasControls = selects.length > 0 || segments.length > 0 || !!dateRange || !!children;
-  // Phone: the controls move into the sheet; the search box and the tools stay in the bar.
-  const folded = isPhone && hasControls;
-  const hasRow2 = !folded && (hasControls || keys.length > 0);
-  const showChips = chipsMode === "always" || (chipsMode === "auto" && folded);
+  const { keys, active, chipList, sheetCount, folded, hasRow2, showChips } = filterBarState({
+    spec: { selects, segments, dateRange, extraChips, extraKeys },
+    get,
+    formatDate: (v) => formatDay(v, lang),
+    searchKey: search && searchKey,
+    typed: q,
+    hasChildren: !!children,
+    isPhone,
+    chips: chipsMode,
+  });
   const clearAll = () => {
     setQ("");
     setMany(Object.fromEntries(keys.map((k) => [k, null])));

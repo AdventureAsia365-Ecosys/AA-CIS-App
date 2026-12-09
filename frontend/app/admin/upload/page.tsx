@@ -492,8 +492,8 @@ function ToursReadySection({ tours, loading, onRefresh }: {
         </div>
       ) : (
         <>
+          {/* AA-1236: the kit says "no tours ready" (empty) or "no tours match" with Clear filters (no match). */}
           <TableInset>
-            {/* AA-1236: the kit says "no tours ready" (empty) or "no tours match" with Clear filters (no match). */}
             <DataTable<TourReadyItem>
               tableId="upload-tours-ready"
               data={paginated}
