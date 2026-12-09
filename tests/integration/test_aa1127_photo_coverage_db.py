@@ -30,6 +30,9 @@ class _OneConnPool:
     async def acquire(self, timeout=None):
         yield self.conn
 
+    def __getattr__(self, name):     # pool.fetch(...) as the Tours list route calls it
+        return getattr(self.conn, name)
+
 
 @pytest_asyncio.fixture
 async def conn():
