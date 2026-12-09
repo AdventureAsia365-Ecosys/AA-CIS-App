@@ -20,9 +20,7 @@
 // advises), so a screen reader hears the sort. `compact` narrows the cell padding (10 px a side instead of 16 px) for a
 // wide table that must fit its page without a sideways scroll (tenant portal My Content).
 //
-// AA-1230 (S300 UI audit P1-07): the loading skeleton is a `role="status"` region (an aria-label on a plain div is
-// not allowed, axe aria-prohibited-attr), and a column whose header is "" (an actions column) gets a visually hidden
-// "Actions" header (axe empty-table-header); the column menu and the phone card use the same words (columnLabel).
+// AA-1230: the loader is a role="status" region (axe aria-prohibited-attr); blank headers: dataTableHeader.tsx.
 //
 // Column meta (S243): `meta: { align: "right" }` right-aligns a column's header AND cells (numbers),
 // so a header sits over its right-aligned values. AA-760: `meta: { hideLabelOnCard: true }` drops the
@@ -65,6 +63,8 @@ import { useT } from "./useI18n";
 import { deleteView, listViews, saveView, viewNameQuestion, type SavedView } from "./savedViews";
 import { searchBoxText, searchFilterState, searchOptions, searchQueryOf } from "./dataTableSearch";
 import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRows";
+import { HeaderContent, columnLabel } from "./dataTableHeader";
+export { columnLabel } from "./dataTableHeader";
 import { useConfirm } from "./Modal";
 
 type PersistedState = {
@@ -172,18 +172,6 @@ const toolbarBtn: React.CSSProperties = {
   cursor: "pointer",
   fontFamily: sans,
 };
-
-/** Visually hidden, read by a screen reader (the header of an actions column). */
-const SR_ONLY: React.CSSProperties = {
-  position: "absolute", width: 1, height: 1, padding: 0, margin: 0, overflow: "hidden", clip: "rect(0, 0, 0, 0)",
-  whiteSpace: "nowrap", border: 0,
-};
-
-/** The words of a column: its string header; a blank header (an actions column) reads "Actions"; else its id. */
-export function columnLabel(header: unknown, id: string, actionsWord: string): string {
-  if (typeof header !== "string") return id;
-  return header.trim() ? header : actionsWord;
-}
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const {
@@ -700,8 +688,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     const canSort = header.column.getCanSort();
                     const sorted = header.column.getIsSorted();
                     const align = columnAlign(header.column.columnDef);
-                    const def = header.column.columnDef.header;
-                    const blank = def === undefined || (typeof def === "string" && !def.trim());
                     return (
                       <th
                         key={header.id}
@@ -728,9 +714,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           display: "inline-flex", alignItems: "center", gap: SPACE.xs,
                           flexDirection: align === "right" ? "row-reverse" : "row",
                         }}>
-                          {blank
-                            ? <span style={SR_ONLY}>{columnLabel(def, header.column.id, t("actionsColumn"))}</span>
-                            : flexRender(header.column.columnDef.header, header.getContext())}
+                          <HeaderContent header={header.column.columnDef.header} id={header.column.id}
+                            actionsWord={t("actionsColumn")}
+                            render={() => flexRender(header.column.columnDef.header, header.getContext())} />
                           {sorted === "asc" && <ArrowUp size={12} />}
                           {sorted === "desc" && <ArrowDown size={12} />}
                         </span>

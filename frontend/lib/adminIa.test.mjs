@@ -405,8 +405,8 @@ test("13. Trade (AA-1037, ADR 0019 d9): Booking admin pages through the app regi
   assert.doesNotMatch(nav, /target="_blank"|window\.open\(/, "same tab");
   // AA-1230: the sidebar item is a link; an external entry is a plain <a href> (a same-tab full load, no target).
   const side = read("app/_kit/Sidebar.tsx");
-  assert.match(side, /const Tag = entry\.external \? "a" : Link;/);
-  assert.match(side, /<Tag\s+href=\{entry\.href\}/);
+  assert.match(side, /return external \? <a href=\{href\} \{\.\.\.rest\} \/> : <Link href=\{href\} \{\.\.\.rest\} \/>;/);
+  assert.match(side, /<NavAnchor\s+external=\{entry\.external\}\s+href=\{entry\.href\}/);
   assert.doesNotMatch(side, /target="_blank"[^\n]*data-external|data-external[^\n]*target=/, "same tab");
   assert.match(read("app/_kit/CommandPalette.tsx"), /followExternal\(row\)/);
   // The Booking URL is built in lib/apps.ts only.

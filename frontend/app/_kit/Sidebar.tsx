@@ -284,6 +284,11 @@ function navItemLook(active: boolean): React.CSSProperties {
     : { background: "transparent", color: "var(--aa-side-text)", fontWeight: 500 };
 }
 
+/** AA-1230: a nav item is a link: next/link inside CIS, a plain <a> for another app's page (a same-tab full load). */
+function NavAnchor({ external, href, ...rest }: { external?: boolean; href: string } & React.ComponentProps<"a">) {
+  return external ? <a href={href} {...rest} /> : <Link href={href} {...rest} />;
+}
+
 function NavItem({ entry, active, badge, onClick }: {
   entry: NavEntry; active: boolean; badge?: number; onClick: () => void;
 }) {
@@ -294,10 +299,9 @@ function NavItem({ entry, active, badge, onClick }: {
   // The name holds every visible word in order (WCAG 2.5.3): the label, then the pending count when there is one
   // ("Review 12 waiting"). The aria-label stays because the icon rail hides the label text.
   const name = badgeText == null ? label : t("navItemCount", label, badgeText);
-  // AA-1230: a link (next/link inside CIS; another app's page a plain <a>: a same-tab full load, never the router).
-  const Tag = entry.external ? "a" : Link;
   return (
-    <Tag
+    <NavAnchor
+      external={entry.external}
       href={entry.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
@@ -347,6 +351,6 @@ function NavItem({ entry, active, badge, onClick }: {
           padding: "0 5px", flexShrink: 0,
         }}>{badgeText}</span>
       )}
-    </Tag>
+    </NavAnchor>
   );
 }

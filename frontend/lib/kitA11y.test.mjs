@@ -403,9 +403,9 @@ test("the CIS sidebar logo and nav items are links; an outside page is a plain s
   assert.match(side, /import Link from "next\/link";/);
   assert.doesNotMatch(side, /useRouter|router\.push/, "no router push behind a button");
   assert.match(side, /<Link\s+href=\{landingPage\(role\)\}/);
-  assert.match(side, /const Tag = entry\.external \? "a" : Link;/);
-  assert.match(side, /<Tag\s+href=\{entry\.href\}/);
-  assert.doesNotMatch(side.slice(side.indexOf("<Tag")), /^\s*target=/m, "an outside nav item opens in the same tab");
+  assert.match(side, /return external \? <a href=\{href\} \{\.\.\.rest\} \/> : <Link href=\{href\} \{\.\.\.rest\} \/>;/);
+  assert.match(side, /<NavAnchor\s+external=\{entry\.external\}\s+href=\{entry\.href\}/);
+  assert.doesNotMatch(side.slice(side.indexOf("<NavAnchor")), /^\s*target=/m, "an outside nav item opens in the same tab");
   const css = readFileSync(join(FRONTEND, "app", "globals.css"), "utf8");
   assert.match(css, /\.aa-shell-sidebar\[data-collapsed="true"\] nav a,/, "the icon rail centres link items too");
 });

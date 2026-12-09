@@ -41,7 +41,7 @@
       "sha256": "b5009ec2123f0bf75a92c37aaead58126921a3e49f889dbf11bcff500905df83"
     },
     "DataTable.tsx": {
-      "sha256": "39b37760ecd116fbaf7f4f247a3b48787c2b2751941d59bf38f11aaf17d549b8"
+      "sha256": "8a391359ac2951c51eeb65581ce08612d4c9da20b707daeecda389206659f1b3"
     },
     "DateField.tsx": {
       "sha256": "0ee4d7483890c51b365f60dfc2abd36d95c89a59ba970a47c003b698ffc0cca1"
@@ -119,7 +119,7 @@
       "sha256": "2b63a31b8ea026a70b6eca591195ad93f7bb8072b86416822cf44f58437f6220"
     },
     "Sparkline.tsx": {
-      "sha256": "131bf4494c2257586929e067b87a625202a5e40b8458c41109b02eeec5024fb5"
+      "sha256": "757332527c58e30867ed5ae99d11d87594ada70b834807785f49fca5290cd176"
     },
     "Toast.tsx": {
       "sha256": "bf47df0e37dbfda0b1dd6f8b466f71722d07985220bb8f49f7711a936de99a5e"
@@ -171,6 +171,9 @@
     },
     "currency.ts": {
       "sha256": "b4e36fd8195db4690d1db06910092c31bb07ee4dcb71b33aa9d7e6d3216bbb20"
+    },
+    "dataTableHeader.tsx": {
+      "sha256": "d1f5ed9adb40d386fed4b4ecda414f4f472a2c7e830da3e0f0ff08129ba06c47"
     },
     "dataTableRows.tsx": {
       "sha256": "fb3aafdb193934455745af189695f9aee1fb98870645a1e98ce90196af3fb915"

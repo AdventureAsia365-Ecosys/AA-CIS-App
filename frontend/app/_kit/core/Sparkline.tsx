@@ -101,20 +101,40 @@ export interface SparklineProps {
   testId?: string;
 }
 
+/** The limit lines: a status role each, warning dashed and danger solid unless `dashed` says otherwise. */
+function SparkMarks({ marks, range, height }: { marks: readonly SparkMark[]; range: [number, number]; height: number }) {
+  return (
+    <>
+      {marks.map((m, i) => {
+        const y = sparkY(m.value, range, height);
+        return (
+          <line key={i} data-kit-spark-mark={m.tone} x1={0} x2={100} y1={y} y2={y} vectorEffect="non-scaling-stroke"
+            style={{ stroke: STATUS[m.tone].solid, strokeWidth: 1, strokeDasharray: (m.dashed ?? m.tone === "warning") ? "4 3" : undefined }} />
+        );
+      })}
+    </>
+  );
+}
+
+/** The words for a screen reader: the caller's summary, else "Trend over N points, from A to B". */
+function useSparkWords(values: readonly (number | null | undefined)[], summary?: string, format?: (n: number) => string): string {
+  const t = useT(CHART_MESSAGES);
+  const lang = useLang();
+  if (summary) return summary;
+  const nums = sparkNumbers(values);
+  const fmt = format ?? ((n: number) => formatNumber(n, lang));
+  return t("trend", nums.length, fmt(nums[0]), fmt(nums[nums.length - 1]));
+}
+
 export function Sparkline({
   values, summary, format, color = CHART_SERIES[0], area = false, min, max, marks = [], width = "100%", height = 24,
   strokeWidth = 1.5, testId,
 }: SparklineProps) {
-  const t = useT(CHART_MESSAGES);
-  const lang = useLang();
+  const words = useSparkWords(values, summary, format);
   const levels = marks.map((m) => m.value);
   const pts = sparkPoints(values, height, { min, max }, levels);
   const box: CSSProperties = { display: "block", position: "relative", width, height, flexShrink: 0 };
   if (!pts.length) return <span data-kit-sparkline="" data-empty="true" data-testid={testId} style={box} />;
-  const nums = sparkNumbers(values);
-  const fmt = format ?? ((n: number) => formatNumber(n, lang));
-  const words = summary ?? t("trend", nums.length, fmt(nums[0]), fmt(nums[nums.length - 1]));
-  const range = sparkRange(values, { min, max }, levels)!;
   const line = pts.map(([x, y]) => `${x},${y}`).join(" ");
   return (
     <span data-kit-sparkline="" data-testid={testId} style={box}>
@@ -124,14 +144,7 @@ export function Sparkline({
           <polygon points={`${pts[0][0]},${height} ${line} ${pts[pts.length - 1][0]},${height}`}
             style={{ fill: alpha(color, 14), stroke: "none" }} />
         )}
-        {marks.map((m, i) => {
-          const y = sparkY(m.value, range, height);
-          const dashed = m.dashed ?? m.tone === "warning";
-          return (
-            <line key={i} data-kit-spark-mark={m.tone} x1={0} x2={100} y1={y} y2={y} vectorEffect="non-scaling-stroke"
-              style={{ stroke: STATUS[m.tone].solid, strokeWidth: 1, strokeDasharray: dashed ? "4 3" : undefined }} />
-          );
-        })}
+        <SparkMarks marks={marks} range={sparkRange(values, { min, max }, levels)!} height={height} />
         <polyline points={line} vectorEffect="non-scaling-stroke"
           style={{ fill: "none", stroke: color, strokeWidth, strokeLinejoin: "round", strokeLinecap: "round" }} />
       </svg>
