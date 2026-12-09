@@ -103,6 +103,23 @@ test("the phone count adds the page's keys that have no chip, once each", () => 
 
 // ── FilterChips ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+test("the search box follows an outside URL change (Clear filters, back/forward), not the echo of its own write", () => {
+  const next = F.searchBoxAfterUrlChange;
+  // A table's Clear filters (or a chip) empties the URL value: the box empties too.
+  assert.equal(next({ url: "", written: null, typed: "lantern" }), "");
+  assert.equal(next({ url: "", written: "lantern", typed: "lantern" }), "");
+  // Back/forward to another search: the box shows it.
+  assert.equal(next({ url: "ridge", written: null, typed: "lantern" }), "ridge");
+  assert.equal(next({ url: "ridge", written: "lantern", typed: "lantern" }), "ridge");
+  // The echo of the box's own write keeps what is typed: a trailing space, or letters typed since the write.
+  assert.equal(next({ url: "lantern", written: "lantern", typed: "lantern " }), "lantern ");
+  assert.equal(next({ url: "lant", written: "lant", typed: "lantern" }), "lantern");
+  // FilterBar wires the rule in render (previous-value pattern) and records each write it makes.
+  const src = readFileSync(join(CORE, "FilterBar.tsx"), "utf8");
+  assert.match(src, /if \(urlQ !== seenUrlQ\) \{[\s\S]*?setQ\(searchBoxAfterUrlChange\(/);
+  assert.match(src, /setWritten\(value\);\s*set\(searchKey, value \|\| null\)/);
+});
+
 test("chips are a named list; each name holds its visible words; Clear filters is a muted text button", () => {
   const html = render(h(C.FilterChips, {
     chips: [{ id: "country", label: "Country", value: "Veloria" }], onRemove: () => {}, onClear: () => {},
@@ -216,10 +233,23 @@ test("light chrome: rows that fit one smallest page draw no pager, no Columns bu
   assert.match(full, / Columns</);
 });
 
-test("groupBy: a colgroup header row per group, in first-row order, with its count", () => {
+test("groupBy: one tbody per group headed by a rowgroup cell, in first-row order, with its count", () => {
   const html = table({ groupBy: (r) => r.region });
-  const heads = [...html.matchAll(/<tr data-kit-group="([^"]+)"><th colSpan="2" scope="colgroup"/g)].map((m) => m[1]);
+  const heads = [...html.matchAll(
+    /<tbody data-testid="kit-datatable-group" data-kit-group="([^"]+)"><tr><th colSpan="2" scope="rowgroup"/g,
+  )].map((m) => m[1]);
   assert.deepEqual(heads, ["North", "South"]);
+  assert.doesNotMatch(html, /scope="colgroup"/);
+  // The body test id moves to the table (one per table); each group's rows sit in that group's tbody.
+  assert.equal(html.match(/data-testid="kit-datatable-body"/g)?.length, 1);
+  assert.match(html, /<table data-testid="kit-datatable-body"/);
+  const north = html.slice(html.indexOf('data-kit-group="North"'), html.indexOf('data-kit-group="South"'));
+  assert.equal(north.match(/data-kit-row=""/g)?.length, 2);
+  // Ungrouped: one tbody, no group header cell.
+  const flat = table();
+  assert.equal(flat.match(/<tbody/g)?.length, 1);
+  assert.match(flat, /<tbody data-testid="kit-datatable-body">/);
+  assert.doesNotMatch(flat, /scope="rowgroup"/);
   // North's two rows come before South's header.
   const iNorth2 = html.indexOf("Coral Bay Kayak");
   const iSouth = html.indexOf('data-kit-group="South"');

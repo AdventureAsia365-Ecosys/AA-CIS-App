@@ -390,6 +390,19 @@ test("a blank header (an actions column) reads Actions to a screen reader; a nam
   assert.match(vi, />Thao tác<\/span><\/span><\/th>/);
 });
 
+test("grouped rows: each group is its own tbody headed by a rowgroup cell, never a colgroup header", () => {
+  const rows = [{ id: "a1", name: "Lantern Valley Walk", zone: "Upland" }, { id: "b2", name: "Misty Ridge Cycle", zone: "Coast" }];
+  const html = table({ data: rows, groupBy: (r) => r.zone });
+  const bodies = [...html.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/g)].map(([, inner]) => inner);
+  assert.equal(bodies.length, 2);
+  for (const b of bodies) {
+    // The first row of each tbody is its header: one th, scope="rowgroup", spanning every column.
+    assert.match(b, /^<tr><th colSpan="1" scope="rowgroup"/);
+    assert.equal(b.match(/data-kit-row=""/g)?.length, 1);
+  }
+  assert.doesNotMatch(html, /scope="colgroup"/);
+});
+
 test("the nav group header is a 32 px target (WCAG 2.5.8), whatever padding an app gives it", async () => {
   const N = await import(pathToFileURL(join(dir, "NavGroup.mjs")).href);
   assert.ok(N.NAV_GROUP_HEADER_MIN_HEIGHT >= 24);

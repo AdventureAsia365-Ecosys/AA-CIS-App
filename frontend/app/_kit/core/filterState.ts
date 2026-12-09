@@ -12,6 +12,8 @@
 //   - The date range is one chip ("Created: 01/10/2026 – 31/10/2026", or one side only); removing it clears both keys.
 //   - A segment's default is its option with the value "" (an "All" option): that state is not a filter.
 //   - The phone button counts the chips plus the page's own keys that have no chip label (extraKeys).
+//   - The search box follows the URL: a change from outside the box replaces its text; the echo of its own write
+//     does not (searchBoxAfterUrlChange).
 
 export interface FilterOption {
   value: string;
@@ -131,4 +133,12 @@ export function filterBarState(o: {
     hasRow2: !folded && (hasControls || keys.length > 0),
     showChips: o.chips === "always" || (o.chips === "auto" && folded),
   };
+}
+
+/** The search box after the URL's search value changed. A change from outside the box (a table's "Clear filters", a
+ *  chip, back/forward) wins: the box shows the URL's value. The echo of the box's own debounced write (`written`, the
+ *  trimmed text it put in the URL) is not an outside change: the box keeps what is typed, which may hold a trailing
+ *  space or letters typed since the write. */
+export function searchBoxAfterUrlChange(o: { url: string; written: string | null; typed: string }): string {
+  return o.written !== null && o.url === o.written ? o.typed : o.url;
 }

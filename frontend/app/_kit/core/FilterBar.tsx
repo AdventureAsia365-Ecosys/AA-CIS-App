@@ -28,7 +28,7 @@ import { Button, LinkButton, SegmentedControl } from "./Buttons";
 import { DateField } from "./DateField";
 import { Drawer } from "./Drawer";
 import { FilterChips } from "./FilterChips";
-import { filterBarState } from "./filterState";
+import { filterBarState, searchBoxAfterUrlChange } from "./filterState";
 import { formatDay } from "./format";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
@@ -162,12 +162,26 @@ export function FilterBar({
   const searchKey = search?.key ?? "q";
   const urlQ = get(searchKey);
   const [q, setQ] = useState(urlQ);
+  // The box follows the URL when it changes outside the box (a table's "Clear filters", a chip, back/forward); the
+  // echo of the box's own write keeps what is typed (filterState.ts searchBoxAfterUrlChange). React's
+  // "previous value in state" pattern: no effect, no extra paint with the old text.
+  const [seenUrlQ, setSeenUrlQ] = useState(urlQ);
+  const [written, setWritten] = useState<string | null>(null);
+  if (urlQ !== seenUrlQ) {
+    setSeenUrlQ(urlQ);
+    setWritten(null);
+    setQ(searchBoxAfterUrlChange({ url: urlQ, written, typed: q }));
+  }
 
   // Debounce the search box into the URL (~300 ms). setState only in the timer callback.
   useEffect(() => {
     if (!search) return;
     if (q === urlQ) return;
-    const id = window.setTimeout(() => set(searchKey, q.trim() || null), 300);
+    const id = window.setTimeout(() => {
+      const value = q.trim();
+      setWritten(value);
+      set(searchKey, value || null);
+    }, 300);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);

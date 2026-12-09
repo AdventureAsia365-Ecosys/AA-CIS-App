@@ -36,7 +36,8 @@
 //   - a no-match state: when the search box or the page's filters (`filtered`) leave no row, the body says "No rows
 //     match" with a "Clear filters" button (`noMatchTitle`, `noMatchDescription`, `onClearFilters`), never the empty
 //     state of a list that has nothing;
-//   - `groupBy` (+ `groupLabel`): a header row per group (table) or a labelled group of cards (phone);
+//   - `groupBy` (+ `groupLabel`): one <tbody> per group headed by a `scope="rowgroup"` cell (table; the table then
+//     carries the kit-datatable-body test id, each group kit-datatable-group) or a labelled group of cards (phone);
 //   - column `meta: { priority: n }`: a phone card shows the title, then only the columns with a priority (1 first);
 //     `phoneCard` replaces the card body with the page's own template;
 //   - light chrome: when every row fits the smallest page size, no pager and no column picker (`columnPicker` forces
@@ -667,7 +668,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
             boxShadow: K.elev1,
           }}
         >
-          <table style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
+          <table data-testid={groupBy ? "kit-datatable-body" : undefined}
+            style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
             <TableCaption caption={caption} />
             <thead>
               {table.getHeaderGroups().map((hg) => (
@@ -712,11 +714,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 </tr>
               ))}
             </thead>
-            <tbody data-testid="kit-datatable-body">
-              {groups.map((g) => [
-                groupBy ? (
-                  <tr key={`g:${g.key}`} data-kit-group={g.key}>
-                    <th colSpan={table.getVisibleLeafColumns().length} scope="colgroup"
+            {/* AA-1236: grouped rows = one <tbody> per group, its name a rowgroup header cell; ungrouped = one tbody. */}
+            {groups.map((g) => (
+              <tbody key={`g:${g.key}`} data-testid={groupBy ? "kit-datatable-group" : "kit-datatable-body"}
+                data-kit-group={groupBy ? g.key : undefined}>
+                {groupBy && (
+                  <tr>
+                    <th colSpan={table.getVisibleLeafColumns().length} scope="rowgroup"
                       style={{
                         padding: `${SPACE.sm} ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
                         color: K.ink3, background: K.surfaceSunken, borderBottom: `1px solid ${K.line}`,
@@ -724,8 +728,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       <GroupHeader groupKey={g.key} rows={g.rows.map((r) => r.original)} groupLabel={groupLabel} />
                     </th>
                   </tr>
-                ) : null,
-                ...g.rows.map((row) => (
+                )}
+                {g.rows.map((row) => (
                 <tr
                   key={row.id}
                   data-testid={rowTestId ? rowTestId(row.original) : "kit-datatable-row"}
@@ -751,9 +755,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     </td>
                   ))}
                 </tr>
-                )),
-              ])}
-            </tbody>
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       )}
