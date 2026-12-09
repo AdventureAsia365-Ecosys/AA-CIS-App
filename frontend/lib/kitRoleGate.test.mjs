@@ -2,13 +2,17 @@
 // AA-1240 (S300 UI audit P2-07, CRM batch 7 X-2) — the kit RoleGate (app/_kit/core/RoleGate.tsx): the one "only <role>
 // can …" state. Like kitDateField.test.mjs, the core TSX is transpiled into a temporary folder inside frontend/ and
 // rendered with react-dom/server. Checks:
-//   1. allowed: the content as it is, no note, no fieldset;
+//   1. allowed: the content as it is, no note, the fieldset not disabled, WriteOnly shown (still hidden in a read-only
+//      session);
 //   2. need="change", not allowed: one lock note (who may change it, who holds the role, one action), the content in a
 //      disabled fieldset (values visible) and the WriteOnly controls gone;
-//   3. fields="live": no fieldset, WriteOnly still hidden;
+//   3. fields="live": the fieldset not disabled, WriteOnly still hidden;
 //   4. need="see", not allowed: the locked panel in place of the content (the content is not rendered at all);
 //   5. the role not known yet: change = read-only content with no note, see = nothing;
-//   6. Vietnamese text, the barrel exports, and the security sentence in the component header.
+//   6. Vietnamese text, the barrel exports, and the security sentence in the component header;
+//   7. one element tree in every need="change" state: the element types on the path from the gate to its children are
+//      the same for pending, locked and allowed and for both `fields` values, so React keeps the children mounted when
+//      the role answer arrives (there is no DOM here to mount into, so the test checks the rule React reconciles by).
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -62,12 +66,19 @@ const form = () =>
     h(R.WriteOnly, null, h("button", { type: "submit" }, "Save settings")));
 const gate = (props, child = form()) => render(h(G.RoleGate, { role: "the agency owner", ...props }, child));
 
-test("allowed: the content as it is, no note and no fieldset", () => {
+test("allowed: the content as it is, no note, the fieldset not disabled", () => {
   const html = gate({ allowed: true, holder: "Mira Solberg" });
   assert.match(html, /Save settings/);
   assert.match(html, /value="NORTHWIND"/);
-  assert.doesNotMatch(html, /<fieldset/);
-  assert.doesNotMatch(html, /role-gate/);
+  assert.match(html, /data-role-gate="open"/);
+  assert.doesNotMatch(html, /<fieldset[^>]*disabled/);
+  assert.doesNotMatch(html, /role="note"/);
+});
+
+test("allowed in a read-only session: the gate does not undo the app's read-only hint", () => {
+  const html = render(h(R.ReadOnlyProvider, { readOnly: true }, h(G.RoleGate, { allowed: true, role: "the agency owner" }, form())));
+  assert.doesNotMatch(html, /Save settings/);
+  assert.doesNotMatch(html, /<fieldset[^>]*disabled/);
 });
 
 test("need change, not allowed: one note, the values visible in a disabled fieldset, write controls hidden", () => {
@@ -89,9 +100,9 @@ test("need change with an onClick action and no holder: a button labelled Ask th
   assert.doesNotMatch(html, /has this role/);
 });
 
-test("fields live: no fieldset (filters keep working), write controls still hidden", () => {
+test("fields live: the fieldset not disabled (filters keep working), write controls still hidden", () => {
   const html = gate({ allowed: false, fields: "live" });
-  assert.doesNotMatch(html, /<fieldset/);
+  assert.doesNotMatch(html, /<fieldset[^>]*disabled/);
   assert.match(html, /value="NORTHWIND"/);
   assert.doesNotMatch(html, /Save settings/);
 });
@@ -129,4 +140,34 @@ test("the barrel exports RoleGate and the header states the API stays the author
   const src = readFileSync(join(CORE, "RoleGate.tsx"), "utf8");
   assert.match(src, /SECURITY: RoleGate is a display rule only, never an access decision/);
   assert.match(src, /the API stays the authority/);
+});
+
+/** The element types on the path from `el` to `target` ("index:type" per level); null when target is not below. */
+function pathTo(el, target) {
+  if (el === target) return [];
+  if (!el || typeof el !== "object" || !el.props) return null;
+  const kids = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
+  for (let i = 0; i < kids.length; i++) {
+    const rest = pathTo(kids[i], target);
+    if (rest) {
+      const type = typeof el.type === "string" ? el.type : el.type?.name ?? String(el.type);
+      return [`${i}:${type}`, ...rest];
+    }
+  }
+  return null;
+}
+
+test("need change: one element tree for pending, locked and allowed, and for both fields values", () => {
+  const child = h("span", null, "content with its own state");
+  const paths = [];
+  for (const allowed of [null, undefined, false, true]) {
+    for (const fields of ["disabled", "live"]) {
+      // RoleGate calls no hook itself, so calling it returns the element tree React reconciles.
+      const path = pathTo(G.RoleGate({ allowed, fields, role: "the agency owner", children: child }), child);
+      assert.ok(path, `children rendered for allowed=${allowed} fields=${fields}`);
+      paths.push(path.join(" > "));
+    }
+  }
+  assert.equal(new Set(paths).size, 1, paths.join("\n"));
+  assert.match(paths[0], /^1:div > 0:GateReadOnly > 0:fieldset$/);
 });

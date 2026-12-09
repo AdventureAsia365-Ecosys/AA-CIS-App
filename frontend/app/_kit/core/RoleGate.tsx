@@ -17,6 +17,8 @@
 //   role, one action: "Ask the owner" or a link to the readable view).
 // allowed null / undefined: the role is not known yet. need="change" renders the content read-only with no note (no
 //   write button flashes before the answer); need="see" renders nothing (the page shows its own loading state).
+// need="change" keeps one element tree in every state (the wrapper, the provider, a fieldset that is only disabled when
+//   locked), so the content is not remounted when the role answer arrives (effects do not run twice, typed text stays).
 //
 // SECURITY: RoleGate is a display rule only, never an access decision. It hides and disables controls so a person is
 // not invited to do what the server will refuse; the API stays the authority and must refuse every write (and every
@@ -27,7 +29,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { LinkButton } from "./Buttons";
 import { KitLink } from "./KitLink";
-import { ReadOnlyProvider } from "./ReadOnly";
+import { ReadOnlyProvider, useReadOnly } from "./ReadOnly";
 import type { Translator } from "./i18n";
 import { ROLE_GATE_MESSAGES } from "./roleGate.messages";
 import { K, RADIUS, SPACE, TEXT, TYPE, sans } from "./tokens";
@@ -62,25 +64,31 @@ const FIELDSET: CSSProperties = { border: 0, margin: 0, padding: 0, minWidth: 0 
 export function RoleGate({
   allowed, need = "change", role, holder, action, fields = "disabled", children, testId = "role-gate",
 }: RoleGateProps) {
-  if (allowed === true) return <>{children}</>;
   const known = allowed === false;
   if (need === "see") {
+    if (allowed === true) return <>{children}</>;
     return known ? <RoleLockNote need="see" role={role} holder={holder} action={action} testId={testId} /> : null;
   }
+  // need="change": ONE element tree for every state (pending, locked, allowed) and both `fields` values. Only props
+  // change (the note slot, readOnly, disabled), so when the role answer arrives React keeps the children mounted:
+  // no second run of their effects, no reset of a typed value.
+  const locked = allowed !== true;
   return (
-    <div data-testid={testId} data-role-gate={known ? "locked" : "pending"} style={{ minWidth: 0 }}>
+    <div data-testid={testId} data-role-gate={locked ? (known ? "locked" : "pending") : "open"} style={{ minWidth: 0 }}>
       {known && <RoleLockNote need="change" role={role} holder={holder} action={action} testId={`${testId}-note`} />}
-      <ReadOnlyProvider readOnly>
-        {fields === "disabled" ? (
-          <fieldset disabled style={FIELDSET}>
-            {children}
-          </fieldset>
-        ) : (
-          children
-        )}
-      </ReadOnlyProvider>
+      <GateReadOnly locked={locked}>
+        <fieldset disabled={locked && fields === "disabled"} style={FIELDSET}>
+          {children}
+        </fieldset>
+      </GateReadOnly>
     </div>
   );
+}
+
+/** Read-only inside a locked gate; an open gate keeps the app's own hint (a read-only session stays read-only). */
+function GateReadOnly({ locked, children }: { locked: boolean; children: ReactNode }) {
+  const outer = useReadOnly();
+  return <ReadOnlyProvider readOnly={outer || locked}>{children}</ReadOnlyProvider>;
 }
 
 /** The lock note on its own: a band above readable content (need="change") or a centred panel in place of hidden
