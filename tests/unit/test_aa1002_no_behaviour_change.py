@@ -60,6 +60,7 @@ CALL_PATH = ("client.py", "embed.py", "decide.py", "judge.py", "shadow.py", "bed
              "bedrock_batch.py", "call_log.py", "catalog.py", "role_config.py", "pricing.py", "errors.py",
              "prompt_cache.py", "stream_sink.py", "column_mapper.py", "schema_check.py", "models.py", "breaker.py",
              "data_scope.py", "connection_budget.py",
+             "tracing.py",  # AA-842: OpenTelemetry spans of the calls (an observer: no route or registry, never raises)
              "invariant.py",      # AA-1018: report-only failure-domain rule (reads the tables by SQL, not the registry)
              "stage_params.py",   # AA-1017: stage x model parameters (its own table; empty = the same request object)
              "tenant_budget.py",  # AA-1016: tenant AI budget check (no budget row = nothing read beyond the tenant set)

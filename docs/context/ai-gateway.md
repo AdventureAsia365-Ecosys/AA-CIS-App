@@ -140,6 +140,23 @@
   its outcome counts on the circuit). `GET /admin/llm-availability` adds `connections` (status per connection and the
   circuit of each deployment). UI: AI providers › Providers › Connections (`frontend/app/admin/ai-gateway/ConnectionsPanel.tsx`; secret name
   and base URL read-only there since AA-1017, changed by migration).
+- **OpenTelemetry tracing** (AA-842 pilot, S309, CIS 535; `shared/llm_client/tracing.py`), off by default: while the
+  admin setting `cis.llm.tracing_enabled` is on, a call of a stage in `cis.llm.tracing_stages` (default `s1_*`,
+  `ops_assist`; `*` = prefix), sampled at `cis.llm.tracing_sample_pct` once per logical call, gets one gateway span
+  (`llm_gateway <stage>`: stage, role, route, `route_trace`, bound job / job kind / tenant / tour / content piece / eval
+  run, then the answering model, provider, connection, route position, fallback, tokens, cost, stop reason, or the
+  error type and `(status, error_class)`, plus `aa.route` and the deferred rungs `aa.route_skips`) with one child per
+  provider attempt (`chat <model>`: model, connection, wire id, attempt number, position, truncation retry, latency,
+  outcome; a route position with no child was skipped); a shadow is its own root linked to the primary. Hooks:
+  `tracing.instrument(LLMClient)` (run once by `shared/llm_client/__init__.py`) wraps `generate`, `_attempt`,
+  `_start_shadow` and `_run_shadow`; `client.py` is unchanged and an untraced call only forwards. OTel gen_ai
+  attribute names plus `aa.*`; metadata only, never prompt, reply or error text. Export: a private `TracerProvider`
+  (never the global one), `BatchSpanProcessor`, the SDK's OTLP/HTTP exporter signed with SigV4 (`xray`) by the task
+  role, to the region's X-Ray OTLP endpoint with the `x-aws-log-group` header: the spans land in
+  `/ecs/aa-cis-<env>/llm-spans` (AA-CIS-Infra `llm_tracing.tf`, 30 days), one stream per process. No collector, no
+  ADOT, no Transaction Search. Only `ENVIRONMENT` dev / staging / prod export; any tracing or settings fault is
+  swallowed (the call never sees it). Join a span to its ledger rows on `aa.route_trace` =
+  `quality_signal->>'route_trace'`.
 - **Cassette recorder** (AA-900, S271 lane l17, migration 385; root ADR 0020 d8), record-only:
   `shared/llm_client/cassette.py`. `LLMClient._attempt` hands every provider attempt that returned a reply (every role,
   shadows, the probe, the truncation retry) to `cassette.record_attempt`, which writes one `shared.llm_cassette` row
