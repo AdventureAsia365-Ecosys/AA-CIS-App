@@ -44,6 +44,7 @@ import { CHART, CHART_SERIES, CHART_TOOLTIP } from "./chart";
 import { NeedsYouNow } from "./NeedsYouNow";
 import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
+import { FilterChips } from "./FilterChips";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
@@ -133,6 +134,27 @@ function TableDemo() {
           </div>
         )}
       </Drawer>
+    </div>
+  );
+}
+
+/** AA-1236 — the DataTable states: groups (a header row per status), the no-match state of a filtered list, and the
+ *  light chrome of a list that fits one page. Column `priority` (the phone card) is set on the grouped table. */
+function TableStatesDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
+    { id: "name", header: t("colTrip"), accessorKey: "name" },
+    { id: "days", header: t("colDays"), accessorKey: "days", meta: { priority: 1 } },
+    { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
+  ], [t]);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+      <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-grouped" getRowId={(r) => r.id}
+        searchable={false} paginate={false} groupBy={(r) => r.status} caption={t("tableGrouped")} />
+      <DataTable<DemoTrip> data={[]} columns={columns} tableId="kit-gallery-nomatch" getRowId={(r) => r.id}
+        searchable={false} filtered noMatchTitle={t("tableNoMatch")} onClearFilters={() => {}} />
+      <DataTable<DemoTrip> data={DEMO_TRIPS.slice(0, 2)} columns={columns} tableId="kit-gallery-light"
+        getRowId={(r) => r.id} searchable={false} caption={t("tableLight")} />
     </div>
   );
 }
@@ -676,6 +698,10 @@ export function KitGallery() {
               key: "kg_status", label: t("filterStatus"), allLabel: t("filterAllStatuses"), width: 160,
               options: [{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }],
             }]}
+            segments={[{
+              key: "kg_when", label: t("filterWhen"),
+              options: [{ value: "", label: t("filterAnyTime") }, { value: "week", label: t("filterThisWeek") }],
+            }]}
             dateRange={{ fromKey: "kg_from", toKey: "kg_to", label: t("filterCreated") }}
           />
         </Suspense>
@@ -793,6 +819,20 @@ export function KitGallery() {
           scrolls the page). */}
       <Entry id="charts" title={t("chartTitle")}>
         <ChartDemo />
+      </Entry>
+
+      {/* AA-1235 / AA-1236: after the charts, so the entries above keep their place. */}
+      <Entry id="filter-chips" title={t("chipsTitle")}>
+        <FilterChips testId="kit-gallery-chips" onRemove={() => {}} onClear={() => {}} chips={[
+          { id: "country", label: t("chipCountry"), value: t("chipCountryValue") },
+          { id: "status", label: t("filterStatus"), value: t("filterOpen") },
+          { id: "when", label: t("filterWhen"), value: t("filterThisWeek") },
+        ]} />
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("chipsNote")}</div>
+      </Entry>
+
+      <Entry id="table-states" title={t("tableStatesTitle")}>
+        <TableStatesDemo />
       </Entry>
     </div>
   );

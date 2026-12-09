@@ -93,6 +93,7 @@ to [`docs/context/`](docs/context/); read the page of the area you change before
 | [Pipeline stages](docs/context/pipeline-stages.md) | The A-series and both T-series, stage by stage |
 | [Ownership, frequency and cross-tenant mechanisms](docs/context/ownership.md) | Who owns each content object, how often it is computed and every cross-tenant mechanism |
 | [UI kit Today patterns](docs/context/kit-today-patterns.md) | The kit NeedsYouNow list (bands, queue rows, sources and the all-clear rule, fixed-height skeleton) and KpiTile v2 (link, delta, target, sparkline, not enough data) |
+| [UI kit list patterns](docs/context/kit-list-patterns.md) | The kit FilterBar (URL state, segments, the phone "Filters (n)" sheet, neutral Clear filters), FilterChips, and the DataTable no-match state, groups, phone card fields by priority, light chrome and caption |
 | [UI kit pixel baselines](docs/context/kit-pixel-baselines.md) | The committed pixel baselines of the kit gallery (every entry and opened state, 1440, light and dark): how CI compares them, how to update them on purpose, how to review the image diff |
 | [UI kit visual refresh v2](docs/context/kit-visual-refresh.md) | The direction A+ look of every staff and agency app: role tokens (surfaces, elevation, input border, status roles), the shell canvas and sidebar, the header band, the status chip, the KPI tile and the Vietnamese font fallback |
 
