@@ -147,6 +147,25 @@ function CountriesTable({ countries, onPick }: { countries: CountryRow[]; onPick
   );
 }
 
+/** The Tours tab's bar: "only tours without photos" and the count, or (?cover=missing) the cover filter's bar. */
+function ToursBar({ coverMissing, total, tours, country, onlyMissing, setOnlyMissing, onShowAll }: {
+  coverMissing: boolean; total: number | null; tours: TourCov[]; country: string; onlyMissing: boolean;
+  setOnlyMissing: (v: boolean) => void; onShowAll: () => void;
+}) {
+  const t = useT(PH);
+  if (coverMissing) return <CoverMissingBar total={total} country={country} onShowAll={onShowAll} />;
+  return (
+    <div style={{ display: "flex", gap: SPACE.md, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
+      <label style={{ fontSize: TYPE.small, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
+        <Checkbox checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {t("onlyMissing")}
+      </label>
+      <span style={{ fontSize: TYPE.small, color: K.muted }}>
+        {t("toursHavePhotos", tours.filter(x => x.photos).length, tours.length, country ? t("inCountry", country) : "")}
+      </span>
+    </div>
+  );
+}
+
 /** AA-1254 (S309 UAT D1): the Tours tab opened on the live tours without a cover: their number (the Today tile's)
  *  and the way back to every tour. */
 function CoverMissingBar({ total, country, onShowAll }: { total: number | null; country: string; onShowAll: () => void }) {
@@ -200,16 +219,25 @@ function usePhotosLink() {
   return { coverMissing, tab: coverMissing ? "tours" : LINK_TABS.includes(asked) ? asked : "overview" };
 }
 
-export default function PhotosPage() {
+export default function PhotosRoute() {
   // useSearchParams (usePhotosLink): a Suspense boundary for `next build`.
   return (
     <Suspense>
-      <PhotosPageBody />
+      <PhotosPage />
     </Suspense>
   );
 }
 
-function PhotosPageBody() {
+/** The Tours list read: the country, and either the cover filter (the Today tile's list) or "only without photos". */
+function tourCoverageUrl(country: string, coverMissing: boolean, onlyMissing: boolean): string {
+  const qs = new URLSearchParams();
+  if (country) qs.set("country", country);
+  if (coverMissing) qs.set("cover", "missing");
+  else if (onlyMissing) qs.set("only_missing", "true");
+  return `/api/admin/photos/tour-coverage?${qs}`;
+}
+
+function PhotosPage() {
   const t = useT(PH);
   const { formatDateTime: fmtTime } = useFormat();
   const statusLabel = (s: string) => (STATUS_LABEL[s] ? t(STATUS_LABEL[s]) : s);
@@ -258,14 +286,10 @@ function PhotosPageBody() {
   }, []);
 
   const loadTours = useCallback(async () => {
-    const qs = new URLSearchParams();
-    if (country) qs.set("country", country);
-    if (coverMissing) qs.set("cover", "missing");
-    else if (onlyMissing) qs.set("only_missing", "true");
-    const r = await fetch(`/api/admin/photos/tour-coverage?${qs}`);
-    const body = r.ok ? await r.json() : null;
+    const r = await fetch(tourCoverageUrl(country, coverMissing, onlyMissing));
+    const body: { tours: TourCov[]; total: number } | null = r.ok ? await r.json() : null;
     setTours(body?.tours ?? []);
-    setToursTotal(body ? (body.total ?? body.tours?.length ?? 0) : null);
+    setToursTotal(body?.total ?? null);
   }, [country, onlyMissing, coverMissing]);
 
   const loadFolders = useCallback(async () => {
@@ -460,19 +484,9 @@ function PhotosPageBody() {
 
         {tab === "tours" && (
           <>
-            {coverMissing ? (
-              <CoverMissingBar total={toursTotal} country={country}
-                onShowAll={() => router.replace(`${pathname}?tab=tours`, { scroll: false })} />
-            ) : (
-              <div style={{ display: "flex", gap: SPACE.md, alignItems: "center", marginBottom: SPACE.md, flexWrap: "wrap" }}>
-                <label style={{ fontSize: TYPE.small, display: "flex", gap: SPACE.xs, alignItems: "center" }}>
-                  <Checkbox checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> {t("onlyMissing")}
-                </label>
-                <span style={{ fontSize: TYPE.small, color: K.muted }}>
-                  {t("toursHavePhotos", tours.filter(x => x.photos).length, tours.length, country ? t("inCountry", country) : "")}
-                </span>
-              </div>
-            )}
+            <ToursBar coverMissing={coverMissing} total={toursTotal} tours={tours} country={country}
+              onlyMissing={onlyMissing} setOnlyMissing={setOnlyMissing}
+              onShowAll={() => router.replace(`${pathname}?tab=tours`, { scroll: false })} />
             <ToursTable tours={tours} />
           </>
         )}

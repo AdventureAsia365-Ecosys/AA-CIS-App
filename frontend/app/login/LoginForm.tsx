@@ -55,12 +55,16 @@ function useAddressHash(): string {
   );
 }
 
+/** S309 UAT F9: a docs link opened while signed out (/admin/docs?path=…#doc-<slug>) reaches this page with the heading
+ *  only in the address hash; it rides with the page asked for, so the sign-in lands on that heading. */
+function useReturnTarget(pageReturn: string, pageHref: string): { returnTo: string; signInHref: string } {
+  const returnTo = returnWithHash(pageReturn, useAddressHash());
+  return { returnTo, signInHref: returnTo === pageReturn ? pageHref : signInHrefFor(returnTo) };
+}
+
 function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialError, returnTo: pageReturn, signInHref: pageHref }: Omit<LoginFormProps, "initialLang">) {
   const t = useT(M);
-  // S309 UAT F9: a docs link opened while signed out (/admin/docs?path=…#doc-<slug>) reaches this page with the
-  // heading only in the address hash; it rides with the page asked for, so the sign-in lands on that heading.
-  const returnTo = returnWithHash(pageReturn, useAddressHash());
-  const signInHref = returnTo === pageReturn ? pageHref : signInHrefFor(returnTo);
+  const { returnTo, signInHref } = useReturnTarget(pageReturn, pageHref);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError]       = useState("");
