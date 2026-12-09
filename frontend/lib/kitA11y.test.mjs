@@ -103,7 +103,8 @@ function table(extra = {}) {
 // ── 1. DataTable ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("the page-size select has an accessible name and the kit hook", () => {
-  const html = table();
+  // AA-1236: more rows than the smallest page size, so the table keeps its pager (light chrome hides it otherwise).
+  const html = table({ data: Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `Invented trip ${i}` })) });
   const select = html.match(/<select[^>]*>/)?.[0] ?? "";
   assert.match(select, /aria-label="Rows per page"/);
   assert.match(select, /data-kit-page-size=""/);
@@ -369,7 +370,8 @@ test("the DataTable loader is a status region, so its name is allowed (both layo
   const loader = html.match(/<div[^>]*aria-busy="true"[^>]*>/)?.[0] ?? "";
   assert.match(loader, /role="status"/, loader);
   assert.match(loader, /aria-label="Loading"/);
-  const src = readFileSync(join(CORE, "DataTable.tsx"), "utf8");
+  // AA-1236: the loaders moved to dataTableCards.tsx (DataTableLoading).
+  const src = readFileSync(join(CORE, "dataTableCards.tsx"), "utf8");
   const busy = [...src.matchAll(/<div[^>]*aria-busy="true"[^>]*>/g)].map(([m]) => m);
   assert.equal(busy.length, 2, "the phone card loader and the table loader");
   for (const tag of busy) assert.match(tag, /role="status"/, tag);
@@ -390,6 +392,19 @@ test("a blank header (an actions column) reads Actions to a screen reader; a nam
   const store = { subscribe: () => () => {}, getSnapshot: () => "vi", setLang: () => {} };
   const vi = render(h(I.I18nProvider, { store, initialLang: "vi" }, h(D.DataTable, { data: ROWS, columns: cols, tableId: "t", getRowId: (r) => r.id, searchable: false })));
   assert.match(vi, />Thao tác<\/span><\/span><\/th>/);
+});
+
+test("grouped rows: each group is its own tbody headed by a rowgroup cell, never a colgroup header", () => {
+  const rows = [{ id: "a1", name: "Lantern Valley Walk", zone: "Upland" }, { id: "b2", name: "Misty Ridge Cycle", zone: "Coast" }];
+  const html = table({ data: rows, groupBy: (r) => r.zone });
+  const bodies = [...html.matchAll(/<tbody[^>]*>([\s\S]*?)<\/tbody>/g)].map(([, inner]) => inner);
+  assert.equal(bodies.length, 2);
+  for (const b of bodies) {
+    // The first row of each tbody is its header: one th, scope="rowgroup", spanning every column.
+    assert.match(b, /^<tr><th colSpan="1" scope="rowgroup"/);
+    assert.equal(b.match(/data-kit-row=""/g)?.length, 1);
+  }
+  assert.doesNotMatch(html, /scope="colgroup"/);
 });
 
 test("the nav group header is a 32 px target (WCAG 2.5.8), whatever padding an app gives it", async () => {

@@ -8,16 +8,17 @@ import { RefreshCw, ChevronRight, Download, X, Trash2, RotateCcw } from "lucide-
 import {
   formatUsd, Button,
   PageFrame, PageFrameHeader, PageHeader, useFormat, useIsPhone, useAdminIdentity, useT, type Translator,
-  Checkbox, Input, Select,
+  Checkbox, Select,
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
-  ButtonGroup, DataTable, Drawer, IconButton, LinkButton, type ColumnDef,
+  ButtonGroup, DataTable, Drawer, IconButton, LinkButton, useUrlFilters, type ColumnDef,
   Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE,
 } from "../../_kit";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { pageSortProps, phoneCardColumns } from "@/lib/tableSort";
 import { M } from "./messages";
+import { CLEAR_MASTER_FILTERS, MF, MasterFilters } from "./MasterFilters";
 
 type T = Translator<typeof M.en>;
 import { BarChart2, Star, DollarSign } from "lucide-react";
@@ -783,7 +784,10 @@ function MasterContentPageInner() {
   // AA-752 — deep link from the ⌘K palette: /admin/master-content?tour=<tour_id> opens that tour's
   // detail panel. Read the param once with a lazy useState initializer (no setState-in-effect).
   const searchParams = useSearchParams();
-  const [search, setSearch]             = useState("");
+  // AA-1235: the list filters and the status tab live in the URL (kit FilterBar + useUrlFilters): a reload or a shared
+  // link keeps them, and a changed filter goes back to page 1.
+  const { get: getFilter, set: setFilter, setMany: setFilters } = useUrlFilters();
+  const search = getFilter(MF.search);
   const [detailTourId, setDetailTourId] = useState<string | null>(() => searchParams.get("tour"));
   const [detailTourName, setDetailTourName] = useState("");
   const [selectedIds, setSelectedIds]   = useState<Set<string>>(new Set());
@@ -800,16 +804,22 @@ function MasterContentPageInner() {
   // AA-718: server-side sort (whitelisted on the backend).
   const [sortKey, setSortKey]           = useState<"tour_name" | "country" | "quality_score" | "created_at" | "master_status">("created_at");
   const [sortDir, setSortDir]           = useState<"asc" | "desc">("desc");
-  const [countryFilter, setCountryFilter] = useState("");
-  const [scoreFilter, setScoreFilter]   = useState("");
-  const [versionFilter, setVersionFilter] = useState("");
+  const countryFilter = getFilter(MF.country);
+  const scoreFilter = getFilter(MF.score);
+  const versionFilter = getFilter(MF.version);
   const [exporting, setExporting]       = useState(false);
   const [trashing, setTrashing]         = useState<string | null>(null);
   // AA-986 L2 (Q8) — retire / trash go through a confirm dialog with a dry run of what they affect.
   const [retireTarget, setRetireTarget] = useState<{ id: string; name: string; action: RetireAction } | null>(null);
   const [restoring, setRestoring]       = useState<string | null>(null);
   const [toggling, setToggling]         = useState<string | null>(null);
-  const [masterStatusFilter, setMasterStatusFilter] = useState<string>("");
+  const masterStatusFilter = getFilter(MF.status);
+  const filterSig = [search, countryFilter, scoreFilter, versionFilter, masterStatusFilter].join("|");
+  const [prevFilterSig, setPrevFilterSig] = useState(filterSig);
+  if (filterSig !== prevFilterSig) {
+    setPrevFilterSig(filterSig);
+    setPage(1);
+  }
   const toast = useToast();
   const { confirm, confirmDialog } = useConfirm();   // AA-1217: Promote and Set inactive confirm in the kit
 
@@ -1007,7 +1017,6 @@ function MasterContentPageInner() {
 
   const anyFilterActive = Boolean(search.trim() || countryFilter || scoreFilter || versionFilter || masterStatusFilter);
 
-  function handleSearch(v: string) { setSearch(v); setPage(1); }
 
   async function exportTours(format: "csv" | "xlsx") {
     setExporting(true);
@@ -1043,19 +1052,6 @@ function MasterContentPageInner() {
       URL.revokeObjectURL(url);
     } finally { setExporting(false); }
   }
-
-  const countryOptions = uniqueCountries.map(c => ({ label: c, value: c }));
-  const scoreOptions = [
-    { label: "9.5+", value: "9.5+" },
-    { label: "9.0+", value: "9.0+" },
-    { label: "8.0+", value: "8.0+" },
-    { label: t("lessThan8"), value: "below8" },
-  ];
-  const versionOptions = [
-    { label: t("v1Only"), value: "v1" },
-    { label: "v2+",     value: "v2+" },
-    { label: "v3+",     value: "v3+" },
-  ];
 
   const toggleExpand = useCallback(async (tourId: string) => {
     setExpandedTours(prev => {
@@ -1261,7 +1257,7 @@ function MasterContentPageInner() {
               ariaLabel={t("rewrittenTours")}
               style={{ marginBottom: NEG_HAIRLINE }}
               active={masterStatusFilter}
-              onChange={(k) => { setMasterStatusFilter(k); setPage(1); }}
+              onChange={(k) => setFilter(MF.status, k || null)}
               tabs={[
                 { key: "active", label: t("tabActive") },
                 { key: "inactive", label: t("tabInactive") },
@@ -1287,30 +1283,6 @@ function MasterContentPageInner() {
             </div>
 
             <div style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
-              {/* Inline filters */}
-              <Input
-                value={search}
-                onChange={e => handleSearch(e.target.value)}
-                placeholder={t("searchPlaceholder")}
-                aria-label={t("searchPlaceholder")}
-                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, width: 180, background: K.card, color: K.ink, outline: "none" }}
-              />
-              <Select value={countryFilter} onChange={e => { setCountryFilter(e.target.value); setPage(1); }}
-                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
-                <option value="">{t("allCountries")}</option>
-                {countryOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-              <Select value={scoreFilter} onChange={e => { setScoreFilter(e.target.value); setPage(1); }}
-                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
-                <option value="">{t("allScores")}</option>
-                {scoreOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-              <Select value={versionFilter} onChange={e => { setVersionFilter(e.target.value); setPage(1); }}
-                style={{ padding: `${SPACE.xs} ${SPACE.sm}`, border: `1px solid ${K.line}`, borderRadius: 6, fontSize: TYPE.caption, fontFamily: sans, background: K.card, color: K.ink }}>
-                <option value="">{t("allVersions")}</option>
-                {versionOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-
               {/* Compare + export */}
               {selectedIds.size >= 2 && selectedIds.size <= 4 && (
                 <Button variant="secondary" size="sm" onClick={() => setCompareOpen(true)}>
@@ -1338,13 +1310,26 @@ function MasterContentPageInner() {
             </div>
           </div>
 
+          {/* AA-1235: the kit FilterBar (URL state; a "Filters (n)" sheet with chips on a phone). */}
+          <MasterFilters countries={uniqueCountries} isPhone={isPhone} />
+
           {/* Scrollable table area */}
           <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
             {filtered.length === 0 ? (
-              <div style={{ padding: SPACE["3xl"], textAlign: "center" as const, color: K.muted, fontSize: TYPE.small }}>
-                {search || countryFilter || scoreFilter || versionFilter
-                  ? t("noMatch")
-                  : t("noTours")}
+              // AA-1236: the kit no-match state (with Clear filters) when a filter hides every tour, else the empty state.
+              <div style={{ padding: `${SPACE.md} ${isPhone ? SPACE.lg : FRAME_INSET}` /* the kit frame inset */ }}>
+                <DataTable<MasterRow>
+                  tableId="master-content-tours-none"
+                  data={[]}
+                  getRowId={(row) => row.version_id}
+                  searchable={false}
+                  paginate={false}
+                  columns={masterColumns}
+                  emptyTitle={t("noTours")}
+                  filtered={anyFilterActive}
+                  noMatchTitle={t("noMatch")}
+                  onClearFilters={() => setFilters(CLEAR_MASTER_FILTERS)}
+                />
               </div>
             ) : (
               // AA-1006: a kit DataTable (a card per tour on a phone, was a hand-made card list); sorting and paging stay on
