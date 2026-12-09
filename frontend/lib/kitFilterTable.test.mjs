@@ -67,6 +67,16 @@ const SPEC = {
 
 // ── filterState ───────────────────────────────────────────────────────────────────────────────────────────────────
 
+
+/** The markup without <style> elements, repeated until stable (CodeQL js/incomplete-multi-character-sanitization). */
+function withoutStyles(html) {
+  for (let prev = ""; prev !== html; ) {
+    prev = html;
+    html = html.replace(/<style[\s\S]*?<\/style>/g, "");
+  }
+  return html;
+}
+
 test("no filter set: no chip and a zero count", () => {
   assert.deepEqual(F.filterChips(SPEC, getter({})), []);
   assert.equal(F.activeFilterCount(SPEC, getter({})), 0);
@@ -129,7 +139,7 @@ test("chips are a named list; each name holds its visible words; Clear filters i
   assert.match(html, /data-kit-filter-chip="country"/);
   assert.match(html, /aa-kit-link--muted[^>]*data-testid="kit-filter-chips-clear"|data-testid="kit-filter-chips-clear"[^>]*aa-kit-link--muted/);
   assert.match(html, />Clear filters</);
-  assert.doesNotMatch(html.replace(/<style[\s\S]*?<\/style>/g, ""), /danger|--aa-red/);
+  assert.doesNotMatch(withoutStyles(html), /danger|--aa-red/);
 });
 
 test("no chip: nothing drawn; no onClear: no clear button", () => {
