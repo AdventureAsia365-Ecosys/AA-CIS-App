@@ -11,18 +11,24 @@
 // chip (tech lead) says whether a backend deploy must wait (a CIS job queued or running, or a rerun wave open; CIS
 // only). The business owner does not see the Engineering rows or the chip (display only). Loaded on open and on
 // Refresh: no polling.
+// AA-1392: "Your job here" in the header opens the role guide (root docs/guides/roles-who-does-what.md, or its .vi.md
+// copy in a Vietnamese UI) in the docs reader at the signed-in person's section (lib/roleGuide.ts: business owner
+// marker, else settings.write, else content.write, else the roles nobody holds today). Every staff role reads the docs
+// (docs.read); a role without it gets no link.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { BookOpen, ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import {
-  Badge, Button, ErrorState, K, NeedsYouNow, PageFrame, PageHeader, apiGet, sans, useAdminIdentity, useT, SPACE,
-  TYPE, type NeedsSource, type Translator,
+  Badge, Button, ErrorState, K, NeedsYouNow, PageFrame, PageHeader, apiGet, sans, useAdminIdentity, useLocalized, useT,
+  SPACE, TYPE, type NeedsSource, type Translator,
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
 import { TODAY_API, type MyWorkSummary } from "@/lib/myWork";
 import { deployChip, hidesEngineering, platformRows, todayRows } from "@/lib/openItems";
 import { can } from "@/lib/rbac";
+import { ROLE_GUIDE, roleGuideHref, roleGuideSection } from "@/lib/roleGuide";
+import { ROLE_GUIDE_VI } from "@/lib/roleGuide.vi";
 import { MY_WORK } from "./messages";
 import { usePlatformStatus, type PlatformStatus } from "./usePlatformStatus";
 
@@ -98,7 +104,7 @@ function nextJob(data: MyWorkSummary | undefined, t: Translator<typeof MY_WORK.e
   return { label: t("nextWatch", t(watch.key as Parameters<typeof t>[0]), watch.count ?? 0), href: watch.href! };
 }
 
-/** The deploy chip (tech lead), "Booking: My work" (content roles) and Refresh. */
+/** The deploy chip (tech lead), "Your job here" (the role guide), "Booking: My work" (content roles) and Refresh. */
 function HeaderActions({ data, fetching, onRefresh }: {
   data: MyWorkSummary | undefined; fetching: boolean; onRefresh: () => void;
 }) {
@@ -107,9 +113,10 @@ function HeaderActions({ data, fetching, onRefresh }: {
   return (
     <span style={{ display: "inline-flex", gap: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
       <DeployChip data={data} />
+      <RoleGuideLink data={data} />
       {can(role, "content.write") && (
         <a href={appPageUrl("booking", "/")} title={t("bookingLinkTitle")} data-testid="today-booking-link"
-          style={bookingLink}>
+          style={headerLink}>
           {t("bookingLink")} <ExternalLink size={12} />
         </a>
       )}
@@ -117,6 +124,25 @@ function HeaderActions({ data, fetching, onRefresh }: {
         <RefreshCw size={13} /> {fetching ? t("refreshing") : t("refresh")}
       </Button>
     </span>
+  );
+}
+
+/** "Your job here": the role guide at the signed-in person's section, in the UI language (AA-1392). */
+function RoleGuideLink({ data }: { data: MyWorkSummary | undefined }) {
+  const t = useT(MY_WORK);
+  const role = useAdminIdentity().role;
+  const doc = useLocalized({ en: ROLE_GUIDE, vi: ROLE_GUIDE_VI });
+  if (!can(role, "docs.read")) return null;
+  const section = roleGuideSection({
+    businessOwner: hidesEngineering(data),
+    admin: can(role, "settings.write"),
+    contentWorker: can(role, "content.write"),
+  });
+  return (
+    <Link href={roleGuideHref(doc, section)} title={t("roleGuideLinkTitle")} data-testid="today-role-guide-link"
+      data-section={section} style={headerLink}>
+      <BookOpen size={12} /> {t("roleGuideLink")}
+    </Link>
   );
 }
 
@@ -139,7 +165,8 @@ function DeployChip({ data }: { data: MyWorkSummary | undefined }) {
 
 const note: React.CSSProperties = { margin: `${SPACE.md} 0 0`, fontSize: TYPE.caption, color: K.muted, fontFamily: sans };
 
-const bookingLink: React.CSSProperties = {
+/** The header links (the role guide, Booking: My work). */
+const headerLink: React.CSSProperties = {
   display: "inline-flex", alignItems: "center", gap: SPACE.xs, fontSize: TYPE.small, fontWeight: 600,
   color: K.accentDeep, textDecoration: "none", whiteSpace: "nowrap", fontFamily: sans,
 };
