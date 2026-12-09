@@ -8,9 +8,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  RUNS_PATH, SIGNALS_PATH, TRACK_PATH, analysePath, assistRange, autoPath, callText, cardsPath, changesPath,
+  REPLAYS_PATH, RUNS_PATH, SIGNALS_PATH, TRACK_PATH, analysePath, assistRange, autoPath, callText, cardsPath, changesPath,
   citedEvidence, confidenceTone, currentRun, expired, explanationEvidence, extraSignals, llmNotice, pendingChecks,
-  ranked, riskTone, runOfCard, runsPath, verdictTone, windowWords, withTimeout,
+  ranked, replayPath, riskTone, runOfCard, runsPath, verdictTone, windowWords, withTimeout,
 } from "./opsAssist.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,4 +181,16 @@ test("A2 withTimeout gives up with the message, and passes a fast answer through
   await assert.rejects(withTimeout(new Promise(() => {}), 5, "zz try again"), /zz try again/);
   assert.equal(await withTimeout(Promise.resolve(7), 50, "zz"), 7);
   await assert.rejects(withTimeout(Promise.reject(new Error("zz boom")), 50, "zz"), /zz boom/);
+});
+
+test("A0 replays: the recorded incidents open in the status page drawer, GET only, no run button", () => {
+  assert.equal(REPLAYS_PATH, "/api/admin/ops-assist/replays");
+  assert.equal(replayPath("zz-case-2026-01-01"), "/api/admin/ops-assist/replays/zz-case-2026-01-01");
+  assert.equal(replayPath("a b"), "/api/admin/ops-assist/replays/a%20b");
+  const src = read("app/admin/overview/_status/AssistReplays.tsx");
+  assert.ok(src.includes('from "../../../_kit"') && src.includes("REPLAYS_PATH") && src.includes("replayPath("));
+  assert.ok(!/apiSend|apiPost|method:\s*"/.test(src), "a replay only reads");
+  assert.ok(src.includes("at={null}"), "a replayed card has no item: no \"I ran this\"");
+  const verdict = read("app/admin/overview/_status/Verdict.tsx");
+  assert.ok(verdict.includes("<AssistReplays />"));
 });

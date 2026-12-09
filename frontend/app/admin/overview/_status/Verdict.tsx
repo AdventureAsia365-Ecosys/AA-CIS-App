@@ -14,6 +14,7 @@ import {
 import { ChipFilter, ClampText, SortSelect, rowWrap, small, sortOptions, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
 import { AssistButton, AssistSignals } from "./Assist";
+import { AssistReplays } from "./AssistReplays";
 import { AckControls, AckLine, AckTrail } from "./Ack";
 import type { AckRules, AckTrailRow } from "@/lib/opsStatus";
 
@@ -180,6 +181,7 @@ export function VerdictCard({ verdict, view, setView, rules, canAck = false, tra
         </>
       )}
       <AssistSignals attentionIds={verdict.attention.map((i) => i.id)} range={view.range} />
+      <AssistReplays />
       {!canAck && verdict.attention.length > 0 && <span style={small}>{t("ackNoRights")}</span>}
       <Resolved items={verdict.resolved} />
       <AckTrail rows={trail} />

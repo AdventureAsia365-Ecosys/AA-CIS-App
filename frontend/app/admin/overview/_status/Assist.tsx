@@ -276,7 +276,7 @@ function AiButtons({ depth, busy, onAsk }: { depth: Depth; busy: boolean; onAsk:
   );
 }
 
-function Body({ answer, running, depth, onAsk, onRefresh, at }: {
+export function Body({ answer, running, depth, onAsk, onRefresh, at }: {
   answer: AssistAnswer; running: boolean; depth: Depth; onAsk: (d: Depth, fresh: boolean) => void;
   onRefresh: () => void; at: At;
 }) {
