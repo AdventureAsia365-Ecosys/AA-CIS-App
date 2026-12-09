@@ -942,7 +942,7 @@ function CostOperationsInner() {
                       <AreaChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={chart.line2} vertical={false} />
                         <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} />
-                        <YAxis tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} tickFormatter={(v) => formatUsd(v, { form: "whole", compact: true })} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} tickFormatter={(v) => formatUsd(v, { form: "whole", compact: true })} />
                         <Tooltip {...CHART_TOOLTIP} formatter={(v) => formatUsd(Number(v) || 0)} />
                         <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
                         <Area type="monotone" dataKey="llm" name="LLM" stackId="1" stroke={chart.gold} fill={chart.gold} fillOpacity={0.33} />

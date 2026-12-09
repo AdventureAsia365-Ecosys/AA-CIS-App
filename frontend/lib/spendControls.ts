@@ -69,12 +69,12 @@ function num(v: unknown): string {
   return Number.isInteger(v) ? String(v) : String(Number(v.toFixed(4)));
 }
 
-/** A setting's value as people read it: an enum as is, money in the kit money rule with its unit ("2.00 USD/run"), a
- *  multiple as "4 ×". Pure. */
+/** A setting's value as people read it: an enum as is, money in the kit money rule with every stored digit and its
+ *  unit ("2.00 USD/run", "0.002 USD/call"), a multiple as "4 ×". Pure. */
 export function settingValueText(value: unknown, s: Pick<SpendControlSetting, "value_type" | "unit">): string {
   if (value == null) return "—";
   if (s.value_type === "enum" || typeof value !== "number") return String(value);
-  if (s.value_type === "usd") return `${formatUsd(value)}${s.unit ? s.unit.replace(/^USD/, "").trim() : ""}`;
+  if (s.value_type === "usd") return `${formatUsd(value, { exact: true })}${s.unit ? s.unit.replace(/^USD/, "").trim() : ""}`;
   if (s.unit === "x") return `${num(value)} ×`;
   return s.unit ? `${num(value)} ${s.unit}` : num(value);
 }

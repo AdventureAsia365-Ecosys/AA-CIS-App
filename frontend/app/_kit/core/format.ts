@@ -53,6 +53,10 @@ export function minorUnits(code: string): number {
 //               thousand: "12.3K USD";
 //       "unit"  (a price per call, per 1K tokens, per night): sub-cent digits only here, up to 4 significant digits
 //               below one unit ("0.00026 USD / 1K tokens"); the unit is `per` or the column header;
+//     `exact` (a stored value people edit: a setting, a bound, a proposal): every digit of the amount as given, never
+//               rounded, at least the minor units ("0.002 USD", "0.125 USD", "2.00 USD");
+//     a chart axis in the "whole" form needs whole-number ticks (Recharts `allowDecimals={false}`), or 0.5 and 0.75
+//     both read "<1 USD";
 //   - the sign: "-12.00 USD" for a negative amount; `signed` writes "+12.00 USD" for a change (never "+0.00");
 //   - rounding: half away from zero (Intl), on the amount as given (formatted, never re-computed).
 
@@ -68,6 +72,9 @@ export interface MoneyOptions {
   signed?: boolean;
   /** "whole" form only: "12.3K USD" from a thousand. */
   compact?: boolean;
+  /** Every digit of the amount as given, never rounded, at least the minor units ("0.002 USD"): a stored value people
+   *  edit (a setting, its bounds, a proposal), where rounding would hide the value in force. Overrides `form`. */
+  exact?: boolean;
 }
 
 type FixedFormat = (d: number, max?: number) => (n: number) => string;
@@ -99,6 +106,19 @@ function minorDigits(abs: number, digits: number, form: MoneyForm, locale: strin
   return abs < step ? `<${fixed(digits)(step)}` : fixed(digits)(abs);
 }
 
+/** The decimals of `abs` as written in its shortest form (0.002 -> 3, 1.5e-7 -> 8), at most 20. */
+function writtenDecimals(abs: number): number {
+  const [mantissa, exp] = String(abs).split("e");
+  const frac = (mantissa.split(".")[1] ?? "").length;
+  return Math.min(20, Math.max(0, frac - Number(exp ?? 0)));
+}
+
+/** The `exact` digits: all the written decimals, at least the currency's minor units. */
+function exactDigits(abs: number, digits: number, locale: string): string {
+  const d = Math.max(digits, writtenDecimals(abs));
+  return fixedFormat(locale)(d)(abs);
+}
+
 /** "-" for a negative amount, "+" for a positive one when `signed`, nothing for zero. */
 function moneySign(n: number, signed: boolean | undefined): string {
   if (n === 0) return "";
@@ -107,7 +127,9 @@ function moneySign(n: number, signed: boolean | undefined): string {
 }
 
 /** The digits of `abs` in `form` for the currency `code` ("" = no code: 2 decimals). */
-function moneyBody(abs: number, code: string, form: MoneyForm, locale: string, compact: boolean): string {
+function moneyBody(abs: number, code: string, form: MoneyForm, locale: string, compact: boolean,
+  exact = false): string {
+  if (exact) return exactDigits(abs, code ? minorUnits(code) : 2, locale);
   if (form === "whole") return wholeDigits(abs, locale, compact);
   return minorDigits(abs, code ? minorUnits(code) : 2, form, locale);
 }
@@ -127,7 +149,7 @@ export function formatMoney(
   if (n === null) return "—";
   const code = (currency || "").toUpperCase().trim();
   const form = opts.form ?? "cents";
-  const body = moneyBody(Math.abs(n), code, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact);
+  const body = moneyBody(Math.abs(n), code, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact, !!opts.exact);
   const text = `${moneySign(n, opts.signed)}${body}${code ? ` ${code}` : ""}`;
   return form === "unit" && opts.per ? `${text} / ${opts.per}` : text;
 }

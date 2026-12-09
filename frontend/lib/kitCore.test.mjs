@@ -550,6 +550,37 @@ test("money rule, unit (a price per call, per 1K tokens): sub-cent digits only h
   assert.equal(formatUsd(0.0042, { per: "call" }), "<0.01 USD", "`per` belongs to the unit form only");
 });
 
+test("money rule, exact (a stored setting, its bounds, a proposal): every digit as given, never rounded", () => {
+  assert.equal(formatUsd(0.002, { exact: true }), "0.002 USD", "a sub-cent setting does not read '<0.01 USD'");
+  assert.equal(formatUsd(0.003, { exact: true }), "0.003 USD", "a proposal 0.002 -> 0.003 reads as a change");
+  assert.equal(formatUsd(0.125, { exact: true }), "0.125 USD", "never rounded to 0.13");
+  assert.equal(formatUsd(0.0001, { exact: true }), "0.0001 USD");
+  assert.equal(formatUsd(1.5e-7, { exact: true }), "0.00000015 USD", "an exponent form is written out");
+  assert.equal(formatUsd(2, { exact: true }), "2.00 USD", "at least the minor units");
+  assert.equal(formatUsd("1234.5678", { exact: true }), "1,234.5678 USD");
+  assert.equal(formatUsd(-0.003, { exact: true }), "-0.003 USD");
+  assert.equal(formatUsd(0.002, { exact: true, form: "whole" }), "0.002 USD", "exact overrides the form");
+  assert.equal(formatMoney(0.1, null, "en", { exact: true }), "0.10", "no code: the digits alone");
+  assert.equal(formatUsd(null, { exact: true }), "—");
+});
+
+test("money rule: a chart axis in the whole form has whole-number ticks (allowDecimals={false})", () => {
+  // Recharts picks 0.25 / 0.5 / 0.75 for a small range; in the whole form they all read "<1 USD".
+  const offenders = [];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== "node_modules" && e.name !== "_kit") walk(p); continue; }
+      if (!e.name.endsWith(".tsx")) continue;
+      for (const axis of readFileSync(p, "utf8").match(/<[XY]Axis\b[\s\S]*?\/>/g) ?? []) {
+        if (/form: "whole"/.test(axis) && !/allowDecimals=\{false\}/.test(axis)) offenders.push(p);
+      }
+    }
+  };
+  walk(join(FRONTEND, "app"));
+  assert.deepEqual(offenders, []);
+});
+
 test("money rule, sign: a change is signed on request, zero and empty never", () => {
   assert.equal(formatUsd(51.15, { signed: true }), "+51.15 USD");
   assert.equal(formatUsd(-1, { signed: true }), "-1.00 USD");

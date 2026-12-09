@@ -200,7 +200,9 @@ function Explorer() {
   const series = resp?.series ?? [];
   const chartValue = (p: (typeof series)[number]) => chartMetric === "cost_usd" ? p.cost_usd
     : chartMetric === "tokens" ? p.tokens : p.requests;
+  // The axis reads whole units on whole-number ticks (allowDecimals off); the tooltip shows cents.
   const chartFmt = (v: number) => chartMetric === "cost_usd" ? formatUsd(v, { form: "whole", compact: true }) : fmtInt(v);
+  const tipFmt = (v: number) => chartMetric === "cost_usd" ? formatUsd(v) : fmtInt(v);
 
   const crmLine = (() => {
     const c = resp?.crm;
@@ -339,9 +341,9 @@ function Explorer() {
                     <CartesianGrid strokeDasharray="3 3" stroke={chart.line2} vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line}
                       minTickGap={16} />
-                    <YAxis tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} width={64}
-                      tickFormatter={(v) => chartFmt(Number(v) || 0)} />
-                    <Tooltip {...CHART_TOOLTIP} formatter={(v) => chartFmt(Number(v) || 0)} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line}
+                      width={64} tickFormatter={(v) => chartFmt(Number(v) || 0)} />
+                    <Tooltip {...CHART_TOOLTIP} formatter={(v) => tipFmt(Number(v) || 0)} />
                     <Bar dataKey="value" fill={chart.accent} radius={[3, 3, 0, 0]} cursor="pointer"
                       name={chartMetric === "cost_usd" ? t("chartCost") : chartMetric === "tokens" ? t("chartTokens")
                         : t("chartRequests")}
