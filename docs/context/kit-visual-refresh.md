@@ -87,6 +87,27 @@ the card only: `--aa-green-strong`, `--aa-warning-solid`, `--aa-amber-orange2` (
 sunken band and the header band). `lib/tokensContrast.test.mjs` lists them, and any other text token checked on the
 card must also read on the canvas.
 
+### Chart colours and the Sparkline (AA-1232)
+
+Charts take their colours from the kit, never from the status or brand hues. `tokens.css` holds eight categorical
+series slots per theme, `--aa-chart-1` to `--aa-chart-8` (ink blue, a darker gold, rose, green, violet, teal, brick,
+plum: the validated palette of the S300 UI audit), and the chart chrome as roles: `--aa-chart-grid` (line2),
+`--aa-chart-axis` (the input border), `--aa-chart-label` (muted) and the tooltip pair `--aa-chart-tooltip-bg` /
+`--aa-chart-tooltip-fg`. Code reads them through `core/chart.ts`: `CHART_SERIES` (slot order), `seriesColor(i)`,
+`CHART` (chrome), `CHART_TOOLTIP` (the Recharts tooltip props) and `CHART_PAIRS_MAX` (3).
+
+- Take the slots in order and never reorder them: the order is what keeps neighbours apart. A chart that compares
+  every pair (scatter, map, small multiples) uses slots 1 to 3; from a ninth series on, fold into "Other".
+- Status in a chart (a limit line, an error count, an outcome) uses the status roles (`STATUS.warning.solid`,
+  `STATUS.danger.solid`, …) with a label, never a slot. Text never takes a series colour.
+- Recharts draws colours as SVG attributes, so a page resolves the tokens with `useChartColors({...})` (it accepts
+  `var(--x)` and `--x`). A chart drawn inside an `aria-hidden` wrapper sets `accessibilityLayer={false}`.
+- **Sparkline** (`core/Sparkline.tsx`): a small trend line beside a number, plain SVG. The drawing is
+  `aria-hidden="true" focusable="false"` (never a tab stop) and a visually hidden sentence says the trend ("Trend over
+  12 points, from 3.1 to 4.2", or the caller's `summary`). Props: `values` (oldest first, null is a gap), `format`,
+  `color` (default slot 1), `area`, `min` / `max`, `marks` (limit lines in a status tone), `width`, `height`. KpiTile's
+  `trend` draws it. Gallery entry **Chart colours and sparkline**.
+
 ### Tenant themes
 
 A tenant's brand theme (`core/brandTheme.ts`) still overrides only the accent family. Its `accent-deep` (links, crumbs,
@@ -137,6 +158,11 @@ right at 4.5:1 on its accent this dips under 4.5:1 while hovered; the kit gold k
   visible indicator, and the border itself keeps 3:1 against the surface. The kit keeps fields free of the button halo
   (`core/focus.css`); a halo for `.aa-kit-control:focus-visible` is the option if users report it.
 
+- **Accessibility fixes (AA-1230)**: the DataTable loading skeleton is a `role="status"` region; a column whose header
+  is `""` (an actions column) has a visually hidden "Actions" header (`columnLabel`, also in the column menu and the
+  phone card); the NavGroup header is at least 32 px tall (`NAV_GROUP_HEADER_MIN_HEIGHT`, WCAG 2.5.8) whatever padding
+  an app gives it. The CIS sidebar items, its logo and the phone bottom nav items are links.
+
 ## Checks
 
 - `frontend/lib/tokensContrast.test.mjs`: every text pair at 4.5:1 and every non-text pair at 3:1 in both themes,
@@ -146,6 +172,10 @@ right at 4.5:1 on its accent this dips under 4.5:1 while hovered; the kit gold k
 - The same test checks the composited pairs: `--aa-on-accent` on both stops of the primary gradient, and
   `--aa-side-active-text` on the active item tint (the accent at 18%) over both sidebar stops (6.50:1 light,
   7.00:1 dark at the weaker stop).
+- The same test checks the chart slots (AA-1232): pinned to the audit's palette and order, 3:1 or more on every chart
+  surface, neighbours CIEDE2000 15 or more with normal vision and 7.5 or more under protan, deutan and tritan
+  simulation (slots 1 to 3 every pair), the chrome labels at 4.5:1 and the axis at 3:1. `kitChart.test.mjs` checks the
+  Sparkline and that no chart inside an `aria-hidden` wrapper keeps the Recharts keyboard layer.
 - `kitBrandTheme` (the label on both gradient stops for tenant accents, light and dark), `kitBadge`, `kitNeedsYouNow`
   (KpiTile), `kitShellFrame` (sidebar, canvas, band) and `kitButtons` tests in `frontend/lib/`.
 - The kit gallery pixel baselines ([UI kit pixel baselines](kit-pixel-baselines.md)) were updated on purpose in the

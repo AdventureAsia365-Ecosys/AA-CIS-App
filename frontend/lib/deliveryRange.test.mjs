@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  SERIES_VARS, appTrendRows, customProblem, doraNumber, dayCount, edgeLabel, flowSteps, histRows, isDay, parseRange,
+  appTrendRows, customProblem, doraNumber, dayCount, edgeLabel, flowSteps, histRows, isDay, parseRange,
   pickSort, rangeParams, rangeQuery, rangeWhen, sortCards, squarify, statusRank, trendRows, trendValue, weeklyRows,
   windowNote, withRange, Y_AXIS, yTickSlack,
 } from "./deliveryRange.ts";
@@ -206,12 +206,18 @@ test("rangeWhen says the preset's days or the custom days (AA-1135 follow-up: ne
     { custom: true, from: "2026-11-05", to: "2026-11-12" });
 });
 
-test("the series colours are distinct kit tokens with one orange only (CIS and TripPlanner looked alike)", () => {
-  assert.equal(new Set(SERIES_VARS).size, SERIES_VARS.length);
-  assert.ok(SERIES_VARS.length >= 6, "one colour per app of the summary");
-  const oranges = SERIES_VARS.filter((v) => /accent|gold|amber/.test(v));
-  assert.deepEqual(oranges, ["--aa-accent"]);
-  for (const v of SERIES_VARS) assert.match(v, /^--aa-[a-z-]+$/);
+test("the Delivery charts read the kit chart tokens, never the status hues as series (AA-1232)", () => {
+  const dir = new URL("../app/admin/platform/delivery/", import.meta.url);
+  for (const f of ["RangeCharts.tsx", "DeliveryPage.tsx", "ActivityTabs.tsx"]) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    assert.doesNotMatch(src, /SERIES_VARS/, f);
+    assert.doesNotMatch(src, /"--aa-(accent|info|purple|green|red|slate|kit-amber|muted|gold)"/, `${f}: a raw hue as a chart colour`);
+  }
+  const range = readFileSync(new URL("RangeCharts.tsx", dir), "utf8");
+  assert.match(range, /const SERIES = CHART_SERIES;/);
+  const page = readFileSync(new URL("DeliveryPage.tsx", dir), "utf8");
+  assert.match(page, /<Sparkline /, "the per-metric sparkline is the kit Sparkline");
+  assert.doesNotMatch(page, /LineChart/, "no Recharts surface for a decorative sparkline");
 });
 
 test("the delivery charts' numeric Y axis holds a five-character tick (S284: '180' was cut to '80')", () => {

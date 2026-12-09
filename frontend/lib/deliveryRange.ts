@@ -68,10 +68,8 @@ export function rangeWhen(c: RangeChoice): RangeWhen {
   return { custom: false, days: Number(c.range.slice(0, -1)) };
 }
 
-/** The colours of chart series that compare apps (the DORA trend): kit tokens six hues apart in light and dark.
- *  Accent and kit-amber were both orange (CIS and TripPlanner looked the same, AA-1135 follow-up); the nearest pair
- *  here (info / purple, info / slate in dark) still differs clearly. Never two of the orange / amber tokens. */
-export const SERIES_VARS = ["--aa-accent", "--aa-info", "--aa-purple", "--aa-green", "--aa-red", "--aa-slate"] as const;
+// AA-1232: the series colours of the DORA trend are the kit chart slots (app/_kit/core/chart.ts CHART_SERIES), validated
+// in both themes; the SERIES_VARS list of status hues that used to live here is gone.
 
 /** AA-1135 follow-up: the numeric Y axis of every Platform › Delivery bar / line chart (S284 live check: a -16 px left
  *  margin with a 36 px axis cut the histogram's "180" to "80"). Recharts ends a tick label at

@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { compositeOver, contrastRatio, parseHex, parseRgba, readResolvedTokens, readRoleTokens } from "./contrast.mjs";
+import {
+  CVD_KINDS, compositeOver, contrastRatio, deltaE2000, labOf, parseHex, parseRgba, readResolvedTokens, readRoleTokens,
+} from "./contrast.mjs";
 
 const css = readFileSync(new URL("../app/_kit/core/tokens.css", import.meta.url), "utf8");
 // The theme blocks plus the role tier (AA-1227) resolved in each theme.
@@ -292,6 +294,12 @@ const ROLE_TABLE = {
   "fg-on-inverse-subtle": "var(--aa-side-text2)",
   "fill-accent": "var(--aa-accent)",
   "fill-accent-hover": "color-mix(in srgb, var(--aa-accent) 90%, #000000)",
+  // AA-1232 chart chrome (S300 audit 6.6): gridline, axis line, labels, the tooltip panel and its text.
+  "chart-grid": "var(--aa-line2)",
+  "chart-axis": "var(--aa-border-input)",
+  "chart-label": "var(--aa-muted)",
+  "chart-tooltip-bg": "var(--aa-side-bg)",
+  "chart-tooltip-fg": "var(--aa-on-dark)",
 };
 
 test("AA-1227: the role tier maps each role to its theme token, on the root, on body and on every theme scope", () => {
@@ -326,3 +334,90 @@ for (const theme of ["light", "dark"]) {
     if (theme === "light") assert.ok(deltaE76(t["fill-accent-hover"], "#C4841D") < 3, t["fill-accent-hover"]);
   });
 }
+
+// ── AA-1232: the chart tokens (S300 UI audit 6.6, "Data-visualisation palette (validated)") ─────────────────────────
+
+const CHART_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `chart-${i}`);
+// The validated palette of the audit, slot order fixed (the order keeps neighbours apart). A change here is a palette
+// change: re-run the checks below and say why in the pull request.
+const AUDIT_PALETTE = {
+  light: ["#2B6CB0", "#B57A12", "#D0577E", "#3C8A2E", "#6A4FC9", "#008C7E", "#C2532D", "#9B3FB0"],
+  dark: ["#4F8FDB", "#C98C26", "#E2709C", "#4FAF3C", "#8F7AE8", "#1FA898", "#E06B42", "#BC6DD0"],
+};
+// Every surface a chart is drawn on.
+const CHART_SURFACES = ["card", "bg", "surface-page", "surface-sunken", "surface-raised"];
+// Thresholds (CIEDE2000, Machado 2009 full-severity simulation): neighbours with normal vision, neighbours with each
+// colour-vision deficiency, and every pair of the first CHART_PAIRS_MAX slots (all-pairs charts: scatter, map).
+const MIN_DE_NORMAL = 15;
+const MIN_DE_CVD = 7.5;
+const PAIRS_MAX = 3;
+
+test("deltaE2000 matches the reference data (Sharma, Wu and Dalal 2005, pair 1)", () => {
+  assert.equal(Math.round(deltaE2000([50, 2.6772, -79.7751], [50, 0, -82.7485]) * 10000) / 10000, 2.0425);
+  assert.equal(deltaE2000(labOf("#2B6CB0"), labOf("#2B6CB0")), 0);
+  assert.ok(deltaE2000(labOf("#FF0000", "deutan"), labOf("#00A000", "deutan")) < deltaE2000(labOf("#FF0000"), labOf("#00A000")),
+    "red and green move closer for a deuteranope");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`the chart series slots are the audit's validated palette in its order (${theme})`, () => {
+    const t = themes[theme];
+    assert.deepEqual(CHART_SLOTS.map((k) => (t[k] ?? "").toUpperCase()), AUDIT_PALETTE[theme]);
+  });
+
+  test(`every chart slot is 3:1 or more on every chart surface (WCAG 1.4.11) in the ${theme} theme`, () => {
+    const t = themes[theme];
+    const failures = CHART_SLOTS.flatMap((fg) => CHART_SURFACES.map((bg) => ({
+      pair: `--aa-${fg} ${t[fg]} on --aa-${bg} ${t[bg]}`, ratio: round(contrastRatio(t[fg], t[bg])),
+    }))).filter((r) => r.ratio < 3);
+    assert.deepEqual(failures, []);
+  });
+
+  test(`neighbouring chart slots stay apart, with normal vision and each colour-vision deficiency (${theme})`, () => {
+    const t = themes[theme];
+    const failures = [];
+    for (let i = 0; i + 1 < CHART_SLOTS.length; i++) {
+      const [a, b] = [t[CHART_SLOTS[i]], t[CHART_SLOTS[i + 1]]];
+      const normal = deltaE2000(labOf(a), labOf(b));
+      if (normal < MIN_DE_NORMAL) failures.push(`slots ${i + 1}/${i + 2} normal ${normal.toFixed(1)}`);
+      for (const cvd of CVD_KINDS) {
+        const d = deltaE2000(labOf(a, cvd), labOf(b, cvd));
+        if (d < MIN_DE_CVD) failures.push(`slots ${i + 1}/${i + 2} ${cvd} ${d.toFixed(1)}`);
+      }
+    }
+    for (let i = 0; i < PAIRS_MAX; i++) {
+      for (let j = i + 1; j < PAIRS_MAX; j++) {
+        const [a, b] = [t[CHART_SLOTS[i]], t[CHART_SLOTS[j]]];
+        for (const cvd of [null, ...CVD_KINDS]) {
+          const d = deltaE2000(labOf(a, cvd), labOf(b, cvd));
+          if (d < MIN_DE_CVD) failures.push(`all-pairs slots ${i + 1}/${j + 1} ${cvd ?? "normal"} ${d.toFixed(1)}`);
+        }
+      }
+    }
+    assert.deepEqual(failures, []);
+  });
+
+  test(`the chart chrome reads on its surfaces (${theme})`, () => {
+    const t = themes[theme];
+    const checks = [
+      ...CHART_SURFACES.map((bg) => ["chart-label", bg, 4.5]),
+      ["chart-tooltip-fg", "chart-tooltip-bg", 4.5],
+      ...["card", "surface-page", "surface-raised"].map((bg) => ["chart-axis", bg, 3]),
+    ];
+    const failures = checks.map(([fg, bg, min]) => {
+      assert.ok(t[fg] && t[bg], `token missing in ${theme}: --aa-${t[fg] ? bg : fg}`);
+      return { pair: `--aa-${fg} ${t[fg]} on --aa-${bg} ${t[bg]}`, ratio: round(contrastRatio(t[fg], t[bg])), min };
+    }).filter((r) => r.ratio < r.min);
+    assert.deepEqual(failures, []);
+    // The gridline is quiet on purpose (not a 3:1 graphic), but never invisible.
+    assert.ok(contrastRatio(t["chart-grid"], t.card) > 1.05, `grid ${t["chart-grid"]} on card`);
+  });
+}
+
+test("no chart slot is the brand gold or a status colour (gold is 2.50:1 on white; status has its own roles)", () => {
+  for (const theme of ["light", "dark"]) {
+    const t = themes[theme];
+    const reserved = ["accent", "success-solid", "warning-solid", "danger-solid"].map((k) => t[k].toUpperCase());
+    for (const k of CHART_SLOTS) assert.ok(!reserved.includes(t[k].toUpperCase()), `${theme} --aa-${k}`);
+  }
+});

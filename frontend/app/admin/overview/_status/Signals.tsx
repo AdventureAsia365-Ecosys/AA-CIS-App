@@ -9,7 +9,9 @@ import { useMemo, useState } from "react";
 import {
   CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import { CHART_TOOLTIP, Checkbox, DataTable, K, LinkButton, useLang, type ColumnDef, SPACE, TYPE } from "../../../_kit";
+import {
+  CHART, CHART_SERIES, CHART_TOOLTIP, Checkbox, DataTable, K, LinkButton, STATUS, useLang, type ColumnDef, SPACE, TYPE,
+} from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
   CHANGE_TYPES, chartRows, fmtMs, fmtNum, fmtPct, flipChip, inApps, latest, onlyHidden, peak, queueSeries,
@@ -20,9 +22,13 @@ import {
 import { Card, NotMeasured, rowWrap, small, useST, type ST } from "./ui";
 import { CHANGE_DASH, CHANGE_LETTER, typeLabel } from "./Changes";
 
-const COLOR_VARS = { cis: "--aa-accent", tripplanner: "--aa-info", booking: "--aa-purple", crm: "--aa-green",
-  shared: "--aa-accent", warn: "--aa-amber", crit: "--aa-red", axis: "--aa-muted", grid: "--aa-line",
-  deploy: "--aa-slate", setting: "--aa-info", migration: "--aa-purple", wave: "--aa-green", route: "--aa-accent-deep",
+// AA-1232: the kit chart tokens. The apps are series slots 1-4 in a fixed order (shared.job is the CIS queue, so it
+// shares CIS's slot), the change markers the next slots (route a neutral mark), the warn and crit limits the status
+// roles, and the chrome the chart grid and label colours.
+const COLOR_VARS = { cis: CHART_SERIES[0], tripplanner: CHART_SERIES[1], booking: CHART_SERIES[2], crm: CHART_SERIES[3],
+  shared: CHART_SERIES[0], warn: STATUS.warning.solid, crit: STATUS.danger.solid, axis: CHART.label, grid: CHART.grid,
+  deploy: CHART_SERIES[4], setting: CHART_SERIES[5], migration: CHART_SERIES[6], wave: CHART_SERIES[7],
+  route: STATUS.neutral.solid,
 } as const;
 type Colors = Record<keyof typeof COLOR_VARS, string>;
 

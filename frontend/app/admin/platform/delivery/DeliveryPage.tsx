@@ -20,10 +20,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, GitBranch, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  Badge, Button, CHART_TOOLTIP, DataTable, EmptyState, ErrorState, InfoTip, K, KpiTile, PageFrame, PageHeader, Section,
-  SkeletonStyle, Tabs, apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone, SPACE, TYPE,
+  Badge, Button, CHART, CHART_SERIES, CHART_TOOLTIP, DataTable, EmptyState, ErrorState, InfoTip, K, KpiTile, PageFrame, PageHeader, Section,
+  SkeletonStyle, Sparkline, Tabs, apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
 import {
@@ -65,20 +65,11 @@ function StatusDot({ status }: { status: MetricStatus | undefined }) {
   return <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, background: color, flexShrink: 0 }} />;
 }
 
+// AA-1232 (S300 audit B8-6): the kit Sparkline, an aria-hidden drawing with a text summary and no tab stop (the
+// Recharts line inside an aria-hidden span was a focusable surface: 37 hidden tab stops on this page).
 function Spark({ app, metric }: { app: DeliveryApp; metric: MetricKey }) {
-  const c = useChartColors({ line: "--aa-accent" });
-  const data = sparkSeries(app, metric);
-  if (!data.some((d) => d.v !== null)) return <span style={{ width: 72 }} />;
-  return (
-    <span style={{ width: 72, height: 22, display: "inline-block" }} aria-hidden>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 2, right: 2, bottom: 2, left: 2 }}>
-          <Line type="monotone" dataKey="v" stroke={c.line} strokeWidth={1.5} dot={false} connectNulls
-            isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </span>
-  );
+  return <Sparkline values={sparkSeries(app, metric).map((d) => d.v)} width={72} height={22}
+    testId={`delivery-spark-${app.id}-${metric}`} />;
 }
 
 function MetricLine({ app, metric, t }: { app: DeliveryApp; metric: MetricKey; t: DT }) {
@@ -233,9 +224,9 @@ function DeploysSection({ app, t }: { app: DeliveryApp; t: DT }) {
 }
 
 function SegmentsSection({ app, t }: { app: DeliveryApp; t: DT }) {
-  // AA-1135 follow-up: slate, not kit-amber, next to the accent (two oranges read as one segment)
-  const c = useChartColors({ s1: "--aa-info", s2: "--aa-purple", s3: "--aa-slate", s4: "--aa-accent",
-    s5: "--aa-green", axis: "--aa-muted" });
+  // AA-1232: the kit chart slots in their order (validated neighbours), the axis labels in the chart label colour.
+  const c = useChartColors({ s1: CHART_SERIES[0], s2: CHART_SERIES[1], s3: CHART_SERIES[2], s4: CHART_SERIES[3],
+    s5: CHART_SERIES[4], axis: CHART.label });
   const colors = [c.s1, c.s2, c.s3, c.s4, c.s5];
   const rows = segmentRows(app, t("medianRow"));
   const slow = slowestSegment(app);

@@ -115,7 +115,7 @@ A string or node value is drawn as given.
 | `href` | The tile opens the list its number counts. The `info` text becomes the link's description (`aria-describedby` on a hidden node, read by screen readers) and its title (no InfoTip button inside a link). |
 | `delta` | `{ value, label?, good?: "up" \| "down" \| "none", percent? }`: an arrow, the signed change, the direction in words for screen readers. Green when it moved the good way, red the bad way, grey when flat or `good: "none"`. |
 | `target` | `{ value, editHref? }`: "Target 5,000 · 97% of target" with a thin bar. The app reads the target from its settings; "Edit target" appears only when the app passes `editHref` (for a person allowed to change the setting). The edit link sits outside the tile link. |
-| `trend` | Sparkline points, oldest first. `null` keeps the room while loading; fewer than two points draw nothing. |
+| `trend` | Sparkline points, oldest first, drawn by the kit Sparkline (first chart slot; the drawing is hidden from screen readers and a hidden sentence says the trend). `null` keeps the room while loading; fewer than two points draw nothing. |
 | `reserveHint` | Keeps the line under the value in every state, empty when there is nothing to say. Set it when the hint, or the "not enough data" words, only arrive with the data. |
 | `notEnoughData` | `true` or a sentence: the value is "—" and the tile says "Not enough data yet" (or the sentence). Use it instead of a 0 that is not a real zero, for example a margin before any supplier cost exists. |
 | `tone` | The tile's tone (visual refresh v2): the 3px edge on top and the tint of the `icon` tile. Default `valueTone`, else the accent. See [visual refresh v2](kit-visual-refresh.md). |
