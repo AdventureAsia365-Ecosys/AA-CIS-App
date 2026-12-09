@@ -9,9 +9,9 @@ git, Linear and the session logs (`AA-Ecosys/docs/sessions/`), not here. Rewritt
 - Workspace: `~/projects/AA-Ecosys/apps/AA-CIS-App` (multi-repo; own `.git`). Org
   `AdventureAsia365-Ecosys`. Sibling repos: AA-TripPlanner-Web, AA-CIS-Infra, root AA-Ecosys.
 - Live: API `https://api-cis.lumiguides.it.com` (API GW → ALB → ECS
-  `aa-cis-dev-cluster`: services `aa-cis-dev-api` + `aa-cis-dev-worker`), admin/portal
-  `https://aa-cis.lumiguides.it.com` (Vercel). AWS acc2 (profile `aa365-sso`), us-west-1; account IDs
-  live only in the private root onboarding doc.
+  `aa-cis-dev-cluster`: services `aa-cis-dev-api` + `aa-cis-dev-worker`), admin
+  `https://aa-cis.lumiguides.it.com` (ECS `aa-cis-dev-admin`; the tenant portal lives in the AA-Partner CRM web).
+  AWS acc2 (profile `aa365-sso`), us-west-1; account IDs live only in the root onboarding doc, never in this repo.
 - Current revisions / migration number: do not trust a number written here — check
   `aws ecs describe-services`, `shared.schema_versions`, or the latest session block in memory.
 - ECS logs: `/ecs/aa-cis-dev` (api stream prefix `api/`). `/ecs/aa-cis-dev-api` is always empty.
@@ -30,11 +30,10 @@ git, Linear and the session logs (`AA-Ecosys/docs/sessions/`), not here. Rewritt
 ## Migrations
 - Plain numbered files `api/migrations/NNN_*.sql`; each self-registers in `shared.schema_versions`
   (`ON CONFLICT DO NOTHING`) inside its own `BEGIN; … COMMIT;`.
-- The deploy does **not** apply them. Put an identical copy in
-  `AA-CIS-Infra/db/migrations/cis/`; merge the Infra PR (dev phase: the orchestrating agent merges after
-  green CI, S241 D-13), run the **DB Migrate** workflow (`check` → `apply`) and only then merge the app PR
-  that needs it.
-- A PR carrying a migration is never auto-merged.
+- The deploy does **not** apply them (root ADR 0017 / 0017a, MIG-4): a migration-only PR here, then the Infra bot
+  copy to `AA-CIS-Infra/db/migrations/cis/`, then Infra Migration Apply (once every job table is idle; DB Migrate
+  only for a destructive file, DRY RUN first), and only then the code PR that needs it. Never mix a migration with
+  the code that reads it.
 
 ## LLM, cost, decisions
 - Every model call goes through the Model Gateway (`shared/llm_client`, stages in
@@ -65,7 +64,7 @@ git, Linear and the session logs (`AA-Ecosys/docs/sessions/`), not here. Rewritt
 - Each issue with code keeps `docs/implementation-notes/AA-xxx.md` (Decisions / Changed /
   Tradeoffs / Should know), written while working. `docs/**/*.md` is tracked (AA-889); this repo is
   public, so no account IDs, ARNs, resource IDs, secrets or real data in docs, and security or
-  infrastructure reports go to the private AA-Ecosys root repo.
+  infrastructure reports go to the AA-Ecosys root repo or AA-CIS-Infra.
 - Hard-to-reverse architecture decisions get an ADR in `docs/adr/` (ecosystem-wide ones in
   `AA-Ecosys/docs/adr/`). Large specs: run `/grill-with-docs` before coding.
 - Language: talk to Nghiệp in Vietnamese; code, comments, commits, PRs, Linear in English.

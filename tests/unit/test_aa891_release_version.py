@@ -95,7 +95,9 @@ def test_release_workflow_uses_the_ci_bot_app_token():
     ]
     assert re.search(r"uses: googleapis/release-please-action@[0-9a-f]{40} # v5\.[\d.]+\n", RELEASE_WF)
     assert "token: ${{ steps.app-token.outputs.token }}" in RELEASE_WF
-    assert "secrets.GITHUB_TOKEN" not in RELEASE_WF and "github.token" not in RELEASE_WF
+    # GITHUB_TOKEN never opens the release PR; only the AA-1271 report job uses it, for issues (its own test).
+    release_job = RELEASE_WF.split("\n  report:\n", 1)[0]
+    assert "secrets.GITHUB_TOKEN" not in RELEASE_WF and "github.token" not in release_job
 
 
 def test_release_pr_files_do_not_trigger_the_deploy():
