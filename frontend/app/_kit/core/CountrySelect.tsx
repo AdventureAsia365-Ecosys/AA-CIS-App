@@ -13,6 +13,9 @@
 //   never a literal array in a page).
 // - A stored value that is not offered stays on screen as a last, disabled option: "Japan (not offered here)", or "VNM
 //   (not a country code)" for an old free-text value. Nothing is relabelled silently.
+// - A stored value written another way ("vn", " VN ") selects its country: the select gets the option's own value (the
+//   canonical code), not the raw text, which would match no option and fall back to the empty placeholder (an
+//   uncontrolled form would then submit "" and wipe the stored country).
 // - The first option has the empty value: `placeholder` (default "Choose a country"), so an empty record and a filter
 //   with no country both read as a sentence.
 // - Every native <select> prop passes through to the kit `Select` (value, onChange, name, disabled, aria-*, size…).
@@ -39,15 +42,15 @@ export function CountrySelect({ allowed, value, defaultValue, placeholder, ...re
   const hydrated = useHydrated();
   const all = countryChoices(lang, { allowed, current });
   const offered = all.some((c) => c.selectable);
-  const stored = countryCode(current) || (current ?? "").trim();
+  const stored = optionValue(current ?? "");
   // Before hydration: the stored value only, named by its code (identical on the server and the client).
   const choices = hydrated ? all : all.filter((c) => c.code === stored);
   const name = (c: (typeof all)[number]) => (hydrated ? c.name : c.code);
   return (
     <Select
       {...rest}
-      value={value}
-      defaultValue={defaultValue}
+      value={typeof value === "string" ? optionValue(value) : value}
+      defaultValue={typeof defaultValue === "string" ? optionValue(defaultValue) : defaultValue}
       placeholder={offered ? (placeholder ?? t("choose")) : t("noneOffered")}
       options={choices.map((c) => ({
         value: c.code,
@@ -56,4 +59,10 @@ export function CountrySelect({ allowed, value, defaultValue, placeholder, ...re
       }))}
     />
   );
+}
+
+/** The option value a stored value selects: its canonical code ("vn" -> "VN"), else the trimmed text (the value of the
+ *  kept "not a country code" option, built the same way in country.ts keptChoice). */
+function optionValue(value: string): string {
+  return countryCode(value) || value.trim();
 }

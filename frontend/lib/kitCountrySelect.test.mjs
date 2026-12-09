@@ -106,6 +106,22 @@ test("CountrySelect server HTML: the placeholder and the stored value by its cod
   assert.match(old, /<option value="VNM" disabled=""( selected="")?>VNM \(not a country code\)<\/option>/);
 });
 
+test("CountrySelect: a stored value written another way selects its country, never the placeholder", () => {
+  // "vn" / " VN " are valid codes in a non-canonical form: the select must get the option's value ("VN"), or the
+  // browser falls back to the placeholder and an uncontrolled form submits "" (the stored country wiped).
+  const controlled = render(React.createElement(C.CountrySelect, { value: "vn", onChange: () => {} }));
+  assert.match(controlled, /<option value="VN" selected="">VN<\/option>/);
+  assert.doesNotMatch(controlled, /<option value="" selected="">/);
+  const uncontrolled = render(React.createElement(C.CountrySelect, { name: "country", defaultValue: " VN " }));
+  assert.match(uncontrolled, /<option value="VN" selected="">VN<\/option>/);
+  assert.doesNotMatch(uncontrolled, /<option value="" selected="">/);
+  // offered in an allowed list too, and an old free-text value with spaces keeps its own (kept) option selected
+  const allowed = render(React.createElement(C.CountrySelect, { defaultValue: "la", allowed: ["LA", "KH"] }));
+  assert.match(allowed, /<option value="LA" selected="">LA<\/option>/);
+  const old = render(React.createElement(C.CountrySelect, { defaultValue: " Vnm ", name: "country" }));
+  assert.match(old, /<option value="Vnm" disabled="" selected="">Vnm \(not a country code\)<\/option>/);
+});
+
 test("CountrySelect source: names and the full list only after hydration", () => {
   const src = readFileSync(join(CORE, "CountrySelect.tsx"), "utf8");
   assert.match(src, /const hydrated = useHydrated\(\);/);
