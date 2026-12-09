@@ -26,7 +26,7 @@ import DfsRunsPanel from "./DfsRunsPanel";
 import ForecastPanel from "./ForecastPanel";
 import JevPanel from "./JevPanel";
 import {
-  Button, SegmentedControl, Tabs, PageFrame, PageHeader, useFormat, useT, Input, Select,
+  Button, SegmentedControl, Tabs, PageFrame, PageHeader, formatUsd, useFormat, useT, Input, Select,
   K, serif, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile, CHART_TOOLTIP,
   DataTable, KX, LinkButton, Modal, Pressable, WriteOnly, type ColumnDef, type Tone, SPACE, TYPE, space,
 } from "../../_kit";
@@ -185,10 +185,6 @@ function acctKey(b: { account: string; provider: string }, dir?: AwsAccounts | n
   return isLiveAccount(b.account, dir) ? b.account : RETIRED_ACCOUNT;
 }
 
-function fmtUsd(n: number): string {
-  return n < 0.01 && n > 0 ? `$${n.toFixed(6)}` : `$${n.toFixed(4)}`;
-}
-function fmtUsd2(n: number): string { return `$${n.toFixed(2)}`; }
 function fmtInt(n: number): string { return n.toLocaleString("en-US"); }
 function pct(n: number | null): string { return n == null ? "—" : `${Math.round(n * 100)}%`; }
 function tenantKey(b: { tenant_id: string | null; tenant_label: string }): string {
@@ -299,11 +295,11 @@ function TenantSpendTable({ branches, onFallbackClick }: {
             <span style={{ color: K.muted2, fontSize: TYPE.caption, marginLeft: SPACE.xs }}>{t("models", r.models.size)}</span>
           </span>
         ) },
-        cc<TenantRow>("cost", t("colCost"), (r) => r.cost, (r) => fmtUsd(r.cost), { right: true, mono: true, weight: 600 }),
+        cc<TenantRow>("cost", t("colCost"), (r) => r.cost, (r) => formatUsd(r.cost), { right: true, mono: true, weight: 600 }),
         cc<TenantRow>("calls", t("colCalls"), (r) => r.calls, (r) => fmtInt(r.calls), { right: true }),
         cc<TenantRow>("tokens", t("colTokens"), (r) => r.tokens, (r) => fmtInt(r.tokens), { right: true }),
         cc<TenantRow>("perK", t("colPerKTok"), (r) => (r.tokens > 0 ? r.cost / r.tokens : 0),
-          (r) => (r.tokens > 0 ? fmtUsd((r.cost / r.tokens) * 1000) : "—"), { right: true, mono: true, color: () => K.muted }),
+          (r) => (r.tokens > 0 ? formatUsd((r.cost / r.tokens) * 1000, { form: "unit" }) : "—"), { right: true, mono: true, color: () => K.muted }),
         cc<TenantRow>("pass", t("colPass"), (r) => (r.okElig > 0 ? r.okCount / r.okElig : -1),
           (r) => (r.okElig > 0 ? pct(r.okCount / r.okElig) : "—"), { right: true }),
         { id: "fallback", header: t("colFallback"), accessorFn: (r) => (r.calls > 0 ? r.fallback / r.calls : -1), meta: { align: "right" },
@@ -314,7 +310,7 @@ function TenantSpendTable({ branches, onFallbackClick }: {
             </LinkButton>
           ) : <span style={{ color: K.muted2 }}>{r.calls > 0 ? "0%" : "—"}</span> },
         ...accountsPresent.map((a) => cc<TenantRow>(`acct:${a}`, names.short(a), (r) => r.byAccount[a] ?? 0,
-          (r) => (r.byAccount[a] ? fmtUsd(r.byAccount[a]) : "—"),
+          (r) => (r.byAccount[a] ? formatUsd(r.byAccount[a]) : "—"),
           { right: true, mono: true, color: (r) => (r.byAccount[a] ? K.ink3 : K.muted2) })),
       ]}
     />
@@ -346,7 +342,7 @@ function StageLeaf({ b }: { b: Branch }) {
       <span style={{ fontSize: TYPE.caption, color: K.muted2, minWidth: 110 }}>{b.tenant_label}</span>
       <span style={{ fontSize: TYPE.caption, color: K.muted, minWidth: 60 }}>{fmtInt(b.call_count)}</span>
       <span style={{ fontSize: TYPE.caption, color: K.ink2, minWidth: 84, fontFamily: mono, whiteSpace: "nowrap" }}>
-        {fmtUsd(b.total_cost_usd)}</span>
+        {formatUsd(b.total_cost_usd)}</span>
       <span style={{ fontSize: TYPE.caption, minWidth: 120 }}><QualityCell b={b} /></span>
       {b.fallback_count > 0 && <Badge tone="warning">{t("fbBadge", Math.round(fbPct * 100))}</Badge>}
       {b.truncated_count > 0 && <Badge tone="danger">{t("truncBadge", b.truncated_count)}</Badge>}
@@ -384,10 +380,10 @@ function SubNode({ label, sublabel, branches, indent, dotColor }: {
           <span style={{ fontSize: TYPE.caption, color: K.muted2, whiteSpace: "nowrap" }}>{t("calls", fmtInt(calls))}</span>
           {tok > 0 && (
             <span style={{ fontSize: TYPE.caption, color: K.muted2, fontFamily: mono, whiteSpace: "nowrap" }}>
-              {t("perK", fmtUsd(perK))}</span>
+              {t("perK", formatUsd(perK, { form: "unit" }))}</span>
           )}
         </span>
-        <span data-testid="cost-tree-node-cost" style={{ ...TREE_COST, fontSize: TYPE.caption, color: K.ink3 }}>{fmtUsd(cost)}</span>
+        <span data-testid="cost-tree-node-cost" style={{ ...TREE_COST, fontSize: TYPE.caption, color: K.ink3 }}>{formatUsd(cost)}</span>
       </Pressable>
       {open && branches.map((b, i) => <StageLeaf key={`${b.stage}-${b.tenant_label}-${b.account}-${i}`} b={b} />)}
     </div>
@@ -431,7 +427,7 @@ function TopGroup({ label, sublabel, dotColor, branches, groupBy }: {
             {t("groupSub", sublabel, fmtInt(calls), sub.size, groupBy === "account")}</span>
         </span>
         <span data-testid="cost-tree-group-cost" style={{ ...TREE_COST, fontSize: TYPE.small, color: K.ink2, fontWeight: 600 }}>
-          {fmtUsd(cost)}</span>
+          {formatUsd(cost)}</span>
       </Pressable>
       {open && (
         <div style={{ padding: `0 min(${SPACE.lg}, 4vw) ${SPACE.sm}` }}>
@@ -465,7 +461,7 @@ function Bar({ rows, total, colorOf }: {
           <div key={r.key}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: TYPE.caption, marginBottom: SPACE.xs }}>
               <span style={{ color: K.ink2 }}>{r.label}</span>
-              <span style={{ fontFamily: mono, color: K.ink3 }}>{fmtUsd(r.cost)} <span style={{ color: K.muted2 }}>({Math.round(w)}%)</span></span>
+              <span style={{ fontFamily: mono, color: K.ink3 }}>{formatUsd(r.cost)} <span style={{ color: K.muted2 }}>({Math.round(w)}%)</span></span>
             </div>
             <div style={{ height: 8, background: K.line2, borderRadius: 999, overflow: "hidden" }}>
               <div style={{ width: `${w}%`, height: "100%", background: colorOf(r.key), borderRadius: 999 }} />
@@ -536,7 +532,7 @@ function FallbackModal({ tenantId, tenantLabel, rangeQs, rangeLabel, onClose }: 
             cc<CallRow>("model", t("colModel"), (c) => c.model, (c) => c.model, { mono: true }),
             { id: "account", header: t("colAccount"), accessorFn: (c) => c.account ?? "",
               cell: ({ row: { original: c } }) => <AcctDot account={acctKey({ account: c.account ?? "unknown", provider: c.provider ?? "" }, dir)} /> },
-            cc<CallRow>("cost", t("colCost"), (c) => c.cost_usd ?? 0, (c) => fmtUsd(c.cost_usd), { right: true, mono: true }),
+            cc<CallRow>("cost", t("colCost"), (c) => c.cost_usd ?? 0, (c) => formatUsd(c.cost_usd, { form: "unit" }), { right: true, mono: true }),
             cc<CallRow>("stop", t("colStop"), (c) => c.stop_reason ?? "", (c) => c.stop_reason ?? "—", { color: () => K.muted2 }),
           ]}
         />
@@ -888,7 +884,7 @@ function CostOperationsInner() {
             <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, color: K.danger, fontSize: TYPE.body, fontWeight: 600 }}>
               <AlertTriangle size={16} style={{ flexShrink: 0 }} />
               <span>
-                {t("dfsLowA", fmtUsd2(dfsBalance.balance_usd ?? 0), fmtUsd2(dfsBalance.threshold_usd))}
+                {t("dfsLowA", formatUsd(dfsBalance.balance_usd ?? 0), formatUsd(dfsBalance.threshold_usd))}
                 {dfsBalance.fetched_at && (
                   <span style={{ fontWeight: 400, color: K.muted, marginLeft: SPACE.xs }}>
                     {t("asOf", formatDateTime(dfsBalance.fetched_at))}
@@ -931,9 +927,9 @@ function CostOperationsInner() {
                 {/* AA-665 C3 — this month's forecast vs budget (its own fetch; the date window does not apply). */}
                 <ForecastPanel />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md, marginBottom: space(5) }}>
-                  <KpiTile label={t("totalSpend")} value={fmtUsd2(totalSpend)} hint={t("totalSpendSub", rangeLabel, !!filterActive)} icon={<Wallet size={16} />} />
-                  <KpiTile label={t("llmCost")} value={fmtUsd2(llmCost)} hint={t("callsTok", fmtInt(llmCalls), fmtInt(llmTokens))} icon={<Cpu size={16} />} />
-                  <KpiTile label={t("dfsCostLong")} value={fmtUsd2(dfsCost)} hint={t("callsCache", fmtInt(dfsCalls), pct(dfsCacheRate))} hintTone="success" icon={<Search size={16} />} />
+                  <KpiTile label={t("totalSpend")} value={formatUsd(totalSpend, { form: "whole" })} hint={t("totalSpendSub", rangeLabel, !!filterActive)} icon={<Wallet size={16} />} />
+                  <KpiTile label={t("llmCost")} value={formatUsd(llmCost, { form: "whole" })} hint={t("callsTok", fmtInt(llmCalls), fmtInt(llmTokens))} icon={<Cpu size={16} />} />
+                  <KpiTile label={t("dfsCostLong")} value={formatUsd(dfsCost, { form: "whole" })} hint={t("callsCache", fmtInt(dfsCalls), pct(dfsCacheRate))} hintTone="success" icon={<Search size={16} />} />
                   <KpiTile label={t("tenantsActive")} value={fmtInt(spendByTenant.length)} hint={t("fbTrunc", fmtInt(llmFallback), fmtInt(llmTruncated))} icon={<Building2 size={16} />} />
                 </div>
 
@@ -946,8 +942,8 @@ function CostOperationsInner() {
                       <AreaChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={chart.line2} vertical={false} />
                         <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} />
-                        <YAxis tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} tickFormatter={(v) => `$${v}`} />
-                        <Tooltip {...CHART_TOOLTIP} formatter={(v) => fmtUsd(Number(v) || 0)} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} tickFormatter={(v) => formatUsd(v, { form: "whole", compact: true })} />
+                        <Tooltip {...CHART_TOOLTIP} formatter={(v) => formatUsd(Number(v) || 0)} />
                         <Legend wrapperStyle={{ fontSize: TYPE.caption }} />
                         <Area type="monotone" dataKey="llm" name="LLM" stackId="1" stroke={chart.gold} fill={chart.gold} fillOpacity={0.33} />
                         <Area type="monotone" dataKey="dfs" name="DataForSEO" stackId="1" stroke={chart.green} fill={chart.green} fillOpacity={0.33} />
@@ -978,7 +974,7 @@ function CostOperationsInner() {
                         <div key={s.stage} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.small }}>
                           <span style={{ fontFamily: mono, color: K.ink2, minWidth: 160 }}>{s.stage}</span>
                           <span style={{ color: K.muted2 }}>{t("calls", fmtInt(s.calls))}</span>
-                          <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{fmtUsd(s.cost)}</span>
+                          <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{formatUsd(s.cost)}</span>
                         </div>
                       ))}
                     </div>
@@ -1025,19 +1021,19 @@ function CostOperationsInner() {
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: SPACE.md, marginBottom: SPACE.md }}>
                         <KpiTile
                           label={t("bedrockActual")}
-                          value={fmtUsd2(costExplorer.bedrock_usd ?? 0)}
+                          value={formatUsd(costExplorer.bedrock_usd ?? 0, { form: "whole" })}
                           hint={costExplorer.fetched_at ? t("ceAsOf", formatDateTime(costExplorer.fetched_at)) : "CE"}
                          
                         />
                         <KpiTile
                           label={t("bedrockEstimated")}
-                          value={fmtUsd2(bedrockEstimated)}
+                          value={formatUsd(bedrockEstimated, { form: "whole" })}
                           hint={t("bedrockEstSub", rangeLabel)}
                         />
                         <KpiTile
                           label={t("awsInfra")}
-                          value={fmtUsd2((costExplorer.total_usd ?? 0) - (costExplorer.bedrock_usd ?? 0))}
-                          hint={t("awsInfraSub", fmtUsd2(costExplorer.total_usd ?? 0))}
+                          value={formatUsd((costExplorer.total_usd ?? 0) - (costExplorer.bedrock_usd ?? 0), { form: "whole" })}
+                          hint={t("awsInfraSub", formatUsd(costExplorer.total_usd ?? 0))}
                         />
                       </div>
                       <DataTable<(typeof ceByAccount)[number]>
@@ -1049,10 +1045,10 @@ function CostOperationsInner() {
                         compact
                         columns={[
                           cc("account", t("colAccount"), (r) => r.label, (r) => r.label),
-                          cc("bedrock", t("colBedrockActual"), (r) => r.bedrock_usd ?? 0, (r) => fmtUsd2(r.bedrock_usd), { right: true, mono: true }),
-                          cc("estimated", t("colBedrockEst"), (r) => r.estimated, (r) => fmtUsd2(r.estimated), { right: true, mono: true, color: () => K.muted }),
-                          cc("infra", t("colInfra"), (r) => r.other_usd ?? 0, (r) => fmtUsd2(r.other_usd), { right: true, mono: true, color: () => K.muted }),
-                          cc("total", t("colAccountTotal"), (r) => r.total_usd ?? 0, (r) => fmtUsd2(r.total_usd), { right: true, mono: true }),
+                          cc("bedrock", t("colBedrockActual"), (r) => r.bedrock_usd ?? 0, (r) => formatUsd(r.bedrock_usd), { right: true, mono: true }),
+                          cc("estimated", t("colBedrockEst"), (r) => r.estimated, (r) => formatUsd(r.estimated), { right: true, mono: true, color: () => K.muted }),
+                          cc("infra", t("colInfra"), (r) => r.other_usd ?? 0, (r) => formatUsd(r.other_usd), { right: true, mono: true, color: () => K.muted }),
+                          cc("total", t("colAccountTotal"), (r) => r.total_usd ?? 0, (r) => formatUsd(r.total_usd), { right: true, mono: true }),
                         ]}
                       />
                       {ceTopServices.length > 0 && (
@@ -1063,7 +1059,7 @@ function CostOperationsInner() {
                               <div key={`${s.account_id}-${s.service}`} style={{ display: "flex", gap: SPACE.sm, fontSize: TYPE.caption }}>
                                 <span style={{ color: K.muted2, minWidth: 44, fontFamily: mono }}>{ceName(s, names.name)}</span>
                                 <span style={{ color: s.is_bedrock ? K.accentDeep : K.ink2 }}>{s.service}</span>
-                                <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{fmtUsd2(s.amount_usd)}</span>
+                                <span style={{ marginLeft: "auto", fontFamily: mono, color: K.ink3 }}>{formatUsd(s.amount_usd)}</span>
                               </div>
                             ))}
                           </div>
@@ -1083,7 +1079,7 @@ function CostOperationsInner() {
             {tab === SPEND_TAB && view === "llm" && (
               <>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
-                  <KpiTile label={t("llmCost")} value={fmtUsd2(llmCost)} hint={filterActive ? t("filtered") : rangeLabel} />
+                  <KpiTile label={t("llmCost")} value={formatUsd(llmCost, { form: "whole" })} hint={filterActive ? t("filtered") : rangeLabel} />
                   <KpiTile label={t("colCalls")} value={fmtInt(llmCalls)} hint={t("tokens", fmtInt(llmTokens))} />
                   <KpiTile label={t("passRate")} value={okElig > 0 ? pct(okCount / okElig) : "—"} hint={okElig > 0 ? `${okCount}/${okElig}` : t("noSignal")} />
                   <div onClick={() => llmFallback > 0 && setFbModal({ tenantId: tenantFilter, label: tenantLabelOf(tenantFilter) })}
@@ -1142,13 +1138,13 @@ function CostOperationsInner() {
                   {/* AA-627 — account balance (remaining), distinct from cost (spent). Latest daily snapshot. */}
                   <KpiTile
                     label={t("accountBalance")}
-                    value={dfsBalance?.has_data ? fmtUsd2(dfsBalance.balance_usd ?? 0) : "—"}
+                    value={dfsBalance?.has_data ? formatUsd(dfsBalance.balance_usd ?? 0, { form: "whole" }) : "—"}
                     hint={dfsBalance?.has_data && dfsBalance.fetched_at
                       ? t("asOfDay", formatDate(dfsBalance.fetched_at))
                       : t("noReading")}
                     hintTone={dfsBalance?.below_threshold ? "danger" : "success"}
                   />
-                  <KpiTile label={t("dfsCost")} value={fmtUsd2(dfsCost)} hint={filterActive ? t("filtered") : rangeLabel} hintTone="success" />
+                  <KpiTile label={t("dfsCost")} value={formatUsd(dfsCost, { form: "whole" })} hint={filterActive ? t("filtered") : rangeLabel} hintTone="success" />
                   <KpiTile label={t("totalCalls")} value={fmtInt(dfsCalls)} />
                   <KpiTile label={t("liveCalls")} value={fmtInt(dfsLive)} hint={t("realHttp")} hintTone="warning" />
                   <KpiTile label={t("cacheHits")} value={fmtInt(dfsCacheHits)} />
@@ -1172,7 +1168,7 @@ function CostOperationsInner() {
                       compact
                       columns={[
                         cc("tenant", t("colTenant"), (r) => r.label, (r) => r.label, { color: () => K.ink2, weight: 600 }),
-                        cc("cost", t("colCost"), (r) => r.cost, (r) => fmtUsd(r.cost), { right: true, mono: true, weight: 600 }),
+                        cc("cost", t("colCost"), (r) => r.cost, (r) => formatUsd(r.cost), { right: true, mono: true, weight: 600 }),
                         cc("calls", t("colCalls"), (r) => r.calls, (r) => fmtInt(r.calls), { right: true }),
                         cc("live", t("colLive"), (r) => r.live, (r) => fmtInt(r.live), { right: true }),
                         cc("cache", t("colCache"), (r) => r.cache, (r) => fmtInt(r.cache), { right: true, color: () => K.muted }),
@@ -1180,7 +1176,7 @@ function CostOperationsInner() {
                           (r) => pct(r.calls > 0 ? r.cache / r.calls : null), { right: true }),
                         cc("kw", t("colKeywords"), (r) => r.kw, (r) => fmtInt(r.kw), { right: true }),
                         cc("perKw", t("colPerKeyword"), (r) => (r.kw > 0 ? r.cost / r.kw : -1),
-                          (r) => (r.kw > 0 ? fmtUsd(r.cost / r.kw) : "—"), { right: true, mono: true, color: () => K.muted }),
+                          (r) => (r.kw > 0 ? formatUsd(r.cost / r.kw, { form: "unit" }) : "—"), { right: true, mono: true, color: () => K.muted }),
                       ]}
                     />
                   )}
@@ -1201,7 +1197,7 @@ function CostOperationsInner() {
                       columns={[
                         cc("endpoint", t("colEndpoint"), (b) => b.endpoint, (b) => b.endpoint, { mono: true }),
                         cc("tenant", t("colTenant"), (b) => b.tenant_label, (b) => b.tenant_label, { color: () => K.muted }),
-                        cc("cost", t("colCost"), (b) => b.total_cost_usd, (b) => fmtUsd(b.total_cost_usd), { right: true, mono: true }),
+                        cc("cost", t("colCost"), (b) => b.total_cost_usd, (b) => formatUsd(b.total_cost_usd), { right: true, mono: true }),
                         cc("live", t("colLive"), (b) => b.live_count, (b) => fmtInt(b.live_count), { right: true }),
                         cc("cache", t("colCache"), (b) => b.cache_hit_count, (b) => fmtInt(b.cache_hit_count), { right: true, color: () => K.muted }),
                         cc("cachePct", t("colCachePct"), (b) => b.cache_hit_rate ?? -1, (b) => pct(b.cache_hit_rate), { right: true }),
@@ -1225,7 +1221,7 @@ function CostOperationsInner() {
                       compact
                       columns={[
                         cc("market", t("colMarket"), (c) => c.country ?? "", (c) => c.country),
-                        cc("cost", t("colCost"), (c) => c.total_cost_usd, (c) => fmtUsd(c.total_cost_usd), { right: true, mono: true }),
+                        cc("cost", t("colCost"), (c) => c.total_cost_usd, (c) => formatUsd(c.total_cost_usd), { right: true, mono: true }),
                         cc("calls", t("colCalls"), (c) => c.call_count, (c) => fmtInt(c.call_count), { right: true }),
                         cc("live", t("colLive"), (c) => c.live_count, (c) => fmtInt(c.live_count), { right: true }),
                         cc("cachePct", t("colCachePct"), (c) => c.cache_hit_rate ?? -1, (c) => pct(c.cache_hit_rate), { right: true }),

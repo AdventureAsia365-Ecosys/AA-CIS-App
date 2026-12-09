@@ -369,7 +369,6 @@
   "frontend/app/_kit/core/check-kit-copy.mjs::stripComments": 18,
   "frontend/app/_kit/core/eslint-kit.mjs::colourProblem": 25,
   "frontend/app/_kit/core/eslint-kit.mjs::isModuleOrType": 13,
-  "frontend/app/_kit/core/format.ts::formatMoney": 11,
   "frontend/app/_kit/core/format.ts::toIsoDay": 12,
   "frontend/app/_kit/guideContent.ts::guideProblems": 15,
   "frontend/app/_kit/guideContent.ts::guideProblems.forEach()": 21,

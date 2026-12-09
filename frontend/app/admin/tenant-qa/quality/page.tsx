@@ -29,7 +29,7 @@ import { TenantSelect } from "../../_components/TenantSelect";
 import type { TenantRef } from "@/lib/tenants";
 import SocialContentSubNav, { SocialContentSplit } from "../../_components/SocialContentSubNav";
 import {
-  K, mono,
+  formatUsd, K, mono,
   Badge, DataTable, PageHeader, StatusBadge, Tabs, ToastProvider, apiGet, useFormat, useT,
   type ColumnDef,
   PageFrame,
@@ -40,8 +40,7 @@ import PieceDrawer from "./PieceDrawer";
 import { LabelBadge } from "./PieceLabel";
 import TourVersionDrawer from "./TourVersionDrawer";
 import {
-  LABEL_NAMES, usd,
-  type GateStat, type Paged, type PieceLabelValue, type PieceRow, type PiecesPage, type TenantStat,
+  LABEL_NAMES, type GateStat, type Paged, type PieceLabelValue, type PieceRow, type PiecesPage, type TenantStat,
   type VersionRow,
 } from "./shared";
 import { LABEL_NAME, M, STATUS } from "./messages";
@@ -177,7 +176,7 @@ function PiecesTab({ view, update, tenants }: { view: View; update: (p: Partial<
     { id: "attempt", accessorKey: "attempt_number", header: t("colAttempt"),
       cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.attempt_number}</span> },
     { id: "cost_usd", accessorKey: "cost_usd", header: t("colCost"),
-      cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd, { form: "unit" })}</span> },
   ], [labelsEnabled, t, formatDateTime]);
   const sorting: SortingState = [{ id: view.sort, desc: view.dir === "desc" }];
   return (
@@ -265,7 +264,7 @@ function VersionsTab({ view, update, tenants }: { view: View; update: (p: Partia
           : <Badge tone="warning" dot={false}>{t("notInSource", n)}</Badge>;
       } },
     { accessorKey: "escalations", header: t("colEscalations") },
-    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd)}</span> },
+    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd, { form: "unit" })}</span> },
   ], [t, bindingLabel, formatDateTime]);
   return (
     <DataTable<VersionRow>
@@ -303,7 +302,7 @@ function StatsTab({ gates, tenants, loading }: { gates: GateStat[]; tenants: Ten
     { accessorKey: "approved", header: t("colApproved") },
     { accessorKey: "held", header: t("colHeld") },
     { accessorKey: "failed", header: t("colFailed") },
-    { accessorKey: "cost_usd", header: t("colLlmCost"), cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd)}</span> },
+    { accessorKey: "cost_usd", header: t("colLlmCost"), cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd, { form: "unit" })}</span> },
   ], [t]);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>

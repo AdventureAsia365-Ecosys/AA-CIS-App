@@ -9,8 +9,8 @@
 // would create a cap that guards nothing. Kit only (Field, Input, Select).
 
 import { useMemo } from "react";
-import { Field, Input, K, Select, useT, TYPE } from "../../_kit";
-import { CALL_APPS, isReadOnlyRefusal, usd, type CallSiteRow } from "@/lib/aiGateway";
+import { formatUsd, Field, Input, K, Select, useT, TYPE } from "../../_kit";
+import { CALL_APPS, isReadOnlyRefusal, type CallSiteRow } from "@/lib/aiGateway";
 import { SPEND_CAP_KINDS, isTightenOnlyRefusal, loosenedFields } from "@/lib/capTighten";
 export { anyOf } from "@/lib/capTighten";
 import { BUDGETS } from "./budgets.messages";
@@ -80,7 +80,7 @@ export function CapField({ label, hint, now, tightenOnly, error, value, onChange
   onChange: (v: string) => void; disabled: boolean; testId?: string;
 }) {
   const t = useT(BUDGETS);
-  const shown = tightenOnly && now != null ? t("tightenCapHint", usd(now, 2)) : hint;
+  const shown = tightenOnly && now != null ? t("tightenCapHint", formatUsd(now)) : hint;
   return (
     <Field label={label} hint={shown} error={error}>
       <Input inputMode="decimal" value={value} placeholder={t("noCap")} disabled={disabled}

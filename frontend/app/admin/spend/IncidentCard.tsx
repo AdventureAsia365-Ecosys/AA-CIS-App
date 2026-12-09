@@ -5,8 +5,8 @@
 // GET /api/admin/dfs-usage/runs (field `incidents`). AA-994: labels in the UI language; the incident text stays as sent.
 
 import type React from "react";
-import { Badge, K, RADIUS, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
-import { Stat, int, noteStyle, numStyle, statGrid, usd } from "./costOpsUi";
+import { Badge, K, RADIUS, formatUsd, mono, useFormat, useT, SPACE, TYPE } from "../../_kit";
+import { Stat, int, noteStyle, numStyle, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 
 export interface IncidentView {
@@ -71,9 +71,9 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
         {formatDateTime(incident.started_at)} → {formatDateTime(incident.ended_at)}
       </div>
       <div style={{ ...statGrid, marginTop: SPACE.sm }}>
-        <Stat label={t("dfsSpend")} value={usd(dfs.cost_usd)} tone="danger"
+        <Stat label={t("dfsSpend")} value={formatUsd(dfs.cost_usd, { form: "whole" })} tone="danger"
               sub={t("callsLive", int(dfs.calls), int(dfs.live_calls))} />
-        <Stat label={t("llmSameRun")} value={usd(llm.cost_usd)} sub={t("callsWith", int(llm.calls), llmSub)} />
+        <Stat label={t("llmSameRun")} value={formatUsd(llm.cost_usd, { form: "whole" })} sub={t("callsWith", int(llm.calls), llmSub)} />
         <Stat label={t("firstPaid")} value={dfs.first_paid_at ? formatDateTime(dfs.first_paid_at) : "—"} />
         <Stat label={t("lastPaid")} value={dfs.last_paid_at ? formatDateTime(dfs.last_paid_at) : "—"}
               sub={t("whereStopped")} />
@@ -83,7 +83,7 @@ export default function IncidentCard({ incident }: { incident: IncidentView }) {
           {dfs.endpoints.filter((e) => e.calls > 0).map((e) => (
             <span key={e.endpoint} style={{ marginRight: SPACE.md, whiteSpace: "nowrap" }}>
               <span style={{ fontFamily: mono }}>{e.endpoint}</span>{" "}
-              <span style={numStyle}>{int(e.calls)} · {usd(e.cost_usd, 2)}</span>
+              <span style={numStyle}>{int(e.calls)} · {formatUsd(e.cost_usd)}</span>
             </span>
           ))}
         </div>

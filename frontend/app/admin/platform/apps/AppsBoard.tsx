@@ -25,7 +25,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, GitCommitHorizontal, RefreshCw } from "lucide-react";
 import {
-  Badge,
+  formatUsd, Badge,
   Button,
   ErrorState,
   K,
@@ -46,7 +46,6 @@ import { APP_REGISTRY, PLATFORM_APP_IDS, isPlatformAppId, type PlatformAppId } f
 import { APP_MESSAGES } from "@/lib/apps.messages";
 import {
   shortSha,
-  usd,
   APP_STATUS_LABEL,
   basisText,
   type AppCard,
@@ -523,8 +522,8 @@ function TripPlannerBody({ card }: { card: TripPlannerCard }) {
         <div data-testid="platform-tp-spend" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: SPACE.sm, flexWrap: "wrap" }}>
             <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("spendToday")}</span>
-            <span style={{ fontSize: TYPE.h3, fontWeight: 600 }}>{usd(s.cost_usd)}</span>
-            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("ofCap", usd(s.cap_usd))}</span>
+            <span style={{ fontSize: TYPE.h3, fontWeight: 600 }}>{formatUsd(s.cost_usd)}</span>
+            <span style={{ fontSize: TYPE.small, color: K.muted }}>{t("ofCap", formatUsd(s.cap_usd))}</span>
             <Badge tone={(LEVEL[s.level] ?? LEVEL.ok).tone} dot={false}>
               {s.pct_of_cap == null ? "—" : `${s.pct_of_cap} %`}
             </Badge>

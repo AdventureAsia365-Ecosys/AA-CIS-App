@@ -24,15 +24,14 @@ import { ArrowLeft, Download, RefreshCw } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, EmptyState, ErrorState, Field, Input, K, KpiTile, PageFrame, PageHeader, Section, Select,
+  formatUsd, Badge, Button, DataTable, EmptyState, ErrorState, Field, Input, K, KpiTile, PageFrame, PageHeader, Section, Select,
   TableSkeleton, Tabs, apiGet, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE, space,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
   COVERAGE_DAYS, EVAL_RUNS_PATH, EVAL_WRITERS, LINEAGE_WORKFLOWS, RUN_KINDS, armRow, classLine, coverageUrl,
   evalRunHref, fanoutUrl, highlightSegments, isUuid, itemMarkdown, itemUrl, lineageUrl, markdownFilename,
-  parseEvalTab, pct, resultTone, runMarkdown, runTone, runUrl, runsUrl, usd,
-  type CoverageView, type EvalRun, type EvalTab, type ItemResult, type ItemView, type LineageWorkflow,
+  parseEvalTab, pct, resultTone, runMarkdown, runTone, runUrl, runsUrl, type CoverageView, type EvalRun, type EvalTab, type ItemResult, type ItemView, type LineageWorkflow,
   type ObjectLineage, type RunFilters, type RunItem, type RunsPage, type RunView, type TourFanout,
 } from "@/lib/evalRuns";
 import { ER } from "./messages";
@@ -177,7 +176,7 @@ function runColumns(t: T, formatDateTime: (d: string) => string): ColumnDef<Eval
     { id: "results", header: t("colResults"),
       cell: (c) => <span style={{ fontSize: TYPE.caption }}>
         {t("resultsLine", c.row.original.passes, c.row.original.fails, c.row.original.errors)}</span> },
-    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => code(usd(c.row.original.cost_usd)) },
+    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => code(formatUsd(c.row.original.cost_usd)) },
     { accessorKey: "stop_reason", header: t("colStop"), cell: (c) => code(c.row.original.stop_reason) },
   ];
 }
@@ -234,12 +233,12 @@ function useRunExport(runId: string, t: T) {
 }
 
 function RunTiles({ run, t }: { run: EvalRun; t: T }) {
-  const cap = run.cost_cap_usd != null ? `cap ${usd(run.cost_cap_usd)}` : undefined;
+  const cap = run.cost_cap_usd != null ? `cap ${formatUsd(run.cost_cap_usd)}` : undefined;
   return (
     <div style={tiles}>
       <KpiTile size="sm" label={t("kpiKind")} value={`${run.run_kind} · ${run.writer ?? "—"}`} />
       <KpiTile size="sm" label={t("kpiVerdict")} value={run.verdict ?? "—"} hint={run.stop_reason ?? undefined} />
-      <KpiTile size="sm" label={t("kpiCost")} value={usd(run.cost_usd)} hint={cap} />
+      <KpiTile size="sm" label={t("kpiCost")} value={formatUsd(run.cost_usd, { form: "whole" })} hint={cap} />
       <KpiTile size="sm" label={t("kpiResults")} value={run.results}
         hint={t("resultsLine", run.passes, run.fails, run.errors)} />
       <KpiTile size="sm" label={t("kpiOutputs")} value={run.outputs} />

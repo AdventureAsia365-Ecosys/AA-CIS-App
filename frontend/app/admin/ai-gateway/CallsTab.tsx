@@ -13,13 +13,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, Button, DataTable, DateText, ErrorState, FilterBar, K, KpiTile, LatencyStrip, LinkButton, apiGet, mono,
+  formatUsd, Badge, Button, DataTable, DateText, ErrorState, FilterBar, K, KpiTile, LatencyStrip, LinkButton, apiGet, mono,
   useT, useUrlFilters, type ColumnDef, type FilterSelect, SPACE, TYPE,
 } from "../../_kit";
 import {
   CALL_APPS, CALL_DRILL_KEYS, CALL_PARAM, CALL_PROVIDERS, CALL_SOURCES, CALL_STATUSES, budgetProviderLabel,
   callFiltersFrom,
-  callTone, callsPath, usd, type CallRow, type CallsResp, type TraceTarget,
+  callTone, callsPath, type CallRow, type CallsResp, type TraceTarget,
 } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
 import type { RouteTarget } from "@/lib/routeTrace";
@@ -117,7 +117,7 @@ export default function CallsTab({ onTrace, onRoute }: {
         );
       } },
     { id: "cost", header: t("colCost"), accessorFn: (r) => r.cost_usd ?? 0, meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono }}>{usd(row.original.cost_usd)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.cost_usd, { form: "unit" })}</span> },
     { id: "latency", header: t("colLatency"), accessorFn: (r) => r.latency_ms ?? -1, meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>
         {row.original.latency_ms == null ? "—" : `${row.original.latency_ms} ms`}</span> },
@@ -207,7 +207,7 @@ export default function CallsTab({ onTrace, onRoute }: {
             gap: SPACE.sm }}>
             <KpiTile size="sm" label={t("kpiShown")} info={t("kpiShownInfo")}
               value={list.isLoading ? undefined : rows.length} testId="ai-gateway-calls-kpi-shown" />
-            <KpiTile size="sm" label={t("kpiCost")} value={list.isLoading ? undefined : usd(cost)} />
+            <KpiTile size="sm" label={t("kpiCost")} value={list.isLoading ? undefined : formatUsd(cost, { form: "whole" })} />
             <KpiTile size="sm" label={t("kpiFailed")} info={t("kpiFailedInfo")}
               value={list.isLoading ? undefined : failed} valueTone={failed ? "danger" : undefined} />
             <KpiTile size="sm" label={t("kpiExpected")} info={t("kpiExpectedInfo")}
@@ -229,7 +229,7 @@ export default function CallsTab({ onTrace, onRoute }: {
                 crm.reason === "cognito_session_required" ? t("crmNoSession")
                   : t("crmUnavailable", crm.reason ?? crm.status)
               )}
-              {crm.aggregate && <> {t("crmAggregate", crm.aggregate.calls, usd(crm.aggregate.cost_usd),
+              {crm.aggregate && <> {t("crmAggregate", crm.aggregate.calls, formatUsd(crm.aggregate.cost_usd),
                 crm.aggregate.from, crm.aggregate.to)}</>}
             </div>
           )}

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, ChevronRight, Download, X, Trash2, RotateCcw } from "lucide-react";
 import {
-  Button,
+  formatUsd, Button,
   PageFrame, PageFrameHeader, PageHeader, useFormat, useIsPhone, useAdminIdentity, useT, type Translator,
   Checkbox, Select,
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
@@ -244,7 +244,6 @@ function modelLabel(m: string | null | undefined): string {
 
 // ── AA-219: DataForSEO per-panel section (sortable ideas + PAA + related) ──────
 function fmtVol(v: number | null): string { return v == null ? "—" : v.toLocaleString(); }
-function fmtCpcVal(v: number | null): string { return v == null ? "—" : `$${v.toFixed(2)}`; }
 
 type DfsSortKey = "keyword" | "volume" | "competition" | "cpc";
 
@@ -307,7 +306,7 @@ function DfsCompareSection({ seed, ideas: ideasRaw, paa: paaRaw, related: relate
                   <span style={{ color: K.muted }}>{(k.competition || "—")}{k.competition_index != null ? ` (${k.competition_index})` : ""}</span>
                 ) },
                 { id: "cpc", header: t("colCpc"), meta: { align: "right" }, accessorFn: (k) => k.cpc ?? -1,
-                  cell: ({ row: { original: k } }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{fmtCpcVal(k.cpc)}</span> },
+                  cell: ({ row: { original: k } }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{formatUsd(k.cpc, { form: "unit" })}</span> },
               ]}
             />
           </div>
@@ -637,7 +636,7 @@ function VersionCompareModal({ tourId, tourName, versionNums, onClose }: {
                         <span style={{ color: K.muted }}>DataForSEO</span>
                         <span style={{ color: v.dataforseo_used ? K.success : K.muted2 }}>{v.dataforseo_used ? t("live") : t("mock")}</span>
                         <span style={{ color: K.muted }}>{t("cost")}</span>
-                        <span style={{ fontFamily: mono }}>{v.llm_cost_usd != null ? `$${v.llm_cost_usd.toFixed(4)}` : "—"}</span>
+                        <span style={{ fontFamily: mono }}>{formatUsd(v.llm_cost_usd, { form: "unit" })}</span>
                       </div>
                     </div>
                   )}
@@ -1215,8 +1214,8 @@ function MasterContentPageInner() {
               value={summary?.avg_quality != null ? summary.avg_quality.toFixed(1) : "—"}
               hint={t("avgFiltered")} valueTone={scoreTone(summary?.avg_quality ?? null, bands)} />
             <KpiTile icon={<DollarSign size={16} />}   label={t("llmCost")}
-              value={`$${(summary?.llm_cost_window_usd ?? summary?.total_llm_cost_usd ?? 0).toFixed(2)}`}
-              hint={t("costSub", summary?.llm_cost_window_label ?? t("last30"), (summary?.total_llm_cost_usd ?? 0).toFixed(2))} />
+              value={formatUsd(summary?.llm_cost_window_usd ?? summary?.total_llm_cost_usd ?? 0, { form: "whole" })}
+              hint={t("costSub", summary?.llm_cost_window_label ?? t("last30"), formatUsd(summary?.total_llm_cost_usd ?? 0))} />
             {/* AA-722: Score distribution of the master pool (was the stale "Pipeline Runs" card,
                 fed by shared.pipeline_runs). Compact bar list — same data the retired Dashboard's
                 Content Library tab showed (GET /admin/metrics/library · score_distribution). */}

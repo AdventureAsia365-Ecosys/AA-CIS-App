@@ -14,7 +14,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { K, mono, ApiError, Badge, Button, ConfirmModal, Drawer, Spinner, apiGet, apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE } from "../../../_kit";
+import { formatUsd, K, mono, ApiError, Badge, Button, ConfirmModal, Drawer, Spinner, apiGet, apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE } from "../../../_kit";
 import { AdminEdits, ProblemList, RewritePanel, TenantCopyNotice, type Editor } from "./SentenceActions";
 import { JudgeBreakdownPanel } from "./JudgeBreakdownPanel";
 import { SubjectLabelSection } from "./PieceLabel";
@@ -25,8 +25,7 @@ import { preselect, type ReasonCode } from "@/lib/writingReasons";
 import { D } from "./drawer.messages";
 import { useCqText } from "./useCqText";
 import {
-  codePointIndex, usd,
-  type CheckFailure, type TourApplyBody, type TourProblem, type TourSection, type TourSentence,
+  codePointIndex, type CheckFailure, type TourApplyBody, type TourProblem, type TourSection, type TourSentence,
   type TourSuggestResponse, type TourVersionDetail,
 } from "./shared";
 
@@ -293,7 +292,7 @@ export default function TourVersionDrawer({ id, onClose }: { id: string; onClose
             {v.cost_by_stage.length === 0 ? <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noCallsVersion")}</div> : (
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: `${SPACE.xs} ${SPACE.lg}`, fontSize: TYPE.caption }}>
                 {v.cost_by_stage.map((c) => (
-                  <Fragment key={`${c.stage}-${c.role}`}><span style={{ fontFamily: mono }}>{c.stage} · {c.role}</span><span>{t("calls", c.calls)}</span><span style={{ fontFamily: mono }}>{usd(c.cost_usd)}</span></Fragment>
+                  <Fragment key={`${c.stage}-${c.role}`}><span style={{ fontFamily: mono }}>{c.stage} · {c.role}</span><span>{t("calls", c.calls)}</span><span style={{ fontFamily: mono }}>{formatUsd(c.cost_usd)}</span></Fragment>
                 ))}
               </div>
             )}

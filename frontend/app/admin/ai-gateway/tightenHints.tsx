@@ -8,8 +8,8 @@
 // tightens. The API stays the authority (admin_ai_gateway._check_profile_tighten_only, llm_connections.
 // _refuse_loosening, a 403); these are hints. Kit only.
 
-import { K, useT, TYPE } from "../../_kit";
-import { usd, type AppProfile } from "@/lib/aiGateway";
+import { formatUsd, K, useT, TYPE } from "../../_kit";
+import { type AppProfile } from "@/lib/aiGateway";
 import type { Connection, EditField } from "@/lib/llmConnections";
 import { DEFAULT_ALERT_PCT } from "@/lib/llmConnections";
 import {
@@ -62,7 +62,7 @@ export function useProfileTighten(profile: AppProfile, body: Record<string, unkn
     worse: worse.length ? t("tightenWorse", worse.map((f) => name[f] ?? f).join(", ")) : null,
     aiHint: lock.ai ? t("tightenAiLocked") : undefined,
     bulkHint: lock.bulk ? t("tightenBulkLocked") : t("bulkHint"),
-    budgetHint: budget != null ? t("tightenBudgetHint", usd(budget, 2)) : t("budgetHint"),
+    budgetHint: budget != null ? t("tightenBudgetHint", formatUsd(budget)) : t("budgetHint"),
     aiDisabled: lock.aiDisabled,
     bulkDisabled: lock.bulkDisabled,
     blocked: lock.blocked,

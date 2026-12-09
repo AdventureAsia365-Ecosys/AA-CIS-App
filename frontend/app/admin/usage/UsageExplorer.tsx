@@ -19,13 +19,13 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import {
   Badge, Button, CHART_TOOLTIP, ChipButton, DataTable, Drawer, ErrorState, Field, FilterBar, FilterField, Input,
   K, KpiTile, LinkButton, Modal, PageFrame, PageHeader, Section, SegmentedControl, Select, Switch, ToastProvider,
-  apiGet, apiSend, downloadCsv, filterControlStyle, mono, toCsv, useT, useToast,
+  apiGet, apiSend, downloadCsv, filterControlStyle, formatUsd, mono, toCsv, useT, useToast,
   useUrlFilters, WriteOnly, type ColumnDef, type FilterSelect, SPACE, TYPE,
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import {
   DEFAULTS, DIMENSIONS, GRANULARITIES, METRICS, NONE, RANGES, VIEWS_API, csvColumns, csvName, drillHref,
-  filterValues, fmtIct, fmtInt, fmtMetric, fmtMs, fmtPct, fmtUsd, groupOf, invoicesPath, lastMonths, optionsPath,
+  filterValues, fmtIct, fmtInt, fmtMetric, fmtMs, fmtPct, groupOf, invoicesPath, lastMonths, optionsPath,
   queryPath, readQuery, toggleValue, viewHref, type Dimension, type ExplorerResp, type ExplorerRow, type GroupKey,
   type InvoiceRow, type InvoicesResp, type Metric, type OptionsResp, type SavedView,
 } from "@/lib/usageExplorer";
@@ -200,7 +200,9 @@ function Explorer() {
   const series = resp?.series ?? [];
   const chartValue = (p: (typeof series)[number]) => chartMetric === "cost_usd" ? p.cost_usd
     : chartMetric === "tokens" ? p.tokens : p.requests;
-  const chartFmt = (v: number) => chartMetric === "cost_usd" ? fmtUsd(v) : fmtInt(v);
+  // The axis reads whole units on whole-number ticks (allowDecimals off); the tooltip shows cents.
+  const chartFmt = (v: number) => chartMetric === "cost_usd" ? formatUsd(v, { form: "whole", compact: true }) : fmtInt(v);
+  const tipFmt = (v: number) => chartMetric === "cost_usd" ? formatUsd(v) : fmtInt(v);
 
   const crmLine = (() => {
     const c = resp?.crm;
@@ -305,7 +307,7 @@ function Explorer() {
               <KpiTile size="sm" label={t("kpiRequests")} value={resp ? fmtInt(resp.totals.requests) : undefined} />
               <KpiTile size="sm" label={t("kpiTokens")}
                 value={resp ? `${fmtInt(resp.totals.tokens_in)} / ${fmtInt(resp.totals.tokens_out)}` : undefined} />
-              <KpiTile size="sm" label={t("kpiCost")} value={resp ? fmtUsd(resp.totals.cost_usd) : undefined} />
+              <KpiTile size="sm" label={t("kpiCost")} value={resp ? formatUsd(resp.totals.cost_usd, { form: "whole" }) : undefined} />
               <KpiTile size="sm" label={t("kpiLatency")} value={resp
                 ? `${fmtMs(resp.totals.avg_latency_ms)} / ${fmtMs(resp.totals.p95_latency_ms)}` : undefined} />
               <KpiTile size="sm" label={t("kpiErrors")} value={resp ? fmtPct(resp.totals.error_rate) : undefined}
@@ -339,9 +341,9 @@ function Explorer() {
                     <CartesianGrid strokeDasharray="3 3" stroke={chart.line2} vertical={false} />
                     <XAxis dataKey="label" tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line}
                       minTickGap={16} />
-                    <YAxis tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line} width={64}
-                      tickFormatter={(v) => chartFmt(Number(v) || 0)} />
-                    <Tooltip {...CHART_TOOLTIP} formatter={(v) => chartFmt(Number(v) || 0)} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: TYPE.caption, fill: chart.muted }} stroke={chart.line}
+                      width={64} tickFormatter={(v) => chartFmt(Number(v) || 0)} />
+                    <Tooltip {...CHART_TOOLTIP} formatter={(v) => tipFmt(Number(v) || 0)} />
                     <Bar dataKey="value" fill={chart.accent} radius={[3, 3, 0, 0]} cursor="pointer"
                       name={chartMetric === "cost_usd" ? t("chartCost") : chartMetric === "tokens" ? t("chartTokens")
                         : t("chartRequests")}
@@ -444,15 +446,15 @@ function InvoiceCard({ month, onMonth, data, loading, error }: {
     { id: "requests", header: t("colRequests"), accessorKey: "requests", meta: { align: "right" },
       cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtInt(row.original.requests)}</span> },
     { id: "ledger", header: t("colLedger"), accessorKey: "ledger_usd", meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtUsd(row.original.ledger_usd)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.ledger_usd)}</span> },
     { id: "provider_usd", header: t("colProviderFigure"), accessorFn: (r) => r.provider_usd ?? -1,
       meta: { align: "right" },
       cell: ({ row: { original: r } }) => (
         <span style={{ fontFamily: mono }} title={r.provider_source.join(", ") || undefined}>
-          {r.provider_usd == null ? "—" : `${fmtUsd(r.provider_usd)} (${r.provider_days} d)`}</span>
+          {r.provider_usd == null ? "—" : `${formatUsd(r.provider_usd)} (${r.provider_days} d)`}</span>
       ) },
     { id: "invoice", header: t("colInvoice"), accessorFn: (r) => r.invoice_usd ?? -1, meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono }}>{fmtUsd(row.original.invoice_usd)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.invoice_usd)}</span> },
   ], [t, accounts, accountWords]);
   return (
     <Section title={t("invoiceTitle")} description={t("invoiceHint")} padded={false} testId="usage-explorer-invoices"

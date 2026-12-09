@@ -14,11 +14,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, K, LatencyStrip, SegmentedControl, StatusBadge,
+  formatUsd, ApiError, Badge, DataTable, DateText, Drawer, Eyebrow, K, LatencyStrip, SegmentedControl, StatusBadge,
   TraceTimeline, apiGet, mono, serif, useT, type ColumnDef, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
 import {
-  TRACE_SOURCES, callTone, callsHref, tracePath, traceHref, usd, type TraceEvent, type TraceResp, type TraceTarget,
+  TRACE_SOURCES, callTone, callsHref, tracePath, traceHref, type TraceEvent, type TraceResp, type TraceTarget,
 } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -64,7 +64,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
       title: <><span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{e.stage ?? e.what ?? "—"}</span>
         {" "}<span style={{ color: K.muted }}>{outcomeText(e.outcome)}</span></>,
       detail: [who, errorText(e.error_class), err?.slice(0, 120)].filter(Boolean).join(" · ") || null,
-      amount: usd(e.cost_usd), durationMs: e.latency_ms,
+      amount: formatUsd(e.cost_usd, { form: "unit" }), durationMs: e.latency_ms,
     };
   }), [rows, dir, accountText, tsrc, tout, errorText]);
 
@@ -103,7 +103,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
     { id: "cost", header: t("colCostTokens"), accessorFn: (r) => r.cost_usd ?? 0, meta: { align: "right" },
       cell: ({ row: { original: e } }) => (
         <span style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end", fontFamily: mono, whiteSpace: "nowrap" }}>
-          <span>{usd(e.cost_usd)}</span>
+          <span>{formatUsd(e.cost_usd, { form: "unit" })}</span>
           {(e.tokens_in != null || e.tokens_out != null) && (
             <span style={{ ...small, fontFamily: mono }} title={t("colTokens")}>
               {e.tokens_in ?? 0} / {e.tokens_out ?? 0}</span>
@@ -173,7 +173,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
                 </Line>
               )}
               <Line label={t("colCost")}>
-                <strong style={{ color: K.ink }}>{t("traceTotals", data.totals.events, usd(data.totals.cost_usd))}</strong>
+                <strong style={{ color: K.ink }}>{t("traceTotals", data.totals.events, formatUsd(data.totals.cost_usd))}</strong>
               </Line>
             </div>
             <div>
@@ -183,7 +183,7 @@ export default function TraceDrawer({ target, onClose }: { target: TraceTarget; 
                   const v = data.sources[s];
                   return (
                     <Badge key={s} tone={v.error ? "danger" : v.events ? "info" : "neutral"} dot={false}>
-                      {tsrc(s)}: {v.read ? t("traceSourceLine", v.events, usd(v.cost_usd)) : t("traceNotReadSource")}
+                      {tsrc(s)}: {v.read ? t("traceSourceLine", v.events, formatUsd(v.cost_usd)) : t("traceNotReadSource")}
                     </Badge>
                   );
                 })}

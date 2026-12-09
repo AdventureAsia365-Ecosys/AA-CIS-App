@@ -131,14 +131,6 @@ export function reconcileTone(status: string | null | undefined): "success" | "w
   return RECONCILE_TONE[(status ?? "") as ReconcileStatus] ?? "neutral";
 }
 
-/** "$12.34" (2 decimals; 4 below one cent so a small spend is not shown as $0.00). */
-export function usd(v: number | null | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "—";
-  const abs = Math.abs(v);
-  const digits = abs > 0 && abs < 0.01 ? 4 : 2;
-  return `${v < 0 ? "-" : ""}$${abs.toFixed(digits)}`;
-}
-
 /** Whether a reconcile row is provisional (a Cost Explorer day not settled yet: never alerted). */
 export function isProvisional(r: Pick<ReconcileRow, "details"> | null | undefined): boolean {
   return !!r && r.details?.provisional === true;

@@ -2,13 +2,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { marketRows, monthState, monthWarn, runScope, usd } from "./researchPanel.ts";
+import { marketRows, monthState, monthWarn, runScope } from "./researchPanel.ts";
+import { formatUsd } from "../app/_kit/core/format.ts";
 
-test("usd: three decimals under a dollar, two above, a dash when unknown", () => {
-  assert.equal(usd(0.0456), "$0.046");
-  assert.equal(usd(4.2), "$4.20");
-  assert.equal(usd(null), "—");
-  assert.equal(usd(Number.NaN), "—");
+test("research money is the kit money rule: cents, a dash when unknown (AA-1248)", () => {
+  assert.equal(formatUsd(0.0456), "0.05 USD");
+  assert.equal(formatUsd(4.2), "4.20 USD");
+  assert.equal(formatUsd(null), "—");
+  assert.equal(formatUsd(Number.NaN), "—");
 });
 
 test("monthWarn: at the warning share of the cap, never for a 0 or missing cap", () => {

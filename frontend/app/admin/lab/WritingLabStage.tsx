@@ -27,7 +27,7 @@ import { FlaskConical, RefreshCw } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, EmptyState, ErrorState, K, KpiTile, PageFrame, PageHeader, Section, TableSkeleton, Tabs,
+  formatUsd, Badge, Button, DataTable, EmptyState, ErrorState, K, KpiTile, PageFrame, PageHeader, Section, TableSkeleton, Tabs,
   apiGet, mono, useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
@@ -64,7 +64,6 @@ function setParam(name: string, value: string | null): void {
   }
 }
 
-const usd = (n: number | null | undefined) => (n == null ? "—" : `$${n.toFixed(n > 0 && n < 1 ? 4 : 2)}`);
 const code = (v: React.ReactNode) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{v ?? "—"}</span>;
 const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg };
 const tiles: React.CSSProperties = {
@@ -339,7 +338,7 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
     { id: "score", accessorFn: (r) => r.avg_quality_score ?? -1, header: t("colScore"), meta: { align: "right" },
       cell: (c) => c.row.original.avg_quality_score == null ? "—" : c.row.original.avg_quality_score.toFixed(2) },
     { id: "cost", accessorFn: (r) => r.cost_usd ?? 0, header: t("colCost"), meta: { align: "right" },
-      cell: (c) => usd(c.row.original.cost_usd) },
+      cell: (c) => formatUsd(c.row.original.cost_usd) },
     { accessorKey: "stop_reason", header: t("colStop"), cell: (c) => code(c.row.original.stop_reason) },
   ], [t, formatDateTime]);
   const shadowCols = useMemo<ColumnDef<ShadowRun, unknown>[]>(() => [
@@ -349,7 +348,7 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
     { id: "pf", accessorFn: (r) => r.pass, header: t("colPassFail"),
       cell: (c) => { const r = c.row.original; return `${r.pass} / ${r.fail} / ${r.errors}`; } },
     { id: "cost", accessorFn: (r) => r.cost_usd, header: t("colCost"), meta: { align: "right" },
-      cell: (c) => usd(c.row.original.cost_usd) },
+      cell: (c) => formatUsd(c.row.original.cost_usd) },
     { accessorKey: "last_at", header: t("colLast"),
       cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>{formatDateTime(c.row.original.last_at)}</span> },
   ], [t, formatDateTime]);
@@ -361,7 +360,7 @@ function ExperimentsTab({ e, t }: { e: NonNullable<LabStageView["experiments"]>;
     { accessorKey: "calls", header: t("colCalls"), meta: { align: "right" } },
     { accessorKey: "errors", header: t("colErrors"), meta: { align: "right" } },
     { id: "cost", accessorFn: (r) => r.shadow_cost_usd, header: t("colCostPair"), meta: { align: "right" },
-      cell: (c) => `${usd(c.row.original.primary_cost_usd)} / ${usd(c.row.original.shadow_cost_usd)}` },
+      cell: (c) => `${formatUsd(c.row.original.primary_cost_usd)} / ${formatUsd(c.row.original.shadow_cost_usd)}` },
     { id: "lat", accessorFn: (r) => r.shadow_p50_ms ?? -1, header: t("colLatency"), meta: { align: "right" },
       cell: (c) => c.row.original.shadow_p50_ms == null ? "—" : `${Math.round(c.row.original.shadow_p50_ms)} ms` },
   ], [t]);
@@ -496,7 +495,7 @@ function MetricsTab({ writer, t }: { writer: LabWriter; t: T }) {
     { id: "reflag", header: t("colReflag"), cell: (c) => pct(c.row.original.kpi?.reflag_rate) },
     { id: "light", header: t("colLightEdit"), cell: (c) => pct(c.row.original.kpi?.light_edit_share) },
     { id: "minutes", header: t("colMinutes"), cell: (c) => num(c.row.original.kpi?.minutes_to_fix) },
-    { id: "cost", header: t("colCostWrite"), cell: (c) => usd(c.row.original.kpi?.cost_per_write) },
+    { id: "cost", header: t("colCostWrite"), cell: (c) => formatUsd(c.row.original.kpi?.cost_per_write, { form: "unit" }) },
     { id: "replay", header: t("colReplay"), cell: (c) => pct(c.row.original.replay_rate) },
     { id: "pairs", header: t("colCleanPairs"), cell: (c) => c.row.original.clean_pairs ?? "—" },
     { id: "stops", header: t("colStops"), enableSorting: false,

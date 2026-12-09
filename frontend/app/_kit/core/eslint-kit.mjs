@@ -67,10 +67,19 @@
 //                            CIS turns it on with no use left; each consumer turns it on in its sync PR with its uses
 //                            frozen. brandConfig() applies it alone to code outside the preset's files (components/,
 //                            lib/), where the other page rules do not apply.
+//  15 no-raw-money           no money formatted by hand (AA-1248, S300 audit P2-14): a "$" before an interpolation
+//                            (`$${n}`) or concatenated ("$" + n), a ".toFixed()" / ".toLocaleString()" whose number or
+//                            text is money (a name with usd, cost, price, amount, spend, budget, fee, revenue, margin,
+//                            money or dollar, or followed by " USD"), an Intl / toLocaleString `style: "currency"`, and
+//                            a local money formatter (a function named usd, fmtUsd, formatUsd, fmtMoney, formatPrice,
+//                            fmtCost…). Money is the kit Money, formatMoney / formatUsd or useFormat().formatUsd
+//                            (core/format.ts: one rule, forms "cents" / "whole" / "unit"). STAGED on its own
+//                            (MONEY_RULES); moneyConfig() applies it to lib/ code outside the page preset's files.
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { noRawMoney } from "./eslint-kit-money.mjs";
 
 const KIT = "the UI kit (barrel app/_kit, Booking/TripPlanner ui/)";
 const REF = "(root ADR 0016 decision 7)";
@@ -577,6 +586,8 @@ export const RULES = {
     },
   },
 
+  "no-raw-money": noRawMoney(KIT),
+
   "no-raw-font-size": {
     meta: {
       type: "problem",
@@ -650,7 +661,7 @@ export const RULES = {
   ),
 };
 
-export const plugin = { meta: { name: "aa-kit", version: "1.3.0" }, rules: RULES };
+export const plugin = { meta: { name: "aa-kit", version: "1.4.0" }, rules: RULES };
 
 const SHARED = [
   "no-raw-main", "no-raw-table", "no-raw-dialog", "no-hex-colour", "no-hand-styled-button", "no-raw-aa-var",
@@ -679,6 +690,16 @@ export const SCALE_RULES = { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-
 /** Rule 14 (AA-1227), staged on its own like rules 10-13: an app adds `...BRAND_RULES` in the PR that removes or freezes
  *  (eslint-suppressions.json) its existing BRAND uses. */
 export const BRAND_RULES = { "aa-kit/no-brand-object": "error" };
+
+/** Rule 15 (AA-1248), staged on its own like rules 10-14: an app adds `...MONEY_RULES` in the PR that folds (or freezes
+ *  in eslint-suppressions.json) its local money formatters into the kit formatMoney / formatUsd / Money. */
+export const MONEY_RULES = { "aa-kit/no-raw-money": "error" };
+
+/** Rule 15 alone on `files` (shared code outside the page preset's files: lib/; AA-1248). */
+export function moneyConfig({ files, ignores = [] }) {
+  if (!Array.isArray(files) || files.length === 0) throw new Error("eslint-kit: moneyConfig needs `files`");
+  return { name: "aa-kit/money", files, ignores, plugins: { "aa-kit": plugin }, rules: { ...MONEY_RULES } };
+}
 
 /** Rule 14 alone on `files` (code outside the page preset's files: components/, lib/; S308 review). */
 export function brandConfig({ files, ignores = [] }) {

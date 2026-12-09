@@ -18,11 +18,11 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Pencil, Play } from "lucide-react";
 import {
-  Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
+  formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
   Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { holdChangeNeedsEvidence } from "@/lib/editGate";
-import { isReadOnlyRefusal, usd } from "@/lib/aiGateway";
+import { isReadOnlyRefusal } from "@/lib/aiGateway";
 import {
   DEFAULT_STAGE, POLICY_LIMITS, ROUTE_KEY, ROUTE_POLICY_API, ROUTE_TEST_API, ROUTE_WATCH_API, TEST_MAX_REQUESTS,
   policyBody, policyDraft, policyPath, rungLabel, type Inherit, type PolicyDraft, type PolicyValues, type RoutePolicyResp,
@@ -102,7 +102,7 @@ function PolicyEditor({ row, onClose }: { row: Row; onClose: () => void }) {
         <Field label={t("fieldCost")} hint={t("fieldCostHint")}
           error={bad === "cost_shift_usd" ? t("errCost", ...POLICY_LIMITS.cost) : undefined}>
           <Input inputMode="decimal" value={draft.cost_shift_usd} disabled={mut.isPending}
-            placeholder={row.effective.cost_shift_usd.toFixed(2)} style={{ fontFamily: mono }}
+            placeholder={String(row.effective.cost_shift_usd)} style={{ fontFamily: mono }}
             onChange={(e) => set({ cost_shift_usd: e.target.value })} />
         </Field>
         <Field label={t("fieldLast")}>
@@ -184,7 +184,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
           <div data-testid="route-test-result" style={{ display: "grid", gap: SPACE.xs }}>
             <strong style={{ fontSize: TYPE.small, color: K.ink }}>
               {t("testResult", res.requests.filter((r) => r.ok).length, res.requests.length,
-                res.cost_usd.toFixed(4))}</strong>
+                formatUsd(res.cost_usd, { form: "unit" }))}</strong>
             {res.requests.map((r) => (
               <div key={r.n} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap",
                 fontSize: TYPE.small }}>
@@ -193,7 +193,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
                   <>
                     <Badge tone={r.fallback_used ? "warning" : "success"} dot={false}>
                       {rungLabel(r.model, r.connection)}</Badge>
-                    <span style={{ fontFamily: mono }}>{usd(r.cost_usd)}</span>
+                    <span style={{ fontFamily: mono }}>{formatUsd(r.cost_usd)}</span>
                     {r.trace_id && <LinkButton onClick={() => onOpenRequest(r.trace_id as string, null)}>
                       {t("open")}</LinkButton>}
                   </>
@@ -217,7 +217,7 @@ function valuesCells(t: T, v: PolicyValues) {
       <span style={{ color: K.muted }}> · {t("minValue", v.min_requests)}</span></span>,
     last: <Badge tone={v.alert_last_rung ? "info" : "neutral"} dot={false}>{v.alert_last_rung ? t("on") : t("off")}
     </Badge>,
-    cost: <span style={{ fontFamily: mono, whiteSpace: "nowrap" }}>{t("costValue", v.cost_shift_usd.toFixed(2))}</span>,
+    cost: <span style={{ fontFamily: mono, whiteSpace: "nowrap" }}>{t("costValue", formatUsd(v.cost_shift_usd))}</span>,
     hold: <Badge tone={v.hold_fallback_writes ? "warning" : "neutral"} dot={false}>
       {v.hold_fallback_writes ? t("hold") : t("mark")}</Badge>,
   };

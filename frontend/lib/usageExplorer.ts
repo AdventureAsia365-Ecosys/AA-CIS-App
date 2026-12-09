@@ -2,6 +2,7 @@
 // paths, the drill-down link to the AI gateway Calls tab, the CSV rows and the number formats. Unit-tested in
 // lib/usageExplorer.test.mjs. Backend: api/services/usage_explorer.py (GET /admin/usage-explorer/*).
 
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { CALL_PROVIDERS, PAGE_PATH as AI_GATEWAY_PATH } from "./aiGateway.ts";
 
 export const API = "/api/admin/usage-explorer";
@@ -242,12 +243,6 @@ export function fmtInt(n: number | null | undefined): string {
   return n == null ? "—" : Math.round(n).toLocaleString("en-GB");
 }
 
-export function fmtUsd(n: number | null | undefined): string {
-  if (n == null) return "—";
-  const digits = Math.abs(n) >= 100 ? 2 : Math.abs(n) >= 1 ? 3 : 4;
-  return `$${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: digits })}`;
-}
-
 export function fmtPct(n: number | null | undefined): string {
   return n == null ? "—" : `${(n * 100).toLocaleString("en-GB", { maximumFractionDigits: 1 })}%`;
 }
@@ -259,7 +254,9 @@ export function fmtMs(n: number | null | undefined): string {
 
 /** The text of one metric value. */
 export function fmtMetric(m: Metric, v: number | null | undefined): string {
-  if (m === "cost_usd" || m === "cost_per_tour" || m === "cost_per_piece") return fmtUsd(v);
+  // AA-1248: the kit money rule; a cost per tour / per piece is a unit price (sub-cent digits, the unit in the header).
+  if (m === "cost_usd") return formatUsd(v);
+  if (m === "cost_per_tour" || m === "cost_per_piece") return formatUsd(v, { form: "unit" });
   if (m === "error_rate" || m === "fallback_rate") return fmtPct(v);
   if (m === "avg_latency_ms" || m === "p95_latency_ms") return fmtMs(v);
   return fmtInt(v);

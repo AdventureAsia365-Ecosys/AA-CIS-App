@@ -18,13 +18,13 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import {
-  ApiError, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select,
+  formatUsd, ApiError, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Select,
   Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { budgetRuleOf, capRuleTone } from "@/lib/spendRules";
 import {
   APP_PROFILES_API, APP_PROFILES_KEY, DEGRADE_MODES, PROFILE_REASON_MAX, appProfileBody, appProfileDraft,
-  appProfilePath, isReadOnlyRefusal, usd, type AppProfile, type AppProfileDraft, type AppProfilesResp,
+  appProfilePath, isReadOnlyRefusal, type AppProfile, type AppProfileDraft, type AppProfilesResp,
   type DegradeMode,
 } from "@/lib/aiGateway";
 import { appliesKey } from "@/lib/appProfileApplies";
@@ -180,8 +180,8 @@ export default function AppProfilesCard() {
           return (
             <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0 }}>
               <span style={{ fontFamily: mono, color: K.ink }}>
-                {p.default_daily_budget_usd == null ? t("noBudget") : usd(p.default_daily_budget_usd, 2)}</span>
-              {cap != null && <span style={small}>{t("centralCap", usd(cap, 2))}</span>}
+                {p.default_daily_budget_usd == null ? t("noBudget") : formatUsd(p.default_daily_budget_usd)}</span>
+              {cap != null && <span style={small}>{t("centralCap", formatUsd(cap))}</span>}
               {rule && p.default_daily_budget_usd != null && (
                 <span data-testid={`app-profile-rule-${p.app}`} style={{ display: "inline-flex" }}>
                   <Badge tone={capRuleTone(rule)} dot={false}>

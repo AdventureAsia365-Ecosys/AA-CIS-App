@@ -17,10 +17,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
-  Badge, Checkbox, DataTable, DateText, K, LinkButton, Section, SegmentedControl, Select, Spinner, apiGet, mono,
+  formatUsd, Badge, Checkbox, DataTable, DateText, K, LinkButton, Section, SegmentedControl, Select, Spinner, apiGet, mono,
   useAdminIdentity, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
-import { usd } from "@/lib/aiGateway";
 import { can } from "@/lib/rbac";
 import {
   FALLBACK_CONTENT_API, FALLBACK_TENANT_CONTENT_API, ROUTE_KEY, ROUTE_WINDOWS, outcomeTone, pct, requestsPath,
@@ -136,7 +135,7 @@ export default function TraceTab({ target, onOpen }: {
       cell: ({ row: { original: r } }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption, overflowWrap: "anywhere" }}>
         {rungLabel(r.served_model, r.served_connection)}</span> },
     { id: "cost", header: t("colCost"), accessorFn: (r) => r.cost_usd ?? 0, meta: { align: "right" },
-      cell: ({ row }) => <span style={num}>{usd(row.original.cost_usd)}</span> },
+      cell: ({ row }) => <span style={num}>{formatUsd(row.original.cost_usd, { form: "unit" })}</span> },
     { id: "latency", header: t("colLatency"), accessorFn: (r) => r.latency_ms ?? -1, meta: { align: "right" },
       cell: ({ row }) => <span style={num}>{row.original.latency_ms == null ? "—" : `${row.original.latency_ms} ms`}
       </span> },

@@ -10,9 +10,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  ApiError, Badge, Drawer, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
+  formatUsd, ApiError, Badge, Drawer, K, TraceTimeline, apiGet, formatDuration, mono, useT, type TimelineEvent, SPACE, TYPE,
 } from "../../_kit";
-import { usd } from "@/lib/aiGateway";
 import {
   ROUTE_KEY, SKIPPED_STATUS, attemptTone, outcomeTone, rungLabel, tracePath, type RouteTarget, type RouteTrace,
 } from "@/lib/routeTrace";
@@ -59,7 +58,7 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
       a.billed_unusable ? t("billedUnusable") : null,
       a.error ? a.error.slice(0, 160) : null,
     ].filter(Boolean).join(" · ") || null,
-    amount: usd(a.cost_usd),
+    amount: formatUsd(a.cost_usd, { form: "unit" }),
     durationMs: a.latency_ms,
   })), [data, t, errorText]);
 
@@ -90,7 +89,7 @@ export default function RouteTraceDrawer({ target, onClose }: { target: RouteTar
                 <Line label={t("drawerRoute")}>
                   <span style={{ fontFamily: mono }}>{data.route.join(" → ")}</span></Line>
               )}
-              <Line label={t("drawerCost")}><span style={{ fontFamily: mono }}>{usd(data.cost_usd)}</span></Line>
+              <Line label={t("drawerCost")}><span style={{ fontFamily: mono }}>{formatUsd(data.cost_usd, { form: "unit" })}</span></Line>
               <Line label={t("drawerTime")}>
                 <span style={{ fontFamily: mono }}>{formatDuration(data.latency_ms)}</span></Line>
               {data.job_id && (

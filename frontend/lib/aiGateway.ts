@@ -292,13 +292,6 @@ export function providerSwitch(row: Pick<ProviderRow, "switchable" | "connection
     body: { enabled: !row.enabled } };
 }
 
-/** A USD amount: two decimals from one dollar up, more below (a call costs fractions of a cent). */
-export function usd(v: number | null | undefined, digits?: number): string {
-  if (v == null || Number.isNaN(v)) return "—";
-  const d = digits ?? (Math.abs(v) >= 1 || v === 0 ? 2 : 4);
-  return `$${v.toFixed(d)}`;
-}
-
 export function pct(v: number | null | undefined): string {
   return v == null ? "—" : `${v.toFixed(v >= 10 || v === 0 ? 0 : 1)} %`;
 }
