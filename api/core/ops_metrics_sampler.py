@@ -654,13 +654,13 @@ async def sample_once(pool, client, kinds: Optional[dict] = None,
 
     # AA-1045: at most two idempotent INSERTs a quarter hour (database only), same short budget
     await _guarded_part(_ai_usage_rollup_part(pool, kinds, ts, out), out, "ai_usage_rollup_error", timeout=5.0)
-
     from services.jobs import compliance_db_checks_job as _c, ops_external_check_job as _x, ops_status_sample_job as _s
     await _guarded_part(_s.tick_part(pool, kinds, ts, out), out, "ops_status_sample_error", timeout=5.0)  # AA-1140
     await _guarded_part(_c.tick_part(pool, kinds, ts, out), out, "compliance_db_checks_error", timeout=5.0)  # AA-1173
     await _guarded_part(_x.tick_part(pool, kinds, ts, out), out, "ops_external_check_error", timeout=5.0)  # AA-1142
-    from services.jobs import golden_weekly_job as _g
-    await _guarded_part(_g.tick_part(pool, kinds, ts, out), out, "golden_weekly_eval_error", timeout=5.0)  # AA-1281
+    from services.jobs import golden_weekly_job as _g, review_assignment_tick_job as _r   # AA-1281, AA-1368
+    await _guarded_part(_g.tick_part(pool, kinds, ts, out), out, "golden_weekly_eval_error", timeout=5.0)
+    await _guarded_part(_r.tick_part(pool, kinds, ts, out), out, "review_assignment_tick_error", timeout=5.0)
 
     try:
         await asyncio.wait_for(_jobs_part(pool, kinds, out), timeout=part_timeout_s)

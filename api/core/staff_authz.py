@@ -110,7 +110,7 @@ TENANT_VIEW_AS = "tenant.view_as"
 LAB_TENANT_TEXT_READ = "lab.tenant_text.read"
 # AA-1035 R2 slice 2: the staff notification bell (Topbar, every staff role). Before R2 it rode on content.read; the
 # tenant desk roles (customer_success, support, finance) hold no content.read, so the bell answered them 403. Each
-# role sees only the rows meant for it (api/routers/admin.py notification_scope).
+# role sees only the rows meant for it (api/services/bell_scope.py notification_scope).
 NOTIFICATIONS_READ = "notifications.read"
 # AA-1035 R2 close-out (matrix "Tenant QA: customer_success R (own)"): the Tenant QA lists and details (T9 pieces, T2
 # tour versions, gate stats) of the caller's book only. The routes filter by api/core/tenant_scope.tenant_scope_filter
@@ -483,9 +483,9 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/s1-batch/submit"): CONTENT_WRITE, ("POST", "/admin/s1/seo-prefetch"): CONTENT_WRITE,
     # admin_pipeline — Review Queue + tour edits, every staff role
     **{("POST", f"/admin/review-queue/{{review_id}}/{a}"): any_of(CONTENT_PUBLISH, REVIEW_ACT)  # publish: AA-1377
-       for a in ("approve", "publish")},
-    **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT for a in ("reject", "dismiss", "supersede")},
-    ("POST", "/admin/review-queue/{review_id}/claims/label"): REVIEW_ACT,   # AA-845: one sentence "unsupported"
+       for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
+    **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
+       for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

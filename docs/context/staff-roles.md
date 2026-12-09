@@ -953,6 +953,30 @@ the CIS job table and waves only (`cis_app` may not read `booking.job` or `crm.j
 the Engineering rows and the chip (display only). Agency names on compliance-hold items need `tenant_content.read`
 (else the row reads "Agency content").
 
+**Review Queue reviewer and due date (AA-1368, S308; CIS 533).** Each pending Review Queue row has a reviewer
+(`review_queue.assigned_to`, an `admin_users.id`, no FK) and a deadline (`due_at`, the end of an ICT day). The page's
+Reviewer column shows the name and a chip (Late, Due today, or the day); the Reviewer filter is `?assignee=me|none` or
+`?due=late|today` (`_assignment_where` in `api/routers/admin_pipeline/review.py`, the same WHERE as the page). "Assign
+selected" and "Assign unassigned" (the unassigned pending rows of the page's view: its policy, country, score and tour
+filters; the dialog shows the count first, at most 500 per call, `remaining` names the rest) call
+`POST /admin/review-queue/assign` with a reviewer from `GET /admin/review-queue/reviewers` (active staff whose role or
+custom role holds `review.act`, no viewer, no Dev E2E mailbox; the default reviewer first) and a due day (today to a year ahead, ICT); both routes
+need `review.act`, and assigning grants nothing (approve still runs the approve gate and the two-person rule). Approve
+is the reviewer's "sell", Reject with an optional note the "fix" (appended to `reviewer_notes` by the reject's own
+claim, `ReviewRejectBody` in `api/routers/v1_pipeline.py`); approve, reject (admin and `/v1/pipeline` JWT routes) and
+the review workspace's Publish to Master each write one `review.decided` row in `acp_shared.audit_log` (decision, assignee, due
+date, late or not), an assignment one `review.assigned` row. Settings (`services/quality/review_assignment.py`):
+`cis.content.review.due_days` (default 3), `.default_reviewer` (`business_owner`, the fallback `platform_owner`),
+`.auto_assign` and `.reminders_enabled` (both on), `.reminder_hour_ict` (8). The daily job `review_assignment_tick`
+(queued by the ops metrics sampler once per ICT day from that hour) assigns the unassigned pending rows (and the rows
+of a reviewer who can no longer review) to the default reviewer, then writes one bell row per reviewer
+(`review.assignment.reminder`, `target_roles {content}`, deduplicated per reviewer and day) that the bell shows only
+to that reviewer (`bell_audience_sql`, `entity_id` = the caller's staff id, in `_bell_scope` of
+`api/routers/admin.py`; its readable label "Tours wait for your review" in
+`api/services/notification_labels.py`). Late / Due today are pending-row states: `?due=` lists pending rows only. Today's
+`review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
+(the same rows are in the two Review Queue tiles).
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)

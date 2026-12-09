@@ -11,6 +11,8 @@ says which band it belongs to and whether it counts toward the page's total.
       settings_to_approve               approve   settings.approve   /admin/platform/settings?pending=1&app=<app>
       compliance_exceptions_to_approve  approve   compliance.write   /admin/platform/compliance?tab=exceptions
       erasure_to_approve                approve   tenant.write (*)   /admin/tenants/data-erasure?tab=offboarding
+      review_assigned_to_me             approve   review.act         /admin/review?assignee=me (AA-1368; not counted:
+                                                                     its rows are in the two Review Queue tiles too)
       review_waiting                    approve   review.act         /admin/review?policy=none
       supply_drafts                     work      content.write      /admin/supply-content?has_draft=1
       supply_no_description             work      content.write      /admin/supply-content?status=draft
@@ -68,6 +70,7 @@ from api.core.staff_authz import (
     COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE,
     TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
 )
+from api.core.tenant_scope import staff_id_of
 from api.services import open_items, today_settings
 
 logger = structlog.get_logger()
@@ -87,6 +90,7 @@ class Viewer:
     perms: frozenset[str]
     actor: Optional[str] = None
     is_business_owner: bool = False
+    staff_id: Optional[str] = None   # AA-1368: the caller's admin_users.id (the "assigned to me" tile)
 
 
 async def _settings_to_approve(conn, viewer: Viewer) -> dict:
@@ -109,6 +113,11 @@ async def _erasure_to_approve(conn, _viewer: Viewer) -> dict:
 async def _review_waiting(conn, _viewer: Viewer) -> dict:
     from api.routers.admin_pipeline.review import NO_POLICY_FILTER, review_queue_summary
     return await review_queue_summary(conn, status="pending", policy=NO_POLICY_FILTER)
+
+
+async def _review_assigned(conn, viewer: Viewer) -> dict:
+    from api.routers.admin_pipeline.review import review_queue_summary
+    return await review_queue_summary(conn, status="pending", assignee="me", viewer_id=viewer.staff_id, with_due=True)
 
 
 async def _review_held(conn, _viewer: Viewer) -> dict:
@@ -173,6 +182,9 @@ class Tile:
     not_business_owner: bool = False
     # AA-1254: the target page (frontend/lib/myWork.ts MY_WORK_TILES keeps the same path per key)
     path: str = ""
+    # AA-1368: the rows carry their own deadline (review_queue.due_at, set by whoever assigns them): no
+    # cis.today.sla_hours_* setting, the tile's due time and band come from its earliest row deadline
+    own_due: bool = False
 
 
 # Display order (bands first approve, work, platform, watch; the page groups them). frontend/lib/myWork.ts
@@ -184,6 +196,8 @@ TILES: tuple[Tile, ...] = (
          APPROVE, path="/admin/platform/compliance"),
     Tile("erasure_to_approve", TENANT_WRITE, {"tab": "offboarding"}, _erasure_to_approve, APPROVE,
          roles=("admin",), path="/admin/tenants/data-erasure"),
+    Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me"}, _review_assigned, APPROVE, counts_toward_total=False,
+         path="/admin/review", own_due=True),
     Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review"),
     Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, path="/admin/supply-content"),
     Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description,
@@ -299,9 +313,12 @@ async def _one(conn, tile: Tile, viewer: Viewer, *, now: datetime, items: int = 
         detail = await open_items.queue_detail(conn, tile.key, tile.group, href, viewer, sla_hours=sla, limit=items,
                                                now=now)
         extra = {"late": detail["late"], "due_today": detail["due_today"], "items": detail["items"]}
+    fields = open_items.queue_fields(tile.group, got["count"], got["oldest_at"], sla, now)
+    if tile.own_due and got["count"]:
+        band = open_items.band_of(tile.group, got.get("due_at"), now)
+        fields = {"band": band, "severity": open_items.SEVERITY[band], "due_at": got.get("due_at")}
     return MyWorkTile(**base, href=href, available=True, count=got["count"], oldest_at=got["oldest_at"],
-                      total=got.get("total"),
-                      **open_items.queue_fields(tile.group, got["count"], got["oldest_at"], sla, now), **extra)
+                      total=got.get("total"), **fields, **extra)
 
 
 def _actor(request: Request) -> Optional[str]:
@@ -315,7 +332,6 @@ def _actor(request: Request) -> Optional[str]:
 async def _is_business_owner(request: Request, conn) -> bool:
     """The caller carries the business-owner mark (shared.admin_users.is_business_owner). False when unknown: the
     platform tile is a count that links to the status page, which applies the same rule itself."""
-    from api.core.tenant_scope import staff_id_of
     from api.services.ops_assist.evidence import BUSINESS_OWNER_SQL
 
     sid = staff_id_of(request)
@@ -342,7 +358,8 @@ async def my_work_summary(
         owner = False
         if items or any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
             owner = await _is_business_owner(request, conn)
-        viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner)
+        viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner,
+                        staff_id=staff_id_of(request))
         tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner)
         out = [await _one(conn, t, viewer, now=now, items=items) for t in tiles]
         alerts = await _alerts(request, conn, principal) if items else None
@@ -355,5 +372,4 @@ async def _alerts(request: Request, conn, principal: StaffPrincipal) -> Optional
     """The bell's unread alerts (its own scope), for Today's alerts row; None for a caller without a role."""
     if not isinstance(principal.role, str):
         return None
-    from api.core.tenant_scope import staff_id_of
     return await open_items.unread_alerts(conn, principal.role, staff_id_of(request))

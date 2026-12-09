@@ -2,12 +2,14 @@
 // app/admin/review/ReasonActionModal.tsx — AA-916 WM-07. Reject / Dismiss of one review row with the reason chip:
 // the chip is preselected from the row's failure codes (lib/writingReasons.ts reviewReason), so the action is one
 // click on the confirm button; another chip is one more click. The code goes to the API as `reason_code` (a
-// reason-only writing signal, CIS 277).
+// reason-only writing signal, CIS 277). AA-1368: Reject is the reviewer's "fix" decision, with an optional note for
+// the writer (kept on the review row).
 
 import { Ban, X } from "lucide-react";
 import { useState } from "react";
-import { K, Button, Modal, useT, SPACE, TYPE } from "../../_kit";
+import { K, Button, Field, Modal, Textarea, useT, SPACE, TYPE } from "../../_kit";
 import { M } from "./messages";
+import { A } from "./assign.messages";
 import { WritingReasonChips } from "../_components/WritingReasonChips";
 import { reviewReason, type ReasonCode } from "@/lib/writingReasons";
 import type { ReviewItem } from "./reviewModel";
@@ -24,11 +26,13 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
   item: ReviewItem;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (reason: ReasonCode) => void;
+  onConfirm: (reason: ReasonCode, note?: string) => void;
 }) {
   const suggested = reviewReason(item.codes);
   const [reason, setReason] = useState<ReasonCode>(suggested);
+  const [note, setNote] = useState("");
   const t = useT(M);
+  const ta = useT(A);
   const keys = COPY[action];
   const copy = { title: t(keys.title), body: t(keys.body), confirm: t(keys.confirm) };
   return (
@@ -41,7 +45,7 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
         <>
           <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
           <span data-testid={`review-${action}-confirm`}>
-            <Button variant={action === "reject" ? "danger" : "primary"} size="sm" disabled={busy} onClick={() => onConfirm(reason)}>
+            <Button variant={action === "reject" ? "danger" : "primary"} size="sm" disabled={busy} onClick={() => onConfirm(reason, action === "reject" ? note : undefined)}>
               {action === "reject" ? <X size={12} /> : <Ban size={12} />} {copy.confirm}
             </Button>
           </span>
@@ -51,6 +55,12 @@ export function ReasonActionModal({ action, item, busy, onClose, onConfirm }: {
       <div style={{ fontSize: TYPE.small, fontWeight: 600, color: K.ink, marginBottom: SPACE.xs, overflowWrap: "anywhere" }}>{item.name}</div>
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{copy.body}</p>
       <WritingReasonChips value={reason} suggested={suggested} disabled={busy} onChange={setReason} />
+      {action === "reject" && (
+        <Field label={ta("noteLabel")} style={{ marginTop: SPACE.md }}>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} disabled={busy}
+            placeholder={ta("notePlaceholder")} />
+        </Field>
+      )}
     </Modal>
   );
 }

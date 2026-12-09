@@ -37,6 +37,7 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   settings_to_approve: { pending: "1", app: "cis" },
   compliance_exceptions_to_approve: { tab: "exceptions" },
   erasure_to_approve: { tab: "offboarding" },
+  review_assigned_to_me: { assignee: "me" },
   review_waiting: { policy: "none" },
   supply_drafts: { has_draft: "1" },
   supply_no_description: { status: "draft" },
@@ -51,7 +52,8 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
 // Bands of at most five rows each, so no row hides behind "Show N more".
 const BAND: Partial<Record<MyWorkKey, string>> = {
   settings_to_approve: "decide", compliance_exceptions_to_approve: "decide", erasure_to_approve: "decide",
-  review_waiting: "decide", review_held_by_policy: "watch", place_cards_to_review: "watch", tours_without_cover: "watch",
+  review_assigned_to_me: "decide", review_waiting: "decide", review_held_by_policy: "watch",
+  place_cards_to_review: "watch", tours_without_cover: "watch",
 };
 const REVIEW_ITEM = { id: "tour-7", label: "Everest Base Camp", type: "Tour", href: "/admin/review?policy=none&tour_id=tour-7",
   entered_at: "2026-11-26T08:00:00Z", due_at: null, band: "decide" };

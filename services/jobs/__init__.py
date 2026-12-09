@@ -57,4 +57,5 @@ from . import ops_status_sample_job  # noqa: F401  AA-1140 (Ecosystem status sam
 from . import compliance_db_checks_job  # noqa: F401  AA-1173 (daily read-only DB checks of Platform > Compliance, $0)
 from . import ops_external_check_job  # noqa: F401  AA-1142 (external checks of the public hosts from the worker, $0)
 from . import golden_weekly_job  # noqa: F401  AA-1281 (weekly golden-subset eval of the writers, paid, weekly cap)
+from . import review_assignment_tick_job  # noqa: F401  AA-1368 (daily Review Queue auto-assign + reminders, $0)
 from . import noop_sleep_job  # noqa: F401  AA-993 G1 (test-only kind, registered only when JOB_TEST_KINDS=1)

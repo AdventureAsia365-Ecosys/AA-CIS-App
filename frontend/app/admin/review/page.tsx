@@ -12,9 +12,11 @@
 // their Approve follows the server's `policy_review.approvable`.
 // AA-916 WM-07: Reject and Dismiss open a small confirm (ReasonActionModal.tsx) with the reason chip preselected
 // from the row's failure codes; Regenerate carries the chip too (RegenerateModal.tsx).
+// AA-1368: each pending row has a reviewer and a due date (Reviewer column, filter, Assign selected / Assign
+// unassigned: AssignModal.tsx); Approve is the reviewer's "sell", Reject with a note the "fix".
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle, Filter, RotateCcw, X } from "lucide-react";
+import { Ban, CheckCircle, Filter, RotateCcw, UserCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import {
@@ -37,6 +39,10 @@ import { M } from "./messages";
 import { can } from "@/lib/rbac";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
+import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
+import { AssignControls } from "./AssignControls";
+import { assignForStatus } from "@/lib/reviewPolicy";
+import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
 import {
   approveReview,
@@ -111,7 +117,7 @@ const selectStyle: React.CSSProperties = {
 };
 
 /** What a link asked for (?policy=, ?tour_id=): the queue's starting filters. */
-interface ReviewLink { policy: string; tourId: string | null }
+interface ReviewLink { policy: string; tourId: string | null; assign: string }
 
 function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const bands = useScoreBands();
@@ -119,6 +125,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const filterNums = scoreFilterNumbers(bands, passLine);
   const toast = useToast();
   const t = useT(M);
+  const ta = useT(A);
   const lang = useLang();
   const qc = useQueryClient();
   // AA-878 — the read-only viewer sees the queue and the editor, without the actions (the BFF and the
@@ -132,13 +139,23 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // AA-1190: a link may open the queue filtered by policy (?policy=none from My work's "ready to review" tile,
   // ?policy=elephant_riding from "Held by policy"). The link comes from useSearchParams (ReviewQueueFromUrl below).
   const [filterPolicy, setPolicyRaw] = useState(link.policy);
+  // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
+  const [filterAssign, setAssignRaw] = useState(link.assign);
   // AA-739: server-side paging. Any filter change goes back to the first page.
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
-  const setFilterStatus = (v: string) => { setFilterStatusRaw(v); setPageIndex(0); };
+  // AA-1368: Late / Due today belong to the pending status; another status puts the reviewer filter back to "all"
+  const setFilterStatus = (v: string) => {
+    setFilterStatusRaw(v);
+    setAssignRaw((a) => assignForStatus(v, a));
+    setPageIndex(0);
+  };
   const setCountry = (v: string) => { setCountryRaw(v); setPageIndex(0); };
   const setScore = (v: string) => { setScoreRaw(v); setPageIndex(0); };
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
+  const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
+  const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
+  const [clearOnAssign, setClearOnAssign] = useState<(() => void) | null>(null);
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
   const router = useRouter();
@@ -149,7 +166,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [regenerating, setRegenerating] = useState<Set<string>>(new Set());
   // ── Query: the review queue for the selected status ──
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, filterPolicy, tourFilter, pageIndex, pageSize],
+    queryKey: ["review-queue", filterStatus, filterCountry, filterScore, filterPolicy, filterAssign, tourFilter, pageIndex,
+      pageSize],
     queryFn: () =>
       fetchReviewQueue({
         status: filterStatus,
@@ -159,6 +177,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         score: filterScore,
         tourId: tourFilter,
         policy: filterPolicy,
+        assign: filterAssign,
       }),
     placeholderData: (prev) => prev, // keep the current page visible while the next one loads
     // Poll while any row we kicked off is still present in the queue (AA-719). Reading the live
@@ -214,7 +233,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
     onError: (e) => toast.error(e instanceof Error ? e.message : t("approveFailed")),
   });
   const rejectM = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: ReasonCode }) => rejectReview(id, reason),
+    mutationFn: ({ id, reason, note }: { id: string; reason: ReasonCode; note?: string }) => rejectReview(id, reason, note),
     onSuccess: () => {
       toast.success(t("rejected"));
       setReasonAction(null);
@@ -357,6 +376,12 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         },
       },
       {
+        id: "reviewer",
+        header: ta("colReviewer"),
+        enableSorting: false,
+        cell: (c) => <ReviewerCell a={c.row.original.assignment} />,
+      },
+      {
         id: "actions",
         header: t("colActions"),
         enableSorting: false,
@@ -403,7 +428,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
       },
     ],
     // bands / canApprove (the pass line): the score colour and the Approve rule follow the thresholds in force
-    [approveM, canAct, t, bands, canApprove, setRegenItems, setReasonAction],
+    [approveM, canAct, t, ta, bands, canApprove, setRegenItems, setReasonAction],
   );
 
   // ── Non-blocking regenerate: mark rows regenerating, close modal, let the poll refresh ──
@@ -563,6 +588,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <option value={POLICY_FILTER}>{t("policyFilter", policyCount)}</option>
               <option value={NO_POLICY_FILTER}>{t("noPolicyFilter")}</option>
             </Select>
+            <AssignControls status={filterStatus} value={filterAssign} onChange={setAssign} canAct={canAct}
+              selectStyle={selectStyle} onAssignUnassigned={() => setAssignTarget({ allUnassigned: true,
+                view: { policy: filterPolicy, country: filterCountry, score: filterScore, tourId: tourFilter } })} />
             <Button variant="ghost" size="sm" onClick={() => refetch()}>
               <RotateCcw size={12} style={{ animation: isFetching ? "spin .8s linear infinite" : undefined }} /> {t("refresh")}
             </Button>
@@ -577,7 +605,14 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const retryable = selectedRows.filter((r) => r.retryable);
           const skipped = selectedRows.length - retryable.length;
           const noneRetryable = retryable.length === 0;
-          return (
+          return (<>
+            <Button variant="ghost" size="sm" onClick={() => {
+              // the selection stays until the dialog assigns (Cancel keeps it)
+              setAssignTarget({ ids: selectedRows.map((r) => r.id) });
+              setClearOnAssign(() => clearSelection);
+            }}>
+              <UserCheck size={12} /> {ta("assignSelected", selectedRows.length)}
+            </Button>
             <Button
               variant="primary"
               size="sm"
@@ -600,7 +635,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <RotateCcw size={12} /> {t("regenSelected")}
               {skipped > 0 ? ` (${retryable.length})` : ""}
             </Button>
-          );
+          </>);
         }}
       />
 
@@ -611,8 +646,18 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           item={reasonAction.item}
           busy={rejectM.isPending || dismissM.isPending}
           onClose={() => setReasonAction(null)}
-          onConfirm={(reason) => (reasonAction.action === "reject" ? rejectM : dismissM).mutate({ id: reasonAction.item.id, reason })}
+          onConfirm={(reason, note) => (reasonAction.action === "reject" ? rejectM : dismissM).mutate({ id: reasonAction.item.id, reason, note })}
         />
+      )}
+
+      {assignTarget && (
+        <AssignModal target={assignTarget} onClose={() => setAssignTarget(null)} onDone={(r) => {
+          toastAssigned(toast, ta, r);
+          clearOnAssign?.();
+          setClearOnAssign(null);
+          setAssignTarget(null);
+          invalidate();
+        }} />
       )}
 
       {regenItems.length > 0 && (
@@ -635,7 +680,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
  *  writes the URL itself, so only a navigation changes it); the person's own filter picks hold until then. */
 function ReviewQueueFromUrl() {
   const link = reviewLinkFromSearch(useSearchParams().toString());
-  return <ReviewQueueInner key={`${link.policy}|${link.tourId ?? ""}`} link={link} />;
+  return <ReviewQueueInner key={`${link.policy}|${link.tourId ?? ""}|${link.assign}`} link={link} />;
 }
 
 export default function AdminReviewPage() {

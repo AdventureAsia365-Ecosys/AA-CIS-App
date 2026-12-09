@@ -13,7 +13,7 @@ CIS 274: RLS on shared.notifications, policy tenant_isolation + the restrictive 
 the tenant reads only its own rows written for tenants; SELECT and UPDATE (is_read) only). The SQL filters the same
 way itself (`tenant_id = $1 AND target_roles @> {tenant}`), so the flag-off path (main pool, cis_app) answers the
 same rows. The tenant's `is_read` is its own: the staff bell no longer reads or clears tenant-only rows
-(api/routers/admin.py notification_scope).
+(api/services/bell_scope.py notification_scope).
 
 The badge on My Tours / Content / Publish is the source of truth (served_status on each /v1 row); a notification is
 the event that it changed.

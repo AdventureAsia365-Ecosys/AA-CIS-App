@@ -125,8 +125,9 @@ async def _person_queues(pool, principal, token: str, client: str) -> tuple[str,
         access = wc.MFA_REQUIRED if exc.detail == staff_mfa.MFA_REQUIRED else wc.NONE
         return access, exc.reason, []
     owner = await _business_owner(pool, identity.admin_id)
+    # AA-1368: the staff id makes review_assigned_to_me count the caller's own assigned rows (My work's same filter)
     viewer = Viewer(role=identity.role, perms=identity.capabilities, actor=f"admin:{identity.admin_id}",
-                    is_business_owner=owner)
+                    is_business_owner=owner, staff_id=str(identity.admin_id) if identity.admin_id else None)
     try:
         queues = await wc.count_queues(pool, viewer)
     except Exception as exc:  # noqa: BLE001 - a pool failure: the relay shows "unavailable", never 0

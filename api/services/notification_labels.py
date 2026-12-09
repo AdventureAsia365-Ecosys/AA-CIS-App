@@ -62,6 +62,8 @@ LABELS: dict[str, tuple[str, Optional[str]]] = {
     "platform.rerun_wave.incomplete": ("A rerun wave ended with tours left over", "/admin/jobs"),
     "platform.rerun_wave.paused": ("A rerun wave was paused", "/admin/jobs"),
     "place_dedupe_held": ("A place merge run was held: too many changes", "/admin/places"),
+    # Review Queue (AA-1368: shown only to the reviewer it names)
+    "review.assignment.reminder": ("Tours wait for your review", "/admin/review?assignee=me"),
     "writing_memory_rollback": ("A writing memory release was rolled back", "/admin/lab/writing-memory"),
 }
 

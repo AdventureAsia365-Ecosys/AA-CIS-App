@@ -83,17 +83,21 @@ def env(monkeypatch):
     directory = SpyDirectory()
     monkeypatch.setattr(app.state, "pool", directory, raising=False)
     counted: list[str] = []
+    viewers: list = []
 
     def fake_tiles(perms, role=None, *, is_business_owner=False):
         def counter(key):
             async def _count(conn, viewer):
                 counted.append(key)
-                return {"count": 4, "oldest_at": None}
+                viewers.append(viewer)
+                # every counter answers late / due_today; only a registry 'dated' key may pass them on (AA-1368)
+                return {"count": 4, "oldest_at": None, "late": 1, "due_today": 2}
             return _count
         return [dataclasses.replace(t, count=counter(t.key))
                 for t in admin_my_work.tiles_for(perms, role, is_business_owner=is_business_owner)]
 
     monkeypatch.setattr(wc, "tiles_for", fake_tiles)
+    directory.viewers = viewers
     yield issuer, other_pool, directory, counted
     workqueue_identity.set_workqueue_verifier(None)
     identity_config.reset_cis_staff_verifier()
@@ -134,8 +138,21 @@ def test_a_peer_staff_token_gets_its_cis_queues(env, client):
     keys = [q["key"] for q in body["queues"]]
     expected = [t.key for t in admin_my_work.tiles_for(ROLE_PERMS["content_lead"], "content_lead")]  # = My work
     assert keys == expected and counted == expected
-    assert all(q["counted"] == 4 and q["late"] is None and q["due_today"] is None for q in body["queues"])
+    assert "review_assigned_to_me" in keys                                       # AA-1368: per-person, served too
+    for q in body["queues"]:
+        dated = q["key"] in wc.DATED
+        assert q["counted"] == 4 and (q["late"], q["due_today"]) == ((1, 2) if dated else (None, None)), q
     assert not list(_contract_validator().iter_errors(body))
+
+
+def test_the_assigned_queue_counts_the_callers_own_rows(env):
+    """AA-1368: the serve viewer carries the resolved staff row's id, so review_assigned_to_me counts exactly the rows
+    assigned to the caller (My work's ``assignee=me`` for the same person), never everyone's."""
+    issuer, _, directory, _ = env
+    uid = directory.add(role="content", iss=ISS, sub=SUB)
+    body = _get(_peer(issuer, groups=("cis-content", "booking-sales"))).json()
+    assert body["access"] == "granted" and "review_assigned_to_me" in [q["key"] for q in body["queues"]]
+    assert directory.viewers and {v.staff_id for v in directory.viewers} == {uid}
 
 
 def test_the_business_owner_never_gets_the_platform_queue(env):
@@ -498,4 +515,7 @@ def test_the_cis_keys_match_the_registry_and_my_work():
     assert {k: v["band"] for k, v in cis.items()} == wc.QUEUES
     for tile in admin_my_work.TILES:
         assert cis[tile.key]["counts_toward_total"] is tile.counts_toward_total
-        assert cis[tile.key]["due"] == "none"
+        # AA-1368: a tile with its own row deadlines is registry due 'dated' (late and due today are counts)
+        assert cis[tile.key]["due"] == ("dated" if tile.own_due else "none")
+    assert wc.DATED == {k for k, v in cis.items() if v["due"] == "dated"} == {t.key for t in admin_my_work.TILES
+                                                                               if t.own_due}

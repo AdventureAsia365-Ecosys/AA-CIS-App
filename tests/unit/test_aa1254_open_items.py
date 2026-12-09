@@ -85,14 +85,30 @@ def test_item_out_has_age_due_and_its_own_band():
 
 
 def test_every_counted_tile_has_a_wait_time_key_and_no_watch_tile_has_one():
-    counted = {t.key for t in admin_my_work.TILES if t.group != admin_my_work.WATCH}
-    watch = {t.key for t in admin_my_work.TILES if t.group == admin_my_work.WATCH}
+    # AA-1368: a tile whose rows carry their own deadline (review_assigned_to_me) has no wait-time key either
+    counted = {t.key for t in admin_my_work.TILES if t.group != admin_my_work.WATCH and not t.own_due}
+    no_key = {t.key for t in admin_my_work.TILES if t.group == admin_my_work.WATCH or t.own_due}
     assert set(today_settings.QUEUES) == counted
-    assert not watch & set(today_settings.KEYS)
+    assert not no_key & set(today_settings.KEYS)
+    assert {t.key for t in admin_my_work.TILES if t.own_due} == {"review_assigned_to_me"}
     for key in today_settings.KEYS.values():
         d = settings.definition(key)
         assert (d.app, d.area, d.value_type, d.unit, d.approval) == ("cis", "today", "int", "hours", "single")
         assert d.min_value == 1 and d.max_value == 720 and d.enforced
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("due,band", [(NOW - timedelta(hours=1), "late"), (NOW + timedelta(hours=5), "due_today"),
+                                      (NOW + timedelta(days=2), "decide"), (None, "decide")])
+async def test_the_assigned_tile_takes_its_band_from_the_earliest_row_deadline(due, band):
+    """AA-1368: review_assigned_to_me has no wait-time setting; its rows' own deadline (review_queue.due_at) sets it."""
+    async def count(_conn, _viewer):
+        return {"count": 2, "oldest_at": NOW - timedelta(days=30), "due_at": due}
+    tile = next(t for t in admin_my_work.TILES if t.key == "review_assigned_to_me")
+    out = await admin_my_work._one(None, dataclasses.replace(tile, count=count),
+                                   admin_my_work.Viewer(role="admin", perms=frozenset()), now=NOW)
+    assert (out.band, out.due_at, out.sla_hours) == (band, due, None)
+    assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me"
 
 
 @pytest.mark.asyncio
@@ -375,7 +391,8 @@ def _writer_event_types() -> set[str]:
                  "shared/llm_client/route_evidence.py", "services/jobs/llm_model_lifecycle_job.py",
                  "services/jobs/retention_job.py", "services/waves/report.py", "shared/llm_client/capacity.py",
                  "services/recompute/jev_scope.py", "services/tripplanner_notices.py", "services/llm_cost/reconcile.py",
-                 "services/tenant_erasure/store.py", "api/routers/admin_llm_ops.py", "shared/llm_client/decide.py"):
+                 "services/tenant_erasure/store.py", "api/routers/admin_llm_ops.py", "shared/llm_client/decide.py",
+                 "services/quality/review_assignment.py"):
         found |= set(pattern.findall((REPO / path).read_text()))
     found |= {"place_dedupe_held", "writing_memory_rollback"}       # written as SQL literals
     return found

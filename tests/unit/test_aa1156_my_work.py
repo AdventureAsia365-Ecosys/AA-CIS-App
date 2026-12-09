@@ -28,14 +28,16 @@ SECRET = "aa1156-unit-secret"
 OLDEST = datetime(2026, 11, 2, 8, 30, tzinfo=timezone.utc)
 
 CONTENT_KEYS = ["supply_drafts", "supply_no_description", "aa_content_drafts"]
-ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
+# AA-1368: review_assigned_to_me (the caller's own Review Queue rows) sits before review_waiting
+ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_assigned_to_me",
+            "review_waiting",
             *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review",
             "tours_without_cover"]
 EXPECTED = {
     "admin": ALL_KEYS,
-    "content_lead": ["review_waiting", *CONTENT_KEYS, "compliance_holds", "review_held_by_policy",
+    "content_lead": ["review_assigned_to_me", "review_waiting", *CONTENT_KEYS, "compliance_holds", "review_held_by_policy",
                      "place_cards_to_review", "tours_without_cover"],
-    "content": ["review_waiting", *CONTENT_KEYS, "review_held_by_policy",
+    "content": ["review_assigned_to_me", "review_waiting", *CONTENT_KEYS, "review_held_by_policy",
                 "tours_without_cover"],   # AA-1393: content holds photos.write
     "tenant_qa": ["compliance_holds", "place_cards_to_review"],
 }
@@ -120,6 +122,7 @@ def test_the_filters_are_the_target_pages_filters(client):
     assert tiles["compliance_exceptions_to_approve"]["filter"] == {"tab": "exceptions"}
     assert tiles["erasure_to_approve"]["filter"] == {"tab": "offboarding"}
     assert tiles["review_waiting"]["filter"] == {"policy": "none"}          # ready: without the policy reviews
+    assert tiles["review_assigned_to_me"]["filter"] == {"assignee": "me"}   # AA-1368: the caller's own rows
     assert tiles["review_held_by_policy"]["filter"] == {"policy": "elephant_riding"}
     assert tiles["supply_drafts"]["filter"] == {"has_draft": "1"}    # by open draft, not by entity status
     assert tiles["supply_no_description"]["filter"] == {"status": "draft"}
@@ -134,13 +137,15 @@ def test_bands_and_the_total_flag(client):
     tiles = {t["key"]: t for t in _get(client, "admin").json()["tiles"]}
     groups = {k: t["group"] for k, t in tiles.items()}
     assert {k for k, g in groups.items() if g == "approve"} == {
-        "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting"}
+        "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
+        "review_assigned_to_me"}
     assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "place_cards_to_review",
                                                               "tours_without_cover"}
     assert groups["ops_open_problems"] == "platform"
-    # backlog and policy decisions are shown, never added to the total
+    # backlog and policy decisions are shown, never added to the total; AA-1368: the assigned rows are in the two Review
+    # Queue tiles already
     assert {k for k, t in tiles.items() if not t["counts_toward_total"]} == {
-        "review_held_by_policy", "place_cards_to_review", "tours_without_cover"}
+        "review_held_by_policy", "place_cards_to_review", "tours_without_cover", "review_assigned_to_me"}
     assert set(admin_my_work.GROUPS) == set(groups.values())
 
 
