@@ -140,7 +140,7 @@ function RoleGuideLink({ data }: { data: MyWorkSummary | undefined }) {
   });
   return (
     // A plain <a>, not next/link: the docs reader jumps to a #doc-<slug> heading on a page load only (a client
-    // navigation opens the page at its top), tests/e2e/admin-routes/today-role-guide.spec.ts.
+    // navigation opens the page at its top); the Today role guide e2e spec proves the landing.
     <a href={roleGuideHref(doc, section)} title={t("roleGuideLinkTitle")} data-testid="today-role-guide-link"
       data-section={section} style={headerLink}>
       <BookOpen size={12} /> {t("roleGuideLink")}
