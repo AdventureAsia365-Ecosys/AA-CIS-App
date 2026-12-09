@@ -389,56 +389,65 @@ const FIX_SUPP = "fix the new violation instead of suppressing it (never `eslint
  *  that are gone carried (gone = missing under root; without root, absent from head), and with `baseFiles` (the base
  *  commit's paths) a new entry must be in a file the base did not have. So fixing one old violation never buys a
  *  new one elsewhere. */
+/** The rules a change switches on, as two tests: a whole rule (`starts`, only from a zero base total) and, AA-1228,
+ *  a rule for one more file (`scoped`, a `<rule>@<file>` item: the lint scope widened). */
+function switchedOn(newRules, bt) {
+  return {
+    starts: (rule) => !!newRules && newRules.has(rule) && !bt[rule],
+    scoped: (rule, file) => !!newRules && newRules.has(`${rule}@${file}`),
+  };
+}
+
+const bump = (acc, key, n) => { acc[key] = (acc[key] || 0) + n; };
+
+/** Per rule, what the base's files that are gone (deleted / renamed) carried. */
+function vanishedTotals(base, gone) {
+  const vanished = {};
+  for (const [file, rules] of Object.entries(base)) {
+    if (gone(file)) for (const [rule, n] of Object.entries(rules)) bump(vanished, rule, n);
+  }
+  return vanished;
+}
+
+/** One head entry against the base: a grown entry, or a new one (a move, a whole new rule or a widened scope). */
+function entryProblem(file, rule, n, ctx) {
+  const was = ctx.base[file] && ctx.base[file][rule];
+  if (was !== undefined) return n > was ? `${file}: ${rule} suppressed ${was} -> ${n}` : null;
+  if (ctx.on.starts(rule)) return null;
+  if (ctx.on.scoped(rule, file)) { bump(ctx.scopedTotals, rule, n); return null; }
+  bump(ctx.added, rule, n);
+  return ctx.baseFiles && ctx.baseFiles.has(file)
+    ? `${file}: new ${rule} suppression in a file that already existed at the base (fix it instead)`
+    : null;
+}
+
+/** Per rule: the total may grow only by a widened scope's entries, and new entries only carry gone files' ones. */
+function totalProblem(rule, ht, bt, ctx, vanished) {
+  if (ctx.on.starts(rule)) return null;
+  const [was, scoped, added, moved] = [bt[rule] || 0, ctx.scopedTotals[rule] || 0, ctx.added[rule] || 0, vanished[rule] || 0];
+  if (ht[rule] > was + scoped) {
+    const why = scoped ? ` (${scoped} from files newly in the rule's scope)` : "";
+    return `${rule}: ${was} -> ${ht[rule]} suppressed in total${why}`;
+  }
+  return added > moved ? `${rule}: ${added} new suppressed entries but only ${moved} came from deleted/renamed files` : null;
+}
+
 export function suppressionProblems(base, head, { root, baseFiles, newRules } = {}) {
   const out = [];
   const bt = suppressionTotals(base);
-  // A rule switched on by this change (not run at the base) starts its baseline: only when the base suppressed none.
-  const starts = (rule) => !!newRules && newRules.has(rule) && !bt[rule];
-  // AA-1228: a rule switched on for one more file (`<rule>@<file>`, the lint scope widened) starts that file's entry.
-  const scoped = (rule, file) => !!newRules && newRules.has(`${rule}@${file}`);
-  const scopedTotals = {};
+  const ctx = { base, baseFiles, on: switchedOn(newRules, bt), added: {}, scopedTotals: {} };
   const gone = (file) => (root ? !existsSync(join(root, file)) : !(file in head));
-  const added = {};
-  const vanished = {};
-  for (const [file, rules] of Object.entries(base)) {
-    if (!gone(file)) continue;
-    for (const [rule, n] of Object.entries(rules)) vanished[rule] = (vanished[rule] || 0) + n;
-  }
+  const vanished = vanishedTotals(base, gone);
   for (const [file, rules] of Object.entries(head)) {
-    for (const [rule, n] of Object.entries(rules)) {
-      const was = base[file] && base[file][rule];
-      if (was !== undefined && n > was) out.push(`${file}: ${rule} suppressed ${was} -> ${n}`);
-      if (was === undefined) {
-        if (starts(rule)) continue;
-        if (scoped(rule, file)) {
-          scopedTotals[rule] = (scopedTotals[rule] || 0) + n;
-          continue;
-        }
-        added[rule] = (added[rule] || 0) + n;
-        if (baseFiles && baseFiles.has(file)) {
-          out.push(`${file}: new ${rule} suppression in a file that already existed at the base (fix it instead)`);
-        }
-      }
-    }
+    for (const [rule, n] of Object.entries(rules)) out.push(entryProblem(file, rule, n, ctx));
     if (root && !existsSync(join(root, file))) {
       out.push(`${file}: listed but the file no longer exists (eslint --prune-suppressions only sees linted files; ` +
         "delete the entry, or move it with a rename)");
     }
   }
   const ht = suppressionTotals(head);
-  for (const rule of Object.keys(ht).sort()) {
-    if (starts(rule)) continue;
-    const allowed = (bt[rule] || 0) + (scopedTotals[rule] || 0);
-    if (ht[rule] > allowed) {
-      const why = scopedTotals[rule] ? ` (${scopedTotals[rule]} from files newly in the rule's scope)` : "";
-      out.push(`${rule}: ${bt[rule] || 0} -> ${ht[rule]} suppressed in total${why}`);
-    }
-    else if ((added[rule] || 0) > (vanished[rule] || 0)) {
-      out.push(`${rule}: ${added[rule]} new suppressed entries but only ${vanished[rule] || 0} came from ` +
-        "deleted/renamed files");
-    }
-  }
-  return out;
+  for (const rule of Object.keys(ht).sort()) out.push(totalProblem(rule, ht, bt, ctx, vanished));
+  return out.filter(Boolean);
 }
 
 /** A base file list (`git ls-tree -r --name-only`, one path per line) as a Set; `prefix` is stripped. */
@@ -646,6 +655,20 @@ function copyTextMain(root, ignore, tenant = false) {
   return 0;
 }
 
+/** Print each baseline this change starts: a rule switched on, or (AA-1228, `<rule>@<file>`) one file it newly covers. */
+function logBaselines(base, head, newRules) {
+  const bt = suppressionTotals(base);
+  const ht = suppressionTotals(head);
+  for (const item of [...(newRules || [])].sort()) {
+    if (!bt[item] && ht[item]) console.log(`check-kit-copy: ${item} is switched on by this change: baseline of ${ht[item]}`);
+    const at = item.indexOf("@", 1); // a rule id may itself start with "@" (@typescript-eslint/…)
+    if (at < 0) continue;
+    const [rule, file] = [item.slice(0, at), item.slice(at + 1)];
+    const n = !(base[file] || {})[rule] && (head[file] || {})[rule];
+    if (n) console.log(`check-kit-copy: ${rule} newly covers ${file}: baseline of ${n}`);
+  }
+}
+
 function suppressionMain(basePath, headPath, baseFilesPath, newRules) {
   for (const [what, p] of [["base file", basePath], ["--base-files list", baseFilesPath]]) {
     if (p && !existsSync(p)) {
@@ -671,14 +694,7 @@ function suppressionMain(basePath, headPath, baseFilesPath, newRules) {
     console.error(`  fix: ${FIX_SUPP}`);
     return 1;
   }
-  const bt = suppressionTotals(base);
-  const ht = suppressionTotals(head);
-  for (const rule of [...(newRules || [])].sort()) {
-    if (!bt[rule] && ht[rule]) console.log(`check-kit-copy: ${rule} is switched on by this change: baseline of ${ht[rule]}`);
-    const at = rule.indexOf("@", 1); // a rule id may itself start with "@" (@typescript-eslint/…)
-    const n = at > 0 && !(base[rule.slice(at + 1)] || {})[rule.slice(0, at)] && (head[rule.slice(at + 1)] || {})[rule.slice(0, at)];
-    if (n) console.log(`check-kit-copy: ${rule.slice(0, at)} newly covers ${rule.slice(at + 1)}: baseline of ${n}`);
-  }
+  logBaselines(base, head, newRules);
   console.log(`check-kit-copy: ESLint suppressions did not grow: ${sum(base)} -> ${sum(head)} suppressed violations ` +
     `in ${Object.keys(head).length} file(s): OK`);
   return 0;
