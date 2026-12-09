@@ -67,7 +67,15 @@ after(() => {
 
 const h = (...a) => React.createElement(...a);
 /** The markup without the kit <style> elements (React puts them first; the tests read the elements). */
-const htmlOf = (el) => render(el).replace(/<style[^>]*>.*?<\/style>/gs, "");
+const htmlOf = (el) => {
+  // Repeat until stable so a nested or split <style> tag cannot survive one pass (CodeQL js/incomplete-multi-character-sanitization).
+  let html = render(el);
+  for (let prev = ""; prev !== html; ) {
+    prev = html;
+    html = html.replace(/<style[^>]*>.*?<\/style>/gs, "");
+  }
+  return html;
+};
 const noop = () => {};
 const TABS = ["coverage", "validity", "lines", "merges", "history", "settings"].map((k) => ({ key: k, label: k.toUpperCase() }));
 const count = (html, re) => (html.match(re) ?? []).length;
