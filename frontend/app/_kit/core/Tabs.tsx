@@ -228,6 +228,7 @@ function TabsMore({
   };
   return (
     <div data-kit-tabs-more="" style={{ flexShrink: 0, display: "flex", alignItems: underline ? "flex-start" : "center" }}>
+      <ButtonStyles />
       <NavStyles />
       <button
         ref={btn}
@@ -249,7 +250,10 @@ function TabsMore({
           ref={panel}
           id={listId}
           aria-label={t("tabsMoreList")}
-          onClick={() => setPos(null)}
+          onClick={() => {
+            setPos(null);
+            btn.current?.focus();
+          }}
           style={{
             position: "fixed", zIndex: 9000, top: pos.top, left: pos.left, width: MORE_PANEL_WIDTH, margin: 0,
             listStyle: "none", padding: `${SPACE.xs} 0`, borderRadius: RADIUS.lg, border: `1px solid ${K.line}`,
