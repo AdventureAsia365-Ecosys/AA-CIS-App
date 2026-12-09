@@ -12,13 +12,19 @@
 // follows the admin UI language (the page picks ROLE_GUIDE or its Vietnamese twin ROLE_GUIDE_VI in
 // lib/roleGuide.vi.ts with useLocalized): a Vietnamese UI opens the .vi.md copy at its own Vietnamese heading, since
 // the reader shows a translation link through its original with that language chosen and keeps the address hash.
+// S309 UAT F1: the link names its language (?lang=en|vi, lib/docsReader.ts addressDocLang), so the reader opens it in
+// that language even after the viewer once followed the other one (the address language is never remembered).
 // lib/roleGuide.test.mjs checks that every anchor is slugify() of the guide heading it names.
+
+import { readerHref, type DocLang } from "./docsReader.ts";
 
 export type RoleGuideSection = "tech_lead" | "business_owner" | "content_b2b" | "other";
 
 export interface RoleGuideDoc {
   /** The page in the docs bundle (repo-relative path, as the reader's ?path= takes it). */
   path: string;
+  /** The page's language, named in the link (?lang=). */
+  lang: DocLang;
   /** The heading of each section, as the page writes it. */
   headings: Record<RoleGuideSection, string>;
   /** The reader's slug of each heading (slugify: lower case, punctuation dropped, each space a "-"). */
@@ -28,6 +34,7 @@ export interface RoleGuideDoc {
 /** The English guide. */
 export const ROLE_GUIDE: RoleGuideDoc = {
   path: "docs/guides/roles-who-does-what.md",
+  lang: "en",
   headings: {
     tech_lead: "Tech lead (admin)",
     business_owner: "Business owner",
@@ -61,5 +68,5 @@ export function roleGuideSection(f: RoleGuideFacts): RoleGuideSection {
 
 /** The docs reader address of the guide (English or Vietnamese) at that section. */
 export function roleGuideHref(doc: RoleGuideDoc, section: RoleGuideSection): string {
-  return `/admin/docs?path=${encodeURIComponent(doc.path)}#doc-${encodeURIComponent(doc.anchors[section])}`;
+  return readerHref({ path: doc.path, lang: doc.lang, hash: `#doc-${encodeURIComponent(doc.anchors[section])}` });
 }

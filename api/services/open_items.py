@@ -7,6 +7,10 @@ from its My work group (approve → decide; work and platform → do; watch → 
 queue plus the queue's allowed hours (api/services/today_settings.py, CIS 531); a queue whose oldest item is past due is
 ``late``, one whose oldest item falls due before 23:59 ICT today is ``due_today``. A watch queue is never late.
 
+A row that carries its own deadline is due then instead (``ItemSource.own_due``; tech lead S309, UAT finding F2): an
+assigned Review Queue row is late by its reviewer's due date (review_queue.due_at), as the Review Queue page and its
+``?due=late`` filter count it; only the unassigned rows keep the waiting-time rule. So Today and the Review Queue agree.
+
 Same WHERE as the count (the My work parity rule extends to the items): every item source below reads the FROM / WHERE
 constant the tile's own counting helper reads (compliance_exceptions.PROPOSED_FROM, tenant_erasure.store
 AWAITING_APPROVAL_FROM, review.review_queue_from, supply_content.review SUMMARY_FROM, aa_content.store LIST_FROM,
@@ -78,13 +82,27 @@ def queue_fields(group: str, count: Optional[int], oldest_at: Optional[datetime]
                  now: datetime) -> dict:
     """band, severity and due_at of a queue from its count and oldest item (no read)."""
     due = due_at(oldest_at, sla_hours) if count else None
+    return due_fields(group, due, now)
+
+
+def due_fields(group: str, due: Optional[datetime], now: datetime) -> dict:
+    """band, severity and due_at of a queue whose earliest due time is ``due``."""
     band = band_of(group, due, now)
     return {"band": band, "severity": SEVERITY[band], "due_at": due}
 
 
+def mixed_due(own_earliest: Optional[datetime], oldest_undated: Optional[datetime],
+              sla_hours: Optional[int]) -> Optional[datetime]:
+    """The earliest due time of a queue whose dated rows carry their own deadline (earliest ``own_earliest``) and
+    whose other rows are due by the waiting time (the oldest of them entered at ``oldest_undated``)."""
+    dues = [d for d in (own_earliest, due_at(oldest_undated, sla_hours)) if d is not None]
+    return min(dues) if dues else None
+
+
 def item_out(group: str, sla_hours: Optional[int], now: datetime, *, ident: str, label: str, href: str,
-             entered: Optional[datetime], type_: str) -> dict:
-    due = due_at(entered, sla_hours)
+             entered: Optional[datetime], type_: str, own_due: Optional[datetime] = None) -> dict:
+    """One item; ``own_due`` (the row's own deadline, S309 F2) wins over its entry plus the queue's allowed hours."""
+    due = own_due if own_due is not None else due_at(entered, sla_hours)
     age = int((now - entered).total_seconds()) if entered is not None else None
     return {"id": ident, "label": label, "type": type_, "href": href, "entered_at": entered,
             "age_s": max(0, age) if age is not None else None, "due_at": due, "band": band_of(group, due, now)}
@@ -107,6 +125,8 @@ class ItemSource:
     # the capability the label needs beyond the tile's own (the name shown is one the queue's page shows only with
     # it); without it the item reads as its type ("Agency content")
     label_needs: Optional[str] = None
+    # S309 F2: the row's own deadline (SQL, NULL for a row without one), which wins over the waiting-time rule
+    own_due: Optional[str] = None
 
 
 async def _no_params(_conn, _viewer) -> list:
@@ -205,7 +225,7 @@ SOURCES: dict[str, ItemSource] = {
     "review_waiting": ItemSource(
         _review_from, _review_params, "rq.created_at", "rq.tour_id",
         "coalesce((SELECT pt.aa_name FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = rq.tour_id), "
-        "rt.src_name)", "Tour", _review_href),
+        "rt.src_name)", "Tour", _review_href, own_due="rq.due_at"),
     "supply_drafts": ItemSource(
         _supply_from, _supply_params(has_draft=True), "", "e.id", "e.title", "Hotel or service"),
     "supply_no_description": ItemSource(
@@ -230,15 +250,32 @@ def _entered(key: str, src: ItemSource) -> str:
     return _ENTERED[key]() if key in _ENTERED else src.entered
 
 
-def counts_sql(from_where: str, entered: str, n_params: int) -> str:
+def counts_sql(from_where: str, entered: str, n_params: int, own_due: Optional[str] = None) -> str:
+    """late / due_today of a queue: $a = late_before, $b = due_today_before (:func:`cutoffs`). With ``own_due`` (S309
+    F2) a row that has its own deadline is late past it and due today when it falls before the end of the ICT day
+    ($c = now, $d = end of today, :func:`own_due_params`); the rows without one keep the waiting-time rule."""
     a, b = n_params + 1, n_params + 2
-    return (f"SELECT count(*) FILTER (WHERE ({entered}) < ${a}) AS late, "
-            f"count(*) FILTER (WHERE ({entered}) >= ${a} AND ({entered}) < ${b}) AS due_today {from_where}")
+    if own_due is None:
+        return (f"SELECT count(*) FILTER (WHERE ({entered}) < ${a}) AS late, "
+                f"count(*) FILTER (WHERE ({entered}) >= ${a} AND ({entered}) < ${b}) AS due_today {from_where}")
+    c, d = n_params + 3, n_params + 4
+    own = f"({own_due})"
+    return (f"SELECT count(*) FILTER (WHERE ({own} IS NOT NULL AND {own} < ${c}) "
+            f"OR ({own} IS NULL AND ({entered}) < ${a})) AS late, "
+            f"count(*) FILTER (WHERE ({own} IS NOT NULL AND {own} >= ${c} AND {own} <= ${d}) "
+            f"OR ({own} IS NULL AND ({entered}) >= ${a} AND ({entered}) < ${b})) AS due_today {from_where}")
 
 
-def items_sql(from_where: str, entered: str, ident: str, label: str, n_params: int) -> str:
-    return (f"SELECT ({ident})::text AS item_id, ({label})::text AS item_label, ({entered}) AS item_entered "
-            f"{from_where} ORDER BY 3 ASC NULLS LAST, 1 LIMIT ${n_params + 1}")
+def own_due_params(now: datetime) -> tuple[datetime, datetime]:
+    """($c, $d) of :func:`counts_sql` with ``own_due``: now and the end of today (ICT)."""
+    return now, end_of_today_ict(now)
+
+
+def items_sql(from_where: str, entered: str, ident: str, label: str, n_params: int,
+              own_due: Optional[str] = None) -> str:
+    own = f"({own_due})" if own_due else "NULL::timestamptz"
+    return (f"SELECT ({ident})::text AS item_id, ({label})::text AS item_label, ({entered}) AS item_entered, "
+            f"{own} AS item_due {from_where} ORDER BY 3 ASC NULLS LAST, 1 LIMIT ${n_params + 1}")
 
 
 async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any, *, sla_hours: Optional[int],
@@ -256,14 +293,16 @@ async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any,
     out: dict = {"late": None, "due_today": None, "items": []}
     try:
         if sla_hours:
-            row = await conn.fetchrow(counts_sql(from_where, entered, len(params)), *params, *cutoffs(now, sla_hours))
+            extra = own_due_params(now) if src.own_due else ()
+            row = await conn.fetchrow(counts_sql(from_where, entered, len(params), src.own_due), *params,
+                                      *cutoffs(now, sla_hours), *extra)
             out["late"], out["due_today"] = int(row["late"] or 0), int(row["due_today"] or 0)
         if limit > 0:
-            rows = await conn.fetch(items_sql(from_where, entered, src.ident, label_sql(src, viewer), len(params)),
-                                    *params, limit)
+            rows = await conn.fetch(items_sql(from_where, entered, src.ident, label_sql(src, viewer), len(params),
+                                              src.own_due), *params, limit)
             out["items"] = [item_out(group, sla_hours, now, ident=r["item_id"], label=_label(r["item_label"], src),
                                      href=src.href(r["item_id"], queue_href), entered=r["item_entered"],
-                                     type_=src.type_) for r in rows]
+                                     type_=src.type_, own_due=r.get("item_due")) for r in rows]
     except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
         logger.warning("open_items_queue_unavailable", queue=key, error=type(exc).__name__)
         return {"late": None, "due_today": None, "items": []}

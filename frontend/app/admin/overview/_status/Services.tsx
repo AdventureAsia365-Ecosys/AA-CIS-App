@@ -11,7 +11,7 @@ import {
   RUNTIME_FILTERS, fmtPct, inApps, levelTone, runtimeMatches, shortSha, sortingParam, tableSorting,
   withSort, type RuntimeFilter, type RuntimeRow, type Section, type View, type SetView,
 } from "@/lib/opsStatus";
-import { Card, LevelGlyph, WhenUp, rowWrap, small, useST, type ST } from "./ui";
+import { Card, LevelGlyph, WhenUp, rowWrap, small, stripBox, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
 
 const CELL: Readonly<Record<string, string>> = { ok: "success", warn: "warning", degraded: "warning", down: "danger" };
@@ -23,14 +23,14 @@ function Strip({ cells }: { cells: string[] | undefined }) {
   const up = cells.filter((s) => CELL[s] === "success").length;
   const down = cells.filter((s) => CELL[s] === "danger" || CELL[s] === "warning").length;
   const label = t("stripLabel", String(up), String(down), String(cells.length - up - down));
+  // S309 UAT F3: the strip takes the room its cell or phone card gives it (ui.tsx stripBox); its cells shrink with it.
   return (
-    <span role="img" aria-label={label} title={label}
-      style={{ display: "inline-flex", gap: SPACE["2xs"], alignItems: "stretch", height: 14, maxWidth: 220 }}>
+    <span role="img" aria-label={label} title={label} style={stripBox(cells.length)}>
       {cells.map((s, i) => {
         const tone = CELL[s];
         const bg = tone === "success" ? K.success : tone === "warning" ? K.amber : tone === "danger" ? K.danger
           : K.line;
-        return <span key={i} style={{ flex: "1 1 0", minWidth: 1, background: bg, borderRadius: 1 }} />;
+        return <span key={i} style={{ flex: "1 1 0", minWidth: 0, background: bg, borderRadius: 1 }} />;
       })}
     </span>
   );

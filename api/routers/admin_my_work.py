@@ -21,7 +21,8 @@ says which band it belongs to and whether it counts toward the page's total.
       ops_open_problems                 platform  ops.write (**)     /admin/overview
       review_held_by_policy             watch     review.act         /admin/review?policy=elephant_riding
       place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
-      tours_without_cover               watch     photos.write       /admin/photos (Overview: Tours with photos)
+      tours_without_cover               watch     photos.write       /admin/photos?tab=tours&cover=missing (S309 UAT
+                                                                     D1: the list of those tours, total = the count)
 
       Counted by (each next to its page's list query): settings_registry.open_proposals_summary,
       compliance_exceptions.proposed_summary, tenant_erasure.store.awaiting_approval_summary, review_queue_summary
@@ -53,6 +54,8 @@ watch), ``severity``, ``due_at`` (its oldest item's entry plus the queue's allow
 ``href`` (path + filter). With ``?items=N`` (1-5, Today only) each tile adds ``late`` and ``due_today`` (parts of its
 count, null without an allowed time) and its N oldest items by name, and the answer adds the deploy hold chip (callers
 with ops.read) and the unread alerts of the bell. The rules and the item sources: api/services/open_items.py.
+S309 UAT F2 (tech lead): in review_waiting an assigned row is due by its reviewer's due date (``Tile.row_due``), as the
+Review Queue page counts it; only its unassigned rows are due by the waiting time.
 """
 from __future__ import annotations
 
@@ -185,6 +188,10 @@ class Tile:
     # AA-1368: the rows carry their own deadline (review_queue.due_at, set by whoever assigns them): no
     # cis.today.sla_hours_* setting, the tile's due time and band come from its earliest row deadline
     own_due: bool = False
+    # AA-1254 (S309 UAT F2, tech lead decision): SOME rows carry their own deadline (an assigned Review Queue row is
+    # due by its reviewer's due date, as the Review Queue page counts it); the others keep the waiting-time rule. The
+    # counter answers ``due_at`` (earliest own deadline) and ``oldest_undated`` (oldest row without one)
+    row_due: bool = False
 
 
 # Display order (bands first approve, work, platform, watch; the page groups them). frontend/lib/myWork.ts
@@ -198,7 +205,8 @@ TILES: tuple[Tile, ...] = (
          roles=("admin",), path="/admin/tenants/data-erasure"),
     Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me"}, _review_assigned, APPROVE, counts_toward_total=False,
          path="/admin/review", own_due=True),
-    Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review"),
+    Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review",
+         row_due=True),
     Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, path="/admin/supply-content"),
     Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description,
          path="/admin/supply-content"),
@@ -210,9 +218,11 @@ TILES: tuple[Tile, ...] = (
          counts_toward_total=False, path="/admin/review"),
     Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
          counts_toward_total=False, path="/admin/places/cards"),
-    # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total)
-    Tile("tours_without_cover", PHOTOS_WRITE, {}, _tours_without_cover, WATCH, counts_toward_total=False,
-         path="/admin/photos"),
+    # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total). AA-1254 (S309
+    # UAT D1): it opens the Tours tab listing exactly those tours (admin_photos.TOURS_WITHOUT_COVER_SQL), not the
+    # Overview, where the number appeared nowhere
+    Tile("tours_without_cover", PHOTOS_WRITE, {"cover": "missing", "tab": "tours"}, _tours_without_cover, WATCH,
+         counts_toward_total=False, path="/admin/photos"),
 )
 CAPABILITIES: tuple[str, ...] = tuple(dict.fromkeys(t.capability for t in TILES))
 # The route also opens to ops.read alone: a custom role with it lands on My work (lib/rbac.ts customLanding).
@@ -238,10 +248,14 @@ class DeployHold(BaseModel):
     active_jobs: Optional[int] = None
 
 
+# AA-1254 (S309 UAT D1): the alerts row opens View all on its unread filter, so the list shows the row's count
+UNREAD_ALERTS_HREF = "/admin/notifications?unread=1"
+
+
 class UnreadAlerts(BaseModel):
     count: int
     oldest_at: Optional[datetime] = None
-    href: str = "/admin/notifications"
+    href: str = UNREAD_ALERTS_HREF
 
 
 class Viewing(BaseModel):
@@ -315,8 +329,11 @@ async def _one(conn, tile: Tile, viewer: Viewer, *, now: datetime, items: int = 
         extra = {"late": detail["late"], "due_today": detail["due_today"], "items": detail["items"]}
     fields = open_items.queue_fields(tile.group, got["count"], got["oldest_at"], sla, now)
     if tile.own_due and got["count"]:
-        band = open_items.band_of(tile.group, got.get("due_at"), now)
-        fields = {"band": band, "severity": open_items.SEVERITY[band], "due_at": got.get("due_at")}
+        fields = open_items.due_fields(tile.group, got.get("due_at"), now)
+    elif tile.row_due and got["count"]:
+        # a counter that does not split its rows (no ``oldest_undated``) dates them all by the waiting time
+        undated = got["oldest_undated"] if "oldest_undated" in got else got["oldest_at"]
+        fields = open_items.due_fields(tile.group, open_items.mixed_due(got.get("due_at"), undated, sla), now)
     return MyWorkTile(**base, href=href, available=True, count=got["count"], oldest_at=got["oldest_at"],
                       total=got.get("total"), **fields, **extra)
 

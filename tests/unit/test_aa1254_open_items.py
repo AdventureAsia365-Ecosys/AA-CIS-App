@@ -111,6 +111,45 @@ async def test_the_assigned_tile_takes_its_band_from_the_earliest_row_deadline(d
     assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me"
 
 
+# S309 UAT F2 (tech lead): an assigned Review Queue row is late by its reviewer's due date; only the unassigned rows
+# keep the waiting-time rule. The tile's due time is the earlier of the two.
+@pytest.mark.asyncio
+@pytest.mark.parametrize("own,undated,band", [
+    (NOW + timedelta(days=3), None, "decide"),                    # every row assigned, due in 3 days: not late
+    (NOW - timedelta(hours=1), None, "late"),                     # an assigned row past its due date
+    (NOW + timedelta(days=3), NOW - timedelta(days=59), "late"),  # an unassigned row waiting far past 48 h
+    (NOW + timedelta(days=3), NOW - timedelta(hours=40), "due_today"),   # unassigned, due 8 h from now
+    (None, None, "decide"),
+])
+async def test_the_review_waiting_tile_dates_assigned_rows_by_their_due_date(own, undated, band):
+    async def count(_conn, _viewer):
+        return {"count": 3, "oldest_at": NOW - timedelta(days=59), "due_at": own, "oldest_undated": undated}
+    tile = next(t for t in admin_my_work.TILES if t.key == "review_waiting")
+    assert tile.row_due and not tile.own_due
+    out = await admin_my_work._one(None, dataclasses.replace(tile, count=count),
+                                   admin_my_work.Viewer(role="admin", perms=frozenset()), now=NOW)
+    assert out.band == band and out.severity == open_items.SEVERITY[band]
+    assert out.due_at == open_items.mixed_due(own, undated, out.sla_hours)
+
+
+def test_mixed_due_is_the_earlier_of_the_own_and_the_waiting_deadline():
+    own, entered = NOW + timedelta(days=2), NOW - timedelta(hours=10)
+    assert open_items.mixed_due(own, entered, 48) == entered + timedelta(hours=48)
+    assert open_items.mixed_due(own, None, 48) == own
+    assert open_items.mixed_due(None, entered, 48) == entered + timedelta(hours=48)
+    assert open_items.mixed_due(None, entered, None) is None
+
+
+def test_an_item_with_its_own_deadline_is_due_then():
+    entered = NOW - timedelta(days=59)
+    waiting = open_items.item_out("approve", 48, NOW, ident="t", label="x", href="/admin/review", entered=entered,
+                                  type_="Tour")
+    assert waiting["band"] == "late" and waiting["due_at"] == entered + timedelta(hours=48)
+    own = open_items.item_out("approve", 48, NOW, ident="t", label="x", href="/admin/review", entered=entered,
+                              type_="Tour", own_due=NOW + timedelta(days=4))
+    assert own["band"] == "decide" and own["due_at"] == NOW + timedelta(days=4) and own["entered_at"] == entered
+
+
 @pytest.mark.asyncio
 async def test_sla_hours_reads_the_setting_and_falls_back_to_the_default(monkeypatch):
     assert await today_settings.sla_hours("ops_open_problems") == 4
@@ -160,6 +199,20 @@ def test_counts_and_items_sql_number_their_parameters_after_the_source():
     assert sql.endswith("FROM t WHERE a = $1 AND b = $2")
     sql = open_items.items_sql("FROM t WHERE a = $1", "t.created_at", "t.id", "t.name", 1)
     assert "ORDER BY 3 ASC NULLS LAST, 1 LIMIT $2" in sql and "(t.name)::text AS item_label" in sql
+
+
+def test_counts_sql_with_an_own_deadline_dates_those_rows_by_it():
+    sql = open_items.counts_sql("FROM t WHERE a = $1", "t.created_at", 1, "t.due_at")
+    # dated rows: late past $4 (now), due today up to $5 (end of the ICT day); undated rows: the cutoffs $2 / $3
+    assert "((t.due_at) IS NOT NULL AND (t.due_at) < $4) OR ((t.due_at) IS NULL AND (t.created_at) < $2)" in sql
+    assert "((t.due_at) IS NOT NULL AND (t.due_at) >= $4 AND (t.due_at) <= $5)" in sql
+    assert "((t.due_at) IS NULL AND (t.created_at) >= $2 AND (t.created_at) < $3)" in sql
+    assert open_items.own_due_params(NOW) == (NOW, open_items.end_of_today_ict(NOW))
+    items = open_items.items_sql("FROM t WHERE a = $1", "t.created_at", "t.id", "t.name", 1, "t.due_at")
+    assert "(t.due_at) AS item_due" in items and "ORDER BY 3 ASC NULLS LAST, 1 LIMIT $2" in items
+    assert "NULL::timestamptz AS item_due" in open_items.items_sql("FROM t", "t.created_at", "t.id", "t.name", 0)
+    assert open_items.SOURCES["review_waiting"].own_due == "rq.due_at"
+    assert all(src.own_due is None for k, src in open_items.SOURCES.items() if k != "review_waiting")
 
 
 class _Conn:
@@ -246,6 +299,22 @@ async def test_compliance_hold_items_name_the_agency_only_with_tenant_content_re
     (sql, _args), = conn.calls
     assert ("shared.tenants" in sql) is shows_name
     assert out["items"][0]["label"] == ("Lotus Travel" if shows_name else "Agency content")
+
+
+@pytest.mark.asyncio
+async def test_review_waiting_counts_and_lists_with_the_reviewer_deadline():
+    due = NOW + timedelta(days=4)
+    conn = _Conn([{"item_id": "t-1", "item_label": "Quillmere Ridge", "item_entered": NOW - timedelta(days=59),
+                   "item_due": due}])
+    viewer = admin_my_work.Viewer(role="admin", perms=frozenset())
+    out = await open_items.queue_detail(conn, "review_waiting", "approve", "/admin/review?policy=none", viewer,
+                                        sla_hours=48, limit=1, now=NOW)
+    (count_sql, count_args), (items_sql, _items_args) = conn.calls
+    assert "rq.due_at" in count_sql and "item_due" in items_sql
+    n = len(count_args)
+    assert count_args[n - 4:] == (*open_items.cutoffs(NOW, 48), *open_items.own_due_params(NOW))
+    [item] = out["items"]
+    assert item["due_at"] == due and item["band"] == "decide"     # 59 days waiting, but its reviewer's date is ahead
 
 
 @pytest.mark.asyncio
@@ -354,7 +423,7 @@ def test_with_items_each_queue_lists_its_items_and_the_chip_and_alerts_come(clie
     assert tiles["review_waiting"]["items"][0]["label"] == "Named item"
     assert tiles["review_waiting"]["late"] == 1 and tiles["place_cards_to_review"]["late"] is None
     assert body["deploy_hold"]["state"] == "hold" and body["alerts"]["count"] == 3
-    assert body["alerts"]["href"] == "/admin/notifications"
+    assert body["alerts"]["href"] == "/admin/notifications?unread=1"     # S309 UAT D1: View all on unread
     assert body["viewer"] == {"is_business_owner": False}
 
 
@@ -404,6 +473,21 @@ def test_every_bell_event_type_has_a_readable_label():
     for label, page in notification_labels.LABELS.values():
         assert "_" not in label and label[:1].isupper() and not label.endswith(".")
         assert page is None or page.startswith("/admin/")
+
+
+def test_a_bell_message_names_a_setting_by_its_label_not_its_key():
+    """S309 UAT F5: the ops check texts name thresholds by setting key; the bell shows the setting's label."""
+    label = settings.definition("cis.ops.reply_cut_alert_pct").label
+    text = ("stage t9_write: 5 of 22 replies were cut. More than the alert share (cis.ops.reply_cut_alert_pct, 5 % by "
+            "default) of the stage's billed replies.")
+    out = notification_labels.plain_message(text)
+    assert "cis.ops.reply_cut_alert_pct" not in out and f'(the setting "{label}", 5 % by default)' in out
+    assert notification_labels.plain_message("Window: cis.ops.jobs_starved_after_s.").endswith(
+        f'the setting "{settings.definition("cis.ops.jobs_starved_after_s").label}".')
+    # an unknown key, a host name and a pattern stay as written; no text stays empty
+    for keep in ("cis.nope.not_a_key", "https://aa-cis.lumiguides.it.com/admin", "cis.ops.qf_* thresholds", ""):
+        assert notification_labels.plain_message(keep) == keep
+    assert notification_labels.plain_message(None) == ""
 
 
 def test_label_and_page_rules():

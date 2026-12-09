@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { POST_LOGIN_PATH, loginNextFor, signInReturnPath } from "./staffSession.ts";
+import { POST_LOGIN_PATH, loginNextFor, returnWithHash, signInHrefFor, signInReturnPath } from "./staffSession.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
 const read = (rel) => readFileSync(join(FRONTEND, rel), "utf8");
@@ -30,6 +30,27 @@ test("anything else lands on the default", () => {
     "/admin/%2e%2e/api", "/admin%2fx", "/admin/x%5cy", "/admin/x\u0000", "/admins", `/admin/${"a".repeat(2100)}`]) {
     assert.equal(signInReturnPath(bad), POST_LOGIN_PATH, String(bad).slice(0, 40));
   }
+});
+
+test("S309 UAT F9: a docs reader link keeps its page (an encoded / in the query is a value) and its heading", () => {
+  const docs = "/admin/docs?path=docs%2Fguides%2Froles-who-does-what.md&lang=en";
+  assert.equal(signInReturnPath(docs), docs);
+  assert.equal(loginNextFor("/admin/docs", "?path=docs%2Fguides%2Froles-who-does-what.md&lang=en"), docs);
+  assert.equal(signInReturnPath(`${docs}#doc-tech-lead-admin`), `${docs}#doc-tech-lead-admin`);
+  // the path itself still may not carry dot segments or encoded separators, whatever the query holds
+  for (const bad of ["/admin/%2e%2e/api?x=1", "/admin%2fapi?path=a%2Fb", "/admin/../api?path=a%2Fb",
+    "/admin/x/..#doc-a"]) {
+    assert.equal(signInReturnPath(bad), POST_LOGIN_PATH, bad);
+  }
+  // the sign-in page adds its own heading hash (the proxy never sees it), only a heading and only once
+  assert.equal(returnWithHash(docs, "#doc-tech-lead-admin"), `${docs}#doc-tech-lead-admin`);
+  assert.equal(returnWithHash(docs, "#doc-tech-lead-qu%E1%BA%A3n-tr%E1%BB%8B"), `${docs}#doc-tech-lead-qu%E1%BA%A3n-tr%E1%BB%8B`);
+  for (const hash of ["", null, "#", "#a b", "#<x>", `#${"a".repeat(300)}`]) assert.equal(returnWithHash(docs, hash), docs);
+  assert.equal(returnWithHash(POST_LOGIN_PATH, "#doc-a"), POST_LOGIN_PATH);
+  assert.equal(returnWithHash(`${docs}#doc-a`, "#doc-b"), `${docs}#doc-a`);
+  assert.equal(signInHrefFor(POST_LOGIN_PATH), "/api/auth/signin/cognito");
+  assert.equal(signInHrefFor(`${docs}#doc-a`),
+    `/api/auth/signin/cognito?next=${encodeURIComponent(`${docs}#doc-a`)}`.replace(/%20/g, "+"));
 });
 
 test("the proxy's next value: none for the default landing", () => {

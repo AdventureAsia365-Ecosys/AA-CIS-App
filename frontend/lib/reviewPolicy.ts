@@ -53,3 +53,26 @@ export function assignForStatus(status: string, assign: string): string {
 export function canAssignUnassigned(status: string, assign: string): boolean {
   return status === "pending" && (assign === "all" || assign === "none");
 }
+
+/** S309 UAT F6: the empty state a reviewer filter names ("Nothing is assigned to you" for ?assignee=me), or null for
+ *  "all" (the queue's own "Review queue is empty"). The values are message keys of app/admin/review/assign.messages.ts. */
+export type AssignEmpty = { title: "emptyMeTitle" | "emptyNoneTitle" | "emptyLateTitle" | "emptyTodayTitle";
+  body: "emptyMeBody" | "emptyNoneBody" | "emptyLateBody" | "emptyTodayBody" };
+
+export function assignEmpty(assign: string): AssignEmpty | null {
+  if (assign === "me") return { title: "emptyMeTitle", body: "emptyMeBody" };
+  if (assign === "none") return { title: "emptyNoneTitle", body: "emptyNoneBody" };
+  if (assign === "late") return { title: "emptyLateTitle", body: "emptyLateBody" };
+  if (assign === "today") return { title: "emptyTodayTitle", body: "emptyTodayBody" };
+  return null;
+}
+
+/** S309 UAT F7: the problem with a picked due day ("YYYY-MM-DD", Vietnam time) for the Assign dialog: "before" a day
+ *  earlier than `first` (today), "after" a day later than `last` (a year ahead, the API's limit), null when it fits
+ *  or nothing is picked yet. */
+export function dueDayProblem(day: string, first: string, last: string): "before" | "after" | null {
+  if (!day) return null;
+  if (day < first) return "before";
+  return day > last ? "after" : null;
+}
+

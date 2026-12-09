@@ -26,19 +26,28 @@ test("every anchor is the docs reader's slug of the heading it names, in both la
   }
 });
 
-test("the English link opens the guide in the reader at the role's heading", () => {
+test("the English link opens the guide in the reader at the role's heading, in English", () => {
   assert.equal(
     roleGuideHref(ROLE_GUIDE, "tech_lead"),
-    "/admin/docs?path=docs%2Fguides%2Froles-who-does-what.md#doc-tech-lead-admin",
+    "/admin/docs?path=docs%2Fguides%2Froles-who-does-what.md&lang=en#doc-tech-lead-admin",
   );
   assert.equal(
     roleGuideHref(ROLE_GUIDE, "content_b2b"),
-    "/admin/docs?path=docs%2Fguides%2Froles-who-does-what.md#doc-content--b2b-staff-member",
+    "/admin/docs?path=docs%2Fguides%2Froles-who-does-what.md&lang=en#doc-content--b2b-staff-member",
   );
 });
 
-test("the Vietnamese link opens the .vi.md copy at its own heading, URL-encoded", () => {
+test("the Vietnamese link opens the .vi.md copy at its own heading, in Vietnamese, URL-encoded", () => {
   const href = roleGuideHref(ROLE_GUIDE_VI, "business_owner");
-  assert.ok(href.startsWith("/admin/docs?path=docs%2Fguides%2Froles-who-does-what.vi.md#doc-"));
+  assert.ok(href.startsWith("/admin/docs?path=docs%2Fguides%2Froles-who-does-what.vi.md&lang=vi#doc-"));
   assert.equal(decodeURIComponent(href.split("#doc-")[1]), ROLE_GUIDE_VI.anchors.business_owner);
+});
+
+test("S309 UAT F1: every role guide link names its own language", () => {
+  assert.equal(ROLE_GUIDE.lang, "en");
+  assert.equal(ROLE_GUIDE_VI.lang, "vi");
+  for (const s of SECTIONS) {
+    assert.match(roleGuideHref(ROLE_GUIDE, s), /&lang=en#doc-/);
+    assert.match(roleGuideHref(ROLE_GUIDE_VI, s), /&lang=vi#doc-/);
+  }
 });

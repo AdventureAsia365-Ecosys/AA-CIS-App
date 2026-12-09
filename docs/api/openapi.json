@@ -15731,7 +15731,7 @@
             "type": "integer"
           },
           "href": {
-            "default": "/admin/notifications",
+            "default": "/admin/notifications?unread=1",
             "title": "Href",
             "type": "string"
           },
@@ -41644,6 +41644,7 @@
     },
     "/admin/photos/tour-coverage": {
       "get": {
+        "description": "Photos per active tour. AA-1254 (S309 UAT D1): ``cover=missing`` lists instead the live tours without the\ncover travellers see, the set the Today tile \"Live tours without a cover photo\" counts (``only_missing`` does not\napply then: the list's total is the tile's number).",
         "operationId": "tour_coverage_admin_photos_tour_coverage_get",
         "parameters": [
           {
@@ -41670,6 +41671,23 @@
               "default": false,
               "title": "Only Missing",
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cover",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "missing",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cover"
             }
           },
           {

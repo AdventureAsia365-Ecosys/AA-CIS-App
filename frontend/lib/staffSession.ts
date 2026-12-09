@@ -92,14 +92,37 @@ export function safeNextPath(raw: string | null | undefined): string {
  * AA-1254 (root ADR 0025 decision 9: deep links survive sign-in): where a sign-in lands. A same-site admin page the
  * person asked for before signing in (`/login?next=…`, kept through the sealed OAuth transaction), else
  * POST_LOGIN_PATH (the retired dashboard, which the proxy sends on to the role's landing page). Only /admin pages, no
- * dot segments and no encoded separators, so the value can never leave the admin app or reach an API route.
+ * dot segments and no encoded separators in the PATH, so the value can never leave the admin app or reach an API route.
+ * S309 UAT F9: the query string and the heading hash are kept as they are; an encoded "/" there is a value (the docs
+ * reader's ?path=docs%2Fguides%2F…), which the path rule used to refuse, so a docs link lost its page at sign-in.
  */
 export function signInReturnPath(raw: string | null | undefined): string {
   const safe = safeNextPath(raw);
   if (safe === POST_LOGIN_PATH) return POST_LOGIN_PATH;
-  if (!(safe === "/admin" || safe.startsWith("/admin/") || safe.startsWith("/admin?"))) return POST_LOGIN_PATH;
-  if (/(^|\/)\.{1,2}(\/|$|\?|#)/.test(safe) || /%2e|%2f|%5c/i.test(safe)) return POST_LOGIN_PATH;
+  if (!(safe === "/admin" || safe.startsWith("/admin/") || safe.startsWith("/admin?") || safe.startsWith("/admin#"))) {
+    return POST_LOGIN_PATH;
+  }
+  const path = safe.split(/[?#]/, 1)[0];
+  if (/(^|\/)\.{1,2}(\/|$)/.test(path) || /%2e|%2f|%5c/i.test(path)) return POST_LOGIN_PATH;
   return safe;
+}
+
+/** S309 UAT F9: a heading hash the sign-in may carry back (the docs reader's #doc-<slug>, percent-encoded by the
+ *  browser). The proxy never sees the hash (a browser keeps it across the redirect to /login), so the sign-in page adds
+ *  it to the page it returns to. Anything else is dropped. */
+const RETURN_HASH = /^#[A-Za-z0-9%._~-]{1,200}$/;
+
+/** The page a sign-in returns to, with the sign-in page's own hash when it is a heading and the page has none. */
+export function returnWithHash(returnTo: string, hash: string | null | undefined): string {
+  if (!hash || !RETURN_HASH.test(hash) || returnTo === POST_LOGIN_PATH || returnTo.includes("#")) return returnTo;
+  return signInReturnPath(returnTo + hash);
+}
+
+/** The company sign-in link for a return page (none for the default landing). */
+export function signInHrefFor(returnTo: string): string {
+  return returnTo === POST_LOGIN_PATH
+    ? "/api/auth/signin/cognito"
+    : `/api/auth/signin/cognito?${new URLSearchParams({ next: returnTo }).toString()}`;
 }
 
 /** The `next` query value of the sign-in page for the page the proxy refused without a session (none for the

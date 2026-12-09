@@ -41,7 +41,7 @@ import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
 import { AssignControls } from "./AssignControls";
-import { assignForStatus } from "@/lib/reviewPolicy";
+import { assignEmpty, assignForStatus } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
 import {
@@ -154,6 +154,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const setScore = (v: string) => { setScoreRaw(v); setPageIndex(0); };
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
   const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
+  const emptyCopy = assignEmpty(filterAssign);
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [clearOnAssign, setClearOnAssign] = useState<(() => void) | null>(null);
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
@@ -550,8 +551,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             setPageSize(ps);
           },
         }}
-        emptyTitle={t("emptyTitle")}
-        emptyDescription={t("emptyBody")}
+        // S309 UAT F6: under a reviewer filter the empty state says what that filter found nothing of
+        emptyTitle={emptyCopy ? ta(emptyCopy.title) : t("emptyTitle")}
+        emptyDescription={emptyCopy ? ta(emptyCopy.body) : t("emptyBody")}
         // AA-601 — the Tour column is capped (names ellipsize) so the 4-button Actions cell fits a
         // 1440px screen; narrower screens scroll the table inside its wrapper.
         // S248 AA-760 — the filter group wraps: at 400 px the three selects + Refresh (~480 px) ran past

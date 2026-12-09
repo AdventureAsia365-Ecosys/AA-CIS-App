@@ -9,7 +9,7 @@
 // would sign the user straight back in through the managed-login session cookie.
 import { cookies, headers } from "next/headers";
 import { cognitoSignInAvailable, workforceSignInHost } from "@/lib/cognito";
-import { POST_LOGIN_PATH, legacyAdminLoginEnabled, signInReturnPath } from "@/lib/staffSession";
+import { legacyAdminLoginEnabled, signInHrefFor, signInReturnPath } from "@/lib/staffSession";
 import { langFromCookie } from "../_kit/core/i18n";
 import { LANG_COOKIE } from "../_kit/i18n";
 import LoginForm from "./LoginForm";
@@ -36,9 +36,7 @@ export default async function LoginPage({
       initialError={Object.hasOwn(LOGIN_ERRORS, errorKey) ? LOGIN_ERRORS[errorKey as keyof typeof LOGIN_ERRORS] : null}
       initialLang={lang}
       returnTo={returnTo}
-      signInHref={returnTo === POST_LOGIN_PATH
-        ? "/api/auth/signin/cognito"
-        : `/api/auth/signin/cognito?${new URLSearchParams({ next: returnTo }).toString()}`}
+      signInHref={signInHrefFor(returnTo)}
     />
   );
 }

@@ -79,6 +79,11 @@ export const PH = defineMessages(
     none: "none",
     onlyMissing: "Only tours without photos",
     toursHavePhotos: (n: number, total: number, country: string) => `${n} of ${total} tours have photos${country}`,
+    // AA-1254 (S309 UAT D1): the list Today's "Live tours without a cover photo" opens
+    withoutCover: (n: number, country: string) =>
+      `${n} live tour${n === 1 ? "" : "s"} without a cover photo${country}`,
+    withoutCoverHint: "The cover is the first photo travellers see. These tours are on sale and show none yet.",
+    showEveryTour: "Show every tour",
     inCountry: (c: string) => ` in ${c}`,
     colTour: "Tour",
     colDuration: "Duration",
@@ -193,6 +198,9 @@ export const PH = defineMessages(
     none: "không có",
     onlyMissing: "Chỉ tour chưa có ảnh",
     toursHavePhotos: (n: number, total: number, country: string) => `${n} trên ${total} tour có ảnh${country}`,
+    withoutCover: (n: number, country: string) => `${n} tour đang bán chưa có ảnh bìa${country}`,
+    withoutCoverHint: "Ảnh bìa là ảnh đầu tiên khách du lịch nhìn thấy. Các tour này đang bán và chưa có ảnh bìa.",
+    showEveryTour: "Hiện mọi tour",
     inCountry: (c: string) => ` ở ${c}`,
     colTour: "Tour",
     colDuration: "Thời lượng",

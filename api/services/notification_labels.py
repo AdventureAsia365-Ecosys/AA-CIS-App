@@ -10,6 +10,7 @@ The bell stays per app: no cross-app bell (decision 4.6).
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Optional
 
 from shared.ops_checks import EVENT_TYPE_PREFIX as OPS_CHECK_PREFIX
@@ -90,3 +91,27 @@ def label_and_page(event_type: str, payload: Optional[dict[str, Any]] = None) ->
     if event_type in LABELS:
         return LABELS[event_type]
     return _words(event_type), None
+
+
+# AA-1254 (S309 UAT F5): a bell message names a threshold by its setting key ("cis.ops.reply_cut_alert_pct", the
+# ops check texts of shared/ops_checks.py, read by the e-mail too); the bell shows the setting's own label instead, the
+# words Platform › Settings shows for it. A key the compiled defaults do not know stays as written.
+_SETTING_KEY = re.compile(r"(?<![\w.-])(?:cis|booking|crm|tripplanner)(?:\.[a-z0-9_]+){2,}(?![\w-])")
+
+
+def _setting_label(match: "re.Match[str]") -> str:
+    from shared import settings
+
+    key = match.group(0)
+    try:
+        label = settings.definition(key).label
+    except KeyError:
+        return key
+    return f'the setting "{label}"' if label else key
+
+
+def plain_message(text: Any) -> str:
+    """The bell message with each known setting key replaced by its label (Platform › Settings)."""
+    if not isinstance(text, str) or not text:
+        return text if isinstance(text, str) else ""
+    return _SETTING_KEY.sub(_setting_label, text)

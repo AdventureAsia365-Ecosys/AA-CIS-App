@@ -214,9 +214,10 @@ async def _page_totals(conn, monkeypatch) -> dict:
     registry = await settings_registry.list_settings(req.app.state.pool, app="cis")
     exceptions = await compliance_exceptions.list_exceptions(req.app.state.pool)
     erasures = await erasure_store.list_requests(conn, limit=200)
-    # AA-1345: Photos › Overview "Tours with photos" (covered of live tours); the tile counts the live tours without one
-    photos = (await admin_photos.summary(req))["totals"]
-    return {"tours_without_cover": photos["active_tours"] - photos["tours_covered"],
+    # AA-1254 (S309 UAT D1): Photos › Tours with ?cover=missing, the list the tile opens (the Overview KPI "Tours with
+    # photos" reads the same set: test_aa1127_photo_coverage_db)
+    no_cover = await admin_photos.tour_coverage(req, cover="missing")
+    return {"tours_without_cover": no_cover["total"],
             "settings_to_approve": sum(len(i["proposals"]) for i in registry["settings"]),
             "compliance_exceptions_to_approve": exceptions["counts"]["proposed"],
             "erasure_to_approve": sum(1 for r in erasures if r["phase"] == "awaiting_approval"),
