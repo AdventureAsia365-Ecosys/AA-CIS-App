@@ -48,6 +48,12 @@ moto[s3,dynamodb,sqs,lambda]==5.0.3
 # Observability
 sentry-sdk[fastapi]==2.75.0  # 3.0.0 (23/11/2026) breaks the logging integration the tests and shared/sentry_init.py use; upgrade on purpose
 langfuse==2.26.0
+# AA-842 (S309 pilot): OpenTelemetry gen_ai spans of the AI gateway (shared/llm_client/tracing.py), exported over
+# OTLP/HTTP to the X-Ray endpoint with SigV4 (no collector, no ADOT distro). One version for the three: the API comes in
+# through fastapi (>=1.44) and anthropic (<2) too, so it is pinned with the SDK; off unless cis.llm.tracing_enabled.
+opentelemetry-api==1.45.2
+opentelemetry-sdk==1.45.2
+opentelemetry-exporter-otlp-proto-http==1.45.2
 
 # NLP — AA-789 tier 1 seed alignment (services/acp_content_writing/seed_align). Loaded lazily, only when a
 # T10_SA_MODE* class is not off. The model is a pinned wheel checked by hash; nlp.NLP_VERSION goes into every record.
