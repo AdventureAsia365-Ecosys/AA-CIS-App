@@ -67,23 +67,7 @@ export function dateReadBack(
   return { day, words };
 }
 
-export function DateField({
-  value,
-  onChange,
-  min,
-  max,
-  style,
-  className,
-  wrapperStyle,
-  wrapperClassName,
-  placeholder,
-  disabled,
-  id,
-  name,
-  required,
-  size = "md",
-  "aria-label": ariaLabel,
-}: {
+export type DateFieldProps = {
   value: string | null | undefined;
   onChange: (value: string) => void;
   min?: string;
@@ -103,10 +87,11 @@ export function DateField({
   name?: string;
   required?: boolean;
   "aria-label"?: string;
-}) {
-  const t = useT(KIT_MESSAGES);
+};
+
+/** The typed text and its rules: what the box shows, whether it is invalid, the read-back, and how a draft ends. */
+function useDayDraft(value: string | null | undefined, onChange: (value: string) => void, min?: string, max?: string) {
   const lang = useLang();
-  const picker = useRef<HTMLInputElement>(null);
   // What the person is typing; null = show the formatted value.
   const [draft, setDraft] = useState<string | null>(null);
   // A new value from outside drops the pending text (state adjusted during render, no effect).
@@ -115,13 +100,8 @@ export function DateField({
     setSeen(value);
     setDraft(null);
   }
-  const readBackId = useId();
-  const readBack = dateReadBack(draft, lang, min, max);
-  const shown = draft ?? (value ? formatDay(value, lang) : "");
-  const parsed = draft === null ? (value ?? "") : parseDayInput(draft);
-  const field = useFieldAria({});
-  const invalid = parsed === null || (!!parsed && !inRange(parsed, min, max)) || !!field["aria-invalid"];
-  const kitLook = className === undefined;
+  const stored = value ?? "";
+  const parsed = draft === null ? stored : parseDayInput(draft);
 
   /** Enter keeps unreadable text in the box to fix; blur drops it. A readable day is always passed up. */
   function commit(onBlur: boolean) {
@@ -132,19 +112,39 @@ export function DateField({
       return;
     }
     setDraft(null);
-    if (day !== (value ?? "")) onChange(day);
+    if (day !== stored) onChange(day);
   }
 
-  function openPicker() {
-    const el = picker.current;
-    if (!el) return;
-    try {
-      el.showPicker();
-    } catch {
-      el.focus();
-      el.click();
-    }
-  }
+  return {
+    draft,
+    setDraft,
+    commit,
+    shown: draft ?? (stored ? formatDay(stored, lang) : ""),
+    invalid: parsed === null || (!!parsed && !inRange(parsed, min, max)),
+    readBack: dateReadBack(draft, lang, min, max),
+  };
+}
+
+/** The text box style: the kit control look (unless the app styles it with a class), the page's style, room for the
+ *  calendar button and the invalid border. */
+function boxStyle(kitLook: boolean, size: ControlSize, style: CSSProperties | undefined, invalid: boolean): CSSProperties {
+  return {
+    ...(kitLook ? controlStyle(size) : null), minWidth: 0, flex: "1 1 auto", ...style, paddingRight: 34,
+    ...(invalid ? { borderColor: K.danger } : null),
+  };
+}
+
+export function DateField({
+  value, onChange, min, max, style, className, wrapperStyle, wrapperClassName, placeholder, disabled, id, name,
+  required, size = "md", "aria-label": ariaLabel,
+}: DateFieldProps) {
+  const t = useT(KIT_MESSAGES);
+  const d = useDayDraft(value, onChange, min, max);
+  const readBackId = useId();
+  const field = useFieldAria({});
+  const invalid = d.invalid || !!field["aria-invalid"];
+  const kitLook = className === undefined;
+  const describedBy = [field["aria-describedby"], d.readBack ? readBackId : ""].filter(Boolean).join(" ");
 
   return (
     <span
@@ -162,29 +162,69 @@ export function DateField({
         type="text"
         inputMode="text"
         autoComplete="off"
-        value={shown}
+        value={d.shown}
         placeholder={placeholder ?? t("datePlaceholder")}
         disabled={disabled}
         aria-invalid={invalid || undefined}
         aria-required={field["aria-required"]}
-        aria-describedby={[field["aria-describedby"], readBack ? readBackId : ""].filter(Boolean).join(" ") || undefined}
+        aria-describedby={describedBy || undefined}
         title={invalid ? t(min || max ? "invalidDateRange" : "invalidDate") : undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => commit(true)}
+        onChange={(e) => d.setDraft(e.target.value)}
+        onBlur={() => d.commit(true)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            commit(false);
-          } else if (e.key === "Escape" && draft !== null) {
-            setDraft(null);
+            d.commit(false);
+          } else if (e.key === "Escape" && d.draft !== null) {
+            d.setDraft(null);
           }
         }}
         className={kitLook ? CONTROL_CLASS : className}
-        style={{
-          ...(kitLook ? controlStyle(size) : null), minWidth: 0, flex: "1 1 auto", ...style, paddingRight: 34,
-          ...(invalid ? { borderColor: K.danger } : null),
+        style={boxStyle(kitLook, size, style, invalid)}
+      />
+      <DayPicker
+        value={value}
+        min={min}
+        max={max}
+        disabled={disabled}
+        ariaLabel={ariaLabel}
+        onPick={(day) => {
+          d.setDraft(null);
+          onChange(day);
         }}
       />
+      {d.readBack && <ReadBackLine id={readBackId} readBack={d.readBack} />}
+    </span>
+  );
+}
+
+/** The calendar button and the browser's own picker behind it (a hidden native input, opened with showPicker). */
+function DayPicker({
+  value, min, max, disabled, ariaLabel, onPick,
+}: {
+  value: string | null | undefined;
+  min?: string;
+  max?: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+  onPick: (day: string) => void;
+}) {
+  const t = useT(KIT_MESSAGES);
+  const picker = useRef<HTMLInputElement>(null);
+
+  function openPicker() {
+    const el = picker.current;
+    if (!el) return;
+    try {
+      el.showPicker();
+    } catch {
+      el.focus();
+      el.click();
+    }
+  }
+
+  return (
+    <>
       <button
         type="button"
         tabIndex={-1}
@@ -211,21 +251,6 @@ export function DateField({
       >
         <CalendarDays size={15} />
       </button>
-      {readBack && (
-        <span
-          id={readBackId}
-          data-testid="date-read-back"
-          aria-live="polite"
-          style={{
-            position: "absolute", top: "100%", left: 0, zIndex: 2, marginTop: SPACE["2xs"], padding: `${SPACE["2xs"]} ${SPACE.sm}`,
-            borderRadius: 4, border: `1px solid ${"error" in readBack ? K.dangerBorder : K.line}`, background: K.card,
-            boxShadow: K.shadowSm, fontSize: TYPE.caption, whiteSpace: "nowrap", pointerEvents: "none",
-            color: "error" in readBack ? K.danger : K.body,
-          }}
-        >
-          {"error" in readBack ? t(readBack.error) : t("dateReadsAs", readBack.words)}
-        </span>
-      )}
       {/* The browser's picker only: never visible, never focused by Tab; its locale text is never shown. */}
       <input
         ref={picker}
@@ -236,15 +261,33 @@ export function DateField({
         min={min}
         max={max}
         disabled={disabled}
-        onChange={(e) => {
-          setDraft(null);
-          onChange(e.target.value);
-        }}
+        onChange={(e) => onPick(e.target.value)}
         style={{
           position: "absolute", bottom: 0, right: 0, width: 1, height: 1, opacity: 0, pointerEvents: "none",
           border: 0, padding: 0,
         }}
       />
+    </>
+  );
+}
+
+/** The read-back line under the box while a day is being typed: the day in words, or why the text is not a day. */
+function ReadBackLine({ id, readBack }: { id: string; readBack: NonNullable<ReturnType<typeof dateReadBack>> }) {
+  const t = useT(KIT_MESSAGES);
+  const error = "error" in readBack ? readBack.error : null;
+  return (
+    <span
+      id={id}
+      data-testid="date-read-back"
+      aria-live="polite"
+      style={{
+        position: "absolute", top: "100%", left: 0, zIndex: 2, marginTop: SPACE["2xs"], padding: `${SPACE["2xs"]} ${SPACE.sm}`,
+        borderRadius: 4, border: `1px solid ${error ? K.dangerBorder : K.line}`, background: K.card,
+        boxShadow: K.shadowSm, fontSize: TYPE.caption, whiteSpace: "nowrap", pointerEvents: "none",
+        color: error ? K.danger : K.body,
+      }}
+    >
+      {error ? t(error) : t("dateReadsAs", (readBack as { words: string }).words)}
     </span>
   );
 }

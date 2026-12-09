@@ -1,0 +1,144 @@
+// UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
+"use client";
+// app/_kit/core/KitGalleryForms.tsx
+// The kit gallery's form entries (core/KitGallery.tsx renders them): the form controls in their states (AA-994 S6a),
+// the RoleGate (AA-1240) and the typed fields (AA-1242: the DateField read-back, the CountrySelect). Split out of
+// KitGallery.tsx to keep it under the file-size limit (AA-1097 code health). Local state only, nothing is sent.
+
+import { useState } from "react";
+import { Button } from "./Buttons";
+import { CountrySelect } from "./CountrySelect";
+import { DateField } from "./DateField";
+import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
+import { WriteOnly } from "./ReadOnly";
+import { RoleGate } from "./RoleGate";
+import { K, RADIUS, SPACE, TYPE } from "./tokens";
+import { GALLERY_MESSAGES } from "./kitGallery.messages";
+import { useT } from "./useI18n";
+
+const GRID: React.CSSProperties = {
+  display: "grid", gap: SPACE.md, gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", minWidth: 0,
+};
+
+/** The form controls in their states; local state only, nothing is sent. */
+export function FormDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const [name, setName] = useState(() => t("formNameValue"));
+  const [code, setCode] = useState("HAN-0");
+  const [currency, setCurrency] = useState("USD");
+  const [day, setDay] = useState("2026-11-14");
+  const [note, setNote] = useState("");
+  const [notify, setNotify] = useState(true);
+  const [pay, setPay] = useState("card");
+  return (
+    <div style={GRID}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("formName")} required hint={t("formNameHint")}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label={t("formCode")} required error={code.length < 6 ? t("formCodeError") : undefined}>
+          <Input value={code} onChange={(e) => setCode(e.target.value)} />
+        </Field>
+        <Field label={t("formCurrency")}>
+          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}
+            options={[{ value: "USD", label: "USD" }, { value: "EUR", label: "EUR" }, { value: "VND", label: "VND" }]} />
+        </Field>
+        <Field label={t("formStart")}>
+          <DateField value={day} onChange={setDay} style={{ height: 40, width: "100%" }} />
+        </Field>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("formNote")} hint={t("formNoteHint")}>
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("formNotePlaceholder")} />
+        </Field>
+        <Field label={t("formLockedLabel")} locked hint={t("formLockedHint")}>
+          <Input value="BK-2026-0142" disabled readOnly />
+        </Field>
+        <Field label={t("formPay")} as="div">
+          <div style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap" }}>
+            {(["card", "transfer"] as const).map((v) => (
+              <Radio key={v} name="kit-gallery-pay" value={v} checked={pay === v} onChange={() => setPay(v)}
+                label={t(v === "card" ? "formPayCard" : "formPayTransfer")} />
+            ))}
+          </div>
+        </Field>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+          <Checkbox checked={notify} onChange={(e) => setNotify(e.target.checked)} label={t("formNotify")} />
+          <Checkbox checked={false} indeterminate onChange={() => {}} label={t("formSome")} />
+          <Checkbox checked disabled onChange={() => {}} label={t("formDisabled")} />
+        </div>
+        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+          <Input size="sm" placeholder={t("formSmall")} aria-label={t("formSmall")} style={{ width: 180 }} />
+          <Select size="sm" aria-label={t("formStatus")} placeholder={t("formAnyStatus")} defaultValue=""
+            options={[{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }]} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** AA-1240: the same small form behind a "change" gate (values visible, fields disabled, Save hidden) and a "see"
+ *  gate (the panel only). Local state only, nothing is sent. */
+export function RoleGateDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const form = (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+      <Field label={t("roleGatePrefix")}>
+        <Input defaultValue="NWD" />
+      </Field>
+      <Field label={t("roleGateTerms")}>
+        <Textarea defaultValue={t("roleGateTermsValue")} rows={2} />
+      </Field>
+      <WriteOnly>
+        <span><Button variant="primary">{t("roleGateSave")}</Button></span>
+      </WriteOnly>
+    </div>
+  );
+  return (
+    <div style={GRID}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("roleGateChangeNote")}</span>
+        <RoleGate allowed={false} role={t("roleGateRole")} holder={t("roleGateHolder")} action={{ onClick: () => {} }}>
+          {form}
+        </RoleGate>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("roleGateSeeNote")}</span>
+        <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card }}>
+          <RoleGate allowed={false} need="see" role={t("roleGateRole")} holder={t("roleGateHolder")}
+            action={{ label: t("roleGateSeeAction"), onClick: () => {} }}>
+            {form}
+          </RoleGate>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** AA-1242: a DateField in a narrow wrapper (the calendar button stays at the box's edge) and the CountrySelect. */
+export function TypedFieldsDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const [day, setDay] = useState("2026-11-03");
+  const [dest, setDest] = useState("LA");
+  const [nat, setNat] = useState("");
+  return (
+    <div style={GRID}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("typedDate")} hint={t("typedDateHint")}>
+          <DateField value={day} onChange={setDay} wrapperStyle={{ width: 200, maxWidth: "100%" }} />
+        </Field>
+        <Field label={t("typedNationality")}>
+          <CountrySelect value={nat} onChange={(e) => setNat(e.target.value)} />
+        </Field>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("typedDestination")} hint={t("typedDestinationHint")}>
+          <CountrySelect value={dest} onChange={(e) => setDest(e.target.value)} allowed={["KH", "LA", "TH", "VN"]} />
+        </Field>
+        <Field label={t("typedStored")} hint={t("typedStoredHint")}>
+          <CountrySelect value="JP" onChange={() => {}} allowed={["KH", "LA", "TH", "VN"]} />
+        </Field>
+      </div>
+    </div>
+  );
+}

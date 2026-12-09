@@ -28,6 +28,7 @@ import { Lock } from "lucide-react";
 import { LinkButton } from "./Buttons";
 import { KitLink } from "./KitLink";
 import { ReadOnlyProvider } from "./ReadOnly";
+import type { Translator } from "./i18n";
 import { ROLE_GATE_MESSAGES } from "./roleGate.messages";
 import { K, RADIUS, SPACE, TEXT, TYPE, sans } from "./tokens";
 import { useT } from "./useI18n";
@@ -95,28 +96,45 @@ export function RoleLockNote({
 }) {
   const t = useT(ROLE_GATE_MESSAGES);
   const name = holder?.trim() || "";
-  const label = action?.label || (name ? t("askHolder", name) : t("askOwner"));
-  const actionNode = action ? <RoleGateActionLink action={action} label={label} /> : null;
-  const who = name ? t("holder", name) : "";
+  const parts = {
+    testId,
+    sentence: t(need === "see" ? "onlySee" : "onlyChange", role),
+    who: name ? t("holder", name) : "",
+    action: action ? <RoleGateActionLink action={action} label={actionLabel(t, action, name)} /> : null,
+  };
+  return need === "see" ? <LockedPanel {...parts} /> : <LockedBand {...parts} />;
+}
 
-  if (need === "see") {
-    return (
-      <div
-        data-testid={testId}
-        data-role-gate="hidden"
-        role="note"
-        style={{
-          display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: SPACE.sm,
-          padding: `${SPACE["3xl"]} ${SPACE.xl}`, fontFamily: sans, color: K.muted,
-        }}
-      >
-        <Lock size={28} aria-hidden="true" style={{ color: K.muted2 }} />
-        <p style={{ margin: 0, ...TEXT.h3, fontWeight: 600, color: K.ink }}>{t("onlySee", role)}</p>
-        {who && <p style={{ margin: 0, ...TEXT.small, maxWidth: 420 }}>{who}</p>}
-        {actionNode && <div style={{ marginTop: SPACE.xs }}>{actionNode}</div>}
-      </div>
-    );
-  }
+type NoteParts = { testId: string; sentence: string; who: string; action: ReactNode };
+
+function actionLabel(t: Translator<typeof ROLE_GATE_MESSAGES.en>, action: RoleGateAction, name: string): string {
+  if (action.label) return action.label;
+  return name ? t("askHolder", name) : t("askOwner");
+}
+
+/** need="see": a centred panel in place of the content. */
+function LockedPanel({ testId, sentence, who, action }: NoteParts) {
+  return (
+    <div
+      data-testid={testId}
+      data-role-gate="hidden"
+      role="note"
+      style={{
+        display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: SPACE.sm,
+        padding: `${SPACE["3xl"]} ${SPACE.xl}`, fontFamily: sans, color: K.muted,
+      }}
+    >
+      <Lock size={28} aria-hidden="true" style={{ color: K.muted2 }} />
+      <p style={{ margin: 0, ...TEXT.h3, fontWeight: 600, color: K.ink }}>{sentence}</p>
+      {who && <p style={{ margin: 0, ...TEXT.small, maxWidth: 420 }}>{who}</p>}
+      {action && <div style={{ marginTop: SPACE.xs }}>{action}</div>}
+    </div>
+  );
+}
+
+/** need="change": one band above the readable content. */
+function LockedBand({ testId, sentence, who, action }: NoteParts) {
+  const t = useT(ROLE_GATE_MESSAGES);
   return (
     <div
       data-testid={testId}
@@ -129,10 +147,10 @@ export function RoleLockNote({
     >
       <Lock size={15} aria-hidden="true" style={{ color: K.muted, flex: "none" }} />
       <span style={{ minWidth: 0 }}>
-        <strong style={{ fontWeight: 600, color: K.ink }}>{t("onlyChange", role)}</strong> {t("youCanRead")}
+        <strong style={{ fontWeight: 600, color: K.ink }}>{sentence}</strong> {t("youCanRead")}
         {who ? ` ${who}` : ""}
       </span>
-      {actionNode && <span style={{ marginLeft: "auto" }}>{actionNode}</span>}
+      {action && <span style={{ marginLeft: "auto" }}>{action}</span>}
     </div>
   );
 }

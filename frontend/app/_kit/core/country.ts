@@ -92,14 +92,16 @@ export function countryChoices(
   const out: CountryChoice[] = offered
     .map((code) => ({ code, name: countryName(code, lang), selectable: true }))
     .sort((a, b) => collator.compare(a.name, b.name) || a.code.localeCompare(b.code));
-  const raw = typeof options.current === "string" ? options.current.trim() : "";
-  const current = countryCode(raw) || raw;
-  if (current && !offered.includes(current)) {
-    const known = KNOWN.has(current);
-    out.push({
-      code: current, name: known ? countryName(current, lang) : current, selectable: false,
-      reason: known ? "not_offered" : "unknown",
-    });
-  }
+  const kept = keptChoice(options.current, offered, lang);
+  if (kept) out.push(kept);
   return out;
+}
+
+/** The stored value as a last, not selectable choice when the picker does not offer it; null otherwise. */
+function keptChoice(value: string | null | undefined, offered: readonly string[], lang: Lang): CountryChoice | null {
+  const raw = typeof value === "string" ? value.trim() : "";
+  const current = countryCode(raw) || raw;
+  if (!current || offered.includes(current)) return null;
+  if (KNOWN.has(current)) return { code: current, name: countryName(current, lang), selectable: false, reason: "not_offered" };
+  return { code: current, name: current, selectable: false, reason: "unknown" };
 }
