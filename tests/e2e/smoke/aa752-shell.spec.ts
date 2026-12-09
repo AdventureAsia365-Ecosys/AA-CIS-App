@@ -173,7 +173,7 @@ test.describe('AA-752 — admin shell', { tag: '@staff' }, () => {
       await page.getByTestId('sidebar-collapse').click();
       await expect(rail).toHaveAttribute('data-collapsed', 'true', { timeout: 5000 });
       await expect(page.getByTestId('nav-group-platform-toggle')).toHaveCount(0);
-      await expect(page.getByTestId('nav-group-platform').getByRole('button', { name: 'Jobs' })).toBeVisible();
+      await expect(page.getByTestId('nav-group-platform').getByRole('link', { name: 'Jobs' })).toBeVisible();
     } finally {
       await context.close();
     }

@@ -28,12 +28,17 @@
 //
 // AA-1037 (root ADR 0019 d9): the Trade group's items are pages of Booking admin; they open in the same tab (adminNav
 // followExternal, a full page load) with the arrow mark of an outside link, and are never the active item.
+//
+// AA-1230 (S300 audit K-3): the logo and every nav item are links (next/link; an outside page a plain <a>, a same-tab
+// full load), not buttons that push the router, so staff can middle-click, Ctrl-click or copy a nav item's link. A click
+// still closes the phone drawer (onNavigate).
 
 import { useEffect } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, CalendarCheck, ChevronsLeft, ChevronsRight, Map as MapIcon } from "lucide-react";
 import { LOGO_SRC } from "./core/brand";
-import { activeGroup, followExternal, isActiveEntry, visibleGroups, type NavEntry, type NavGroup } from "./adminNav";
+import { activeGroup, isActiveEntry, visibleGroups, type NavEntry, type NavGroup } from "./adminNav";
 import { APP_LINKS, type AppId, type AppLink } from "@/lib/apps";
 import { useNavGroups, useSidebarCollapsed } from "./core/useSidebar";
 import { NavGroup as KitNavGroup } from "./core/NavGroup";
@@ -48,7 +53,6 @@ import { SHELL_MESSAGES } from "./shell.messages";
 import { K, alpha, sans, serif, SPACE, TYPE } from "./core/tokens";
 
 export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () => void; drawerOpen?: boolean }) {
-  const router = useRouter();
   const pathname = usePathname();
   const { role } = useAdminIdentity();
   const [collapsed, setCollapsed] = useSidebarCollapsed();
@@ -82,16 +86,8 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
   const current = activeGroup(pathname);
   const navGroups = useNavGroups("cis-admin", current ? navGroupId(current.label) : null, pathname);
 
-  function go(href: string) {
-    router.push(href);
-    onNavigate?.();
-  }
-
-  // A nav entry: a CIS route through the router, another app's page (AA-1037 Trade) as a same-tab full load.
-  function openEntry(entry: NavEntry) {
-    if (!followExternal(entry)) router.push(entry.href);
-    onNavigate?.();
-  }
+  // A click on a nav link closes the phone drawer; the link itself navigates (next/link, or a full load outside CIS).
+  const navigated = () => onNavigate?.();
 
   return (
     <aside
@@ -112,14 +108,15 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
     >
       {/* Brand → the role's landing page (AA-1190: My work for most roles; a fixed Overview redirected the others) */}
       <div style={{ paddingBottom: SPACE.lg, borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-        <button
-          onClick={() => go(landingPage(role))}
+        <Link
+          href={landingPage(role)}
+          onClick={navigated}
           data-testid="sidebar-logo"
           title={t("logoTitle")}
           aria-label={t("logoAria")}
           style={{
             display: "flex", alignItems: "center", gap: 10, width: "100%",
-            background: "none", border: "none", cursor: "pointer", padding: 0,
+            background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "none",
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -137,7 +134,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
               {t("adminSubtitle")}
             </span>
           </span>
-        </button>
+        </Link>
       </div>
 
       <div data-testid="sidebar-scroll" style={{
@@ -151,7 +148,7 @@ export function Sidebar({ onNavigate, drawerOpen = false }: { onNavigate?: () =>
           {groups.map((group, i) => {
             const id = navGroupId(group.label);
             return (
-              <NavGroupBlock key={group.label} group={group} pathname={pathname} pending={pending} go={openEntry}
+              <NavGroupBlock key={group.label} group={group} pathname={pathname} pending={pending} onNavigate={navigated}
                 open={navGroups.isOpen(id)} onToggle={() => navGroups.toggle(id)} rail={rail}
                 spaceAbove={groupSpaceAbove(group, groups[i - 1], rail)} />
             );
@@ -208,8 +205,8 @@ function groupSpaceAbove(group: NavGroup, prev: NavGroup | undefined, rail: bool
   return groupHasTitle(prev) || groupHasTitle(group) ? 16 : 6;
 }
 
-function NavGroupBlock({ group, pathname, pending, go, spaceAbove, open, onToggle, rail }: {
-  group: NavGroup; pathname: string; pending: number | null | undefined; go: (entry: NavEntry) => void;
+function NavGroupBlock({ group, pathname, pending, onNavigate, spaceAbove, open, onToggle, rail }: {
+  group: NavGroup; pathname: string; pending: number | null | undefined; onNavigate: () => void;
   spaceAbove: number; open: boolean; onToggle: () => void; rail: boolean;
 }) {
   const navLabel = useNavLabel();
@@ -232,7 +229,7 @@ function NavGroupBlock({ group, pathname, pending, go, spaceAbove, open, onToggl
           entry={n}
           active={isActiveEntry(n, pathname)}
           badge={badgeOf(n)}
-          onClick={() => go(n)}
+          onClick={onNavigate}
         />
       ))}
     </KitNavGroup>
@@ -287,6 +284,11 @@ function navItemLook(active: boolean): React.CSSProperties {
     : { background: "transparent", color: "var(--aa-side-text)", fontWeight: 500 };
 }
 
+/** AA-1230: a nav item is a link: next/link inside CIS, a plain <a> for another app's page (a same-tab full load). */
+function NavAnchor({ external, href, ...rest }: { external?: boolean; href: string } & React.ComponentProps<"a">) {
+  return external ? <a href={href} {...rest} /> : <Link href={href} {...rest} />;
+}
+
 function NavItem({ entry, active, badge, onClick }: {
   entry: NavEntry; active: boolean; badge?: number; onClick: () => void;
 }) {
@@ -298,7 +300,9 @@ function NavItem({ entry, active, badge, onClick }: {
   // ("Review 12 waiting"). The aria-label stays because the icon rail hides the label text.
   const name = badgeText == null ? label : t("navItemCount", label, badgeText);
   return (
-    <button
+    <NavAnchor
+      external={entry.external}
+      href={entry.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       data-external={entry.external ? "true" : undefined}
@@ -307,7 +311,7 @@ function NavItem({ entry, active, badge, onClick }: {
       aria-label={name}
       style={{
         display: "flex", alignItems: "center", gap: 10, width: "100%",
-        padding: "8px 10px", borderRadius: 7, border: "none",
+        padding: "8px 10px", borderRadius: 7, border: "none", textDecoration: "none", boxSizing: "border-box",
         ...navItemLook(active),
         fontSize: TYPE.small, cursor: "pointer",
         textAlign: "left" as const, fontFamily: sans, position: "relative",
@@ -347,6 +351,6 @@ function NavItem({ entry, active, badge, onClick }: {
           padding: "0 5px", flexShrink: 0,
         }}>{badgeText}</span>
       )}
-    </button>
+    </NavAnchor>
   );
 }

@@ -5,9 +5,7 @@
 // the month (spent, forecast, budget); the AI gateway (today against each app's daily cap, the range by connection).
 
 import Link from "next/link";
-import { Line, LineChart, ReferenceLine, ResponsiveContainer, YAxis } from "recharts";
-import { Badge, DataTable, K, useLang, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
-import { useChartColors } from "../../../_kit/useTheme";
+import { Badge, DataTable, K, Sparkline, useLang, type ColumnDef, type SparkMark, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
   fmtNum, fmtPct, headroom, inApps, levelTone, sortingParam, tableSorting, withSort, yTop, type Ai,
   type AiConn, type Cost, type Jobs, type Queue, type ResourceTile, type Section, type View, type SetView,
@@ -93,23 +91,16 @@ export function JobsCard({ section, view, setView }: { section: Section<Jobs>; v
 
 // ── shared resources ────────────────────────────────────────────────────────────────────────────────────────────
 
+// AA-1232 (S300 audit Q14): the kit Sparkline (aria-hidden drawing, a text summary, no tab stop), the first chart slot
+// for the line and the status roles for the warn (dashed) and crit limit lines, on a 0-based scale up to the highest
+// of the values and the limits.
 function Spark({ tile }: { tile: ResourceTile }) {
-  const c = useChartColors({ line: "--aa-accent", warn: "--aa-amber", crit: "--aa-red" });
   if (!tile.series?.length) return null;
-  const rows = tile.series.map((v, i) => ({ i, v }));
-  const top = yTop(tile.series, [tile.warn, tile.crit]);
-  return (
-    <div style={{ height: 44 }} aria-hidden>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 2, right: 2, left: 2, bottom: 2 }} accessibilityLayer={false}>
-          <YAxis hide domain={[0, top]} />
-          {tile.warn != null && <ReferenceLine y={tile.warn} stroke={c.warn} strokeDasharray="4 3" />}
-          {tile.crit != null && <ReferenceLine y={tile.crit} stroke={c.crit} />}
-          <Line dataKey="v" stroke={c.line} strokeWidth={1.4} dot={false} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  );
+  const marks: SparkMark[] = [];
+  if (tile.warn != null) marks.push({ value: tile.warn, tone: "warning" });
+  if (tile.crit != null) marks.push({ value: tile.crit, tone: "danger" });
+  return <Sparkline values={tile.series} height={44} min={0} max={yTop(tile.series, [tile.warn, tile.crit])}
+    marks={marks} strokeWidth={1.4} format={(n) => fmtNum(n)} testId={`status-res-${tile.id}-spark`} />;
 }
 
 /** The limit lines under a tile: "warn 20 % = 4 GiB" on the free storage share (CIS 477), else "warn 70". */

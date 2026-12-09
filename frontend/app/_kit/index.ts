@@ -33,6 +33,12 @@ export { useMediaQuery, useIsPhone, PHONE_QUERY } from "./core/useMediaQuery";
 // money / date text and their pure formatters, and the gallery that shows them (admin Settings → UI kit).
 export { Section } from "./core/Section";
 export { KpiTile, deltaTone, sparkPoints, type KpiDelta, type KpiTarget } from "./core/KpiTile";
+// AA-1232: the validated chart tokens and chrome (series slots, grid, axis, label, tooltip) and the kit Sparkline
+// (aria-hidden drawing + a text summary).
+export {
+  CHART, CHART_LABEL_SIZE, CHART_PAIRS_MAX, CHART_SERIES, CHART_TOOLTIP, seriesColor,
+} from "./core/chart";
+export { Sparkline, sparkRange, type SparkMark, type SparklineProps } from "./core/Sparkline";
 // AA-1234 (root D5 "Today inbox"): the NeedsYouNow list of a Today page, its pure rules, and the kit link (an app sets
 // next/link once with KitLinkProvider).
 export {
@@ -105,7 +111,6 @@ export * from "./api";
 export { langStore, LANG_COOKIE } from "./i18n";
 export { SHELL_MESSAGES } from "./shell.messages";
 export { NAV_MESSAGES } from "./nav.messages";
-export { CHART_TOOLTIP } from "./chart";
 // AA-1006 — CIS-local names for the `--aa-*` colours K does not name (on-solid, dark surface, link blue…).
 export { KX } from "./adminTokens";
 

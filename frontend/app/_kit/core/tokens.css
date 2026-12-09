@@ -214,6 +214,19 @@
   --aa-btn-drop-base:  transparent;
   /* The 1px edge: the accent mixed towards black by this amount (a tenant accent gets the same edge). */
   --aa-btn-edge:       14%;
+  /* Chart series (AA-1232, S300 UI audit 6.6 "Data-visualisation palette (validated)"): categorical slots in a fixed
+     order, each 3:1 or more against the card and the page canvas, adjacent slots told apart with colour-vision
+     deficiency too (lib/tokensContrast.test.mjs checks both). Gold is slot 2 in a darker step: the brand gold is 2.50:1
+     on white. A chart takes the slots in order and never reorders them; a chart that compares every pair (scatter,
+     map) uses slots 1 to 3 only. Status in a chart (a limit, an error count) uses the status roles, never a slot. */
+  --aa-chart-1:        #2B6CB0;   /* ink blue */
+  --aa-chart-2:        #B57A12;   /* AA gold, darker */
+  --aa-chart-3:        #D0577E;   /* rose */
+  --aa-chart-4:        #3C8A2E;   /* green */
+  --aa-chart-5:        #6A4FC9;   /* violet */
+  --aa-chart-6:        #008C7E;   /* teal */
+  --aa-chart-7:        #C2532D;   /* brick */
+  --aa-chart-8:        #9B3FB0;   /* plum */
 }
 
 /* ── DARK (explicit dark OR system dark with no stored choice) ─────────────────
@@ -354,6 +367,15 @@
   --aa-btn-drop-far:   0%;
   --aa-btn-drop-base:  rgba(0, 0, 0, 0.50);
   --aa-btn-edge:       14%;
+  /* Chart series (AA-1232): the same eight hues, lighter for the dark surfaces. */
+  --aa-chart-1:        #4F8FDB;
+  --aa-chart-2:        #C98C26;
+  --aa-chart-3:        #E2709C;
+  --aa-chart-4:        #4FAF3C;
+  --aa-chart-5:        #8F7AE8;
+  --aa-chart-6:        #1FA898;
+  --aa-chart-7:        #E06B42;
+  --aa-chart-8:        #BC6DD0;
 }
 
 /* ── Role tier (AA-1227, S300 UI audit 5.4 "calm ink, warm paper, gold as a signature") ──────────────────────────────
@@ -390,6 +412,14 @@ body,
      same step. */
   --aa-fill-accent:           var(--aa-accent);
   --aa-fill-accent-hover:     color-mix(in srgb, var(--aa-accent) 90%, #000000);
+  /* Chart chrome (AA-1232): gridlines, the axis line, tick and legend labels, and the tooltip (a dark panel in both
+     themes, like the sidebar). The series colours are --aa-chart-1 to -8 in each theme block. Text never takes a
+     series colour. */
+  --aa-chart-grid:            var(--aa-line2);
+  --aa-chart-axis:            var(--aa-border-input);
+  --aa-chart-label:           var(--aa-muted);
+  --aa-chart-tooltip-bg:      var(--aa-side-bg);
+  --aa-chart-tooltip-fg:      var(--aa-on-dark);
 }
 
 /* Inside an app shell (core/ShellFrame.tsx, data-kit-shell="frame") the page canvas is the v2 surface-page: every

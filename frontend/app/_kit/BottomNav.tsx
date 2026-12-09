@@ -5,8 +5,12 @@
 // target is ≥ 44px tall; the active item is gold. "More" opens the existing off-canvas drawer.
 // AA-883 — items are filtered by role (lib/rbac.ts canSeePage, same rule as the sidebar), so a
 // reviewer / content user no longer gets Overview and Jobs buttons that only redirect them away.
+// AA-1230 (S300 audit K-1, K-3): the items are links (next/link), and the Review count sits after the label in the DOM
+// (drawn on the icon's corner), so the visible words read "Review 12" and the name "Review 12 waiting" holds them in
+// order (WCAG 2.5.3 label in name; the count used to come first and the name was only "Review").
 
-import { useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Gauge, ClipboardList, Inbox, Library, ListChecks, Menu } from "lucide-react";
 import { K, SPACE, TYPE } from "./core/tokens";
 import { navActive, useNavLabel } from "./adminNav";
@@ -27,7 +31,6 @@ const ITEMS = [
 ] as const;
 
 export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
-  const router = useRouter();
   const pathname = usePathname();
   const { role } = useAdminIdentity();
   const items = ITEMS.filter((it) =>
@@ -43,23 +46,21 @@ export function BottomNav({ onOpenMore }: { onOpenMore: () => void }) {
       {items.map((it) => {
         const Icon = it.icon;
         const active = navActive({ href: it.href }, pathname);
-        const showBadge = "badge" in it && it.badge && pending;
+        const label = navLabel(it.label);
+        const count = "badge" in it && it.badge && pending ? (pending > 99 ? "99+" : String(pending)) : null;
         return (
-          <button
+          <Link
             key={it.href}
-            onClick={() => router.push(it.href)}
+            href={it.href}
             aria-current={active ? "page" : undefined}
-            aria-label={navLabel(it.label)}
+            aria-label={count ? t("navItemCount", label, count) : undefined}
             style={bnBtn(active)}
           >
-            <span style={{ position: "relative", display: "flex" }}>
-              <Icon size={20} />
-              {showBadge ? (
-                <span style={bnBadge}>{pending! > 99 ? "99+" : pending}</span>
-              ) : null}
-            </span>
-            <span style={{ fontSize: TYPE.caption, fontWeight: active ? 600 : 500 }}>{navLabel(it.label)}</span>
-          </button>
+            <Icon size={20} aria-hidden="true" />
+            <span style={{ fontSize: TYPE.caption, fontWeight: active ? 600 : 500 }}>{label}</span>
+            {count && " "}
+            {count && <span data-testid="bottom-nav-badge" style={bnBadge}>{count}</span>}
+          </Link>
         );
       })}
       <button onClick={onOpenMore} aria-label={t("moreNavigation")} style={bnBtn(false)}>
@@ -75,11 +76,14 @@ function bnBtn(active: boolean): React.CSSProperties {
     flex: 1, minHeight: 44, display: "flex", flexDirection: "column", alignItems: "center",
     justifyContent: "center", gap: SPACE["2xs"], border: "none", background: "transparent",
     cursor: "pointer", color: active ? K.accentDeep : K.muted, padding: "6px 2px",
+    position: "relative", textDecoration: "none",
   };
 }
 
+// On the icon's top right corner, where it sat when it was the icon's child (top -5, right -8): the 20 px icon is
+// centred, so its right edge is the centre line + 10 px; in the 60 px bar the icon starts 11 px down.
 const bnBadge: React.CSSProperties = {
-  position: "absolute", top: -5, right: -8,
+  position: "absolute", top: 6, left: "calc(50% + 4px)",
   background: K.danger, color: K.onDanger,
   borderRadius: 999, fontSize: 8.5, fontWeight: 700,
   minWidth: 14, height: 14, display: "grid", placeItems: "center", padding: "0 3px",

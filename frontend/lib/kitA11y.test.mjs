@@ -18,6 +18,10 @@
 //   7. CIS admin shell (Topbar, Sidebar, NotificationsBell; not core) and the Photos page (AA-1393 axe follow-up): every
 //      aria-label holds the control's visible words in order, checked the way axe does (tokens, contiguous), EN + VI;
 //      the Photos drop-downs are named and its in-text job links are underlined.
+//   8. AA-1230 (S300 audit P1-07): the DataTable loader is a role="status" region (axe aria-prohibited-attr), a blank
+//      header (an actions column) reads "Actions" to a screen reader (empty-table-header), the NavGroup header is 32 px
+//      or more (target-size), the CIS sidebar logo and items and the bottom nav items are links, and the bottom nav
+//      Review count sits after its label inside the name (label-content-name-mismatch).
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -352,4 +356,70 @@ test("the Photos page names its drop-downs and underlines its in-text links", ()
   }
   assert.match(src, /const inTextLink = \{[^}]*textDecoration: "underline"/);
   assert.doesNotMatch(src, /<a href=\{`\/admin\/jobs[^>]*style=\{\{ color: K\.accentDeep/, "no colour-only job link");
+});
+
+// ── 8. AA-1230 kit-level defects ─────────────────────────────────────────────────────────────────────────────────
+
+test("the DataTable loader is a status region, so its name is allowed (both layouts' markup)", () => {
+  const html = table({ loading: true });
+  const loader = html.match(/<div[^>]*aria-busy="true"[^>]*>/)?.[0] ?? "";
+  assert.match(loader, /role="status"/, loader);
+  assert.match(loader, /aria-label="Loading"/);
+  const src = readFileSync(join(CORE, "DataTable.tsx"), "utf8");
+  const busy = [...src.matchAll(/<div[^>]*aria-busy="true"[^>]*>/g)].map(([m]) => m);
+  assert.equal(busy.length, 2, "the phone card loader and the table loader");
+  for (const tag of busy) assert.match(tag, /role="status"/, tag);
+});
+
+test("a blank header (an actions column) reads Actions to a screen reader; a named header is unchanged", () => {
+  const cols = [...COLUMNS, { id: "act", header: "", cell: () => h("button", { type: "button" }, "Open") }];
+  const html = table({ columns: cols });
+  const ths = [...html.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(([, inner]) => inner);
+  assert.equal(ths.length, 2);
+  assert.match(ths[0], />Trip</);
+  assert.match(ths[1], /<span style="[^"]*position:absolute[^"]*clip:rect\(0, 0, 0, 0\)[^"]*">Actions<\/span>/, ths[1]);
+  assert.equal(D.columnLabel("", "act", "Actions"), "Actions");
+  assert.equal(D.columnLabel("  ", "act", "Actions"), "Actions");
+  assert.equal(D.columnLabel("Trip", "name", "Actions"), "Trip");
+  assert.equal(D.columnLabel(undefined, "name", "Actions"), "name");
+  assert.equal(M.KIT_MESSAGES.vi.actionsColumn, "Thao tác");
+  const store = { subscribe: () => () => {}, getSnapshot: () => "vi", setLang: () => {} };
+  const vi = render(h(I.I18nProvider, { store, initialLang: "vi" }, h(D.DataTable, { data: ROWS, columns: cols, tableId: "t", getRowId: (r) => r.id, searchable: false })));
+  assert.match(vi, />Thao tác<\/span><\/span><\/th>/);
+});
+
+test("the nav group header is a 32 px target (WCAG 2.5.8), whatever padding an app gives it", async () => {
+  const N = await import(pathToFileURL(join(dir, "NavGroup.mjs")).href);
+  assert.ok(N.NAV_GROUP_HEADER_MIN_HEIGHT >= 24);
+  assert.equal(N.NAV_GROUP_HEADER_MIN_HEIGHT, 32);
+  const html = render(h(N.NavGroupHeader, { label: "Pipeline", open: true, onToggle: () => {}, style: { padding: "14px 20px 4px" } }));
+  assert.match(html, /min-height:32px/);
+  assert.match(html, /box-sizing:border-box/);
+  assert.match(html, /padding:14px 20px 4px/, "an app's padding still applies");
+});
+
+test("the CIS sidebar logo and nav items are links; an outside page is a plain same-tab <a>", () => {
+  const side = SHELL_SRC("Sidebar.tsx");
+  assert.match(side, /import Link from "next\/link";/);
+  assert.doesNotMatch(side, /useRouter|router\.push/, "no router push behind a button");
+  assert.match(side, /<Link\s+href=\{landingPage\(role\)\}/);
+  assert.match(side, /return external \? <a href=\{href\} \{\.\.\.rest\} \/> : <Link href=\{href\} \{\.\.\.rest\} \/>;/);
+  assert.match(side, /<NavAnchor\s+external=\{entry\.external\}\s+href=\{entry\.href\}/);
+  assert.doesNotMatch(side.slice(side.indexOf("<NavAnchor")), /^\s*target=/m, "an outside nav item opens in the same tab");
+  const css = readFileSync(join(FRONTEND, "app", "globals.css"), "utf8");
+  assert.match(css, /\.aa-shell-sidebar\[data-collapsed="true"\] nav a,/, "the icon rail centres link items too");
+});
+
+test("the bottom nav items are links and the Review count follows its label inside the name", () => {
+  const src = SHELL_SRC("BottomNav.tsx");
+  assert.match(src, /<Link\s+key=\{it\.href\}\s+href=\{it\.href\}/);
+  assert.doesNotMatch(src, /router\.push/);
+  assert.match(src, /aria-label=\{count \? t\("navItemCount", label, count\) : undefined\}/);
+  const order = ["{label}</span>", '{count && " "}', "{count && <span"].map((x) => src.indexOf(x));
+  assert.ok(order.every((i) => i > 0) && order[0] < order[1] && order[1] < order[2], "label, space, count in DOM order");
+  for (const lang of ["en", "vi"]) {
+    const m = SH[lang];
+    assert.ok(labelInName("Review 12", m.navItemCount("Review", "12")), `bottom nav (${lang})`);
+    assert.ok(labelInName(m.more, m.moreNavigation), `more (${lang})`);
+  }
 });
