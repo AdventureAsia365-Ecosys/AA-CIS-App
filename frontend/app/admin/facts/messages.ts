@@ -6,8 +6,6 @@ import { defineMessages } from "../../_kit/core/i18n";
 export const FM = defineMessages(
   {
     title: "Facts",
-    cisContent: "CIS Content",
-    assets: "Assets",
     description:
       "Sourced facts the writer may cite in every agency's posts: prices, seasons, visa and entry rules, transfer times, booking terms. An agency's own fact on the same subject (kind, subject and country) replaces the platform fact for that agency. A fact past its valid-until date is no longer offered.",
     refresh: "Refresh",
@@ -87,8 +85,6 @@ export const FM = defineMessages(
   },
   {
     title: "Dữ kiện",
-    cisContent: "Nội dung CIS",
-    assets: "Tài sản",
     description:
       "Dữ kiện có nguồn mà bộ viết được trích dẫn trong bài của mọi đại lý: giá, mùa, quy định visa và nhập cảnh, thời gian di chuyển, điều khoản đặt chỗ. Dữ kiện riêng của một đại lý cùng chủ đề (loại, chủ đề và quốc gia) thay thế dữ kiện nền tảng cho đại lý đó. Dữ kiện đã quá ngày hiệu lực sẽ không còn được dùng.",
     refresh: "Làm mới",

@@ -3,7 +3,15 @@
 // app/_kit/core/PageHeaderParts.tsx — parts of the kit PageHeader (primitives.tsx), kept apart for the size budget of
 // primitives.tsx (AA-1199): the breadcrumb row and the tab title hooks of the h1 (data-kit-page-title /
 // data-kit-page-section, read by the ShellFrame of an app that passes `appName`).
-import { K, TYPE } from "./tokens";
+// PageHeader v2 (S300 UI audit P2-06, K-7): the page's name in the app's information architecture (the nav label of the
+// route) through PageIaProvider, so the nav, the top bar crumb and the h1 say the same words; and the `back` link of a
+// detail page.
+import { createContext, useContext, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { KitLink } from "./KitLink";
+import { NAV_PATTERN_MESSAGES } from "./navPatterns.messages";
+import { K, SPACE, TYPE } from "./tokens";
+import { useT } from "./useI18n";
 
 export type Crumb = { label: string; href?: string };
 
@@ -51,4 +59,48 @@ export function titleHooks(title: React.ReactNode, documentTitle?: string, secti
     "data-kit-page-title": page || undefined,
     "data-kit-page-section": sec && sec !== page ? sec : undefined,
   };
+}
+
+/** The current page in the app's information architecture: its nav label and its nav group, in the UI language. */
+export type PageIa = { title: string; section?: string | null };
+
+const PageIaContext = createContext<PageIa | null>(null);
+
+/** Set by the app shell for the current route (the nav entry it highlights). A PageHeader without `title` shows
+ *  `title`; the tab title's section defaults to `section`. Null outside the nav (the page passes its own title). */
+export function PageIaProvider({ value, children }: { value: PageIa | null; children: ReactNode }) {
+  return <PageIaContext.Provider value={value}>{children}</PageIaContext.Provider>;
+}
+
+/** The current page's IA entry, or null (no provider, or a route outside the nav). */
+export function usePageIa(): PageIa | null {
+  return useContext(PageIaContext);
+}
+
+/** The header's title and tab section: the page's own, else (no `title` passed) the route's IA entry. An explicit
+ *  title never borrows the IA section. */
+export function useHeaderTitle(title: ReactNode | undefined, section: string | undefined): { title: ReactNode; section?: string } {
+  const ia = usePageIa();
+  if (title !== undefined) return { title, section };
+  return { title: ia?.title ?? "", section: section ?? ia?.section ?? undefined };
+}
+
+/** A detail page's way back to its list: "← Back to <label>" above the title. */
+export type PageBack = { href: string; label: string };
+
+export function HeaderBack({ back }: { back: PageBack }) {
+  const t = useT(NAV_PATTERN_MESSAGES);
+  return (
+    <KitLink
+      href={back.href}
+      data-testid="kit-page-back"
+      style={{
+        display: "inline-flex", alignItems: "center", gap: SPACE.xs, marginBottom: SPACE.xs, fontSize: TYPE.caption,
+        color: K.muted, textDecoration: "none",
+      }}
+    >
+      <ArrowLeft size={13} aria-hidden="true" />
+      {t("backTo", back.label)}
+    </KitLink>
+  );
 }

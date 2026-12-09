@@ -2,6 +2,7 @@
 // cookie on the server (it renders per request anyway), so a Vietnamese choice made in the admin shows here at once.
 
 import { defineMessages } from "../_kit/core/i18n";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 export const M = defineMessages(
   {
@@ -20,7 +21,7 @@ export const M = defineMessages(
     enterCredentials: "Enter username and password",
     invalidCredentials: "Invalid username or password",
     networkError: "Network error — check connection",
-    title: "CIS Internal",
+    title: PRODUCT_NAME,
     subtitle: "Staff sign-in",
     companySignIn: "Sign in with company email",
     companyOnlyHere: "Company sign-in works on aa-cis.lumiguides.it.com only.",
@@ -48,7 +49,7 @@ export const M = defineMessages(
     enterCredentials: "Nhập tên đăng nhập và mật khẩu",
     invalidCredentials: "Sai tên đăng nhập hoặc mật khẩu",
     networkError: "Lỗi mạng — kiểm tra kết nối",
-    title: "CIS Internal",
+    title: PRODUCT_NAME,
     subtitle: "Đăng nhập nhân viên",
     companySignIn: "Đăng nhập bằng email công ty",
     companyOnlyHere: "Đăng nhập bằng tài khoản công ty chỉ dùng được trên aa-cis.lumiguides.it.com.",

@@ -19,7 +19,8 @@
 // KpiTile v2 tiles (link, grouped number, delta, target, sparkline, not enough data) and the NeedsYouNow states: two
 // sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
-// chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty).
+// chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
+// Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -37,6 +38,7 @@ import {
 import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
+import { NavPatternEntries } from "./KitGalleryNav";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
 import { Sparkline } from "./Sparkline";
@@ -789,11 +791,10 @@ export function KitGallery() {
         />
       </Entry>
 
-      {/* AA-1232: last, so a taller entry above never moves (the pixel capture of an entry taller than the viewport
-          scrolls the page). */}
-      <Entry id="charts" title={t("chartTitle")}>
-        <ChartDemo />
-      </Entry>
+      {/* The nav patterns, then charts last (AA-1232): after the opened states, so the toasts at the viewport's foot
+          keep the same page behind them and a taller entry above never moves (a tall capture scrolls the page). */}
+      <NavPatternEntries Entry={Entry} />
+      <Entry id="charts" title={t("chartTitle")}><ChartDemo /></Entry>
     </div>
   );
 }

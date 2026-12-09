@@ -22,8 +22,6 @@ export const AC = defineMessages(
     country: "Country",
     anyCountry: "Any country",
     title: "AA content (CRM)",
-    cisContent: "CIS Content",
-    assets: "Assets",
     description:
       "Content Adventure Asia writes for the partner CRM: Before you go packs, starter templates and campaign blocks, each in English and Vietnamese. Agencies only receive published versions; a newer version never changes the one they already use.",
     loading: "Loading…",
@@ -130,8 +128,6 @@ export const AC = defineMessages(
     country: "Quốc gia",
     anyCountry: "Mọi quốc gia",
     title: "Nội dung AA (CRM)",
-    cisContent: "Nội dung CIS",
-    assets: "Tài nguyên",
     description:
       "Nội dung Adventure Asia viết cho CRM của đối tác: gói chuẩn bị trước chuyến đi, mẫu khởi đầu và khối chiến dịch, mỗi loại bằng tiếng Anh và tiếng Việt. Đại lý chỉ nhận các phiên bản đã đăng; phiên bản mới hơn không bao giờ thay đổi bản họ đang dùng.",
     loading: "Đang tải…",

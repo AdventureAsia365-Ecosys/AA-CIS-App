@@ -7,8 +7,6 @@ import { defineMessages } from "../../_kit/core/i18n";
 export const SC = defineMessages(
   {
     // shared
-    cisContent: "CIS Content",
-    assets: "Assets",
     title: "Supply content",
     loading: "Loading…",
     refresh: "Refresh",
@@ -135,8 +133,6 @@ export const SC = defineMessages(
     photosLegend: "Photos (only cleared and copied photos can be published)",
   },
   {
-    cisContent: "Nội dung CIS",
-    assets: "Tài nguyên",
     title: "Nội dung nhà cung cấp",
     loading: "Đang tải…",
     refresh: "Làm mới",

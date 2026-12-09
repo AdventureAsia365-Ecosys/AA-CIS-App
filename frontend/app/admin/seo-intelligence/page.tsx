@@ -274,7 +274,6 @@ function SeoIntelligencePage() {
       <SkeletonStyle />
       <PageFrame>
           <PageHeader
-            title={t("title")}
             description={t("description")}
             actions={<DfsSpendLink />}
           />
