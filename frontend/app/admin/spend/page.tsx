@@ -26,9 +26,9 @@ import DfsRunsPanel from "./DfsRunsPanel";
 import ForecastPanel from "./ForecastPanel";
 import JevPanel from "./JevPanel";
 import {
-  Button, SegmentedControl, Tabs, PageFrame, PageHeader, formatUsd, useFormat, useT, Input, Select,
+  Button, SegmentedControl, Tabs, PageFrame, PageHeader, formatUsd, useFormat, useT, Select,
   K, serif, sans, mono, Section, Eyebrow, Badge, LoadingScreen, KpiTile, CHART_TOOLTIP,
-  DataTable, KX, LinkButton, Modal, Pressable, WriteOnly, type ColumnDef, type Tone, SPACE, TYPE, space,
+  DataTable, KX, LinkButton, Modal, Pressable, WriteOnly, type ColumnDef, type Tone, SPACE, TYPE, space, DateField,
 } from "../../_kit";
 import { useChartColors } from "../../_kit/useTheme";
 import { useAccountText, useAwsAccounts } from "../_components/useAwsAccounts";
@@ -834,10 +834,10 @@ function CostOperationsInner() {
                      onClick={() => { setCustom(null); setDays(d); }}>{t("days", d)}</Button>
               ))}
               <span style={{ width: 1, height: 20, background: K.line, margin: `0 ${SPACE.xs}` }} />
-              <Input type="date" value={draftStart} onChange={e => setDraftStart(e.target.value)} aria-label={t("fromUtc")}
+              <DateField value={draftStart} onChange={setDraftStart} aria-label={t("fromUtc")}
                      style={{ ...DATE_INPUT, borderColor: custom ? K.ink3 : K.line }} />
               <span style={{ fontSize: TYPE.caption, color: K.muted }}>→</span>
-              <Input type="date" value={draftEnd} onChange={e => setDraftEnd(e.target.value)} aria-label={t("toUtc")}
+              <DateField value={draftEnd} onChange={setDraftEnd} aria-label={t("toUtc")}
                      style={{ ...DATE_INPUT, borderColor: custom ? K.ink3 : K.line }} />
               <Button size="sm" variant={custom ? "primary" : "secondary"} onClick={applyCustom}
                    disabled={!draftStart || (!!draftEnd && draftStart > draftEnd)}>{t("apply")}</Button>

@@ -6,6 +6,9 @@
 // API: GET /api/admin/content-workspace/tours (BFF → api/routers/admin_content_workspace.py). Loaded on open and on
 // Refresh: no polling. Who: lib/rbac.ts PAGE_RULES /admin/content-workspace (content.read); New tour needs content.write
 // (can() hides it, the backend re-checks).
+//
+// AA-1236: a search that hides every tour shows the kit no-match state (not "No hand-made tours yet"); on a phone a
+// card shows the name, then State, Supplier and Country (column `priority`); Days and Created stay on the wide table.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link2, Plus, RefreshCw } from "lucide-react";
@@ -40,13 +43,13 @@ export default function ContentWorkspacePage() {
       ),
     },
     {
-      accessorKey: "supplier_name", header: t("colSupplier"),
+      accessorKey: "supplier_name", header: t("colSupplier"), meta: { priority: 2 },
       cell: (c) => c.row.original.supplier_name ?? <span style={{ color: K.muted }}>{t("notLinked")}</span>,
     },
-    { accessorKey: "country", header: t("colCountry"), cell: (c) => c.row.original.country ?? "—" },
+    { accessorKey: "country", header: t("colCountry"), meta: { priority: 3 }, cell: (c) => c.row.original.country ?? "—" },
     { accessorKey: "days", header: t("colDays") },
     {
-      accessorKey: "state", header: t("colState"),
+      accessorKey: "state", header: t("colState"), meta: { priority: 1 },
       cell: (c) => <Badge tone={stateTone(c.row.original.state)}>{t(`state_${c.row.original.state}`)}</Badge>,
     },
     {
@@ -88,6 +91,9 @@ export default function ContentWorkspacePage() {
         searchable
         emptyTitle={t("noTours")}
         emptyDescription={t("noToursDesc")}
+        noMatchTitle={t("noMatch")}
+        noMatchDescription={t("noMatchDesc")}
+        caption={t("tableCaption")}
         tableMinWidth={720}
       />
     </PageFrame>

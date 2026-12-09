@@ -13,8 +13,8 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  ACCENT_TEXT_RULES, BRAND_RULES, LEGACY_MODULES, MONEY_RULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES, STAGED_RULES, isModule,
-  kitConfig, kitRules, moneyConfig, plugin, resolveImport,
+  ACCENT_TEXT_RULES, BRAND_RULES, DATE_FIELD_RULES, LEGACY_MODULES, MONEY_RULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES,
+  STAGED_RULES, isModule, kitConfig, kitRules, moneyConfig, plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
 
@@ -217,6 +217,24 @@ tester.run("aa-kit/no-native-dialog", RULES["no-native-dialog"], {
   ],
 });
 
+// AA-1242 — rule 16: no native date input (type="date"), on a raw <input> or the kit <Input>; other types and an
+// object with type "date" (a settings or column schema) are fine.
+tester.run("aa-kit/no-native-date-input", RULES["no-native-date-input"], {
+  valid: [
+    page(`const P = () => <DateField value={d} onChange={setD} />;`),
+    page(`const P = () => <Input type="text" />;`),
+    page(`const P = () => <Input type="datetime" />;`),
+    page(`const P = ({ type }) => <Input type={type} />;`),
+    page(`const schema = { key: "valid_from", type: "date" };`),
+  ],
+  invalid: [
+    bad(`const P = () => <input type="date" />;`),
+    bad(`const P = () => <Input type="date" value={d} onChange={(e) => setD(e.target.value)} />;`),
+    bad(`const P = () => <Input type={"date"} />;`),
+    bad(`const P = () => <Input type={\`date\`} />;`),
+  ],
+});
+
 // AA-1227 — rule 14: no use of the raw BRAND palette in page code; the K tokens and a local BRAND are fine.
 tester.run("aa-kit/no-brand-object", RULES["no-brand-object"], {
   valid: [
@@ -376,6 +394,10 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-raw-money"));
   assert.deepEqual(moneyConfig({ files: ["lib/**/*.ts"] }).rules, { "aa-kit/no-raw-money": "error" });
   assert.throws(() => moneyConfig({ files: [] }), /needs `files`/);
+  // AA-1242: rule 16 is staged on its own too.
+  assert.deepEqual(DATE_FIELD_RULES, { "aa-kit/no-native-date-input": "error" });
+  assert.ok(plugin.rules["no-native-date-input"]);
+  for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-native-date-input"));
   // AA-1201: rules 12-13 are staged on their own too (a kit sync must not turn a consumer's lint red).
   assert.deepEqual(SCALE_RULES, { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-spacing": "error" });
   for (const n of ["no-raw-font-size", "no-raw-spacing"]) {
@@ -412,7 +434,7 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
   for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog", "no-raw-font-size", "no-raw-spacing",
-    "no-brand-object", "no-raw-money"]) {
+    "no-brand-object", "no-raw-money", "no-native-date-input"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));

@@ -6,7 +6,6 @@ import { defineMessages } from "../../_kit/core/i18n";
 export const RM = defineMessages(
   {
     title: "Reference prices",
-    catalogue: "AA Catalogue",
     description:
       "The reference price of each tour: amount, currency and basis. CIS reads a suggestion from the source price text of the upload; you accept it, correct it in the row, or fill many tours at once with Excel. Booking shows the saved value to staff next to the price its cost sheet computes. It is never a selling price and never quoted to an agency or a traveller.",
     refresh: "Refresh",
@@ -132,7 +131,6 @@ export const RM = defineMessages(
   },
   {
     title: "Giá tham khảo",
-    catalogue: "Danh mục AA",
     description:
       "Giá tham khảo của từng tour: số tiền, đơn vị tiền tệ và cách tính. CIS đọc gợi ý từ đoạn giá trong file tải lên; bạn chấp nhận, sửa ngay trên dòng, hoặc điền nhiều tour một lúc bằng Excel. Booking hiển thị giá đã lưu cho nhân viên bên cạnh giá do bảng chi phí tính ra. Đây không bao giờ là giá bán và không báo cho đại lý hay khách.",
     refresh: "Làm mới",

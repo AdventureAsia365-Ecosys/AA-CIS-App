@@ -19,24 +19,26 @@
 // KpiTile v2 tiles (link, grouped number, delta, target, sparkline, not enough data) and the NeedsYouNow states: two
 // sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
-// chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty).
+// chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty);
+// Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
+// AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
+// calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
 
-import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import {
   Archive, CalendarCheck, ChevronRight, RefreshCw, Copy, Download, Eye, Lock, Menu, Pencil, Pin, Plus, Send, Trash2, X, XCircle,
 } from "lucide-react";
-import { Eyebrow, StatusBadge, Tabs } from "./primitives";
-import { DataTable, type ColumnDef } from "./DataTable";
-import { Drawer } from "./Drawer";
+import { Eyebrow, Tabs } from "./primitives";
 import {
   Button, ButtonGroup, ChipButton, IconButton, LinkButton, ListButton, Pressable, SegmentedControl, Switch,
 } from "./Buttons";
 import { ConfirmModal, useConfirm } from "./Modal";
 import { ToastProvider, undoableToast, useToast } from "./Toast";
 import { AiNotice } from "./AiNotice";
+import { NavPatternEntries } from "./KitGalleryNav";
 import { Section } from "./Section";
 import { KpiTile } from "./KpiTile";
 import { Sparkline } from "./Sparkline";
@@ -44,13 +46,14 @@ import { CHART, CHART_SERIES, CHART_TOOLTIP } from "./chart";
 import { NeedsYouNow } from "./NeedsYouNow";
 import type { NeedsRow, NeedsSource } from "./needsYouNow";
 import { FilterBar } from "./FilterBar";
+import { FilterChips } from "./FilterChips";
+import { DEMO_TRIPS, TableDemo, TableStatesDemo } from "./kitGalleryTables";
 import { RowMenu } from "./RowMenu";
 import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
-import { DateField } from "./DateField";
+import { FormDemo, RoleGateDemo, TypedFieldsDemo } from "./KitGalleryForms";
 import { ShellFrame } from "./ShellFrame";
-import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
 import { useLang, useT } from "./useI18n";
@@ -85,54 +88,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <div style={{ display: "flex", gap: SPACE.md, alignItems: "baseline", flexWrap: "wrap", fontSize: TYPE.small, color: K.body }}>
       <span style={{ width: 120, flexShrink: 0, color: K.muted }}>{label}</span>
       <span style={{ display: "inline-flex", gap: SPACE.lg, flexWrap: "wrap", minWidth: 0 }}>{children}</span>
-    </div>
-  );
-}
-
-type DemoTrip = { id: string; name: string; days: number; status: string };
-
-// Invented demo rows (no real tour): five, so the three-row page shows the pager and its page-size select.
-const DEMO_TRIPS: DemoTrip[] = [
-  { id: "t1", name: "Lantern Valley Walk", days: 4, status: "approved" },
-  { id: "t2", name: "Misty Ridge Cycle", days: 6, status: "pending" },
-  { id: "t3", name: "Coral Bay Kayak", days: 3, status: "approved" },
-  { id: "t4", name: "Pine Hollow Trek", days: 8, status: "held" },
-  { id: "t5", name: "Salt Flat Sunrise", days: 2, status: "rejected" },
-];
-
-/** AA-1131 — a DataTable whose rows open a Drawer: keyboard rows (Tab, Enter), the drawer's name, initial focus, trap and
- *  focus return, and the named page-size select. The visual job's keyboard check drives this entry. */
-function TableDemo() {
-  const t = useT(GALLERY_MESSAGES);
-  const [open, setOpen] = useState<DemoTrip | null>(null);
-  const noteRef = useRef<HTMLInputElement>(null);
-  const columns = useMemo<ColumnDef<DemoTrip, unknown>[]>(() => [
-    { id: "name", header: t("colTrip"), accessorKey: "name" },
-    // No column meta here: an app may type ColumnMeta with its own keys (Booking does), and the gallery is shared.
-    { id: "days", header: t("colDays"), accessorKey: "days" },
-    { id: "status", header: t("colStatus"), accessorKey: "status", cell: (c) => <StatusBadge status={c.row.original.status} /> },
-  ], [t]);
-  return (
-    <div data-kit-gallery-state="drawer-open" style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
-      <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("tableHint")}</div>
-      <DataTable<DemoTrip> data={DEMO_TRIPS} columns={columns} tableId="kit-gallery-trips" getRowId={(r) => r.id}
-        pageSize={3} pageSizeOptions={[3, 10]} searchable={false} onRowClick={setOpen} />
-      <Drawer open={open !== null} onClose={() => setOpen(null)} title={open?.name} initialFocusRef={noteRef}
-        testId="kit-gallery-drawer"
-        footer={<Button size="sm" onClick={() => setOpen(null)}>{t("drawerSave")}</Button>}>
-        {open && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <StatusBadge status={open.status} />
-              <span>{t("drawerDays", open.days)}</span>
-            </div>
-            <div>{t("drawerBody")}</div>
-            <Field label={t("drawerNote")}>
-              <Input ref={noteRef} defaultValue="" />
-            </Field>
-          </div>
-        )}
-      </Drawer>
     </div>
   );
 }
@@ -283,63 +238,6 @@ function ScaleDemo() {
               <span style={{ ...TEXT.caption, color: K.muted }}>{k} {r === RADIUS.pill ? "" : r}</span>
             </div>
           ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The form controls in their states; local state only, nothing is sent. */
-function FormDemo() {
-  const t = useT(GALLERY_MESSAGES);
-  const [name, setName] = useState(() => t("formNameValue"));
-  const [code, setCode] = useState("HAN-0");
-  const [currency, setCurrency] = useState("USD");
-  const [day, setDay] = useState("2026-11-14");
-  const [note, setNote] = useState("");
-  const [notify, setNotify] = useState(true);
-  const [pay, setPay] = useState("card");
-  return (
-    <div style={GRID}>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
-        <Field label={t("formName")} required hint={t("formNameHint")}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field label={t("formCode")} required error={code.length < 6 ? t("formCodeError") : undefined}>
-          <Input value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-        <Field label={t("formCurrency")}>
-          <Select value={currency} onChange={(e) => setCurrency(e.target.value)}
-            options={[{ value: "USD", label: "USD" }, { value: "EUR", label: "EUR" }, { value: "VND", label: "VND" }]} />
-        </Field>
-        <Field label={t("formStart")}>
-          <DateField value={day} onChange={setDay} style={{ height: 40, width: "100%" }} />
-        </Field>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
-        <Field label={t("formNote")} hint={t("formNoteHint")}>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("formNotePlaceholder")} />
-        </Field>
-        <Field label={t("formLockedLabel")} locked hint={t("formLockedHint")}>
-          <Input value="BK-2026-0142" disabled readOnly />
-        </Field>
-        <Field label={t("formPay")} as="div">
-          <div style={{ display: "flex", gap: SPACE.lg, flexWrap: "wrap" }}>
-            {(["card", "transfer"] as const).map((v) => (
-              <Radio key={v} name="kit-gallery-pay" value={v} checked={pay === v} onChange={() => setPay(v)}
-                label={t(v === "card" ? "formPayCard" : "formPayTransfer")} />
-            ))}
-          </div>
-        </Field>
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-          <Checkbox checked={notify} onChange={(e) => setNotify(e.target.checked)} label={t("formNotify")} />
-          <Checkbox checked={false} indeterminate onChange={() => {}} label={t("formSome")} />
-          <Checkbox checked disabled onChange={() => {}} label={t("formDisabled")} />
-        </div>
-        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
-          <Input size="sm" placeholder={t("formSmall")} aria-label={t("formSmall")} style={{ width: 180 }} />
-          <Select size="sm" aria-label={t("formStatus")} placeholder={t("formAnyStatus")} defaultValue=""
-            options={[{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }]} />
         </div>
       </div>
     </div>
@@ -676,6 +574,10 @@ export function KitGallery() {
               key: "kg_status", label: t("filterStatus"), allLabel: t("filterAllStatuses"), width: 160,
               options: [{ value: "open", label: t("filterOpen") }, { value: "closed", label: t("filterClosed") }],
             }]}
+            segments={[{
+              key: "kg_when", label: t("filterWhen"),
+              options: [{ value: "", label: t("filterAnyTime") }, { value: "week", label: t("filterThisWeek") }],
+            }]}
             dateRange={{ fromKey: "kg_from", toKey: "kg_to", label: t("filterCreated") }}
           />
         </Suspense>
@@ -789,10 +691,32 @@ export function KitGallery() {
         />
       </Entry>
 
-      {/* AA-1232: last, so a taller entry above never moves (the pixel capture of an entry taller than the viewport
-          scrolls the page). */}
-      <Entry id="charts" title={t("chartTitle")}>
-        <ChartDemo />
+      {/* The nav patterns, then charts last (AA-1232): after the opened states, so the toasts at the viewport's foot
+          keep the same page behind them and a taller entry above never moves (a tall capture scrolls the page). */}
+      <NavPatternEntries Entry={Entry} />
+      <Entry id="charts" title={t("chartTitle")}><ChartDemo /></Entry>
+
+      {/* AA-1235 / AA-1236: after the charts, so the entries above keep their place. */}
+      <Entry id="filter-chips" title={t("chipsTitle")}>
+        <FilterChips testId="kit-gallery-chips" onRemove={() => {}} onClear={() => {}} chips={[
+          { id: "country", label: t("chipCountry"), value: t("chipCountryValue") },
+          { id: "status", label: t("filterStatus"), value: t("filterOpen") },
+          { id: "when", label: t("filterWhen"), value: t("filterThisWeek") },
+        ]} />
+        <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("chipsNote")}</div>
+      </Entry>
+
+      <Entry id="table-states" title={t("tableStatesTitle")}>
+        <TableStatesDemo />
+        </Entry>
+
+      {/* AA-1240 / AA-1242: after the list patterns, so the entries above keep their place. */}
+      <Entry id="role-gate" title={t("roleGateTitle")}>
+        <RoleGateDemo />
+      </Entry>
+
+      <Entry id="typed-fields" title={t("typedTitle")}>
+        <TypedFieldsDemo />
       </Entry>
     </div>
   );

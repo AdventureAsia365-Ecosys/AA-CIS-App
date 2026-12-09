@@ -2,7 +2,7 @@
 // app/_kit/core/kit.messages.ts
 // AA-994 — the kit core components' own text (DataTable, Modal, Drawer, Toast, primitives, GuidePanel, LangSwitch,
 // and since S4a FilterBar, DateField, RowMenu, ConfirmModal, KpiTile, DateText; since S6a the form Field; since
-// AA-804 TraceTimeline and LatencyStrip; since S264 NavGroup; since AA-1127 ReadOnlyNote; since AA-1221 LoadError), English and Vietnamese. Every app that renders an
+// AA-804 TraceTimeline and LatencyStrip; since S264 NavGroup; since AA-1127 ReadOnlyNote; since AA-1221 LoadError; since AA-1242 the DateField read-back), English and Vietnamese. Every app that renders an
 // I18nProvider gets these in its UI language; outside a provider they are English.
 
 import { defineMessages } from "./i18n";
@@ -74,7 +74,14 @@ export const KIT_MESSAGES = defineMessages(
     stRegenerating: "Regenerating",
     rowActions: "Row actions",
     actionsColumn: "Actions",
-    resetFilters: "Reset filters",
+    resetFilters: "Clear filters",
+    filtersButton: (n: number) => (n > 0 ? `Filters (${n})` : "Filters"),
+    filtersTitle: "Filters",
+    showResults: "Show results",
+    activeFilters: "Active filters",
+    removeFilter: (text: string) => `Remove ${text}`,
+    noMatchTitle: "No rows match",
+    noMatchDescription: "Nothing matches the search or filters. Change them, or clear them to see every row.",
     dateFrom: "From",
     dateTo: "To",
     rangeFrom: (label: string) => `${label} from`,
@@ -84,6 +91,7 @@ export const KIT_MESSAGES = defineMessages(
     pickDateFor: (label: string) => `Pick a date (${label})`,
     invalidDate: "Not a valid date: use dd/mm/yyyy",
     invalidDateRange: "Not a valid date in the allowed range: use dd/mm/yyyy",
+    dateReadsAs: (words: string) => `Reads as ${words}`,
     working: "Working…",
     justNow: "just now",
     minutesAgo: (n: number) => `${n} min ago`,
@@ -168,7 +176,14 @@ export const KIT_MESSAGES = defineMessages(
     stRegenerating: "Đang viết lại",
     rowActions: "Thao tác với dòng",
     actionsColumn: "Thao tác",
-    resetFilters: "Đặt lại bộ lọc",
+    resetFilters: "Xoá bộ lọc",
+    filtersButton: (n: number) => (n > 0 ? `Bộ lọc (${n})` : "Bộ lọc"),
+    filtersTitle: "Bộ lọc",
+    showResults: "Xem kết quả",
+    activeFilters: "Bộ lọc đang bật",
+    removeFilter: (text: string) => `Bỏ ${text}`,
+    noMatchTitle: "Không có dòng nào khớp",
+    noMatchDescription: "Không có gì khớp với ô tìm hoặc bộ lọc. Hãy đổi, hoặc xoá chúng để xem mọi dòng.",
     dateFrom: "Từ",
     dateTo: "Đến",
     rangeFrom: (label: string) => `${label} từ`,
@@ -178,6 +193,7 @@ export const KIT_MESSAGES = defineMessages(
     pickDateFor: (label: string) => `Chọn ngày (${label})`,
     invalidDate: "Ngày không hợp lệ: nhập dd/mm/yyyy",
     invalidDateRange: "Ngày không hợp lệ hoặc ngoài khoảng cho phép: nhập dd/mm/yyyy",
+    dateReadsAs: (words: string) => `Hiểu là ${words}`,
     working: "Đang xử lý…",
     justNow: "vừa xong",
     minutesAgo: (n: number) => `${n} phút trước`,

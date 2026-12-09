@@ -14,7 +14,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   formatMoney, Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
-  type ColumnDef, type Translator, SPACE, TYPE,
+  type ColumnDef, type Translator, SPACE, TYPE, DateField,
 } from "../../../_kit";
 import {
   agreedStart, billingDetailsKey, billingDetailsPath, currencyEnabled, currencyOptions, quoteKey, quotePath,
@@ -150,11 +150,11 @@ function BillingDrawer({ tenantId, details, onClose }: { tenantId: string; detai
         </div>
         <div style={grid}>
           <Field label={t("fieldFoundingFrom")} hint={t("fieldFoundingHint")}>
-            <Input type="date" value={f.founding_offer_from} onChange={(e) => set("founding_offer_from", e.target.value)} />
+            <DateField value={f.founding_offer_from} onChange={(v) => set("founding_offer_from", v)} />
           </Field>
           <Field label={t("fieldFoundingUntil")}>
-            <Input type="date" value={f.founding_offer_until}
-              onChange={(e) => set("founding_offer_until", e.target.value)} />
+            <DateField value={f.founding_offer_until}
+              onChange={(v) => set("founding_offer_until", v)} />
           </Field>
         </div>
       </div>
@@ -200,7 +200,7 @@ function TermsDrawer({ tenantId, sub, details, onClose }: { tenantId: string; su
             enabled={details?.enabled_currencies} />
         </div>
         <Field label={t("fieldAgreedUntil")}>
-          <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <DateField value={until} onChange={setUntil} />
         </Field>
         {start.hidden && <p style={small}>{t("agreedHidden")}</p>}
         <p style={small}>{t("lockHint")}</p>

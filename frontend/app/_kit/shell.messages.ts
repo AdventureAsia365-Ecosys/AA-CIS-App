@@ -4,6 +4,7 @@
 // (tests/unit/test_aa994_admin_i18n.py).
 
 import { defineMessages } from "./core/i18n";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 export const SHELL_MESSAGES = defineMessages(
   {
@@ -34,8 +35,8 @@ export const SHELL_MESSAGES = defineMessages(
     signOut: "Sign out",
     // Sidebar
     logoTitle: "Adventure Asia — your start page",
-    logoAria: "Adventure Asia CIS Admin — go to your start page",
-    adminSubtitle: "CIS Admin",
+    logoAria: `Adventure Asia ${PRODUCT_NAME} — go to your start page`,
+    adminSubtitle: PRODUCT_NAME,
     appsTitle: "Apps",
     expandSidebar: "Expand sidebar",
     collapseSidebar: "Collapse sidebar",
@@ -106,8 +107,8 @@ export const SHELL_MESSAGES = defineMessages(
     security: "Bảo mật",
     signOut: "Đăng xuất",
     logoTitle: "Adventure Asia — trang bắt đầu của bạn",
-    logoAria: "Adventure Asia CIS Admin — về trang bắt đầu của bạn",
-    adminSubtitle: "CIS Admin",
+    logoAria: `Adventure Asia ${PRODUCT_NAME} — về trang bắt đầu của bạn`,
+    adminSubtitle: PRODUCT_NAME,
     appsTitle: "Ứng dụng",
     expandSidebar: "Mở rộng thanh bên",
     collapseSidebar: "Thu gọn thanh bên",

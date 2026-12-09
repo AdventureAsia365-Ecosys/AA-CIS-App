@@ -1,8 +1,8 @@
 // tests/e2e/visual/kit-pixels.spec.ts
 // AA-1229 (root ADR 0016 decision 9, UI audit P1-06) — the pixel baselines of the kit gallery. Every gallery entry
 // (`[data-kit-gallery]` of core/KitGallery.tsx, read from the page, so a new entry needs a baseline the day it lands)
-// and every opened state (STATES: menu, dialogs, toasts, drawer, info tip, retried source; each marked in the gallery
-// with `data-kit-gallery-state`) at 1440 x 900, light and dark, is compared with its committed PNG in
+// and every opened state (STATES: menu, dialogs, toasts, drawer, info tip, retried source, Tabs "More"; each marked in
+// the gallery with `data-kit-gallery-state`) at 1440 x 900, light and dark, is compared with its committed PNG in
 // tests/e2e/visual/kit-baselines/ (`toHaveScreenshot`, PIXELS below). A kit change that moves a picture is red until
 // its author runs the explicit update command and commits the new PNGs, so the reviewer sees the change as an image
 // diff in the pull request (docs/context/kit-pixel-baselines.md).
@@ -67,6 +67,12 @@ const STATES: State[] = [
     id: 'infotip-open',
     open: (m) => m.getByTestId('kpi-info-button').click(),
     target: (page) => page.getByTestId('kpi-info-text'),
+  },
+  // Tabs v2: the "More" list of the track strip, open (its first item focused, as a keyboard user sees it).
+  {
+    id: 'tabs-more-open',
+    open: (m) => m.locator('[data-kit-tabs-more] > button').click(),
+    target: (page) => page.locator('[data-kit-gallery-state="tabs-more-open"] [data-kit-tabs-more] ul'),
   },
   // NeedsYouNow after Retry on the failed source: both sources answered, so the total is no longer a floor.
   {

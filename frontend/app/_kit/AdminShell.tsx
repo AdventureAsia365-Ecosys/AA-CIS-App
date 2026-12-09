@@ -19,6 +19,9 @@
 // StaffViewAsBanner sits above the page.
 // AA-1217: the shell renders one kit ToastProvider for every admin page, so any page can show a toast (an API error
 // that used to be a browser alert(), an undo toast); a page that mounts its own provider keeps using its own.
+// S300 UI audit K-7 (PageHeader v2): the shell gives every page its name in the IA (the nav label of the route, in the UI
+// language) through the kit PageIaProvider, so a PageHeader without `title` says what the nav and the top bar crumb
+// say; the tab's app name is the one product name (lib/productName.ts).
 
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -28,6 +31,11 @@ import { SessionKeepAlive } from "./SessionKeepAlive";
 import { ShellFrame } from "./core/ShellFrame";
 import { ReadOnlyProvider } from "./core/ReadOnly";
 import { ToastProvider } from "./core/Toast";
+import { PageIaProvider, type PageIa } from "./core/PageHeaderParts";
+import { usePathname } from "next/navigation";
+import { useMemo } from "react";
+import { pageSection, pageTitle, useNavLabel } from "./adminNav";
+import { PRODUCT_NAME } from "../../lib/productName";
 import { I18nProvider } from "./core/useI18n";
 import { langStore } from "./i18n";
 import { useSessionAccess } from "./useSessionAccess";
@@ -43,7 +51,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <ShellFrame
           drawerBelow={768}
           main="page"
-          appName="CIS admin"
+          appName={PRODUCT_NAME}
           sidebarId="admin-sidebar-drawer"
           sidebar={(c) => <Sidebar drawerOpen={c.drawerOpen} onNavigate={c.closeDrawer} />}
           topbar={(c) => <Topbar onOpenSearch={c.openPalette} onOpenMenu={c.openDrawer} />}
@@ -52,9 +60,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           palette={(c) => <CommandPalette open={c.paletteOpen} onClose={c.closePalette} />}
         >
           {/* The page renders the kit AdminMain as its frame and scroll region (never a hand-written <main>). */}
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider><AdminPageIa>{children}</AdminPageIa></ToastProvider>
         </ShellFrame>
       </ReadOnlyProvider>
     </I18nProvider>
   );
+}
+
+/** The current route's IA entry (nav label and group, translated), or null outside the nav. */
+function AdminPageIa({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() ?? "";
+  const navLabel = useNavLabel();
+  const section = pageSection(pathname);
+  const value = useMemo<PageIa | null>(
+    () => (section ? { title: navLabel(pageTitle(pathname)), section: navLabel(section) } : null),
+    [pathname, section, navLabel],
+  );
+  return <PageIaProvider value={value}>{children}</PageIaProvider>;
 }

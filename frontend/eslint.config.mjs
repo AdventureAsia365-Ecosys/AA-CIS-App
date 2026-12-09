@@ -3,8 +3,8 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 import {
-  ACCENT_TEXT_RULES, BRAND_RULES, MONEY_RULES, NATIVE_DIALOG_RULES, SCALE_RULES, STAGED_RULES, brandConfig, kitConfig,
-  moneyConfig,
+  ACCENT_TEXT_RULES, BRAND_RULES, DATE_FIELD_RULES, MONEY_RULES, NATIVE_DIALOG_RULES, SCALE_RULES, STAGED_RULES, brandConfig,
+  kitConfig, moneyConfig,
 } from "./app/_kit/core/eslint-kit.mjs";
 
 // AA-994 S1c (root ADR 0016 decision 7) — UI kit conformance rules, shipped with the kit core
@@ -26,6 +26,8 @@ import {
 // AA-1248 (S309, S300 UI audit P2-14): the staged rule 15 `no-raw-money` (no money formatted by hand: the kit Money,
 // formatUsd / formatMoney, useFormat().formatUsd, one rule with the forms "cents" / "whole" / "unit"), CIS first and
 // with no use left; moneyConfig() runs it on lib/ and the root .ts files too.
+// AA-1242 (S309, S300 audit P2-09): the staged rule 16 `no-native-date-input` (no type="date": the kit DateField, which
+// shows the kit day format and reads a typed day back in words), CIS first and with no use left.
 // AA-1228 (S309, S300 UI audit P1-04): every path that renders UI is in the kit lint, not only the pages: the CIS-local
 // kit parts (app/_kit/** minus the core: the admin shell, sidebar, topbar, command palette, Markdown and Mermaid views)
 // and components/**. Only two paths stay out, each with its reason:
@@ -59,6 +61,7 @@ const eslintConfig = defineConfig([
     ignores: ["app/_kit/core/**", "app/_kit/adminTokens.ts"],
     rules: {
       ...STAGED_RULES, ...ACCENT_TEXT_RULES, ...NATIVE_DIALOG_RULES, ...SCALE_RULES, ...BRAND_RULES, ...MONEY_RULES,
+      ...DATE_FIELD_RULES,
     },
   }),
   // Rule 14 alone on the shared code that renders nothing (S308 review): helpers in lib/ and the root .ts files.

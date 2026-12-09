@@ -9,7 +9,7 @@
 import { useMemo } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import {
-  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, formatUsd, useFormat, useLang, useT, Input, Select, SPACE, TYPE,
+  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, formatUsd, useFormat, useLang, useT, Input, Select, SPACE, TYPE, DateField,
 } from "../../_kit";
 import { JOBS } from "./messages";
 import {
@@ -279,11 +279,11 @@ export default function JobsTable(props: JobsTableProps) {
           </datalist>
           <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             {t("since")}
-            <Input type="date" value={since} onChange={e => onSinceChange(e.target.value)} aria-label={t("createdSince")} style={inputStyle} />
+            <DateField value={since} onChange={onSinceChange} aria-label={t("createdSince")} style={inputStyle} />
           </label>
           <label style={{ fontSize: TYPE.caption, color: K.muted, display: "inline-flex", alignItems: "center", gap: SPACE.xs }}>
             {t("until")}
-            <Input type="date" value={until} onChange={e => onUntilChange(e.target.value)} aria-label={t("createdUntil")} style={inputStyle} />
+            <DateField value={until} onChange={onUntilChange} aria-label={t("createdUntil")} style={inputStyle} />
           </label>
         </div>
       }

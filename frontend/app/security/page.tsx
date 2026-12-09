@@ -8,8 +8,9 @@ import { cookies } from "next/headers";
 import { langFromCookie } from "../_kit/core/i18n";
 import { LANG_COOKIE } from "../_kit/i18n";
 import SecurityPanel from "./SecurityPanel";
+import { PRODUCT_NAME } from "../../lib/productName";
 
-export const metadata = { title: "Security · CIS Admin" };
+export const metadata = { title: `Security · ${PRODUCT_NAME}` };
 
 export default async function SecurityPage({
   searchParams,
