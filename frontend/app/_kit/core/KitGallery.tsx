@@ -680,8 +680,6 @@ export function KitGallery() {
         </div>
       </Entry>
 
-      <NavPatternEntries Entry={Entry} />
-
       <Entry id="table" title={t("tableTitle")}>
         <TableDemo />
       </Entry>
@@ -724,6 +722,9 @@ export function KitGallery() {
           valueLabel={(field, value) => (field === "status" && value === "pre_departure" ? "Before departure" : null)}
         />
       </Entry>
+
+      {/* Last, so the opened states above (the toasts at the viewport's foot) keep the same page behind them. */}
+      <NavPatternEntries Entry={Entry} />
     </div>
   );
 }

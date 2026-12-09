@@ -38,8 +38,8 @@ export const PAGES: VisualPage[] = [
   { slug: "login", route: "/login", path: "/login", auth: "public", frame: false },
   // AA-1366: the self-service Security page; without a step-up session it shows "Confirm it's you" (no API call).
   { slug: "security", route: "/security", path: "/security", auth: "public" },
-  // app/not-found.tsx (no page.tsx of its own): the 404 page of an unknown path.
-  { slug: "not-found", route: "(not-found)", path: "/this-page-does-not-exist", auth: "public", frame: false, status: 404 },
+  // app/not-found.tsx (no page.tsx of its own): the 404 page of an unknown path (the kit PageNotFound in a PageFrame).
+  { slug: "not-found", route: "(not-found)", path: "/this-page-does-not-exist", auth: "public", status: 404 },
   { slug: "kit-gallery", route: "/kit-gallery", path: "/kit-gallery", auth: "public", gallery: true },
   { slug: "selftest-document", route: "/kit-gallery", path: "/kit-gallery?plant=overflow", auth: "public", gallery: true, selftest: "document" },
   { slug: "selftest-frame", route: "/kit-gallery", path: "/kit-gallery?plant=frame", auth: "public", gallery: true, selftest: "frame" },
