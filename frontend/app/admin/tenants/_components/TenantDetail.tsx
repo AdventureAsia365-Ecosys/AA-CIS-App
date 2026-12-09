@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import {
-  Button, Tabs, useFormat, useLang, useT, Input, Textarea,
+  Button, Tabs, formatUsd, useFormat, useLang, useT, Input, Textarea,
   K, serif, mono, sans, Badge,
   DataTable, type ColumnDef,
   type Tone,
@@ -29,7 +29,7 @@ import { dailyPublishDefault, fmtDailyPublishLimit } from "./tenant360";
 import { T360_WORDS_MESSAGES } from "./tenant360.messages";
 import type { Tenant } from "./tenantRow";
 import { scoreTone, type ScoreBands } from "@/lib/qualityThresholds";
-import { fmtCount, fmtUsd } from "@/lib/numberFormat";
+import { fmtCount } from "@/lib/numberFormat";
 import { useScoreBands } from "../../_components/useQualityThresholds";
 import { Pagination } from "../../_components/Pagination";
 import { TEN } from "../messages";
@@ -134,7 +134,7 @@ function ToursTabContent({ tours, toursView, page, total, onPage }: {
 }
 function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipelineNote?: string | null }) {
   const t = useT(TEN);
-  const { formatDateTime: fmtDT } = useFormat();
+  const { formatDateTime: fmtDT, formatUsd } = useFormat();
   return (
     <>
       {pipelineNote && (
@@ -161,7 +161,7 @@ function PipelineTabContent({ runs, pipelineNote }: { runs: PipelineRun[]; pipel
               </span>
             ) },
           { id: "cost", header: t("colCost"), accessorKey: "llm_cost_usd", meta: { align: "right" },
-            cell: ({ row: { original: r } }) => <span style={{ color: K.accentDeep }}>{r.llm_cost_usd == null ? "—" : `$${r.llm_cost_usd.toFixed(4)}`}</span> },
+            cell: ({ row: { original: r } }) => <span style={{ color: K.accentDeep }}>{formatUsd(r.llm_cost_usd)}</span> },
           { id: "status", header: t("colStatus"), accessorKey: "status", meta: { align: "right" },
             cell: ({ row: { original: r } }) => <StatusChip status={r.status} /> },
         ]}
@@ -584,7 +584,7 @@ export function TenantDetail({ tenant, onChanged }: {
       <div style={{ display: "flex", gap: space(5), marginBottom: SPACE.md, flexWrap: "wrap" }}>
         {([
           [tr("totalRewrites"), String(s.total_rewrites),              K.accent],
-          [tr("llmCostAllTime"), s.total_llm_cost_usd == null ? "—" : fmtUsd(s.total_llm_cost_usd, lang), K.body],
+          [tr("llmCostAllTime"), formatUsd(s.total_llm_cost_usd, { lang }), K.body],
           [tr("apiCallsMo"), s.api_calls_this_month.toLocaleString(), K.body],
           // AA-702: this is the API-call quota; the list row shows the tour quota — label both.
           [tr("apiQuotaShort"), `${s.quota_pct}%`,                     s.quota_pct > 80 ? K.danger : K.body],
@@ -646,6 +646,7 @@ export function TenantDetail({ tenant, onChanged }: {
 // AA-666 — Usage & Billing: quota meters + overage + LLM cost, from GET /admin/billing?tenant_id=
 function BillingTabContent({ tenantId }: { tenantId: string }) {
   const t = useT(TEN);
+  const { formatUsd } = useFormat();
   const [b, setB] = useState<Record<string, number | string | boolean | null> | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ok">("loading");
   useEffect(() => {
@@ -675,9 +676,9 @@ function BillingTabContent({ tenantId }: { tenantId: string }) {
       <div style={{ display: "flex", gap: SPACE.xl, marginBottom: SPACE.lg, flexWrap: "wrap" }}>
         {[
           [t("plan"), noPlan ? t("noPlan") : String(b.plan_tier ?? "—")],
-          [t("pricePerMo"), b.price_usd_monthly == null ? "—" : `$${num(b.price_usd_monthly).toFixed(2)}`],
-          [t("llmCostMtd"), `$${num(b.llm_cost_usd).toFixed(2)}`],
-          [t("overage"), b.overage_usd == null ? "—" : t("overageTours", `$${num(b.overage_usd).toFixed(2)}`, num(b.tours_overage))],
+          [t("pricePerMo"), formatUsd(b.price_usd_monthly as number | null)],
+          [t("llmCostMtd"), formatUsd(num(b.llm_cost_usd))],
+          [t("overage"), b.overage_usd == null ? "—" : t("overageTours", formatUsd(num(b.overage_usd)), num(b.tours_overage))],
         ].map(([l, v]) => (
           <div key={l}><div style={{ fontSize: TYPE.caption, color: K.muted2 }}>{l}</div>
             <div style={{ fontFamily: serif, fontSize: TYPE.h3, color: K.body }}>{v}</div></div>

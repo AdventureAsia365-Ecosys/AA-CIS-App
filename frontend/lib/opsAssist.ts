@@ -206,10 +206,6 @@ export function llmNotice(llm: LlmMeta | undefined): LlmNoticeKey {
   return llm.cached ? "llmCached" : "llmUsed";
 }
 
-/** "0.0031 USD" for a model call (4 decimals: a call costs cents). */
-export function costText(usd: number | undefined): string {
-  return `${(usd ?? 0).toFixed(4)} USD`;
-}
 
 /** The evidence items the model's explanation of a card cites (unknown ids dropped). */
 export function explanationEvidence(card: ActionCard, evidence: Evidence[]): Evidence[] {

@@ -19,9 +19,6 @@ export const T360_WORDS = {
 };
 export type T360Words = { [K in keyof typeof T360_WORDS]: (typeof T360_WORDS)[K] };
 
-export const usd = (v: number | null | undefined, digits = 2) =>
-  v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
-
 export const pct = (ratio: number | null | undefined, digits = 0) =>
   ratio == null ? "—" : `${(ratio * 100).toFixed(digits)}%`;
 

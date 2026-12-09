@@ -9,8 +9,8 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
-import { K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
-import { type TenantCost, pct, usd } from "./tenant360";
+import { formatUsd, K, mono, Badge, DataTable, ErrorState, KpiTile, Spinner, apiGet, useT, type Translator, TYPE, SPACE } from "../../../_kit";
+import { type TenantCost, pct } from "./tenant360";
 import { Tenant360AiBudget } from "./Tenant360AiBudget";
 import { T360 } from "./tenant360.messages";
 
@@ -26,14 +26,14 @@ const channelColumns = (t: T): ColumnDef<ChannelRow, unknown>[] => [
   { accessorKey: "channel", header: t("colChannel"), cell: c => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(c.getValue())}</span> },
   { accessorKey: "kind", header: t("colKind"), cell: c => <Badge tone={KIND_TONE[String(c.getValue())] ?? "neutral"} dot={false}>{String(c.getValue())}</Badge> },
   { accessorKey: "pieces", header: t("colPieces"), cell: c => <span style={tabular}>{Number(c.getValue())}</span> },
-  { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{usd(c.getValue() as number, 4)}</span> },
-  { accessorKey: "cost_per_piece_usd", header: t("colPerPiece"), cell: c => <strong style={tabular}>{usd(c.getValue() as number | null, 4)}</strong> },
+  { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{formatUsd(c.getValue() as number)}</span> },
+  { accessorKey: "cost_per_piece_usd", header: t("colPerPiece"), cell: c => <strong style={tabular}>{formatUsd(c.getValue() as number | null, { form: "unit" })}</strong> },
 ];
 
 const stageColumns = (t: T): ColumnDef<StageRow, unknown>[] => [
   { accessorKey: "stage", header: t("colStage"), cell: c => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{String(c.getValue())}</span> },
   { accessorKey: "calls", header: t("colCalls"), cell: c => <span style={tabular}>{Number(c.getValue()).toLocaleString()}</span> },
-  { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{usd(c.getValue() as number, 4)}</span> },
+  { accessorKey: "cost_usd", header: t("colCost"), cell: c => <span style={tabular}>{formatUsd(c.getValue() as number)}</span> },
   { accessorKey: "share", header: t("colShare"), cell: c => <span style={{ ...tabular, color: K.muted }}>{pct(c.getValue() as number | null)}</span> },
 ];
 
@@ -67,16 +67,16 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
     <div style={{ minWidth: 0 }}>
       <Tenant360AiBudget tenantId={tenantId} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: SPACE.sm }}>
-        <KpiTile size="sm" label={t("llmCostMtd", c.billing_month ?? t("thisMonth"))} value={usd(c.total_cost_usd)} />
-        <KpiTile size="sm" label={t("planRevenue")} value={mg.plan_attached ? usd(mg.revenue_usd) : t("noPlan")}
-          hint={mg.plan_attached ? t("planPlusOverage", usd(mg.plan_price_usd), usd(mg.overage_usd)) : undefined} />
-        <KpiTile size="sm" label={t("llmMargin")} value={mg.margin_usd == null ? "—" : usd(mg.margin_usd)} valueTone={marginTone}
+        <KpiTile size="sm" label={t("llmCostMtd", c.billing_month ?? t("thisMonth"))} value={formatUsd(c.total_cost_usd, { form: "whole" })} />
+        <KpiTile size="sm" label={t("planRevenue")} value={mg.plan_attached ? formatUsd(mg.revenue_usd, { form: "whole" }) : t("noPlan")}
+          hint={mg.plan_attached ? t("planPlusOverage", formatUsd(mg.plan_price_usd), formatUsd(mg.overage_usd)) : undefined} />
+        <KpiTile size="sm" label={t("llmMargin")} value={mg.margin_usd == null ? "—" : formatUsd(mg.margin_usd, { form: "whole" })} valueTone={marginTone}
           hint={mg.margin_pct == null ? undefined : t("ofRevenue", mg.margin_pct.toFixed(1))} />
-        <KpiTile size="sm" label={t("perTour")} value={usd(c.per_tour.cost_per_tour_usd, 4)}
-          hint={t("overTours", usd(c.per_tour.t2_cost_usd), c.per_tour.tours_rewritten)} />
-        <KpiTile size="sm" label={t("perBlog")} value={usd(blog?.cost_per_piece_usd, 4)}
+        <KpiTile size="sm" label={t("perTour")} value={formatUsd(c.per_tour.cost_per_tour_usd, { form: "unit" })}
+          hint={t("overTours", formatUsd(c.per_tour.t2_cost_usd), c.per_tour.tours_rewritten)} />
+        <KpiTile size="sm" label={t("perBlog")} value={formatUsd(blog?.cost_per_piece_usd, { form: "unit" })}
           hint={blog ? t("pieces", blog.pieces) : t("noBlog")} />
-        <KpiTile size="sm" label={t("perSocial")} value={usd(social?.cost_per_piece_usd, 4)}
+        <KpiTile size="sm" label={t("perSocial")} value={formatUsd(social?.cost_per_piece_usd, { form: "unit" })}
           hint={social ? t("pieces", social.pieces) : t("noSocial")} />
       </div>
 
@@ -96,7 +96,7 @@ export function Tenant360Cost({ tenantId }: { tenantId: string }) {
         emptyTitle={t("noSpend")} emptyDescription={t("noSpendBody")} />
 
       <div style={{ fontSize: TYPE.caption, color: K.muted2, marginTop: SPACE.sm, lineHeight: 1.5 }}>
-        {c.definition} {t("costFootnote", usd(c.unattributed_to_piece_usd, 4))}
+        {c.definition} {t("costFootnote", formatUsd(c.unattributed_to_piece_usd))}
       </div>
     </div>
   );

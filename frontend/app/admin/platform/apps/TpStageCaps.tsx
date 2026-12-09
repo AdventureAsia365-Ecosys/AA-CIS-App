@@ -15,7 +15,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, K, KpiTile, Section, apiGet, mono, useT, type ColumnDef, type Tone, SPACE, TYPE,
+  formatUsd, Badge, DataTable, ErrorState, K, KpiTile, Section, apiGet, mono, useT, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import type { AppsResp, TpSpendToday, TpStageCap, TripPlannerCard } from "@/lib/platform";
 import { TP_CAPS } from "./tpCaps.messages";
@@ -28,10 +28,6 @@ const STATE: Record<TpStageCap["level"], { tone: Tone; label: "stateOk" | "state
   warn: { tone: "warning", label: "stateWarn" },
   cap_reached: { tone: "danger", label: "stateCap" },
 };
-
-function usd(v: number | null | undefined): string {
-  return v == null ? "—" : `$${v.toFixed(v >= 1 || v === 0 ? 2 : 4)}`;
-}
 
 /** The rows to show: the API's per-stage caps, or (a payload cached before they existed) the stages with no cap. */
 export function stageCapRows(s: TpSpendToday): TpStageCap[] {
@@ -52,12 +48,12 @@ export function TpStageCaps({ spend, testId = "tp-stage-caps" }: { spend: TpSpen
     { id: "stage", header: t("colStage"), accessorKey: "stage",
       cell: ({ row }) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }}>{row.original.stage}</span> },
     { id: "spent", header: t("colSpent"), accessorKey: "cost_usd", meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono }}>{usd(row.original.cost_usd)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.cost_usd)}</span> },
     { id: "calls", header: t("colCalls"), accessorKey: "calls", meta: { align: "right" } },
     { id: "cap", header: t("colCap"), accessorFn: (r) => r.cap_usd ?? -1,
       cell: ({ row }) => row.original.cap_usd == null
         ? <span style={small}>{t("noStageCap")}</span>
-        : <span style={{ fontFamily: mono }}>{usd(row.original.cap_usd)}</span> },
+        : <span style={{ fontFamily: mono }}>{formatUsd(row.original.cap_usd)}</span> },
     { id: "used", header: t("colUsed"), accessorFn: (r) => r.pct_of_cap ?? -1,
       cell: ({ row: { original: r } }) => r.cap_usd == null ? <span style={small}>—</span> : (
         <Badge tone={STATE[r.level]?.tone ?? "neutral"} dot={false}>
@@ -107,8 +103,8 @@ export function TripPlannerCapsSection() {
       {q.isError && <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => void q.refetch()} />}
       {!q.isError && (q.isLoading || s) && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.sm }}>
-          <KpiTile size="sm" label={t("combined")} value={q.isLoading ? undefined : usd(s?.cost_usd)}
-            hint={s ? `${t("combinedOf", usd(s.cap_usd))} · ${s.pct_of_cap ?? 0} %` : undefined}
+          <KpiTile size="sm" label={t("combined")} value={q.isLoading ? undefined : formatUsd(s?.cost_usd, { form: "whole" })}
+            hint={s ? `${t("combinedOf", formatUsd(s.cap_usd))} · ${s.pct_of_cap ?? 0} %` : undefined}
             hintTone={s?.near_cap ? "warning" : "neutral"} testId="cost-tp-caps-combined" />
         </div>
       )}

@@ -18,10 +18,9 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw } from "lucide-react";
 import {
-  Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, Section, apiGet, apiSend, mono, useT, useToast,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, Section, apiGet, apiSend, mono, useT, useToast,
   type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
-import { usd } from "@/lib/aiGateway";
 import {
   SPEND_CONTROLS_API, SPEND_CONTROLS_KEY, SPEND_SETTINGS_HREF, anomalyResetPath, breakerState, breakerTone,
   changedFromDefault, connectionAtCap, mayReset, runCapSettingOf, settingValueText, type AnomalyVerdict,
@@ -161,19 +160,19 @@ function BreakerTable({ apps, loading, canReset, onReset }: {
     { accessorKey: "app", header: t("colApp"), enableSorting: false,
       cell: (x) => <strong style={{ color: K.ink }}>{appName(x.row.original.app)}</strong> },
     { id: "today", header: t("colToday"), enableSorting: false, meta: { align: "right" },
-      cell: (x) => <span style={{ fontFamily: mono, color: K.ink }}>{usd(x.row.original.spent_usd, 2)}</span> },
+      cell: (x) => <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(x.row.original.spent_usd)}</span> },
     { id: "line", header: t("colLine"), enableSorting: false, meta: { align: "right" },
       cell: (x) => {
         const v = x.row.original;
         return (
           <div style={{ display: "grid", gap: SPACE["2xs"], minWidth: 0, justifyItems: "end" }}>
-            <span style={{ fontFamily: mono, color: K.ink }}>{usd(v.threshold_usd, 2)}</span>
-            <span style={small}>{t("lineOf", String(v.multiple), usd(v.floor_usd, 2))}</span>
+            <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(v.threshold_usd)}</span>
+            <span style={small}>{t("lineOf", String(v.multiple), formatUsd(v.floor_usd))}</span>
           </div>
         );
       } },
     { id: "median", header: t("colMedian"), enableSorting: false, meta: { align: "right" },
-      cell: (x) => <span style={{ ...small, fontFamily: mono }}>{usd(x.row.original.median_usd, 2)}</span> },
+      cell: (x) => <span style={{ ...small, fontFamily: mono }}>{formatUsd(x.row.original.median_usd)}</span> },
     { id: "state", header: t("colState"), enableSorting: false,
       cell: (x) => {
         const state = breakerState(x.row.original);

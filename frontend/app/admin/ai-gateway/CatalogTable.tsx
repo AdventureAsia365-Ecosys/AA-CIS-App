@@ -17,7 +17,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, ConfirmModal, DataTable, K, Switch, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
+  formatUsd, Badge, ConfirmModal, DataTable, K, Switch, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { blockedReasonText, priceSourceText } from "@/lib/aiGateway";
 import { accountName } from "@/lib/awsAccounts";
@@ -35,7 +35,6 @@ interface CatalogResp {
 
 export const LLM_CATALOG_KEY = ["llm-catalog"] as const;
 
-const num = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(2)}`);
 const accountsOf = (r: CatalogRow) => Object.keys(r.bedrock_profile_ids || {});
 
 export function CatalogTable() {
@@ -112,13 +111,13 @@ export function CatalogTable() {
       accessorKey: "price_in_per_mtok",
       header: t("colIn"),
       meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{num(c.row.original.price_in_per_mtok)}</span>,
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.price_in_per_mtok, { form: "unit" })}</span>,
     },
     {
       accessorKey: "price_out_per_mtok",
       header: t("colOut"),
       meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{num(c.row.original.price_out_per_mtok)}</span>,
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.price_out_per_mtok, { form: "unit" })}</span>,
     },
     {
       accessorKey: "price_source",

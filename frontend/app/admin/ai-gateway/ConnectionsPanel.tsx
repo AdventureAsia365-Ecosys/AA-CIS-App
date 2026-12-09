@@ -23,7 +23,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import {
-  Badge, Button, ConfirmModal, DataTable, DateText, Drawer, Field, Input, K, Select, Textarea, apiGet, apiSend, mono,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, Field, Input, K, Select, Textarea, apiGet, apiSend, mono,
   sans, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { CONNECTIONS } from "./connections.messages";
@@ -39,8 +39,7 @@ import {
   type AvailabilityHealth, type BudgetSummary, type Connection, type ConnectionCost, type ConnectionHealth,
   type ConnectionsResp, type CostsResp, type Deployment, type EditField, type EditForm, type HealthStatus,
   type ReconcileRow, type TestResult, budgetTone, canSwitchOn, circuitTone, connectionName, formOf, healthTone,
-  isProvisional, modelHealth, patchBody, reconcileTone, takesBaseUrl, takesSecret, takesUsageKey, testChoices, usd,
-} from "@/lib/llmConnections";
+  isProvisional, modelHealth, patchBody, reconcileTone, takesBaseUrl, takesSecret, takesUsageKey, testChoices, } from "@/lib/llmConnections";
 
 type T = Translator<typeof CONNECTIONS.en>;
 
@@ -87,7 +86,7 @@ function BudgetBadge({ budget, t }: { budget: BudgetSummary | null | undefined; 
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start" }}>
       <Badge tone={budgetTone(budget.state)}>{t(BUDGET_KEY[budget.state] ?? "budgetOk")}</Badge>
       <span style={small}>
-        {t("budgetOf", usd(budget.month_spent_usd), usd(budget.monthly_budget_usd))}
+        {t("budgetOf", formatUsd(budget.month_spent_usd), formatUsd(budget.monthly_budget_usd))}
         {!budget.hard_stop && ` · ${t("budgetAlertOnly")}`}
       </span>
     </div>
@@ -367,7 +366,7 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
               {result.ok ? (result.reply_usable ? t("testOk") : t("testUnusable")) : t("testFailed")}
             </Badge>
             <span style={small}>
-              {t("testDetail", result.model_key, result.latency_ms, `$${(result.cost_usd ?? 0).toFixed(6)}`)}
+              {t("testDetail", result.model_key, result.latency_ms, formatUsd(result.cost_usd ?? 0, { form: "unit" }))}
             </span>
           </div>
           {result.error_class && <span style={small}>{t("testErrorClass")}: {errorText(result.error_class)}</span>}
@@ -393,9 +392,9 @@ function ReconcileRule({ tolerance, t }: { tolerance: CostsResp["tolerance"]; t:
   if (!tolerance) return null;
   return (
     <>
-      <span style={small}>{t("reconcileNote", usd(tolerance.usd), tolerance.pct)}</span>
+      <span style={small}>{t("reconcileNote", formatUsd(tolerance.usd), tolerance.pct)}</span>
       {tolerance.ratio != null && tolerance.ratio_usd != null && (
-        <span style={small}>{t("reconcileRatioNote", tolerance.ratio, usd(tolerance.ratio_usd))}</span>
+        <span style={small}>{t("reconcileRatioNote", tolerance.ratio, formatUsd(tolerance.ratio_usd))}</span>
       )}
     </>
   );
@@ -421,16 +420,16 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
     { accessorKey: "day", header: t("colDay"), cell: (c) => <span style={code}>{c.row.original.day}</span> },
     {
       id: "logged", header: t("colLogged"), enableSorting: false,
-      cell: (c) => <span style={code}>{usd(c.row.original.logged_usd)} · {c.row.original.logged_calls}</span>,
+      cell: (c) => <span style={code}>{formatUsd(c.row.original.logged_usd)} · {c.row.original.logged_calls}</span>,
     },
     { id: "provider", header: t("colProvider"), enableSorting: false,
-      cell: (c) => <span style={code}>{usd(c.row.original.provider_usd)}</span> },
+      cell: (c) => <span style={code}>{formatUsd(c.row.original.provider_usd)}</span> },
     {
       id: "diff", header: t("colDiff"), enableSorting: false,
       cell: (c) => {
         const r = c.row.original;
         if (r.diff_usd == null) return <span style={small}>—</span>;
-        return <span style={code}>{usd(r.diff_usd)}{r.diff_pct != null ? ` (${r.diff_pct}%)` : ""}</span>;
+        return <span style={code}>{formatUsd(r.diff_usd)}{r.diff_pct != null ? ` (${r.diff_pct}%)` : ""}</span>;
       },
     },
     { id: "status", header: t("colStatus"), enableSorting: false, cell: (c) => <StatusBadge row={c.row.original} t={t} /> },
@@ -453,7 +452,7 @@ function CostPanel({ cost, tolerance, ready, loadError, t }: {
         {fact(t("colBudget"), <BudgetBadge budget={b} t={t} />)}
         {b && fact(t("monthSpent"), (
           <span style={code}>
-            {usd(b.month_spent_usd)}{b.used_pct != null ? ` · ${t("budgetPct", Math.round(b.used_pct))}` : ""}
+            {formatUsd(b.month_spent_usd)}{b.used_pct != null ? ` · ${t("budgetPct", Math.round(b.used_pct))}` : ""}
             <br />{t("monthCalls", b.month_calls)}
           </span>
         ))}

@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tan
 import { CloudDownload, Download, FileText, Lock } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  ApiError, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, K, RADIUS, SkeletonBar,
+  formatUsd, ApiError, Badge, Button, ConfirmModal, DataTable, Drawer, EmptyState, ErrorState, K, RADIUS, SkeletonBar,
   SkeletonStyle, WriteOnly, apiGet, apiSend, downloadCsv, sans, useAdminIdentity, useFormat, useLang, useT,
   type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
@@ -22,7 +22,6 @@ import {
   accountText, billPath, billRows, canClose, csvFilename, downloadFile, monthText, officialTotal, pdfFilename, sealNote,
   statusTone, type BillAccount, type BillDetail, type BillGroup, type BillRow, type BillStatus, type BillsResp,
 } from "@/lib/awsBills";
-import { usd } from "@/lib/platform";
 import InvoicePanel from "./AwsBillInvoice";
 import { INVOICE } from "./awsBillInvoice.messages";
 import { BILLS } from "./awsBills.messages";
@@ -132,7 +131,7 @@ function money(key: MoneyKey, header: string, strong = false): ColumnDef<BillRow
     accessorKey: key,
     header,
     meta: { align: "right" },
-    cell: (c) => <span style={{ ...num, fontWeight: strong ? 600 : 400 }}>{usd(c.row.original[key])}</span>,
+    cell: (c) => <span style={{ ...num, fontWeight: strong ? 600 : 400 }}>{formatUsd(c.row.original[key])}</span>,
   };
 }
 
@@ -198,7 +197,7 @@ function TotalCell({ r }: { r: BillRow }) {
   const t = useT(INVOICE);
   return (
     <span style={{ ...num, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE["2xs"] }}>
-      <span style={{ fontWeight: 600 }}>{usd(officialTotal(r))}</span>
+      <span style={{ fontWeight: 600 }}>{formatUsd(officialTotal(r))}</span>
       {r.invoice && <span style={noteStyle} title={t("tableMarkTitle")}>{t("tableMark")}</span>}
       {!r.invoice && r.invoice_pending && <span style={{ ...noteStyle, color: K.amber }}>{t("pendingMark")}</span>}
     </span>
@@ -388,7 +387,7 @@ function CloseDialog({ b, open, queryKey, onCancel, onDone }: {
       onClose={() => { close.reset(); onCancel(); }}
       onConfirm={() => close.mutate()}
       title={t("closeTitle", monthName)}
-      body={t("closeBody", accountText(b.label, b.account_id), monthName, usd(officialTotal(b)))}
+      body={t("closeBody", accountText(b.label, b.account_id), monthName, formatUsd(officialTotal(b)))}
       confirmLabel={t("closeConfirm")}
       destructive
       busy={close.isPending}
@@ -414,7 +413,7 @@ function Totals({ b }: { b: BillDetail }) {
       {items.map(([label, value, strong]) => (
         <div key={label} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={noteStyle}>{label}</span>
-          <span style={{ ...tabular, fontWeight: strong ? 700 : 500 }}>{usd(value)}</span>
+          <span style={{ ...tabular, fontWeight: strong ? 700 : 500 }}>{formatUsd(value)}</span>
         </div>
       ))}
     </section>
@@ -436,12 +435,12 @@ function Group({ g }: { g: BillGroup }) {
     <div style={{ ...panelStyle, padding: `${SPACE.sm} ${SPACE.md}`, display: "flex", flexDirection: "column", gap: SPACE.xs }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, minWidth: 0 }}>
         <span style={{ fontWeight: 600, overflowWrap: "anywhere", minWidth: 0 }}>{g.key}</span>
-        <span style={{ ...tabular, fontWeight: 600 }} title={g.unblended_exact}>{usd(g.unblended)}</span>
+        <span style={{ ...tabular, fontWeight: 600 }} title={g.unblended_exact}>{formatUsd(g.unblended)}</span>
       </div>
       {g.record_types.map((r) => (
         <div key={r.record_type} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
           <span>{r.record_type}</span>
-          <span style={tabular} title={r.unblended_exact}>{usd(r.unblended)}</span>
+          <span style={tabular} title={r.unblended_exact}>{formatUsd(r.unblended)}</span>
         </div>
       ))}
     </div>

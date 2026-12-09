@@ -1,3 +1,4 @@
+import { formatMoney, formatUsd } from "../app/_kit/core/format.ts";
 // frontend/lib/settingsRegistry.ts — S279 thresholds L1: Platform › Settings, the admin-editable settings registry.
 //
 // Types of the backend API (api/routers/admin_settings_registry.py, BFF /api/admin/settings/registry) and the pure
@@ -172,14 +173,15 @@ function unitAfter(d: Pick<SettingDefinition, "value_type" | "unit">, w: ValueWo
 }
 
 function formatNumber(value: number, d: Pick<SettingDefinition, "value_type" | "unit">, w: ValueWords): string {
-  if (d.value_type === "usd") return `$${value}`;
+  // A stored value shows every digit it has (AA-1248 `exact`): a 0.002 cap must not read "<0.01 USD".
+  if (d.value_type === "usd") return formatUsd(value, { exact: true });
   if (d.value_type === "pct") return `${value} %`;
   // a 0-1 share also reads as a percentage (the guides talk in %)
   if (d.unit === "share") return `${value} (${Math.round(value * 1000) / 10} %)`;
   return `${value}${unitAfter(d, w)}`;
 }
 
-/** A value as one line of text: numbers as typed (USD with $, a share with its %), booleans in the page's on / off,
+/** A value as one line of text: numbers as typed (USD in the kit money rule with every stored digit, a share with its %), booleans in the page's on / off,
  *  a list or table as compact JSON followed by its unit. */
 export function formatValue(value: SettingValue | undefined | null, d: Pick<SettingDefinition, "value_type" | "unit">,
   w: ValueWords = EN_WORDS): string {
@@ -201,9 +203,12 @@ export function boundsText(d: Pick<SettingDefinition, "value_type" | "min_value"
   return rangeText(d, w);
 }
 
-function rangeText(d: Pick<SettingDefinition, "min_value" | "max_value" | "unit">, w: ValueWords): string {
-  const lo = d.min_value == null ? "…" : String(d.min_value);
-  const hi = d.max_value == null ? "…" : String(d.max_value);
+function rangeText(d: Pick<SettingDefinition, "value_type" | "min_value" | "max_value" | "unit">,
+  w: ValueWords): string {
+  // USD bounds use the same digits as the value ("0.0001 – 0.10 USD" next to "0.002 USD"); the unit names the currency.
+  const text = (v: number) => d.value_type === "usd" ? formatMoney(v, null, "en", { exact: true }) : String(v);
+  const lo = d.min_value == null ? "…" : text(d.min_value);
+  const hi = d.max_value == null ? "…" : text(d.max_value);
   return `${lo} – ${hi}${d.unit ? ` ${w.unit(d.unit)}` : ""}`;
 }
 

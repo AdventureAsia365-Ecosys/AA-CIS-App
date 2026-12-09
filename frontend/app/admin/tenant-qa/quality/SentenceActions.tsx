@@ -16,11 +16,10 @@ import { useState } from "react";
 import { ReasonTag, WritingReasonChips } from "../../_components/WritingReasonChips";
 import { exemplarPath, preselect, toggledPref, type ExemplarPref, type ReasonCode } from "@/lib/writingReasons";
 import {
-  K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, Input, Textarea, SPACE, TYPE,
+  formatUsd, K, mono, AiNotice, ApiError, Badge, Button, ConfirmModal, Spinner, apiSend, useAdminIdentity, useT, useToast, Input, Textarea, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  fmtTime, usd,
-  type AdminEdit, type ApplyBody, type CheckFailure, type FlaggedSentence, type PieceDetail, type SuggestResponse,
+  fmtTime, type AdminEdit, type ApplyBody, type CheckFailure, type FlaggedSentence, type PieceDetail, type SuggestResponse,
   type TenantCopy,
 } from "./shared";
 import { D, EDIT_MODE } from "./drawer.messages";
@@ -216,7 +215,7 @@ export function RewritePanel({ s, ed, busy, regenerating, onChange, onApply, onR
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>{t("before")}</div>
       <div style={{ fontSize: TYPE.small, background: K.dangerSoft, color: K.ink, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, textDecoration: "line-through", wordBreak: "break-word" }}>{s.sentence}</div>
       <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted }}>
-        {t("after")}{sug ? t("suggestedBy", sug.model ?? t("theModel"), usd(sug.cost_usd)) : t("yourText")}
+        {t("after")}{sug ? t("suggestedBy", sug.model ?? t("theModel"), formatUsd(sug.cost_usd, { form: "unit" })) : t("yourText")}
       </div>
       <Textarea
         aria-label={t("replacementAria")} value={ed.draft} rows={3} maxLength={3000}

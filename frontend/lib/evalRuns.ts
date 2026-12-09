@@ -1,3 +1,4 @@
+import { formatUsd } from "../app/_kit/core/format.ts";
 // lib/evalRuns.ts — AA-1169: Writing Lab › Eval runs (/admin/lab/eval-runs). The shapes of the three eval-run reads
 // (GET /api/admin/writing-memory/eval-runs[/{run}[/items/{item}]], services/writing_memory/eval_review.py) and of the
 // quality lineage reads (GET /api/admin/quality/lineage/*, services/quality/lineage.py and source_fanout.py), plus the
@@ -231,11 +232,6 @@ export function runTone(verdict: string | null | undefined): VerdictTone {
   return "neutral";
 }
 
-export function usd(n: number | null | undefined): string {
-  if (n == null) return "—";
-  return `$${n.toFixed(n > 0 && n < 1 ? 4 : 2)}`;
-}
-
 export function pct(share: number | null | undefined): string {
   return share == null ? "—" : `${Math.round(share * 1000) / 10}%`;
 }
@@ -297,7 +293,7 @@ export function runHeaderMarkdown(run: EvalRun): string {
   return [
     `- Run: \`${run.run_id}\` · ${run.run_kind} · writer ${run.writer ?? "—"}`,
     `- Pre-registration: ${run.prereg_id ? `${run.prereg_id} (arm ${run.prereg_arm ?? "—"})` : "—"}`,
-    `- Verdict: ${run.verdict ?? "—"} · stop: ${run.stop_reason ?? "—"} · cost ${usd(run.cost_usd)}`,
+    `- Verdict: ${run.verdict ?? "—"} · stop: ${run.stop_reason ?? "—"} · cost ${formatUsd(run.cost_usd)}`,
     `- Created: ${run.created_at}`,
   ].join("\n");
 }

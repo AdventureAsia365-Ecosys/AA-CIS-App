@@ -26,13 +26,13 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Wallet } from "lucide-react";
 import {
-  Badge, Button, ConfirmModal, DataTable, DateText, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, EmptyState, ErrorState, Field, Input, K, KpiTile, Section,
   Select, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BUDGETS_API, CENTRAL_SCOPE_KINDS, actorLabel, budgetBody, budgetDraftOf, budgetProviderLabel, budgetPutPath,
   budgetTone, centralBody, centralDraftOf, centralPath, pct, sameCentralDraft, sameDraft, tenantBudgetTone,
-  tenantCostHref, usd, validScope, type BudgetDraft, type BudgetsResp,
+  tenantCostHref, validScope, type BudgetDraft, type BudgetsResp,
   type CallSiteRow, type CentralBudgetRow, type CentralDraft, type CentralError, type CentralScopeKind,
   type ConnectionBudgetRow, type CoverageRow, type SpendBudgetRow, type TenantBudgetRow, type TenantBudgetSource,
 } from "@/lib/aiGateway";
@@ -200,9 +200,9 @@ function SpendBudgetTable({ id, rows, loading, onEdit }: {
     { id: "scope", header: t("colScope"), accessorKey: "scope",
       cell: (c) => <span>{c.row.original.job_kind ? t("scopeJob", c.row.original.job_kind) : t("scopeGlobal")}</span> },
     { id: "per_run", header: t("colPerRun"), accessorFn: (r) => r.per_run_usd ?? -1, meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.per_run_usd == null ? t("noCap") : usd(c.row.original.per_run_usd, 2)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.per_run_usd == null ? t("noCap") : formatUsd(c.row.original.per_run_usd)}</span> },
     { id: "per_day", header: t("colPerDay"), accessorFn: (r) => r.per_day_usd ?? -1, meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.per_day_usd == null ? t("noCap") : usd(c.row.original.per_day_usd, 2)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.per_day_usd == null ? t("noCap") : formatUsd(c.row.original.per_day_usd)}</span> },
     { id: "at_cap", header: t("colAtCap"), accessorKey: "hard_stop",
       cell: (c) => (
         <Badge tone={c.row.original.hard_stop ? "danger" : "warning"} dot={false} style={{ whiteSpace: "nowrap" }}>
@@ -214,7 +214,7 @@ function SpendBudgetTable({ id, rows, loading, onEdit }: {
     { id: "spent", header: t("colSpentToday"), accessorKey: "spent_today_usd", meta: { align: "right" },
       cell: (c) => (
         <Lines>
-          <span style={{ fontFamily: mono }}>{usd(c.row.original.spent_today_usd)}</span>
+          <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.spent_today_usd)}</span>
           {c.row.original.used_pct != null && <span style={small}>{t("ofCap", pct(c.row.original.used_pct))}</span>}
           {c.row.original.job_kind && (
             <span style={small} data-testid={`budget-day-scope-${c.row.original.provider}-${c.row.original.scope}`}>
@@ -266,13 +266,13 @@ function ConnectionBudgetTable({ rows, loading }: { rows: ConnectionBudgetRow[];
     { id: "monthly", header: t("colMonthly"), accessorFn: (r) => r.monthly_budget_usd ?? -1, meta: { align: "right" },
       cell: (c) => (
         <span style={{ fontFamily: mono }}>
-          {c.row.original.monthly_budget_usd == null ? t("noCap") : usd(c.row.original.monthly_budget_usd, 2)}
+          {c.row.original.monthly_budget_usd == null ? t("noCap") : formatUsd(c.row.original.monthly_budget_usd)}
         </span>
       ) },
     { id: "spent", header: t("colMonthSpent"), accessorKey: "month_spent_usd", meta: { align: "right" },
       cell: (c) => (
         <Lines>
-          <span style={{ fontFamily: mono }}>{usd(c.row.original.month_spent_usd)}</span>
+          <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.month_spent_usd)}</span>
           <span style={small}>
             {t("calls", c.row.original.month_calls)}
             {c.row.original.used_pct != null ? ` · ${t("ofCap", pct(c.row.original.used_pct))}` : ""}
@@ -367,7 +367,7 @@ function TenantBudgetTable({ rows, loading }: { rows: TenantBudgetRow[]; loading
         const v = inForce(r);
         return (
           <Lines>
-            <span style={{ fontFamily: mono }}>{v == null ? t("noCap") : usd(v, 2)}</span>
+            <span style={{ fontFamily: mono }}>{v == null ? t("noCap") : formatUsd(v)}</span>
             {r.effective && (
               <span style={{ ...small, color: r.effective.source === "subscription_override" ? K.amber : K.muted }}>
                 {t(SOURCE_KEY[r.effective.source] ?? "sourceNone")}
@@ -379,11 +379,11 @@ function TenantBudgetTable({ rows, loading }: { rows: TenantBudgetRow[]; loading
     { id: "monthly", header: t("colStored"), accessorFn: (r) => r.monthly_usd ?? -1, meta: { align: "right" },
       cell: (c) => <span style={{ fontFamily: mono }}>
         {c.row.original.has_row === false ? <span style={small}>{t("notStored")}</span>
-          : c.row.original.monthly_usd == null ? t("noCap") : usd(c.row.original.monthly_usd, 2)}</span> },
+          : c.row.original.monthly_usd == null ? t("noCap") : formatUsd(c.row.original.monthly_usd)}</span> },
     { id: "spent", header: t("colMonthSpent"), accessorKey: "month_spent_usd", meta: { align: "right" },
       cell: (c) => (
         <Lines>
-          <span style={{ fontFamily: mono }}>{usd(c.row.original.month_spent_usd)}</span>
+          <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.month_spent_usd)}</span>
           <span style={small}>
             {t("calls", c.row.original.month_calls)}
             <UsedOfCap used={tenantBudgetInForce(c.row.original).used_pct} />
@@ -572,7 +572,7 @@ function CentralTargetFields({ draft, target, busy, onChange }: {
 
 function Money({ value }: { value: number | null }) {
   const t = useT(BUDGETS);
-  return <span style={{ fontFamily: mono }}>{value == null ? t("noCap") : usd(value, 2)}</span>;
+  return <span style={{ fontFamily: mono }}>{value == null ? t("noCap") : formatUsd(value)}</span>;
 }
 
 function CentralTable({ rows, loading, onEdit }: {
@@ -607,8 +607,8 @@ function CentralTable({ rows, loading, onEdit }: {
         if (r.spent_today_usd == null) return <span style={small}>{tc("unknown")}</span>;
         return (
           <Lines>
-            <span style={{ fontFamily: mono }}>{usd(r.spent_today_usd)}</span>
-            {r.spent_month_usd != null && <span style={small}>{tc("colSpentMonth")}: {usd(r.spent_month_usd)}</span>}
+            <span style={{ fontFamily: mono }}>{formatUsd(r.spent_today_usd)}</span>
+            {r.spent_month_usd != null && <span style={small}>{tc("colSpentMonth")}: {formatUsd(r.spent_month_usd)}</span>}
             {r.used_pct != null && <span style={small}>{t("ofCap", pct(r.used_pct))}</span>}
           </Lines>
         );
@@ -673,9 +673,9 @@ function CallSiteTable({ rows, loading }: { rows: CallSiteRow[]; loading: boolea
     { id: "jobs", header: tc("colJobKinds"), enableSorting: false,
       cell: (c) => <span style={{ ...small, fontFamily: mono }}>{c.row.original.job_kinds.join(", ") || "—"}</span> },
     { id: "today", header: t("colSpentToday"), accessorKey: "today_usd", meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.today_usd)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.today_usd)}</span> },
     { id: "month", header: tc("colMonthSpend"), accessorKey: "month_usd", meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.month_usd)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.month_usd)}</span> },
     { id: "calls", header: tc("colCalls7d"), accessorKey: "calls_7d", meta: { align: "right" },
       cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.calls_7d}</span> },
   ], [t, tc, label]);

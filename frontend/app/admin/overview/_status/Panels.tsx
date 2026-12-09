@@ -5,12 +5,12 @@
 // the month (spent, forecast, budget); the AI gateway (today against each app's daily cap, the range by connection).
 
 import Link from "next/link";
-import { Badge, DataTable, K, Sparkline, useLang, type ColumnDef, type SparkMark, type Tone, SPACE, TYPE } from "../../../_kit";
+import { Badge, DataTable, K, Sparkline, formatUsd, useFormat, useLang, type ColumnDef, type SparkMark, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
   fmtNum, fmtPct, headroom, inApps, levelTone, sortingParam, tableSorting, withSort, yTop, type Ai,
   type AiConn, type Cost, type Jobs, type Queue, type ResourceTile, type Section, type View, type SetView,
 } from "@/lib/opsStatus";
-import { fmtCount, fmtUsd } from "@/lib/numberFormat";
+import { fmtCount } from "@/lib/numberFormat";
 import { freeLimitText } from "@/lib/opsStatusText";
 import { Card, LevelGlyph, NotMeasured, WhenUp, levelColor, num, rowWrap, small, useST, type ST } from "./ui";
 import { useWords, type StatusWords } from "./words";
@@ -214,23 +214,22 @@ function Meter({ c }: { c: Cost }) {
 
 export function CostCard({ section }: { section: Section<Cost> }) {
   const t = useST();
-  const lang = useLang();
-  const usd = (v: number | null | undefined) => (v == null ? "—" : fmtUsd(v, lang));
+  const { formatUsd: usdText } = useFormat();
   return (
     <Card title={t("costTitle")} testId="status-cost" asOf={section.as_of} refreshS={section.refresh_s}
       actions={<Link href="/admin/spend?tab=apps" style={link}>{t("lSpend")}</Link>}>
       <WhenUp section={section}>
         {(c) => (
           <>
-            <div style={{ ...num, fontSize: TYPE.h1, fontWeight: 700, color: K.ink }}>{usd(c.spent_usd)}</div>
-            <div style={small}>{t("costSplit", usd(c.aws_usd), usd(c.ai_usd))}</div>
+            <div style={{ ...num, fontSize: TYPE.h1, fontWeight: 700, color: K.ink }}>{usdText(c.spent_usd, { form: "whole" })}</div>
+            <div style={small}>{t("costSplit", usdText(c.aws_usd), usdText(c.ai_usd))}</div>
             <Meter c={c} />
             <div style={{ ...rowWrap, ...small }}>
-              <span>{t("forecast", usd(c.forecast_usd))}{c.forecast_pct_of_budget != null
+              <span>{t("forecast", usdText(c.forecast_usd))}{c.forecast_pct_of_budget != null
                 ? ` (${fmtPct(c.forecast_pct_of_budget, 0)})` : ""}</span>
-              <span>{c.budget_usd == null ? t("noBudget") : t("budget", usd(c.budget_usd))}</span>
+              <span>{c.budget_usd == null ? t("noBudget") : t("budget", usdText(c.budget_usd))}</span>
               {c.headroom_usd != null && <span style={{ color: c.headroom_usd < 0 ? K.danger : K.muted }}>
-                {t("headroom", usd(c.headroom_usd))}</span>}
+                {t("headroom", usdText(c.headroom_usd))}</span>}
             </div>
           </>
         )}
@@ -248,8 +247,8 @@ function CapBar({ a, near, t, lang }: { a: Ai["apps"][number]; near: number; t: 
     <div style={{ display: "grid", gap: SPACE["2xs"] }} data-testid={`status-ai-${a.app}`}>
       <span style={{ ...rowWrap, ...small }}>
         <b style={{ color: K.ink }}>{w.app(a.app)}</b>
-        <span style={num}>{a.spent_usd == null ? t("notMeasured") : fmtUsd(a.spent_usd, lang)}</span>
-        <span>/ {a.cap_usd == null ? t("noCap") : fmtUsd(a.cap_usd, lang)}</span>
+        <span style={num}>{a.spent_usd == null ? t("notMeasured") : formatUsd(a.spent_usd, { lang })}</span>
+        <span>/ {a.cap_usd == null ? t("noCap") : formatUsd(a.cap_usd, { lang })}</span>
         {a.used_pct != null && <span style={{ color: levelColor(a.level) }}><LevelGlyph level={a.level} />
           {fmtPct(a.used_pct, 0)}</span>}
       </span>
@@ -268,7 +267,7 @@ function connColumns(t: ST, lang: "en" | "vi", dir: AwsAccounts | undefined, wor
   return [
     { id: "key", header: t("colConn"), accessorFn: (c) => connectionKeyLabel(c.key, dir, words),
       cell: ({ row }) => <span data-testid="status-ai-conn-name">{connectionKeyLabel(row.original.key, dir, words)}</span> },
-    { id: "cost", header: t("colCost"), accessorFn: (c) => c.cost, cell: ({ row }) => fmtUsd(row.original.cost, lang) },
+    { id: "cost", header: t("colCost"), accessorFn: (c) => c.cost, cell: ({ row }) => formatUsd(row.original.cost, { lang }) },
     { id: "requests", header: t("colReq"), accessorFn: (c) => c.requests,
       cell: ({ row }) => fmtCount(row.original.requests, lang) },
     { id: "errors", header: t("colErr"), accessorFn: (c) => c.error_pct ?? null,

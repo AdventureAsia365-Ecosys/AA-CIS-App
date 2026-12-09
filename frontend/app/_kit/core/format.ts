@@ -9,7 +9,8 @@
 // core/i18n.ts) written out, so this file needs no import; components pass `useLang()`.
 //
 // Formats (one per UI language, never the runtime locale, so server and client render the same text):
-//   formatMoney("1845", "USD")        -> "1,845.00 USD"   (vi: "1.845,00 USD")   always the currency's minor units
+//   formatMoney("1845", "USD")        -> "1,845.00 USD"   (vi: "1.845,00 USD")   the one money rule, AA-1248 (below)
+//   formatUsd(12.3, { form: "whole" }) -> "12 USD"        KPI tiles; "unit" for a price per call (sub-cent digits)
 //   formatDay("2026-10-09")           -> "9 Oct 2026"     (vi: "9 thg 10, 2026") a calendar day, never shifted by zone
 //   parseDayInput("28/10/2026")       -> "2026-10-28"     day first, never US order
 //   relativeParts(t, now)             -> { unit: "h", n: 3 }  for "3 h ago"; null when older than 7 days
@@ -39,25 +40,128 @@ export function minorUnits(code: string): number {
   return digits;
 }
 
+// The one money display rule (AA-1248, S300 UI audit P2-14). USD is the only currency the platform offers (S295,
+// setting cis.billing.enabled_currencies); a stored value in another currency keeps its own code. Every app shows money
+// through formatMoney / formatUsd (or the Money component) and never with toFixed / toLocaleString / a "$" of its own
+// (eslint-kit rule 15 `no-raw-money`):
+//   - the mark: the amount, a space, the ISO code ("1,845.00 USD"); never a bare "$", so a figure reads the same in
+//     every app, a document and an export;
+//   - the form says the precision, by where the amount sits:
+//       "cents" (default; tables, totals, budgets, prices): the currency's minor units, "1,845.00 USD"; an amount
+//               below one minor unit is "<0.01 USD", never a row of zeros;
+//       "whole" (KPI tiles, chart axes): whole units, "1,845 USD"; below one unit "<1 USD"; `compact` from a
+//               thousand: "12.3K USD";
+//       "unit"  (a price per call, per 1K tokens, per night): sub-cent digits only here, up to 4 significant digits
+//               below one unit ("0.00026 USD / 1K tokens"); the unit is `per` or the column header;
+//     `exact` (a stored value people edit: a setting, a bound, a proposal): every digit of the amount as given, never
+//               rounded, at least the minor units ("0.002 USD", "0.125 USD", "2.00 USD");
+//     a chart axis in the "whole" form needs whole-number ticks (Recharts `allowDecimals={false}`), or 0.5 and 0.75
+//     both read "<1 USD";
+//   - the sign: "-12.00 USD" for a negative amount; `signed` writes "+12.00 USD" for a change (never "+0.00");
+//   - rounding: half away from zero (Intl), on the amount as given (formatted, never re-computed).
+
+/** Where an amount sits, which sets its precision (AA-1248): see the rule above. */
+export type MoneyForm = "whole" | "cents" | "unit";
+
+export interface MoneyOptions {
+  /** Default "cents". */
+  form?: MoneyForm;
+  /** The unit of a "unit" amount, already in the UI language ("call", "1K tokens"): "0.0042 USD / call". */
+  per?: string;
+  /** "+12.00 USD" for a change; zero and an empty value carry no sign. */
+  signed?: boolean;
+  /** "whole" form only: "12.3K USD" from a thousand. */
+  compact?: boolean;
+  /** Every digit of the amount as given, never rounded, at least the minor units ("0.002 USD"): a stored value people
+   *  edit (a setting, its bounds, a proposal), where rounding would hide the value in force. Overrides `form`. */
+  exact?: boolean;
+}
+
+type FixedFormat = (d: number, max?: number) => (n: number) => string;
+
+function fixedFormat(locale: string): FixedFormat {
+  return (d, max = d) => new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: max }).format;
+}
+
+/** "whole" form: whole units, "<1" below one, compact ("12.3K") from a thousand when asked. */
+function wholeDigits(abs: number, locale: string, compact: boolean): string {
+  const fixed = fixedFormat(locale);
+  if (abs === 0) return fixed(0)(0);
+  if (abs < 1) return `<${fixed(0)(1)}`;
+  if (!compact || abs < 1000) return fixed(0)(abs);
+  // Upper-case K / M in English (en-GB writes "12.3k", "1.3m": a lower-case m reads as minutes or metres).
+  const compactLocale = locale === NUMBER_LOCALE.en ? "en" : locale;
+  return new Intl.NumberFormat(compactLocale, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
+}
+
+/** "cents" and "unit" forms: the minor units; "<0.01" below one minor unit ("cents"), or up to 4 significant digits
+ *  below one unit ("unit": 0.5 -> "0.50", 0.0123 -> "0.0123", 0.00026 -> "0.00026"). */
+function minorDigits(abs: number, digits: number, form: MoneyForm, locale: string): string {
+  const fixed = fixedFormat(locale);
+  if (abs === 0) return fixed(digits)(0);
+  if (form === "unit" && abs < 1) {
+    return fixed(digits, Math.min(12, Math.max(digits, Math.ceil(-Math.log10(abs)) + 3)))(abs);
+  }
+  const step = 10 ** -digits;
+  return abs < step ? `<${fixed(digits)(step)}` : fixed(digits)(abs);
+}
+
+/** The decimals of `abs` as written in its shortest form (0.002 -> 3, 1.5e-7 -> 8), at most 20. */
+function writtenDecimals(abs: number): number {
+  const [mantissa, exp] = String(abs).split("e");
+  const frac = (mantissa.split(".")[1] ?? "").length;
+  return Math.min(20, Math.max(0, frac - Number(exp ?? 0)));
+}
+
+/** The `exact` digits: all the written decimals, at least the currency's minor units. */
+function exactDigits(abs: number, digits: number, locale: string): string {
+  const d = Math.max(digits, writtenDecimals(abs));
+  return fixedFormat(locale)(d)(abs);
+}
+
+/** "-" for a negative amount, "+" for a positive one when `signed`, nothing for zero. */
+function moneySign(n: number, signed: boolean | undefined): string {
+  if (n === 0) return "";
+  if (n < 0) return "-";
+  return signed ? "+" : "";
+}
+
+/** The digits of `abs` in `form` for the currency `code` ("" = no code: 2 decimals). */
+function moneyBody(abs: number, code: string, form: MoneyForm, locale: string, compact: boolean,
+  exact = false): string {
+  if (exact) return exactDigits(abs, code ? minorUnits(code) : 2, locale);
+  if (form === "whole") return wholeDigits(abs, locale, compact);
+  return minorDigits(abs, code ? minorUnits(code) : 2, form, locale);
+}
+
 /**
- * An amount plus its ISO code, never a bare "$": "1,845.00 USD". Amounts arrive from APIs as decimal strings; they are
- * formatted, never re-computed. Empty or unreadable: "—". No code: the number alone, with 2 decimals.
+ * Money in the one display rule (above): the amount plus its ISO code, "1,845.00 USD". Amounts arrive from APIs as
+ * decimal strings or numbers; they are formatted, never re-computed. Empty or unreadable: "—". No code: the number
+ * alone, with 2 decimals.
  */
 export function formatMoney(
   amount: string | number | null | undefined,
   currency: string | null | undefined,
   lang: UiLang = "en",
+  opts: MoneyOptions = {},
 ): string {
-  if (amount === null || amount === undefined || amount === "") return "—";
-  const n = typeof amount === "number" ? amount : Number(amount);
-  if (!Number.isFinite(n)) return "—";
+  const n = toFiniteNumber(amount);
+  if (n === null) return "—";
   const code = (currency || "").toUpperCase().trim();
-  const digits = code ? minorUnits(code) : 2;
-  const formatted = new Intl.NumberFormat(NUMBER_LOCALE[lang] ?? "en-GB", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(n);
-  return code ? `${formatted} ${code}` : formatted;
+  const form = opts.form ?? "cents";
+  const body = moneyBody(Math.abs(n), code, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact, !!opts.exact);
+  const text = `${moneySign(n, opts.signed)}${body}${code ? ` ${code}` : ""}`;
+  return form === "unit" && opts.per ? `${text} / ${opts.per}` : text;
+}
+
+/** A USD amount in the one display rule: formatUsd(1845) -> "1,845.00 USD", formatUsd(12345, { form: "whole",
+ *  compact: true }) -> "12.3K USD", formatUsd(0.00026, { form: "unit", per: "1K tokens" }) -> "0.00026 USD / 1K
+ *  tokens". USD is the base currency (core/currency.ts BASE_CURRENCY); "—" for an empty value. */
+export function formatUsd(
+  amount: string | number | null | undefined,
+  opts: MoneyOptions & { lang?: UiLang } = {},
+): string {
+  return formatMoney(amount, "USD", opts.lang ?? "en", opts);
 }
 
 // ── plain numbers (AA-1234) ─────────────────────────────────────────────────────────────────────────────────────

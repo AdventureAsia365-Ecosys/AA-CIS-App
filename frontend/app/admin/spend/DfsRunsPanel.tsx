@@ -11,9 +11,9 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef, type Tone, SPACE, TYPE,
+  Badge, Button, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../_kit";
-import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
+import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 import { principalLabel } from "@/lib/jobPrincipal";
 import IncidentCard, { type IncidentView } from "./IncidentCard";
@@ -143,11 +143,11 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
     },
     {
       accessorKey: "dfs_cost_usd", header: "DataForSEO", meta: { align: "right" },
-      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{usd(c.row.original.dfs_cost_usd, 4)}</span>,
+      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{formatUsd(c.row.original.dfs_cost_usd)}</span>,
     },
     {
       accessorKey: "llm_cost_usd", header: t("colLlmSameJob"), meta: { align: "right" },
-      cell: (c) => <span style={numStyle}>{c.row.original.job_id ? usd(c.row.original.llm_cost_usd, 4) : "—"}</span>,
+      cell: (c) => <span style={numStyle}>{c.row.original.job_id ? formatUsd(c.row.original.llm_cost_usd) : "—"}</span>,
     },
     {
       accessorKey: "calls", header: t("colCallsLiveCache"), meta: { align: "right" },
@@ -193,7 +193,7 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
     },
     {
       accessorKey: "dfs_cost_usd", header: "DataForSEO", meta: { align: "right" },
-      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{usd(c.row.original.dfs_cost_usd, 4)}</span>,
+      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{formatUsd(c.row.original.dfs_cost_usd)}</span>,
     },
     {
       accessorKey: "calls", header: t("colCallsLive"), meta: { align: "right" },
@@ -222,8 +222,8 @@ export default function DfsRunsPanel({ rangeQs, rangeLabel, windowDays }: {
         <>
           {(data.incidents ?? []).map((inc) => <IncidentCard key={inc.id} incident={inc} />)}
           <div style={statGrid}>
-            <Stat label={t("dfsSpend")} value={usd(data.summary.dfs_cost_usd)} sub={rangeLabel} />
-            <Stat label={t("linkedToJob")} value={usd(data.summary.linked_cost_usd)}
+            <Stat label={t("dfsSpend")} value={formatUsd(data.summary.dfs_cost_usd, { form: "whole" })} sub={rangeLabel} />
+            <Stat label={t("linkedToJob")} value={formatUsd(data.summary.linked_cost_usd, { form: "whole" })}
                   sub={t("linkedOf", int(data.summary.linked_calls), int(data.summary.calls))} />
             <Stat label={t("jobs")} value={int(data.summary.jobs)} />
           </div>

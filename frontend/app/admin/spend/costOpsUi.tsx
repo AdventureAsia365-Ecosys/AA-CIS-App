@@ -39,12 +39,6 @@ export const statGrid: React.CSSProperties = {
   display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.md, marginBottom: SPACE.lg,
 };
 
-export function usd(n: number | null | undefined, digits = 2): string {
-  if (n == null || Number.isNaN(n)) return "—";
-  if (n > 0 && n < 0.01 && digits <= 2) return `$${n.toFixed(4)}`;
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
-}
-
 export function int(n: number | null | undefined): string {
   return n == null ? "—" : n.toLocaleString("en-US");
 }

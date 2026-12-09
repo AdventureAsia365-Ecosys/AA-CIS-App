@@ -10,14 +10,14 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { DataTable, K, LinkButton, useLang, useT, SPACE, TYPE } from "../../../_kit";
+import { DataTable, K, LinkButton, useFormat, useLang, useT, SPACE, TYPE } from "../../../_kit";
 import type { Lang } from "../../../_kit/core/i18n";
 import { aiOnBillNote, shownSum } from "../../../../lib/costWording";
 import { COST_WORDING } from "../../../../lib/costWording.messages";
 import { OPS } from "./ops.messages";
 import { SourceHint } from "./SourceHint";
 import { useSources } from "./sources";
-import { fmtUsd, hintColumn, OpsCard, UnavailableNote } from "./opsUi";
+import { hintColumn, OpsCard, UnavailableNote } from "./opsUi";
 import type { CostData, CostRow, Section } from "./opsTypes";
 
 
@@ -72,6 +72,7 @@ function CostBody({ data }: { data: CostData }) {
   const t = useT(OPS);
   const cw = useT(COST_WORDING);
   const lang = useLang();
+  const { formatUsd: usdText } = useFormat();
   const { COST_SRC } = useSources();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (key: string) =>
@@ -98,7 +99,7 @@ function CostBody({ data }: { data: CostData }) {
   lines.push({ id: "total", kind: "total" });
 
   const money = (v: number | null | undefined, style: React.CSSProperties = {}) => (
-    <span style={{ fontVariantNumeric: "tabular-nums", ...style }}>{fmtUsd(v ?? null)}</span>
+    <span style={{ fontVariantNumeric: "tabular-nums", ...style }}>{usdText(v)}</span>
   );
   const columns: ColumnDef<CostLine, unknown>[] = [
     {
@@ -185,7 +186,7 @@ function CostBody({ data }: { data: CostData }) {
         ))}
         {data.totals.ai_usd != null && (
           <li data-testid="ops-cost-ai-note">
-            {aiOnBillNote(data.totals.ai_usd, data.totals.ai_in_aws_usd ?? 0, fmtUsd, COST_WORDING[lang])}
+            {aiOnBillNote(data.totals.ai_usd, data.totals.ai_in_aws_usd ?? 0, usdText, COST_WORDING[lang])}
             <SourceHint source={COST_SRC.aiNote} size={11} />
           </li>
         )}

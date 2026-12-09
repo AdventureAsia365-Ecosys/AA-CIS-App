@@ -11,11 +11,6 @@ import type { HealthState, Unavailable } from "./opsTypes";
 
 export const fmtInt = (n: number | null | undefined) => (n == null ? "—" : Number(n).toLocaleString("en-US"));
 
-export const fmtUsd = (n: number | null | undefined) =>
-  n == null
-    ? "—"
-    : `$${Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 export function fmtMs(ms: number | null | undefined): string {
   if (ms == null) return "—";
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;

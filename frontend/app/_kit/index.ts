@@ -82,7 +82,8 @@ export {
   type ChangeDiffProps, type ChangeRow, type DiffCell, type DiffFormat, type DiffLabels,
 } from "./core/ChangeDiff";
 export {
-  formatMoney, formatNumber, minorUnits, formatDay, isIsoDay, parseDayInput, relativeParts, type RelativeParts,
+  formatMoney, formatUsd, type MoneyForm, type MoneyOptions, formatNumber, minorUnits, formatDay, isIsoDay,
+  parseDayInput, relativeParts, type RelativeParts,
 } from "./core/format";
 export { KitGallery } from "./core/KitGallery";
 // AA-1008 (S6e): the shell frame every app shell configures (CIS: ./AdminShell).
