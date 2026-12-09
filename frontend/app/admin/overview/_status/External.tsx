@@ -13,7 +13,7 @@ import { Badge, DataTable, K, useFormat, type ColumnDef, type Tone, SPACE } from
 import { fmtNum, inApps, levelTone, type Section, type View } from "@/lib/opsStatus";
 import { externalRowId, externalRowLevel, type External, type ExternalRow, type ExternalSourceInfo }
   from "@/lib/opsStatusP2";
-import { Card, LevelGlyph, WhenUp, levelColor, small } from "./ui";
+import { Card, LevelGlyph, WhenUp, levelColor, small, stripBox } from "./ui";
 import { useWords } from "./words";
 import { useP2 } from "./Slo";
 
@@ -27,9 +27,9 @@ function ExtStrip({ cells }: { cells: string[] }) {
   const down = cells.filter((s) => s === "down" || s === "degraded" || s === "warn").length;
   const label = t("stripLabel", up, down, cells.length - up - down);
   return (
-    <span role="img" aria-label={label} title={label}
-      style={{ display: "inline-flex", gap: SPACE["2xs"], alignItems: "stretch", height: 14, width: 200, maxWidth: "100%" }}>
-      {cells.map((s, i) => <span key={i} style={{ flex: "1 1 0", minWidth: 1, background: CELL[s] ?? K.line,
+    // S309 UAT F3: the shared strip box (ui.tsx stripBox), so it never pushes a phone card wider than the screen
+    <span role="img" aria-label={label} title={label} style={stripBox(cells.length, 200)}>
+      {cells.map((s, i) => <span key={i} style={{ flex: "1 1 0", minWidth: 0, background: CELL[s] ?? K.line,
         borderRadius: 1 }} />)}
     </span>
   );

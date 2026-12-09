@@ -16,6 +16,13 @@ export type SKey = Parameters<ST>[0];
 export const small = { fontSize: TYPE.caption, color: K.muted, lineHeight: 1.45 } as const;
 export const rowWrap = { display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center" } as const;
 export const num = { fontVariantNumeric: "tabular-nums" } as const;
+/** S309 UAT F3: the box of an uptime strip (Services, External): up to `width` px, shrinking with its table cell or
+ *  phone card (never wider than it, clipped), no gap past 24 cells. A card puts the strip next to its long column
+ *  label; with a fixed minimum per cell the strip made the card, and the page, wider than a 390 px screen. */
+export function stripBox(cells: number, width = 220): React.CSSProperties {
+  return { display: "inline-flex", gap: cells > 24 ? 0 : SPACE["2xs"], alignItems: "stretch", height: 14, width,
+    maxWidth: "100%", minWidth: 0, overflow: "hidden", verticalAlign: "middle" };
+}
 
 /** AA-1141: the page's freshness rule (cis.ops.status_stale_factor) and the clock of the last answer, so every card
  *  can grey its own "as of" chip once it is older than factor x its refresh time. */
