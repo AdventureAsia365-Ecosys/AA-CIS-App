@@ -67,6 +67,13 @@
 //                            CIS turns it on with no use left; each consumer turns it on in its sync PR with its uses
 //                            frozen. brandConfig() applies it alone to code outside the preset's files (components/,
 //                            lib/), where the other page rules do not apply.
+//  15 no-native-date-input   no native date input: `type="date"` on any JSX element (<input>, the kit <Input>; a
+//                            `{ type: "date" }` object is not flagged: settings and column schemas use that shape)
+//                            (AA-1242, S300 audit P2-09). The browser draws its
+//                            text in its own locale ("10/28/2026" on an en-US machine) and month-first; the kit
+//                            DateField shows the kit day format, reads a typed day back in words and keeps the same
+//                            "YYYY-MM-DD" value contract. STAGED on its own (DATE_FIELD_RULES): an app turns it on in
+//                            the PR that converts or freezes (eslint-suppressions.json, shrinking) its existing uses.
 //   - no-class-name          (inline preset only) no `className` on JSX in pages (the root <html> / <body> may carry
 //                            the next/font classes, AA-1199)
 
@@ -634,6 +641,16 @@ export const RULES = {
     },
   },
 
+  "no-native-date-input": rule(
+    "No native date input (type=\"date\"); use the kit DateField",
+    `No native date input (type="date"): it shows the browser's locale and month-first order. Use the kit DateField from ${KIT} (same "YYYY-MM-DD" value, the kit day format, a typed day read back in words). (AA-1242)`,
+    (context) => ({
+      JSXAttribute(node) {
+        if (jsxName(node.name) === "type" && attrString(node.value) === "date") context.report({ node, messageId: "kit" });
+      },
+    }),
+  ),
+
   "no-class-name": rule(
     "No className on JSX in pages (inline preset: inline style + K tokens)",
     `No className on JSX in page code: use inline style with K.<token> and the kit components from ${KIT}. ${REF}`,
@@ -650,7 +667,7 @@ export const RULES = {
   ),
 };
 
-export const plugin = { meta: { name: "aa-kit", version: "1.3.0" }, rules: RULES };
+export const plugin = { meta: { name: "aa-kit", version: "1.4.0" }, rules: RULES };
 
 const SHARED = [
   "no-raw-main", "no-raw-table", "no-raw-dialog", "no-hex-colour", "no-hand-styled-button", "no-raw-aa-var",
@@ -679,6 +696,10 @@ export const SCALE_RULES = { "aa-kit/no-raw-font-size": "error", "aa-kit/no-raw-
 /** Rule 14 (AA-1227), staged on its own like rules 10-13: an app adds `...BRAND_RULES` in the PR that removes or freezes
  *  (eslint-suppressions.json) its existing BRAND uses. */
 export const BRAND_RULES = { "aa-kit/no-brand-object": "error" };
+
+/** Rule 15 (AA-1242), staged on its own like rules 10-14: an app adds `...DATE_FIELD_RULES` in the PR that converts its
+ *  native date inputs to the kit DateField or freezes them in eslint-suppressions.json (the count then only shrinks). */
+export const DATE_FIELD_RULES = { "aa-kit/no-native-date-input": "error" };
 
 /** Rule 14 alone on `files` (code outside the page preset's files: components/, lib/; S308 review). */
 export function brandConfig({ files, ignores = [] }) {

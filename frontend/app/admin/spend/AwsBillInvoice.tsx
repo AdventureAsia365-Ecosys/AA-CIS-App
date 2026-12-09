@@ -13,7 +13,7 @@ import { Check, FilePlus, FileText, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import {
   Badge, Button, ConfirmModal, ErrorState, Field, Input, K, Modal, RADIUS, Textarea, WriteOnly, apiGet, apiSend,
-  sans, useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE,
+  sans, useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE, DateField,
 } from "../../_kit";
 import {
   base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
@@ -322,8 +322,8 @@ function RecordModal({ b, open, onClose, onDone }: {
           <Input value={form.invoice_number} maxLength={64} onChange={(e) => set("invoice_number", e.target.value)} />
         </Field>
         <Field label={t("fieldDate")} required error={err("invoice_date")}>
-          <Input type="date" value={form.invoice_date} min={`${b.month}-01`} max={todayUtc()}
-            onChange={(e) => set("invoice_date", e.target.value)} />
+          <DateField value={form.invoice_date} min={`${b.month}-01`} max={todayUtc()}
+            onChange={(v) => set("invoice_date", v)} />
         </Field>
         <Field label={t("fieldAmount")} required error={err("amount_usd")}>
           <Input inputMode="decimal" value={form.amount_usd} placeholder="0.00"

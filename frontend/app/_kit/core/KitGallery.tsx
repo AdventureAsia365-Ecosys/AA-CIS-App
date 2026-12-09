@@ -20,6 +20,8 @@
 // sources with one failed (the total is a floor, Retry), the fixed-height skeleton, the trusted all clear with the
 // next job, and the zero that is not an all clear. The visual job's needs-you-now spec measures them. AA-1232 adds the
 // chart colours (the eight series slots in order, the chrome) and the kit Sparkline (plain, area, limits, a gap, empty).
+// AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
+// calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -49,6 +51,9 @@ import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
 import { DateField } from "./DateField";
+import { CountrySelect } from "./CountrySelect";
+import { RoleGate } from "./RoleGate";
+import { WriteOnly } from "./ReadOnly";
 import { ShellFrame } from "./ShellFrame";
 import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
@@ -602,6 +607,72 @@ function NeedsDemo() {
   );
 }
 
+/** AA-1240: the same small form behind a "change" gate (values visible, fields disabled, Save hidden) and a "see"
+ *  gate (the panel only). Local state only, nothing is sent. */
+function RoleGateDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const form = (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+      <Field label={t("roleGatePrefix")}>
+        <Input defaultValue="NWD" />
+      </Field>
+      <Field label={t("roleGateTerms")}>
+        <Textarea defaultValue={t("roleGateTermsValue")} rows={2} />
+      </Field>
+      <WriteOnly>
+        <span><Button variant="primary">{t("roleGateSave")}</Button></span>
+      </WriteOnly>
+    </div>
+  );
+  return (
+    <div style={GRID}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("roleGateChangeNote")}</span>
+        <RoleGate allowed={false} role={t("roleGateRole")} holder={t("roleGateHolder")} action={{ onClick: () => {} }}>
+          {form}
+        </RoleGate>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.sm, minWidth: 0 }}>
+        <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("roleGateSeeNote")}</span>
+        <div style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card }}>
+          <RoleGate allowed={false} need="see" role={t("roleGateRole")} holder={t("roleGateHolder")}
+            action={{ label: t("roleGateSeeAction"), onClick: () => {} }}>
+            {form}
+          </RoleGate>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** AA-1242: a DateField in a narrow wrapper (the calendar button stays at the box's edge) and the CountrySelect. */
+function TypedFieldsDemo() {
+  const t = useT(GALLERY_MESSAGES);
+  const [day, setDay] = useState("2026-11-03");
+  const [dest, setDest] = useState("LA");
+  const [nat, setNat] = useState("");
+  return (
+    <div style={GRID}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("typedDate")} hint={t("typedDateHint")}>
+          <DateField value={day} onChange={setDay} wrapperStyle={{ width: 200, maxWidth: "100%" }} />
+        </Field>
+        <Field label={t("typedNationality")}>
+          <CountrySelect value={nat} onChange={(e) => setNat(e.target.value)} />
+        </Field>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, minWidth: 0 }}>
+        <Field label={t("typedDestination")} hint={t("typedDestinationHint")}>
+          <CountrySelect value={dest} onChange={(e) => setDest(e.target.value)} allowed={["KH", "LA", "TH", "VN"]} />
+        </Field>
+        <Field label={t("typedStored")} hint={t("typedStoredHint")}>
+          <CountrySelect value="JP" onChange={() => {}} allowed={["KH", "LA", "TH", "VN"]} />
+        </Field>
+      </div>
+    </div>
+  );
+}
+
 export function KitGallery() {
   const t = useT(GALLERY_MESSAGES);
   const [confirm, setConfirm] = useState<ConfirmDemo>(null);
@@ -787,6 +858,14 @@ export function KitGallery() {
           names={DIFF_DEMO.names}
           valueLabel={(field, value) => (field === "status" && value === "pre_departure" ? "Before departure" : null)}
         />
+      </Entry>
+
+      <Entry id="role-gate" title={t("roleGateTitle")}>
+        <RoleGateDemo />
+      </Entry>
+
+      <Entry id="typed-fields" title={t("typedTitle")}>
+        <TypedFieldsDemo />
       </Entry>
 
       {/* AA-1232: last, so a taller entry above never moves (the pixel capture of an entry taller than the viewport

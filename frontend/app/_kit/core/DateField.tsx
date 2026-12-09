@@ -19,11 +19,23 @@
 // intrinsic width otherwise, so a field in a narrower wrapper drew over the controls next to it (AA-1135, the
 // Platform › Delivery custom range covered its Apply button).
 // The time field stays in Booking until the kit form controls (AA-994 S6a).
+// AA-1242 (S300 UI audit P2-09):
+//   - read-back: while the person types, a line under the box reads the day back in words in the UI language
+//     ("Reads as Tue, 3 Nov 2026"), or says why the text is not a day, so "03/11" is never taken for 11 March
+//     unnoticed. It is announced politely (aria-live) and tied to the box (aria-describedby); it goes on blur / Enter.
+//   - the text box grows to its wrapper (flex 1 1 auto): the wrapper is a full-width flex row, and a box that kept its
+//     own width left the calendar button at the far right of the row, away from the box (Booking pricing drawers). A
+//     page sets the field's width on `wrapperStyle` / `wrapperClassName`; a width on `style` still applies as before.
+//   - the kit control look by default, like the kit Input: without a `className` the text box takes controlStyle(size)
+//     (40 px, or 36 px at size "sm"), the control states (focus, invalid, disabled) and the aria of the Field around it
+//     (hint / error, required); `style` merges over it. A Tailwind app passes `className` and keeps its own look
+//     (Booking `FormDateField`).
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { CalendarDays } from "lucide-react";
 import { formatDay, parseDayInput } from "./format";
-import { K } from "./tokens";
+import { K, SPACE, TYPE } from "./tokens";
+import { CONTROL_CLASS, ControlStyle, controlStyle, useFieldAria, type ControlSize } from "./FormControls";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useLang, useT } from "./useI18n";
 
@@ -32,6 +44,27 @@ const PICK_CSS = `.aa-kit-datefield-pick{color:${K.muted}}.aa-kit-datefield-pick
 
 function inRange(day: string, min?: string, max?: string): boolean {
   return (!min || day >= min) && (!max || day <= max);
+}
+
+const READ_BACK_LOCALE = { en: "en-GB", vi: "vi-VN" } as const;
+
+/** What the read-back line says for the text being typed: the day in words, why it is not a day, or nothing (no
+ *  pending text, or an empty box). Pure, for the field and its tests. */
+export function dateReadBack(
+  draft: string | null,
+  lang: "en" | "vi" = "en",
+  min?: string,
+  max?: string,
+): { day: string; words: string } | { error: "invalidDate" | "invalidDateRange" } | null {
+  if (draft === null || draft.trim() === "") return null;
+  const day = parseDayInput(draft);
+  if (!day) return { error: "invalidDate" };
+  if (!inRange(day, min, max)) return { error: "invalidDateRange" };
+  const [y, m, d] = day.split("-").map(Number);
+  const words = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(READ_BACK_LOCALE[lang] ?? "en-GB", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+  });
+  return { day, words };
 }
 
 export function DateField({
@@ -48,6 +81,7 @@ export function DateField({
   id,
   name,
   required,
+  size = "md",
   "aria-label": ariaLabel,
 }: {
   value: string | null | undefined;
@@ -56,8 +90,10 @@ export function DateField({
   max?: string;
   /** The text box (border, height, width), as for a native input. */
   style?: CSSProperties;
-  /** For Tailwind apps (Booking): the text box classes. */
+  /** For Tailwind apps (Booking): the text box classes; without it the box takes the kit control look. */
   className?: string;
+  /** The kit control look's height (no effect with `className`): "md" 40 px (default), "sm" 36 px. */
+  size?: ControlSize;
   /** The wrapper (layout in a flex row or grid). */
   wrapperStyle?: CSSProperties;
   wrapperClassName?: string;
@@ -79,9 +115,13 @@ export function DateField({
     setSeen(value);
     setDraft(null);
   }
+  const readBackId = useId();
+  const readBack = dateReadBack(draft, lang, min, max);
   const shown = draft ?? (value ? formatDay(value, lang) : "");
   const parsed = draft === null ? (value ?? "") : parseDayInput(draft);
-  const invalid = parsed === null || (!!parsed && !inRange(parsed, min, max));
+  const field = useFieldAria({});
+  const invalid = parsed === null || (!!parsed && !inRange(parsed, min, max)) || !!field["aria-invalid"];
+  const kitLook = className === undefined;
 
   /** Enter keeps unreadable text in the box to fix; blur drops it. A readable day is always passed up. */
   function commit(onBlur: boolean) {
@@ -113,6 +153,7 @@ export function DateField({
       style={{ position: "relative", display: "flex", minWidth: 0, ...wrapperStyle }}
     >
       <style href="aa-kit-datefield" precedence="default">{PICK_CSS}</style>
+      {kitLook && <ControlStyle />}
       <input
         id={id}
         name={name}
@@ -125,6 +166,8 @@ export function DateField({
         placeholder={placeholder ?? t("datePlaceholder")}
         disabled={disabled}
         aria-invalid={invalid || undefined}
+        aria-required={field["aria-required"]}
+        aria-describedby={[field["aria-describedby"], readBack ? readBackId : ""].filter(Boolean).join(" ") || undefined}
         title={invalid ? t(min || max ? "invalidDateRange" : "invalidDate") : undefined}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => commit(true)}
@@ -136,8 +179,11 @@ export function DateField({
             setDraft(null);
           }
         }}
-        className={className}
-        style={{ minWidth: 0, ...style, paddingRight: 34, ...(invalid ? { borderColor: K.danger } : null) }}
+        className={kitLook ? CONTROL_CLASS : className}
+        style={{
+          ...(kitLook ? controlStyle(size) : null), minWidth: 0, flex: "1 1 auto", ...style, paddingRight: 34,
+          ...(invalid ? { borderColor: K.danger } : null),
+        }}
       />
       <button
         type="button"
@@ -165,6 +211,21 @@ export function DateField({
       >
         <CalendarDays size={15} />
       </button>
+      {readBack && (
+        <span
+          id={readBackId}
+          data-testid="date-read-back"
+          aria-live="polite"
+          style={{
+            position: "absolute", top: "100%", left: 0, zIndex: 2, marginTop: SPACE["2xs"], padding: `${SPACE["2xs"]} ${SPACE.sm}`,
+            borderRadius: 4, border: `1px solid ${"error" in readBack ? K.dangerBorder : K.line}`, background: K.card,
+            boxShadow: K.shadowSm, fontSize: TYPE.caption, whiteSpace: "nowrap", pointerEvents: "none",
+            color: "error" in readBack ? K.danger : K.body,
+          }}
+        >
+          {"error" in readBack ? t(readBack.error) : t("dateReadsAs", readBack.words)}
+        </span>
+      )}
       {/* The browser's picker only: never visible, never focused by Tab; its locale text is never shown. */}
       <input
         ref={picker}

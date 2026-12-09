@@ -34,7 +34,7 @@ import {
   useToast,
   type ColumnDef,
   type Translator,
-  Checkbox, Input, Select, Textarea, useConfirm, SPACE, TYPE,
+  Checkbox, Input, Select, Textarea, useConfirm, SPACE, TYPE, DateField,
 } from "../../_kit";
 import { can } from "@/lib/rbac";
 import {
@@ -227,14 +227,14 @@ function FactFormFields({ form, setForm, disabled, idPrefix }: {
       <div style={{ display: "flex", gap: SPACE.md, flexWrap: "wrap" }}>
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
           <Field label={t("statedOn")} htmlFor={id("stated")} hint={t("statedOnHint")}>
-            <Input id={id("stated")} type="date" value={form.stated_on} disabled={disabled}
-              onChange={(e) => set("stated_on", e.target.value)} style={fieldStyle} />
+            <DateField id={id("stated")} value={form.stated_on} disabled={disabled}
+              onChange={(v) => set("stated_on", v)} style={fieldStyle} />
           </Field>
         </div>
         <div style={{ flex: "1 1 160px", minWidth: 0 }}>
           <Field label={t("validUntil")} htmlFor={id("until")} hint={t("validUntilHint")}>
-            <Input id={id("until")} type="date" value={form.valid_until} disabled={disabled}
-              onChange={(e) => set("valid_until", e.target.value)} style={fieldStyle} />
+            <DateField id={id("until")} value={form.valid_until} disabled={disabled}
+              onChange={(v) => set("valid_until", v)} style={fieldStyle} />
           </Field>
         </div>
       </div>

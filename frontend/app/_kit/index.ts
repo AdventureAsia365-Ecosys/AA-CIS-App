@@ -58,7 +58,7 @@ export {
   FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect,
 } from "./core/FilterBar";
 export { RowMenu, type RowMenuItem } from "./core/RowMenu";
-export { DateField } from "./core/DateField";
+export { DateField, dateReadBack } from "./core/DateField";
 // AA-994 S6a — form controls (lint rule no-raw-form-control): a labelled Field around native Input / Select / Textarea /
 // Checkbox / Radio.
 export {
@@ -69,6 +69,11 @@ export { Money } from "./core/Money";
 // AA-1219 — the enabled currencies (CIS Platform › Settings, AA-1191): one provider, one hook, one currency picker.
 export { CurrencySelect, CurrencyNotEnabled, type CurrencySelectProps } from "./core/CurrencySelect";
 export { EnabledCurrenciesProvider, useEnabledCurrencies } from "./core/useEnabledCurrencies";
+// AA-1242 — the country picker (ISO 3166-1 alpha-2 values, names in the UI language) and its pure rules.
+export { CountrySelect, type CountrySelectProps } from "./core/CountrySelect";
+export {
+  COUNTRY_CODES, countryChoices, countryCode, countryName, isCountryCode, type CountryChoice,
+} from "./core/country";
 export {
   BASE_CURRENCY, currencyCode, normaliseCurrencies, isCurrencyEnabled, currencyNotEnabled, currencyChoices,
   offeredCurrencies, defaultCurrency, type CurrencyChoice,
@@ -101,6 +106,10 @@ export { KIT_MESSAGES } from "./core/kit.messages";
 export { LangSwitch } from "./core/LangSwitch";
 // AA-1127 C3 — the read-only session hint (the shell provides it from GET /admin/session; pages hide write controls).
 export { ReadOnlyProvider, useReadOnly, WriteOnly, ReadOnlyNote } from "./core/ReadOnly";
+// AA-1240 — the one "only <role> can …" state (a display rule; the API stays the authority).
+export {
+  RoleGate, RoleLockNote, type RoleGateAction, type RoleGateNeed, type RoleGateProps,
+} from "./core/RoleGate";
 export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
 export {
   AI_BADGE_MESSAGES, AI_NOTICE_MESSAGES, AI_NOTICE_VARIANTS, aiBadgeText, aiNoticeText, type AiNoticeVariant,

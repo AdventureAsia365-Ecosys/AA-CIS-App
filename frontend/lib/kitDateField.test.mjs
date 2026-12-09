@@ -83,3 +83,42 @@ test("the Delivery range picker sizes both boxes to their wrapper with the kit c
     assert.match(f, /wrapperStyle=\{\{ width: 150 \}\}/);
   }
 });
+
+// AA-1242 (S300 UI audit P2-09): the calendar button stays beside the box, the kit control look by default, the
+// read-back line, and no native date input left in this app.
+
+test("the text box grows to its wrapper so the calendar button sits at the box's edge", () => {
+  assert.match(textBoxStyle(field({})), /flex:1 1 auto/);
+  // a page's own flex still wins
+  assert.match(textBoxStyle(field({ style: { flex: "0 0 140px" } })), /flex:0 0 140px/);
+});
+
+test("without a className the box takes the kit control look and states; a Tailwind className keeps its own", () => {
+  const kit = field({});
+  assert.match(kit, /<input[^>]*type="text"[^>]*class="aa-kit-control"/);
+  assert.match(textBoxStyle(kit), /height:40px/);
+  assert.match(kit, /data-href="[^"]*aa-kit-form-controls[^"]*"/);
+  assert.match(textBoxStyle(field({ size: "sm" })), /height:36px/);
+  const tw = field({ className: "h-10 rounded border" });
+  assert.match(tw, /<input[^>]*type="text"[^>]*class="h-10 rounded border"/);
+  assert.doesNotMatch(textBoxStyle(tw), /height:40px/);
+});
+
+test("the read-back says the typed day in words in the UI language, or why it is not a day", () => {
+  assert.equal(F.dateReadBack(null), null);
+  assert.equal(F.dateReadBack("  "), null);
+  assert.deepEqual(F.dateReadBack("03/11/2026"), { day: "2026-11-03", words: "Tue, 3 Nov 2026" });
+  assert.equal(F.dateReadBack("3 Nov 2026", "vi").day, "2026-11-03");
+  assert.match(F.dateReadBack("3 Nov 2026", "vi").words, /2026/);
+  assert.deepEqual(F.dateReadBack("31/11/2026"), { error: "invalidDate" });
+  assert.deepEqual(F.dateReadBack("01/12/2026", "en", "2026-11-01", "2026-11-30"), { error: "invalidDateRange" });
+});
+
+test("no native date input in this app's pages (kit lint rule 15 is on with nothing frozen)", () => {
+  const supp = JSON.parse(readFileSync(join(FRONTEND, "eslint-suppressions.json"), "utf8"));
+  for (const [file, rules] of Object.entries(supp)) {
+    assert.ok(!("aa-kit/no-native-date-input" in rules), `${file} freezes a native date input`);
+  }
+  const cfg = readFileSync(join(FRONTEND, "eslint.config.mjs"), "utf8");
+  assert.match(cfg, /\.\.\.DATE_FIELD_RULES/);
+});
