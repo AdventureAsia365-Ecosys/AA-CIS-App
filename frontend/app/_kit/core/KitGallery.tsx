@@ -54,7 +54,6 @@ import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
 import { FormDemo, RoleGateDemo, TypedFieldsDemo } from "./KitGalleryForms";
 import { ShellFrame } from "./ShellFrame";
-import { Checkbox, Field, Input, Radio, Select, Textarea } from "./FormControls";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
 import { useLang, useT } from "./useI18n";
