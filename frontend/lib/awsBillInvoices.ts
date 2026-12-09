@@ -123,13 +123,6 @@ export function decisionsFor(role: string, inv: Pick<BillInvoice, "status" | "mi
   return { approve: !mine || !twoPerson, reject: !mine, withdraw: mine };
 }
 
-/** A signed USD difference ("+$51.15", "−$1.00", "$0.00"), or "—" without an estimate. */
-export function signedUsd(n: number | null | undefined): string {
-  if (n === null || n === undefined || Number.isNaN(n)) return "—";
-  const abs = Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  if (Math.round(n * 100) === 0) return `$${abs}`;
-  return `${n > 0 ? "+" : "−"}$${abs}`;
-}
 
 /** The difference as a share of the estimate ("+28.4 %"), or null when there is no non-zero estimate. */
 export function deltaShare(delta: number | null, estimate: number | null): string | null {

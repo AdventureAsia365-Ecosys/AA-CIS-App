@@ -250,7 +250,7 @@ function R0Panel({ r0, fresh }: { r0: R0Result; fresh: boolean }) {
         {r0.l0_applicable && <Badge tone={r0.l0_ok ? "success" : "danger"}>{r0.l0_ok ? t("l0Passed") : t("l0Failed")}</Badge>}
         <Badge tone={r0.r2_eligible ? "success" : "warning"}>{r0.r2_eligible ? t("recurs") : t("underK")}</Badge>
         {!fresh && <Badge tone="warning">{t("stale")}</Badge>}
-        <Badge dot={false}>{formatDateTime(r0.computed_at)} · ${r0.cost_usd.toFixed(2)}</Badge>
+        <Badge dot={false}>{formatDateTime(r0.computed_at)} · {formatUsd(r0.cost_usd)}</Badge>
       </div>
       {r0.l0_reason && <div style={{ color: K.danger }}>{r0.l0_reason}</div>}
       <div>{t("phraseLine", r0.phrase.before, r0.phrase.after, counts(r0.new_hard_stops, t("none")))}</div>

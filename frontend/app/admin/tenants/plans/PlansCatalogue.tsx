@@ -7,10 +7,10 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
 import {
-  Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useCanWrite, useT, type ColumnDef, SPACE, TYPE,
+  formatMoney, Badge, Button, DataTable, ErrorState, K, PageHeader, Section, Switch, mono, useCanWrite, useT, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  FEATURES_API, PLANS_API, PLANS_KEY, PRODUCTS, currencyEnabled, money, sendJson, type Feature, type Plan, type PlansResp,
+  FEATURES_API, PLANS_API, PLANS_KEY, PRODUCTS, currencyEnabled, sendJson, type Feature, type Plan, type PlansResp,
   type Product,
 } from "@/lib/tenantPlans";
 import { PLANS } from "./plans.messages";
@@ -58,7 +58,7 @@ export default function PlansCatalogue() {
           <span style={{ display: "flex", flexDirection: "column" }}>
             <span>{t("perUnit", p.price_usd_monthly, t(`unit_${p.price_unit}`))}</span>
             {vnd && p.price_vnd_monthly != null && (
-              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{money(p.price_vnd_monthly, "VND")}</span>
+              <span style={{ fontSize: TYPE.caption, color: K.muted }}>{formatMoney(p.price_vnd_monthly, "VND")}</span>
             )}
           </span>
         );

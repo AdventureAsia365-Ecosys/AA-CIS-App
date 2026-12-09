@@ -13,11 +13,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
+  formatMoney, Badge, Button, CurrencySelect, DataTable, Drawer, Field, Input, K, Section, Select, useT, useToast,
   type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  agreedStart, billingDetailsKey, billingDetailsPath, currencyEnabled, currencyOptions, money, quoteKey, quotePath,
+  agreedStart, billingDetailsKey, billingDetailsPath, currencyEnabled, currencyOptions, quoteKey, quotePath,
   sendJson, subscriptionTermsPath, termsBody, type BillingDetails, type QuoteLine, type QuoteSubscription, type TenantQuote,
 } from "@/lib/tenantPlans";
 import { T360_COMMERCIAL } from "./commercial.messages";
@@ -90,7 +90,7 @@ function termColumns(t: CT, enabled?: string[]): ColumnDef<QuoteSubscription, un
   const agreed = (s: QuoteSubscription) => {
     if (s.agreed_price_monthly == null) return t("none");
     const c = s.agreed_currency ?? "USD";
-    return currencyEnabled(c, enabled) ? money(s.agreed_price_monthly, c) : t("agreedHidden");
+    return currencyEnabled(c, enabled) ? formatMoney(s.agreed_price_monthly, c) : t("agreedHidden");
   };
   return [
     { accessorKey: "product", header: t("colProduct"), cell: (c) => c.row.original.plan_key },
@@ -231,15 +231,15 @@ function Quote({ tenantId }: { tenantId: string }) {
     { id: "line", header: t("colLine"), cell: (x) => {
       const r = x.row.original;
       const extra = r.extra_seats && r.extra_seats > 0 && r.extra_seat_price != null
-        ? t("extraSeats", r.extra_seats, money(r.extra_seat_price, c)) : null;
+        ? t("extraSeats", r.extra_seats, formatMoney(r.extra_seat_price, c)) : null;
       const tags = [r.trialing && t("trial"), r.agreed && t("agreed"), r.price_missing && t("priceMissing"), extra]
         .filter(Boolean).join(" · ");
       return <span>{r.name}{r.quantity > 1 ? ` × ${r.quantity}` : ""}
         {tags && <span style={{ fontSize: TYPE.caption, color: K.muted }}> ({tags})</span>}</span>;
     } },
-    { id: "amount", header: t("colAmount"), cell: (x) => money(x.row.original.amount, c) },
+    { id: "amount", header: t("colAmount"), cell: (x) => formatMoney(x.row.original.amount, c) },
     { id: "discount", header: t("colDiscount"), cell: (x) => Number(x.row.original.discount) > 0
-      ? `− ${money(x.row.original.discount, c)}` : t("none") },
+      ? `− ${formatMoney(x.row.original.discount, c)}` : t("none") },
   ];
   const line = (label: string, value: string, strong = false) => (
     <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE.md, fontWeight: strong ? 600 : 400,
@@ -252,13 +252,13 @@ function Quote({ tenantId }: { tenantId: string }) {
         emptyTitle={t("none")} />
       {d && (
         <div style={{ display: "grid", gap: SPACE.xs, marginTop: SPACE.sm, maxWidth: 420, marginLeft: "auto" }}>
-          {line(t("subtotal"), money(d.subtotal, c))}
-          {d.discount_kind && line(t(`discount_${d.discount_kind}`, d.discount_pct), `− ${money(d.discount, c)}`)}
+          {line(t("subtotal"), formatMoney(d.subtotal, c))}
+          {d.discount_kind && line(t(`discount_${d.discount_kind}`, d.discount_pct), `− ${formatMoney(d.discount, c)}`)}
           {d.pilot_free && <Badge tone="info">{t("pilotFree")}</Badge>}
           {d.launch_free && <Badge tone="info">{t("launchFree")}</Badge>}
-          {line(t("monthly"), money(d.monthly_total, c), true)}
-          {line(t("annual", d.annual_paid_months), money(d.annual_total, c))}
-          {d.reference && <p style={small}>{t("reference", money(d.reference.monthly_total, d.reference.currency))}</p>}
+          {line(t("monthly"), formatMoney(d.monthly_total, c), true)}
+          {line(t("annual", d.annual_paid_months), formatMoney(d.annual_total, c))}
+          {d.reference && <p style={small}>{t("reference", formatMoney(d.reference.monthly_total, d.reference.currency))}</p>}
         </div>
       )}
     </Section>

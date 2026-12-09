@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { GitMerge, Play, Undo2 } from "lucide-react";
 import {
-  Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
+  formatUsd, Button, DataTable, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen, Section, mono, type Tone,
   Select,
   LinkButton, useConfirm, SPACE, TYPE, WriteOnly,
 } from "../../_kit";
@@ -154,7 +154,7 @@ export default function MergesTab({ onError }: { onError: (msg: string) => void 
         <KpiTile label={t("countriesOnApply")} value={String(Object.values(status.allow_list).filter(a => a.mode === "apply").length)}
                   hint={t("onAllowList", Object.keys(status.allow_list).length)} />
         <KpiTile label={t("modelCheck")} value={run?.model_calls != null ? String(run.model_calls) : "—"}
-                  hint={run?.model_cost_usd != null ? `$${run.model_cost_usd.toFixed(4)}` : t("calls")} />
+                  hint={run?.model_cost_usd != null ? formatUsd(run.model_cost_usd) : t("calls")} />
         <KpiTile label={t("mergesInLog")} value={log ? String(log.total) : "—"} hint={active === "true" ? t("active") : t("all")} />
       </div>
 

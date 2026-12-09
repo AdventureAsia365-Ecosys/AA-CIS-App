@@ -10,8 +10,8 @@
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button, ErrorState, K, SegmentedControl, WriteOnly, apiGet, apiSend, useFormat, useT, SPACE, TYPE } from "../../../_kit";
-import { changesPath, costText, windowWords, type ChangesAnswer } from "@/lib/opsAssist";
+import { formatUsd, Button, ErrorState, K, SegmentedControl, WriteOnly, apiGet, apiSend, useFormat, useT, SPACE, TYPE } from "../../../_kit";
+import { changesPath, windowWords, type ChangesAnswer } from "@/lib/opsAssist";
 import { ASSIST } from "../assist.messages";
 import { useMayAsk } from "./useMayAsk";
 import { rowWrap, small } from "./ui";
@@ -41,7 +41,7 @@ function Phrased({ data }: { data: ChangesAnswer }) {
       <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{data.ai_answer.text}</p>
       <span style={small}>
         {data.ai_answer.cited.map((id) => rows.get(id)?.title ?? id).join(" · ")}
-        {data.llm?.model ? ` · ${data.llm.model}, ${costText(data.llm.cost_usd)}` : ""}
+        {data.llm?.model ? ` · ${data.llm.model}, ${formatUsd(data.llm.cost_usd ?? 0, { form: "unit" })}` : ""}
         {data.llm?.analysed_at ? `, ${formatDateTime(data.llm.analysed_at)}` : ""}
       </span>
     </div>

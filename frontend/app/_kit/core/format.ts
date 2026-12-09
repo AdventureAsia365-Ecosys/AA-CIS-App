@@ -80,7 +80,9 @@ function moneyDigits(abs: number, digits: number, form: MoneyForm, locale: strin
     if (abs === 0) return fixed(0)(0);
     if (abs < 1) return `<${fixed(0)(1)}`;
     if (compact && abs >= 1000) {
-      return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
+      // Upper-case K / M in English (en-GB writes "12.3k", "1.3m": a lower-case m reads as minutes or metres).
+      const compactLocale = locale === NUMBER_LOCALE.en ? "en" : locale;
+      return new Intl.NumberFormat(compactLocale, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
     }
     return fixed(0)(abs);
   }

@@ -17,7 +17,7 @@ import {
 } from "../../_kit";
 import {
   base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
-  invoicePath, signedUsd, todayUtc, type BillInvoice, type InvoiceForm, type InvoiceStatus, type InvoicesResp,
+  invoicePath, todayUtc, type BillInvoice, type InvoiceForm, type InvoiceStatus, type InvoicesResp,
   type LinkedInvoice,
 } from "@/lib/awsBillInvoices";
 import { monthText, type BillDetail } from "@/lib/awsBills";
@@ -108,7 +108,7 @@ function Official({ b, inv }: { b: BillDetail; inv: LinkedInvoice }) {
     [t("invoiceDate"), inv.invoice_date],
     [t("amount"), formatUsd(inv.amount_usd)],
     [t("estimate"), inv.estimate_usd === null ? t("noEstimate") : formatUsd(inv.estimate_usd)],
-    [t("difference"), share ? `${signedUsd(inv.delta_usd)} (${share})` : signedUsd(inv.delta_usd)],
+    [t("difference"), share ? `${formatUsd(inv.delta_usd, { signed: true })} (${share})` : formatUsd(inv.delta_usd, { signed: true })],
   ];
   return (
     <div data-testid="aws-bill-invoice-official" style={cardStyle}>
@@ -185,7 +185,7 @@ function Proposal({ b, inv, resp, onChanged }: {
         <span><b>{inv.invoice_number}</b> · {inv.invoice_date}</span>
         <span style={{ ...tabular, fontWeight: 700 }}>{formatUsd(inv.amount_usd)}</span>
         <span style={noteStyle}>{t("estimate")}: {resp.estimate_usd === null ? t("noEstimate") : formatUsd(resp.estimate_usd)}
-          {" · "}{t("difference")}: {signedUsd(delta)}</span>
+          {" · "}{t("difference")}: {formatUsd(delta, { signed: true })}</span>
       </div>
       <div style={noteStyle}>{t("proposedBy", formatDateTime(inv.proposed_at))}{inv.note ? ` · ${inv.note}` : ""}</div>
       {inv.mine && resp.two_person_approval && <div style={noteStyle}>{t("secondPerson")}</div>}

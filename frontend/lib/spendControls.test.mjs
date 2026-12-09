@@ -25,8 +25,8 @@ const MESSAGES = read("../app/admin/ai-gateway/spendControls.messages.ts");
 
 test("settingValueText: enum, money with its unit, a multiple, days", () => {
   assert.equal(settingValueText("failover_continue", { value_type: "enum", unit: null }), "failover_continue");
-  assert.equal(settingValueText(2, { value_type: "usd", unit: "USD/run" }), "$2.00/run");
-  assert.equal(settingValueText(25, { value_type: "usd", unit: "USD/day" }), "$25.00/day");
+  assert.equal(settingValueText(2, { value_type: "usd", unit: "USD/run" }), "2.00 USD/run");
+  assert.equal(settingValueText(25, { value_type: "usd", unit: "USD/day" }), "25.00 USD/day");
   assert.equal(settingValueText(4, { value_type: "numeric", unit: "x" }), "4 ×");
   assert.equal(settingValueText(14, { value_type: "int", unit: "days" }), "14 days");
   assert.equal(settingValueText(null, { value_type: "usd", unit: "USD/run" }), "—");

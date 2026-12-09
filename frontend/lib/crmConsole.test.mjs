@@ -6,6 +6,7 @@
 // "AI spend this month" tile must parse strings: a number-only formatter showed an em dash for every agency.
 
 import assert from "node:assert/strict";
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { test } from "node:test";
 
 import { readFileSync } from "node:fs";
@@ -17,7 +18,6 @@ import {
   crmErrorText,
   dataRequestStatus,
   formatLag,
-  formatUsd,
   isTicket,
   lockSourceText,
   membershipFeed,
@@ -59,11 +59,12 @@ test("parseUsd reads the CRM's decimal strings (and plain numbers)", () => {
 });
 
 test("the AI spend tile formats the usage strings instead of an em dash", () => {
-  assert.equal(formatUsd(usage.ai_cost_usd_month), "$0.123");
-  assert.equal(formatUsd(usage.ai_budget_usd_month), "$2.00");
-  assert.equal(formatUsd("0.0000"), "$0.000");
-  assert.equal(formatUsd("12.5000"), "$12.50");
-  assert.equal(formatUsd(3), "$3.00");
+  // CRM Decimal strings go straight into the kit money rule (AA-1248).
+  assert.equal(formatUsd(usage.ai_cost_usd_month), "0.12 USD");
+  assert.equal(formatUsd(usage.ai_budget_usd_month), "2.00 USD");
+  assert.equal(formatUsd("0.0000"), "0.00 USD");
+  assert.equal(formatUsd("12.5000"), "12.50 USD");
+  assert.equal(formatUsd(3), "3.00 USD");
   assert.equal(formatUsd(null), "—");
   assert.equal(formatUsd("not money"), "—");
 });

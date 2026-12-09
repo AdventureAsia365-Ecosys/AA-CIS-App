@@ -1,9 +1,10 @@
 // Gateway slice S4 — the Connections tab's pure helpers.
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   budgetTone, circuitTone, connectionName, formOf, healthTone, isProvisional, patchBody, reconcileTone, takesBaseUrl,
-  takesSecret, testChoices, usd,
+  takesSecret, testChoices,
 } from "./llmConnections.ts";
 import { LLM_ACCOUNT } from "./awsAccounts.ts";
 
@@ -123,10 +124,11 @@ test("S10: tones and money text", () => {
   assert.equal(budgetTone(undefined), "neutral");
   assert.equal(reconcileTone("mismatch"), "warning");
   assert.equal(reconcileTone("not_configured"), "neutral");
-  assert.equal(usd(12.345), "$12.35");
-  assert.equal(usd(0.0042), "$0.0042");
-  assert.equal(usd(-1.5), "-$1.50");
-  assert.equal(usd(null), "—");
+  // Money text is the kit money rule (AA-1248): cents, "<0.01 USD" below a cent, the sign first.
+  assert.equal(formatUsd(12.345), "12.35 USD");
+  assert.equal(formatUsd(0.0042), "<0.01 USD");
+  assert.equal(formatUsd(-1.5), "-1.50 USD");
+  assert.equal(formatUsd(null), "—");
   assert.equal(isProvisional({ details: { provisional: true } }), true);
   assert.equal(isProvisional({ details: {} }), false);
 });

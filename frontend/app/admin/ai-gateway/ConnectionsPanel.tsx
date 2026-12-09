@@ -366,7 +366,7 @@ function TestPanel({ conn, name, t }: { conn: Connection; name: string; t: T }) 
               {result.ok ? (result.reply_usable ? t("testOk") : t("testUnusable")) : t("testFailed")}
             </Badge>
             <span style={small}>
-              {t("testDetail", result.model_key, result.latency_ms, `$${(result.cost_usd ?? 0).toFixed(6)}`)}
+              {t("testDetail", result.model_key, result.latency_ms, formatUsd(result.cost_usd ?? 0, { form: "unit" }))}
             </span>
           </div>
           {result.error_class && <span style={small}>{t("testErrorClass")}: {errorText(result.error_class)}</span>}

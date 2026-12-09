@@ -1,3 +1,4 @@
+import { formatUsd } from "../app/_kit/core/format.ts";
 // frontend/lib/settingsRegistry.ts — S279 thresholds L1: Platform › Settings, the admin-editable settings registry.
 //
 // Types of the backend API (api/routers/admin_settings_registry.py, BFF /api/admin/settings/registry) and the pure
@@ -172,7 +173,7 @@ function unitAfter(d: Pick<SettingDefinition, "value_type" | "unit">, w: ValueWo
 }
 
 function formatNumber(value: number, d: Pick<SettingDefinition, "value_type" | "unit">, w: ValueWords): string {
-  if (d.value_type === "usd") return `$${value}`;
+  if (d.value_type === "usd") return formatUsd(value);
   if (d.value_type === "pct") return `${value} %`;
   // a 0-1 share also reads as a percentage (the guides talk in %)
   if (d.unit === "share") return `${value} (${Math.round(value * 1000) / 10} %)`;

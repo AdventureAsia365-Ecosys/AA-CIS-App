@@ -20,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { RefreshCw, MapPin, AlertTriangle, CheckCircle2, Route } from "lucide-react";
 import {
-  Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
+  formatUsd, Button, Tabs, PageFrame, DataTable, PageHeader, useFormat, useT, Badge, Eyebrow, K, KpiTile, LoadingScreen,
   Section, mono,
   Select,
   LinkButton, useConfirm, SPACE, TYPE, ReadOnlyProvider, WriteOnly, useCanWrite,
@@ -158,7 +158,7 @@ export default function PlacesPage() {
     { accessorKey: "stop_every_day", header: t("stopEveryDay"),
       cell: ({ row }) => <Bar value={row.original.stop_every_day} total={row.original.live} color={K.accent} /> },
     { accessorKey: "build_cost_usd", header: t("cost"), meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono }}>${row.original.build_cost_usd.toFixed(2)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono }}>{formatUsd(row.original.build_cost_usd)}</span> },
   ], [t]);
 
   const itemColumns = useMemo<ColumnDef<Item, unknown>[]>(() => [
@@ -222,7 +222,7 @@ export default function PlacesPage() {
                       hint={t("inGraphSub", tot.in_graph)} />
             <KpiTile label={t("stopEveryDay")} value={`${pct(tot.stop_every_day, tot.live)}%`} icon={<AlertTriangle size={16} />}
                       hintTone={tot.stop_every_day < tot.live ? "warning" : "success"} hint={t("gateSub")} />
-            <KpiTile label={t("buildCost")} value={`$${tot.build_cost_usd.toFixed(2)}`} icon={<MapPin size={16} />} hint="geo.tour_build" />
+            <KpiTile label={t("buildCost")} value={formatUsd(tot.build_cost_usd, { form: "whole" })} icon={<MapPin size={16} />} hint="geo.tour_build" />
           </div>
           <DataTable<CoverageRow> tableId="admin-places-coverage" data={coverage.countries} columns={coverageColumns}
                                   getRowId={r => r.country} searchable searchPlaceholder={t("country")} enableCsv

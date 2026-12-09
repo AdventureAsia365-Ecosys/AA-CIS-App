@@ -1,6 +1,7 @@
 // AA-1154 (A0, A1): the pure helpers of the assistant panel (lib/opsAssist.ts) and the panel's wiring on the Ecosystem
 // status page (no button runs an action: the only POSTs ask the AI to rank / explain / phrase; kit components only).
 // Fixtures are invented. Run: npm run test:unit.
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   RUNS_PATH, SIGNALS_PATH, TRACK_PATH, analysePath, assistRange, autoPath, callText, cardsPath, changesPath,
-  citedEvidence, confidenceTone, costText, currentRun, expired, explanationEvidence, extraSignals, llmNotice, pendingChecks,
+  citedEvidence, confidenceTone, currentRun, expired, explanationEvidence, extraSignals, llmNotice, pendingChecks,
   ranked, riskTone, runOfCard, runsPath, verdictTone, windowWords, withTimeout,
 } from "./opsAssist.ts";
 
@@ -95,8 +96,9 @@ test("A1 notices: what the model did, or why the cards keep the rules' order", (
   assert.equal(llmNotice({ used: false, calls: 0, error: "no_cap" }), "llmBudget");
   assert.equal(llmNotice({ used: false, calls: 0, error: "not_configured" }), "llmNotSet");
   assert.equal(llmNotice({ used: true, calls: 1, error: "unreadable_reply" }), "llmFailed");
-  assert.equal(costText(0.00314), "0.0031 USD");
-  assert.equal(costText(undefined), "0.0000 USD");
+  // A model call's cost is a unit amount in the kit money rule (AA-1248).
+  assert.equal(formatUsd(0.00314, { form: "unit" }), "0.00314 USD");
+  assert.equal(formatUsd(0, { form: "unit" }), "0.00 USD");
 });
 
 test("A1 explanation evidence keeps the cited order and drops unknown ids", () => {

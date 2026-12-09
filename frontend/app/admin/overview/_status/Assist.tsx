@@ -16,11 +16,11 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat, useT, type Tone, SPACE, TYPE,
+  formatUsd, Badge, Button, Drawer, ErrorState, K, LoadingScreen, Tabs, WriteOnly, apiGet, apiSend, useFormat, useT, type Tone, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  FETCH_TIMEOUT_MS, SIGNALS_PATH, analysePath, autoPath, callText, cardsPath, citedEvidence, confidenceTone, costText,
-  expired, explanationEvidence, extraSignals, llmNotice, ranked, riskTone, withTimeout,
+  FETCH_TIMEOUT_MS, SIGNALS_PATH, analysePath, autoPath, callText, cardsPath, citedEvidence, confidenceTone, expired,
+  explanationEvidence, extraSignals, llmNotice, ranked, riskTone, withTimeout,
   type ActionCard, type AssistAnswer, type AssistRun, type Depth, type Evidence, type LlmMeta, type LlmNoticeKey,
   type SignalsAnswer,
 } from "@/lib/opsAssist";
@@ -184,7 +184,7 @@ type AT = ReturnType<typeof useAT>;
 
 /** The words of each notice (one small function per case keeps each one simple). */
 const LLM_TEXT: Record<LlmNoticeKey, (t: AT, llm: LlmMeta, when: string) => string> = {
-  llmUsed: (t, l, w) => t("llmUsed", l.model ?? "AI", costText(l.cost_usd), w),
+  llmUsed: (t, l, w) => t("llmUsed", l.model ?? "AI", formatUsd(l.cost_usd ?? 0, { form: "unit" }), w),
   llmCached: (t, l, w) => t("llmCached", l.model ?? "AI", w),
   llmFailed: (t, l) => t("llmFailed", l.error ?? "error"),
   llmOff: (t) => t("llmOff"),

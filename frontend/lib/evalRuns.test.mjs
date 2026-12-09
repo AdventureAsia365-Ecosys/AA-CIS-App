@@ -3,6 +3,7 @@
 // Invented names and places only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import {
   EVAL_RUNS_PATH, EVAL_TABS, armRow, classLine, coverageUrl, evalRunHref, fanoutUrl, highlightSegments, isUuid,
   itemMarkdown, itemUrl, lineageUrl, markdownFilename, parseEvalTab, pct, resultTone, runMarkdown, runTone, runUrl,
-  runsUrl, usd, claimsShift, weeklyRows, weeklyTone, weeklyUrl,
+  runsUrl, claimsShift, weeklyRows, weeklyTone, weeklyUrl,
 } from "./evalRuns.ts";
 import { ADMIN_IA } from "./adminIa.ts";
 import { canSeePage } from "./rbac.ts";
@@ -71,9 +72,9 @@ test("tones, numbers and arm rows", () => {
   assert.equal(resultTone("skipped"), "neutral");
   assert.equal(runTone("invalid"), "danger");
   assert.equal(runTone("informative"), "info");
-  assert.equal(usd(null), "—");
-  assert.equal(usd(0.07375), "$0.0737");
-  assert.equal(usd(1.42), "$1.42");
+  assert.equal(formatUsd(null), "—");
+  assert.equal(formatUsd(0.07375), "0.07 USD");
+  assert.equal(formatUsd(1.42), "1.42 USD");
   assert.equal(pct(0.416667), "41.7%");
   assert.equal(pct(null), "—");
   assert.equal(classLine({ rarity: 1, route_timing: 2 }), "rarity 1 · route_timing 2");

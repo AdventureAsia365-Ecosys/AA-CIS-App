@@ -53,8 +53,7 @@ function ShareNote({ row, app }: { row: ConnectionBudgetRow; app: string }) {
   const t = useT(M);
   if (app === "crm") {
     if (row.crm_state === "in_sync") return null;
-    const money = (v: number | null) => (v == null ? "—" : formatUsd(v));
-    return <span style={small}>{t("crmCopy", money(row.crm_copy_usd), money(row.crm_setting_usd))}</span>;
+    return <span style={small}>{t("crmCopy", formatUsd(row.crm_copy_usd), formatUsd(row.crm_setting_usd))}</span>;
   }
   const spent = row.spend[app] ?? 0;
   return spent > 0 ? <span style={small}>{t("spent", formatUsd(spent))}</span> : null;

@@ -19,7 +19,7 @@ import {
 } from "../app/_kit/core/check-kit-copy.mjs";
 import { createThemeStore, themeRestoreScript } from "../app/_kit/core/theme.ts";
 import {
-  formatDay, formatMoney, isIsoDay, minorUnits, parseDayInput, relativeParts,
+  formatDay, formatMoney, formatUsd, isIsoDay, minorUnits, parseDayInput, relativeParts,
 } from "../app/_kit/core/format.ts";
 
 const FRONTEND = fileURLToPath(new URL("..", import.meta.url));
@@ -507,6 +507,64 @@ test("formatMoney: amount plus ISO code, the currency's minor units, UI-language
   assert.equal(formatMoney("1845", "USD", "vi"), "1.845,00 USD");
   assert.equal(minorUnits("usd"), 2, "a bad code falls back to 2");
   assert.equal(minorUnits("JPY"), 0);
+});
+
+// ── AA-1248: the one money display rule (forms by where the amount sits, sign, rounding, compact) ────────────────
+
+test("money rule, cents (default: tables, totals): minor units, '<0.01' below a cent, never a bare $", () => {
+  assert.equal(formatUsd(1845), "1,845.00 USD");
+  assert.equal(formatUsd("30.9508"), "30.95 USD", "a decimal string from the API, rounded to cents");
+  assert.equal(formatUsd(0), "0.00 USD");
+  assert.equal(formatUsd(0.0042), "<0.01 USD", "a sub-cent amount is not a row of zeros");
+  assert.equal(formatUsd(0.009999), "<0.01 USD");
+  assert.equal(formatUsd(0.01), "0.01 USD");
+  assert.equal(formatUsd(-2.5), "-2.50 USD");
+  assert.equal(formatUsd(-0.004), "-<0.01 USD");
+  assert.equal(formatUsd(1234.5, { lang: "vi" }), "1.234,50 USD");
+  for (const empty of [null, undefined, "", "abc", Number.NaN, Infinity]) assert.equal(formatUsd(empty), "—");
+  assert.doesNotMatch(formatUsd(12), /\$/, "the mark is the ISO code");
+  assert.equal(formatMoney("0.004", "VND"), "<1 VND", "the smallest step is the currency's own minor unit");
+});
+
+test("money rule, whole (KPI tiles, axes): whole units, '<1' below one, compact from a thousand", () => {
+  assert.equal(formatUsd(1845.49, { form: "whole" }), "1,845 USD");
+  assert.equal(formatUsd(1845.5, { form: "whole" }), "1,846 USD", "half away from zero");
+  assert.equal(formatUsd(0, { form: "whole" }), "0 USD");
+  assert.equal(formatUsd(0.42, { form: "whole" }), "<1 USD");
+  assert.equal(formatUsd(-12.6, { form: "whole" }), "-13 USD");
+  assert.equal(formatUsd(12345, { form: "whole", compact: true }), "12.3K USD");
+  assert.equal(formatUsd(1_250_000, { form: "whole", compact: true }), "1.3M USD");
+  assert.equal(formatUsd(950, { form: "whole", compact: true }), "950 USD", "compact only from a thousand");
+  assert.match(formatUsd(12345, { form: "whole", compact: true, lang: "vi" }), /^12,3\sN USD$/, "Vietnamese digits and suffix");
+  assert.equal(formatUsd(12345, { compact: true }), "12,345.00 USD", "compact is for the whole form only");
+});
+
+test("money rule, unit (a price per call, per 1K tokens): sub-cent digits only here, 4 significant", () => {
+  assert.equal(formatUsd(0.00026, { form: "unit", per: "1K tokens" }), "0.00026 USD per 1K tokens");
+  assert.equal(formatUsd(0.0042, { form: "unit", per: "call" }), "0.0042 USD per call");
+  assert.equal(formatUsd(0.123456, { form: "unit" }), "0.1235 USD", "4 significant digits, the unit in the header");
+  assert.equal(formatUsd(0.5, { form: "unit" }), "0.50 USD", "at least the minor units");
+  assert.equal(formatUsd(2.5, { form: "unit", per: "night" }), "2.50 USD per night", "from one unit up: cents");
+  assert.equal(formatUsd(0, { form: "unit" }), "0.00 USD");
+  assert.equal(formatUsd(0.0042, { form: "unit", per: "lượt gọi", lang: "vi" }), "0,0042 USD mỗi lượt gọi");
+  assert.equal(formatUsd(0.0042, { per: "call" }), "<0.01 USD", "`per` belongs to the unit form only");
+});
+
+test("money rule, sign: a change is signed on request, zero and empty never", () => {
+  assert.equal(formatUsd(51.15, { signed: true }), "+51.15 USD");
+  assert.equal(formatUsd(-1, { signed: true }), "-1.00 USD");
+  assert.equal(formatUsd(0, { signed: true }), "0.00 USD");
+  assert.equal(formatUsd(null, { signed: true }), "—");
+  assert.equal(formatUsd(0.004, { signed: true }), "+<0.01 USD");
+  assert.equal(formatMoney("70", "EUR", "en", { signed: true }), "+70.00 EUR", "any currency keeps its own code");
+});
+
+test("the Money component and useFormat pass the money rule's options through", () => {
+  const money = readFileSync(join(CORE, "Money.tsx"), "utf8");
+  assert.match(money, /formatMoney\(amount, currency, lang, \{ form, per, signed, compact \}\)/);
+  const hook = readFileSync(join(CORE, "useI18n.ts"), "utf8");
+  assert.match(hook, /formatUsd: \(amount: MoneyInput, opts\?: MoneyOptions\) => formatUsd\(amount, \{ \.\.\.opts, lang \}\)/);
+  assert.match(readFileSync(join(FRONTEND, "app", "_kit", "index.ts"), "utf8"), /formatMoney, formatUsd, type MoneyForm/);
 });
 
 test("calendar days: real days only, formatted without a time-zone shift, typed day first", () => {

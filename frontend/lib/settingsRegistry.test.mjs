@@ -40,7 +40,7 @@ function item(d, over = {}) {
 
 test("value and bounds text", () => {
   assert.equal(formatValue(20, INT), "20 posts/day");
-  assert.equal(formatValue(0.25, { value_type: "usd", unit: "USD" }), "$0.25");
+  assert.equal(formatValue(0.25, { value_type: "usd", unit: "USD" }), "0.25 USD");
   assert.equal(formatValue(true, FLAG), "on");
   assert.equal(formatValue({ a: 1 }, TABLE), '{"a":1} USD/call');      // S280: a table carries its unit
   assert.equal(formatValue(null, INT), "—");
