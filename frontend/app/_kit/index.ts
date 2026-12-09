@@ -106,6 +106,12 @@ export { LangSwitch } from "./core/LangSwitch";
 // AA-1127 C3 — the read-only session hint (the shell provides it from GET /admin/session; pages hide write controls).
 export { ReadOnlyProvider, useReadOnly, WriteOnly, ReadOnlyNote } from "./core/ReadOnly";
 export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
+// S300 UI audit P2-04 / P2-06 — Tabs v2 URL rules, the in-page notice, the 404 page and their text (Tabs itself and
+// PageHeader v2's PageIaProvider come with ./core/primitives).
+export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
+export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
+export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
+export { NAV_PATTERN_MESSAGES } from "./core/navPatterns.messages";
 export {
   AI_BADGE_MESSAGES, AI_NOTICE_MESSAGES, AI_NOTICE_VARIANTS, aiBadgeText, aiNoticeText, type AiNoticeVariant,
 } from "./core/aiNotice.messages";

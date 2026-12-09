@@ -261,7 +261,7 @@ function Page() {
   const update = (patch: Partial<View>) => { const n = { ...view, ...patch }; writeView(n); setView(n); };
   return (
     <PageFrame>
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader description={t("description")} />
       <div data-testid="place-cards-ready" style={{ minWidth: 0, width: "100%", maxWidth: "100%" }}>
         <PlaceCardsTable view={view} update={update} />
       </div>

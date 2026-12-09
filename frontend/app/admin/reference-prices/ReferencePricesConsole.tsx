@@ -216,8 +216,6 @@ export default function ReferencePricesConsole() {
     <CurrencyScope page={list.data}>
     <PageFrame>
       <PageHeader
-        title={t("title")}
-        breadcrumbs={[{ label: t("catalogue") }, { label: t("title") }]}
         description={t("description")}
         actions={
           <>

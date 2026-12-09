@@ -16,6 +16,8 @@ export type KitLinkProps = {
   title?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
+  /** The current page or step of a set of links (Tabs variant="links"). */
+  "aria-current"?: "page" | "step" | "true";
   "data-testid"?: string;
 };
 

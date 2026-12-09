@@ -354,7 +354,6 @@ function SettingsPageInner() {
       <PageFrame>
         {/* Header */}
         <PageHeader
-          title={t("title")}
           description={t("description")}
         />
 

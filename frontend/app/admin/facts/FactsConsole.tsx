@@ -147,8 +147,6 @@ export default function FactsConsole() {
   return (
     <PageFrame>
       <PageHeader
-        title={t("title")}
-        breadcrumbs={[{ label: t("cisContent") }, { label: t("assets") }, { label: t("title") }]}
         description={t("description")}
         actions={
           <>
