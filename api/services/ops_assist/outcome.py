@@ -198,8 +198,9 @@ _OLDEST_SQL = ("SELECT coalesce(extract(epoch FROM ($1 - min(run_after))) / 60.0
                "FROM shared.job WHERE status = 'queued' AND run_after <= $1")
 _PROBE_SQL = ("SELECT count(*)::float8 AS n FROM shared.job WHERE kind = 'llm_connection_probe' "
               "AND status = 'succeeded' AND created_at >= $1")
-_EVENT_OPEN_SQL = ("SELECT (ended_at IS NULL)::int::float8 AS open FROM acp_shared.ops_event "
-                   "WHERE event_id = $1")
+# A drill (AA-1198, Dev only, title SYNTHETIC) stays open until its planned ended_at (ops_status.sections._event_open).
+_EVENT_OPEN_SQL = ("SELECT (ended_at IS NULL OR (kind = 'drill' AND ended_at > now()))::int::float8 AS open "
+                   "FROM acp_shared.ops_event WHERE event_id = $1")
 _SAMPLE_SQL = ("SELECT state, value FROM acp_shared.ops_sample WHERE kind = $1 AND subject = $2 "
                "ORDER BY sampled_at DESC LIMIT 1")
 
@@ -304,7 +305,7 @@ async def _signal_open(pool: Any, item_id: str, ctx: dict) -> Optional[float]:
 def item_source(item_id: str) -> Optional[tuple[str, str]]:
     """(source, key) the openness of a Needs-attention item or signal can be read from without the status page build
     (no CloudWatch call), else None. Pure."""
-    for prefix in ("alarm-e", "rollout-e"):
+    for prefix in ("alarm-e", "rollout-e", "drill-e"):
         if item_id.startswith(prefix) and item_id[len(prefix):].isdigit():
             return "event", item_id[len(prefix):]
     for prefix, kind in (("svc-", "ecs_service"), ("health-", "app_health")):

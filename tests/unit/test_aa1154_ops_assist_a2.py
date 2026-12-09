@@ -122,7 +122,8 @@ def test_summarize_and_the_hit_rate_words():
 
 
 @pytest.mark.parametrize("item_id,want", [
-    ("alarm-e42", ("event", "42")), ("rollout-e7", ("event", "7")), ("svc-aa-zz-api", ("ecs_service", "aa-zz-api")),
+    ("alarm-e42", ("event", "42")), ("rollout-e7", ("event", "7")), ("drill-e9", ("event", "9")),
+    ("svc-aa-zz-api", ("ecs_service", "aa-zz-api")),
     ("health-cis", ("app_health", "cis")), ("queue-shared", ("queue", "shared.job")),
     ("llm-conn-zz", ("signal", "llm-conn-zz")), ("errors-cis", None), ("alarm-ezz", None),
 ])
@@ -159,6 +160,25 @@ def test_queue_and_server_error_cards_measure_their_outcome_and_read_well():
     assert roll["title"] == "Roll CIS back to the revision before the last deploy"
     assert "at 02:58 UTC" in roll["reason"] and "+00:00" not in roll["reason"]       # S292: no raw ISO time
     assert roll["measures"][0]["params"] == {"item_id": "errors-cis"}
+
+
+@pytest.mark.parametrize("item_id,measured", [
+    ("alarm-e42", True), ("drill-e9", True), ("check-zz_month_spend", False),
+    ("res-rds_cpu", False),
+])
+def test_the_generic_watch_card_measures_an_item_it_can_read_again(item_id, measured):
+    """S309 live check: an alarm item fell to the generic playbook, whose watch card had no measure, so marking it
+    done could only end unclear and never counted in the hit rate. Readable items now carry "the item closes"."""
+    out = ops_assist.analyse_snapshot(_bare(item_id, item=_item(item_id)), LIMITS)
+    assert out["playbook"] == "generic"
+    watch = _card(out, "observe")
+    want = [outcome.m("item_open", "zero", "The item is no longer open", item_id=item_id)] if measured else []
+    assert watch["measures"] == want
+
+
+def test_a_drill_event_is_open_until_its_planned_end():
+    sql = outcome._EVENT_OPEN_SQL
+    assert "kind = 'drill' AND ended_at > now()" in sql and "ended_at IS NULL" in sql
 
 
 def test_a_track_record_from_history_turns_into_a_history_confidence():
