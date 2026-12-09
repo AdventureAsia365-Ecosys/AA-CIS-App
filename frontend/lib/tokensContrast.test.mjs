@@ -256,8 +256,10 @@ for (const theme of ["light", "dark"]) {
 test("S308 v2: the DataTable search box and page-size select draw the 3:1 input border and a focus ring", () => {
   const table = readFileSync(new URL("../app/_kit/core/DataTable.tsx", import.meta.url), "utf8");
   const rows = readFileSync(new URL("../app/_kit/core/dataTableRows.tsx", import.meta.url), "utf8");
+  // AA-1236: the footer (page-size select) moved to dataTablePager.tsx.
+  const pager = readFileSync(new URL("../app/_kit/core/dataTablePager.tsx", import.meta.url), "utf8");
   assert.match(table, /\{\.\.\.TABLE_SEARCH_PROPS\}\s*style=\{\{[^}]*border: `1px solid \$\{K\.borderInput\}`/);
-  assert.match(table, /data-kit-page-size=""[\s\S]{0,400}?border: `1px solid \$\{K\.borderInput\}`/);
+  assert.match(pager, /data-kit-page-size=""[\s\S]{0,400}?border: `1px solid \$\{K\.borderInput\}`/);
   assert.match(rows, /\[data-kit-table-search\]:focus\{border-color:\$\{K\.accentDeep\} !important;box-shadow:0 0 0 1px/);
   assert.match(rows, /className: "aa-kit-filter-control"/, "focus.css leaves its outline to the kit ring");
 });

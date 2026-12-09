@@ -1,12 +1,13 @@
 // app/security/messages.ts
 // AA-1366 — the Security page's messages. English is the source; the Vietnamese side must carry every key (tsc).
 import { defineMessages } from "../_kit/core/i18n";
+import { PRODUCT_NAME } from "../../lib/productName";
 
 export const SECURITY_MESSAGES = defineMessages(
   {
     title: "Security",
     description: "Your password and your authenticator app for signing in to the staff apps.",
-    back: "CIS Admin",
+    back: PRODUCT_NAME,
     signInTitle: "Confirm it's you",
     signInBody:
       "To change how you sign in, sign in once more. You will see the usual Adventure Asia sign-in page; then you come back here for a few minutes.",
@@ -117,7 +118,7 @@ export const SECURITY_MESSAGES = defineMessages(
   {
     title: "Bảo mật",
     description: "Mật khẩu và ứng dụng xác thực của bạn để đăng nhập các ứng dụng nhân viên.",
-    back: "CIS Admin",
+    back: PRODUCT_NAME,
     signInTitle: "Xác nhận là bạn",
     signInBody:
       "Để đổi cách đăng nhập, hãy đăng nhập thêm một lần. Bạn sẽ thấy trang đăng nhập Adventure Asia quen thuộc, rồi quay lại đây trong vài phút.",

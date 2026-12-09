@@ -55,8 +55,11 @@ export {
 export { NEEDS_MESSAGES } from "./core/needsYouNow.messages";
 export { KitLink, KitLinkProvider, useKitLink, type KitLinkComponent, type KitLinkProps } from "./core/KitLink";
 export {
-  FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect,
+  FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect, type FilterSegment,
 } from "./core/FilterBar";
+// AA-1235 — active-filter chips (the FilterBar draws them; a page with its own filter state can too).
+export { FilterChips } from "./core/FilterChips";
+export { activeFilterCount, chipText, filterChips, type FilterChip, type FilterStateSpec } from "./core/filterState";
 export { RowMenu, type RowMenuItem } from "./core/RowMenu";
 export { DateField, dateReadBack } from "./core/DateField";
 // AA-994 S6a — form controls (lint rule no-raw-form-control): a labelled Field around native Input / Select / Textarea /
@@ -112,6 +115,12 @@ export {
   RoleGate, RoleLockNote, type RoleGateAction, type RoleGateNeed, type RoleGateProps,
 } from "./core/RoleGate";
 export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
+// S300 UI audit P2-04 / P2-06 — Tabs v2 URL rules, the in-page notice, the 404 page and their text (Tabs itself and
+// PageHeader v2's PageIaProvider come with ./core/primitives).
+export { tabFromSearch, searchWithTab, splitOverflow } from "./core/tabsUrl";
+export { Callout, type CalloutProps, type CalloutRole, type CalloutTone } from "./core/Callout";
+export { PageNotFound, type PageNotFoundProps } from "./core/PageNotFound";
+export { NAV_PATTERN_MESSAGES } from "./core/navPatterns.messages";
 export {
   AI_BADGE_MESSAGES, AI_NOTICE_MESSAGES, AI_NOTICE_VARIANTS, aiBadgeText, aiNoticeText, type AiNoticeVariant,
 } from "./core/aiNotice.messages";

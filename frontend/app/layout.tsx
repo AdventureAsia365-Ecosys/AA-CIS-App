@@ -14,11 +14,12 @@ import { WebVitalsReporter } from "./_kit/core/WebVitalsReporter";
 import { themeStore } from "./_kit/theme";
 import { langStore } from "./_kit/i18n";
 import { NONCE_HEADER } from "@/lib/securityHeaders";
+import { PRODUCT_NAME } from "../lib/productName";
 
 export const metadata: Metadata = {
   // The admin shell names each tab "<page> · <section> · CIS admin" (kit ShellFrame appName, AA-1199); this is the
   // name of pages outside it (sign-in).
-  title: "CIS admin",
+  title: PRODUCT_NAME,
   description: "Adventure Asia Content Intelligence System",
 };
 
