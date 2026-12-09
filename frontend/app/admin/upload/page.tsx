@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { Suspense, useState, useRef, useEffect } from "react";
 import {
   Upload, CheckCircle, XCircle, AlertCircle, ArrowRight, Loader2,
-  ChevronDown, ChevronUp, FileText, Copy, RefreshCw, Search,
+  ChevronDown, ChevronUp, FileText, Copy, RefreshCw,
   Trash2, RotateCcw,
 } from "lucide-react";
 import { Pagination } from "../_components/Pagination";
 import {
   Button, PageFrame, PageHeader, useFormat, useT, Input, Select, K, serif, sans, mono, Section, Eyebrow, Badge,
-  DataTable, IconButton, KX, LinkButton, useConfirm, useIsPhone, useToast, type ColumnDef, SPACE, TYPE, space,
+  DataTable, FilterBar, IconButton, KX, LinkButton, useConfirm, useIsPhone, useToast, useUrlFilters, type ColumnDef, SPACE,
+  TYPE, space,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { phoneCardColumns } from "@/lib/tableSort";
@@ -334,6 +335,8 @@ function Toast({ msg, type }: { msg: string; type: "success" | "error" }) {
 // ─── Section: Tours Ready for Rewrite ─────────────────────────────────────────
 
 const READY_PAGE_SIZE = 10;
+const READY_COUNTRY_KEY = "ready_country";
+const READY_FILE_KEY = "ready_file";
 
 function ToursReadySection({ tours, loading, onRefresh }: {
   tours: TourReadyItem[]; loading: boolean; onRefresh: () => void;
@@ -341,8 +344,16 @@ function ToursReadySection({ tours, loading, onRefresh }: {
   const t = useT(UP);
   const relativeTime = useRelativeTime();
   const [page, setPage]               = useState(1);
-  const [filterCountry, setFilterCountry] = useState("");
-  const [filterFile, setFilterFile]   = useState("");
+  // AA-1235: the filters live in the URL (kit FilterBar), so a filtered list survives a reload and can be shared.
+  const { get: getFilter, setMany: setFilters } = useUrlFilters();
+  const filterCountry = getFilter(READY_COUNTRY_KEY);
+  const filterFile = getFilter(READY_FILE_KEY);
+  const filterSig = `${filterCountry}|${filterFile}`;
+  const [prevFilterSig, setPrevFilterSig] = useState(filterSig);
+  if (filterSig !== prevFilterSig) {
+    setPrevFilterSig(filterSig);
+    setPage(1);
+  }
   const [showTrashed, setShowTrashed] = useState(false);
   const [trashing, setTrashing]       = useState<string | null>(null);
   const [restoring, setRestoring]     = useState<string | null>(null);
@@ -373,9 +384,6 @@ function ToursReadySection({ tours, loading, onRefresh }: {
     return true;
   });
   const paginated = filtered.slice((page - 1) * READY_PAGE_SIZE, page * READY_PAGE_SIZE);
-
-  function handleCountry(v: string) { setFilterCountry(v); setPage(1); }
-  function handleFile(v: string)    { setFilterFile(v);    setPage(1); }
 
   async function loadTrashed() {
     setTrashedLoading(true);
@@ -462,19 +470,18 @@ function ToursReadySection({ tours, loading, onRefresh }: {
         </div>
       </div>
 
-      {/* Filters */}
+      {/* Filters (AA-1235: kit FilterBar, URL state; a "Filters (n)" sheet on a phone) */}
       {!loading && localTours.length > 0 && (
-        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}`, display: "flex", gap: SPACE.sm }}>
-          <Select value={filterCountry} onChange={e => handleCountry(e.target.value)}
-            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
-            <option value="">{t("allCountries")}</option>
-            {uniqueCountries.map(c => <option key={c} value={c}>{c}</option>)}
-          </Select>
-          <Select value={filterFile} onChange={e => handleFile(e.target.value)}
-            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card, maxWidth: 220 }}>
-            <option value="">{t("allFiles")}</option>
-            {uniqueFiles.map(f => <option key={f} value={f}>{stripUuidPrefix(f)}</option>)}
-          </Select>
+        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}` }}>
+          <FilterBar
+            testId="upload-ready-filters"
+            selects={[
+              { key: READY_COUNTRY_KEY, label: t("colCountry"), allLabel: t("allCountries"),
+                options: uniqueCountries.map(c => ({ value: c, label: c })) },
+              { key: READY_FILE_KEY, label: t("colSourceFile"), allLabel: t("allFiles"), width: 220,
+                options: uniqueFiles.map(f => ({ value: f, label: stripUuidPrefix(f) })) },
+            ]}
+          />
         </div>
       )}
 
@@ -483,17 +490,10 @@ function ToursReadySection({ tours, loading, onRefresh }: {
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
         </div>
-      ) : localTours.length === 0 ? (
-        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
-          {t("noToursReady")}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
-          {t("noToursMatch")}
-        </div>
       ) : (
         <>
           <TableInset>
+            {/* AA-1236: the kit says "no tours ready" (empty) or "no tours match" with Clear filters (no match). */}
             <DataTable<TourReadyItem>
               tableId="upload-tours-ready"
               data={paginated}
@@ -501,6 +501,11 @@ function ToursReadySection({ tours, loading, onRefresh }: {
               searchable={false}
               paginate={false}
               compact
+              caption={t("toursReady")}
+              emptyTitle={t("noToursReady")}
+              filtered={Boolean(filterCountry || filterFile)}
+              noMatchTitle={t("noToursMatch")}
+              onClearFilters={() => setFilters({ [READY_COUNTRY_KEY]: null, [READY_FILE_KEY]: null })}
               columns={[
                 { id: "name", header: t("colTourName"), enableSorting: false, cell: ({ row: { original: tr } }) => <span style={{ fontWeight: 600, color: K.ink }}>{tr.src_name || "—"}</span> },
                 { id: "country", header: t("colCountry"), enableSorting: false, cell: ({ row: { original: tr } }) => tr.country || "—" },
@@ -581,6 +586,8 @@ function ToursReadySection({ tours, loading, onRefresh }: {
 // ─── Section: Upload History ───────────────────────────────────────────────────
 
 const HISTORY_PAGE_SIZE = 10;
+const HISTORY_SEARCH_KEY = "upload_q";
+const HISTORY_WHEN_KEY = "uploaded";
 
 function UploadHistorySection({ history, loading, onRefresh }: {
   history: UploadHistoryItem[]; loading: boolean; onRefresh: () => void;
@@ -589,8 +596,16 @@ function UploadHistorySection({ history, loading, onRefresh }: {
   const relativeTime = useRelativeTime();
   const [copied, setCopied]       = useState<string | null>(null);
   const [page, setPage]           = useState(1);
-  const [dateFilter, setDateFilter] = useState("all");
-  const [search, setSearch]       = useState("");
+  // AA-1235: search and the upload window live in the URL (kit FilterBar: a search box and a segmented control).
+  const { get: getFilter, setMany: setFilters } = useUrlFilters();
+  const search = getFilter(HISTORY_SEARCH_KEY);
+  const dateFilter = getFilter(HISTORY_WHEN_KEY) || "all";
+  const filterSig = `${search}|${dateFilter}`;
+  const [prevFilterSig, setPrevFilterSig] = useState(filterSig);
+  if (filterSig !== prevFilterSig) {
+    setPrevFilterSig(filterSig);
+    setPage(1);
+  }
 
   function copyBatchId(id: string) {
     navigator.clipboard.writeText(id).catch(() => {});
@@ -608,9 +623,6 @@ function UploadHistorySection({ history, loading, onRefresh }: {
   });
   const paginated = filtered.slice((page - 1) * HISTORY_PAGE_SIZE, page * HISTORY_PAGE_SIZE);
 
-  function handleSearch(v: string)   { setSearch(v);      setPage(1); }
-  function handleDate(v: string)     { setDateFilter(v);  setPage(1); }
-
   return (
     <Section padded={false} style={{ marginTop: space(5) }}>
       <div style={{
@@ -625,24 +637,17 @@ function UploadHistorySection({ history, loading, onRefresh }: {
         </IconButton>
       </div>
 
-      {/* Filters */}
+      {/* Filters (AA-1235: kit FilterBar, URL state) */}
       {!loading && history.length > 0 && (
-        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}`, display: "flex", gap: SPACE.sm, alignItems: "center" }}>
-          <Select value={dateFilter} onChange={e => handleDate(e.target.value)}
-            style={{ padding: `${SPACE.xs} ${SPACE.sm}`, borderRadius: 6, border: `1px solid ${K.line}`, fontSize: TYPE.caption, fontFamily: sans, background: K.card }}>
-            <option value="all">{t("allTime")}</option>
-            <option value="today">{t("today")}</option>
-            <option value="week">{t("last7")}</option>
-          </Select>
-          <div style={{ display: "flex", alignItems: "center", gap: SPACE.xs, border: `1px solid ${K.line}`, borderRadius: 6, padding: `${SPACE.xs} ${SPACE.sm}`, background: K.card, flex: 1, maxWidth: 260 }}>
-            <Search size={12} style={{ color: K.muted2, flexShrink: 0 }} />
-            <Input
-              placeholder={t("searchFilename")}
-              value={search}
-              onChange={e => handleSearch(e.target.value)}
-              style={{ border: "none", outline: "none", fontSize: TYPE.caption, fontFamily: sans, width: "100%", background: "transparent" }}
-            />
-          </div>
+        <div style={{ padding: `${SPACE.sm} ${space(5)}`, borderBottom: `1px solid ${K.line}` }}>
+          <FilterBar
+            testId="upload-history-filters"
+            search={{ key: HISTORY_SEARCH_KEY, placeholder: t("searchFilename") }}
+            segments={[{
+              key: HISTORY_WHEN_KEY, label: t("uploadedWhen"),
+              options: [{ value: "", label: t("allTime") }, { value: "today", label: t("today") }, { value: "week", label: t("last7") }],
+            }]}
+          />
         </div>
       )}
 
@@ -650,14 +655,6 @@ function UploadHistorySection({ history, loading, onRefresh }: {
         <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
           <Loader2 size={16} style={{ animation: "spin 1s linear infinite", marginRight: SPACE.sm }} />
           {t("loading")}
-        </div>
-      ) : history.length === 0 ? (
-        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
-          {t("noUploads")}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div style={{ padding: SPACE.xl, textAlign: "center", color: K.muted, fontSize: TYPE.small }}>
-          {t("noUploadsMatch")}
         </div>
       ) : (
         <>
@@ -669,6 +666,11 @@ function UploadHistorySection({ history, loading, onRefresh }: {
               searchable={false}
               paginate={false}
               compact
+              caption={t("uploadHistory")}
+              emptyTitle={t("noUploads")}
+              filtered={Boolean(search || dateFilter !== "all")}
+              noMatchTitle={t("noUploadsMatch")}
+              onClearFilters={() => setFilters({ [HISTORY_SEARCH_KEY]: null, [HISTORY_WHEN_KEY]: null })}
               columns={[
                 { id: "file", header: t("colFileName"), enableSorting: false, cell: ({ row: { original: h } }) => <span style={{ maxWidth: 240, overflow: "hidden",
                         textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>{stripUuidPrefix(h.filename)}</span> },
@@ -1606,17 +1608,21 @@ function TourContentTab() {
         />
       )}
 
-      {/* ── Always-visible sections ── */}
-      <ToursReadySection
-        tours={toursReady}
-        loading={toursLoading}
-        onRefresh={() => setRefreshKey(k => k + 1)}
-      />
-      <UploadHistorySection
-        history={uploadHistory}
-        loading={historyLoading}
-        onRefresh={() => setRefreshKey(k => k + 1)}
-      />
+      {/* ── Always-visible sections (AA-1235: their filters read the URL, so each sits in a Suspense boundary) ── */}
+      <Suspense fallback={null}>
+        <ToursReadySection
+          tours={toursReady}
+          loading={toursLoading}
+          onRefresh={() => setRefreshKey(k => k + 1)}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <UploadHistorySection
+          history={uploadHistory}
+          loading={historyLoading}
+          onRefresh={() => setRefreshKey(k => k + 1)}
+        />
+      </Suspense>
 
       {toast && <Toast msg={toast.msg} type={toast.type} />}
     </div>

@@ -55,8 +55,11 @@ export {
 export { NEEDS_MESSAGES } from "./core/needsYouNow.messages";
 export { KitLink, KitLinkProvider, useKitLink, type KitLinkComponent, type KitLinkProps } from "./core/KitLink";
 export {
-  FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect,
+  FilterBar, FilterField, useUrlFilters, filterControlStyle, FILTER_CONTROL_CLASS, type FilterSelect, type FilterSegment,
 } from "./core/FilterBar";
+// AA-1235 — active-filter chips (the FilterBar draws them; a page with its own filter state can too).
+export { FilterChips } from "./core/FilterChips";
+export { activeFilterCount, chipText, filterChips, type FilterChip, type FilterStateSpec } from "./core/filterState";
 export { RowMenu, type RowMenuItem } from "./core/RowMenu";
 export { DateField } from "./core/DateField";
 // AA-994 S6a — form controls (lint rule no-raw-form-control): a labelled Field around native Input / Select / Textarea /
