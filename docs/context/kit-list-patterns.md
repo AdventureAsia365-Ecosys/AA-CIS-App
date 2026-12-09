@@ -28,7 +28,7 @@ import { FilterBar } from "@/app/_kit";
 
 | Prop | What it does |
 |---|---|
-| `search` | The search box (row 1), debounced into the URL. It never folds into the sheet and never makes a chip. |
+| `search` | The search box (row 1), debounced into the URL. It never folds into the sheet and never makes a chip. When the search key changes from outside the box (a table's Clear filters, back/forward) the box shows the new value. |
 | `selects` | A labelled select per filter (row 2). Set `width` when the options load after the page. |
 | `segments` | One choice of a few, drawn as the kit `SegmentedControl` and kept in the URL like a select. Give one option the value `""` ("All"): it is the default, chosen while the key is not in the URL, and it is not a filter. |
 | `dateRange` | Two date fields; one chip for the range. |
@@ -64,7 +64,7 @@ Markup: a list named "Active filters"; each chip is one button whose visible tex
 | Prop | What it does |
 |---|---|
 | `filtered`, `noMatchTitle`, `noMatchDescription`, `onClearFilters` | **No match**: the page filtered the rows (its own bar, a server query) and none is left, or the table's own search box hides every row. The body says "No rows match" (or the page's words) with **Clear filters**, which clears the search box and calls `onClearFilters`. A list with nothing at all keeps the empty state (`emptyTitle`). |
-| `groupBy`, `groupLabel` | A header row per group (`<th scope="colgroup">`, with the group's row count) on the wide table, a labelled group of cards on a phone. Groups come in the order of their first row on the page; rows keep their order inside a group. With paging, a group can continue on the next page. |
+| `groupBy`, `groupLabel` | One `<tbody>` per group headed by a `<th scope="rowgroup">` (the group's name and row count) on the wide table, a labelled group of cards on a phone. Groups come in the order of their first row on the page; rows keep their order inside a group. With paging, a group can continue on the next page. |
 | column `meta: { priority: n }` | **Phone card fields**: when any column has a priority, a card shows the title column, then only the columns with a priority (1 first), then the unlabelled ones (`hideLabelOnCard`, an actions cell). Keep it to about four fields. A column without a priority stays on the wide table. |
 | `phoneCard` | The page draws the whole card body; the selection checkbox and the row click stay the kit's. |
 | `columnPicker` | **Light chrome**: when every row fits one page at the smallest page size, the table draws no pager and no Columns button (and no toolbar when nothing is left in it). `columnPicker` forces the button on or off. |
