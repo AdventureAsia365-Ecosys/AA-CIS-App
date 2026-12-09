@@ -64,18 +64,18 @@ const FIELDSET: CSSProperties = { border: 0, margin: 0, padding: 0, minWidth: 0 
 export function RoleGate({
   allowed, need = "change", role, holder, action, fields = "disabled", children, testId = "role-gate",
 }: RoleGateProps) {
-  const known = allowed === false;
+  const state = gateState(allowed);
   if (need === "see") {
-    if (allowed === true) return <>{children}</>;
-    return known ? <RoleLockNote need="see" role={role} holder={holder} action={action} testId={testId} /> : null;
+    if (state === "open") return <>{children}</>;
+    return state === "locked" ? <RoleLockNote need="see" role={role} holder={holder} action={action} testId={testId} /> : null;
   }
-  // need="change": ONE element tree for every state (pending, locked, allowed) and both `fields` values. Only props
+  // need="change": ONE element tree for every state (pending, locked, open) and both `fields` values. Only props
   // change (the note slot, readOnly, disabled), so when the role answer arrives React keeps the children mounted:
   // no second run of their effects, no reset of a typed value.
-  const locked = allowed !== true;
+  const locked = state !== "open";
   return (
-    <div data-testid={testId} data-role-gate={locked ? (known ? "locked" : "pending") : "open"} style={{ minWidth: 0 }}>
-      {known && <RoleLockNote need="change" role={role} holder={holder} action={action} testId={`${testId}-note`} />}
+    <div data-testid={testId} data-role-gate={state} style={{ minWidth: 0 }}>
+      {state === "locked" && <RoleLockNote need="change" role={role} holder={holder} action={action} testId={`${testId}-note`} />}
       <GateReadOnly locked={locked}>
         <fieldset disabled={locked && fields === "disabled"} style={FIELDSET}>
           {children}
@@ -83,6 +83,12 @@ export function RoleGate({
       </GateReadOnly>
     </div>
   );
+}
+
+/** open: the role may do it; locked: it may not; pending: not known yet. */
+function gateState(allowed: boolean | null | undefined): "open" | "locked" | "pending" {
+  if (allowed === true) return "open";
+  return allowed === false ? "locked" : "pending";
 }
 
 /** Read-only inside a locked gate; an open gate keeps the app's own hint (a read-only session stays read-only). */
