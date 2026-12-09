@@ -10,6 +10,7 @@
 //   const lang = useLang();         // "en" | "vi"
 //   const guide = useLocalized({ en: GUIDE_EN, vi: GUIDE_VI });
 //   const { formatDate, formatDateTime } = useFormat();   // dates in the UI language (core/tokens.ts)
+//   const { formatUsd } = useFormat();                     // money in the one rule (core/format.ts, AA-1248)
 // Outside a provider everything is English (a page that has not opted in never shows a mixed language).
 //
 // Server-render safe: on the server and during hydration the language is `initialLang` (default English), so the
@@ -21,6 +22,7 @@ import { createContext, createElement, useContext, useMemo, useSyncExternalStore
 import {
   DEFAULT_LANG, localized, translator, type Catalog, type Lang, type LangStore, type Messages, type Translator,
 } from "./i18n";
+import { formatUsd, type MoneyOptions } from "./format";
 import { formatDate, formatDateTime } from "./tokens";
 
 interface LangState {
@@ -63,10 +65,17 @@ export function useLocalized<T>(byLang: Readonly<Record<Lang, T>>): T {
 type DateInput = string | number | Date | null | undefined;
 
 /** The kit date formatters (core/tokens.ts) bound to the current UI language: "9 Oct 2026" / "9 thg 10, 2026". */
-export function useFormat(): { formatDate: (d: DateInput) => string; formatDateTime: (d: DateInput) => string } {
+type MoneyInput = string | number | null | undefined;
+
+export function useFormat(): {
+  formatDate: (d: DateInput) => string;
+  formatDateTime: (d: DateInput) => string;
+  formatUsd: (amount: MoneyInput, opts?: MoneyOptions) => string;
+} {
   const lang = useLang();
   return useMemo(() => ({
     formatDate: (d: DateInput) => formatDate(d, lang),
     formatDateTime: (d: DateInput) => formatDateTime(d, lang),
+    formatUsd: (amount: MoneyInput, opts?: MoneyOptions) => formatUsd(amount, { ...opts, lang }),
   }), [lang]);
 }
