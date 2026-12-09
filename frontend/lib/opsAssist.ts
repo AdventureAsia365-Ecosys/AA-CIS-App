@@ -147,6 +147,16 @@ export function cardsPath(itemId: string, range: string): string {
 
 export const SIGNALS_PATH = "/api/admin/ops-assist/signals";
 
+/** A0: the recorded incidents the rules replay (GET, $0: a stored snapshot through today's rules, no model). */
+export const REPLAYS_PATH = "/api/admin/ops-assist/replays";
+export interface ReplayCase { case: string; title: string; what_happened: string; source: string }
+export interface ReplaysAnswer { replays: ReplayCase[] }
+
+/** One recorded incident replayed through today's rules (GET; the answer carries `replay`, `llm.calls` 0). */
+export function replayPath(name: string): string {
+  return `${REPLAYS_PATH}/${encodeURIComponent(name)}`;
+}
+
 export type Depth = "quick" | "deep";
 
 /** A1: the "Analyse" path of one item (POST; one AI call, or the answer saved within the card lifetime). */
