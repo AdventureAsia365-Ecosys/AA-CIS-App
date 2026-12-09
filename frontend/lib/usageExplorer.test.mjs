@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  NONE, QUERY_KEYS, csvColumns, csvName, drillHref, filterValues, fmtMetric, fmtMs, fmtPct, fmtUsd, groupOf,
+  NONE, QUERY_KEYS, csvColumns, csvName, drillHref, filterValues, fmtMetric, fmtMs, fmtPct, groupOf,
   optionsPath, queryPath, readQuery, toggleValue, viewHref,
 } from "./usageExplorer.ts";
 
@@ -87,8 +87,9 @@ test("4. CSV columns and name, number formats", () => {
   assert.equal(csvName({ range: "custom", from: "2026-10-01", to: "2026-10-31", group: "stage" }),
     "usage-2026-10-01_2026-10-31-stage.csv");
   assert.equal(csvName({}), "usage-7d-provider.csv");
-  assert.equal(fmtUsd(1234.5), "$1,234.50");
-  assert.equal(fmtUsd(0.01234), "$0.0123");
+  assert.equal(fmtMetric("cost_usd", 1234.5), "1,234.50 USD");
+  assert.equal(fmtMetric("cost_usd", 0.004), "<0.01 USD");
+  assert.equal(fmtMetric("cost_per_tour", 0.01234), "0.01234 USD");
   assert.equal(fmtPct(0.1234), "12.3%");
   assert.equal(fmtMs(850), "850 ms");
   assert.equal(fmtMs(12500), "12.5 s");

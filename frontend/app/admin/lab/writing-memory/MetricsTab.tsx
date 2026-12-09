@@ -19,12 +19,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gauge, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, ErrorState, Field, Input, K, KpiTile, Modal, TableSkeleton, apiGet, mono,
+  formatUsd, Badge, Button, DataTable, ErrorState, Field, Input, K, KpiTile, Modal, TableSkeleton, apiGet, mono,
   useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  SOFT_STOP_CODES, WM_API, WRITERS, actionTone, pctOrDash, usd,
-  type Disagreement, type KpiAction, type KpiReport, type MetricsPage, type ReleaseStops, type Resolution,
+  SOFT_STOP_CODES, WM_API, WRITERS, actionTone, pctOrDash, type Disagreement, type KpiAction, type KpiReport, type MetricsPage, type ReleaseStops, type Resolution,
   type SoftStopCode, type Writer, type WriterBlock,
 } from "@/lib/writingMemory";
 import { MX } from "./metrics.messages";
@@ -185,7 +184,7 @@ export default function MetricsTab() {
         return <Badge tone={o.capture_ok === null ? "neutral" : o.capture_ok ? "success" : "warning"} dot={false}>
           {pctOrDash(o.capture_complete, 0)}</Badge>; } },
     { id: "cost", accessorFn: (r) => r.b.overall.cost_per_write ?? -1, header: t("colCost"),
-      cell: (c) => (c.row.original.b.overall.cost_per_write === null ? "—" : usd(c.row.original.b.overall.cost_per_write)) },
+      cell: (c) => (c.row.original.b.overall.cost_per_write === null ? "—" : formatUsd(c.row.original.b.overall.cost_per_write)) },
     { id: "replay", accessorFn: (r) => r.b.replay.rate ?? -1, header: t("colReplay"),
       cell: (c) => pctOrDash(c.row.original.b.replay.rate) },
     { id: "pairs", accessorFn: (r) => r.b.clean_pairs, header: t("colCleanPairs") },
@@ -237,8 +236,8 @@ export default function MetricsTab() {
               {dry && <Badge tone="warning" dot={false}>{t("dryRunBadge")}</Badge>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm }}>
-              <KpiTile size="sm" label={t("spend")} value={usd(spend?.month_spent_usd ?? null)}
-                hint={`/ ${usd(spend?.month_cap_usd ?? 25)}`} />
+              <KpiTile size="sm" label={t("spend")} value={formatUsd(spend?.month_spent_usd ?? null, { form: "whole" })}
+                hint={`/ ${formatUsd(spend?.month_cap_usd ?? 25)}`} />
             </div>
             <DataTable tableId="wm-kpis" data={kpiRows} columns={kpiCols} getRowId={(r) => r.writer}
               paginate={false} compact tableMinWidth={1100} emptyTitle={t("noReport")} />

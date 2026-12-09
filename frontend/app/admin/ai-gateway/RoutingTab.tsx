@@ -23,7 +23,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import {
-  Badge, Button, ConfirmModal, DataTable, EmptyState, ErrorState, K, LoadingScreen, Section, Select, Spinner, apiGet, apiSend,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, EmptyState, ErrorState, K, LoadingScreen, Section, Select, Spinner, apiGet, apiSend,
   mono, useFormat, useLocalized, useT, useToast, type ColumnDef, SPACE, TYPE, negSpace,
 } from "../../_kit";
 import {
@@ -311,7 +311,7 @@ function JevStagesCard() {
     { id: "verdicts", header: t("colVerdicts"), accessorKey: "verdicts", meta: { align: "right" },
       cell: (c) => <span style={{ fontFamily: mono }}>{t("verdictsActed", c.row.original.verdicts, c.row.original.acted)}</span> },
     { id: "cost", header: t("colCost7d"), accessorKey: "cost_usd", meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>${c.row.original.cost_usd.toFixed(5)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd)}</span> },
   ], [t]);
   return (
     <Section title={t("jevTitle")}

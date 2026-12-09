@@ -104,7 +104,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     **AA-994 S4a (upstreamed from AA-Booking):** `Section.tsx` (card region with a header band), `KpiTile.tsx`,
     `FilterBar.tsx` (`FilterBar` / `FilterField` / `useUrlFilters`: filters in the URL query), `DateField.tsx` (en-GB
     day field over the native picker), `RowMenu.tsx`, `Money.tsx`, `DateText.tsx`, `format.ts` (pure, import-free:
-    `formatMoney`, `formatDay`, `parseDayInput`, `relativeParts`), the one confirm dialog `ConfirmModal` (absorbed
+    `formatMoney`, `formatDay`, `parseDayInput`, `relativeParts`; AA-1248: the one money display rule, `formatUsd` and
+    the `form` of `formatMoney` / `Money`: "cents" in tables, "whole" in tiles, "unit" for a price per call, always the
+    ISO code, never a bare "$"; eslint-kit rule 15 `no-raw-money` refuses a hand-made one), the one confirm dialog `ConfirmModal` (absorbed
     Booking's `ConfirmDialog`: Figma layout, optional reason, `message` / `danger` aliases), `PageFrame` `width`
     ("full" default, "wide" 1440, "narrow" 880) + header props, and `KitGallery.tsx` (every S4a component in its states,
     admin Platform → UI kit → Gallery; the gated gallery route of the visual job, S1d, will render it too),

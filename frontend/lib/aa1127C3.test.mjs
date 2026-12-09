@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { alertMessage } from "./overviewAlerts.ts";
-import { fmtCount, fmtUsd } from "./numberFormat.ts";
+import { fmtCount } from "./numberFormat.ts";
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { sessionReadOnly } from "./sessionAccess.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -77,18 +78,18 @@ test("an Overview alert reads its payload message (JSON string or object)", () =
   assert.match(read("app/admin/overview/_components/AlertList.tsx"), /alertMessage\(a\.payload\)/);
 });
 
-test("counts and USD: separators in the UI language, 2 decimals from a cent up", () => {
+test("counts and USD: separators in the UI language, cents in tables (the kit money rule, AA-1248)", () => {
   assert.equal(fmtCount(744707), "744,707");
   assert.equal(fmtCount(744707, "vi"), "744.707");
   assert.equal(fmtCount(null), "—");
-  assert.equal(fmtUsd(139.4329), "$139.43");
-  assert.equal(fmtUsd(0), "$0.00");
-  assert.equal(fmtUsd(null), "$0.00");
-  assert.equal(fmtUsd(0.0042), "$0.0042");
-  assert.equal(fmtUsd(0.00001), "<$0.0001");
-  assert.equal(fmtUsd(1234.5), "$1,234.50");
-  assert.equal(fmtUsd(1234.5, "vi"), "$1.234,50");
-  assert.equal(fmtUsd(-2.5), "-$2.50");
+  assert.equal(formatUsd(139.4329), "139.43 USD");
+  assert.equal(formatUsd(0), "0.00 USD");
+  assert.equal(formatUsd(null), "—");
+  assert.equal(formatUsd(0.0042), "<0.01 USD");
+  assert.equal(formatUsd(0.0042, { form: "unit" }), "0.0042 USD");
+  assert.equal(formatUsd(1234.5), "1,234.50 USD");
+  assert.equal(formatUsd(1234.5, { lang: "vi" }), "1.234,50 USD");
+  assert.equal(formatUsd(-2.5), "-2.50 USD");
   assert.doesNotMatch(read("app/admin/jobs/page.tsx"), /toFixed\(4\)/);
   assert.doesNotMatch(read("app/admin/decisions/page.tsx"), /toLocaleString\(\)/);
   assert.match(read("app/admin/jobs/messages.ts"), /statusWindow:/);

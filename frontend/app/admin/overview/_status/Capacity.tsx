@@ -6,11 +6,10 @@
 // said in words and a glyph, never by colour alone. Kit only.
 
 import Link from "next/link";
-import { Badge, DataTable, K, useFormat, useLang, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
+import { Badge, DataTable, K, formatUsd, useFormat, useLang, type ColumnDef, type Tone, SPACE, TYPE } from "../../../_kit";
 import {
   fmtDays, fmtNum, inApps, levelTone, type Anomaly, type Forecast, type ForecastRow, type Section, type View,
 } from "@/lib/opsStatus";
-import { fmtUsd } from "@/lib/numberFormat";
 import { Card, LevelGlyph, NotMeasured, WhenUp, rowWrap, small, useST, type ST } from "./ui";
 import { useWords } from "./words";
 
@@ -63,12 +62,12 @@ function limitCell(r: ForecastRow, t: ST, lang: "en" | "vi") {
       r.max_allocated_gib ? t("fcRdsCeiling", `${fmtNum(r.max_allocated_gib)} GiB`) : null].filter(Boolean);
     return <span style={small}>{parts.join(" · ") || "—"}</span>;
   }
-  return <span style={small}>{t("fcAiCap", fmtUsd(r.cap_usd ?? 0, lang), fmtUsd(r.forecast_usd ?? 0, lang))}</span>;
+  return <span style={small}>{t("fcAiCap", formatUsd(r.cap_usd ?? 0, { lang }), formatUsd(r.forecast_usd ?? 0, { lang }))}</span>;
 }
 
 function columns(t: ST, lang: "en" | "vi"): ColumnDef<ForecastRow>[] {
   const val = (r: ForecastRow, v: number | null | undefined) =>
-    v == null ? "—" : r.unit === "USD" ? fmtUsd(v, lang) : `${fmtNum(v)} ${r.unit ?? ""}`;
+    v == null ? "—" : r.unit === "USD" ? formatUsd(v, { lang }) : `${fmtNum(v)} ${r.unit ?? ""}`;
   return [
     { id: "resource", header: t("colResource"), accessorFn: (r) => label(r, t),
       cell: ({ row }) => <b style={{ color: K.ink, overflowWrap: "anywhere" }}>{label(row.original, t)}</b> },
@@ -108,12 +107,10 @@ export function ForecastCard({ section }: { section: Section<Forecast> | undefin
 export function AnomalyBanner({ section, view }: { section: Section<Anomaly> | undefined; view: View }) {
   const t = useST();
   const w = useWords();
-  const lang = useLang();
-  const { formatDateTime } = useFormat();
+  const { formatDateTime, formatUsd: usdText } = useFormat();
   const a = section?.status === "ok" ? section.data : undefined;
   const rows = (a?.rows ?? []).filter((r) => inApps(r.app, view.apps));
   if (!a || rows.length === 0) return null;
-  const usd = (v: number) => fmtUsd(v, lang);
   return (
     <div role="alert" data-testid="status-anomaly" style={{ border: `1px solid ${K.dangerBorder}`,
       background: K.dangerTint, borderRadius: 10, padding: `${SPACE.sm} ${SPACE.md}`, display: "grid", gap: SPACE.xs }}>
@@ -124,14 +121,14 @@ export function AnomalyBanner({ section, view }: { section: Section<Anomaly> | u
       <ul style={{ margin: 0, paddingLeft: SPACE.lg, display: "grid", gap: SPACE["2xs"] }}>
         {rows.map((r) => (
           <li key={`${r.app}${r.route}${r.hour}`} style={{ fontSize: TYPE.small, color: K.ink, overflowWrap: "anywhere" }}>
-            {t("anomalyLine", w.app(r.app), r.route, usd(r.usd), formatDateTime(r.hour),
-              r.times_median != null ? `${fmtNum(r.times_median)}×` : "", usd(r.median_usd_h))}
+            {t("anomalyLine", w.app(r.app), r.route, usdText(r.usd), formatDateTime(r.hour),
+              r.times_median != null ? `${fmtNum(r.times_median)}×` : "", usdText(r.median_usd_h))}
             {r.partial ? ` · ${t("anomalyPartial")}` : ""}
           </li>
         ))}
       </ul>
       {a.factor != null && a.baseline_days != null && a.floor_usd_h != null && (
-        <span style={small}>{t("anomalyRule", a.factor, a.baseline_days, usd(a.floor_usd_h))}</span>)}
+        <span style={small}>{t("anomalyRule", a.factor, a.baseline_days, usdText(a.floor_usd_h))}</span>)}
     </div>
   );
 }

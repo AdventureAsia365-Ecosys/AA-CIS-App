@@ -18,7 +18,7 @@ import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Badge,
+  formatUsd, Badge,
   Button,
   DataTable,
   K,
@@ -220,7 +220,7 @@ function FeedBoard({ feed, error }: { feed?: FeedStatus; error: string | null })
       <Item label={t("lastPull")}>{feed.last_success_at ? formatDateTime(feed.last_success_at) : t("never")}</Item>
       <Item label={t("draftJobs")}>{jobs}</Item>
       {purges && <Item label={t("photoRemovals")}>{purges}</Item>}
-      <Item label={t("llmCostToday")}>${(feed.llm_cost_today_usd ?? 0).toFixed(3)}</Item>
+      <Item label={t("llmCostToday")}>{formatUsd(feed.llm_cost_today_usd ?? 0)}</Item>
       {feed.last_error && (
         <div style={{ flexBasis: "100%", color: K.danger, overflowWrap: "anywhere" }}>
           {t("lastError", feed.last_error_at ? `(${formatDateTime(feed.last_error_at)})` : "", feed.last_error)}

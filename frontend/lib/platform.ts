@@ -429,10 +429,3 @@ export function shortSha(sha: string | null | undefined): string {
   return sha.slice(0, 7);
 }
 
-/** USD with cents; sub-cent amounts keep 4 decimals so a few LLM calls do not show as $0.00. */
-export function usd(n: number | null | undefined): string {
-  if (n === null || n === undefined || Number.isNaN(n)) return "—";
-  const abs = Math.abs(n);
-  const digits = abs > 0 && abs < 0.01 ? 4 : 2;
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
-}

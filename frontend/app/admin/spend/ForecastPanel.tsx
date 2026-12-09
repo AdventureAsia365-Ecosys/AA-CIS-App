@@ -10,10 +10,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
+  Badge, DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, useFormat, useT, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { CeFreshnessBadge, type CeFreshness } from "./CeFreshness";
-import { PanelTitle, STATUS_META, noteStyle, numStyle, panelStyle, usd, type BudgetStatus } from "./costOpsUi";
+import { PanelTitle, STATUS_META, noteStyle, numStyle, panelStyle, type BudgetStatus } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 
 interface Projection {
@@ -72,7 +72,7 @@ function money<T>(key: keyof Projection, header: string): ColumnDef<T, unknown> 
   return {
     id: String(key), header, meta: { align: "right" },
     accessorFn: (r) => (r as unknown as Projection)[key],
-    cell: (c) => <span style={numStyle}>{usd(c.getValue() as number | null)}</span>,
+    cell: (c) => <span style={numStyle}>{formatUsd(c.getValue() as number | null)}</span>,
   };
 }
 
@@ -88,7 +88,7 @@ function useColumns(t: Translator<typeof PANELS.en>) {
             <div style={{ fontWeight: 600 }}>{r.label}</div>
             {r.accounts && r.accounts.length > 0 && (
               <div style={{ fontSize: TYPE.caption, color: K.muted }}>
-                {r.accounts.map((a) => `${a.label} ${usd(a.forecast_usd)}`).join(" · ")}
+                {r.accounts.map((a) => `${a.label} ${formatUsd(a.forecast_usd)}`).join(" · ")}
               </div>
             )}
           </div>

@@ -11,9 +11,9 @@ import {
   Button, PageFrame, PageFrameBody, PageFrameHeader, PageHeader, useFormat, useT, Input, Select,
   K, sans, mono, Section, Eyebrow, LoadingScreen, CHART_TOOLTIP,
   DataTable, Tabs, TONE, type Tone, type ColumnDef,
-  Badge, ConfirmModal, Field, apiSend, useAdminIdentity, useLang, SPACE, TYPE, space,
+  Badge, ConfirmModal, Field, apiSend, formatUsd, useAdminIdentity, useLang, SPACE, TYPE, space,
 } from "../../_kit";
-import { fmtCount, fmtUsd } from "@/lib/numberFormat";
+import { fmtCount } from "@/lib/numberFormat";
 import { useChartColors } from "../../_kit/useTheme";
 import { stripIssueIds } from "@/lib/issueIds";
 import { traceHref } from "@/lib/aiGateway";
@@ -80,7 +80,6 @@ const KIND_HELP: Record<string, "kindNoul" | "kindChoice" | "kindScore"> = {
 
 // ── small UI pieces ────────────────────────────────────────────────────────────────────────────
 // AA-1127 C3: one USD format with the Jobs page (2 decimals from a cent up, more only below a cent).
-const usd = (v: number | null | undefined) => (v == null ? "—" : fmtUsd(v));
 // AA-601: a count that arrives null/undefined (a stage seen only in the cache-hit rollup, or a
 // FILTERed sum that was NULL) must count as 0 — summing it directly would make the whole total NaN
 // (the "Acted on = NaN" bug). The backend now zero-fills every aggregate; this is the FE guard so
@@ -456,7 +455,7 @@ export default function DecisionsPage() {
             <>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: SPACE.md, marginBottom: SPACE.lg }}>
                 <Kpi label={t("kpiCalls", data.days)} value={nf(data.total_calls)} sub={t("kpiCallsSub")} />
-                <Kpi label={t("kpiCost", data.days)} value={usd(data.total_cost_usd)} sub={t("kpiCostSub")} />
+                <Kpi label={t("kpiCost", data.days)} value={formatUsd(data.total_cost_usd, { form: "whole", lang })} sub={t("kpiCostSub")} />
                 <Kpi label={t("kpiVerdicts")} value={nf(verdictTotal)} sub={t("kpiVerdictsSub", nf((data.stages ?? []).reduce((n, s) => n + (s.cached ?? 0), 0)))} />
                 <Kpi label={t("kpiActed")} value={nf(acted)} sub={t("kpiActedSub", pct(acted, verdictTotal))} color={acted ? toneText(MODE_META.enforce.tone) : K.ink} />
                 <Kpi label={t("kpiErrors")} value={nf(totals.error)} sub={t("kpiErrorsSub", pct(totals.error, verdictTotal))} color={totals.error ? toneText(ZONE_META.error.tone) : K.ink} />
@@ -509,7 +508,7 @@ export default function DecisionsPage() {
                     ), { sortable: true, style: (r) => ({ color: r.errors ? toneText(ZONE_META.error.tone) : K.muted }) }),
                     dcol<StageRow>("skipped", t("colSkipped"), (r) => nf(n0(r.skipped))),
                     dcol<StageRow>("calls", t("colCalls"), (r) => nf((data.calls_by_stage ?? []).find(c => c.stage === r.stage)?.calls), { title: t("colCallsTitle") }),
-                    dcol<StageRow>("cost_usd", t("colCost"), (r) => usd((data.calls_by_stage ?? []).find(c => c.stage === r.stage)?.cost_usd ?? r.cost_usd),
+                    dcol<StageRow>("cost_usd", t("colCost"), (r) => formatUsd((data.calls_by_stage ?? []).find(c => c.stage === r.stage)?.cost_usd ?? r.cost_usd, { lang }),
                       { sortable: true, style: () => ({ fontFamily: mono }) }),
                     dcol<StageRow>("avg_latency_ms", t("colAvgLatency"), (r) => (r.avg_latency_ms != null ? `${Math.round(r.avg_latency_ms)} ms` : "—"),
                       { sortable: true, style: () => ({ fontFamily: mono }) }),
@@ -565,7 +564,7 @@ export default function DecisionsPage() {
                   dcol<Question>("avg_latency_ms", t("colLatencyP"), (q) => (q.p50_latency_ms != null
                     ? `${Math.round(q.p50_latency_ms)} / ${Math.round(q.p95_latency_ms ?? 0)} ms` : "—"),
                     { sortable: true, style: () => ({ fontFamily: mono, whiteSpace: "nowrap" }) }),
-                  dcol<Question>("cost_usd", t("colCost"), (q) => usd(q.cost_usd), { sortable: true, style: () => ({ fontFamily: mono }) }),
+                  dcol<Question>("cost_usd", t("colCost"), (q) => formatUsd(q.cost_usd, { form: "unit", lang }), { sortable: true, style: () => ({ fontFamily: mono }) }),
                   dcol<Question>("last_used_at", t("colLastUsed"), (q) => when(q.last_used_at), { sortable: true, style: () => ({ whiteSpace: "nowrap" }) }),
                 ]}
               />
@@ -645,7 +644,7 @@ export default function DecisionsPage() {
                     { title: t("colActedVTitle"), style: (v) => ({ fontWeight: 700,
                       color: v.mode === "enforce" && (v.zone === "accept" || v.zone === "reject") ? toneText(MODE_META.enforce.tone) : K.muted }) }),
                   dcol<Verdict>("latency_ms", t("colLatency"), (v) => (v.latency_ms != null ? `${v.latency_ms} ms` : "—"), { sortable: true, style: () => ({ fontFamily: mono }) }),
-                  dcol<Verdict>("cost_usd", t("colCost"), (v) => usd(v.cost_usd ?? 0), { sortable: true, style: () => ({ fontFamily: mono }) }),
+                  dcol<Verdict>("cost_usd", t("colCost"), (v) => formatUsd(v.cost_usd ?? 0, { form: "unit", lang }), { sortable: true, style: () => ({ fontFamily: mono }) }),
                   dcol<Verdict>("note", t("colNote"), (v) => v.error ?? v.outcome ?? "", { style: () => ({ fontSize: TYPE.caption, color: K.muted }) }),
                   // AA-804 UI part 3: the job that asked, opened as its AI trace (every paid call of the job).
                   dcol<Verdict>("job", t("colJob"), (v) => (v.job_id ? (

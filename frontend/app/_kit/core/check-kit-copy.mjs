@@ -67,11 +67,12 @@ export const MANIFEST = "MANIFEST.json";
  * sentence as the kit. AA-1038 R5 slice 3 adds `brandTheme.ts` (import-free): the runtime brand-token layer of a
  * tenant's planner. AA-1201 adds the Web Vitals reporter (`webVitals.ts` and `WebVitalsReporter.tsx`, which imports only
  * it, react and next), so TripPlanner reports its Web Vitals with the same code as the other apps, and `axe-gate.mjs`
- * (+ its `.d.mts`, node-only): the accessibility ratchet of every app's UI smoke, TripPlanner's visual run included. */
+ * (+ its `.d.mts`, node-only): the accessibility ratchet of every app's UI smoke, TripPlanner's visual run included.
+ * AA-1248 adds `eslint-kit-money.mjs`, the module of lint rule 15 that eslint-kit.mjs imports. */
 export const TOKENS_PROFILE = [
   "tokens.css", "tokens.ts", "brand.ts", "theme.ts", "i18n.ts", "aiNotice.messages.ts", "brandTheme.ts",
-  "webVitals.ts", "WebVitalsReporter.tsx", "check-kit-copy.mjs", "eslint-kit.mjs", "axe-gate.mjs", "axe-gate.d.mts",
-  MANIFEST,
+  "webVitals.ts", "WebVitalsReporter.tsx", "check-kit-copy.mjs", "eslint-kit.mjs", "eslint-kit-money.mjs",
+  "axe-gate.mjs", "axe-gate.d.mts", MANIFEST,
 ];
 /** ADR 0016 decision 1: the only packages a core file may import (plus `next/*` and, in .mjs scripts, `node:*`). */
 export const ALLOWED_PACKAGES = [

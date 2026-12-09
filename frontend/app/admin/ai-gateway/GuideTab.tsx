@@ -20,7 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, type ReactNode } from "react";
 import {
-  Badge, DataTable, ErrorState, K, Section, TableSkeleton, apiGet, mono, useAdminIdentity, useFormat, useLang, useT,
+  formatUsd, Badge, DataTable, ErrorState, K, Section, TableSkeleton, apiGet, mono, useAdminIdentity, useFormat, useLang, useT,
   type ColumnDef, type Tone, SPACE, TYPE,
 } from "../../_kit";
 import { MarkdownView, type MarkdownLink } from "../../_kit/MarkdownView";
@@ -30,7 +30,6 @@ import {
   stripIssueIdsText, type CapRow, type CoverageRow, type GuideDoc, type GuideResp, type MatrixRow,
   type RegisterRow, type RouteRow,
 } from "@/lib/aiGatewayGuide";
-import { usd } from "@/lib/aiGateway";
 import { canSeePage } from "@/lib/rbac";
 import { GUIDE_SOURCES, GUIDE_TAB } from "./guideTab.messages";
 import { ACCESS } from "./messages";
@@ -265,9 +264,9 @@ function CapsTable({ rows }: { rows: CapRow[] }) {
       cell: (c) => <span style={{ ...code, color: K.ink }}>{ids(c.row.original.connection_key)}</span> },
     { id: "budget", header: t("colBudget"), accessorFn: (r) => r.monthly_budget_usd ?? -1, meta: { align: "right" },
       cell: (c) => <span style={code}>{c.row.original.monthly_budget_usd == null ? t("noBudget")
-        : usd(c.row.original.monthly_budget_usd, 2)}</span> },
+        : formatUsd(c.row.original.monthly_budget_usd)}</span> },
     { id: "spent", header: t("colSpent"), accessorKey: "month_spent_usd", meta: { align: "right" },
-      cell: (c) => <span style={code}>{usd(c.row.original.month_spent_usd)}
+      cell: (c) => <span style={code}>{formatUsd(c.row.original.month_spent_usd)}
         {c.row.original.used_pct != null ? ` · ${Math.round(c.row.original.used_pct)} %` : ""}</span> },
     { id: "at_cap", header: t("colAtCap"), enableSorting: false,
       cell: (c) => <span style={small}>{c.row.original.monthly_budget_usd == null ? "—"

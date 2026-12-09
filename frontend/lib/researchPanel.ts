@@ -4,12 +4,6 @@
 export interface MonthCap { cap_usd: number | null; spent_usd: number; warn_pct: number }
 export interface MarketRow { market: string; stale: number; isNew: boolean }
 
-/** "$0.123" under one dollar, "$4.20" above; "—" when unknown. */
-export function usd(n: number | null | undefined): string {
-  if (n == null || !Number.isFinite(n)) return "—";
-  return `$${n.toFixed(Math.abs(n) < 1 ? 3 : 2)}`;
-}
-
 /** The month spend reached the warning share of the cap (a 0 or missing cap never warns: nothing can be spent). */
 /** S282: "over" when the month spend reached the hard cap (every paid run is refused until the next UTC month),
  *  "warn" at the warning share, null otherwise (a 0 or missing cap never warns: nothing can be spent). */

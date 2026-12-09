@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  apiGet,
+  formatUsd, apiGet,
   apiSend,
   Badge,
   Button,
@@ -25,7 +25,7 @@ import {
   useT,
   type Translator, SPACE, TYPE,
 } from "../../_kit";
-import { marketRows, monthState, runScope, usd } from "@/lib/researchPanel";
+import { marketRows, monthState, runScope } from "@/lib/researchPanel";
 import { RESEARCH } from "./research.messages";
 
 const SETTINGS_HREF = "/admin/platform/settings?app=cis&key=research";   // S282: the page reads app / area / key only
@@ -110,9 +110,9 @@ function KpiRow({ data }: { data: Status }) {
         value={data.auto.enabled ? t("autoOn") : t("autoOff")} valueTone={data.auto.enabled ? "success" : "neutral"}
         hint={t("autoHint", data.auto.window_start, data.auto.window_end, data.auto.dfs_queue)} />
       <KpiTile label={t("monthSpend")} size="sm" testId="research-month"
-        value={m ? t("monthOf", usd(m.spent_usd), usd(m.cap_usd)) : null}
+        value={m ? t("monthOf", formatUsd(m.spent_usd, { form: "whole" }), formatUsd(m.cap_usd)) : null}
         valueTone={MONTH_TONE[monthState(m) ?? "ok"]} hint={t("monthNote")} />
-      <KpiTile label={t("runCap")} size="sm" value={usd(data.auto.auto_max_usd_per_run)}
+      <KpiTile label={t("runCap")} size="sm" value={formatUsd(data.auto.auto_max_usd_per_run, { form: "whole" })}
         hint={nextText(t, data.next)} />
       <KpiTile label={t("newPlaces")} size="sm" testId="research-new"
         value={p ? p.new.toLocaleString() : null} hint={waitText(t, p)} />
@@ -145,7 +145,7 @@ function Actions({ running, refetch }: { running: boolean; refetch: () => Promis
   const preview = () => act("preview", async () => {
     const r = await apiSend<Preview>("/api/admin/segment-research/preview",
       { admin: true, body: runScope(markets, maxUsd) });
-    return t("previewResult", r.places_selected, r.places_stale, usd(r.estimate.dfs_usd_cap + r.estimate.llm_usd));
+    return t("previewResult", r.places_selected, r.places_stale, formatUsd(r.estimate.dfs_usd_cap + r.estimate.llm_usd));
   });
   const run = () => act("run", async () => {
     const r = await apiSend<{ job_id?: string; reason?: string }>("/api/admin/segment-research/run",
@@ -155,7 +155,7 @@ function Actions({ running, refetch }: { running: boolean; refetch: () => Promis
   const paaPreview = () => act("paa-preview", async () => {
     const r = await apiSend<PaaPreview>("/api/admin/segment-research/tour-paa/preview",
       { admin: true, body: { paid: true } });
-    return t("paaPreviewResult", r.fill_from_store, r.still_empty_after_store, r.serp_fits_caps, usd(r.estimate_usd));
+    return t("paaPreviewResult", r.fill_from_store, r.still_empty_after_store, r.serp_fits_caps, formatUsd(r.estimate_usd));
   });
   const paaRun = () => act("paa-run", async () => {
     const r = await apiSend<{ job_id: string }>("/api/admin/segment-research/tour-paa/run",
@@ -243,9 +243,9 @@ function Runs({ runs }: { runs: Run[] }) {
           { id: "places", header: t("places"), meta: { align: "right" },
             accessorFn: (r) => r.places_researched ?? (r.filled_store ?? 0) + (r.filled_serp ?? 0) },
           { id: "dfs", header: t("dfs"), accessorKey: "dfs_usd", meta: { align: "right" },
-            cell: ({ row }) => usd(row.original.dfs_usd) },
+            cell: ({ row }) => formatUsd(row.original.dfs_usd) },
           { id: "llm", header: t("llm"), accessorKey: "llm_usd", meta: { align: "right" },
-            cell: ({ row }) => usd(row.original.llm_usd) },
+            cell: ({ row }) => formatUsd(row.original.llm_usd) },
           { id: "created", header: t("created"), accessorKey: "created_at",
             cell: ({ row }) => row.original.created_at.slice(0, 16).replace("T", " ") },
           { id: "stop", header: t("stop"), accessorFn: (r) => r.stop_reason ?? r.error ?? t("never"),
@@ -265,7 +265,7 @@ function Stages({ rows }: { rows: StageRow[] }) {
           { id: "stage", header: t("stage"), accessorKey: "stage" },
           { id: "calls", header: t("calls"), accessorKey: "calls", meta: { align: "right" } },
           { id: "usd", header: t("usd"), accessorKey: "usd", meta: { align: "right" },
-            cell: ({ row }) => usd(row.original.usd) },
+            cell: ({ row }) => formatUsd(row.original.usd) },
         ]} />
     </Section>
   );
@@ -280,7 +280,7 @@ function Notes({ data }: { data: Status }) {
       {monthState(data.month) === "over" && data.month && (
         <div role="alert" data-testid="research-over-cap" style={{ fontSize: TYPE.small, color: K.danger, background: K.dangerSoft,
           border: `1px solid ${K.danger}`, borderRadius: 8, padding: `${SPACE.sm} ${SPACE.md}` }}>
-          {t("overCap", usd(data.month.spent_usd), usd(data.month.cap_usd))}
+          {t("overCap", formatUsd(data.month.spent_usd), formatUsd(data.month.cap_usd))}
         </div>
       )}
       <div style={{ fontSize: TYPE.caption }}>

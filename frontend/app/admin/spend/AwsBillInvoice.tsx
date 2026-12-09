@@ -12,16 +12,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, FilePlus, FileText, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import {
-  Badge, Button, ConfirmModal, ErrorState, Field, Input, K, Modal, RADIUS, Textarea, WriteOnly, apiGet, apiSend,
+  formatUsd, Badge, Button, ConfirmModal, ErrorState, Field, Input, K, Modal, RADIUS, Textarea, WriteOnly, apiGet, apiSend,
   sans, useAdminIdentity, useFormat, useLang, useT, SPACE, TYPE,
 } from "../../_kit";
 import {
   base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
-  invoicePath, signedUsd, todayUtc, type BillInvoice, type InvoiceForm, type InvoiceStatus, type InvoicesResp,
+  invoicePath, todayUtc, type BillInvoice, type InvoiceForm, type InvoiceStatus, type InvoicesResp,
   type LinkedInvoice,
 } from "@/lib/awsBillInvoices";
 import { monthText, type BillDetail } from "@/lib/awsBills";
-import { usd } from "@/lib/platform";
 import { INVOICE } from "./awsBillInvoice.messages";
 
 const noteStyle: React.CSSProperties = { fontSize: TYPE.caption, color: K.muted, fontFamily: sans, lineHeight: 1.5 };
@@ -107,9 +106,9 @@ function Official({ b, inv }: { b: BillDetail; inv: LinkedInvoice }) {
   const rows: [string, string][] = [
     [t("invoiceNumber"), inv.invoice_number],
     [t("invoiceDate"), inv.invoice_date],
-    [t("amount"), usd(inv.amount_usd)],
-    [t("estimate"), inv.estimate_usd === null ? t("noEstimate") : usd(inv.estimate_usd)],
-    [t("difference"), share ? `${signedUsd(inv.delta_usd)} (${share})` : signedUsd(inv.delta_usd)],
+    [t("amount"), formatUsd(inv.amount_usd)],
+    [t("estimate"), inv.estimate_usd === null ? t("noEstimate") : formatUsd(inv.estimate_usd)],
+    [t("difference"), share ? `${formatUsd(inv.delta_usd, { signed: true })} (${share})` : formatUsd(inv.delta_usd, { signed: true })],
   ];
   return (
     <div data-testid="aws-bill-invoice-official" style={cardStyle}>
@@ -184,9 +183,9 @@ function Proposal({ b, inv, resp, onChanged }: {
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}` }}>
         <span><b>{inv.invoice_number}</b> · {inv.invoice_date}</span>
-        <span style={{ ...tabular, fontWeight: 700 }}>{usd(inv.amount_usd)}</span>
-        <span style={noteStyle}>{t("estimate")}: {resp.estimate_usd === null ? t("noEstimate") : usd(resp.estimate_usd)}
-          {" · "}{t("difference")}: {signedUsd(delta)}</span>
+        <span style={{ ...tabular, fontWeight: 700 }}>{formatUsd(inv.amount_usd)}</span>
+        <span style={noteStyle}>{t("estimate")}: {resp.estimate_usd === null ? t("noEstimate") : formatUsd(resp.estimate_usd)}
+          {" · "}{t("difference")}: {formatUsd(delta, { signed: true })}</span>
       </div>
       <div style={noteStyle}>{t("proposedBy", formatDateTime(inv.proposed_at))}{inv.note ? ` · ${inv.note}` : ""}</div>
       {inv.mine && resp.two_person_approval && <div style={noteStyle}>{t("secondPerson")}</div>}
@@ -226,7 +225,7 @@ function DecisionDialog({ b, inv, ask, onCancel, onDone }: {
     : ask === "reject" ? t("rejectTitle", inv.invoice_number) : t("withdrawTitle", inv.invoice_number);
   const body = approving ? (
     <>
-      {t("approveBody", usd(inv.amount_usd), monthText(b.month, lang))}
+      {t("approveBody", formatUsd(inv.amount_usd), monthText(b.month, lang))}
       {inv.mine && <div style={{ ...noteStyle, marginTop: SPACE.xs }}>{t("approveSelf")}</div>}
     </>
   ) : undefined;
@@ -260,7 +259,7 @@ function Earlier({ b, invoices }: { b: BillDetail; invoices: BillInvoice[] }) {
           <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, alignItems: "center", minWidth: 0 }}>
             <Badge tone={STATUS_TONE[i.status]}>{t(STATUS_KEY[i.status])}</Badge>
             <span style={{ overflowWrap: "anywhere" }}>{i.invoice_number}</span>
-            <span style={tabular}>{usd(i.amount_usd)}</span>
+            <span style={tabular}>{formatUsd(i.amount_usd)}</span>
             {i.self_approved && <span style={noteStyle}>{t("selfApproved")}</span>}
             {i.status === "approved" && <span style={noteStyle}>{t("earlierRevision")}</span>}
             {i.decision_note && <span style={noteStyle}>{i.decision_note}</span>}

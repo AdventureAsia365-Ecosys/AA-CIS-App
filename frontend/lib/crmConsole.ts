@@ -542,12 +542,6 @@ export function parseUsd(v: string | number | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function formatUsd(v: string | number | null | undefined): string {
-  const n = parseUsd(v);
-  if (n == null) return "—";
-  return `$${n < 1 ? n.toFixed(3) : n.toFixed(2)}`;
-}
-
 export function pct(used: number, allowed: number): number {
   if (!allowed || allowed <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round((100 * used) / allowed)));

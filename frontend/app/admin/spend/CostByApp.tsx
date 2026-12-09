@@ -28,7 +28,7 @@ import { ArrowRight, ChevronRight, CloudDownload, Info } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
-  Badge,
+  formatUsd, Badge,
   Button,
   DataTable,
   Drawer,
@@ -54,7 +54,6 @@ import type { Lang } from "../../_kit/core/i18n";
 import {
   currentUtcMonth,
   lastIncludedDay,
-  usd,
   type CeCheckResp,
   type CostResp,
   type CostRow,
@@ -236,18 +235,18 @@ function Summary({ data }: { data: CostResp }) {
       <div data-testid="platform-cost-kpis" style={{
         display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 170px), 1fr))", gap: SPACE.sm,
       }}>
-        <Stat label={cw("awsBill")} value={aws == null ? "—" : usd(shownSum(aws))} title={cw("awsBillSrc")} testId="platform-cost-aws" />
-        <Stat op="+" label={cw("aiEstimate")} value={usd(shownSum(data.totals.ai_usd))}
+        <Stat label={cw("awsBill")} value={aws == null ? "—" : formatUsd(shownSum(aws), { form: "whole" })} title={cw("awsBillSrc")} testId="platform-cost-aws" />
+        <Stat op="+" label={cw("aiEstimate")} value={formatUsd(shownSum(data.totals.ai_usd), { form: "whole" })}
           title={t("aiEstimateTitle")} testId="platform-cost-ai" />
-        <Stat op="−" label={cw("aiOnBill")} value={usd(shownSum(data.totals.ai_in_aws_acc2_usd))} title={cw("aiOnBillSrc")}
+        <Stat op="−" label={cw("aiOnBill")} value={formatUsd(shownSum(data.totals.ai_in_aws_acc2_usd), { form: "whole" })} title={cw("aiOnBillSrc")}
           testId="platform-cost-ai-on-bill" />
         <Stat op="=" strong label={t("total", monthLabel(data.month, lang))}
-          value={usd(shownSum(data.aws.total_usd, data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}
+          value={formatUsd(shownSum(data.aws.total_usd, data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}
           testId="platform-cost-total" />
       </div>
       {untaggedPct != null && (
         <div style={noteStyle} title={t("untaggedTitle")}>
-          {t("untagged", usd(data.aws.untagged_usd), untaggedPct)}
+          {t("untagged", formatUsd(data.aws.untagged_usd), untaggedPct)}
         </div>
       )}
     </div>
@@ -261,7 +260,7 @@ function DataStatus({ data }: { data: CostResp }) {
   const r = data.refresh;
   let refreshLine: React.ReactNode = null;
   if (r.attempted && r.ok) {
-    refreshLine = <span style={{ color: K.success }}>{t("ceFetched", r.ce_requests ?? 1, usd(r.est_cost_usd ?? 0.01))}</span>;
+    refreshLine = <span style={{ color: K.success }}>{t("ceFetched", r.ce_requests ?? 1, formatUsd(r.est_cost_usd ?? 0.01))}</span>;
   } else if (r.attempted && r.ok === false) {
     refreshLine = <span style={{ color: K.danger }}>{t("autoFailed", r.error ?? t("unknownError"))}</span>;
   } else if (r.stale) {
@@ -330,7 +329,7 @@ function CostTable({ data }: { data: CostResp }) {
       accessorKey: "aws_usd",
       header: cw("awsBill"),
       meta: { align: "right" },
-      cell: (c) => <span style={num} title={cw("awsBillSrc")}>{usd(shownSum(c.row.original.aws_usd))}</span>,
+      cell: (c) => <span style={num} title={cw("awsBillSrc")}>{formatUsd(shownSum(c.row.original.aws_usd))}</span>,
     },
     {
       accessorKey: "ai_outside_aws_usd",
@@ -341,9 +340,9 @@ function CostTable({ data }: { data: CostResp }) {
         return (
           <span style={{ ...num, color: r.ai_outside_aws_usd ? K.body : K.muted }}
             title={r.ai_in_aws_acc2_usd
-              ? t("outsideTitle", cw("aiEstimate"), usd(r.ai_usd), usd(r.ai_in_aws_acc2_usd))
+              ? t("outsideTitle", cw("aiEstimate"), formatUsd(r.ai_usd), formatUsd(r.ai_in_aws_acc2_usd))
               : cw("aiOutsideSrc")}>
-            {usd(shownSum(r.ai_usd, -r.ai_in_aws_acc2_usd))}
+            {formatUsd(shownSum(r.ai_usd, -r.ai_in_aws_acc2_usd))}
           </span>
         );
       },
@@ -356,7 +355,7 @@ function CostTable({ data }: { data: CostResp }) {
         const r = c.row.original;
         return (
           <span style={{ ...num, fontWeight: 600 }} title={`${cw("awsBill")} + ${cw("aiOutside").toLowerCase()}`}>
-            {usd(shownSum(r.aws_usd, r.ai_usd, -r.ai_in_aws_acc2_usd))}
+            {formatUsd(shownSum(r.aws_usd, r.ai_usd, -r.ai_in_aws_acc2_usd))}
           </span>
         );
       },
@@ -382,9 +381,9 @@ function CostTable({ data }: { data: CostResp }) {
       <div data-testid="platform-cost-totals" style={{
         ...panelStyle, display: "flex", flexWrap: "wrap", gap: `${SPACE.xs} ${SPACE.lg}`, justifyContent: "flex-end", fontSize: TYPE.small,
       }}>
-        <span><span style={{ color: K.muted }}>{cw("awsBill")}</span> <strong>{data.totals.aws_usd == null ? "—" : usd(shownSum(data.totals.aws_usd))}</strong></span>
-        <span><span style={{ color: K.muted }}>+ {cw("aiOutside")}</span> <strong>{usd(shownSum(data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}</strong></span>
-        <span><span style={{ color: K.muted }}>{t("totalEq")}</span> <strong>{usd(shownSum(data.totals.aws_usd, data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}</strong></span>
+        <span><span style={{ color: K.muted }}>{cw("awsBill")}</span> <strong>{data.totals.aws_usd == null ? "—" : formatUsd(shownSum(data.totals.aws_usd))}</strong></span>
+        <span><span style={{ color: K.muted }}>+ {cw("aiOutside")}</span> <strong>{formatUsd(shownSum(data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}</strong></span>
+        <span><span style={{ color: K.muted }}>{t("totalEq")}</span> <strong>{formatUsd(shownSum(data.totals.aws_usd, data.totals.ai_usd, -(data.totals.ai_in_aws_acc2_usd ?? 0)))}</strong></span>
       </div>
       <Drawer open={!!open} onClose={() => setOpenApp(null)} title={open ? `${open.label} · ${monthLabel(data.month, lang)}` : t("breakdown")}>
         {open && <Breakdown r={open} />}
@@ -408,7 +407,7 @@ function Breakdown({ r }: { r: CostRow }) {
                 <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                   {s.service} {s.is_bedrock && <Badge tone="purple" dot={false}>Bedrock</Badge>}
                 </span>
-                <span style={num}>{usd(s.amount_usd)}</span>
+                <span style={num}>{formatUsd(s.amount_usd)}</span>
               </li>
             ))}
           </ul>
@@ -426,7 +425,7 @@ function Breakdown({ r }: { r: CostRow }) {
                   <span style={{ color: K.muted }}>{t("calls", s.calls.toLocaleString("en-US"))}</span>
                   {s.billed_in_aws_acc2 && <span style={{ color: K.muted }} title={t("onBillTitle")}>{t("onBill")}</span>}
                 </span>
-                <span style={num}>{usd(s.cost_usd)}</span>
+                <span style={num}>{formatUsd(s.cost_usd)}</span>
               </li>
             ))}
           </ul>
@@ -463,7 +462,7 @@ function LlmByApp({ data, onOpenSpend }: { data: CostResp; onOpenSpend: () => vo
                   <span style={{ fontWeight: 600 }}>{r.label}</span>
                   <span style={{ color: K.muted, fontSize: TYPE.caption }}>{t("calls", r.ai_calls.toLocaleString("en-US"))}</span>
                 </span>
-                <span style={{ ...num, fontWeight: 600 }}>{usd(r.ai_usd)}</span>
+                <span style={{ ...num, fontWeight: 600 }}>{formatUsd(r.ai_usd)}</span>
               </div>
               <div aria-hidden style={{ height: 6, borderRadius: RADIUS.pill, background: K.line2, overflow: "hidden" }}>
                 <div style={{ width: `${max ? Math.max(1, (100 * r.ai_usd) / max) : 0}%`, height: "100%", background: K.accent }} />
@@ -481,7 +480,7 @@ function LlmByApp({ data, onOpenSpend }: { data: CostResp; onOpenSpend: () => vo
             <div key={s.key ?? i} style={{ ...lineStyle, fontSize: TYPE.small }}>
               <span style={{ fontFamily: mono }}>{s.label ?? s.account_id ?? t("awsAccount")}</span>
               <span style={num}>
-                {t("satLine", s.ce_bedrock_usd == null ? t("notFetched") : usd(s.ce_bedrock_usd), usd(s.llm_log_estimate_usd))}
+                {t("satLine", s.ce_bedrock_usd == null ? t("notFetched") : formatUsd(s.ce_bedrock_usd), formatUsd(s.llm_log_estimate_usd))}
               </span>
             </div>
           ))}

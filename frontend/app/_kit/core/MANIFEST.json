@@ -19,6 +19,7 @@
       "WebVitalsReporter.tsx",
       "check-kit-copy.mjs",
       "eslint-kit.mjs",
+      "eslint-kit-money.mjs",
       "axe-gate.mjs",
       "axe-gate.d.mts",
       "MANIFEST.json"
@@ -89,7 +90,7 @@
       "sha256": "04904a04bdc6af880c5ab195814b2fff133e028d2f3e9a5702d869c8561fb8e0"
     },
     "Money.tsx": {
-      "sha256": "831a7f2266ef50869646043e9aea3b403316c91afd84dd8513ad9d17adeeedb6"
+      "sha256": "1d115a06e754c41b90a61c4344229feab5c0e97775708a0f2265252894d2f387"
     },
     "NavGroup.tsx": {
       "sha256": "4bb7aeeb85a6455529bf0560ef64b8544374497daff5d9ae01611f0e4ecb870f"
@@ -173,7 +174,7 @@
       "sha256": "644a79f3cc494d6d79dd6f7655c756397086bd4b917cca16342d6359aa35bb11"
     },
     "check-kit-copy.mjs": {
-      "sha256": "8d56a1775e09c354e68c6c5b63eafef579a86b8079531e3160c5748779f47d9a"
+      "sha256": "35b9dd99138408ba9fe7925e61af90c95a94f752231b6bae56f24c664f000753"
     },
     "csv.ts": {
       "sha256": "3609313353164f3d0089b9e5675248d6a825c8826808b2f6b968ddb750c5189f"
@@ -193,8 +194,11 @@
     "dataTableSearch.ts": {
       "sha256": "6f78eb3a60a81ac4a6c59e7ed52ce8d4006f0e10eb4dc16bccec92450e050c85"
     },
+    "eslint-kit-money.mjs": {
+      "sha256": "7ba55251b7c0eabcfa5b0ff99b6685ca9804d5fae8e2d56e4d79321f9c1cd30a"
+    },
     "eslint-kit.mjs": {
-      "sha256": "671522ff6da6cb87723efecd95384465857541c8c51049ebe3e2f1cc30c2df81"
+      "sha256": "35f634b8ae24ef1cd90774f4639509d6b963549beaf10908057075133bbd98c3"
     },
     "focus.css": {
       "sha256": "58049127cffbf94a15bfb4ecd739ee0007e51eb33de36427d602fa0e0c8cac48"
@@ -206,7 +210,7 @@
       "sha256": "91731eae35119804cd80c44ac25f876e77eff926452e4032512340421585a169"
     },
     "format.ts": {
-      "sha256": "4b1dfda2e851e1644cb57168b4b6c57e8d7000c868def78c7d280d1f79c1bfdd"
+      "sha256": "a14a37cf63913e41a9ec7ca674a4f1808c1cd78ad28ddb57929063f61cad1c71"
     },
     "guide.ts": {
       "sha256": "2f98d7ba5a97579d96ab4b77f7e502167714177171ce8392c488c311cfdd2660"
@@ -263,7 +267,7 @@
       "sha256": "ff03882575b53db53178d782e184fc9844ab02f03e5c89d09ff981f2422180a4"
     },
     "useI18n.ts": {
-      "sha256": "f8c823d48d113320d63f2b24751217e408f2e0e0fc6f27ddca3dc8cdb695267c"
+      "sha256": "eab93fbaeeb0b3fe976692421852bd0473fc4e74b96ef54f10744ab1fbab483e"
     },
     "useMediaQuery.ts": {
       "sha256": "df0174679a66288ff2343bc45b797b08dea342cbff09d940f60287e45f66d96f"

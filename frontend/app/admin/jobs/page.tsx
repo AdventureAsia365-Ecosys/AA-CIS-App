@@ -40,7 +40,7 @@ import {
   ToastProvider,
   apiGet,
   apiSend,
-  useToast, PageFrame, useT, useLang,
+  useToast, PageFrame, formatUsd, useT, useLang,
   ChipButton, useConfirm, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { fmtCount } from "@/lib/numberFormat";
@@ -50,7 +50,7 @@ import JobsTable from "./JobsTable";
 import QueuePanel from "./QueuePanel";
 import JobKinds from "./JobKinds";
 import {
-  STATUSES, fmtSeconds, jevBlock, stepProgress, usd,
+  STATUSES, fmtSeconds, jevBlock, stepProgress,
   type Count, type Job, type JobAction, type Kind, type WorkerHealthResp,
 } from "./jobsShared";
 
@@ -168,7 +168,7 @@ function jobConfirm(t: Translator<typeof JOBS.en>, jb: Job, action: JobAction) {
   const id = jb.id.slice(0, 8);
   const estimate = jevBlock(jb)?.estimate?.usd;
   const title = action === "release-jev-cap"
-    ? t("confirmRelease", id, estimate == null ? "—" : usd(estimate, 2))
+    ? t("confirmRelease", id, formatUsd(estimate))
     : t(action === "cancel" ? "confirmCancel" : "confirmRetry", jb.kind, id);
   const c = JOB_CONFIRM[action];
   return { title, consequence: t(c.consequence), confirmLabel: t(c.label), destructive: action === "cancel",
@@ -360,7 +360,7 @@ function JobsPageInner() {
           onChange={(k) => update({ tab: k as TabKey })}
         />
         <div style={{ marginLeft: "auto", fontSize: TYPE.caption, color: K.muted, alignSelf: "center" }}>
-          {t("cost30d")} <span style={{ fontFamily: mono, color: K.ink }}>{usd(cost30d, undefined, lang)}</span>
+          {t("cost30d")} <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(cost30d, { lang })}</span>
         </div>
       </div>
 
