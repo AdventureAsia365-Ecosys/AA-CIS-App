@@ -152,6 +152,28 @@ async def test_every_metric_reads_against_todays_columns(conn):
 
 
 @pytest.mark.asyncio
+async def test_an_alarm_closes_when_it_ends_and_a_drill_at_its_planned_end(conn):
+    """S309: the generic watch card measures "the item is no longer open" for alarm and Dev drill items."""
+    now = datetime.now(timezone.utc)
+    ids = {}
+    for key, kind, title, ended in (("alarm_open", "alarm", "zz alarm open", None),
+                                    ("alarm_ended", "alarm", "zz alarm ended", now - timedelta(minutes=1)),
+                                    ("drill_running", "drill", "SYNTHETIC zz drill on", now + timedelta(minutes=20)),
+                                    ("drill_over", "drill", "SYNTHETIC zz drill over", now - timedelta(minutes=1))):
+        ids[key] = await conn.fetchval(
+            "INSERT INTO acp_shared.ops_event (occurred_at, ended_at, kind, severity, app, subject, title, details, "
+            "dedupe_key) VALUES ($1, $2, $3, 'sev3', 'cis', 'zz', $4, '{}'::jsonb, $5) RETURNING event_id",
+            now - timedelta(minutes=5), ended, kind, title, f"zz-s309-{key}")
+    await _as_cis_app(conn)
+    ctx = {"now": now, "since": now - timedelta(hours=1), "limits": LIMITS, "memo": {}}
+    got = {}
+    for key, prefix in (("alarm_open", "alarm-e"), ("alarm_ended", "alarm-e"), ("drill_running", "drill-e"),
+                        ("drill_over", "drill-e")):
+        got[key] = await outcome.METRICS["item_open"](conn, {"item_id": f"{prefix}{ids[key]}"}, ctx)
+    assert got == {"alarm_open": 1.0, "alarm_ended": 0.0, "drill_running": 1.0, "drill_over": 0.0}
+
+
+@pytest.mark.asyncio
 async def test_the_sampler_has_nothing_to_check_without_an_open_run(conn):
     await _as_cis_app(conn)
     assert await outcome.check_due(conn, limits=LIMITS) == {"checked": 0, "finished": 0}
