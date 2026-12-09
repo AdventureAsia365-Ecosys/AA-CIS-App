@@ -540,13 +540,13 @@ test("money rule, whole (KPI tiles, axes): whole units, '<1' below one, compact 
 });
 
 test("money rule, unit (a price per call, per 1K tokens): sub-cent digits only here, 4 significant", () => {
-  assert.equal(formatUsd(0.00026, { form: "unit", per: "1K tokens" }), "0.00026 USD per 1K tokens");
-  assert.equal(formatUsd(0.0042, { form: "unit", per: "call" }), "0.0042 USD per call");
+  assert.equal(formatUsd(0.00026, { form: "unit", per: "1K tokens" }), "0.00026 USD / 1K tokens");
+  assert.equal(formatUsd(0.0042, { form: "unit", per: "call" }), "0.0042 USD / call");
   assert.equal(formatUsd(0.123456, { form: "unit" }), "0.1235 USD", "4 significant digits, the unit in the header");
   assert.equal(formatUsd(0.5, { form: "unit" }), "0.50 USD", "at least the minor units");
-  assert.equal(formatUsd(2.5, { form: "unit", per: "night" }), "2.50 USD per night", "from one unit up: cents");
+  assert.equal(formatUsd(2.5, { form: "unit", per: "night" }), "2.50 USD / night", "from one unit up: cents");
   assert.equal(formatUsd(0, { form: "unit" }), "0.00 USD");
-  assert.equal(formatUsd(0.0042, { form: "unit", per: "lượt gọi", lang: "vi" }), "0,0042 USD mỗi lượt gọi");
+  assert.equal(formatUsd(0.0042, { form: "unit", per: "call", lang: "vi" }), "0,0042 USD / call", "the caller words the unit");
   assert.equal(formatUsd(0.0042, { per: "call" }), "<0.01 USD", "`per` belongs to the unit form only");
 });
 

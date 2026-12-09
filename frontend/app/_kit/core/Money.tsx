@@ -28,7 +28,7 @@ export function Money({
   currency: string | null | undefined;
   /** The precision by where the amount sits (AA-1248): "cents" (default), "whole" (a tile), "unit" (a unit price). */
   form?: MoneyForm;
-  /** The unit of a "unit" amount, in the UI language: "0.0042 USD per call". */
+  /** The unit of a "unit" amount, in the UI language: "0.0042 USD / call". */
   per?: string;
   /** "+12.00 USD" for a change. */
   signed?: boolean;

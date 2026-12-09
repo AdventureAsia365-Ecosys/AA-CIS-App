@@ -52,7 +52,7 @@ export function minorUnits(code: string): number {
 //       "whole" (KPI tiles, chart axes): whole units, "1,845 USD"; below one unit "<1 USD"; `compact` from a
 //               thousand: "12.3K USD";
 //       "unit"  (a price per call, per 1K tokens, per night): sub-cent digits only here, up to 4 significant digits
-//               below one unit ("0.00026 USD per 1K tokens"); the unit is `per` or the column header;
+//               below one unit ("0.00026 USD / 1K tokens"); the unit is `per` or the column header;
 //   - the sign: "-12.00 USD" for a negative amount; `signed` writes "+12.00 USD" for a change (never "+0.00");
 //   - rounding: half away from zero (Intl), on the amount as given (formatted, never re-computed).
 
@@ -62,15 +62,13 @@ export type MoneyForm = "whole" | "cents" | "unit";
 export interface MoneyOptions {
   /** Default "cents". */
   form?: MoneyForm;
-  /** The unit of a "unit" amount, already in the UI language ("call", "1K tokens"): "0.0042 USD per call". */
+  /** The unit of a "unit" amount, already in the UI language ("call", "1K tokens"): "0.0042 USD / call". */
   per?: string;
   /** "+12.00 USD" for a change; zero and an empty value carry no sign. */
   signed?: boolean;
   /** "whole" form only: "12.3K USD" from a thousand. */
   compact?: boolean;
 }
-
-const PER_WORD: Readonly<Record<UiLang, string>> = { en: "per", vi: "mỗi" };
 
 /** The digits of `abs` (> 0) in `form`, without sign or code; "<0.01" style below the smallest step. */
 function moneyDigits(abs: number, digits: number, form: MoneyForm, locale: string, compact: boolean): string {
@@ -118,11 +116,11 @@ export function formatMoney(
   const body = moneyDigits(abs, digits, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact);
   const sign = abs === 0 ? "" : n < 0 ? "-" : opts.signed ? "+" : "";
   const text = code ? `${sign}${body} ${code}` : `${sign}${body}`;
-  return form === "unit" && opts.per ? `${text} ${PER_WORD[lang] ?? PER_WORD.en} ${opts.per}` : text;
+  return form === "unit" && opts.per ? `${text} / ${opts.per}` : text;
 }
 
 /** A USD amount in the one display rule: formatUsd(1845) -> "1,845.00 USD", formatUsd(12345, { form: "whole",
- *  compact: true }) -> "12.3K USD", formatUsd(0.00026, { form: "unit", per: "1K tokens" }) -> "0.00026 USD per 1K
+ *  compact: true }) -> "12.3K USD", formatUsd(0.00026, { form: "unit", per: "1K tokens" }) -> "0.00026 USD / 1K
  *  tokens". USD is the base currency (core/currency.ts BASE_CURRENCY); "—" for an empty value. */
 export function formatUsd(
   amount: string | number | null | undefined,
