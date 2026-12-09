@@ -363,12 +363,17 @@
    `--aa-text-*` is the expressive type scale (font sizes, below).
    The block is set on `body` as well as the root on purpose: a var() is resolved on the element that declares it, and a
    tenant's brand theme (core/brandTheme.ts) overrides the accent family on `body`, so the accent roles must be resolved
-   there to follow the tenant (a root-only alias would keep AA gold on a tenant's page).
+   there to follow the tenant (a root-only alias would keep AA gold on a tenant's page). It is set on every
+   `[data-theme]` element for the same reason: a subtree that pins its own theme (a sign-in frame or a legal page
+   pinned light inside a dark app) must re-resolve the roles against its own theme tokens, or it would keep the outer
+   theme's role values (light text on a light card). A tenant's accent on `body` still reaches a nested scope by
+   inheritance.
    Brand gold rule: gold is a fill (the primary button, the active marker) and a signature; as text only through
    fg-accent (the deep gold, 4.5:1 and more on every surface), never as a status or the only colour of a data value.
    lib/tokensContrast.test.mjs reads this block, resolves each role in both themes and checks its pairs. */
 :root,
-body {
+body,
+[data-theme] {
   /* Surfaces (the others are the v2 role tokens of each theme block: surface-page, surface-raised, surface-sunken). */
   --aa-surface-card:          var(--aa-card);
   --aa-surface-inverse:       var(--aa-side-bg);       /* the dark sidebar and tooltips: dark in both themes */

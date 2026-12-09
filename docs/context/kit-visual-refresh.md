@@ -48,7 +48,7 @@ Defined in both theme blocks of `tokens.css`; `K` in `tokens.ts` names them for 
 ### Role tier: text, fill and surface roles (AA-1227)
 
 A second set of role names says what a colour is for, over the same values (S300 UI audit 5.4). Each is a `var()` of
-one theme token in the `:root, body` block of `tokens.css`, so nothing changes on screen and nothing can drift. Prefer
+one theme token in the `:root, body, [data-theme]` block of `tokens.css`, so nothing changes on screen and nothing can drift. Prefer
 them in new code; the hue names stay for existing pages until a codemod moves them.
 
 | Token | `K` | Is | Use |
@@ -64,7 +64,9 @@ them in new code; the hue names stay for existing pages until a codemod moves th
 Rules the tests hold: gold is a fill and a signature, as text only through `fg-accent` (no `fg-*` role resolves to the
 brand gold); text roles take the `fg` prefix because `--aa-text-*` is the expressive type scale (sizes); the block is
 declared on `body` too, because a tenant theme overrides the accent family there and a `var()` resolves where it is
-declared (a root-only alias would keep AA gold on a tenant page). `lib/tokensContrast.test.mjs` checks every text role
+declared (a root-only alias would keep AA gold on a tenant page); and on every `[data-theme]` element, so a subtree
+that pins its own theme (a sign-in frame, a legal page pinned light) re-resolves the roles against its own theme
+instead of inheriting the outer theme's values. `lib/tokensContrast.test.mjs` checks every text role
 on every surface role in both themes.
 
 The status text and soft values equal the legacy tone tokens the pages already read (`--aa-green`,

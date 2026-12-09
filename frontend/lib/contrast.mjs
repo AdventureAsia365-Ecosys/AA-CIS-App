@@ -66,12 +66,12 @@ export function readThemeTokens(css) {
   };
 }
 
-/** The role tier of tokens.css (AA-1227): the `:root, body { … }` block, keyed without the prefix, as written
+/** The role tier of tokens.css (AA-1227): the `:root, body, [data-theme] { … }` block, keyed without the prefix, as written
  *  (`fg-primary` → "var(--aa-ink)"). Throws when the block is missing. */
 export function readRoleTokens(css) {
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  const m = /:root,\s*body\s*\{/.exec(code);
-  if (!m) throw new Error("role tier block not found: `:root, body {`");
+  const m = /:root,\s*body,\s*\[data-theme\]\s*\{/.exec(code);
+  if (!m) throw new Error("role tier block not found: `:root, body, [data-theme] {`");
   const body = code.slice(m.index + m[0].length, code.indexOf("}", m.index));
   const out = {};
   for (const d of body.matchAll(/--aa-([\w-]+)\s*:\s*([^;]+);/g)) out[d[1]] = d[2].trim();

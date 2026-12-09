@@ -294,12 +294,18 @@ const ROLE_TABLE = {
   "fill-accent-hover": "color-mix(in srgb, var(--aa-accent) 90%, #000000)",
 };
 
-test("AA-1227: the role tier maps each role to its theme token, on the root and on body", () => {
+test("AA-1227: the role tier maps each role to its theme token, on the root, on body and on every theme scope", () => {
   assert.deepEqual(readRoleTokens(css), ROLE_TABLE);
   const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
   // body as well as the root: a tenant theme overrides the accent family on body (core/brandTheme.ts), and a var() is
   // resolved where it is declared, so a root-only fg-accent / fill-accent would keep AA gold on a tenant's page.
-  assert.match(code, /:root,\s*body\s*\{[^}]*--aa-fg-accent:/);
+  // [data-theme] too: a subtree that pins its own theme (Booking's sign-in frame, Partner's legal page pinned light)
+  // must re-resolve every role against its own theme tokens, not inherit the outer theme's resolved value.
+  assert.match(code, /:root,\s*body,\s*\[data-theme\]\s*\{[^}]*--aa-fg-primary:[^}]*--aa-fg-accent:/);
+  // The role block is the only rule that sets a role: a theme block setting one would shadow it in that theme.
+  const roleRules = [...code.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, , body]) => /--aa-fg-primary\s*:/.test(body));
+  assert.equal(roleRules.length, 1, "exactly one rule declares the roles");
+  assert.equal(roleRules[0][1].replace(/\s+/g, " ").trim(), ":root, body, [data-theme]");
   const brandTheme = readFileSync(new URL("../app/_kit/core/brandTheme.ts", import.meta.url), "utf8");
   assert.match(brandTheme, /html\[data-theme=light\] body\{/, "tenant themes still override on body");
   // `--aa-text-*` is the expressive type scale (sizes): a colour role must not take that prefix.
