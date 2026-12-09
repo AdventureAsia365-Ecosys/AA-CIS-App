@@ -99,7 +99,8 @@ function table(extra = {}) {
 // ── 1. DataTable ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 test("the page-size select has an accessible name and the kit hook", () => {
-  const html = table();
+  // AA-1236: more rows than the smallest page size, so the table keeps its pager (light chrome hides it otherwise).
+  const html = table({ data: Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `Invented trip ${i}` })) });
   const select = html.match(/<select[^>]*>/)?.[0] ?? "";
   assert.match(select, /aria-label="Rows per page"/);
   assert.match(select, /data-kit-page-size=""/);

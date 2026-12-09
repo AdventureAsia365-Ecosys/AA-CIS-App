@@ -111,7 +111,7 @@ export function FilterField({ label, children, as = "label", stacked = false }: 
     <Tag
       data-kit-filter=""
       style={stacked
-        ? { display: "flex", flexDirection: "column", alignItems: "stretch", minWidth: 0, gap: 6, fontFamily: sans }
+        ? { display: "flex", flexDirection: "column", alignItems: "stretch", minWidth: 0, gap: SPACE.xs, fontFamily: sans }
         : { display: "flex", minWidth: 0, maxWidth: "100%", alignItems: "center", gap: 6, fontFamily: sans }}
     >
       <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: TYPE.caption, fontWeight: 500, color: K.muted }}>{label}</span>

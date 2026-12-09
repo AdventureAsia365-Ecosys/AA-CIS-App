@@ -785,7 +785,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             if (!groupBy) return cards;
             return (
               <div key={`g:${g.key}`} role="group" aria-label={g.key} data-kit-group={g.key}
-                style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                style={{ display: "flex", flexDirection: "column", gap: SPACE.sm }}>
                 <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, paddingTop: SPACE.xs }}>
                   {groupHeader(g.key, g.rows)}
                 </div>
@@ -864,7 +864,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   <tr key={`g:${g.key}`} data-kit-group={g.key}>
                     <th colSpan={table.getVisibleLeafColumns().length} scope="colgroup"
                       style={{
-                        padding: `8px ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
+                        padding: `${SPACE.sm} ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
                         color: K.ink3, background: K.surfaceSunken, borderBottom: `1px solid ${K.line}`,
                       }}>
                       {groupHeader(g.key, g.rows)}

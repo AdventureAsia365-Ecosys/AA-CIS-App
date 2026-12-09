@@ -20,10 +20,10 @@ import { useT } from "./useI18n";
 const CHIP: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  gap: 6,
+  gap: SPACE.xs,
   maxWidth: "100%",
   minHeight: 28,
-  padding: `2px ${SPACE.sm} 2px 10px`,
+  padding: `${SPACE["2xs"]} ${SPACE.sm} ${SPACE["2xs"]} ${SPACE.md}`,
   borderRadius: RADIUS.pill,
   border: `1px solid ${K.accentBorder}`,
   background: K.accentTint,
