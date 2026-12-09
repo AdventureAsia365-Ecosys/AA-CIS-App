@@ -377,13 +377,17 @@ test("delta: tone by the good direction, the direction in words for a screen rea
   assert.ok(html.includes("vs last week"));
 });
 
-test("sparkline: points spread over the box; fewer than 2 draw nothing; named for a screen reader", () => {
+test("sparkline: points spread over the box; fewer than 2 draw nothing; a hidden sentence for a screen reader", () => {
   assert.deepEqual(KT.sparkPoints([1]), []);
   const pts = KT.sparkPoints([0, 10], 24);
   assert.deepEqual(pts, [[0, 22], [100, 2]]);
   assert.deepEqual(KT.sparkPoints([5, 5], 24).map((p) => p[1]), [12, 12], "a flat line sits in the middle");
   const html = render(h(KT.KpiTile, { label: "Live tours", value: 4859, trend: [4610, 4700, 4859] }));
-  assert.match(html, /<svg role="img" aria-label="Trend over 3 points, from 4,610 to 4,859"/);
+  // AA-1232: the kit Sparkline: the drawing is hidden and never a tab stop, the words are a visually hidden sentence.
+  assert.match(html, /<div data-kit-kpi-spark=""><span data-kit-sparkline=""/);
+  assert.match(html, /<svg aria-hidden="true" focusable="false"/);
+  assert.doesNotMatch(html, /role="img"/);
+  assert.match(html, />Trend over 3 points, from 4,610 to 4,859<\/span>/);
 });
 
 test("not enough data: a dash and the words, never a 0, no delta and no percent of target", () => {

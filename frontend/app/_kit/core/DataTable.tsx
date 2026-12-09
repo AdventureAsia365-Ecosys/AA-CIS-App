@@ -20,6 +20,10 @@
 // advises), so a screen reader hears the sort. `compact` narrows the cell padding (10 px a side instead of 16 px) for a
 // wide table that must fit its page without a sideways scroll (tenant portal My Content).
 //
+// AA-1230 (S300 UI audit P1-07): the loading skeleton is a `role="status"` region (an aria-label on a plain div is
+// not allowed, axe aria-prohibited-attr), and a column whose header is "" (an actions column) gets a visually hidden
+// "Actions" header (axe empty-table-header); the column menu and the phone card use the same words (columnLabel).
+//
 // Column meta (S243): `meta: { align: "right" }` right-aligns a column's header AND cells (numbers),
 // so a header sits over its right-aligned values. AA-760: `meta: { hideLabelOnCard: true }` drops the
 // column's label row label in phone card mode (an actions column: the button says what it does). `paginate={false}` shows every row and no pager,
@@ -168,6 +172,18 @@ const toolbarBtn: React.CSSProperties = {
   cursor: "pointer",
   fontFamily: sans,
 };
+
+/** Visually hidden, read by a screen reader (the header of an actions column). */
+const SR_ONLY: React.CSSProperties = {
+  position: "absolute", width: 1, height: 1, padding: 0, margin: 0, overflow: "hidden", clip: "rect(0, 0, 0, 0)",
+  whiteSpace: "nowrap", border: 0,
+};
+
+/** The words of a column: its string header; a blank header (an actions column) reads "Actions"; else its id. */
+export function columnLabel(header: unknown, id: string, actionsWord: string): string {
+  if (typeof header !== "string") return id;
+  return header.trim() ? header : actionsWord;
+}
 
 export function DataTable<T>(props: DataTableProps<T>) {
   const {
@@ -507,7 +523,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       checked={c.getIsVisible()}
                       onChange={c.getToggleVisibilityHandler()}
                     />
-                    {typeof c.columnDef.header === "string" ? c.columnDef.header : c.id}
+                    {columnLabel(c.columnDef.header, c.id, t("actionsColumn"))}
                   </label>
                 ))}
             </div>
@@ -561,7 +577,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       ) : loading ? (
         isPhone ? (
           // AA-760 — card-shaped on a phone, like the loaded view (a table grid made the layout jump).
-          <div aria-busy="true" aria-label={t("loading")} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <SkeletonStyle />
             {[0, 1, 2, 3].map((i) => (
               <div key={i} style={{ border: `1px solid ${K.line}`, borderRadius: RADIUS.lg, background: K.card, padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
@@ -572,7 +588,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             ))}
           </div>
         ) : (
-          <div aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
+          <div role="status" aria-busy="true" aria-label={t("loading")} style={{ padding: SPACE.lg }}>
             <TableSkeleton rows={6} cols={Math.min(allColumns.length, 5)} />
           </div>
         )
@@ -624,7 +640,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                   <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
                     {restCells.map((cell) => {
                       const header = cell.column.columnDef.header;
-                      const label = typeof header === "string" ? header : cell.column.id;
+                      const label = columnLabel(header, cell.column.id, t("actionsColumn"));
                       if (hideLabelOnCard(cell.column.columnDef)) {
                         return (
                           <div key={cell.id} style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -684,6 +700,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     const canSort = header.column.getCanSort();
                     const sorted = header.column.getIsSorted();
                     const align = columnAlign(header.column.columnDef);
+                    const def = header.column.columnDef.header;
+                    const blank = def === undefined || (typeof def === "string" && !def.trim());
                     return (
                       <th
                         key={header.id}
@@ -700,7 +718,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           borderBottom: `1px solid ${K.line}`,
                           cursor: canSort ? "pointer" : "default",
                           userSelect: "none",
-                          position: stickyHeader ? "sticky" : undefined,
+                          position: stickyHeader ? "sticky" : "relative",
                           top: stickyHeader ? 0 : undefined,
                           zIndex: stickyHeader ? 1 : undefined,
                           whiteSpace: "nowrap",
@@ -710,7 +728,9 @@ export function DataTable<T>(props: DataTableProps<T>) {
                           display: "inline-flex", alignItems: "center", gap: SPACE.xs,
                           flexDirection: align === "right" ? "row-reverse" : "row",
                         }}>
-                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {blank
+                            ? <span style={SR_ONLY}>{columnLabel(def, header.column.id, t("actionsColumn"))}</span>
+                            : flexRender(header.column.columnDef.header, header.getContext())}
                           {sorted === "asc" && <ArrowUp size={12} />}
                           {sorted === "desc" && <ArrowDown size={12} />}
                         </span>

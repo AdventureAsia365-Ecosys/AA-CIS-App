@@ -3,7 +3,7 @@
 // AA-994 S4a — the demo text of the kit gallery (core/KitGallery.tsx), English and Vietnamese; S6a adds the form demo; the
 // button variants (core Buttons.tsx) add the buttons demo; AA-1008 the shell frame demo; AA-1131 the table and drawer demo;
 // AA-1217 the v2 confirm (object + consequence, useConfirm) and the toasts with Undo; AA-1201 the type, spacing and radius scale; AA-1234 the NeedsYouNow
-// states and the KpiTile v2 tiles.
+// states and the KpiTile v2 tiles; AA-1232 the chart colours and the Sparkline.
 
 import { defineMessages } from "./i18n";
 
@@ -186,6 +186,21 @@ export const GALLERY_MESSAGES = defineMessages(
     kpiV2LastWeek: "vs last week",
     kpiV2Info: "Live tours on the public catalogue; opens the list.",
     kpiV2NoCost: "No supplier costs recorded yet",
+    chartTitle: "Chart colours and sparkline",
+    chartSlots: "Series slots, in order",
+    chartSlot: (n: number) => `Slot ${n}`,
+    chartChrome: "Chart chrome",
+    chartGrid: "Grid",
+    chartAxis: "Axis",
+    chartLabel: "Label",
+    chartTooltip: "Tooltip",
+    chartSparks: "Sparkline",
+    chartSparkPlain: "Line",
+    chartSparkArea: "With area",
+    chartSparkMarks: "Warn and crit limits",
+    chartSparkGap: "A missing week",
+    chartSparkEmpty: "One point: empty room",
+    chartNote: "The drawing is hidden from screen readers and never a tab stop; a hidden sentence says the trend.",
     needsTitle: "Needs you now",
     needsNote: "Rows from two sources; Booking failed, so the total is a floor and Retry brings it back.",
     needsLoadingNote: "Loading: the skeleton has the height the loaded list keeps (no jump).",
@@ -390,6 +405,21 @@ export const GALLERY_MESSAGES = defineMessages(
     kpiV2LastWeek: "so với tuần trước",
     kpiV2Info: "Tour đang có trên catalogue công khai; mở danh sách.",
     kpiV2NoCost: "Chưa có chi phí nhà cung cấp nào",
+    chartTitle: "Màu biểu đồ và sparkline",
+    chartSlots: "Các ô màu chuỗi, theo thứ tự",
+    chartSlot: (n: number) => `Ô ${n}`,
+    chartChrome: "Khung biểu đồ",
+    chartGrid: "Lưới",
+    chartAxis: "Trục",
+    chartLabel: "Nhãn",
+    chartTooltip: "Chú giải nổi",
+    chartSparks: "Sparkline",
+    chartSparkPlain: "Đường",
+    chartSparkArea: "Có tô nền",
+    chartSparkMarks: "Ngưỡng cảnh báo và nguy cấp",
+    chartSparkGap: "Thiếu một tuần",
+    chartSparkEmpty: "Một điểm: giữ chỗ trống",
+    chartNote: "Hình vẽ được ẩn với trình đọc màn hình và không nhận tab; một câu ẩn nói xu hướng.",
     needsTitle: "Việc cần bạn",
     needsNote: "Các dòng từ hai nguồn; Booking lỗi nên tổng chỉ là mức tối thiểu, bấm Thử lại để lấy lại.",
     needsLoadingNote: "Đang tải: khung chờ cao bằng phần danh sách giữ chỗ khi tải xong (không bị nhảy).",

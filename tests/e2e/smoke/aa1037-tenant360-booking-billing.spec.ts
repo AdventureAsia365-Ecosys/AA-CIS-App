@@ -66,7 +66,7 @@ test.describe('AA-1037 — Tenant 360 Booking invoices + Trade nav', { tag: '@st
       expect(href).toMatch(new RegExp(`^https://[^/]+/agency-billing\\?tab=invoices&tenant=${id}$`));
       expect(await link.getAttribute('target')).toBe('_blank');
 
-      const trade = page.locator('[data-testid="admin-nav"] button[data-external="true"]');
+      const trade = page.locator('[data-testid="admin-nav"] a[data-external="true"]');
       await expect(trade).toHaveCount(TRADE.length, { timeout: 10000 });
       const hrefs = await trade.evaluateAll((els) => els.map((e) => e.getAttribute('data-href') ?? ''));
       const origin = new URL(hrefs[0]).origin;

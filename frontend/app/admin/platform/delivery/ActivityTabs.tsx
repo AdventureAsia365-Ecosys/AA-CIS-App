@@ -18,7 +18,7 @@ import { ExternalLink, GitCommitHorizontal } from "lucide-react";
 import { useMemo } from "react";
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
-  Badge, Button, CHART_TOOLTIP, DataTable, EmptyState, ErrorState, K, KpiTile, Section, SegmentedControl,
+  Badge, Button, CHART, CHART_SERIES, CHART_TOOLTIP, DataTable, STATUS, EmptyState, ErrorState, K, KpiTile, Section, SegmentedControl,
   apiGet, mono, useFormat, useT, useUrlFilters, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import { useChartColors } from "../../../_kit/useTheme";
@@ -119,7 +119,9 @@ function QueueCard({ app, t, open }: { app: QueueApp; t: AT; open: (id: string) 
 }
 
 function ThroughputChart({ app, t }: { app: QueueApp; t: AT }) {
-  const c = useChartColors({ merged: "--aa-green", ejected: "--aa-red", removed: "--aa-muted", axis: "--aa-muted" });
+  // AA-1232: queue outcomes are statuses (merged, ejected, removed), so they take the status roles, not series slots.
+  const c = useChartColors({ merged: STATUS.success.solid, ejected: STATUS.danger.solid, removed: STATUS.neutral.solid,
+    axis: CHART.label });
   const rows = app.queue.throughput.map((d) => ({ ...d, label: d.date.slice(5) }));
   const colors: Record<string, string> = { merged: c.merged, ejected: c.ejected, removed: c.removed };
   return (
@@ -318,13 +320,14 @@ function HeatLegend({ t }: { t: AT }) {
   );
 }
 
+// AA-1232: who made the commits is a category: the kit chart slots in their fixed order.
 const KIND_VAR: Record<CommitKind, string> = {
-  agent: "--aa-accent", ci_bot: "--aa-info", release_please: "--aa-purple", dependabot: "--aa-green",
-  bot: "--aa-muted", human: "--aa-slate",
+  agent: CHART_SERIES[0], ci_bot: CHART_SERIES[1], release_please: CHART_SERIES[2], dependabot: CHART_SERIES[3],
+  bot: CHART_SERIES[4], human: CHART_SERIES[5],
 };
 
 function useKindColors(): Record<CommitKind, string> & { axis: string } {
-  return useChartColors({ ...KIND_VAR, axis: "--aa-muted" }) as Record<CommitKind, string> & { axis: string };
+  return useChartColors({ ...KIND_VAR, axis: CHART.label }) as Record<CommitKind, string> & { axis: string };
 }
 
 function KindBar({ win, t }: { win: GitWindow | undefined; t: AT }) {
@@ -468,7 +471,7 @@ function CommitGraph({ app, t }: { app: GitApp; t: AT }) {
 }
 
 function WeeklyChart({ app, t }: { app: GitApp; t: AT }) {
-  const c = useChartColors({ bar: "--aa-accent", axis: "--aa-muted" });
+  const c = useChartColors({ bar: CHART_SERIES[0], axis: CHART.label });
   const rows = useMemo(() => weeklyCommits(app.git.daily).map((w) => ({ ...w, label: w.week.slice(5) })),
     [app.git.daily]);
   if (!rows.length) return null;

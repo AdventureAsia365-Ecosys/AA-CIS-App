@@ -20,6 +20,9 @@ import { K, TYPE, sans, SPACE } from "./tokens";
 import { KIT_MESSAGES } from "./kit.messages";
 import { useT } from "./useI18n";
 
+/** The smallest height of a group header (px): a pointer target of 24 px or more (WCAG 2.5.8), as tall as an item. */
+export const NAV_GROUP_HEADER_MIN_HEIGHT = 32;
+
 /** "99+" above 99, like the item badges. */
 export function navBadgeText(n: number): string {
   return n > 99 ? "99+" : String(n);
@@ -65,7 +68,10 @@ export function NavGroupHeader({
       data-active={active ? "true" : undefined}
       style={{
         display: "flex", alignItems: "center", gap: 6, width: "100%",
-        padding: "0 10px 8px", border: "none", background: "transparent", cursor: "pointer",
+        // AA-1230 (S300 audit K-2, WCAG 2.2 2.5.8): at least 32 px tall like the nav items (it was 22.3 px, axe
+        // target-size). An app's headerStyle may change the padding; the minimum height stays.
+        minHeight: NAV_GROUP_HEADER_MIN_HEIGHT, boxSizing: "border-box",
+        padding: "4px 10px", border: "none", background: "transparent", cursor: "pointer",
         fontFamily: sans, fontSize: TYPE.caption, fontWeight: 600, letterSpacing: "0.04em",
         textTransform: "uppercase", textAlign: "left", color,
         ...style,
