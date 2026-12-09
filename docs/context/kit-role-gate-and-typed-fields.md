@@ -51,6 +51,11 @@ What it renders:
 
 `RoleLockNote` is the note on its own, for a page that draws its own read-only view.
 
+With `need="change"` the gate keeps one element tree in every state (its wrapper, the read-only provider and a
+fieldset that is disabled only when locked), so the content is not remounted when the role answer arrives: effects do
+not run twice and text typed meanwhile stays. An open gate keeps the app's own read-only hint (a read-only session stays
+read-only).
+
 ## DateField read-back
 
 The kit `DateField` (`YYYY-MM-DD` value, kit day format on screen, day-first typing) now:
@@ -82,4 +87,6 @@ import { CountrySelect, Field } from "@/app/_kit";
 - Every country, or only `allowed`: a list from the app's own settings or API, never a literal array in a page.
 - A stored value the field does not offer stays as a last, disabled option ("Japan (not offered here)", or
   "VNM (not a country code)" for an old free-text value). Nothing is relabelled silently.
+- A stored value written another way ("vn", " VN ") selects its country: the select is handed the canonical code, so an
+  uncontrolled form submits "VN" instead of the empty placeholder.
 - The pure rules are in `core/country.ts` (`countryChoices`, `countryName`, `countryCode`, `COUNTRY_CODES`).
