@@ -160,6 +160,18 @@ test("links with overflow: More follows the nav, the nav keeps only links", () =
   assert.ok(html.indexOf("data-kit-tabs-more") > html.indexOf("</nav>"));
 });
 
+test("More list: keys on its own box, never on window; it closes when the focus leaves it and when a scroll moves its button", () => {
+  // S309 review: a window keydown handler kept catching ArrowUp / ArrowDown after a keyboard user tabbed out of the
+  // open list (the page's own Select or textarea lost the key, the focus jumped back). The browser run
+  // (tests/e2e/visual/kit-tabs-keyboard.spec.ts) checks the behaviour; this pins the shape in the fast suite.
+  const src = readFileSync(join(CORE, "Tabs.tsx"), "utf8");
+  assert.doesNotMatch(src, /addEventListener\(\s*["']keydown["']/, "no window or document keydown listener");
+  assert.match(src, /onKeyDown=\{open \? \(e\) => moreKeyDown\(/, "the keys sit on the More box while open");
+  assert.match(src, /onBlur=\{open \?/, "focus leaving the button and the list closes it");
+  assert.match(src, /e\.currentTarget\.contains\(e\.relatedTarget/, "the blur checks where the focus went");
+  assert.match(src, /addEventListener\("scroll", onScroll, \{ capture: true/, "a scroll that moves the button closes it");
+});
+
 // ── 3. Callout ─────────────────────────────────────────────────────────────────────────────────────────────────────
 test("Callout: a note by default, the tone hook and the default test id", () => {
   const html = render(h(C.Callout, null, "Imports run nightly."));

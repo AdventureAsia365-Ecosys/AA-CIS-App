@@ -20,9 +20,10 @@
 //     default tab keeps a clean address); after a change it always names the tab, so a reload opens that one even
 //     when the page computed its start tab from another param.
 //   - `overflowAfter={n}`: tabs after the n-th go behind a "More" button (a disclosure list after the strip; it reads
-//     "More: <label>" and looks selected while the active tab is one of them). Escape or a pick closes it.
+//     "More: <label>" and looks selected while the active tab is one of them). Escape, a pick, a click outside, a
+//     resize, a scroll that moves the button, or the focus leaving the button and the list (Tab out) closes it.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { ButtonStyles, BUTTON_CLASS, rovingTarget } from "./Buttons";
@@ -198,7 +199,55 @@ function MoreItem({ it, sel, onPick, linkAs }: { it: TabItem; sel: boolean; onPi
   );
 }
 
-/** The "More" disclosure: a button after the strip and, open, a list of the overflow tabs (buttons, or links). */
+/** The "More" list's keys, on the box that holds the button and the list (never on window, so a key pressed
+ *  anywhere else on the page is left alone): Escape closes and gives the focus back to the button; ArrowDown /
+ *  ArrowUp move through the enabled entries (from the button too). */
+function moreKeyDown(e: React.KeyboardEvent, panel: HTMLUListElement | null, close: () => void): void {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    close();
+    return;
+  }
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const all = Array.from(panel?.querySelectorAll<HTMLElement>("[data-kit-tabmore-item]:not([disabled])") ?? []);
+  if (all.length === 0) return;
+  e.preventDefault();
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const next = e.key === "ArrowDown" ? (at + 1) % all.length : (at - 1 + all.length) % all.length;
+  all[next].focus({ preventScroll: true });
+}
+
+/** While the list is open: a mousedown outside the button and the list, a resize, or a scroll that moves the button
+ *  (the list is position: fixed and would come loose from it) closes it; the first enabled entry takes the focus. A
+ *  scroll event that does not move the button (one queued by the scroll that brought the button into view just before
+ *  the click: scroll events arrive a frame late) leaves the list open. */
+function useMoreDismiss(open: boolean, box: React.RefObject<HTMLDivElement | null>,
+  btn: React.RefObject<HTMLButtonElement | null>, dismiss: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const at = btn.current?.getBoundingClientRect();
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && box.current?.contains(e.target))) dismiss();
+    };
+    const onScroll = () => {
+      const now = btn.current?.getBoundingClientRect();
+      if (!at || !now || Math.abs(now.top - at.top) > 1 || Math.abs(now.left - at.left) > 1) dismiss();
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    box.current?.querySelector<HTMLElement>("[data-kit-tabmore-item]:not([disabled])")?.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, [open, box, btn, dismiss]);
+}
+
+/** The "More" disclosure: a button after the strip and, open, a list of the overflow tabs (buttons, or links).
+ *  The list closes when the focus leaves the button and the list (Tab out of it), so the page's own keys are never
+ *  caught by a list nobody is in. */
 function TabsMore({
   items,
   active,
@@ -215,46 +264,23 @@ function TabsMore({
   const t = useT(NAV_PATTERN_MESSAGES);
   const listId = useId();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLUListElement>(null);
   const open = pos !== null;
   const on = items.some((it) => it.key === active);
   const currentLabel = moreLabelOf(items, active);
+  const dismiss = useCallback(() => setPos(null), []);
+  useMoreDismiss(open, box, btn, dismiss);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setPos(null);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        close();
-        btn.current?.focus();
-        return;
-      }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      const all = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-kit-tabmore-item]:not([disabled])") ?? []);
-      if (all.length === 0) return;
-      e.preventDefault();
-      const at = all.indexOf(document.activeElement as HTMLElement);
-      const next = e.key === "ArrowDown" ? (at + 1) % all.length : (at - 1 + all.length) % all.length;
-      all[next].focus();
-    };
-    const onDown = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (!panel.current?.contains(target) && !btn.current?.contains(target)) close();
-    };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("mousedown", onDown);
-    window.addEventListener("resize", close);
-    panel.current?.querySelector<HTMLElement>("[data-kit-tabmore-item]:not([disabled])")?.focus();
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("resize", close);
-    };
-  }, [open]);
+  /** Close and give the focus back to the button (it moves before the list unmounts, so it is never lost). */
+  function close() {
+    btn.current?.focus();
+    setPos(null);
+  }
 
   function toggle() {
-    if (open) return setPos(null);
+    if (open) return close();
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - MORE_PANEL_WIDTH - 8));
@@ -263,7 +289,15 @@ function TabsMore({
 
   const look = moreButtonLook(underline, on);
   return (
-    <div data-kit-tabs-more="" style={{ flexShrink: 0, display: "flex", alignItems: underline ? "flex-start" : "center" }}>
+    <div
+      ref={box}
+      data-kit-tabs-more=""
+      onKeyDown={open ? (e) => moreKeyDown(e, panel.current, close) : undefined}
+      onBlur={open ? (e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dismiss();
+      } : undefined}
+      style={{ flexShrink: 0, display: "flex", alignItems: underline ? "flex-start" : "center" }}
+    >
       <ButtonStyles />
       <NavStyles />
       <button
@@ -272,6 +306,8 @@ function TabsMore({
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         data-kit-tab-active={on ? "true" : undefined}
+        // Open: a mousedown on the button keeps the focus in the list (see the list's onMouseDown), the click closes.
+        onMouseDown={open ? (e) => e.preventDefault() : undefined}
         onClick={toggle}
         className={look.className}
         style={look.style}
@@ -286,10 +322,10 @@ function TabsMore({
           ref={panel}
           id={listId}
           aria-label={t("tabsMoreList")}
-          onClick={() => {
-            setPos(null);
-            btn.current?.focus();
-          }}
+          // A mousedown in the list keeps the focus where it is (Safari does not focus a clicked button, so the
+          // focus would otherwise leave the box and close the list before the click lands).
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={close}
           style={{
             position: "fixed", zIndex: 9000, top: pos.top, left: pos.left, width: MORE_PANEL_WIDTH, margin: 0,
             listStyle: "none", padding: `${SPACE.xs} 0`, borderRadius: RADIUS.lg, border: `1px solid ${K.line}`,

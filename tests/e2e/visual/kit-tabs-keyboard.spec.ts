@@ -5,7 +5,9 @@
 //   - the track strip is a tablist of the visible tabs only (the "More" button sits beside it, not in it);
 //   - ArrowRight on the active tab moves the focus and the selection to the next tab;
 //   - "More" opens its list with the focus on the first entry, ArrowDown moves inside it, Escape closes it and gives the
-//     focus back to the button; picking an entry selects that tab and the button then names it ("More: History");
+//     focus back to the button; Tab past the last entry closes it (the focus left it) and a later ArrowDown no longer
+//     pulls the focus back into it; a scroll that moves the button closes it too (a fixed list would come loose);
+//     picking an entry selects that tab and the button then names it ("More: History");
 //   - the links strip is a <nav> of links with exactly one aria-current="page".
 // Runs only where the gallery exists (VISUAL_GALLERY=1, public, not the self-test).
 import { expect, test } from '@playwright/test';
@@ -48,6 +50,32 @@ test('kit Tabs v2: arrow keys, the More list and the link strip', async ({ page 
   await page.keyboard.press('Escape');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(more).toBeFocused();
+
+  // Tab out of the list: it closes, and ArrowDown outside it is the page's again (the focus stays put).
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await items.last().focus();
+  await page.keyboard.press('Tab');
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(items).toHaveCount(0);
+  const outside = await page.evaluate(() => document.activeElement?.outerHTML ?? '');
+  await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => document.activeElement?.outerHTML ?? '')).toBe(outside);
+
+  // A scroll that moves the button closes an open list.
+  await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  // A real scroll of the box that scrolls the gallery (the admin frame, or the document), by 40px whichever way it can.
+  await more.evaluate((el) => {
+    let box: HTMLElement | null = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) {
+      box = box.parentElement;
+    }
+    const scroller = box ?? (document.scrollingElement as HTMLElement);
+    scroller.scrollTop += scroller.scrollTop > 0 ? -40 : 40;
+  });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+
   await more.click();
   await track.getByRole('button', { name: 'History', exact: true }).click();
   await expect(more).toHaveText(/More: History/);

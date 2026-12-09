@@ -27,7 +27,7 @@ import { Tabs } from "@/app/_kit";
 | Prop | What it does |
 |---|---|
 | `urlParam` | track / underline. On mount the strip reads `?<param>=` and calls `onChange` with the key it names (an unknown or disabled key is ignored). After the first change it writes the param with `history.replaceState` (no new history entry; other params, the path and the hash are kept). A page that opened on its default tab keeps a clean address until the user picks a tab. |
-| `overflowAfter` | Show this many tabs; the rest go behind a "More" button after the strip (a disclosure list, not a tab). The button reads "More: <label>" and looks selected while the active tab is behind it. Escape, an outside click or a pick closes the list; arrow keys move through it. A limit that would hide a single tab hides none. |
+| `overflowAfter` | Show this many tabs; the rest go behind a "More" button after the strip (a disclosure list, not a tab). The button reads "More: <label>" and looks selected while the active tab is behind it. Escape, an outside click, a pick, a resize, a scroll that moves the button or the focus leaving the button and the list (Tab out) closes it; the arrow keys move through it only while the focus is in the button or the list (no page-wide key handler). A limit that would hide a single tab hides none. |
 | `variant="links"` | Each tab needs `href`. The links render through the app's `KitLinkProvider` (next/link in CIS), or `linkAs`. `onChange` is optional. No tab roles: Tab moves through the links. |
 
 Accessibility: the tablist keeps only tabs (the "More" button sits beside it, so axe `aria-required-children` stays
