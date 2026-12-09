@@ -8,8 +8,9 @@
 // <html data-theme> by the restore script in app/layout.tsx); it no longer pins data-theme="light". useThemeChoice()
 // subscribes the theme store (app/_kit/theme.ts), so an OS switch while the page is open applies too. Nothing renders
 // from its value (the server snapshot differs from the client's, so an attribute would not hydrate cleanly).
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useThemeChoice } from "../_kit/useTheme";
+import { returnWithHash, signInHrefFor } from "@/lib/staffSession";
 import { BTN_RADIUS, FONT_DISPLAY, FONT_SANS, LOGO_SRC } from "../_kit/core/brand";
 import { User, Lock, Mail } from "lucide-react";
 import { I18nProvider, useT } from "../_kit/core/useI18n";
@@ -42,8 +43,24 @@ export default function LoginForm({ initialLang, ...props }: LoginFormProps) {
   );
 }
 
-function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialError, returnTo, signInHref }: Omit<LoginFormProps, "initialLang">) {
+/** The address hash of this page (the heading a docs link asked for; the server never sees it), "" on the server. */
+function useAddressHash(): string {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("hashchange", onChange);
+      return () => window.removeEventListener("hashchange", onChange);
+    },
+    () => window.location.hash,
+    () => "",
+  );
+}
+
+function LoginFormBody({ legacyEnabled, cognitoAvailable, signInHost, initialError, returnTo: pageReturn, signInHref: pageHref }: Omit<LoginFormProps, "initialLang">) {
   const t = useT(M);
+  // S309 UAT F9: a docs link opened while signed out (/admin/docs?path=…#doc-<slug>) reaches this page with the
+  // heading only in the address hash; it rides with the page asked for, so the sign-in lands on that heading.
+  const returnTo = returnWithHash(pageReturn, useAddressHash());
+  const signInHref = returnTo === pageReturn ? pageHref : signInHrefFor(returnTo);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError]       = useState("");
