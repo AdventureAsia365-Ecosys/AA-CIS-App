@@ -18,12 +18,11 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, ConfirmModal, DateText, Drawer, Field, Input, K, KpiTile, Select, Textarea, ToastProvider, apiGet,
+  formatUsd, Badge, Button, ConfirmModal, DateText, Drawer, Field, Input, K, KpiTile, Select, Textarea, ToastProvider, apiGet,
   apiSend, useAdminIdentity, useT, useToast, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  actorLabel, isReadOnlyRefusal, pct, sameTenantDraft, tenantBudgetBody, tenantBudgetDraftOf, tenantBudgetPath, tenantBudgetTone, usd,
-  type TenantBudgetDraft, type TenantBudgetError, type TenantBudgetResp, type TenantBudgetSource,
+  actorLabel, isReadOnlyRefusal, pct, sameTenantDraft, tenantBudgetBody, tenantBudgetDraftOf, tenantBudgetPath, tenantBudgetTone, type TenantBudgetDraft, type TenantBudgetError, type TenantBudgetResp, type TenantBudgetSource,
   type TenantBudgetState,
 } from "@/lib/aiGateway";
 import { TENANT_BUDGET_KINDS, anyOf, isTightenOnlyRefusal, loosenedFields, tightHint } from "@/lib/capTighten";
@@ -83,7 +82,7 @@ function useTenantTighten(data: TenantBudgetResp, tightenOnly: boolean, body: ob
     stopLocked,
     worseText: worse.length > 0 && t("tightenWorse", worse.map((f) => names[f] ?? f).join(", ")),
     hints: {
-      monthly: tightHint(tightenOnly, b.monthly_usd, (v) => t("tightenMonthlyHint", usd(v, 2)), t("fieldMonthlyHint")),
+      monthly: tightHint(tightenOnly, b.monthly_usd, (v) => t("tightenMonthlyHint", formatUsd(v)), t("fieldMonthlyHint")),
       alert: tightHint(tightenOnly, b.alert_pct, (v) => t("tightenPctHint", v), t("fieldAlertHint")),
       approval: tightHint(tightenOnly, b.approval_pct, (v) => t("tightenPctHint", v), t("fieldApprovalHint")),
       stop: stopLocked ? t("tightenStopHint") : t("fieldAtApprovalHint"),
@@ -142,7 +141,7 @@ function SaveSummary({ body }: { body: ReturnType<typeof tenantBudgetBody>["body
   const t = useT(T360_BUDGET);
   if (!body) return null;
   if (body.monthly_usd == null) return <span>{t("confirmNoAmount")}</span>;
-  return <span>{t("confirmSaveBody", usd(body.monthly_usd, 2), body.alert_pct, body.approval_pct,
+  return <span>{t("confirmSaveBody", formatUsd(body.monthly_usd), body.alert_pct, body.approval_pct,
     body.hard_stop ? t("holdJobs") : t("alertOnly"))}</span>;
 }
 
@@ -236,8 +235,8 @@ function tileHint(t: Translator<typeof T360_BUDGET.en>, d: TenantBudgetResp | un
   shown: { monthly_usd: number | null; used_pct: number | null } | null): string | undefined {
   if (!d) return undefined;
   if (!d.ready) return t("notReady");
-  if (!shown || shown.monthly_usd == null) return t("spentNoBudget", usd(d.month_spent_usd));
-  return t("spentOf", usd(d.month_spent_usd), shown.monthly_usd <= 0 ? t("noAiSpend") : pct(shown.used_pct));
+  if (!shown || shown.monthly_usd == null) return t("spentNoBudget", formatUsd(d.month_spent_usd));
+  return t("spentOf", formatUsd(d.month_spent_usd), shown.monthly_usd <= 0 ? t("noAiSpend") : pct(shown.used_pct));
 }
 
 function AiBudgetTile({ tenantId }: { tenantId: string }) {
@@ -257,7 +256,7 @@ function AiBudgetTile({ tenantId }: { tenantId: string }) {
   // what the gateway applies (effective) when the plan catalogue exists; before it, the row alone decides
   const e = d?.effective ?? null;
   const shown = e ?? (b ? { monthly_usd: b.monthly_usd, used_pct: b.used_pct, state: b.state } : null);
-  const value = !d ? undefined : !d.ready ? "—" : shown?.monthly_usd == null ? t("noBudget") : usd(shown.monthly_usd, 2);
+  const value = !d ? undefined : !d.ready ? "—" : shown?.monthly_usd == null ? t("noBudget") : formatUsd(shown.monthly_usd);
   const hint = q.error ? t("loadError") : tileHint(t, d, shown);
   return (
     <div data-testid="tenant360-ai-budget"

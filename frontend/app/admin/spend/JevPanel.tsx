@@ -8,9 +8,9 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo } from "react";
-import { DataTable, ErrorState, K, SkeletonBar, apiGet, mono, useFormat, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
+import { DataTable, ErrorState, K, SkeletonBar, apiGet, formatUsd, mono, useFormat, useT, type ColumnDef, SPACE, TYPE } from "../../_kit";
 import { aiGatewayHref } from "@/lib/aiGateway";
-import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid, usd } from "./costOpsUi";
+import { PanelTitle, Stat, int, noteStyle, numStyle, panelStyle, statGrid } from "./costOpsUi";
 import { PANELS } from "./panels.messages";
 import { stageShown } from "@/lib/issueIds";
 
@@ -67,7 +67,7 @@ export default function JevPanel({ days }: { days: number }) {
     { accessorKey: "stage", header: t("colStage"), cell: (c) => <span style={{ fontFamily: mono, fontSize: TYPE.caption }} title={c.row.original.stage}>{stageShown(c.row.original.stage)}</span> },
     {
       accessorKey: "billed_usd", header: t("colBilled"), meta: { align: "right" },
-      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{usd(c.row.original.billed_usd, 4)}</span>,
+      cell: (c) => <span style={{ ...numStyle, fontWeight: 600 }}>{formatUsd(c.row.original.billed_usd)}</span>,
     },
     { accessorKey: "calls", header: t("colBilledCalls"), meta: { align: "right" }, cell: (c) => <span style={numStyle}>{int(c.row.original.calls)}</span> },
     { accessorKey: "verdicts", header: t("colVerdicts"), meta: { align: "right" }, cell: (c) => <span style={numStyle}>{int(c.row.original.verdicts)}</span> },
@@ -94,14 +94,14 @@ export default function JevPanel({ days }: { days: number }) {
       </PanelTitle>
       {d !== days && <div style={{ ...noteStyle, marginBottom: SPACE.sm }}>{t("jevMax90")}</div>}
       <div style={statGrid}>
-        <Stat label={t("jevSpend")} value={summary.data ? usd(summary.data.total_cost_usd, 4) : "—"}
+        <Stat label={t("jevSpend")} value={summary.data ? formatUsd(summary.data.total_cost_usd, { form: "whole" }) : "—"}
               sub={summary.data ? t("billedCalls", int(summary.data.total_calls)) : undefined} />
-        <Stat label={t("creditLeft")} value={cr ? usd(cr.estimated_left_usd) : "—"}
+        <Stat label={t("creditLeft")} value={cr ? formatUsd(cr.estimated_left_usd, { form: "whole" }) : "—"}
               tone={cr?.below_low_threshold ? "danger" : "success"}
-              sub={cr ? t("alertBelow", usd(cr.low_threshold_usd)) : undefined} />
-        <Stat label={t("toppedUp")} value={cr ? usd(cr.total_topped_up_usd) : "—"}
+              sub={cr ? t("alertBelow", formatUsd(cr.low_threshold_usd)) : undefined} />
+        <Stat label={t("toppedUp")} value={cr ? formatUsd(cr.total_topped_up_usd, { form: "whole" }) : "—"}
               sub={cr?.first_topup_on ? t("since", formatDate(cr.first_topup_on)) : t("noTopup")} />
-        <Stat label={t("spentSinceTopup")} value={cr ? usd(cr.spent_since_first_topup_usd, 4) : "—"}
+        <Stat label={t("spentSinceTopup")} value={cr ? formatUsd(cr.spent_since_first_topup_usd, { form: "whole" }) : "—"}
               sub={cr?.last_low_alert_at ? t("lastLowAlert", formatDateTime(cr.last_low_alert_at)) : undefined} />
       </div>
       {credit.isError && <div style={{ ...noteStyle, color: K.danger, marginBottom: SPACE.sm }}>{t("creditLoadError")}</div>}

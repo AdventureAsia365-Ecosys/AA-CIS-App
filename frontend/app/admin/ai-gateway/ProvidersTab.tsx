@@ -34,14 +34,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Power, RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, Section, Tabs, apiGet, apiSend, mono,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, ErrorState, K, KpiTile, Section, Tabs, apiGet, apiSend, mono,
   useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   ERROR_CLASSES, PROVIDERS_API, PROVIDER_VIEWS, RETRY_LLM_DENIED_API, STATS_WINDOWS, accessTone, circuitLine,
   errorRateTone,
   groupRows, heldGroups, isAccessState, isReadOnlyRefusal, latencyText, needsLook, nextRequeueSince, pct,
-  providerSwitch, registryFacts, requeueBody, statusTone, statusWordKey, usd, warmPathOf,
+  providerSwitch, registryFacts, requeueBody, statusTone, statusWordKey, warmPathOf,
   type HeldGroup, type ProviderRow, type ProviderView, type ProvidersResp, type RegistryFacts,
   type RetryLlmDeniedResp,
 } from "@/lib/aiGateway";
@@ -260,14 +260,14 @@ function BudgetCell({ row }: { row: Row }) {
     <Lines>
       {m && (
         <span style={small}>
-          {t("monthly")} <strong style={{ color: K.ink }}>{usd(m.month_spent_usd)}</strong>{" "}
-          {t("ofCap", usd(m.monthly_budget_usd))} · {pct(m.used_pct)}
+          {t("monthly")} <strong style={{ color: K.ink }}>{formatUsd(m.month_spent_usd)}</strong>{" "}
+          {t("ofCap", formatUsd(m.monthly_budget_usd))} · {pct(m.used_pct)}
         </span>
       )}
       {d && (
         <span style={small}>
-          {t("daily")} <strong style={{ color: K.ink }}>{usd(d.spent_today_usd)}</strong>{" "}
-          {t("ofCap", usd(d.per_day_usd))} · {pct(d.used_pct)} · {d.hard_stop ? t("hardStop") : t("alertOnly")}
+          {t("daily")} <strong style={{ color: K.ink }}>{formatUsd(d.spent_today_usd)}</strong>{" "}
+          {t("ofCap", formatUsd(d.per_day_usd))} · {pct(d.used_pct)} · {d.hard_stop ? t("hardStop") : t("alertOnly")}
         </span>
       )}
     </Lines>
@@ -291,10 +291,10 @@ function BalanceCell({ row }: { row: Row }) {
   return (
     <Lines>
       <span>
-        <strong style={{ fontFamily: mono, color: b.below_threshold ? K.danger : K.ink }}>{usd(b.usd, 2)}</strong>{" "}
+        <strong style={{ fontFamily: mono, color: b.below_threshold ? K.danger : K.ink }}>{formatUsd(b.usd)}</strong>{" "}
         <span style={small}>{t("left")}{b.estimated ? ` (${t("estimated")})` : ""}</span>
       </span>
-      <span style={small}>{b.threshold_usd == null ? t("noThreshold") : t("threshold", usd(b.threshold_usd, 2))}</span>
+      <span style={small}>{b.threshold_usd == null ? t("noThreshold") : t("threshold", formatUsd(b.threshold_usd))}</span>
       {b.as_of && <span style={small}>{t("asOf")} <DateText value={b.as_of} relative /></span>}
     </Lines>
   );
@@ -304,11 +304,11 @@ function SpendCell({ row, which }: { row: Row; which: "today" | "month" }) {
   const t = useT(M);
   const s = row.spend;
   if (!s) return <span style={small}>—</span>;
-  if (which === "today") return <span style={{ fontFamily: mono }}>{usd(s.today_usd)}</span>;
+  if (which === "today") return <span style={{ fontFamily: mono }}>{formatUsd(s.today_usd)}</span>;
   const live = row.live_calls_month;
   return (
     <Lines>
-      <span style={{ fontFamily: mono, color: K.ink }}>{usd(s.month_usd)}</span>
+      <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(s.month_usd)}</span>
       <span style={small}>{t("calls", s.month_calls)}{live != null ? ` · ${t("liveCalls", live)}` : ""}</span>
     </Lines>
   );
@@ -399,7 +399,7 @@ function ProvidersOverview() {
   const look = data ? needsLook(data.providers) : undefined;
   // AA-1127: the AI (LLM) part of the month, the same figure as Overview and Spend (an older API sends none).
   const monthHint = (since: string, llm: number | null | undefined) =>
-    llm == null ? t("tileMonthHint", since) : t("tileMonthLlmHint", since, usd(llm, 2));
+    llm == null ? t("tileMonthHint", since) : t("tileMonthLlmHint", since, formatUsd(llm));
 
   if (q.error) {
     return <ErrorState message={`${t("loadError")}: ${(q.error as Error).message}`} onRetry={() => q.refetch()} />;
@@ -410,9 +410,9 @@ function ProvidersOverview() {
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}
       data-testid={data ? "ai-gateway-ready" : undefined}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: SPACE.md }}>
-        <KpiTile label={t("tileMonth")} value={data ? usd(data.totals.month_usd, 2) : undefined}
+        <KpiTile label={t("tileMonth")} value={data ? formatUsd(data.totals.month_usd, { form: "whole" }) : undefined}
           hint={data ? monthHint(data.month_start.slice(0, 10), data.totals.llm_month_usd) : undefined} />
-        <KpiTile label={t("tileToday")} value={data ? usd(data.totals.today_usd, 2) : undefined}
+        <KpiTile label={t("tileToday")} value={data ? formatUsd(data.totals.today_usd, { form: "whole" }) : undefined}
           hint={t("tileTodayHint")} />
         <KpiTile label={t("tileLook")} value={look}
           valueTone={look ? "warning" : undefined}
@@ -431,7 +431,7 @@ function ProvidersOverview() {
           <div style={{ ...small, padding: `${SPACE.sm} ${SPACE.lg}`, borderTop: `1px solid ${K.line}` }}>
             <strong style={{ color: K.ink }}>{t("unattributed")}</strong>{" "}
             <span style={{ fontFamily: mono }}>
-              {usd(data.unattributed_llm.today_usd)} · {usd(data.unattributed_llm.month_usd)}
+              {formatUsd(data.unattributed_llm.today_usd)} · {formatUsd(data.unattributed_llm.month_usd)}
             </span>{" "}
             · {t("calls", data.unattributed_llm.month_calls)}. {t("unattributedHelp")}
           </div>

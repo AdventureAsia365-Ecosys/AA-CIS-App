@@ -36,7 +36,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Play, RefreshCw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { PageFrame,
+import { formatUsd, PageFrame,
   Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, GuidePanel, K, PageHeader, StatusBadge, TableSkeleton,
   Tabs, apiGet, mono, useFormat, useLocalized, useT, useToast, type ColumnDef,
   Input, Select, Textarea,
@@ -44,8 +44,7 @@ import { PageFrame,
 } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import {
-  L0_WRITERS, LINT_CHECKS, WM_API, factTone, lintCheck, r0Of, ruleTone, usd,
-  type Cluster, type ClustersResponse, type Example, type FactStatus, type R0Result, type Rule, type RuleDetail,
+  L0_WRITERS, LINT_CHECKS, WM_API, factTone, lintCheck, r0Of, ruleTone, type Cluster, type ClustersResponse, type Example, type FactStatus, type R0Result, type Rule, type RuleDetail,
   type RulesPage, type RuleStatus, type Signal, type SignalsPage, type Summary,
 } from "@/lib/writingMemory";
 import { LINT_LABEL_MESSAGES } from "@/lib/writingMemory.messages";
@@ -99,8 +98,8 @@ function SummaryBar({ s }: { s: Summary }) {
           String(fact.pending ?? 0))} />
       <Stat label={t("statCandidates")} value={Object.values(s.rules.candidate || {}).reduce((a, b) => a + b, 0)}
         hint={t("rejectedCount", Object.values(s.rules.rejected || {}).reduce((a, b) => a + b, 0))} />
-      <Stat label={t("statSpend")} value={usd(s.budget.month_spent_usd)}
-        hint={t("capLine", usd(s.budget.month_cap_usd), usd(s.budget.run_cap_usd))} />
+      <Stat label={t("statSpend")} value={formatUsd(s.budget.month_spent_usd, { form: "whole" })}
+        hint={t("capLine", formatUsd(s.budget.month_cap_usd), formatUsd(s.budget.run_cap_usd))} />
       <Stat label={t("statNextRun")}
         value={trig.auto_enabled === false ? t("runOff") : trig.auto_refused ? t("runWaiting") : t("runDue")}
         hint={trig.auto_refused ?? t("newPass", trig.new_pass)} />
@@ -251,7 +250,7 @@ function R0Panel({ r0, fresh }: { r0: R0Result; fresh: boolean }) {
         {r0.l0_applicable && <Badge tone={r0.l0_ok ? "success" : "danger"}>{r0.l0_ok ? t("l0Passed") : t("l0Failed")}</Badge>}
         <Badge tone={r0.r2_eligible ? "success" : "warning"}>{r0.r2_eligible ? t("recurs") : t("underK")}</Badge>
         {!fresh && <Badge tone="warning">{t("stale")}</Badge>}
-        <Badge dot={false}>{formatDateTime(r0.computed_at)} · ${r0.cost_usd.toFixed(2)}</Badge>
+        <Badge dot={false}>{formatDateTime(r0.computed_at)} · {formatUsd(r0.cost_usd)}</Badge>
       </div>
       {r0.l0_reason && <div style={{ color: K.danger }}>{r0.l0_reason}</div>}
       <div>{t("phraseLine", r0.phrase.before, r0.phrase.after, counts(r0.new_hard_stops, t("none")))}</div>
@@ -490,8 +489,8 @@ function mineNumbers(s: Summary | undefined) {
   const runs = s?.mine_trigger?.thresholds?.max_runs_per_month;
   const runsText = runs == null ? DASH : String(runs);
   if (!b) return { calls: DASH, runCap: DASH, monthCap: DASH, spent: DASH, runs: runsText };
-  return { calls: String(b.max_calls_per_run), runCap: usd(b.run_cap_usd), monthCap: usd(b.month_cap_usd),
-    spent: usd(b.month_spent_usd), runs: runsText };
+  return { calls: String(b.max_calls_per_run), runCap: formatUsd(b.run_cap_usd), monthCap: formatUsd(b.month_cap_usd),
+    spent: formatUsd(b.month_spent_usd), runs: runsText };
 }
 
 export default function WritingMemory() {

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { X, ChevronRight } from "lucide-react";
 import {
-  K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
+  formatUsd, K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
   useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space, NEG_HAIRLINE,
 } from "../../_kit";
 import { tourTraceHref } from "@/lib/aiGateway";
@@ -256,9 +256,6 @@ function compDisplay(k: KeywordIdea): string {
 function fmtVolume(v: number | null): string {
   return v == null ? "—" : v.toLocaleString("en-US");
 }
-function fmtCpc(v: number | null): string {
-  return v == null ? "—" : `$${Number(v).toFixed(2)}`;
-}
 
 function SeoKeywordsPanel({ tourId }: { tourId: string }) {
   const t = useT(M);
@@ -295,7 +292,7 @@ function SeoKeywordsPanel({ tourId }: { tourId: string }) {
       meta: { align: "right" },
       cell: ({ row }) => <span style={{ color: K.muted }}>{compDisplay(row.original)}</span> },
     { id: "cpc", header: t("colCpc"), accessorFn: (k) => k.cpc ?? -1, sortDescFirst: true, meta: { align: "right" },
-      cell: ({ row }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{fmtCpc(row.original.cpc)}</span> },
+      cell: ({ row }) => <span style={{ fontFamily: mono, color: K.accentDeep }}>{formatUsd(row.original.cpc, { form: "unit" })}</span> },
   ], [t]);
 
   if (loading) {
@@ -532,7 +529,7 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
       <span style={{ color: scoreColor(h.score_seo, bands) }}>{h.score_seo != null ? h.score_seo.toFixed(1) : "—"}</span>
     ) },
     { id: "cost", header: t("hCost"), accessorFn: (h) => h.cost_usd ?? undefined, sortUndefined: "last", cell: ({ row: { original: h } }) => (
-      <span style={{ color: K.accentDeep }}>{h.cost_usd != null ? `$${h.cost_usd.toFixed(4)}` : "—"}</span>
+      <span style={{ color: K.accentDeep }}>{formatUsd(h.cost_usd, { form: "unit" })}</span>
     ) },
     { id: "date", header: t("hDate"), accessorFn: (h) => h.created_at ?? "", cell: ({ row: { original: h } }) => (
       <span style={{ color: K.muted2, fontSize: TYPE.caption }}>{rel(h.created_at)}</span>

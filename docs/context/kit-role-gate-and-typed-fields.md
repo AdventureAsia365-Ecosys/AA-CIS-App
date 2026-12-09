@@ -62,7 +62,7 @@ The kit `DateField` (`YYYY-MM-DD` value, kit day format on screen, day-first typ
 - takes the kit control look, states and Field aria by default, like `Input` (`size="sm"` for 36 px). A Tailwind app
   passes `className` and keeps its own look.
 
-Lint rule 15 `no-native-date-input` (staged, `DATE_FIELD_RULES`) refuses `type="date"` in page code. CIS turns it on
+Lint rule 16 `no-native-date-input` (staged, `DATE_FIELD_RULES`) refuses `type="date"` in page code. CIS turns it on
 with no use left; each consumer turns it on in its adoption PR with its remaining uses frozen in
 `eslint-suppressions.json` (the count only shrinks).
 

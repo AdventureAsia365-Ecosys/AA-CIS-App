@@ -3,6 +3,7 @@
 // Run: npm run test:unit (node --test with --experimental-strip-types).
 
 import assert from "node:assert/strict";
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { test } from "node:test";
 
 import {
@@ -10,7 +11,7 @@ import {
   budgetDraftOf, budgetProviderLabel, budgetPutPath, budgetTone, callFiltersFrom, centralBody, centralDraftOf,
   centralPath, centralScope, sameCentralDraft, validCentralScope, callTone, callsHref, callsPath,
   costOpsSpendHref, groupRows, needsLook, parseSpendView, parseTab, parseTrace, parseTraceTarget, parseView, pct,
-  retiredTabTarget, sameDraft, severity, statusTone, tourTraceHref, traceHref, traceParam, tracePath, usd, validScope,
+  retiredTabTarget, sameDraft, severity, statusTone, tourTraceHref, traceHref, traceParam, tracePath, validScope,
 } from "./aiGateway.ts";
 import { LLM_ACCOUNT, MAIN_ACCOUNT } from "./awsAccounts.ts";
 
@@ -34,12 +35,12 @@ test("severity puts a blocked source before a healthy one, switched off last", (
   assert.equal(needsLook([{ status: "ok" }, { status: "disabled" }, { status: "low" }, { status: "unknown" }]), 2);
 });
 
-test("usd shows more decimals below one dollar; pct rounds", () => {
-  assert.equal(usd(12.345), "$12.35");
-  assert.equal(usd(0.0123), "$0.0123");
-  assert.equal(usd(0), "$0.00");
-  assert.equal(usd(null), "—");
-  assert.equal(usd(0.5, 2), "$0.50");
+test("money is the kit money rule (cents, sub-cent digits only as a unit amount); pct rounds", () => {
+  assert.equal(formatUsd(12.345), "12.35 USD");
+  assert.equal(formatUsd(0.0123, { form: "unit" }), "0.0123 USD");
+  assert.equal(formatUsd(0), "0.00 USD");
+  assert.equal(formatUsd(null), "—");
+  assert.equal(formatUsd(0.5), "0.50 USD");
   assert.equal(pct(4.83), "4.8 %");
   assert.equal(pct(82.4), "82 %");
   assert.equal(pct(null), "—");

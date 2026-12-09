@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { K, mono, type ColumnDef, DataTable, SegmentedControl, apiGet, useT, SPACE, TYPE } from "../../_kit";
+import { formatUsd, K, mono, type ColumnDef, DataTable, SegmentedControl, apiGet, useT, SPACE, TYPE } from "../../_kit";
 import { HIDDEN_STAGES, type ShadowGroup } from "./llmShared";
 import { MODELS } from "./models.messages";
 
@@ -22,7 +22,6 @@ interface ShadowReportResp {
 const DAYS_OPTIONS = [7, 30, 90];
 
 const pct = (v: number | null) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
-const usd = (v: number | null) => (v == null ? "—" : `$${v.toFixed(5)}`);
 const ms = (v: number | null) => (v == null ? "—" : `${Math.round(v)}ms`);
 const dev = (v: number | null) => (v == null ? "—" : v.toFixed(3));
 
@@ -94,8 +93,8 @@ export function ShadowReport() {
         const r = c.row.original;
         return (
           <div style={{ fontFamily: mono, fontSize: TYPE.caption }}>
-            <div style={{ color: K.body }}>{usd(r.primary_cost_per_call)}</div>
-            <div style={{ color: K.muted }}>{usd(r.shadow_cost_per_call)}</div>
+            <div style={{ color: K.body }}>{formatUsd(r.primary_cost_per_call, { form: "unit" })}</div>
+            <div style={{ color: K.muted }}>{formatUsd(r.shadow_cost_per_call, { form: "unit" })}</div>
           </div>
         );
       },

@@ -17,11 +17,11 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Plus, Trash2, Wallet } from "lucide-react";
 import {
-  ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
+  formatUsd, ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
   Section, SegmentedControl, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
-  CREDIT_API, creditEntryBody, thresholdValue, usd, type CreditConnection, type CreditEntry, type CreditEntryKind,
+  CREDIT_API, creditEntryBody, thresholdValue, type CreditConnection, type CreditEntry, type CreditEntryKind,
   type CreditResp,
 } from "@/lib/aiGateway";
 import { CREDIT } from "./credit.messages";
@@ -56,7 +56,7 @@ function thresholdState(text: string, stored: number | null | undefined, tighten
 
 function useThresholdHint(stored: number | null | undefined, tightenOnly: boolean): string {
   const t = useT(CREDIT);
-  const now = t("thresholdNow", stored == null ? t("noAlert") : usd(stored));
+  const now = t("thresholdNow", stored == null ? t("noAlert") : formatUsd(stored));
   return `${now} ${tightenOnly && stored != null ? t("thresholdTighten") : t("thresholdHint")}`;
 }
 
@@ -167,7 +167,7 @@ function EntriesTable({ c, canEdit }: { c: CreditConnection; canEdit: boolean })
     { accessorKey: "kind", header: t("colType"),
       cell: (x) => <span>{x.row.original.kind === "opening_balance" ? t("kindOpening") : t("kindTopup")}</span> },
     { accessorKey: "amount_usd", header: t("colAmount"), meta: { align: "right" },
-      cell: (x) => <span style={{ fontFamily: mono, color: K.ink }}>{usd(x.row.original.amount_usd, 2)}</span> },
+      cell: (x) => <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(x.row.original.amount_usd)}</span> },
     { accessorKey: "note", header: t("colNote"), enableSorting: false,
       cell: (x) => <span style={{ color: K.muted }}>{x.row.original.note || "—"}</span> },
     { id: "added", header: t("colAddedBy"), accessorFn: (r) => r.created_at ?? "",
@@ -197,7 +197,7 @@ function EntriesTable({ c, canEdit }: { c: CreditConnection; canEdit: boolean })
       <ConfirmModal open={confirming !== null} onClose={() => setConfirming(null)}
         onConfirm={() => confirming && del.mutate(confirming.id)} title={t("deleteTitle")} confirmLabel={t("delete")}
         destructive busy={del.isPending}
-        body={confirming ? t("deleteBody", usd(confirming.amount_usd, 2), formatDateTime(confirming.effective_at)) : null}
+        body={confirming ? t("deleteBody", formatUsd(confirming.amount_usd), formatDateTime(confirming.effective_at)) : null}
       />
     </>
   );
@@ -213,22 +213,22 @@ function ConnectionCredit({ c, canEdit, canThreshold }: {
       <div data-testid={`credit-connection-${c.connection_key}`}
         style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.md }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: SPACE.md }}>
-          <KpiTile label={t("recorded")} value={usd(c.recorded_usd, 2)}
+          <KpiTile label={t("recorded")} value={formatUsd(c.recorded_usd, { form: "whole" })}
             hint={c.since ? t("since", formatDateTime(c.since)) : undefined} />
-          <KpiTile label={t("spent")} value={usd(c.spent_usd)} hint={t("spentHint")} />
-          <KpiTile label={t("estimatedLeft")} value={usd(c.estimated_left_usd, 2)} hint={t("estimate")}
+          <KpiTile label={t("spent")} value={formatUsd(c.spent_usd, { form: "whole" })} hint={t("spentHint")} />
+          <KpiTile label={t("estimatedLeft")} value={formatUsd(c.estimated_left_usd, { form: "whole" })} hint={t("estimate")}
             valueTone={c.below_threshold ? "danger" : undefined} />
         </div>
         {c.below_threshold && (
           <span role="status" style={{ fontSize: TYPE.caption, color: K.amber }}>
-            {t("belowThreshold", usd(c.low_balance_usd, 2))}
+            {t("belowThreshold", formatUsd(c.low_balance_usd))}
             {c.last_low_alert_at ? t("lastAlert", formatDateTime(c.last_low_alert_at)) : ""}
           </span>
         )}
         {canThreshold
           ? <ThresholdForm c={c} />
           : <span style={small} data-testid={`credit-threshold-view-${c.connection_key}`}>
-            {c.low_balance_usd == null ? t("thresholdNone") : t("thresholdView", usd(c.low_balance_usd, 2))}</span>}
+            {c.low_balance_usd == null ? t("thresholdNone") : t("thresholdView", formatUsd(c.low_balance_usd))}</span>}
         {canEdit && (
           <>
             <span style={{ ...small, fontWeight: 600, color: K.ink }}>{t("addEntry")}</span>

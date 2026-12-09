@@ -788,11 +788,3 @@ export function termsBody(interval: string, start: AgreedDraft, now: AgreedDraft
                      agreed_until: now.until || null } : { billing_interval: interval };
 }
 
-/** An amount in its currency: USD with two decimals and a $, VND whole with "₫". Pure. */
-export function money(v: string | number | null | undefined, currency: string): string {
-  if (v == null || v === "") return "—";
-  const n = Number(v);
-  if (!Number.isFinite(n)) return String(v);
-  if (currency === "VND") return `${Math.round(n).toLocaleString("en-US")} ₫`;
-  return `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}

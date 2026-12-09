@@ -9,11 +9,11 @@
 import { useMemo } from "react";
 import type { SortingState } from "@tanstack/react-table";
 import {
-  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, useFormat, useLang, useT, Input, Select, SPACE, TYPE, DateField,
+  K, mono, Button, Badge, type ColumnDef, DataTable, StatusBadge, formatUsd, useFormat, useLang, useT, Input, Select, SPACE, TYPE, DateField,
 } from "../../_kit";
 import { JOBS } from "./messages";
 import {
-  STATUSES, canCancel, fmtSeconds, releases, runSeconds, stepProgress, usd,
+  STATUSES, canCancel, fmtSeconds, releases, runSeconds, stepProgress,
   type Job, type JobAction, type Kind,
 } from "./jobsShared";
 import { principalLabel } from "@/lib/jobPrincipal";
@@ -173,7 +173,7 @@ export default function JobsTable(props: JobsTableProps) {
     {
       accessorKey: "cost_usd",
       header: t("colCost"),
-      cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd, undefined, lang)}</span>,
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd, { lang })}</span>,
     },
     {
       id: "created_at",

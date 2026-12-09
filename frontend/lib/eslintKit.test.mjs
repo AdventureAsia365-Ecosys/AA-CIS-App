@@ -13,8 +13,8 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint, RuleTester } from "eslint";
 
 import {
-  ACCENT_TEXT_RULES, BRAND_RULES, DATE_FIELD_RULES, LEGACY_MODULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES, STAGED_RULES, isModule, kitConfig, kitRules,
-  plugin, resolveImport,
+  ACCENT_TEXT_RULES, BRAND_RULES, DATE_FIELD_RULES, LEGACY_MODULES, MONEY_RULES, NATIVE_DIALOG_RULES, PRESETS, RULES, SCALE_RULES,
+  STAGED_RULES, isModule, kitConfig, kitRules, moneyConfig, plugin, resolveImport,
 } from "../app/_kit/core/eslint-kit.mjs";
 import { newRules } from "../scripts/kit-new-rules.mjs";
 
@@ -217,7 +217,7 @@ tester.run("aa-kit/no-native-dialog", RULES["no-native-dialog"], {
   ],
 });
 
-// AA-1242 — rule 15: no native date input (type="date"), on a raw <input> or the kit <Input>; other types and an
+// AA-1242 — rule 16: no native date input (type="date"), on a raw <input> or the kit <Input>; other types and an
 // object with type "date" (a settings or column schema) are fine.
 tester.run("aa-kit/no-native-date-input", RULES["no-native-date-input"], {
   valid: [
@@ -254,6 +254,37 @@ tester.run("aa-kit/no-brand-object", RULES["no-brand-object"], {
     bad(`import * as kit from "@/app/_kit"; const { BRAND, K } = kit;`),
     bad(`export { BRAND } from "@/app/_kit";`),
     bad(`export { BRAND as palette } from "../_kit/core/brand";`),
+  ],
+});
+
+// AA-1248 (S300 audit P2-14): rule 15, no money formatted by hand.
+tester.run("aa-kit/no-raw-money", RULES["no-raw-money"], {
+  valid: [
+    page(`import { formatUsd } from "@/app/_kit"; const a = formatUsd(r.cost_usd, { form: "whole" });`),
+    page(`import { Money } from "@/app/_kit"; const P = ({ v }) => <Money amount={v} currency="USD" form="unit" per="call" />;`),
+    page(`const { formatUsd: usdText } = useFormat(); const a = usdText(x);`),
+    page(`const pct = (n) => \`\${(n * 100).toFixed(1)}%\`; const s = share.toFixed(2); const t = tokens.toLocaleString();`),
+    page(`const p = budget_pct.toFixed(0); const c = cost_count.toLocaleString("en-GB");`),
+    page(`const re = new RegExp(\`^\${x}$\`); const s = "$" + "1"; const label = "$0 per run";`),
+    page(`const fmt = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 }); const usdPct = (a) => a;`),
+    page(`function money(key, header) { return { key, header }; } const t = "Total in USD";`),
+  ],
+  invalid: [
+    bad(`const a = \`$\${n.toFixed(2)}\`;`, 1),
+    bad(`const a = r.cost_usd == null ? "—" : \`$\${r.cost_usd.toFixed(4)}\`;`, 2),
+    bad(`const a = "$" + total;`),
+    bad(`const a = \`<$\${v}\`;`),
+    bad(`const a = \`\${amount.toFixed(2)} USD\`;`, 2),
+    bad(`const a = n.toFixed(2) + " USD";`),
+    bad(`const a = Number(r.price_usd_monthly).toFixed(2);`),
+    bad(`const a = row.original.llm_cost_today_usd.toLocaleString("en-US");`),
+    bad(`const a = (spend ?? 0).toFixed(3);`),
+    bad(`const f = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });`),
+    bad(`const a = v.toLocaleString("en-US", { style: "currency", currency: "USD" });`),
+    bad(`function usd(v) { return String(v); }`),
+    bad(`export const fmtUsd = (n) => String(n);`),
+    bad(`const formatPrice = function (n) { return String(n); };`),
+    bad(`function fmtUsd2(n) { return String(n); }`),
   ],
 });
 
@@ -357,7 +388,13 @@ test("staged rule 8 is in the plugin but in no preset, so a kit sync never turns
   assert.deepEqual(BRAND_RULES, { "aa-kit/no-brand-object": "error" });
   assert.ok(plugin.rules["no-brand-object"]);
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-brand-object"));
-  // AA-1242: rule 15 is staged on its own too.
+  // AA-1248: rule 15 is staged on its own too; moneyConfig() runs it alone on lib/ code.
+  assert.deepEqual(MONEY_RULES, { "aa-kit/no-raw-money": "error" });
+  assert.ok(plugin.rules["no-raw-money"]);
+  for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-raw-money"));
+  assert.deepEqual(moneyConfig({ files: ["lib/**/*.ts"] }).rules, { "aa-kit/no-raw-money": "error" });
+  assert.throws(() => moneyConfig({ files: [] }), /needs `files`/);
+  // AA-1242: rule 16 is staged on its own too.
   assert.deepEqual(DATE_FIELD_RULES, { "aa-kit/no-native-date-input": "error" });
   assert.ok(plugin.rules["no-native-date-input"]);
   for (const names of Object.values(PRESETS)) assert.ok(!names.includes("no-native-date-input"));
@@ -397,7 +434,7 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   const eslint = new ESLint({ cwd: FRONTEND });
   const pageCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "admin", "x", "page.tsx"));
   for (const n of [...PRESETS.inline, "no-raw-form-control", "no-accent-text", "no-native-dialog", "no-raw-font-size", "no-raw-spacing",
-    "no-brand-object", "no-native-date-input"]) {
+    "no-brand-object", "no-raw-money", "no-native-date-input"]) {
     assert.deepEqual(pageCfg.rules[`aa-kit/${n}`], [2], `aa-kit/${n} is error on admin pages`);
   }
   const loginCfg = await eslint.calculateConfigForFile(join(FRONTEND, "app", "login", "LoginForm.tsx"));
@@ -419,6 +456,7 @@ test("frontend eslint.config.mjs: kit preset at error on page code, the kit fold
   for (const file of [["lib", "x.ts"], ["proxy.ts"]]) {
     const cfg = await eslint.calculateConfigForFile(join(FRONTEND, ...file));
     assert.deepEqual(cfg.rules["aa-kit/no-brand-object"], [2], `rule 14 on ${file.join("/")}`);
+    assert.deepEqual(cfg.rules["aa-kit/no-raw-money"], [2], `rule 15 on ${file.join("/")} (AA-1248)`);
     assert.equal(cfg.rules["aa-kit/no-raw-main"], undefined, `no page rule on ${file.join("/")}`);
   }
 });

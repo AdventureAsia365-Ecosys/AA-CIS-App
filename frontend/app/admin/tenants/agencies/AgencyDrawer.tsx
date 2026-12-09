@@ -27,7 +27,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Lock, RefreshCw, Unlock } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
-  ApiError,
+  formatUsd, ApiError,
   Badge,
   Button,
   DataTable,
@@ -54,7 +54,6 @@ import {
   RECOVERY_REASONS,
   agencyNameMatches,
   formatBytes,
-  formatUsd,
   pct,
   recoveryDue,
   shortId,
@@ -253,7 +252,7 @@ function UsageSection({ q }: { q: Q<AgencyUsage> }) {
           </Tile>
           <Tile label={t("activeMembers")} value={u.active_members_30d} />
           <Tile label={t("storage")} value={formatBytes(u.storage_bytes)} />
-          <Tile label={t("aiSpend")} value={formatUsd(u.ai_cost_usd_month)} sub={t("ofBudget", formatUsd(u.ai_budget_usd_month))}>
+          <Tile label={t("aiSpend")} value={formatUsd(u.ai_cost_usd_month, { form: "whole" })} sub={t("ofBudget", formatUsd(u.ai_budget_usd_month))}>
             <Bar value={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month)} warn={usdPct(u.ai_cost_usd_month, u.ai_budget_usd_month) >= 80} />
           </Tile>
           <Tile label={t("failedJobs24")} value={<span style={{ color: u.failed_jobs_24h ? K.danger : K.ink }}>{u.failed_jobs_24h}</span>} />

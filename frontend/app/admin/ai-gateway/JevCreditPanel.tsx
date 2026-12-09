@@ -16,7 +16,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BellRing, Plus, Trash2, Wallet } from "lucide-react";
 import {
-  ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
+  formatUsd, ApiError, Button, ConfirmModal, DataTable, DateField, EmptyState, ErrorState, Field, IconButton, Input, K, KpiTile,
   Section, Spinner, apiGet, apiSend, mono, useFormat, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { JEV_CREDIT } from "./jevCredit.messages";
@@ -45,9 +45,6 @@ interface JevCreditResp {
 }
 
 export const JEV_CREDIT_KEY = ["jev-credit"] as const;
-
-const usd = (v: number | null | undefined) =>
-  v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const small = { fontSize: TYPE.caption, color: K.muted2, lineHeight: 1.5 } as const;
 
@@ -173,7 +170,7 @@ function TopupsTable({ topups, canEdit }: { topups: Topup[]; canEdit: boolean })
     { accessorKey: "topped_up_on", header: t("date"),
       cell: (c) => <span style={{ fontFamily: mono }}>{c.row.original.topped_up_on}</span> },
     { accessorKey: "amount_usd", header: t("colAmount"), meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono, color: K.ink }}>{usd(c.row.original.amount_usd)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(c.row.original.amount_usd)}</span> },
     { accessorKey: "note", header: t("colNote"), enableSorting: false,
       cell: (c) => <span style={{ color: K.muted }}>{c.row.original.note || "—"}</span> },
     { id: "added", header: t("colAddedBy"), accessorFn: (r) => r.created_at ?? "",
@@ -215,7 +212,7 @@ function TopupsTable({ topups, canEdit }: { topups: Topup[]; canEdit: boolean })
         confirmLabel={t("delete")}
         destructive
         busy={del.isPending}
-        body={confirming ? t("deleteBody", usd(confirming.amount_usd), confirming.topped_up_on) : null}
+        body={confirming ? t("deleteBody", formatUsd(confirming.amount_usd), confirming.topped_up_on) : null}
       />
     </>
   );
@@ -253,21 +250,21 @@ export function JevCreditPanel() {
       style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: SPACE.lg }}>
       <p style={{ ...small, margin: 0 }}>
         {t("introA")} <b>{t("introB")}</b>
-        {t("introC", view.low_threshold_usd != null ? ` (${usd(view.low_threshold_usd)})` : "")}
+        {t("introC", view.low_threshold_usd != null ? ` (${formatUsd(view.low_threshold_usd)})` : "")}
       </p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: SPACE.md }}>
-        <KpiTile label={t("totalToppedUp")} value={usd(view.total_topped_up_usd)}
+        <KpiTile label={t("totalToppedUp")} value={formatUsd(view.total_topped_up_usd, { form: "whole" })}
           hint={view.first_topup_on ? t("since", view.first_topup_on) : undefined} />
-        <KpiTile label={t("spentJev")} value={usd(view.spent_since_first_topup_usd)}
+        <KpiTile label={t("spentJev")} value={formatUsd(view.spent_since_first_topup_usd, { form: "whole" })}
           hint={t("spentJevHint")} />
-        <KpiTile label={t("estimatedLeft")} value={usd(view.estimated_left_usd)} hint={t("estimate")}
+        <KpiTile label={t("estimatedLeft")} value={formatUsd(view.estimated_left_usd, { form: "whole" })} hint={t("estimate")}
           valueTone={view.below_low_threshold ? "danger" : undefined} />
       </div>
       {(view.below_low_threshold || view.last_exhausted_alert_at || notDeployed) && (
         <div role="status" style={{ display: "grid", gap: SPACE.xs, fontSize: TYPE.caption, color: notDeployed ? K.muted2 : K.amber }}>
           {view.below_low_threshold && (
             <span>
-              {t("belowThreshold", usd(view.low_threshold_usd))}
+              {t("belowThreshold", formatUsd(view.low_threshold_usd))}
               {view.last_low_alert_at ? t("lastLowAlert", formatDateTime(view.last_low_alert_at)) : ""}
             </span>
           )}

@@ -23,7 +23,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import {
-  Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, K, Modal, TableSkeleton, apiGet,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, Drawer, ErrorState, K, Modal, TableSkeleton, apiGet,
   mono, useFormat, useT, useToast, type ColumnDef,
   Input, Select, Textarea, SPACE, TYPE, space,
 } from "../../../_kit";
@@ -337,7 +337,7 @@ function PostActivationCheck({ r }: { r: Release }) {
           <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
             <Badge tone={checkTone(report.verdict)}>
               {report.verdict in CHECK_VERDICT.en ? verdict(report.verdict) : report.verdict}</Badge>
-            <span style={{ color: K.muted }}>{t("cost", Number(report.cost_usd ?? 0).toFixed(2))}</span>
+            <span style={{ color: K.muted }}>{t("cost", formatUsd(report.cost_usd ?? 0))}</span>
           </div>
           <div>{wm.checkSentence(report)}</div>
           {report.verdict !== "not_applicable" && (

@@ -114,7 +114,7 @@ test("the read-back says the typed day in words in the UI language, or why it is
   assert.deepEqual(F.dateReadBack("01/12/2026", "en", "2026-11-01", "2026-11-30"), { error: "invalidDateRange" });
 });
 
-test("no native date input in this app's pages (kit lint rule 15 is on with nothing frozen)", () => {
+test("no native date input in this app's pages (kit lint rule 16 is on with nothing frozen)", () => {
   const supp = JSON.parse(readFileSync(join(FRONTEND, "eslint-suppressions.json"), "utf8"));
   for (const [file, rules] of Object.entries(supp)) {
     assert.ok(!("aa-kit/no-native-date-input" in rules), `${file} freezes a native date input`);

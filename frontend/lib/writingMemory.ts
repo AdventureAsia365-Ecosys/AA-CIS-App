@@ -128,10 +128,6 @@ export function owner(scope: Scope, tenantId: string | null, tenantName?: string
   return scope === "platform" ? text.platform : tenantName || text.tenantShort((tenantId || "").slice(0, 8));
 }
 
-export function usd(n: number | null | undefined): string {
-  return `$${(n ?? 0).toFixed(2)}`;
-}
-
 /** The two messages wmSend() makes itself (the API's own refusal text is passed through as sent). */
 export const SEND_TEXT = {
   requestFailed: (status: number) => `Request failed (${status})`,

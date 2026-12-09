@@ -114,7 +114,7 @@ export const R = defineMessages(
       + "release back by itself.",
     checking: "Checking…",
     checkNow: "Check now",
-    cost: (usd: string) => `cost $${usd}`,
+    cost: (usd: string) => `cost ${usd}`,
     checkCounts: (read: number, carried: number, without: number, notRendered: number, mismatch: number) =>
       `${read} read · ${carried} carried · ${without} written without it · ${notRendered} rules not rendered · `
       + `${mismatch} hash mismatch`,
@@ -290,7 +290,7 @@ export const R = defineMessages(
       + "giờ tự quay lui bản phát hành không đạt.",
     checking: "Đang kiểm…",
     checkNow: "Kiểm ngay",
-    cost: (usd: string) => `chi phí $${usd}`,
+    cost: (usd: string) => `chi phí ${usd}`,
     checkCounts: (read: number, carried: number, without: number, notRendered: number, mismatch: number) =>
       `${read} đã đọc · ${carried} có mang · ${without} viết không có nó · ${notRendered} quy tắc không hiển thị · `
       + `${mismatch} lệch mã băm`,

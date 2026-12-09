@@ -104,7 +104,9 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     **AA-994 S4a (upstreamed from AA-Booking):** `Section.tsx` (card region with a header band), `KpiTile.tsx`,
     `FilterBar.tsx` (`FilterBar` / `FilterField` / `useUrlFilters`: filters in the URL query), `DateField.tsx` (en-GB
     day field over the native picker), `RowMenu.tsx`, `Money.tsx`, `DateText.tsx`, `format.ts` (pure, import-free:
-    `formatMoney`, `formatDay`, `parseDayInput`, `relativeParts`), the one confirm dialog `ConfirmModal` (absorbed
+    `formatMoney`, `formatDay`, `parseDayInput`, `relativeParts`; AA-1248: the one money display rule, `formatUsd` and
+    the `form` of `formatMoney` / `Money`: "cents" in tables, "whole" in tiles, "unit" for a price per call, always the
+    ISO code, never a bare "$"; eslint-kit rule 15 `no-raw-money` refuses a hand-made one), the one confirm dialog `ConfirmModal` (absorbed
     Booking's `ConfirmDialog`: Figma layout, optional reason, `message` / `danger` aliases), `PageFrame` `width`
     ("full" default, "wide" 1440, "narrow" 880) + header props, and `KitGallery.tsx` (every S4a component in its states,
     admin Platform → UI kit → Gallery; the gated gallery route of the visual job, S1d, will render it too),
@@ -129,7 +131,7 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     readable-not-changeable in a disabled fieldset with `WriteOnly` hidden, or a locked panel; a display rule, the API
     stays the authority), `country.ts` + `CountrySelect.tsx` (ISO alpha-2 values, names from `Intl.DisplayNames`, an
     `allowed` list from the app's settings), and the `DateField` read-back (a typed day read back in words), its calendar
-    button kept at the box's edge and the kit control look by default. ESLint rule 15 `no-native-date-input` (staged,
+    button kept at the box's edge and the kit control look by default. ESLint rule 16 `no-native-date-input` (staged,
     `DATE_FIELD_RULES`) is on in CIS with no use left. Reference: [kit RoleGate and typed fields](kit-role-gate-and-typed-fields.md).
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric

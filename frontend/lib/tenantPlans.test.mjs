@@ -3,13 +3,14 @@
 // Run: npm run test:unit (node --test with --experimental-strip-types).
 
 import assert from "node:assert/strict";
+import { formatMoney } from "../app/_kit/core/format.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
   INT4_MAX, RATE_LIMIT_RPM_MAX, defaultOverrideMode, featuresFor, limitText, lockedLimitKeys, overrideBody,
-  overrideDraftOf, overrideFeatures, overrideModes, planBody, planDraftOf, refusalOf, runSaga, tierChoices, money,
+  overrideDraftOf, overrideFeatures, overrideModes, planBody, planDraftOf, refusalOf, runSaga, tierChoices,
   crmOnboardingNote, crmOwnerField, addOnBody, seatsInvalid, addOnChoices, newTenantBody, provisionedTenantId,
   provisionOutcome,
   termText, PRODUCTS, PRICE_UNITS,
@@ -388,9 +389,10 @@ test("AA-1116: the option B fields reach the body and are validated", () => {
 });
 
 test("AA-1116: money and term text", () => {
-  assert.equal(money("409.5", "USD"), "$409.50");
-  assert.equal(money("3790000", "VND"), "3,790,000 ₫");
-  assert.equal(money(null, "USD"), "—");
+  // Amounts are the kit money rule (AA-1248): the amount and its code, the currency's minor units.
+  assert.equal(formatMoney("409.5", "USD"), "409.50 USD");
+  assert.equal(formatMoney("3790000", "VND"), "3,790,000 VND");
+  assert.equal(formatMoney(null, "USD"), "—");
   assert.equal(termText(["crm", "content"], "On", "Off"), "crm, content");
   assert.equal(termText(true, "On", "Off"), "On");
   assert.equal(termText(26000, "On", "Off"), "26,000");

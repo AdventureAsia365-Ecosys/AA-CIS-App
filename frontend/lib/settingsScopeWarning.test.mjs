@@ -48,7 +48,9 @@ before(async () => {
     emit(join(CORE, name), name, join(dir, "core", name.replace(/\.(ts|tsx)$/, ".mjs")));
   }
   const toCore = (js) => js.replace(/(["'])\.\.\/\.\.\/\.\.\/_kit\/core\//g, "$1./core/");
-  emit(join(FRONTEND, "lib", "settingsRegistry.ts"), "settingsRegistry.ts", join(dir, "settingsRegistry.mjs"));
+  // lib/ imports the core by path with its extension (`../app/_kit/core/format.ts`, AA-1248): point it at ./core/.
+  emit(join(FRONTEND, "lib", "settingsRegistry.ts"), "settingsRegistry.ts", join(dir, "settingsRegistry.mjs"),
+    (js) => js.replace(/(["'])\.\.\/app\/_kit\/core\/([\w.]+?)\.ts\1/g, "$1./core/$2$1"));
   emit(join(PAGE, "messages.ts"), "messages.ts", join(dir, "messages.mjs"), toCore);
   emit(join(PAGE, "ScopeWarning.tsx"), "ScopeWarning.tsx", join(dir, "ScopeWarning.mjs"),
     (js) => toCore(js).replace(/(["'])@\/lib\/settingsRegistry\1/g, "$1./settingsRegistry$1"));

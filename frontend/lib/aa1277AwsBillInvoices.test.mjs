@@ -4,13 +4,14 @@
 // backend paths, and the messages (English and Vietnamese, no issue id). Run: npm run test:unit.
 
 import assert from "node:assert/strict";
+import { formatUsd } from "../app/_kit/core/format.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
   MAX_INVOICE_PDF_BYTES, base64ToBytes, bytesToBase64, canRecordInvoice, decisionsFor, deltaShare, invoiceFormErrors,
-  invoicePath, signedUsd, todayUtc,
+  invoicePath, todayUtc,
 } from "./awsBillInvoices.ts";
 import { canClose, officialTotal } from "./awsBills.ts";
 import { canReadAdminPath, canWriteAdminPath } from "./rbac.ts";
@@ -57,10 +58,11 @@ test("who records and who decides (maker-checker)", () => {
 });
 
 test("the difference and the official figure", () => {
-  assert.equal(signedUsd(51.15), "+$51.15");
-  assert.equal(signedUsd(-1), "−$1.00");
-  assert.equal(signedUsd(0), "$0.00");
-  assert.equal(signedUsd(null), "—");
+  // The difference is the kit money rule's signed form (AA-1248).
+  assert.equal(formatUsd(51.15, { signed: true }), "+51.15 USD");
+  assert.equal(formatUsd(-1, { signed: true }), "-1.00 USD");
+  assert.equal(formatUsd(0, { signed: true }), "0.00 USD");
+  assert.equal(formatUsd(null, { signed: true }), "—");
   assert.equal(deltaShare(51.15, 180.25), "+28.4 %");
   assert.equal(deltaShare(5, 0), null);
   assert.equal(officialTotal({ official_total: 231.4, unblended_total: 180.25 }), 231.4);

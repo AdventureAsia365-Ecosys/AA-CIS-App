@@ -12,12 +12,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send, XCircle } from "lucide-react";
 import {
-  Badge, Button, Checkbox, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, KpiTile, Section,
+  formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, KpiTile, Section,
   Select, Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
   BATCHES_API, BATCHES_KEY, BATCH_DRAFT, batchCancelPath, batchPhaseTone, batchSendBody, isReadOnlyRefusal,
-  parseTourIds, usd, type BatchConsumer, type BatchDraft, type BatchRow, type BatchesResp,
+  parseTourIds, type BatchConsumer, type BatchDraft, type BatchRow, type BatchesResp,
 } from "@/lib/aiGateway";
 import { BATCHES } from "./batches.messages";
 import { usePageAccess } from "./usePageAccess";
@@ -96,7 +96,7 @@ function SendDrawer({ onClose }: { onClose: () => void }) {
         {apiError && <span role="alert" style={{ fontSize: TYPE.caption, color: K.danger }}>{apiError}</span>}
       </div>
       <ConfirmModal open={confirming} onClose={() => setConfirming(false)} onConfirm={() => mut.mutate()}
-        title={t("confirmTitle")} body={t("confirmBody", tourCount, usd(Number(draft.cap), 2))}
+        title={t("confirmTitle")} body={t("confirmBody", tourCount, formatUsd(Number(draft.cap)))}
         confirmLabel={t("confirmSend")} busy={mut.isPending} testId="batch-send-confirm" />
     </Drawer>
   );
@@ -136,7 +136,7 @@ export default function BatchesTab() {
   const basisText = useCallback((r: BatchRow) => {
     if (r.estimate_basis !== "ledger_p95") return t("basisWorst");
     return r.worst_case_usd == null ? t("basisMeasured")
-      : `${t("basisMeasured")} · ${t("worstCase", usd(r.worst_case_usd))}`;
+      : `${t("basisMeasured")} · ${t("worstCase", formatUsd(r.worst_case_usd))}`;
   }, [t]);
 
   const ids = useAccountIds();
@@ -175,15 +175,15 @@ export default function BatchesTab() {
       { id: "cap", header: t("colCap"), accessorFn: (r) => r.estimate_usd ?? -1, meta: { align: "right" },
         cell: ({ row: { original: r } }) => (
           <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
-            <span style={{ fontFamily: mono, whiteSpace: "nowrap" }}>{usd(r.estimate_usd)} / {usd(r.cap_usd)}</span>
+            <span style={{ fontFamily: mono, whiteSpace: "nowrap" }}>{formatUsd(r.estimate_usd)} / {formatUsd(r.cap_usd)}</span>
             {r.estimate_basis && <span style={small}>{basisText(r)}</span>}
           </div>
         ) },
       { id: "spend", header: t("colSpend"), accessorFn: (r) => r.spend_usd, meta: { align: "right" },
         cell: ({ row: { original: r } }) => (
           <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
-            <span style={{ fontFamily: mono, color: K.ink }}>{usd(r.spend_usd)}</span>
-            {r.spend_usd > 0 && <span style={small}>{usd(r.standard_usd)} · −{usd(r.saved_usd)}</span>}
+            <span style={{ fontFamily: mono, color: K.ink }}>{formatUsd(r.spend_usd)}</span>
+            {r.spend_usd > 0 && <span style={small}>{formatUsd(r.standard_usd)} · −{formatUsd(r.saved_usd)}</span>}
           </div>
         ) },
       { id: "handoff", header: t("colHandoff"), enableSorting: false,
@@ -223,11 +223,11 @@ export default function BatchesTab() {
       )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: SPACE.md }}>
         <KpiTile size="sm" label={t("totalSpend")} info={t("infoSpend")}
-          value={loading ? undefined : usd(totals?.spend_usd ?? 0)} />
+          value={loading ? undefined : formatUsd(totals?.spend_usd ?? 0, { form: "whole" })} />
         <KpiTile size="sm" label={t("totalStandard")} info={t("infoStandard")}
-          value={loading ? undefined : usd(totals?.standard_usd ?? 0)} />
+          value={loading ? undefined : formatUsd(totals?.standard_usd ?? 0, { form: "whole" })} />
         <KpiTile size="sm" label={t("totalSaved")} valueTone="success"
-          value={loading ? undefined : usd(totals?.saved_usd ?? 0)} />
+          value={loading ? undefined : formatUsd(totals?.saved_usd ?? 0, { form: "whole" })} />
         <KpiTile size="sm" label={t("totalOpen")} value={loading ? undefined : (totals?.open ?? 0)} />
       </div>
       <Section title={t("tableTitle")} description={t("tableHelp")} padded={false}
