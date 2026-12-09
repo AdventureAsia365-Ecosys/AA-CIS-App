@@ -28,7 +28,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from api.services.ops_assist import catalog, risk
-from api.services.ops_assist.outcome import m
+from api.services.ops_assist.outcome import item_source, m
 from api.services.ops_assist.evidence import ACCESS_CLASSES, baseline_label, stages_by_connection
 from shared.llm_client.route_evidence import BREAK_GLASS_MIN_CHARS
 
@@ -587,9 +587,12 @@ def server_errors(s: dict, limits: dict, ctx: dict) -> tuple[list[dict], list[di
 
 
 def generic(s: dict, limits: dict, ctx: dict) -> tuple[list[dict], list[dict]]:
+    # A2: an item whose openness is readable for free (an alarm, a failed rollout, a Dev drill, a service, a health
+    # probe, the shared queue) is checked again after "I ran this"; any other item has nothing to measure.
+    closes = _item_closes(s) if item_source(str(s.get("item_id") or "")) else []
     return [_observe(s, limits, reason="No playbook covers this item yet; its runbook link is on the row.",
                      evidence=["item"], watch="The item is read again on the next refresh.",
-                     if_nothing="It stays on the Needs-attention list.")], []
+                     if_nothing="It stays on the Needs-attention list.", measures=closes)], []
 
 
 PLAYBOOKS = {"llm_access_denied": llm_access_denied, "llm_throttled": llm_throttled,
