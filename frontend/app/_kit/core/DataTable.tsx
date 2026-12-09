@@ -32,6 +32,17 @@
 // S280 (AA-1096): `searchText` (row → extra text the search matches: a slug, an id), `searchLabel` (the box's accessible
 // name) and `initialSearch` (the box's text on mount); dataTableSearch.ts.
 //
+// AA-1236 (S300 UI audit P2-03, dataTableView.ts holds the rules):
+//   - a no-match state: when the search box or the page's filters (`filtered`) leave no row, the body says "No rows
+//     match" with a "Clear filters" button (`noMatchTitle`, `noMatchDescription`, `onClearFilters`), never the empty
+//     state of a list that has nothing;
+//   - `groupBy` (+ `groupLabel`): a header row per group (table) or a labelled group of cards (phone);
+//   - column `meta: { priority: n }`: a phone card shows the title, then only the columns with a priority (1 first);
+//     `phoneCard` replaces the card body with the page's own template;
+//   - light chrome: when every row fits the smallest page size, no pager and no column picker (`columnPicker` forces
+//     it on or off), and no empty toolbar;
+//   - `caption`: the table's caption (visually hidden) and the name of its scroll region.
+//
 // Client-side by default (filter/sort/paginate the rows it is given). AA-739: pass
 // `serverPagination` when the page holds only one server page of a larger set — the pager and the
 // page-size select then drive the server (pageIndex/pageSize/total come from the caller). Search
@@ -48,11 +59,13 @@ import {
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
+  type Row,
+  type RowData,
   type RowSelectionState,
   type Table as RTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Save, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Save, Search, SearchX } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { downloadCsv, toCsv } from "./csv";
 import { K, TYPE, RADIUS, sans, SPACE } from "./tokens";
 import { EmptyState, SkeletonBar, SkeletonStyle, TableSkeleton } from "./primitives";
@@ -66,6 +79,28 @@ import { DataTableStyles, TABLE_SEARCH_PROPS, rowOpenProps } from "./dataTableRo
 import { HeaderContent, columnLabel } from "./dataTableHeader";
 export { columnLabel } from "./dataTableHeader";
 import { useConfirm } from "./Modal";
+import { Button } from "./Buttons";
+import { bodyState, groupRows, lightChrome, phoneCardColumns } from "./dataTableView";
+
+declare module "@tanstack/react-table" {
+  // AA-1236: the column meta keys the kit reads (TanStack's documented module augmentation; both type parameters are
+  // required by it). An app may add its own keys the same way; a key declared twice must keep the same type.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /** "right": header and cells right-aligned (numbers). */
+    align?: string;
+    /** Phone card mode: the cell takes the card's full width without its label (an actions cell). */
+    hideLabelOnCard?: boolean;
+    /** AA-1236: phone card mode shows the title column and only the columns with a priority, 1 first. */
+    priority?: number;
+  }
+}
+
+/** Visually hidden, read by a screen reader (the caption). */
+const SR_ONLY: CSSProperties = {
+  position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden",
+  clip: "rect(0, 0, 0, 0)", whiteSpace: "nowrap", border: 0,
+};
 
 type PersistedState = {
   sorting: SortingState;
@@ -128,6 +163,27 @@ export type DataTableProps<T> = {
   emptyDescription?: string;
   /** AA-760 — the empty state's way forward (a link or button), shown under the description. */
   emptyAction?: React.ReactNode;
+
+  /** AA-1236 — the page filtered `data` before handing it over (its own filter bar, a server query): when no row is
+   *  left the table shows the no-match state, not the empty state. The table's own search box counts by itself. */
+  filtered?: boolean;
+  /** AA-1236 — the no-match state's words (default "No rows match" and a hint to change or clear the filters). */
+  noMatchTitle?: string;
+  noMatchDescription?: string;
+  /** AA-1236 — clears the page's filters; the no-match state's "Clear filters" calls it (and clears the search box). */
+  onClearFilters?: () => void;
+
+  /** AA-1236 — the group of a row: a header row per group (table) or a labelled group (phone cards). Groups come in the
+   *  order of their first row on the page; rows keep their order inside a group. */
+  groupBy?: (row: T) => string;
+  /** AA-1236 — the group header's text (default: the group key). */
+  groupLabel?: (key: string, rows: T[]) => React.ReactNode;
+  /** AA-1236 — the body of a phone card, drawn by the page (the selection checkbox and the row click stay the kit's). */
+  phoneCard?: (row: T) => React.ReactNode;
+  /** AA-1236 — the Columns button: default only when the rows do not fit one smallest page (light chrome). */
+  columnPicker?: boolean;
+  /** AA-1236 — the table's caption (visually hidden) and the name of its scroll region. */
+  caption?: string;
 
   /** S243 — false: render every row, no page-size select or pager (the caller pages, e.g. keyset
    * "load older"). Ignored with `serverPagination`. Default true. */
@@ -200,6 +256,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
     emptyTitle: emptyTitleProp,
     emptyDescription,
     emptyAction,
+    filtered = false,
+    noMatchTitle,
+    noMatchDescription,
+    onClearFilters,
+    groupBy,
+    groupLabel,
+    phoneCard,
+    columnPicker,
+    caption,
     toolbarExtra,
     stickyHeader = true,
     maxBodyHeight,
@@ -405,10 +470,122 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const effPageSize = sp ? sp.pageSize : pageSizeState;
   const padX = compact ? 10 : 16;
 
+  // AA-1236 (dataTableView.ts): which body, and whether the chrome is light.
+  const searchActive = searchQueryOf(globalFilter).trim() !== "" || columnFilters.length > 0;
+  const state = bodyState({
+    total: totalFiltered,
+    shown: table.getFilteredRowModel().rows.length,
+    dataCount: data.length,
+    searchActive,
+    filtered,
+  });
+  const chromeRows = sp ? sp.total : data.length;
+  const light = lightChrome(chromeRows, effPageSize, pageSizeOptions);
+  const showColumns = columnPicker ?? !light;
+  const showPager = (paginate || sp) && !light;
+  const hasToolbar = searchable || !!toolbarExtra || enableSavedViews || showColumns || enableCsv;
+  const clearAll = () => {
+    setGlobalFilter("");
+    setColumnFilters([]);
+    onClearFilters?.();
+  };
+  const groups = groupBy
+    ? groupRows(pageRows, (r) => groupBy(r.original))
+    : [{ key: "", rows: pageRows }];
+  // AA-752 — phone card mode (< 768px). First visible non-select column is the card title; the next columns render as
+  // label/value rows (AA-1236: only the ones with a `priority` when any has one; `phoneCard` draws the body itself).
+  // The selection checkbox (if on) sits top-right of each card, so bulk selection + row actions still work.
+  const renderCard = (row: Row<T>) => {
+    const cells = row.getVisibleCells();
+    const titleCell = cells.find((c) => c.column.id !== "__select");
+    const selectCell = cells.find((c) => c.column.id === "__select");
+    const order = phoneCardColumns(
+      cells.filter((c) => c.column.id !== "__select").map((c) => ({ id: c.column.id, meta: c.column.columnDef.meta })),
+      titleCell?.column.id,
+    );
+    const restCells = order.flatMap((id) => cells.filter((c) => c.column.id === id));
+    return (
+      <div
+        key={row.id}
+        data-testid={rowTestId ? rowTestId(row.original) : "kit-datatable-row"}
+        data-kit-row=""
+        {...rowOpenProps(onRowClick, row.original)}
+        style={{
+          border: `1px solid ${row.getIsSelected() ? K.accentBorder : K.line}`,
+          borderRadius: RADIUS.lg,
+          background: row.getIsSelected() ? K.accentTint : K.card,
+          padding: "12px 14px",
+          cursor: onRowClick ? "pointer" : undefined,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          {phoneCard ? (
+            <div data-kit-card-template="" style={{ flex: 1, minWidth: 0 }}>{phoneCard(row.original)}</div>
+          ) : (
+            <div
+              className="aa-dt-card-title"
+              style={{ flex: 1, minWidth: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}
+            >
+              {titleCell && flexRender(titleCell.column.columnDef.cell, titleCell.getContext())}
+            </div>
+          )}
+          {selectCell && (
+            <div style={{ flexShrink: 0 }}>
+              {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
+            </div>
+          )}
+        </div>
+        {!phoneCard && restCells.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+            {restCells.map((cell) => {
+              const header = cell.column.columnDef.header;
+              const label = columnLabel(header, cell.column.id, t("actionsColumn"));
+              if (hideLabelOnCard(cell.column.columnDef)) {
+                return (
+                  <div key={cell.id} style={{ display: "flex", justifyContent: "flex-end" }}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </div>
+                );
+              }
+              return (
+                <div
+                  key={cell.id}
+                  style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md }}
+                >
+                  <span
+                    style={{
+                      fontSize: TYPE.caption,
+                      fontWeight: 600,
+                      color: K.muted,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {label}
+                  </span>
+                  <span style={{ fontSize: TYPE.small, color: K.body, minWidth: 0, textAlign: "right" }}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const groupHeader = (key: string, rows: Row<T>[]): ReactNode => (
+    <>
+      {groupLabel ? groupLabel(key, rows.map((r) => r.original)) : key}
+      <span style={{ marginLeft: SPACE.sm, fontWeight: 500, color: K.muted }}>{rows.length}</span>
+    </>
+  );
+
   return (
     <div style={{ fontFamily: sans, position: "relative" }}>
       <DataTableStyles />
-      {/* Toolbar */}
+      {viewNameDialog}
+      {/* Toolbar (AA-1236: none when it would be empty) */}
+      {hasToolbar && (
       <div
         style={{
           display: "flex",
@@ -457,7 +634,6 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
         <div style={{ flex: 1 }} />
 
-        {viewNameDialog}
         {enableSavedViews && (
           <div ref={hideMenuRef} style={{ position: "relative" }}>
             <button style={toolbarBtn} onClick={() => { setShowViews((v) => !v); setShowCols(false); }}>
@@ -495,6 +671,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           </div>
         )}
 
+        {showColumns && (
         <div style={{ position: "relative" }}>
           <button style={toolbarBtn} onClick={() => { setShowCols((v) => !v); setShowViews(false); }}>
             <Columns3 size={13} /> {t("columns")}
@@ -517,6 +694,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
             </div>
           )}
         </div>
+        )}
 
         {enableCsv && (
           <button style={toolbarBtn} onClick={exportCsv}>
@@ -524,6 +702,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           </button>
         )}
       </div>
+      )}
 
       {/* Bulk action bar */}
       {enableSelection && selectedRows.length > 0 && (
@@ -580,85 +759,37 @@ export function DataTable<T>(props: DataTableProps<T>) {
             <TableSkeleton rows={6} cols={Math.min(allColumns.length, 5)} />
           </div>
         )
-      ) : totalFiltered === 0 ? (
+      ) : state === "nomatch" ? (
+        <div data-testid="kit-datatable-nomatch">
+          <EmptyState icon={<SearchX size={30} aria-hidden />} title={noMatchTitle ?? t("noMatchTitle")}
+            description={noMatchDescription ?? t("noMatchDescription")}
+            action={searchActive || onClearFilters ? (
+              <Button variant="secondary" size="sm" onClick={clearAll} testId="kit-datatable-clear-filters">
+                {t("resetFilters")}
+              </Button>
+            ) : undefined} />
+        </div>
+      ) : state === "empty" ? (
         <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
       ) : isPhone ? (
         // AA-752 — phone card mode (< 768px). First visible non-select column is the card title;
         // the remaining visible columns render as label/value rows. The selection checkbox (if on)
         // sits top-right of each card, so bulk selection + row actions still work.
-        <div data-testid="kit-datatable-body" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div data-testid="kit-datatable-body" role={caption ? "region" : undefined} aria-label={caption}
+          style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {/* Title cells are written for a narrow desktop column (one line + ellipsis); on a card the
               title is the main content, so let it wrap. */}
           <style>{`.aa-dt-card-title, .aa-dt-card-title * { white-space: normal !important; max-width: none !important; overflow-wrap: anywhere; }`}</style>
-          {pageRows.map((row) => {
-            const cells = row.getVisibleCells();
-            const titleCell = cells.find((c) => c.column.id !== "__select");
-            const selectCell = cells.find((c) => c.column.id === "__select");
-            const restCells = cells.filter(
-              (c) => c.column.id !== "__select" && c.column.id !== titleCell?.column.id,
-            );
+          {groups.map((g) => {
+            const cards = g.rows.map((row) => renderCard(row));
+            if (!groupBy) return cards;
             return (
-              <div
-                key={row.id}
-                data-testid={rowTestId ? rowTestId(row.original) : "kit-datatable-row"}
-                data-kit-row=""
-                {...rowOpenProps(onRowClick, row.original)}
-                style={{
-                  border: `1px solid ${row.getIsSelected() ? K.accentBorder : K.line}`,
-                  borderRadius: RADIUS.lg,
-                  background: row.getIsSelected() ? K.accentTint : K.card,
-                  padding: "12px 14px",
-                  cursor: onRowClick ? "pointer" : undefined,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                  <div
-                    className="aa-dt-card-title"
-                    style={{ flex: 1, minWidth: 0, fontSize: TYPE.body, fontWeight: 600, color: K.ink }}
-                  >
-                    {titleCell && flexRender(titleCell.column.columnDef.cell, titleCell.getContext())}
-                  </div>
-                  {selectCell && (
-                    <div style={{ flexShrink: 0 }}>
-                      {flexRender(selectCell.column.columnDef.cell, selectCell.getContext())}
-                    </div>
-                  )}
+              <div key={`g:${g.key}`} role="group" aria-label={g.key} data-kit-group={g.key}
+                style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.ink3, paddingTop: SPACE.xs }}>
+                  {groupHeader(g.key, g.rows)}
                 </div>
-                {restCells.length > 0 && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
-                    {restCells.map((cell) => {
-                      const header = cell.column.columnDef.header;
-                      const label = columnLabel(header, cell.column.id, t("actionsColumn"));
-                      if (hideLabelOnCard(cell.column.columnDef)) {
-                        return (
-                          <div key={cell.id} style={{ display: "flex", justifyContent: "flex-end" }}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </div>
-                        );
-                      }
-                      return (
-                        <div
-                          key={cell.id}
-                          style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE.md }}
-                        >
-                          <span
-                            style={{
-                              fontSize: TYPE.caption,
-                              fontWeight: 600,
-                              color: K.muted,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {label}
-                          </span>
-                          <span style={{ fontSize: TYPE.small, color: K.body, minWidth: 0, textAlign: "right" }}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                {cards}
               </div>
             );
           })}
@@ -669,8 +800,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
           data-kit-scroll=""
           data-overflows={overflowsX ? "true" : "false"}
           tabIndex={overflowsX ? 0 : undefined}
-          role={overflowsX ? "region" : undefined}
-          aria-label={overflowsX ? t("scrollHint") : undefined}
+          role={overflowsX || caption ? "region" : undefined}
+          aria-label={caption ?? (overflowsX ? t("scrollHint") : undefined)}
           style={{
             border: `1px solid ${K.line}`,
             borderRadius: RADIUS.lg,
@@ -681,6 +812,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           }}
         >
           <table style={{ width: "100%", minWidth: tableMinWidth, borderCollapse: "collapse" }}>
+            {caption && <caption style={SR_ONLY}>{caption}</caption>}
             <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
@@ -727,7 +859,19 @@ export function DataTable<T>(props: DataTableProps<T>) {
               ))}
             </thead>
             <tbody data-testid="kit-datatable-body">
-              {pageRows.map((row) => (
+              {groups.map((g) => [
+                groupBy ? (
+                  <tr key={`g:${g.key}`} data-kit-group={g.key}>
+                    <th colSpan={table.getVisibleLeafColumns().length} scope="colgroup"
+                      style={{
+                        padding: `8px ${padX}px`, textAlign: "left", fontSize: TYPE.caption, fontWeight: 600,
+                        color: K.ink3, background: K.surfaceSunken, borderBottom: `1px solid ${K.line}`,
+                      }}>
+                      {groupHeader(g.key, g.rows)}
+                    </th>
+                  </tr>
+                ) : null,
+                ...g.rows.map((row) => (
                 <tr
                   key={row.id}
                   data-testid={rowTestId ? rowTestId(row.original) : "kit-datatable-row"}
@@ -753,12 +897,13 @@ export function DataTable<T>(props: DataTableProps<T>) {
                     </td>
                   ))}
                 </tr>
-              ))}
+                )),
+              ])}
             </tbody>
           </table>
         </div>
       )}
-      {!isPhone && overflowsX && scrollEl && !loading && !error && totalFiltered > 0 && (
+      {!isPhone && overflowsX && scrollEl && !loading && !error && state === "rows" && (
         <div
           data-testid="kit-datatable-scroll-hint"
           style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, fontSize: TYPE.caption, color: K.muted, fontFamily: sans }}
@@ -768,7 +913,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       )}
 
       {/* Footer / pagination */}
-      {(paginate || sp) && !loading && !error && totalFiltered > 0 && (
+      {showPager && !loading && !error && state === "rows" && (
         <div
           style={{
             display: "flex",

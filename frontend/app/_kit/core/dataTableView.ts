@@ -1,0 +1,71 @@
+// UI kit core (root ADR 0016). Canonical: AA-CIS-App frontend/app/_kit/core. Edit only there; copies are checked byte for byte (kit.lock.json).
+// app/_kit/core/dataTableView.ts
+// AA-1236 (S300 UI audit P2-03) — the DataTable's view rules as plain functions (no React), so a unit test checks
+// them without rendering:
+//   - bodyState: what the body shows. "nomatch" when rows exist but the search or filters hide every one (the table's
+//     own search box, or the page says `filtered`), "empty" when there is nothing at all, else "rows". A filtered
+//     list that shows "No hand-made tours yet" reads as data loss; "No rows match" + "Clear filters" does not.
+//   - lightChrome: the whole list fits the smallest page size, so the pager and the column picker would only be
+//     noise; the table hides them.
+//   - groupRows: rows in groups (`groupBy`), groups in the order their first row comes, rows keeping their order
+//     inside a group (a stable partition of the sorted page).
+//   - phoneCardColumns: which columns a phone card shows. With no `priority` meta, every visible column (as before).
+//     With it, the title column, then the columns that have a priority (1 first), then the unlabelled ones
+//     (`hideLabelOnCard`, an actions cell); a column without a priority stays on the wide table only.
+
+export type BodyState = "empty" | "nomatch" | "rows";
+
+/** What the table body shows (loading and error are decided before this). */
+export function bodyState({ total, shown, dataCount, searchActive, filtered }: {
+  /** Rows after the search and filters (the server total with server paging). */
+  total: number;
+  /** Rows the current page shows after the table's own search (equals `total` without paging). */
+  shown: number;
+  /** Rows the table was given. */
+  dataCount: number;
+  /** The table's own search box or column filters hold a value. */
+  searchActive: boolean;
+  /** The page filtered the rows before handing them over (`filtered` prop). */
+  filtered: boolean;
+}): BodyState {
+  if (searchActive && dataCount > 0 && shown === 0) return "nomatch";
+  if (total > 0) return "rows";
+  return filtered ? "nomatch" : "empty";
+}
+
+/** True when every row fits one page at the current page size and at the smallest one (pager and column picker
+ *  hidden): no page size the person could pick would add a second page. */
+export function lightChrome(rowCount: number, pageSize: number, pageSizeOptions: readonly number[]): boolean {
+  const smallest = pageSizeOptions.length ? Math.min(...pageSizeOptions) : Infinity;
+  return rowCount <= pageSize && rowCount <= smallest;
+}
+
+/** Rows in groups, in the order of each group's first row; the order inside a group is kept. */
+export function groupRows<R>(rows: readonly R[], keyOf: (row: R) => string): { key: string; rows: R[] }[] {
+  const groups = new Map<string, R[]>();
+  for (const r of rows) {
+    const k = keyOf(r);
+    const list = groups.get(k);
+    if (list) list.push(r);
+    else groups.set(k, [r]);
+  }
+  return Array.from(groups, ([key, list]) => ({ key, rows: list }));
+}
+
+/** The meta the phone card reads (typed loosely: an app may type ColumnMeta with its own keys). */
+function cardMeta(meta: unknown): { priority?: number; hideLabelOnCard?: boolean } {
+  return (meta as { priority?: number; hideLabelOnCard?: boolean } | undefined) ?? {};
+}
+
+/** The ids of the columns a phone card shows after its title, in order (see the header). */
+export function phoneCardColumns(columns: readonly { id: string; meta?: unknown }[], titleId: string | undefined): string[] {
+  const rest = columns.filter((c) => c.id !== titleId);
+  const prioritised = rest.filter((c) => typeof cardMeta(c.meta).priority === "number");
+  if (prioritised.length === 0) return rest.map((c) => c.id);
+  const ranked = prioritised
+    .map((c, i) => ({ id: c.id, p: cardMeta(c.meta).priority as number, i }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map((c) => c.id);
+  const unlabelled = rest.filter((c) => cardMeta(c.meta).hideLabelOnCard && !ranked.includes(c.id)).map((c) => c.id);
+  return [...ranked, ...unlabelled];
+}
