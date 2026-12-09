@@ -663,10 +663,6 @@ export function KitGallery() {
         </div>
       </Entry>
 
-      <Entry id="charts" title={t("chartTitle")}>
-        <ChartDemo />
-      </Entry>
-
       <Entry id="needs-you-now" title={t("needsTitle")}>
         <NeedsDemo />
       </Entry>
@@ -791,6 +787,12 @@ export function KitGallery() {
           names={DIFF_DEMO.names}
           valueLabel={(field, value) => (field === "status" && value === "pre_departure" ? "Before departure" : null)}
         />
+      </Entry>
+
+      {/* AA-1232: last, so a taller entry above never moves (the pixel capture of an entry taller than the viewport
+          scrolls the page). */}
+      <Entry id="charts" title={t("chartTitle")}>
+        <ChartDemo />
       </Entry>
     </div>
   );
