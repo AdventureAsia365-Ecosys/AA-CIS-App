@@ -301,7 +301,7 @@ test("the admin shell gives every page its IA entry and the one product name", (
   const shell = read("_kit/AdminShell.tsx");
   assert.match(shell, /<PageIaProvider value=\{value\}>/);
   assert.match(shell, /appName=\{PRODUCT_NAME\}/);
-  for (const rel of ["layout.tsx", "login/messages.ts", "_kit/shell.messages.ts", "not-found.tsx"]) {
+  for (const rel of ["layout.tsx", "login/messages.ts", "_kit/shell.messages.ts", "not-found.tsx", "security/page.tsx"]) {
     assert.ok(read(rel).includes("PRODUCT_NAME"), rel);
   }
   for (const rel of ["login/messages.ts", "_kit/shell.messages.ts", "security/messages.ts"]) {
@@ -309,6 +309,11 @@ test("the admin shell gives every page its IA entry and the one product name", (
   }
 });
 
-test("the app has a not-found page built on the kit PageNotFound", () => {
-  assert.match(read("not-found.tsx"), /<PageNotFound homeHref="\/" frame \/>/);
+test("the app has a not-found page built on the kit PageNotFound (its client part holds the language store)", () => {
+  const page = read("not-found.tsx");
+  assert.ok(!page.includes('"use client"') && page.includes("export const metadata"), "a server file with metadata");
+  assert.ok(!page.includes("langStore"), "the store (functions) never crosses from a server file to a client component");
+  const view = read("NotFoundView.tsx");
+  assert.match(view, /^"use client";/);
+  assert.match(view, /<PageNotFound homeHref="\/" frame \/>/);
 });
