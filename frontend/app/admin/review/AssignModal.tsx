@@ -12,6 +12,7 @@ import { useState } from "react";
 import {
   K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay, type Lang, type Translator,
 } from "../../_kit";
+import { dueDayProblem } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import { assignReviews, fetchReviewers, fetchReviewQueue, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
@@ -99,10 +100,15 @@ const NOTE = { fontSize: TYPE.small, color: K.danger } as const;
 
 type AssignForm = ReturnType<typeof useAssignForm>;
 
-/** A reviewer and a day are picked, and there is something to assign: the selection, or a view whose unassigned
- *  count has loaded and is above zero. */
+/** S309 UAT F7: the problem with the picked due day (before today, after a year ahead), null when it fits. */
+function dueProblem(f: Pick<AssignForm, "dueDay">) {
+  return dueDayProblem(f.dueDay, ictDay(new Date()), latestDueDay());
+}
+
+/** A reviewer and a day in range are picked, and there is something to assign: the selection, or a view whose
+ *  unassigned count has loaded and is above zero. */
 function canSubmit(f: AssignForm, selected: boolean, count: number | null): boolean {
-  return !!f.reviewerId && !!f.dueDay && (selected || !!count);
+  return !!f.reviewerId && !!f.dueDay && !dueProblem(f) && (selected || !!count);
 }
 
 export function AssignModal({ target, onClose, onDone }: {
@@ -136,8 +142,13 @@ export function AssignModal({ target, onClose, onDone }: {
 /** The dialog's reviewer picker and due day (with the load / nobody-may-review notes above them). */
 function AssignFields({ f }: { f: AssignForm }) {
   const t = useT(A);
+  const lang = useLang();
   const { data, isLoading, isError } = f.query;
   const nobody = !isLoading && !isError && f.reviewers.length === 0;
+  // S309 UAT F7: an out-of-range day says why Assign is off, next to the field
+  const problem = dueProblem(f);
+  const dueError = problem === "before" ? t("dueTooEarly", formatDay(ictDay(new Date()), lang))
+    : problem === "after" ? t("dueTooLate", formatDay(latestDueDay(), lang)) : undefined;
   return (
     <>
       {isError && <p style={NOTE}>{t("loadFailed")}</p>}
@@ -150,7 +161,7 @@ function AssignFields({ f }: { f: AssignForm }) {
             ))}
           </Select>
         </Field>
-        <Field label={t("dueDate")} hint={data ? t("dueHint", data.due_days) : undefined}>
+        <Field label={t("dueDate")} hint={data ? t("dueHint", data.due_days) : undefined} error={dueError}>
           <DateField value={f.dueDay} onChange={f.setDay} min={ictDay(new Date())} max={latestDueDay()}
             disabled={f.busy} aria-label={t("dueDate")} />
         </Field>

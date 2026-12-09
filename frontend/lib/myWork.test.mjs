@@ -22,7 +22,8 @@ import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
 import {
-  assignForStatus, assignFiltersFor, assignQuery, canAssignUnassigned, policyFromSearch, reviewLinkFromSearch,
+  assignEmpty, assignForStatus, assignFiltersFor, assignQuery, canAssignUnassigned, dueDayProblem, policyFromSearch,
+  reviewLinkFromSearch,
 } from "./reviewPolicy.ts";
 import { erasureTabFromSearch } from "./erasureView.ts";
 
@@ -144,3 +145,20 @@ test("6. AA-1190 bands: work first by band, empty queues folded, watch tiles out
     { key: "supply_drafts", capability: "content.write", filter: {}, available: true, count: 1, oldest_at: null }] }));
   assert.equal(old.bands[0].group, "work");
 });
+
+test("S309 UAT F6: a reviewer filter with nothing in it says what it found nothing of", () => {
+  assert.deepEqual(assignEmpty("me"), { title: "emptyMeTitle", body: "emptyMeBody" });
+  assert.equal(assignEmpty("none").title, "emptyNoneTitle");
+  assert.equal(assignEmpty("late").title, "emptyLateTitle");
+  assert.equal(assignEmpty("today").title, "emptyTodayTitle");
+  assert.equal(assignEmpty("all"), null);     // the queue's own "Review queue is empty"
+});
+
+test("S309 UAT F7: a due day before today or past a year ahead is named, a day in range is not", () => {
+  assert.equal(dueDayProblem("2026-12-08", "2026-12-09", "2027-12-09"), "before");
+  assert.equal(dueDayProblem("2099-01-01", "2026-12-09", "2027-12-09"), "after");
+  assert.equal(dueDayProblem("2026-12-09", "2026-12-09", "2027-12-09"), null);
+  assert.equal(dueDayProblem("2027-12-09", "2026-12-09", "2027-12-09"), null);
+  assert.equal(dueDayProblem("", "2026-12-09", "2027-12-09"), null);
+});
+

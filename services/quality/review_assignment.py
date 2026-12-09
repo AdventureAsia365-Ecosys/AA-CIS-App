@@ -156,11 +156,13 @@ def display_name(row: dict) -> str:
 
 def can_review(row: dict) -> bool:
     """An active staff row may be assigned: its role (built-in, or its custom role while not archived) holds
-    review.act, and it is not a Dev E2E mailbox."""
+    review.act, and it is not a Dev E2E mailbox nor the break-glass account (S309 UAT F7: an emergency sign-in, never
+    a person's daily reviewer; api/services/staff_directory.is_breakglass)."""
     from api.core.e2e_staff import is_e2e_mailbox_address
     from api.core.staff_authz import ROLE_PERMS
+    from api.services.staff_directory import is_breakglass
 
-    if is_e2e_mailbox_address(row.get("email")):
+    if is_e2e_mailbox_address(row.get("email")) or is_breakglass(row.get("username"), row.get("email")):
         return False
     if row.get("custom_role"):
         return not row.get("custom_archived") and REVIEW_ACT in (row.get("custom_caps") or ())

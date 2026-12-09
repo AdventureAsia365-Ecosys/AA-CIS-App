@@ -55,6 +55,20 @@ def test_who_may_review():
     assert not ra.can_review(_row(8, "content", email="e2e@e2e-mail.lumiguides.it.com"))
 
 
+def test_the_break_glass_account_is_never_a_reviewer():
+    """S309 UAT F7: the break-glass sign-in (staff_directory.is_breakglass: its username or one of its addresses) is
+    never offered in Assign, never the default reviewer and never auto-assigned, whatever its role or owner mark."""
+    from api.services.staff_directory import BREAKGLASS_EMAILS, BREAKGLASS_USERNAMES
+
+    by_name = _row(9, "admin", username=sorted(BREAKGLASS_USERNAMES)[0], is_owner=True)
+    by_mail = _row(10, "admin", email=sorted(BREAKGLASS_EMAILS)[0], is_owner=True)
+    assert not ra.can_review(by_name) and not ra.can_review(by_mail)
+    person = _row(11, "admin", is_owner=True)
+    assert ra.can_review(person)
+    ok = [r for r in (by_name, by_mail, person) if ra.can_review(r)]
+    assert ra.default_reviewer(ok, "platform_owner") is person
+
+
 def test_the_default_reviewer_and_its_fallback():
     bo = _row(1, "admin", is_business_owner=True)
     older, newer = _row(2, "admin", is_owner=True), _row(5, "admin", is_owner=True)
