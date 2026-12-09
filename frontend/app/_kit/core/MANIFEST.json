@@ -19,6 +19,7 @@
       "WebVitalsReporter.tsx",
       "check-kit-copy.mjs",
       "eslint-kit.mjs",
+      "eslint-kit-money.mjs",
       "axe-gate.mjs",
       "axe-gate.d.mts",
       "MANIFEST.json"
@@ -152,7 +153,7 @@
       "sha256": "644a79f3cc494d6d79dd6f7655c756397086bd4b917cca16342d6359aa35bb11"
     },
     "check-kit-copy.mjs": {
-      "sha256": "8d56a1775e09c354e68c6c5b63eafef579a86b8079531e3160c5748779f47d9a"
+      "sha256": "35b9dd99138408ba9fe7925e61af90c95a94f752231b6bae56f24c664f000753"
     },
     "csv.ts": {
       "sha256": "3609313353164f3d0089b9e5675248d6a825c8826808b2f6b968ddb750c5189f"
@@ -169,8 +170,11 @@
     "dataTableSearch.ts": {
       "sha256": "6f78eb3a60a81ac4a6c59e7ed52ce8d4006f0e10eb4dc16bccec92450e050c85"
     },
+    "eslint-kit-money.mjs": {
+      "sha256": "7ba55251b7c0eabcfa5b0ff99b6685ca9804d5fae8e2d56e4d79321f9c1cd30a"
+    },
     "eslint-kit.mjs": {
-      "sha256": "562f6967acb85ae237de3281c4d6f37c12c03e179ad73efbf307096652154ad8"
+      "sha256": "35f634b8ae24ef1cd90774f4639509d6b963549beaf10908057075133bbd98c3"
     },
     "focus.css": {
       "sha256": "58049127cffbf94a15bfb4ecd739ee0007e51eb33de36427d602fa0e0c8cac48"
@@ -182,7 +186,7 @@
       "sha256": "91731eae35119804cd80c44ac25f876e77eff926452e4032512340421585a169"
     },
     "format.ts": {
-      "sha256": "69bbd74a454b8a915d69f4d4624d457ccbf74e2483f05d9998fb83316aad8166"
+      "sha256": "c914fd15f40cda91d060ccb5a6a80f1899d3173b4710c5ca9ed4328840518eab"
     },
     "guide.ts": {
       "sha256": "2f98d7ba5a97579d96ab4b77f7e502167714177171ce8392c488c311cfdd2660"

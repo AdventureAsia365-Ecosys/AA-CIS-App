@@ -70,29 +70,46 @@ export interface MoneyOptions {
   compact?: boolean;
 }
 
-/** The digits of `abs` (> 0) in `form`, without sign or code; "<0.01" style below the smallest step. */
-function moneyDigits(abs: number, digits: number, form: MoneyForm, locale: string, compact: boolean): string {
-  const fixed = (d: number, max = d) =>
-    new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: max }).format;
-  if (form === "whole") {
-    if (abs === 0) return fixed(0)(0);
-    if (abs < 1) return `<${fixed(0)(1)}`;
-    if (compact && abs >= 1000) {
-      // Upper-case K / M in English (en-GB writes "12.3k", "1.3m": a lower-case m reads as minutes or metres).
-      const compactLocale = locale === NUMBER_LOCALE.en ? "en" : locale;
-      return new Intl.NumberFormat(compactLocale, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
-    }
-    return fixed(0)(abs);
-  }
+type FixedFormat = (d: number, max?: number) => (n: number) => string;
+
+function fixedFormat(locale: string): FixedFormat {
+  return (d, max = d) => new Intl.NumberFormat(locale, { minimumFractionDigits: d, maximumFractionDigits: max }).format;
+}
+
+/** "whole" form: whole units, "<1" below one, compact ("12.3K") from a thousand when asked. */
+function wholeDigits(abs: number, locale: string, compact: boolean): string {
+  const fixed = fixedFormat(locale);
+  if (abs === 0) return fixed(0)(0);
+  if (abs < 1) return `<${fixed(0)(1)}`;
+  if (!compact || abs < 1000) return fixed(0)(abs);
+  // Upper-case K / M in English (en-GB writes "12.3k", "1.3m": a lower-case m reads as minutes or metres).
+  const compactLocale = locale === NUMBER_LOCALE.en ? "en" : locale;
+  return new Intl.NumberFormat(compactLocale, { notation: "compact", maximumFractionDigits: 1 }).format(abs);
+}
+
+/** "cents" and "unit" forms: the minor units; "<0.01" below one minor unit ("cents"), or up to 4 significant digits
+ *  below one unit ("unit": 0.5 -> "0.50", 0.0123 -> "0.0123", 0.00026 -> "0.00026"). */
+function minorDigits(abs: number, digits: number, form: MoneyForm, locale: string): string {
+  const fixed = fixedFormat(locale);
   if (abs === 0) return fixed(digits)(0);
   if (form === "unit" && abs < 1) {
-    // Up to 4 significant digits, at least the minor units: 0.5 -> "0.50", 0.0123 -> "0.0123", 0.00026 -> "0.00026".
-    const max = Math.min(12, Math.max(digits, Math.ceil(-Math.log10(abs)) + 3));
-    return fixed(digits, max)(abs);
+    return fixed(digits, Math.min(12, Math.max(digits, Math.ceil(-Math.log10(abs)) + 3)))(abs);
   }
   const step = 10 ** -digits;
-  if (form === "cents" && abs < step) return `<${fixed(digits)(step)}`;
-  return fixed(digits)(abs);
+  return abs < step ? `<${fixed(digits)(step)}` : fixed(digits)(abs);
+}
+
+/** "-" for a negative amount, "+" for a positive one when `signed`, nothing for zero. */
+function moneySign(n: number, signed: boolean | undefined): string {
+  if (n === 0) return "";
+  if (n < 0) return "-";
+  return signed ? "+" : "";
+}
+
+/** The digits of `abs` in `form` for the currency `code` ("" = no code: 2 decimals). */
+function moneyBody(abs: number, code: string, form: MoneyForm, locale: string, compact: boolean): string {
+  if (form === "whole") return wholeDigits(abs, locale, compact);
+  return minorDigits(abs, code ? minorUnits(code) : 2, form, locale);
 }
 
 /**
@@ -106,16 +123,12 @@ export function formatMoney(
   lang: UiLang = "en",
   opts: MoneyOptions = {},
 ): string {
-  if (amount === null || amount === undefined || amount === "") return "—";
-  const n = typeof amount === "number" ? amount : Number(amount);
-  if (!Number.isFinite(n)) return "—";
+  const n = toFiniteNumber(amount);
+  if (n === null) return "—";
   const code = (currency || "").toUpperCase().trim();
-  const digits = code ? minorUnits(code) : 2;
   const form = opts.form ?? "cents";
-  const abs = Math.abs(n);
-  const body = moneyDigits(abs, digits, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact);
-  const sign = abs === 0 ? "" : n < 0 ? "-" : opts.signed ? "+" : "";
-  const text = code ? `${sign}${body} ${code}` : `${sign}${body}`;
+  const body = moneyBody(Math.abs(n), code, form, NUMBER_LOCALE[lang] ?? "en-GB", !!opts.compact);
+  const text = `${moneySign(n, opts.signed)}${body}${code ? ` ${code}` : ""}`;
   return form === "unit" && opts.per ? `${text} / ${opts.per}` : text;
 }
 

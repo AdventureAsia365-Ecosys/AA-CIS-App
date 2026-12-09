@@ -79,6 +79,7 @@
 //                            the next/font classes, AA-1199)
 
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { noRawMoney } from "./eslint-kit-money.mjs";
 
 const KIT = "the UI kit (barrel app/_kit, Booking/TripPlanner ui/)";
 const REF = "(root ADR 0016 decision 7)";
@@ -585,107 +586,7 @@ export const RULES = {
     },
   },
 
-  "no-raw-money": {
-    meta: {
-      type: "problem",
-      docs: { description: "No money formatted by hand; use the kit Money / formatMoney / formatUsd (one money rule)" },
-      messages: {
-        kit: "No money formatted by hand ({{what}}): use the kit Money, formatUsd / formatMoney or useFormat().formatUsd, whose form sets the precision (\"cents\" in tables, \"whole\" in tiles, \"unit\" with a unit), from " + `${KIT}. (AA-1248)`,
-      },
-      schema: [],
-    },
-    create: (context) => {
-      const NUMBER_TO_TEXT = new Set(["toFixed", "toLocaleString", "toPrecision"]);
-      const FORMATTER = /^(?:(?:fmt|format|to)?usd\d*|(?:fmt|format)(?:usd|money|price|cost|amount|dollars?)\w*)$/i;
-      const MONEY_NAME = /usd|cost|price|amount|spend|budget|fee|revenue|margin|money|dollar/i;
-      const NOT_MONEY = /pct|percent|ratio|share|count|tokens|calls|_n$|ms$/i;
-      const unwrap = (n) => (n && (n.type === "ChainExpression" || n.type === "TSNonNullExpression"
-        || n.type === "TSAsExpression") ? unwrap(n.expression) : n);
-      /** The name a value is read from: `x`, `r.cost_usd`, `Number(r.cost_usd)`, `(a ?? 0)`; "" when none. */
-      const valueName = (n) => {
-        const e = unwrap(n);
-        if (!e) return "";
-        if (e.type === "Identifier") return e.name;
-        if (e.type === "MemberExpression") {
-          return !e.computed && e.property.type === "Identifier" ? e.property.name : valueName(e.object);
-        }
-        if (e.type === "CallExpression" && e.arguments.length >= 1) return valueName(e.arguments[0]);
-        if (e.type === "LogicalExpression") return valueName(e.left);
-        return "";
-      };
-      /** `x.toFixed(…)` / `x.toLocaleString(…)`: the receiver node, else null. */
-      const numberToText = (n) => {
-        const e = unwrap(n);
-        if (!e || e.type !== "CallExpression") return null;
-        const c = unwrap(e.callee);
-        if (c.type !== "MemberExpression" || c.computed || c.property.type !== "Identifier") return null;
-        return NUMBER_TO_TEXT.has(c.property.name) ? c.object : null;
-      };
-      const isMoneyName = (name) => !!name && MONEY_NAME.test(name) && !NOT_MONEY.test(name);
-      const hasCurrencyStyle = (args) => args.some((a) => a && a.type === "ObjectExpression" && a.properties.some((p) =>
-        p.type === "Property" && !p.computed && ((p.key.type === "Identifier" && p.key.name === "style")
-          || (p.key.type === "Literal" && p.key.value === "style"))
-        && p.value.type === "Literal" && p.value.value === "currency"));
-      const startsWithCode = (text) => /^\s?USD\b/.test(text);
-      const report = (node, what) => context.report({ node, messageId: "kit", data: { what } });
-      const checkFormatterName = (node, name) => {
-        if (name && FORMATTER.test(name)) report(node, `local formatter ${name}`);
-      };
-      return {
-        TemplateLiteral(node) {
-          node.quasis.forEach((q, i) => {
-            if (i >= node.expressions.length) return;
-            const text = q.value.cooked ?? q.value.raw;
-            if (/\$$/.test(text)) report(node, "\"$\" before a value");
-            const next = node.quasis[i + 1];
-            if (next && startsWithCode(next.value.cooked ?? next.value.raw) && numberToText(node.expressions[i])) {
-              report(node, "toFixed / toLocaleString with USD");
-            }
-          });
-        },
-        BinaryExpression(node) {
-          if (node.operator !== "+") return;
-          const l = node.left;
-          const r = node.right;
-          if (l.type === "Literal" && typeof l.value === "string" && /\$$/.test(l.value)
-            && !(r.type === "Literal")) report(node, "\"$\" + a value");
-          if (r.type === "Literal" && typeof r.value === "string" && startsWithCode(r.value) && numberToText(l)) {
-            report(node, "toFixed / toLocaleString with USD");
-          }
-        },
-        CallExpression(node) {
-          const receiver = numberToText(node);
-          if (receiver && isMoneyName(valueName(receiver))) {
-            report(node, `${unwrap(node.callee).property.name} on ${valueName(receiver)}`);
-            return;
-          }
-          const c = unwrap(node.callee);
-          const isLocale = c.type === "MemberExpression" && !c.computed && c.property.type === "Identifier"
-            && c.property.name === "toLocaleString";
-          if (isLocale && hasCurrencyStyle(node.arguments)) report(node, "style: currency");
-          const isIntl = c.type === "MemberExpression" && !c.computed && c.object.type === "Identifier"
-            && c.object.name === "Intl" && c.property.type === "Identifier" && c.property.name === "NumberFormat";
-          if (isIntl && hasCurrencyStyle(node.arguments)) report(node, "style: currency");
-        },
-        NewExpression(node) {
-          const c = unwrap(node.callee);
-          const isIntl = c.type === "MemberExpression" && !c.computed && c.object.type === "Identifier"
-            && c.object.name === "Intl" && c.property.type === "Identifier" && c.property.name === "NumberFormat";
-          if (isIntl && hasCurrencyStyle(node.arguments)) report(node, "style: currency");
-        },
-        FunctionDeclaration(node) {
-          if (node.id) checkFormatterName(node.id, node.id.name);
-        },
-        VariableDeclarator(node) {
-          const init = unwrap(node.init);
-          if (node.id.type === "Identifier" && init
-            && (init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression")) {
-            checkFormatterName(node.id, node.id.name);
-          }
-        },
-      };
-    },
-  },
+  "no-raw-money": noRawMoney(KIT),
 
   "no-raw-font-size": {
     meta: {
