@@ -12,14 +12,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Textarea, apiGet,
+  formatUsd, Badge, Button, ConfirmModal, DataTable, DateText, Drawer, ErrorState, Field, Input, K, Section, Textarea, apiGet,
   apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { BUDGET_ROW_STATE, CONN_BUDGETS as M } from "./connectionBudgets.messages";
 import { usePageAccess } from "./usePageAccess";
 import { useRefusalText } from "./useRefusalText";
 import { useAccountIds } from "../_components/useAwsAccounts";
-import { usd } from "@/lib/aiGateway";
 import {
   BUDGETS_TAB_HREF, CONNECTION_BUDGETS_API, appLabel, budgetOrder, checkDraft, draftOf, rowState,
   type BudgetDraft, type ConnectionBudgetRow, type ConnectionBudgetsResp, type DraftError, type HistoryResp,
@@ -40,25 +39,25 @@ export function useConnectionBudgets() {
 }
 
 function Amount({ value, empty }: { value: number | null | undefined; empty: string }) {
-  return <span style={amountStyle}>{value == null ? empty : usd(value, 2)}</span>;
+  return <span style={amountStyle}>{value == null ? empty : formatUsd(value)}</span>;
 }
 
 function ShareAmount({ row, app }: { row: ConnectionBudgetRow; app: string }) {
   const t = useT(M);
   const share = row.shares[app];
   if (share != null) return <Amount value={share.usd} empty={t("notSet")} />;
-  return <span style={small}>{app === "crm" ? usd(0, 2) : t("inPool")}</span>;
+  return <span style={small}>{app === "crm" ? formatUsd(0) : t("inPool")}</span>;
 }
 
 function ShareNote({ row, app }: { row: ConnectionBudgetRow; app: string }) {
   const t = useT(M);
   if (app === "crm") {
     if (row.crm_state === "in_sync") return null;
-    const money = (v: number | null) => (v == null ? "—" : usd(v, 2));
+    const money = (v: number | null) => (v == null ? "—" : formatUsd(v));
     return <span style={small}>{t("crmCopy", money(row.crm_copy_usd), money(row.crm_setting_usd))}</span>;
   }
   const spent = row.spend[app] ?? 0;
-  return spent > 0 ? <span style={small}>{t("spent", usd(spent, 2))}</span> : null;
+  return spent > 0 ? <span style={small}>{t("spent", formatUsd(spent))}</span> : null;
 }
 
 function ShareCell({ row, app }: { row: ConnectionBudgetRow; app: string }) {
@@ -98,7 +97,7 @@ function useColumns(apps: string[], onEdit: ((r: ConnectionBudgetRow) => void) |
         return (
           <div style={{ display: "grid", gap: SPACE["2xs"], justifyItems: "end" }}>
             <Amount value={cap} empty={t("notSet")} />
-            {cap != null && <span style={small}>{t("poolSpent", usd(r.cis_pool_spent_usd, 2), usd(cap, 2))}</span>}
+            {cap != null && <span style={small}>{t("poolSpent", formatUsd(r.cis_pool_spent_usd), formatUsd(cap))}</span>}
           </div>
         );
       } },
@@ -176,7 +175,7 @@ function BudgetEditor({ row, apps, tightenOnly, onClose }: {
           </Field>
         ))}
         <span role="status" data-testid="conn-budget-remainder" style={{ fontWeight: 600, color: K.ink }}>
-          {check.remainder == null ? "—" : t("remainder", usd(check.remainder, 2))}
+          {check.remainder == null ? "—" : t("remainder", formatUsd(check.remainder))}
         </span>
         <Field label={t("fieldReason")} hint={t("fieldReasonHint")} error={errorText(t, check.errors.reason)}>
           <Textarea value={draft.reason} rows={2} disabled={busy} onChange={(e) => set({ reason: e.target.value })}
@@ -206,7 +205,7 @@ function BudgetHistory({ row, onClose }: { row: ConnectionBudgetRow; onClose: ()
             <li key={`${v.app ?? "total"}-${v.version}`} style={{ display: "grid", gap: SPACE["2xs"] }}>
               <span style={{ fontWeight: 600, color: K.ink }}>
                 {v.app == null ? t("historyTotal") : appLabel(v.app)} · v{v.version} ·{" "}
-                {v.usd == null ? t("historyRemoved") : usd(v.usd, 2)}
+                {v.usd == null ? t("historyRemoved") : formatUsd(v.usd)}
               </span>
               <span style={small}><DateText value={v.valid_from} relative /> · {v.actor}</span>
               <span style={small}>{v.reason}</span>
@@ -309,7 +308,7 @@ export function ConnectionBudgetSummary({ connectionKey }: { connectionKey: stri
           <dt style={small}>{t("colTotal")}</dt><dd style={{ margin: 0 }}><Amount value={row.total.usd} empty="—" /></dd>
           {apps.map((app) => (
             <Pair key={app} label={t("colShare", appLabel(app))}
-              value={row.shares[app]?.usd ?? null} empty={app === "crm" ? usd(0, 2) : t("inPool")} />
+              value={row.shares[app]?.usd ?? null} empty={app === "crm" ? formatUsd(0) : t("inPool")} />
           ))}
           <Pair label={t("colCis")} value={row.cis_remainder_usd} empty="—" />
         </dl>

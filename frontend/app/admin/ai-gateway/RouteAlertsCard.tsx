@@ -18,11 +18,11 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlaskConical, Pencil, Play } from "lucide-react";
 import {
-  Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
+  formatUsd, Badge, Button, Checkbox, ConfirmModal, DataTable, Drawer, Field, Input, K, LinkButton, Section, Select, Spinner,
   Textarea, apiGet, apiSend, mono, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../_kit";
 import { holdChangeNeedsEvidence } from "@/lib/editGate";
-import { isReadOnlyRefusal, usd } from "@/lib/aiGateway";
+import { isReadOnlyRefusal } from "@/lib/aiGateway";
 import {
   DEFAULT_STAGE, POLICY_LIMITS, ROUTE_KEY, ROUTE_POLICY_API, ROUTE_TEST_API, ROUTE_WATCH_API, TEST_MAX_REQUESTS,
   policyBody, policyDraft, policyPath, rungLabel, type Inherit, type PolicyDraft, type PolicyValues, type RoutePolicyResp,
@@ -193,7 +193,7 @@ function RouteTestDrawer({ stages, onClose, onOpenRequest }: {
                   <>
                     <Badge tone={r.fallback_used ? "warning" : "success"} dot={false}>
                       {rungLabel(r.model, r.connection)}</Badge>
-                    <span style={{ fontFamily: mono }}>{usd(r.cost_usd)}</span>
+                    <span style={{ fontFamily: mono }}>{formatUsd(r.cost_usd)}</span>
                     {r.trace_id && <LinkButton onClick={() => onOpenRequest(r.trace_id as string, null)}>
                       {t("open")}</LinkButton>}
                   </>

@@ -9,11 +9,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
-  Badge, DataTable, ErrorState, KpiTile, Section, apiGet, mono, useFormat, type ColumnDef, SPACE, TYPE,
+  formatUsd, Badge, DataTable, ErrorState, KpiTile, Section, apiGet, mono, useFormat, type ColumnDef, SPACE, TYPE,
 } from "../../../_kit";
 import type { Translator } from "../../../_kit/core/i18n";
 import {
-  WEEKLY_LIMIT, claimsShift, evalRunHref, usd, weeklyRows, weeklyTone, weeklyUrl,
+  WEEKLY_LIMIT, claimsShift, evalRunHref, weeklyRows, weeklyTone, weeklyUrl,
   type WeeklyRun, type WeeklyView,
 } from "@/lib/evalRuns";
 import { ER } from "./messages";
@@ -30,7 +30,7 @@ const NO_ROWS: WeeklyRun[] = [];
 function pairedCell(r: WeeklyRun, t: T): React.ReactNode {
   if (r.skipped_reason) {
     return <span style={{ fontSize: TYPE.caption }}>
-      {t("weeklySkipped", r.fits_samples ?? 0, r.planned ?? 0, usd(r.share_usd), usd(r.need_usd))}</span>;
+      {t("weeklySkipped", r.fits_samples ?? 0, r.planned ?? 0, formatUsd(r.share_usd), formatUsd(r.need_usd))}</span>;
   }
   return <span style={{ fontSize: TYPE.caption }}>{t("weeklyPaired", r.paired ?? 0, r.planned ?? 0)}</span>;
 }
@@ -50,7 +50,7 @@ function weeklyColumns(t: T, formatDateTime: (d: string) => string): ColumnDef<W
     { id: "paired", header: t("colPaired"), cell: (c) => pairedCell(c.row.original, t) },
     { id: "claims", header: t("colClaimsShift"), cell: (c) => code(claimsShift(c.row.original)) },
     { id: "bound", header: t("colBound"), cell: (c) => boundCell(c.row.original) },
-    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => code(usd(c.row.original.cost_usd)) },
+    { accessorKey: "cost_usd", header: t("colCost"), cell: (c) => code(formatUsd(c.row.original.cost_usd)) },
     { accessorKey: "created_at", header: t("colCreated"),
       cell: (c) => <span style={{ whiteSpace: "nowrap", fontSize: TYPE.caption }}>
         {formatDateTime(c.row.original.created_at)}</span> },
@@ -61,8 +61,8 @@ function WeeklyTiles({ v, t }: { v: WeeklyView; t: T }) {
   const s = v.settings;
   return (
     <div style={tiles} data-testid="weekly-eval-tiles">
-      <KpiTile size="sm" label={t("weeklyThisWeek", v.this_week.week)} value={usd(v.this_week.spent_usd)}
-        hint={t("weeklyCapLeft", usd(s.cap_usd), usd(v.this_week.left_usd))} />
+      <KpiTile size="sm" label={t("weeklyThisWeek", v.this_week.week)} value={formatUsd(v.this_week.spent_usd, { form: "whole" })}
+        hint={t("weeklyCapLeft", formatUsd(s.cap_usd), formatUsd(v.this_week.left_usd))} />
       <KpiTile size="sm" label={t("weeklySchedule")} value={s.enabled ? t("weeklyOn") : t("weeklyOff")}
         hint={t("weeklyScheduleHint")} />
       <KpiTile size="sm" label={t("weeklySamples")} value={s.items_per_stage} hint={t("weeklySamplesHint")} />

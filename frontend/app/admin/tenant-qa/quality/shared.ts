@@ -291,9 +291,6 @@ export interface PieceLabelBody {
 }
 export type PiecesPage = Paged<PieceRow> & { labels_enabled?: boolean };
 
-export const usd = (n: number | null | undefined) =>
-  n == null ? "—" : n < 0.01 && n > 0 ? `$${n.toFixed(4)}` : `$${n.toFixed(3)}`;
-
 export const fmtTime = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 

@@ -12,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
-  Badge, Button, DataTable, EmptyState, ErrorState, Input, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, sans,
+  formatUsd, Badge, Button, DataTable, EmptyState, ErrorState, Input, K, RADIUS, SkeletonBar, SkeletonStyle, apiGet, sans,
   useFormat, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import { downloadFile, statusTone } from "@/lib/awsBills";
@@ -20,7 +20,7 @@ import {
   BASES, defaultStatementMonth, statementFilename, statementPath, validStatementMonth,
   type Statement, type StatementRow,
 } from "@/lib/costStatement";
-import { currentUtcMonth, usd } from "@/lib/platform";
+import { currentUtcMonth } from "@/lib/platform";
 import { STATEMENT } from "./costStatement.messages";
 
 const STATUS_WORD = { estimated: "statusEstimated", final: "statusFinal", closed: "statusClosed" } as const;
@@ -163,7 +163,7 @@ function RowsTable({ rows, labels }: { rows: StatementRow[]; labels: Statement["
         : t("calls", c.row.original.calls)}</span> },
     { accessorKey: "amount_usd", header: t("colAmount"), meta: { align: "right" },
       cell: (c) => <span style={{ ...num, fontWeight: 600 }} title={c.row.original.amount_exact}>
-        {usd(c.row.original.amount_usd)}</span> },
+        {formatUsd(c.row.original.amount_usd)}</span> },
   ], [t, labels]);
   return (
     <DataTable<StatementRow> tableId="cost-statement" data={rows} columns={columns} getRowId={(r) => r.key}
@@ -179,13 +179,13 @@ function Totals({ st }: { st: Statement }) {
       {BASES.map((b) => (
         <div key={b} style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
           <span style={noteStyle}>{st.basis_labels[b]}</span>
-          <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{usd(st.totals.by_basis[b])}</span>
+          <span style={{ fontVariantNumeric: "tabular-nums", fontWeight: 500 }}>{formatUsd(st.totals.by_basis[b])}</span>
         </div>
       ))}
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], minWidth: 0 }}>
         <span style={noteStyle}>{t("grandTotal")}</span>
         <span data-testid="cost-statement-grand-total" style={{ fontVariantNumeric: "tabular-nums", fontWeight: 700 }}
-          title={st.totals.grand_total_exact}>{usd(st.totals.grand_total)}</span>
+          title={st.totals.grand_total_exact}>{formatUsd(st.totals.grand_total)}</span>
       </div>
     </section>
   );
@@ -216,7 +216,7 @@ function LeftOut({ st }: { st: Statement }) {
       {st.left_out.map((x) => (
         <div key={x.key} style={{ ...noteStyle, display: "flex", justifyContent: "space-between", gap: SPACE.md }}>
           <span><b>{x.name}</b> ({t("calls", x.calls)}): {x.reason}</span>
-          <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{usd(x.amount_usd)}</span>
+          <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatUsd(x.amount_usd)}</span>
         </div>
       ))}
     </section>

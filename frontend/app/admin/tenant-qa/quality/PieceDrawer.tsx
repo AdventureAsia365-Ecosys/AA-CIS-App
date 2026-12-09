@@ -15,12 +15,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { K, mono, Badge, Drawer, StatusBadge, apiGet, useAdminIdentity, useLang, useT, LinkButton, SPACE, TYPE } from "../../../_kit";
+import { formatUsd, K, mono, Badge, Drawer, StatusBadge, apiGet, useAdminIdentity, useLang, useT, LinkButton, SPACE, TYPE } from "../../../_kit";
 import { can } from "@/lib/rbac";
 import { SeedLine, seedSkipText } from "../../_components/SeedLine";
 import { PieceLabelSection } from "./PieceLabel";
 import { AdminEdits, FlaggedSentences, TenantCopyNotice } from "./SentenceActions";
-import { codePointIndex, fmtTime, usd, type Gate, type Highlight, type PieceDetail, type QuestionWithSource, type WriterInput } from "./shared";
+import { codePointIndex, fmtTime, type Gate, type Highlight, type PieceDetail, type QuestionWithSource, type WriterInput } from "./shared";
 import { FindingList } from "./Severity";
 import { SEVERITY_TONE, entrySeverity, findingsOf, markSeverity, severityCounts } from "@/lib/gateSeverity";
 import { D, QUESTION_SOURCE } from "./drawer.messages";
@@ -196,7 +196,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
       <span>{p.seo_title || p.angle_name || t("piece")}</span>
       <span style={{ display: "flex", gap: SPACE.xs, alignItems: "center", fontSize: TYPE.caption, fontWeight: 400, color: K.muted }}>
         <StatusBadge status={p.status === "held" ? "failed" : p.status === "approved" ? "succeeded" : p.status} label={status(p.status)} />
-        {p.tenant_name}{t("pieceMeta", p.channel ?? "", p.attempt_number)} · {usd(p.cost_usd)} · {fmtTime(p.created_at)}
+        {p.tenant_name}{t("pieceMeta", p.channel ?? "", p.attempt_number)} · {formatUsd(p.cost_usd, { form: "unit" })} · {fmtTime(p.created_at)}
       </span>
     </div>
   ) : t("loading");
@@ -300,7 +300,7 @@ export default function PieceDrawer({ pieceId, onClose }: { pieceId: string; onC
             {p.cost_by_stage.length === 0 ? <div style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noCallsPiece")}</div> : (
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: `${SPACE.xs} ${SPACE.lg}`, fontSize: TYPE.caption }}>
                 {p.cost_by_stage.map((c) => (
-                  <Fragment key={`${c.stage}-${c.role}`}><span style={{ fontFamily: mono }}>{c.stage} · {c.role}</span><span>{t("calls", c.calls)}</span><span style={{ fontFamily: mono }}>{usd(c.cost_usd)}</span></Fragment>
+                  <Fragment key={`${c.stage}-${c.role}`}><span style={{ fontFamily: mono }}>{c.stage} · {c.role}</span><span>{t("calls", c.calls)}</span><span style={{ fontFamily: mono }}>{formatUsd(c.cost_usd)}</span></Fragment>
                 ))}
               </div>
             )}

@@ -8,10 +8,10 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge, DataTable, DateText, ErrorState, K, Section, apiGet, mono, useT, type ColumnDef, SPACE, TYPE,
+  formatUsd, Badge, DataTable, DateText, ErrorState, K, Section, apiGet, mono, useT, type ColumnDef, SPACE, TYPE,
 } from "../../_kit";
 import {
-  EXPERIMENTS_API, usd, verdictTone, type EvalRunRow, type ExperimentsResp, type PromptVersionRow,
+  EXPERIMENTS_API, verdictTone, type EvalRunRow, type ExperimentsResp, type PromptVersionRow,
 } from "@/lib/aiGateway";
 import { EXPERIMENTS } from "./experiments.messages";
 
@@ -85,7 +85,7 @@ function EvalRuns({ data, loading }: { data?: ExperimentsResp["eval_runs"]; load
         </span>
       ) },
     { id: "cost", header: t("colCost"), accessorFn: (r) => r.cost_usd ?? -1, meta: { align: "right" },
-      cell: (c) => <span style={{ fontFamily: mono }}>{usd(c.row.original.cost_usd)}</span> },
+      cell: (c) => <span style={{ fontFamily: mono }}>{formatUsd(c.row.original.cost_usd)}</span> },
     { id: "when", header: t("colWhen"), accessorFn: (r) => r.created_at ?? "",
       cell: (c) => <span style={{ whiteSpace: "nowrap" }}><DateText value={c.row.original.created_at} relative /></span> },
   ], [t]);
