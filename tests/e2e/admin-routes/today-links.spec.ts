@@ -81,6 +81,13 @@ const ERASURE_SETTINGS = {
   traveller_scans: [], tenant_checklist: [], traveller_checklist: [],
 };
 
+// S309 UAT D1: Photos draws its tabs once its summary has loaded (an invented, empty catalogue); the Tours list with
+// the cover filter answers the tile's own number.
+const PHOTOS_SUMMARY = { countries: [], totals: { photos: 0, with_file: 0, with_tour: 0, unmatched: 0, rejected: 0,
+  errors: 0, tours_covered: 0, active_tours: 9, source_bytes: 0, destinations: 0, destinations_with_cover: 0,
+  manual: 0, tour_folders: 0 }, last_job: null, last_scheduled: null };
+const NO_COVER_LIST = { tours: [], with_photos: 0, total: 9, cover: "missing" };
+
 const EMPTY_REVIEW_PAGE = { data: [], pagination: { total: 0, page: 1, page_size: 25 }, facets: { countries: [], policy_reviews: 0 } };
 
 const policySelect = (page: Page) => page.getByRole("combobox", { name: "Elephant riding policy" });
@@ -95,6 +102,9 @@ const UI_CHECKS: Partial<Record<MyWorkKey, (page: Page) => Promise<void>>> = {
   settings_to_approve: async (page) => { await expect(page.getByTestId("settings-pending-only")).toBeVisible(); },
   review_waiting: async (page) => { await expect(policySelect(page)).toHaveValue("none"); },
   review_held_by_policy: async (page) => { await expect(policySelect(page)).toHaveValue("elephant_riding"); },
+  tours_without_cover: async (page) => {
+    await expect(page.getByTestId("photos-cover-missing-total")).toHaveText("9 live tours without a cover photo");
+  },
 };
 
 test.describe.configure({ mode: "parallel" });
@@ -109,6 +119,8 @@ test.beforeEach(async ({ context, baseURL, page }) => {
   await page.route("**/api/admin/my-work/summary*", (r) => r.fulfill({ status: 200, json: SUMMARY }));
   await page.route("**/api/admin/review-queue?*", (r) => r.fulfill({ status: 200, json: EMPTY_REVIEW_PAGE }));
   await page.route("**/api/admin/job-runner/erasure", (r) => r.fulfill({ status: 200, json: ERASURE_SETTINGS }));
+  await page.route("**/api/admin/photos/summary", (r) => r.fulfill({ status: 200, json: PHOTOS_SUMMARY }));
+  await page.route("**/api/admin/photos/tour-coverage?*", (r) => r.fulfill({ status: 200, json: NO_COVER_LIST }));
 });
 
 /** Records the same-origin /api/* reads (path + query) and waits until none has been in flight for a while. */
