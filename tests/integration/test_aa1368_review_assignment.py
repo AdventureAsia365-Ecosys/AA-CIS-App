@@ -7,7 +7,8 @@ the row and one audit row, skips closed rows; the list route's assignee / due fi
 daily pass assigns the unassigned pending rows to the default reviewer and writes one bell row per reviewer and day
 (a second pass the same day writes none) and shows only to its reviewer; "all unassigned" covers only the page view;
 assign skips another tenant's row; the reject route appends the fix note in its own claim and writes one
-review.decided audit row (the JWT route too); the My work tile counts the caller's rows. Each test runs in one
+review.decided audit row (the JWT route too); the My work tile counts the caller's rows, and its late / due today
+equal the page's due filters (the cross-app count, registry due 'dated'). Each test runs in one
 transaction that is rolled back. Invented names only.
 """
 import json
@@ -196,6 +197,36 @@ async def test_the_list_filters_and_the_assignment_view(conn, no_secret):
     tile = await admin_my_work._review_assigned(conn, admin_my_work.Viewer(role="content", perms=frozenset(),
                                                                            staff_id=me))
     assert tile["count"] == 2
+
+
+@pytest.mark.asyncio
+async def test_the_assigned_tile_counts_late_and_due_today_like_the_page(conn, no_secret):
+    """workqueue.counts.v1 (registry due 'dated'): the assigned tile's late / due today equal the rows the page lists
+    with ?assignee=me&due=late|today for the same person, and the serve queue passes them on."""
+    from api.services import workqueue_counts as wc
+
+    me, other = await _staff(conn, "Bram Quell", "content"), await _staff(conn, "Odile Venn", "content")
+    late, today, later, theirs = [await _review_row(conn) for _ in range(4)]
+    await ra.assign(conn, [late], assignee_id=me, due_at=NOW - timedelta(hours=1), actor="admin:test")
+    await ra.assign(conn, [today], assignee_id=me, due_at=ra.end_of_day(ra.ict_day(NOW)), actor="admin:test")
+    await ra.assign(conn, [later], assignee_id=me, due_at=ra.end_of_day(ra.ict_day(NOW) + timedelta(days=3)),
+                    actor="admin:test")
+    await ra.assign(conn, [theirs], assignee_id=other, due_at=NOW - timedelta(hours=2), actor="admin:test")
+    no_secret.setattr(admin_pipeline, "staff_id_of", lambda _r: me)
+    req = _req(conn)
+    pages = {due: await admin_pipeline.admin_review_queue(req, x_admin_secret="x", assignee="me", due=due,
+                                                          page_size=50) for due in ("late", "today")}
+    assert [r["id"] for r in pages["late"]["data"]] == [late] and [r["id"] for r in pages["today"]["data"]] == [today]
+    got = await admin_my_work._review_assigned(conn, admin_my_work.Viewer(role="content", perms=frozenset(),
+                                                                          staff_id=me))
+    assert (got["count"], got["late"], got["due_today"]) == (3, 1, 1)
+    tile = next(t for t in admin_my_work.TILES if t.key == "review_assigned_to_me")
+    queue = wc._queue(tile, got, True)
+    assert (queue["counted"], queue["late"], queue["due_today"], queue["band"]) == (3, 1, 1, "decide")
+    # a team queue never passes late / due today on (registry due 'none')
+    waiting = await admin_my_work._review_waiting(conn, admin_my_work.Viewer(role="content", perms=frozenset()))
+    team = wc._queue(next(t for t in admin_my_work.TILES if t.key == "review_waiting"), waiting, True)
+    assert team["late"] is None and team["due_today"] is None and "late" not in waiting
 
 
 @pytest.mark.asyncio

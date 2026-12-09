@@ -1,7 +1,7 @@
 {
   "registry": "workqueue.registry.v1",
   "contract": "workqueue.counts.v1",
-  "about": "The closed enum of queue keys per app for workqueue.counts.v1 (root ADR 0025 decision 6.1). Per key: its band (late, due_today, decide, do, watch), whether it counts toward the Today total, the English label the consuming Today shows, the path on the owning app's host and the static query of that list (the consumer builds the link from its configured peer host; peers never send links), and due: 'overdue' when every item counted is late (late = counted, due_today null) or 'none' (no due-date concept: late and due_today null). A serving app answers only its own keys, in this order, each only for a person who may act on it; a consumer drops a key it does not find here. The root file is the source; CIS, Booking and Partner each keep a byte copy at docs/contracts/rules/ and test their keys against it. Partner keys come with the Partner staff Today (its queues list is empty until then).",
+  "about": "The closed enum of queue keys per app for workqueue.counts.v1 (root ADR 0025 decision 6.1). Per key: its band (late, due_today, decide, do, watch), whether it counts toward the Today total, the English label the consuming Today shows, the path on the owning app's host and the static query of that list (the consumer builds the link from its configured peer host; peers never send links), and due: 'overdue' when every item counted is late (late = counted, due_today null), 'dated' when each item carries its own deadline (late = items past it, due_today = items due by 23:59 ICT today and not late, both integers) or 'none' (no due-date concept: late and due_today null). Counts are answered per caller (the queues this person may act on); a per-person key counts only the items assigned to the caller (Booking my_open_cases, CIS review_assigned_to_me) and its label says so. A serving app answers only its own keys, in this order, each only for a person who may act on it; a consumer drops a key it does not find here. The root file is the source; CIS, Booking and Partner each keep a byte copy at docs/contracts/rules/ and test their keys against it. Partner keys come with the Partner staff Today (its queues list is empty until then).",
   "bands": [
     "late",
     "due_today",
@@ -41,6 +41,16 @@
             "tab": "offboarding"
           },
           "due": "none"
+        },
+        "review_assigned_to_me": {
+          "band": "decide",
+          "counts_toward_total": false,
+          "label": "Review Queue: assigned to you",
+          "path": "/admin/review",
+          "query": {
+            "assignee": "me"
+          },
+          "due": "dated"
         },
         "review_waiting": {
           "band": "decide",

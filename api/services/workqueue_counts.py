@@ -6,8 +6,11 @@ for that person in CIS, counts only:
 - **Queues.** The My work tiles the person may act on (:func:`api.routers.admin_my_work.tiles_for`, the same capability,
   role and business-owner rules), each counted by the tile's own counter, which runs the WHERE of the list page the tile
   opens. A queue is answered only when its key is in the registry (:data:`QUEUES`, the CIS block of the root file
-  ``docs/contracts/rules/workqueue.registry.v1.json``, byte copy in this repo; a test keeps the two in step). CIS has no
-  due-date concept: ``late`` and ``due_today`` are null.
+  ``docs/contracts/rules/workqueue.registry.v1.json``, byte copy in this repo; a test keeps the two in step). The
+  queues have no due-date concept (``late`` and ``due_today`` null), except the per-person ``review_assigned_to_me``
+  (AA-1368, registry due ``dated``, :data:`DATED`): its rows carry the reviewer's own deadline, so it answers how many
+  are late and how many fall due today (the Review Queue's ``?due=late`` / ``?due=today`` for the same person). The
+  person is the staff row the route resolved (``Viewer.staff_id``), so "assigned to me" is the caller's own rows.
 - **Read only.** Every counter runs inside one ``READ ONLY`` transaction with ``statement_timeout``
   :data:`STATEMENT_TIMEOUT_MS` (a write is refused by the database itself); each counter in its own savepoint, so a
   counter that times out or meets a missing table answers ``available: false`` and the others still count.
@@ -65,6 +68,7 @@ QUEUES: dict[str, str] = {
     "settings_to_approve": "decide",
     "compliance_exceptions_to_approve": "decide",
     "erasure_to_approve": "decide",
+    "review_assigned_to_me": "decide",
     "review_waiting": "decide",
     "supply_drafts": "do",
     "supply_no_description": "do",
@@ -75,6 +79,10 @@ QUEUES: dict[str, str] = {
     "place_cards_to_review": "watch",
     "tours_without_cover": "watch",
 }
+# Registry due ``dated`` (AA-1368): the queues whose rows carry their own deadline, so ``late`` and ``due_today`` are
+# counts (the counter answers them); every other key is due ``none`` (null). A test keeps this set in step with the
+# registry and with the My work tiles that read their own deadline (``Tile.own_due``).
+DATED: frozenset[str] = frozenset({"review_assigned_to_me"})
 
 # The admin settings (CIS 534), full keys so the settings lint finds their reader.
 SERVE_ENABLED = "cis.platform.workqueue.serve_enabled"
@@ -195,9 +203,12 @@ def _count(value: Any) -> Optional[int]:
     return max(0, min(MAX_COUNT, number))
 
 
-def _queue(tile: Tile, counted: Optional[int], available: bool) -> dict:
-    return {"key": tile.key, "band": QUEUES[tile.key], "counted": counted if available else None,
-            "late": None, "due_today": None, "available": available}
+def _queue(tile: Tile, got: Optional[dict], available: bool) -> dict:
+    dated = available and tile.key in DATED
+    got = got or {}
+    return {"key": tile.key, "band": QUEUES[tile.key], "counted": _count(got.get("count")) if available else None,
+            "late": _count(got.get("late")) if dated else None,
+            "due_today": _count(got.get("due_today")) if dated else None, "available": available}
 
 
 async def count_queues(pool: Any, viewer: Viewer) -> list[dict]:
@@ -225,7 +236,7 @@ async def count_queues(pool: Any, viewer: Viewer) -> list[dict]:
                                    error=type(exc).__name__)
                     out.append(_queue(tile, None, False))
                     continue
-                out.append(_queue(tile, _count(got.get("count")), True))
+                out.append(_queue(tile, got, True))
     return out
 
 

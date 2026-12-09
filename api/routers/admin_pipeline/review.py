@@ -211,15 +211,33 @@ def _assignment_where(where: list[str], params: list, *, assignee: Optional[str]
 
 
 async def review_queue_summary(conn, *, status: str = "pending", policy: Optional[str] = None,
-                               assignee: Optional[str] = None, viewer_id: Optional[str] = None) -> dict:
+                               assignee: Optional[str] = None, viewer_id: Optional[str] = None,
+                               with_due: bool = False) -> dict:
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
-    of them was queued. Same FROM / WHERE as the page's total."""
+    of them was queued. Same FROM / WHERE as the page's total.
+
+    AA-1368: ``with_due`` also answers ``late`` and ``due_today``, the rows the page lists with ``?due=late`` and
+    ``?due=today`` on top of the same filters (the same instants as :func:`_assignment_where`: late = past ``due_at``,
+    due today = not late and due by 23:59 ICT today); the cross-app count of the assigned tile reads them
+    (workqueue.counts.v1, registry due ``dated``)."""
     from_where, params = review_queue_from(status=status, policy=policy, assignee=assignee, viewer_id=viewer_id)
-    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest, min(rq.due_at) AS due "
+    due_sql = ""
+    if with_due:
+        from services.quality import review_assignment as ra
+        now = ra.utc_now()
+        params = [*params, now, ra.end_of_day(ra.ict_day(now))]
+        n, eod = len(params) - 1, len(params)
+        due_sql = (f", count(*) FILTER (WHERE rq.review_status = 'pending' AND rq.due_at < ${n}) AS late"
+                   f", count(*) FILTER (WHERE rq.review_status = 'pending' AND rq.due_at >= ${n}"
+                   f" AND rq.due_at <= ${eod}) AS due_today")
+    row = await conn.fetchrow(f"SELECT count(*) AS n, min(rq.created_at) AS oldest, min(rq.due_at) AS due{due_sql} "
                               f"{from_where}", *params)
     # AA-1368: ``due_at`` is the earliest reviewer deadline of these rows (CIS 533), the band of the assigned tile
-    return {"count": int(row["n"] or 0), "oldest_at": row["oldest"], "due_at": row["due"]}
+    out = {"count": int(row["n"] or 0), "oldest_at": row["oldest"], "due_at": row["due"]}
+    if with_due:
+        out.update(late=int(row["late"] or 0), due_today=int(row["due_today"] or 0))
+    return out
 
 
 def review_queue_from(*, status: str = "pending", policy: Optional[str] = None, assignee: Optional[str] = None,

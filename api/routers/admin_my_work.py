@@ -117,7 +117,7 @@ async def _review_waiting(conn, _viewer: Viewer) -> dict:
 
 async def _review_assigned(conn, viewer: Viewer) -> dict:
     from api.routers.admin_pipeline.review import review_queue_summary
-    return await review_queue_summary(conn, status="pending", assignee="me", viewer_id=viewer.staff_id)
+    return await review_queue_summary(conn, status="pending", assignee="me", viewer_id=viewer.staff_id, with_due=True)
 
 
 async def _review_held(conn, _viewer: Viewer) -> dict:
