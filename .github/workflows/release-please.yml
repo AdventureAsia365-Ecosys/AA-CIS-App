@@ -7,10 +7,21 @@ name: Release Please
 # The release PR is opened with the aa-ecosys-ci-bot GitHub App token, not GITHUB_TOKEN: a PR opened by
 # GITHUB_TOKEN does not trigger workflows, so the required checks would never run on it. GITHUB_TOKEN gets
 # contents: read only; every write (branch, PR, label, tag, release) is done by the App token.
+#
+# A red run is visible beyond GitHub's e-mail (AA-1271; S300 audit: Booking's release job was red for days with no
+# issue and no tag): job "report" keeps ONE open issue labelled release-please-red, opened on the first red run of main,
+# commented on each further red run, closed by the next green one. `gh issue list --label release-please-red` is the
+# probe. Test it with Run workflow on main and "drill" ticked: the release job fails before release-please runs (no
+# token, no PR, no tag), the issue opens; the next push to main (or a run without the drill) closes it.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      drill:
+        description: "Fail on purpose before release-please runs (tests the release-please-red issue)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,6 +38,13 @@ jobs:
     environment: ci-bot
     if: github.ref == 'refs/heads/main'
     steps:
+      # AA-1271: the one-time test of the report job below; nothing else in this job runs.
+      - name: Drill (fail on purpose)
+        if: ${{ inputs.drill }}
+        run: |
+          echo "::error::Drill: failing on purpose before release-please runs (tests the release-please-red issue)"
+          exit 1
+
       - name: Mint the CI bot App token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -77,3 +95,51 @@ jobs:
           else
             echo "Nothing to release" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # One open issue labelled release-please-red while the release job is red on main (opened, then commented on), closed
+  # by a green run. Only this job may write, and only issues; it reads nothing from the repository (no checkout).
+  report:
+    name: Report the result (issue release-please-red)
+    needs: release-please
+    # Only a run of main speaks for main; the release job skips itself on another ref.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "Release Please is red on main"
+      RESULT: ${{ needs.release-please.result }}
+      EVENT: ${{ github.event_name }}
+      DRILL: ${{ inputs.drill || false }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open, comment on or close the release-please-red issue
+        run: |
+          set -euo pipefail
+          [ "$RESULT" = "skipped" ] && exit 0
+          N=$(gh issue list --label release-please-red --state open --limit 50 --json number,title \
+            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$N" ]; then
+              gh issue close "$N" --comment "Green again on \`${GITHUB_SHA::7}\` ($EVENT): $RUN_URL"
+              echo "- release-please green: closed #$N" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
+          BODY="Release Please on \`${GITHUB_SHA::7}\` ended **$RESULT** ($EVENT, drill: $DRILL): $RUN_URL
+
+          Read the failed step first (token mint: the ci-bot environment secret or App id; release-please: the config,
+          the manifest or a conflicting release PR). No release PR is updated and no tag is made while this is red.
+          The next green run on main closes this issue."
+          if [ -n "$N" ]; then
+            gh issue comment "$N" --body "$BODY"
+          else
+            gh label create release-please-red --color B60205 --force \
+              --description "The Release Please workflow is red on main"
+            N=$(gh issue create --title "$TITLE" --label release-please-red --body "$BODY" | sed -nE 's#.*/issues/([0-9]+)$#\1#p')
+          fi
+          echo "::warning::release-please red: issue #$N (label release-please-red)"
+          echo "- release-please red: issue #$N (label release-please-red)" >> "$GITHUB_STEP_SUMMARY"
