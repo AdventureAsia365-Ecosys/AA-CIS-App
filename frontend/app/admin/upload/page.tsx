@@ -1300,16 +1300,18 @@ function TourContentTab() {
 
             <div style={{ display: "flex", alignItems: "center", gap: SPACE.lg, marginBottom: space(5) }}>
               <div>
-                <label style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: SPACE.xs }}>
+                {/* AA-1230 (axe "label", S310): the visible label names the input (htmlFor / id) and the range hint
+                    describes it; before, the label sat next to an unnamed number box. */}
+                <label htmlFor="upload-max-tours" style={{ fontSize: TYPE.caption, fontWeight: 600, color: K.muted, display: "block", marginBottom: SPACE.xs }}>
                   {t("maxTours")}
                 </label>
                 <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
-                  <Input type="number" min={1} max={500} value={maxTours}
+                  <Input id="upload-max-tours" aria-describedby="upload-max-tours-hint" type="number" min={1} max={500} value={maxTours}
                     onChange={e => setMaxTours(Math.min(500, Math.max(1, Number(e.target.value))))}
                     style={{ width: 90, padding: `${SPACE.sm} ${SPACE.sm}`, borderRadius: 7,
                       border: `1px solid ${K.line}`, background: K.card,
                       fontSize: TYPE.small, color: K.ink, fontFamily: sans }} />
-                  <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("minMax")}</span>
+                  <span id="upload-max-tours-hint" style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("minMax")}</span>
                 </div>
               </div>
             </div>
