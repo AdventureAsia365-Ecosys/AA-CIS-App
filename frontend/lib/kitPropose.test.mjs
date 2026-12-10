@@ -10,7 +10,8 @@
 //   4. PendingBand: nothing when empty; one row per proposal with who / when / reason / who it waits for; Withdraw only
 //      for the maker, Approve / Reject only for a second person who may decide and only when wired; the fold; a
 //      read-only session hides the actions;
-//   5. Vietnamese text and the barrel exports.
+//   5. Vietnamese text and the barrel exports;
+//   6. the kit Drawer gives Escape to the top dialog only (a ProposeDrawer opened over another drawer).
 // Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -27,6 +28,7 @@ const ts = require("typescript");
 
 let dir;
 let P; // ProposeDrawer module
+let D; // Drawer module
 let B; // PendingBand module
 let R; // ReadOnly module
 let I; // useI18n module
@@ -48,6 +50,7 @@ before(async () => {
   }
   P = await import(pathToFileURL(join(dir, "ProposeDrawer.mjs")).href);
   B = await import(pathToFileURL(join(dir, "PendingBand.mjs")).href);
+  D = await import(pathToFileURL(join(dir, "Drawer.mjs")).href);
   R = await import(pathToFileURL(join(dir, "ReadOnly.mjs")).href);
   I = await import(pathToFileURL(join(dir, "useI18n.mjs")).href);
   React = require("react");
@@ -106,6 +109,16 @@ test("pendingActions: Withdraw for the maker, Approve / Reject for a second pers
   assert.deepEqual(B.pendingActions({}, all), { withdraw: false, approve: false, reject: false });
   assert.deepEqual(B.pendingActions({ canApprove: true }, { withdraw: true, approve: true, reject: false }),
     { withdraw: false, approve: true, reject: false });
+});
+
+test("isTopDialog: Escape belongs to the last open modal dialog only (a drawer over a drawer)", () => {
+  const under = { id: "calendar" };
+  const over = { id: "propose" };
+  const doc = (list) => ({ querySelectorAll: () => list });
+  assert.equal(D.isTopDialog(over, doc([under, over])), true);
+  assert.equal(D.isTopDialog(under, doc([under, over])), false);
+  assert.equal(D.isTopDialog(under, doc([under])), true);
+  assert.equal(D.isTopDialog(under, doc([])), true);
 });
 
 // ── ProposeDrawer ───────────────────────────────────────────────────────────────────────────────────────────────
