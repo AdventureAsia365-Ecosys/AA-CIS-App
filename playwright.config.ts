@@ -57,7 +57,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /(smoke|cognito|admin-evidence|admin-routes|visual)\//,
+      testIgnore: /(smoke|cognito|admin-evidence|admin-routes|visual|ux-measure)\//,
       use: { ...devices['Desktop Chrome'] },
     },
     {
@@ -133,6 +133,22 @@ export default defineConfig({
         screenshot: 'off',
         trace: 'off',
         video: 'off',
+      },
+    },
+    // AA-1299 (S309 decision D11) — the UX measurement (tests/e2e/ux-measure, .github/workflows/ux-measure.yml): the main
+    // staff journeys walked on the deployed admin as the read-only E2E content account, clicks and time per step
+    // counted (ux-measure/journey.ts) into tests/e2e/results/ux-measure/*.json + .md, the input of the root per-release
+    // table (tools/ux/ux_report.py). Signed in by the smoke setup (E2ECOGNITO=1 + the read-only mailbox role, main only).
+    // No retries (a failed walk is kept in the file as a failed run), one worker, en-US (the selectors read English).
+    {
+      name: 'ux-measure',
+      testMatch: /ux-measure\/.*\.spec\.ts$/,
+      dependencies: ['smoke-setup'],
+      retries: 0,
+      timeout: 240000,
+      use: {
+        ...devices['Desktop Chrome'], locale: 'en-US', viewport: { width: 1440, height: 900 },
+        screenshot: 'off', trace: 'off', video: 'off',
       },
     },
     {
