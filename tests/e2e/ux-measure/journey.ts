@@ -14,7 +14,8 @@
 // - Each wait has its own cap (lesson S220: never networkidle, every wait bounded).
 // - Read-only: a journey stops at the decision point (the decision bar, the Publish button) and never presses it.
 // - The file carries counts, times, step names and page paths only: no names, no e-mail, no query strings, no cookie
-//   or token; a path segment with a digit (an id from the data) is written "<id>". An error message is cut to its first line and 300 characters.
+//   or token; a path segment with a digit (an id from the data) is written "<id>". An error message is cut to its
+//   first line and 300 characters.
 import fs from 'fs';
 import path from 'path';
 import type { Locator, Page } from '@playwright/test';
@@ -81,9 +82,27 @@ export function pathOnly(url: string): string {
 export function shortError(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e);
   // Playwright messages carry ANSI colours and a call log after the first line.
-  // eslint-disable-next-line no-control-regex
   const first = text.replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0].trim();
   return first.slice(0, 300);
+}
+
+/** Wait until React has attached its handlers to the element (its DOM node carries a __reactProps key). */
+export async function hydrated(target: Locator, timeoutMs = STEP_TIMEOUT_MS): Promise<void> {
+  const el = await target.first().elementHandle({ timeout: timeoutMs });
+  if (!el) throw new Error('hydrated: the element is not on the page');
+  await el.evaluate(
+    (node, ms) =>
+      new Promise<void>((resolve, reject) => {
+        const start = Date.now();
+        const tick = () => {
+          if (Object.keys(node).some((k) => k.startsWith('__reactProps'))) return resolve();
+          if (Date.now() - start > ms) return reject(new Error('not hydrated in time'));
+          setTimeout(tick, 50);
+        };
+        tick();
+      }),
+    timeoutMs,
+  );
 }
 
 /** One walk of a journey. */
@@ -94,11 +113,19 @@ export class JourneyRun {
 
   constructor(private readonly page: Page) {}
 
-  /** Open the start page (no click: the sign-in or a link lands there) and wait until `ready` shows. */
-  async land(name: string, url: string, ready: Locator, timeoutMs = STEP_TIMEOUT_MS): Promise<void> {
+  /**
+   * Open the start page (no click: the sign-in or a link lands there) and wait until `ready` shows. `interactive`: an
+   * element the next click needs; the step also waits until React has hydrated it (a click before hydration does
+   * nothing, so the person would wait for it too).
+   */
+  async land(
+    name: string, url: string, ready: Locator, opts: { interactive?: Locator; timeoutMs?: number } = {},
+  ): Promise<void> {
+    const timeoutMs = opts.timeoutMs ?? STEP_TIMEOUT_MS;
     const t0 = Date.now();
     await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
     await ready.first().waitFor({ state: 'visible', timeout: timeoutMs });
+    if (opts.interactive) await hydrated(opts.interactive, timeoutMs);
     this.push(name, 0, 0, Date.now() - t0);
   }
 
@@ -197,6 +224,10 @@ function median(values: number[]): number {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
+function seconds(ms: number): string {
+  return (ms / 1000).toFixed(1);
+}
+
 /** The run summary for the job log and the artifact (the root report recomputes it from the JSON). */
 export function markdown(file: UxFile): string {
   const lines = [
@@ -207,14 +238,14 @@ export function markdown(file: UxFile): string {
   ];
   for (const j of file.journeys) {
     const ok = j.runs.filter((r) => r.ok);
-    const clicks = [...new Set(ok.map((r) => r.clicks))];
+    const clicks = [...new Set(ok.map((r) => r.clicks))].join(' / ') || '-';
+    const fields = ok.length ? String(ok[0].fields) : '-';
+    const time = ok.length ? seconds(median(ok.map((r) => r.ms))) : '-';
     const steps = ok.length
-      ? ok[0].steps.map((s, i) => `${s.name} ${(median(ok.map((r) => r.steps[i]?.ms ?? 0)) / 1000).toFixed(1)}`).join('; ')
+      ? ok[0].steps.map((s, i) => `${s.name} ${seconds(median(ok.map((r) => r.steps[i]?.ms ?? 0)))}`).join('; ')
       : j.runs.map((r) => r.error ?? '').filter(Boolean)[0] ?? '';
-    lines.push(
-      `| ${j.title} | ${j.role} | ${ok.length}/${j.runs.length} | ${clicks.join(' / ') || '-'} | ` +
-        `${ok.length ? ok[0].fields : '-'} | ${ok.length ? (median(ok.map((r) => r.ms)) / 1000).toFixed(1) : '-'} | ${steps} |`,
-    );
+    const runs = `${ok.length}/${j.runs.length}`;
+    lines.push(`| ${j.title} | ${j.role} | ${runs} | ${clicks} | ${fields} | ${time} | ${steps} |`);
   }
   return `${lines.join('\n')}\n`;
 }
