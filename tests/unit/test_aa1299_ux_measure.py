@@ -47,11 +47,27 @@ def test_workflow_runs_after_a_successful_admin_deploy_of_main_and_on_dispatch()
     job = wf["jobs"]["measure"]
     assert "github.ref == 'refs/heads/main'" in job["if"]
     assert "github.event.workflow_run.conclusion == 'success'" in job["if"]
+    assert "github.event.workflow_run.head_branch == 'main'" in job["if"]
     assert job["environment"] == "e2e"
     assert job["concurrency"]["group"] == "e2e-cognito"
     assert job["concurrency"]["cancel-in-progress"] is False
     assert wf["permissions"] == {"contents": "read"}
     assert job["permissions"] == {"contents": "read", "id-token": "write"}
+
+
+def test_a_fork_pull_request_deploy_run_never_starts_the_measurement():
+    # "Deploy Admin Dev" also runs (build only) on pull_request: a fork PR from the fork's own `main` ends as success
+    # with head_branch 'main'. The job checks out workflow_run.head_sha with id-token: write, so it must also require a
+    # push event of this repository.
+    job = _workflow()["jobs"]["measure"]
+    cond = " ".join(job["if"].split())
+    assert "github.event.workflow_run.event == 'push'" in cond
+    assert "github.event.workflow_run.head_repository.full_name == github.repository" in cond
+
+
+def test_the_install_step_runs_no_dependency_install_script():
+    install = next(s for s in _steps() if s.get("name", "").startswith("Install dependencies"))
+    assert "--ignore-scripts" in install["run"]
 
 
 def test_the_mailbox_role_comes_after_every_install_step():

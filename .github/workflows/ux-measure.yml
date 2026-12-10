@@ -41,11 +41,17 @@ jobs:
     # Pinned (S252): Playwright does not support Chromium on ubuntu 26.04 yet.
     runs-on: ubuntu-24.04
     # The mailbox role trusts refs/heads/main + environment e2e only (a workflow_run runs on the default branch).
-    # workflow_run: only after a deploy of main that succeeded (a failed deploy left the old build).
+    # workflow_run: only after a push deploy of main in this repo that succeeded (a failed deploy left the old build).
+    # head_branch alone is not enough: "Deploy Admin Dev" also runs on pull_request, and a fork PR opened from the
+    # fork's own `main` ends as success with head_branch 'main'; this job checks out workflow_run.head_sha and holds
+    # id-token: write, so it must only ever run a commit of this repo's main (the event and head repository checks).
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'))
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
     environment: e2e
     timeout-minutes: 20
     permissions:
@@ -75,9 +81,10 @@ jobs:
           package-manager-cache: false
 
       # `npm install`, not `npm ci`: the repo root's package-lock.json is gitignored (S220 lesson). Before the AWS
-      # credentials: no third-party install code runs with the mailbox role.
+      # credentials, and --ignore-scripts: the OIDC request token is in the environment of every step of this job, so
+      # no dependency install script runs here (Playwright needs none; its browser comes from the next step).
       - name: Install dependencies (repo root — Playwright lives here)
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --ignore-scripts
 
       - name: Install Playwright browser (chromium)
         run: npx playwright install --with-deps chromium
