@@ -123,10 +123,10 @@
       "sha256": "48334a5ede1a65855f7e60a5b2cc62b1bc01b58bbdf194efd4acbbc0144112be"
     },
     "PendingBand.tsx": {
-      "sha256": "ffb1e988fefb13b0b1aea91079cdf205aa562497370c7b7e6e95e1822d0aa1d4"
+      "sha256": "9bbe5c5900315a72d2d9e64db1fea0ff3e427bc871ef823dec983abfd7226de7"
     },
     "ProposeDrawer.tsx": {
-      "sha256": "d679859a664e77351634cb0dc1084ee8ae0f93f2fb3551c8208a49cba4b2f3af"
+      "sha256": "795cd1c35ebf180e21cb391abe2ac6603dfa20f394ec61cfc91661c3a4863f83"
     },
     "Providers.tsx": {
       "sha256": "bbcd0aea4a7b76cad7098c1f6329fd8f137a25281767e75fc8c3d3c39887cfb2"
@@ -282,7 +282,7 @@
       "sha256": "55ca5d632f4ddd27b6c4e8b9ebcc1ae8392c6c1d4040d4a23852eba7e68f4d30"
     },
     "propose.messages.ts": {
-      "sha256": "ebb766efc17adb7c23062c82ee27f899be1f409bc889c7fe728c560c40b1b497"
+      "sha256": "788a75984f58e56676fd37765274cedc690cdf932b46aa8a06a7b09fdeb39e6c"
     },
     "roleGate.messages.ts": {
       "sha256": "ee3addd15f7ad374f00bf9455ff55560f64ae0d3e44e2321a4d29bbc7f4313aa"

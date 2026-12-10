@@ -49,6 +49,7 @@ who approves, the API error, and a fixed footer **Cancel / Submit for approval**
 | `onSubmit({ reason, approver })` | The trimmed reason ("" when none) and the named approver (null = anyone) |
 | `busy`, `error`, `dirty` | The mutation state, its error, and whether typed changes would be lost |
 | `gate` | `{ allowed, role, holder, action }`: the body goes inside a RoleGate (need "change") |
+| `onSaveDraft`, `draftLabel` | When the API keeps drafts: a "Save as draft" button beside Submit (it replaces a "Submit for approval now" checkbox) |
 | `submitLabel` | Only when "Submit for approval" is wrong for the case |
 
 Rules:
@@ -85,11 +86,12 @@ second person").
 | Row action | Shown when | What happens |
 |---|---|---|
 | Withdraw | `mine` and `onWithdraw` | Confirm "Withdraw this proposal?" naming it, then `onWithdraw` |
-| Approve | `canApprove`, not `mine`, and `onApprove` | Confirm "Approve this change?" (`approveConsequence` replaces the kit sentence), then `onApprove` |
+| Approve | `canApprove`, not `mine`, and `onApprove` | Confirm "Approve this change?", then `onApprove` |
 | Reject | `canApprove`, not `mine`, and `onReject` | Confirm with a required reason, then `onReject(item, reason)` |
 | Open | `onOpen` | The page opens the proposal (its drawer or row) |
 
-All three decisions end a pending row for good, so each sits behind a confirm (the safe-write rule: confirm what
+`consequences` replaces the kit's consequence sentence of a confirm with the app's rule ("Its day stays taken: enter
+the corrected row with another day"). All three decisions end a pending row for good, so each sits behind a confirm (the safe-write rule: confirm what
 cannot be undone, Undo for what can). They are write controls: a read-only session sees the rows and no action. A row
 of someone else's proposal that the viewer may not decide shows no action. More than `max` rows (default 3, a display
 fold) fold behind "Show all n". The handler may return a promise: the row's buttons are off until it settles. The

@@ -9,6 +9,7 @@ export const PROPOSE_MESSAGES = defineMessages(
   {
     submit: "Submit for approval",
     submitting: "Submitting…",
+    saveDraft: "Save as draft",
     cancel: "Cancel",
     preview: "What changes",
     reason: "Why this change",
@@ -43,6 +44,7 @@ export const PROPOSE_MESSAGES = defineMessages(
   {
     submit: "Gửi để duyệt",
     submitting: "Đang gửi…",
+    saveDraft: "Lưu nháp",
     cancel: "Huỷ",
     preview: "Những gì thay đổi",
     reason: "Lý do thay đổi",

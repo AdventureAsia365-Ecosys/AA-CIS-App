@@ -15,7 +15,8 @@
 // What it draws, top to bottom: the title ("Propose …"), the object band (what the change is on), the fields
 // (children), the preview of the change ("What changes": a kit ChangeDiff of `change`, or the page's own `preview`
 // node), the reason field, who approves (a select of `approvers` when the app names them, else the "who can approve"
-// line), the error, and a fixed footer "Cancel / Submit for approval". Closing with typed changes (`dirty` or a typed
+// line), the error, and a fixed footer "Cancel / Submit for approval" ("Save as draft" too when the API keeps drafts:
+// `onSaveDraft`). Closing with typed changes (`dirty` or a typed
 // reason) asks first with the kit confirm, never `window.confirm`.
 //
 // Built on the safe-write layer (AA-1240): `gate` wraps the body in a RoleGate (need="change": readable, not
@@ -83,6 +84,10 @@ export type ProposeDrawerProps = {
   /** Who can approve, in the app's words ("Another pricing manager or the business owner"); a kit default otherwise. */
   whoCanApprove?: ReactNode;
   onSubmit: (answer: ProposeAnswer) => void;
+  /** When the API keeps drafts: a "Save as draft" button beside Submit (same answer; nothing goes to an approver). */
+  onSaveDraft?: (answer: ProposeAnswer) => void;
+  /** Default "Save as draft". */
+  draftLabel?: string;
   /** Default "Submit for approval". */
   submitLabel?: string;
   busy?: boolean;
@@ -120,7 +125,7 @@ export function approverOptions(approvers: ProposeApprover[], required: boolean,
 export function ProposeDrawer(props: ProposeDrawerProps) {
   const {
     open, onClose, title, object, objectLabel, intro, children, change, preview, reason, approvers, gate,
-    approverRequired = false, whoCanApprove, onSubmit, submitLabel, busy = false, error, dirty = false,
+    approverRequired = false, whoCanApprove, onSubmit, onSaveDraft, draftLabel, submitLabel, busy = false, error, dirty = false,
     width = 520, testId = "propose-drawer", initialFocusRef,
   } = props;
   const t = useT(PROPOSE_MESSAGES);
@@ -135,9 +140,10 @@ export function ProposeDrawer(props: ProposeDrawerProps) {
   const blocked = proposeBlocked({ busy, reason: why ?? false, text, approverRequired: approverRequired && !!approvers, approver });
   const typedReason = !!why && text.trim() !== (why.initial ?? "").trim();
 
+  const answer = (): ProposeAnswer => ({ reason: text.trim(), approver: approvers && approver ? approver : null });
   const submit = () => {
     if (!writable || blocked) return;
-    onSubmit({ reason: text.trim(), approver: approvers && approver ? approver : null });
+    onSubmit(answer());
   };
 
   // Close, asking first when something typed would be lost. One question at a time (Escape while it is open).
@@ -204,6 +210,11 @@ export function ProposeDrawer(props: ProposeDrawerProps) {
         footer={
           <>
             <Button variant="ghost" onClick={() => void requestClose()} disabled={busy}>{t("cancel")}</Button>
+            {writable && onSaveDraft && (
+              <Button variant="secondary" onClick={() => onSaveDraft(answer())} disabled={busy} testId={`${testId}-draft`}>
+                {draftLabel ?? t("saveDraft")}
+              </Button>
+            )}
             {writable && (
               <Button variant="primary" onClick={submit} disabled={blocked} testId={`${testId}-submit`}>
                 {busy ? t("submitting") : (submitLabel ?? t("submit"))}

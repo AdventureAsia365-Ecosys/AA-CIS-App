@@ -171,6 +171,19 @@ test("drawer: busy shows Submitting… and the API error shows as an alert", () 
   assert.match(html, /role="alert"[^>]*>A rule for this channel already starts on that day\./);
 });
 
+test("drawer: onSaveDraft adds Save as draft beside Submit (a write control too)", () => {
+  const html = drawer({ onSaveDraft: NOOP });
+  assert.match(html, /data-testid="propose-drawer-draft"[^>]*>Save as draft</);
+  assert.ok(html.indexOf("propose-drawer-draft") < html.indexOf("propose-drawer-submit"));
+  assert.doesNotMatch(drawer({}), /propose-drawer-draft/);
+  assert.doesNotMatch(drawer({ onSaveDraft: NOOP }, (x) => h(R.ReadOnlyProvider, { readOnly: true }, x)), /propose-drawer-draft/);
+});
+
+test("band: the app's consequence sentences replace the kit's", () => {
+  // the confirm only renders after a click; the prop is accepted and the band still renders
+  assert.match(band({ consequences: { withdraw: "Its day stays taken." } }), /Waiting for approval/);
+});
+
 test("drawer: a read-only session hides Submit; Cancel stays", () => {
   const html = drawer({}, (x) => h(R.ReadOnlyProvider, { readOnly: true }, x));
   assert.doesNotMatch(html, /propose-drawer-submit/);

@@ -57,8 +57,8 @@ export type PendingBandProps = {
   onApprove?: (item: PendingItem) => void | Promise<unknown>;
   /** Reject asks for a reason (required) and passes it. */
   onReject?: (item: PendingItem, reason: string) => void | Promise<unknown>;
-  /** The consequence line of the Approve confirm, when the app's rule differs from the kit's default sentence. */
-  approveConsequence?: ReactNode;
+  /** The consequence line of each confirm, when the app's rule differs from the kit's sentence ("Its day stays taken"). */
+  consequences?: { withdraw?: ReactNode; approve?: ReactNode; reject?: ReactNode };
   /** Rows shown before "Show all n" (default 3: a display fold, not a business limit). */
   max?: number;
   /** The id whose action is running (the app's mutation); its buttons are off. */
@@ -82,7 +82,7 @@ export function pendingActions(item: Pick<PendingItem, "mine" | "canApprove">, w
 }
 
 export function PendingBand({
-  items, title, objectLabel, onWithdraw, onApprove, onReject, approveConsequence, max = 3, busyId = null, error,
+  items, title, objectLabel, onWithdraw, onApprove, onReject, consequences, max = 3, busyId = null, error,
   testId = "pending-band",
 }: PendingBandProps) {
   const t = useT(PROPOSE_MESSAGES);
@@ -104,15 +104,15 @@ export function PendingBand({
   const ask = async (item: PendingItem, kind: "withdraw" | "approve" | "reject") => {
     const common = { object: item.title, objectLabel, testId: `${testId}-confirm` };
     if (kind === "withdraw" && onWithdraw) {
-      const ok = await confirm({ ...common, title: t("withdrawTitle"), consequence: t("withdrawConsequence"),
+      const ok = await confirm({ ...common, title: t("withdrawTitle"), consequence: consequences?.withdraw ?? t("withdrawConsequence"),
         confirmLabel: t("withdraw") });
       if (ok) await run(item, () => onWithdraw(item));
     } else if (kind === "approve" && onApprove) {
       const ok = await confirm({ ...common, title: t("approveTitle"),
-        consequence: approveConsequence ?? t("approveConsequence"), confirmLabel: t("approve") });
+        consequence: consequences?.approve ?? t("approveConsequence"), confirmLabel: t("approve") });
       if (ok) await run(item, () => onApprove(item));
     } else if (kind === "reject" && onReject) {
-      const ok = await confirm({ ...common, title: t("rejectTitle"), consequence: t("rejectConsequence"),
+      const ok = await confirm({ ...common, title: t("rejectTitle"), consequence: consequences?.reject ?? t("rejectConsequence"),
         confirmLabel: t("reject"), destructive: true, reason: { label: t("rejectReason"), required: true } });
       if (ok) await run(item, () => onReject(item, ok.reason));
     }
