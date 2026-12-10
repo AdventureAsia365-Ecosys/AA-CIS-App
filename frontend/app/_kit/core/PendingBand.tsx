@@ -23,6 +23,7 @@ import { Callout } from "./Callout";
 import { DateText } from "./DateText";
 import { useConfirm } from "./Modal";
 import { WriteOnly } from "./ReadOnly";
+import type { Translator } from "./i18n";
 import { PROPOSE_MESSAGES } from "./propose.messages";
 import { K, SPACE, TYPE } from "./tokens";
 import { useT } from "./useI18n";
@@ -81,112 +82,139 @@ export function pendingActions(item: Pick<PendingItem, "mine" | "canApprove">, w
   return { withdraw: !!item.mine && wired.withdraw, approve: decide && wired.approve, reject: decide && wired.reject };
 }
 
-export function PendingBand({
-  items, title, objectLabel, onWithdraw, onApprove, onReject, consequences, max = 3, busyId = null, error,
-  testId = "pending-band",
-}: PendingBandProps) {
+type PendingKind = "withdraw" | "approve" | "reject";
+
+const CONFIRM_KEYS = {
+  withdraw: { title: "withdrawTitle", consequence: "withdrawConsequence" },
+  approve: { title: "approveTitle", consequence: "approveConsequence" },
+  reject: { title: "rejectTitle", consequence: "rejectConsequence" },
+} as const;
+
+/** The confirm of one row action: its title, consequence (the app's sentence first), label, and for Reject the
+ *  required reason field. */
+function confirmFor(kind: PendingKind, t: Translator<typeof PROPOSE_MESSAGES.en>, own: PendingBandProps["consequences"]) {
+  const keys = CONFIRM_KEYS[kind];
+  const base = { title: t(keys.title), consequence: own?.[kind] ?? t(keys.consequence), confirmLabel: t(kind) };
+  return kind === "reject" ? { ...base, destructive: true, reason: { label: t("rejectReason"), required: true } } : base;
+}
+
+export function PendingBand(props: PendingBandProps) {
+  const { items, objectLabel, testId = "pending-band" } = props;
   const t = useT(PROPOSE_MESSAGES);
   const { confirm, confirmDialog } = useConfirm();
   const [expanded, setExpanded] = useState(false);
   const [running, setRunning] = useState<string | null>(null);
   if (items.length === 0) return confirmDialog;
-  const shown = visiblePending(items, max, expanded);
-  const wired = { withdraw: !!onWithdraw, approve: !!onApprove, reject: !!onReject };
+  const max = props.max ?? 3;
+  const handlers = { withdraw: props.onWithdraw, approve: props.onApprove, reject: props.onReject };
+  const wired = { withdraw: !!handlers.withdraw, approve: !!handlers.approve, reject: !!handlers.reject };
 
-  const run = async (item: PendingItem, action: () => void | Promise<unknown>) => {
+  const ask = async (item: PendingItem, kind: PendingKind) => {
+    const ok = await confirm({ ...confirmFor(kind, t, props.consequences), object: item.title, objectLabel,
+      testId: `${testId}-confirm` });
+    if (!ok) return;
     setRunning(item.id);
     try {
-      await action();
+      await (kind === "reject" ? props.onReject?.(item, ok.reason) : handlers[kind]?.(item));
     } finally {
       setRunning(null);
-    }
-  };
-  const ask = async (item: PendingItem, kind: "withdraw" | "approve" | "reject") => {
-    const common = { object: item.title, objectLabel, testId: `${testId}-confirm` };
-    if (kind === "withdraw" && onWithdraw) {
-      const ok = await confirm({ ...common, title: t("withdrawTitle"), consequence: consequences?.withdraw ?? t("withdrawConsequence"),
-        confirmLabel: t("withdraw") });
-      if (ok) await run(item, () => onWithdraw(item));
-    } else if (kind === "approve" && onApprove) {
-      const ok = await confirm({ ...common, title: t("approveTitle"),
-        consequence: consequences?.approve ?? t("approveConsequence"), confirmLabel: t("approve") });
-      if (ok) await run(item, () => onApprove(item));
-    } else if (kind === "reject" && onReject) {
-      const ok = await confirm({ ...common, title: t("rejectTitle"), consequence: consequences?.reject ?? t("rejectConsequence"),
-        confirmLabel: t("reject"), destructive: true, reason: { label: t("rejectReason"), required: true } });
-      if (ok) await run(item, () => onReject(item, ok.reason));
     }
   };
 
   return (
     <>
-      <Callout tone="warning" role="status" testId={testId} title={title ? title(items.length) : t("bandTitle", items.length)}
+      <Callout tone="warning" role="status" testId={testId} title={props.title ? props.title(items.length) : t("bandTitle", items.length)}
         actions={items.length > max ? (
-          <LinkButton onClick={() => setExpanded((v) => !v)} testId={`${testId}-more`} aria-expanded={expanded}>
-            {expanded ? t("showFewer") : t("showAll", items.length)}
-          </LinkButton>
+          <MoreLink expanded={expanded} count={items.length} onToggle={() => setExpanded((v) => !v)} testId={`${testId}-more`} />
         ) : undefined}>
         <ul style={{ listStyle: "none", margin: `${SPACE.xs} 0 0`, padding: 0, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
-          {shown.map((item) => (
+          {visiblePending(items, max, expanded).map((item) => (
             <PendingRow key={item.id} item={item} actions={pendingActions(item, wired)} testId={`${testId}-row`}
-              busy={busyId === item.id || running === item.id} onAction={(kind) => void ask(item, kind)} />
+              busy={props.busyId === item.id || running === item.id} onAction={(kind) => void ask(item, kind)} />
           ))}
         </ul>
-        {error != null && error !== false && error !== "" && (
-          <p role="alert" style={{ margin: `${SPACE.sm} 0 0`, color: K.danger }}>{error}</p>
-        )}
+        <ErrorLine error={props.error} />
       </Callout>
       {confirmDialog}
     </>
   );
 }
 
+function MoreLink({ expanded, count, onToggle, testId }: { expanded: boolean; count: number; onToggle: () => void; testId: string }) {
+  const t = useT(PROPOSE_MESSAGES);
+  return (
+    <LinkButton onClick={onToggle} testId={testId} aria-expanded={expanded}>
+      {expanded ? t("showFewer") : t("showAll", count)}
+    </LinkButton>
+  );
+}
+
+function ErrorLine({ error }: { error: ReactNode }) {
+  if (error == null || error === false || error === "") return null;
+  return <p role="alert" style={{ margin: `${SPACE.sm} 0 0`, color: K.danger }}>{error}</p>;
+}
+
+type RowActions = { withdraw: boolean; approve: boolean; reject: boolean };
+
 function PendingRow({ item, actions, busy, onAction, testId }: {
   item: PendingItem;
-  actions: { withdraw: boolean; approve: boolean; reject: boolean };
+  actions: RowActions;
   busy: boolean;
-  onAction: (kind: "withdraw" | "approve" | "reject") => void;
+  onAction: (kind: PendingKind) => void;
   testId: string;
 }) {
-  const t = useT(PROPOSE_MESSAGES);
-  const who = item.mine ? t("byYou") : item.by ? t("by", item.by) : null;
-  const waits = item.approver ? t("waitingFor", item.approver) : t("waitingAnyone");
-  const any = actions.withdraw || actions.approve || actions.reject || !!item.onOpen;
   return (
     <li data-testid={testId} data-pending-id={item.id} style={{
       display: "flex", flexWrap: "wrap", alignItems: "center", gap: `${SPACE.xs} ${SPACE.md}`, minWidth: 0,
       paddingTop: SPACE.sm, borderTop: `1px solid ${K.line}`,
     }}>
-      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
-        <div style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>{item.title}</div>
-        <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", gap: `0 ${SPACE.sm}` }}>
-          {who && <span>{who}</span>}
-          {item.at && <DateText value={item.at} withTime />}
-          <span>{waits}</span>
-        </div>
-        {item.reason && (
-          <div style={{ fontSize: TYPE.caption, color: K.body, overflowWrap: "anywhere" }}>{t("reasonLine", item.reason)}</div>
-        )}
-      </div>
-      {any && (
-        <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
-          {item.onOpen && <LinkButton onClick={item.onOpen}>{t("open")}</LinkButton>}
-          <WriteOnly>
-            {actions.withdraw && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => onAction("withdraw")}
-                testId={`${testId}-withdraw`}>{t("withdraw")}</Button>
-            )}
-            {actions.reject && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAction("reject")}
-                testId={`${testId}-reject`}>{t("reject")}</Button>
-            )}
-            {actions.approve && (
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => onAction("approve")}
-                testId={`${testId}-approve`}>{t("approve")}</Button>
-            )}
-          </WriteOnly>
-        </div>
-      )}
+      <PendingRowText item={item} />
+      <PendingRowActions item={item} actions={actions} busy={busy} onAction={onAction} testId={testId} />
     </li>
+  );
+}
+
+/** What is proposed, who proposed it and when, who it waits for, the reason. */
+function PendingRowText({ item }: { item: PendingItem }) {
+  const t = useT(PROPOSE_MESSAGES);
+  const who = item.mine ? t("byYou") : item.by ? t("by", item.by) : null;
+  return (
+    <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+      <div style={{ fontWeight: 600, color: K.ink, overflowWrap: "anywhere" }}>{item.title}</div>
+      <div style={{ fontSize: TYPE.caption, color: K.muted, display: "flex", flexWrap: "wrap", gap: `0 ${SPACE.sm}` }}>
+        {who && <span>{who}</span>}
+        {item.at && <DateText value={item.at} withTime />}
+        <span>{item.approver ? t("waitingFor", item.approver) : t("waitingAnyone")}</span>
+      </div>
+      {item.reason && (
+        <div style={{ fontSize: TYPE.caption, color: K.body, overflowWrap: "anywhere" }}>{t("reasonLine", item.reason)}</div>
+      )}
+    </div>
+  );
+}
+
+const ORDER: { kind: PendingKind; variant: "secondary" | "ghost" | "primary" }[] = [
+  { kind: "withdraw", variant: "secondary" },
+  { kind: "reject", variant: "ghost" },
+  { kind: "approve", variant: "primary" },
+];
+
+/** Open (a link, for everyone), then the write controls the viewer may use (hidden in a read-only session). */
+function PendingRowActions({ item, actions, busy, onAction, testId }: {
+  item: PendingItem; actions: RowActions; busy: boolean; onAction: (kind: PendingKind) => void; testId: string;
+}) {
+  const t = useT(PROPOSE_MESSAGES);
+  const shown = ORDER.filter((a) => actions[a.kind]);
+  if (!shown.length && !item.onOpen) return null;
+  return (
+    <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+      {item.onOpen && <LinkButton onClick={item.onOpen}>{t("open")}</LinkButton>}
+      <WriteOnly>
+        {shown.map((a) => (
+          <Button key={a.kind} size="sm" variant={a.variant} disabled={busy} onClick={() => onAction(a.kind)}
+            testId={`${testId}-${a.kind}`}>{t(a.kind)}</Button>
+        ))}
+      </WriteOnly>
+    </div>
   );
 }

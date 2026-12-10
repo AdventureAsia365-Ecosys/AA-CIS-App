@@ -122,120 +122,164 @@ export function approverOptions(approvers: ProposeApprover[], required: boolean,
   return required ? list : [{ value: "", label: anyLabel }, ...list];
 }
 
-export function ProposeDrawer(props: ProposeDrawerProps) {
-  const {
-    open, onClose, title, object, objectLabel, intro, children, change, preview, reason, approvers, gate,
-    approverRequired = false, whoCanApprove, onSubmit, onSaveDraft, draftLabel, submitLabel, busy = false, error, dirty = false,
-    width = 520, testId = "propose-drawer", initialFocusRef,
-  } = props;
+/** The reason field's settings: on (optional) unless the page passes `reason={false}`. Pure. */
+export function reasonOf(reason: ProposeReason | false | undefined): ProposeReason | null {
+  return reason === false ? null : (reason ?? {});
+}
+
+/** True when the maker typed a reason beyond its starting text (closing would lose it). Pure. */
+function reasonTyped(why: ProposeReason | null, text: string): boolean {
+  return !!why && text.trim() !== (why.initial ?? "").trim();
+}
+
+/** The picked approver, or null for "anyone" (and when the app offers no list). Pure. */
+function pickedApprover(approvers: ProposeApprover[] | undefined, picked: string): string | null {
+  return approvers && picked ? picked : null;
+}
+
+/** The drawer's state: the reason and approver typed since it opened, whether Submit shows and is on, and the close
+ *  that asks first when something typed would be lost (one question at a time: Escape while it is open). */
+function useProposeState(p: ProposeDrawerProps) {
   const t = useT(PROPOSE_MESSAGES);
-  // The reason field is on unless the page says `reason={false}` (it has its own note field).
-  const why: ProposeReason | null = reason === false ? null : (reason ?? {});
-  const readOnly = useReadOnly();
+  const why = reasonOf(p.reason);
+  const writable = proposeWritable(p.gate, useReadOnly());
   const { confirm, confirmDialog } = useConfirm();
-  const [text, setText] = useOpenState(open, why?.initial ?? "");
-  const [approver, setApprover] = useOpenState(open, "");
+  const [text, setText] = useOpenState(p.open, why?.initial ?? "");
+  const [approver, setApprover] = useOpenState(p.open, "");
   const asking = useRef(false);
-  const writable = proposeWritable(gate, readOnly);
-  const blocked = proposeBlocked({ busy, reason: why ?? false, text, approverRequired: approverRequired && !!approvers, approver });
-  const typedReason = !!why && text.trim() !== (why.initial ?? "").trim();
-
-  const answer = (): ProposeAnswer => ({ reason: text.trim(), approver: approvers && approver ? approver : null });
+  const busy = !!p.busy;
+  const blocked = proposeBlocked({ busy, reason: why ?? false, text, approverRequired: !!p.approverRequired && !!p.approvers, approver });
+  const answer = (): ProposeAnswer => ({ reason: text.trim(), approver: pickedApprover(p.approvers, approver) });
   const submit = () => {
-    if (!writable || blocked) return;
-    onSubmit(answer());
+    if (writable && !blocked) p.onSubmit(answer());
   };
-
-  // Close, asking first when something typed would be lost. One question at a time (Escape while it is open).
-  const requestClose = async () => {
+  const lose = (!!p.dirty || reasonTyped(why, text)) && writable;
+  const close = async () => {
     if (busy || asking.current) return;
-    if ((dirty || typedReason) && writable) {
+    if (lose) {
       asking.current = true;
       const ok = await confirm({
         title: t("discardTitle"), consequence: t("discardBody"), confirmLabel: t("discard"),
-        cancelLabel: t("keepEditing"), destructive: true, testId: `${testId}-discard`,
+        cancelLabel: t("keepEditing"), destructive: true, testId: `${p.testId ?? "propose-drawer"}-discard`,
       });
       asking.current = false;
       if (!ok) return;
     }
-    onClose();
+    p.onClose();
   };
+  return { why, writable, blocked, busy, text, setText, approver, setApprover, answer, submit, close, confirmDialog };
+}
 
-  const body = (
+type ProposeState = ReturnType<typeof useProposeState>;
+
+export function ProposeDrawer(props: ProposeDrawerProps) {
+  const s = useProposeState(props);
+  const testId = props.testId ?? "propose-drawer";
+  const close = () => void s.close();
+  return (
+    <>
+      <Drawer open={props.open} onClose={close} title={props.title} width={props.width ?? 520} testId={testId}
+        initialFocusRef={props.initialFocusRef}
+        footer={<ProposeFooter p={props} s={s} testId={testId} onCancel={close} />}>
+        <ProposeContent p={props} s={s} testId={testId} />
+      </Drawer>
+      {s.confirmDialog}
+    </>
+  );
+}
+
+/** The fixed footer: Cancel, then the write controls (Save as draft when the API keeps drafts, Submit for approval). */
+function ProposeFooter({ p, s, testId, onCancel }: { p: ProposeDrawerProps; s: ProposeState; testId: string; onCancel: () => void }) {
+  const t = useT(PROPOSE_MESSAGES);
+  const onDraft = s.writable ? p.onSaveDraft : undefined;
+  return (
+    <>
+      <Button variant="ghost" onClick={onCancel} disabled={s.busy}>{t("cancel")}</Button>
+      {onDraft && (
+        <Button variant="secondary" onClick={() => onDraft(s.answer())} disabled={s.busy} testId={`${testId}-draft`}>
+          {p.draftLabel ?? t("saveDraft")}
+        </Button>
+      )}
+      {s.writable && (
+        <Button variant="primary" onClick={s.submit} disabled={s.blocked} testId={`${testId}-submit`}>
+          {s.busy ? t("submitting") : (p.submitLabel ?? t("submit"))}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** The body: the object band, the intro, then the form (inside the RoleGate when the page gives one). */
+function ProposeContent({ p, s, testId }: { p: ProposeDrawerProps; s: ProposeState; testId: string }) {
+  const form = <ProposeForm p={p} s={s} />;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
+      {p.object != null && <ObjectBand label={p.objectLabel}>{p.object}</ObjectBand>}
+      {p.intro != null && <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{p.intro}</p>}
+      {p.gate ? (
+        <RoleGate allowed={p.gate.allowed} role={p.gate.role} holder={p.gate.holder} action={p.gate.action} testId={`${testId}-gate`}>
+          {form}
+        </RoleGate>
+      ) : form}
+    </div>
+  );
+}
+
+/** The form: the fields, "What changes", the reason, who approves, the API error. */
+function ProposeForm({ p, s }: { p: ProposeDrawerProps; s: ProposeState }) {
+  const t = useT(PROPOSE_MESSAGES);
+  return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        s.submit();
       }}
       style={{ display: "flex", flexDirection: "column", gap: SPACE.lg, fontFamily: sans, minWidth: 0 }}
     >
-      {children}
-      {(change || preview) && <ProposePreview change={change} preview={preview} label={t("preview")} />}
-      {why && (
-        <Field label={why.label ?? t("reason")} required={why.required}>
-          <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={why.maxLength ?? 500}
-            placeholder={why.placeholder ?? t("reasonPlaceholder")} data-kit-propose="reason" />
-        </Field>
-      )}
-      {approvers ? (
-        <Field label={t("approver")} required={approverRequired}>
-          <Select value={approver} onChange={(e) => setApprover(e.target.value)} data-kit-propose="approver"
-            options={approverOptions(approvers, approverRequired, t("anyApprover"))}
-            placeholder={approverRequired ? t("approver") : undefined} />
-        </Field>
-      ) : (
-        <WhoCanApprove>{whoCanApprove ?? t("whoCanApprove")}</WhoCanApprove>
-      )}
-      {error != null && error !== false && error !== "" && (
-        <div role="alert" data-kit-propose="error" style={{
-          padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`,
-          borderLeft: `4px solid ${K.danger}`, background: K.dangerSoft, color: K.danger, fontSize: TYPE.small,
-          overflowWrap: "anywhere",
-        }}>{error}</div>
-      )}
+      {p.children}
+      {(p.change || p.preview) && <ProposePreview change={p.change} preview={p.preview} label={t("preview")} />}
+      {s.why && <ReasonField why={s.why} text={s.text} onText={s.setText} />}
+      <ApproverField p={p} value={s.approver} onPick={s.setApprover} />
+      <ErrorNote error={p.error} />
       {/* Enter in a one-line field submits; the footer button calls submit itself (it sits outside the form). */}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form>
   );
+}
 
+function ReasonField({ why, text, onText }: { why: ProposeReason; text: string; onText: (v: string) => void }) {
+  const t = useT(PROPOSE_MESSAGES);
   return (
-    <>
-      <Drawer
-        open={open}
-        onClose={() => void requestClose()}
-        title={title}
-        width={width}
-        testId={testId}
-        initialFocusRef={initialFocusRef}
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => void requestClose()} disabled={busy}>{t("cancel")}</Button>
-            {writable && onSaveDraft && (
-              <Button variant="secondary" onClick={() => onSaveDraft(answer())} disabled={busy} testId={`${testId}-draft`}>
-                {draftLabel ?? t("saveDraft")}
-              </Button>
-            )}
-            {writable && (
-              <Button variant="primary" onClick={submit} disabled={blocked} testId={`${testId}-submit`}>
-                {busy ? t("submitting") : (submitLabel ?? t("submit"))}
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, minWidth: 0 }}>
-          {object != null && <ObjectBand label={objectLabel}>{object}</ObjectBand>}
-          {intro != null && <p style={{ margin: 0, fontSize: TYPE.small, color: K.muted }}>{intro}</p>}
-          {gate ? (
-            <RoleGate allowed={gate.allowed} role={gate.role} holder={gate.holder} action={gate.action}
-              testId={`${testId}-gate`}>
-              {body}
-            </RoleGate>
-          ) : body}
-        </div>
-      </Drawer>
-      {confirmDialog}
-    </>
+    <Field label={why.label ?? t("reason")} required={why.required}>
+      <Textarea value={text} onChange={(e) => onText(e.target.value)} rows={2} maxLength={why.maxLength ?? 500}
+        placeholder={why.placeholder ?? t("reasonPlaceholder")} data-kit-propose="reason" />
+    </Field>
+  );
+}
+
+/** Who approves: a select of the app's `approvers`, else the "who can approve" line. */
+function ApproverField({ p, value, onPick }: { p: ProposeDrawerProps; value: string; onPick: (v: string) => void }) {
+  const t = useT(PROPOSE_MESSAGES);
+  if (!p.approvers) return <WhoCanApprove>{p.whoCanApprove ?? t("whoCanApprove")}</WhoCanApprove>;
+  const required = !!p.approverRequired;
+  return (
+    <Field label={t("approver")} required={required}>
+      <Select value={value} onChange={(e) => onPick(e.target.value)} data-kit-propose="approver"
+        options={approverOptions(p.approvers, required, t("anyApprover"))}
+        placeholder={required ? t("approver") : undefined} />
+    </Field>
+  );
+}
+
+/** The API's answer under the form; nothing when there is none. */
+function ErrorNote({ error }: { error: ReactNode }) {
+  if (error == null || error === false || error === "") return null;
+  return (
+    <div role="alert" data-kit-propose="error" style={{
+      padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: RADIUS.md, border: `1px solid ${K.line}`,
+      borderLeft: `4px solid ${K.danger}`, background: K.dangerSoft, color: K.danger, fontSize: TYPE.small,
+      overflowWrap: "anywhere",
+    }}>{error}</div>
   );
 }
 
