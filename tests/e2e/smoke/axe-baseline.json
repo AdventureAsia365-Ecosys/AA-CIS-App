@@ -41,11 +41,6 @@
         "selector": "li[aria-current=\"step\"] > div:nth-child(n) > span"
       },
       {
-        "rule": "label",
-        "hash": "c166a5e4c5325ef4",
-        "selector": "input[type=\"number\"]"
-      },
-      {
         "rule": "label-content-name-mismatch",
         "hash": "88ec9992bf3a4657",
         "selector": "button[lang=\"vi\"]"
