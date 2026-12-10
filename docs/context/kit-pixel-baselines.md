@@ -26,6 +26,8 @@ The opened states today:
 | `infotip-open` | The info bubble next to a KPI label |
 | `needs-retried` | NeedsYouNow after Retry on the failed source |
 | `tabs-more-open` | Tabs v2: the "More" list of the track strip, open, first item focused |
+| `propose-open` | The ProposeDrawer opened from "Propose a change" |
+| `pending-withdraw` | The PendingBand's Withdraw confirm |
 
 All files live in `tests/e2e/visual/kit-baselines/`. A new gallery entry is picked up from the page, so it needs a
 baseline the day it lands. A state that needs a click works the same way: the control (or region) that opens it

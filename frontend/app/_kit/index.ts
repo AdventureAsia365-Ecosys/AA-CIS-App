@@ -114,6 +114,16 @@ export { ReadOnlyProvider, useReadOnly, WriteOnly, ReadOnlyNote } from "./core/R
 export {
   RoleGate, RoleLockNote, type RoleGateAction, type RoleGateNeed, type RoleGateProps,
 } from "./core/RoleGate";
+// AA-1241 — one propose / approve pattern (maker-checker): the drawer that proposes a change and the band of the
+// proposals waiting for a second person (display rules; the API stays the authority).
+export {
+  ProposeDrawer, approverOptions, proposeBlocked, proposeWritable,
+  type ProposeAnswer, type ProposeApprover, type ProposeDrawerProps, type ProposeGate, type ProposeReason,
+} from "./core/ProposeDrawer";
+export {
+  PendingBand, pendingActions, pendingConfirm, visiblePending, type PendingBandProps, type PendingItem, type PendingReason,
+} from "./core/PendingBand";
+export { PROPOSE_MESSAGES } from "./core/propose.messages";
 export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
 // S300 UI audit P2-04 / P2-06 — Tabs v2 URL rules, the in-page notice, the 404 page and their text (Tabs itself and
 // PageHeader v2's PageIaProvider come with ./core/primitives).

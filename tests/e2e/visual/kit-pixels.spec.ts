@@ -80,6 +80,14 @@ const STATES: State[] = [
     open: (m) => m.getByTestId('kit-needs-retry-booking').click(),
     target: (page) => page.getByTestId('kit-gallery-needs-full'),
   },
+  // AA-1241: the ProposeDrawer opened from "Propose a change" (object band, fields, preview, reason, approver, footer).
+  { id: 'propose-open', open: click, target: (page) => page.getByTestId('kit-gallery-propose') },
+  // AA-1241: the PendingBand's Withdraw confirm (it names the proposal).
+  {
+    id: 'pending-withdraw',
+    open: (m) => m.getByTestId('kit-gallery-pending-row-withdraw').first().click(),
+    target: (page) => page.locator('[data-kit-modal="box"]'),
+  },
 ];
 
 // Playwright turns every run of non-alphanumerics in a snapshot name into one '-', so the names use '-' only.

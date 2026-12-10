@@ -133,6 +133,13 @@ admin at `/admin/docs?path=docs/architecture/diagrams/README.md`.
     `allowed` list from the app's settings), and the `DateField` read-back (a typed day read back in words), its calendar
     button kept at the box's edge and the kit control look by default. ESLint rule 16 `no-native-date-input` (staged,
     `DATE_FIELD_RULES`) is on in CIS with no use left. Reference: [kit RoleGate and typed fields](kit-role-gate-and-typed-fields.md).
+    **AA-1241 (S310, S300 UI audit P2-08, decision D4):** one propose / approve (maker-checker) pattern:
+    `ProposeDrawer.tsx` (title "Propose …", the object band, the fields, "What changes" as a ChangeDiff or the page's own
+    preview, a reason, who approves, a fixed "Cancel / Submit for approval" footer, the kit confirm before discarding
+    typed changes, Submit hidden by a locked RoleGate or a read-only session) and `PendingBand.tsx` ("Waiting for
+    approval (n)" on top of a section: who proposed, when, why, who it waits for; Withdraw / Approve / Reject each behind
+    the kit confirm). Display rules only: the API keeps refusing a proposal or an approval the role may not make.
+    Reference: [kit propose and approve](kit-propose-approve.md).
     **AA-1201 (S300 UI audit M1 / P1-02 / P1-03):** one type, spacing and radius scale in `tokens.css` + `tokens.ts`:
     the productive type scale `TYPE` / `LEADING` / `TEXT` (caption 12, small 13, body 14, h3 16, h2 20, h1 24, metric
     28; `--aa-type-*`, `--aa-leading-*`) beside the fluid public scale `--aa-text-*` (now with `--aa-text-h2`), spacing

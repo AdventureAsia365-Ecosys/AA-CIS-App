@@ -4,7 +4,7 @@
 // button variants (core Buttons.tsx) add the buttons demo; AA-1008 the shell frame demo; AA-1131 the table and drawer demo;
 // AA-1217 the v2 confirm (object + consequence, useConfirm) and the toasts with Undo; AA-1201 the type, spacing and radius scale; AA-1234 the NeedsYouNow
 // states and the KpiTile v2 tiles; AA-1232 the chart colours and the Sparkline; AA-1240 the RoleGate; AA-1242 the typed
-// fields (DateField read-back, CountrySelect).
+// fields (DateField read-back, CountrySelect); AA-1241 the ProposeDrawer and the PendingBand.
 
 import { defineMessages } from "./i18n";
 
@@ -256,6 +256,26 @@ export const GALLERY_MESSAGES = defineMessages(
     typedNationality: "Nationality",
     typedStored: "Stored country",
     typedStoredHint: "A stored value this field no longer offers stays visible, disabled.",
+    proposeTitle: "Propose and approve (one maker-checker style)",
+    proposeOpen: "Propose a change",
+    proposeDrawerTitle: "Propose a new margin",
+    proposeObjectLabel: "Channel",
+    proposeObject: "Agency sales",
+    proposeIntro: "Prices use it from its start day, once a second person approves it.",
+    proposeMargin: "Target margin (%)",
+    proposeFrom: "Starts on",
+    proposeApproverA: "Ilse Varga (pricing manager)",
+    proposeApproverB: "Tomas Reyes (business owner)",
+    proposeFieldMargin: "Target margin",
+    proposeFieldFrom: "Starts on",
+    proposeBandNote: "The band on top of a section: each waiting proposal, who proposed it, its reason and the actions the viewer may take.",
+    proposePending1: "Agency sales: margin 18% from 1 Jan 2027",
+    proposePending2: "Exchange rate EUR: 0.93 per USD from 15 Nov 2026",
+    proposePending3: "Gold tier discount: 6% from 1 Dec 2026",
+    proposePending4: "Holiday event: Lantern Night 2027",
+    proposeReason1: "Supplier rates for 2027 rose about 4%.",
+    proposeReason3: "Matches the contract signed in October.",
+    proposeBy: "Ilse Varga",
   },
   {
     sectionTitle: "Section",
@@ -504,5 +524,25 @@ export const GALLERY_MESSAGES = defineMessages(
     typedNationality: "Quốc tịch",
     typedStored: "Quốc gia đã lưu",
     typedStoredHint: "Giá trị đã lưu mà ô không còn cho chọn vẫn hiện, ở dạng khoá.",
+    proposeTitle: "Đề xuất và duyệt (một kiểu hai người)",
+    proposeOpen: "Đề xuất thay đổi",
+    proposeDrawerTitle: "Đề xuất biên lợi nhuận mới",
+    proposeObjectLabel: "Kênh",
+    proposeObject: "Bán cho đại lý",
+    proposeIntro: "Giá dùng mức này từ ngày bắt đầu, sau khi một người thứ hai duyệt.",
+    proposeMargin: "Biên lợi nhuận mục tiêu (%)",
+    proposeFrom: "Bắt đầu từ",
+    proposeApproverA: "Ilse Varga (quản lý giá)",
+    proposeApproverB: "Tomas Reyes (chủ doanh nghiệp)",
+    proposeFieldMargin: "Biên lợi nhuận mục tiêu",
+    proposeFieldFrom: "Bắt đầu từ",
+    proposeBandNote: "Dải trên đầu một mục: từng đề xuất đang chờ, ai đề xuất, lý do và các thao tác người xem được làm.",
+    proposePending1: "Bán cho đại lý: biên 18% từ 1/1/2027",
+    proposePending2: "Tỷ giá EUR: 0,93 mỗi USD từ 15/11/2026",
+    proposePending3: "Chiết khấu hạng Vàng: 6% từ 1/12/2026",
+    proposePending4: "Sự kiện lễ: Đêm Đèn Lồng 2027",
+    proposeReason1: "Giá nhà cung cấp năm 2027 tăng khoảng 4%.",
+    proposeReason3: "Khớp hợp đồng ký tháng 10.",
+    proposeBy: "Ilse Varga",
   },
 );

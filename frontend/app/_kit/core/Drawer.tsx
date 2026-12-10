@@ -15,6 +15,9 @@
 //     into another dialog (a ConfirmModal opened from the drawer);
 //   - return: on close, focus goes back to the element that had it when the drawer opened (the row or button), when
 //     that element is still in the page.
+// AA-1241: Escape closes only the top dialog. A drawer opened over another drawer (a ProposeDrawer from a calendar
+// drawer) used to close both at once; now the one underneath ignores the key while another modal dialog sits later in
+// the page (the ConfirmModal already stopped the key itself, AA-1217).
 
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
@@ -33,6 +36,12 @@ export function focusables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (el) => el.getClientRects().length > 0 && el.closest('[role="dialog"], [role="alertdialog"]') === root,
   );
+}
+
+/** AA-1241 — true when `panel` is the last open modal dialog of the page (the one on top), so Escape is its own. */
+export function isTopDialog(panel: Element, doc: Pick<Document, "querySelectorAll"> = document): boolean {
+  const open = doc.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]');
+  return open.length === 0 || open[open.length - 1] === panel;
 }
 
 /**
@@ -86,7 +95,9 @@ export function Drawer({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key !== "Escape") return;
+      if (panelRef.current && !isTopDialog(panelRef.current)) return;
+      closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

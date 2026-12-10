@@ -23,6 +23,7 @@
 // Tabs v2, Callout, PageHeader v2 and PageNotFound (S300 audit P2-04 / P2-06) have their entries in KitGalleryNav.tsx.
 // AA-1240 adds the RoleGate (a readable locked form, a hidden panel); AA-1242 the typed fields (a DateField whose
 // calendar button stays at the box's edge in a narrow wrapper, the CountrySelect with an allowed list and a kept value).
+// AA-1241 adds the propose / approve pattern (KitGalleryPropose.tsx): the PendingBand and the ProposeDrawer.
 //
 // Demo dates are fixed values and the relative examples use a fixed "now" (no clock read during render), so the
 // gallery renders the same text on the server and the client and in every screenshot.
@@ -53,6 +54,7 @@ import { Money } from "./Money";
 import { DateText, relativeTime } from "./DateText";
 import { ChangeDiff } from "./ChangeDiff";
 import { FormDemo, RoleGateDemo, TypedFieldsDemo } from "./KitGalleryForms";
+import { ProposeApproveDemo } from "./KitGalleryPropose";
 import { ShellFrame } from "./ShellFrame";
 import { K, TYPE, TEXT, RADIUS, SPACE_STEPS, sans, SPACE, space, type SpaceStep, type TypeStep } from "./tokens";
 import { GALLERY_MESSAGES } from "./kitGallery.messages";
@@ -717,6 +719,11 @@ export function KitGallery() {
 
       <Entry id="typed-fields" title={t("typedTitle")}>
         <TypedFieldsDemo />
+      </Entry>
+
+      {/* AA-1241: last, so the entries above keep their place. */}
+      <Entry id="propose-approve" title={t("proposeTitle")}>
+        <ProposeApproveDemo />
       </Entry>
     </div>
   );
