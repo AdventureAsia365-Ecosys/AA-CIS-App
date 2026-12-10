@@ -120,7 +120,9 @@ export {
   ProposeDrawer, approverOptions, proposeBlocked, proposeWritable,
   type ProposeAnswer, type ProposeApprover, type ProposeDrawerProps, type ProposeGate, type ProposeReason,
 } from "./core/ProposeDrawer";
-export { PendingBand, pendingActions, visiblePending, type PendingBandProps, type PendingItem } from "./core/PendingBand";
+export {
+  PendingBand, pendingActions, pendingConfirm, visiblePending, type PendingBandProps, type PendingItem, type PendingReason,
+} from "./core/PendingBand";
 export { PROPOSE_MESSAGES } from "./core/propose.messages";
 export { AiNotice, type AiNoticeForm } from "./core/AiNotice";
 // S300 UI audit P2-04 / P2-06 — Tabs v2 URL rules, the in-page notice, the 404 page and their text (Tabs itself and

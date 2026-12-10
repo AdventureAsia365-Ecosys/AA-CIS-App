@@ -8,8 +8,9 @@
 //      the reason field, the approver select or the "who can approve" line, the fixed footer; nothing when closed;
 //   3. the safe-write layer: a read-only session and a locked or pending gate hide Submit; a locked gate shows its note;
 //   4. PendingBand: nothing when empty; one row per proposal with who / when / reason / who it waits for; Withdraw only
-//      for the maker, Approve / Reject only for a second person who may decide and only when wired; the fold; a
-//      read-only session hides the actions;
+//      for the maker, Approve / Reject only for a second person who may decide and only when wired (Reject apart from
+//      Approve with `canReject`, the maker's own Approve with `selfApprove`); the confirm's reason fields take the app's
+//      limit (`reasons`); the fold; a read-only session hides the actions;
 //   5. Vietnamese text and the barrel exports;
 //   6. the kit Drawer gives Escape to the top dialog only (a ProposeDrawer opened over another drawer).
 // Run: npm run test:unit.
@@ -32,6 +33,7 @@ let D; // Drawer module
 let B; // PendingBand module
 let R; // ReadOnly module
 let I; // useI18n module
+let PM; // propose.messages module
 let React;
 let render;
 
@@ -53,6 +55,7 @@ before(async () => {
   D = await import(pathToFileURL(join(dir, "Drawer.mjs")).href);
   R = await import(pathToFileURL(join(dir, "ReadOnly.mjs")).href);
   I = await import(pathToFileURL(join(dir, "useI18n.mjs")).href);
+  PM = await import(pathToFileURL(join(dir, "propose.messages.mjs")).href);
   React = require("react");
   ({ renderToStaticMarkup: render } = require("react-dom/server"));
 });
@@ -109,6 +112,49 @@ test("pendingActions: Withdraw for the maker, Approve / Reject for a second pers
   assert.deepEqual(B.pendingActions({}, all), { withdraw: false, approve: false, reject: false });
   assert.deepEqual(B.pendingActions({ canApprove: true }, { withdraw: true, approve: true, reject: false }),
     { withdraw: false, approve: true, reject: false });
+});
+
+test("pendingActions: canReject apart from canApprove (a row the API still rejects but no longer approves)", () => {
+  const all = { withdraw: true, approve: true, reject: true };
+  // a day passed: the API refuses Approve (409) but takes Reject: the band offers Reject only
+  assert.deepEqual(B.pendingActions({ canApprove: false, canReject: true }, all), { withdraw: false, approve: false, reject: true });
+  assert.deepEqual(B.pendingActions({ canApprove: true, canReject: false }, all), { withdraw: false, approve: true, reject: false });
+  // without canReject, Reject follows canApprove
+  assert.deepEqual(B.pendingActions({ canApprove: true }, all), { withdraw: false, approve: true, reject: true });
+  // the maker never rejects their own proposal
+  assert.deepEqual(B.pendingActions({ mine: true, canReject: true }, all), { withdraw: true, approve: false, reject: false });
+});
+
+test("pendingActions: selfApprove offers Approve on the viewer's own row, never Reject", () => {
+  const all = { withdraw: true, approve: true, reject: true };
+  assert.deepEqual(B.pendingActions({ mine: true, canApprove: true, selfApprove: true }, all), { withdraw: true, approve: true, reject: false });
+  // selfApprove without the API's canApprove offers nothing more
+  assert.deepEqual(B.pendingActions({ mine: true, selfApprove: true }, all), { withdraw: true, approve: false, reject: false });
+});
+
+test("pendingConfirm: the reason fields take the app's limit and words; Withdraw asks only when the app wants one", () => {
+  const tr = (key, ...a) => { const v = PM.PROPOSE_MESSAGES.en[key]; return typeof v === "function" ? v(...a) : v; };
+  const rej = B.pendingConfirm("reject", tr, { reasons: { reject: { maxLength: 300 } } });
+  assert.deepEqual(rej.reason, { label: "Why it is rejected", required: true, maxLength: 300 });
+  assert.equal(rej.destructive, true);
+  // no app limit: the kit confirm's own default applies (maxLength undefined)
+  assert.equal(B.pendingConfirm("reject", tr, {}).reason.maxLength, undefined);
+  assert.equal(B.pendingConfirm("withdraw", tr, {}).reason, undefined);
+  assert.deepEqual(B.pendingConfirm("withdraw", tr, { reasons: { withdraw: { maxLength: 300 } } }).reason,
+    { label: "Why it is withdrawn", required: true, maxLength: 300 });
+  assert.equal(B.pendingConfirm("withdraw", tr, { reasons: { withdraw: { required: false, label: "Note" } } }).reason.required, false);
+  assert.equal(B.pendingConfirm("approve", tr, { reasons: { reject: { maxLength: 300 } } }).reason, undefined);
+});
+
+test("pendingConfirm: the app's consequence first; a self-approval says it is flagged", () => {
+  const tr = (key, ...a) => { const v = PM.PROPOSE_MESSAGES.en[key]; return typeof v === "function" ? v(...a) : v; };
+  assert.equal(B.pendingConfirm("withdraw", tr, { consequences: { withdraw: "Its day stays taken" } }).consequence, "Its day stays taken");
+  const self = B.pendingConfirm("approve", tr, { self: true });
+  assert.match(self.consequence, /self-approval/);
+  assert.equal(self.confirmLabel, "Approve (self)");
+  assert.equal(B.pendingConfirm("approve", tr, { self: true, consequences: { selfApprove: "Flagged for review" } }).consequence,
+    "Flagged for review");
+  assert.equal(B.pendingConfirm("approve", tr, {}).confirmLabel, "Approve");
 });
 
 test("isTopDialog: Escape belongs to the last open modal dialog only (a drawer over a drawer)", () => {
@@ -263,6 +309,18 @@ test("band: Withdraw for the maker only, Approve / Reject for a second person wh
   assert.doesNotMatch(row("p3"), /<button/);
 });
 
+test("band: a day-passed row offers Reject only; the maker's self-approval reads 'Approve (self)'", () => {
+  const html = band({ items: [
+    { id: "d1", title: "Exchange rate EUR from 1 Mar", by: "Ilse Varga", canApprove: false, canReject: true },
+    { id: "s1", title: "Gold tier discount: 7%", mine: true, canApprove: true, selfApprove: true },
+  ] });
+  const row = (id) => html.slice(html.indexOf(`data-pending-id="${id}"`), html.indexOf("</li>", html.indexOf(`data-pending-id="${id}"`)));
+  assert.match(row("d1"), /pending-band-row-reject/);
+  assert.doesNotMatch(row("d1"), /pending-band-row-approve/);
+  assert.match(row("s1"), /data-testid="pending-band-row-approve"[^>]*>Approve \(self\)</);
+  assert.doesNotMatch(row("s1"), /pending-band-row-reject/);
+});
+
 test("band: actions the app did not wire are not offered; a read-only session hides every action", () => {
   const html = band({ max: 10, onApprove: undefined, onReject: undefined });
   assert.doesNotMatch(html, /pending-band-row-approve|pending-band-row-reject/);
@@ -286,7 +344,7 @@ test("Vietnamese text in a Vietnamese provider", () => {
 
 test("the barrel exports the pattern and the headers state the API stays the authority", () => {
   const barrel = readFileSync(join(FRONTEND, "app", "_kit", "index.ts"), "utf8");
-  for (const name of ["ProposeDrawer", "PendingBand", "PROPOSE_MESSAGES", "proposeWritable", "pendingActions"]) {
+  for (const name of ["ProposeDrawer", "PendingBand", "PROPOSE_MESSAGES", "proposeWritable", "pendingActions", "pendingConfirm"]) {
     assert.match(barrel, new RegExp(`\\b${name}\\b`));
   }
   assert.match(readFileSync(join(CORE, "ProposeDrawer.tsx"), "utf8"), /the API stays the authority/);

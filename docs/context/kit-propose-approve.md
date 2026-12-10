@@ -71,8 +71,9 @@ import { PendingBand } from "@/app/_kit";
   objectLabel="Pricing rule"
   items={rows.filter((r) => r.status === "pending").map((r) => ({
     id: r.id, title: ruleSummary(r), by: r.created_by?.name, at: r.created_at, reason: r.note,
-    mine: r.can_withdraw, canApprove: r.can_approve,
+    mine: r.can_withdraw, canApprove: r.can_approve, canReject: r.can_reject,
   }))}
+  reasons={{ reject: { maxLength: MAX_REASON } }}                 // the API's limit (kit default 2000)
   onWithdraw={(i) => withdraw.mutateAsync(i.id)}
   onApprove={(i) => approve.mutateAsync(i.id)}
   onReject={(i, why) => reject.mutateAsync({ id: i.id, reason: why })}
@@ -85,13 +86,19 @@ second person").
 
 | Row action | Shown when | What happens |
 |---|---|---|
-| Withdraw | `mine` and `onWithdraw` | Confirm "Withdraw this proposal?" naming it, then `onWithdraw` |
-| Approve | `canApprove`, not `mine`, and `onApprove` | Confirm "Approve this change?", then `onApprove` |
-| Reject | `canApprove`, not `mine`, and `onReject` | Confirm with a required reason, then `onReject(item, reason)` |
+| Withdraw | `mine` and `onWithdraw` | Confirm "Withdraw this proposal?" naming it (with a reason field when `reasons.withdraw` is set), then `onWithdraw(item, reason)` |
+| Approve | `canApprove`, not `mine` (or `mine` with `selfApprove`: "Approve (self)"), and `onApprove` | Confirm "Approve this change?" (a self-approval says it is flagged), then `onApprove` |
+| Reject | `canReject` (default `canApprove`), not `mine`, and `onReject` | Confirm with a required reason, then `onReject(item, reason)` |
 | Open | `onOpen` | The page opens the proposal (its drawer or row) |
 
-`consequences` replaces the kit's consequence sentence of a confirm with the app's rule ("Its day stays taken: enter
-the corrected row with another day"). All three decisions end a pending row for good, so each sits behind a confirm (the safe-write rule: confirm what
+`canReject` stands apart from `canApprove` for an API that still rejects a row it no longer approves (Booking: a row
+whose day has passed answers Approve with 409 but takes Reject), so nobody is invited to do what the server refuses.
+`selfApprove` is for an API that lets the maker approve their own row and flags it (Booking: the business owner,
+AA-1189); Reject stays a second person's. `reasons` sets the reason fields to the API's rules: `reject` takes its
+length limit and words (the kit confirm's default is 2000 characters, so an app with a shorter limit must pass it or
+the API answers 422 after the confirm has closed), `withdraw` asks for a reason on Withdraw too (required unless
+`required: false`). `consequences` replaces the kit's consequence sentence of a confirm with the app's rule ("Its day
+stays taken: enter the corrected row with another day"; `selfApprove` for a self-approval). All three decisions end a pending row for good, so each sits behind a confirm (the safe-write rule: confirm what
 cannot be undone, Undo for what can). They are write controls: a read-only session sees the rows and no action. A row
 of someone else's proposal that the viewer may not decide shows no action. More than `max` rows (default 3, a display
 fold) fold behind "Show all n". The handler may return a promise: the row's buttons are off until it settles. The

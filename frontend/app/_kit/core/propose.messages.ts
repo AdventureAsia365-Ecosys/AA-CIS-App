@@ -40,6 +40,9 @@ export const PROPOSE_MESSAGES = defineMessages(
     rejectTitle: "Reject this proposal?",
     rejectConsequence: "It will not take effect. The person who proposed it sees your reason.",
     rejectReason: "Why it is rejected",
+    withdrawReason: "Why it is withdrawn",
+    approveSelf: "Approve (self)",
+    approveSelfConsequence: "You proposed this change. Your approval is recorded and flagged as a self-approval.",
   },
   {
     submit: "Gửi để duyệt",
@@ -75,5 +78,8 @@ export const PROPOSE_MESSAGES = defineMessages(
     rejectTitle: "Từ chối đề xuất này?",
     rejectConsequence: "Thay đổi sẽ không có hiệu lực. Người đề xuất sẽ thấy lý do của bạn.",
     rejectReason: "Lý do từ chối",
+    withdrawReason: "Lý do rút lại",
+    approveSelf: "Tự duyệt",
+    approveSelfConsequence: "Bạn là người đề xuất thay đổi này. Lần duyệt được ghi lại và đánh dấu là tự duyệt.",
   },
 );

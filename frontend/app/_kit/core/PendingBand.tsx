@@ -13,9 +13,12 @@
 // Each row: what is proposed, who proposed it and when, the reason, and who it waits for. Actions follow the safe-write
 // rule "confirm what cannot be undone": Withdraw (the maker's own proposal), Approve and Reject (a second person; Reject
 // asks for a reason) each open the kit confirm naming the proposal, and they are write controls (hidden in a read-only
-// session). A row shows only the actions the app wires AND the viewer may take (`mine`, `canApprove`): the API stays the
-// authority and refuses the rest. Nothing is drawn when there is no pending item. More than `max` rows fold behind
-// "Show all n" so the band never pushes the section down a whole screen.
+// session). A row shows only the actions the app wires AND the viewer may take (`mine`, `canApprove`, `canReject`,
+// `selfApprove`): the API stays the authority and refuses the rest, and nobody is invited to do what the server refuses
+// (an API that still rejects a row it no longer approves, e.g. a day passed, sets `canReject` apart from `canApprove`).
+// The reason fields follow the app's API (`reasons`: its length limit, a reason to withdraw). Nothing is drawn when
+// there is no pending item. More than `max` rows fold behind "Show all n" so the band never pushes the section down a
+// whole screen.
 
 import { useState, type ReactNode } from "react";
 import { Button, LinkButton } from "./Buttons";
@@ -42,10 +45,25 @@ export type PendingItem = {
   approver?: string | null;
   /** The viewer proposed it: Withdraw is offered (with `onWithdraw`). */
   mine?: boolean;
-  /** The viewer may approve or reject it (the API's own answer, e.g. `can_approve`). */
+  /** The viewer may approve it (the API's own answer, e.g. `can_approve`); also Reject unless `canReject` says otherwise. */
   canApprove?: boolean;
+  /** The viewer may reject it (the API's own answer, e.g. `can_reject`; default `canApprove`). */
+  canReject?: boolean;
+  /** The viewer proposed it and may still approve it (a self-approval the API allows and flags, e.g. a business owner's):
+   *  Approve is offered on the viewer's own row as "Approve (self)" and its confirm says the approval is flagged.
+   *  Reject stays a second person's. */
+  selfApprove?: boolean;
   /** Opens the proposal (its drawer or row). */
   onOpen?: () => void;
+};
+
+/** A reason field of a band confirm, set by the app to match its API (its length limit, its words). */
+export type PendingReason = {
+  label?: string;
+  /** The API's limit (the kit confirm's default is 2000 characters). */
+  maxLength?: number;
+  /** Withdraw only: a reason is required (default true once `reasons.withdraw` is given). Reject always needs one. */
+  required?: boolean;
 };
 
 export type PendingBandProps = {
@@ -54,12 +72,17 @@ export type PendingBandProps = {
   title?: (count: number) => ReactNode;
   /** The kind of object, named in the confirm ("Pricing rule"). */
   objectLabel?: string;
-  onWithdraw?: (item: PendingItem) => void | Promise<unknown>;
+  /** Withdraw passes the typed reason when `reasons.withdraw` asks for one ("" otherwise). */
+  onWithdraw?: (item: PendingItem, reason: string) => void | Promise<unknown>;
   onApprove?: (item: PendingItem) => void | Promise<unknown>;
   /** Reject asks for a reason (required) and passes it. */
   onReject?: (item: PendingItem, reason: string) => void | Promise<unknown>;
-  /** The consequence line of each confirm, when the app's rule differs from the kit's sentence ("Its day stays taken"). */
-  consequences?: { withdraw?: ReactNode; approve?: ReactNode; reject?: ReactNode };
+  /** The consequence line of each confirm, when the app's rule differs from the kit's sentence ("Its day stays taken");
+   *  `selfApprove` is the line of an approval of the viewer's own row. */
+  consequences?: { withdraw?: ReactNode; approve?: ReactNode; reject?: ReactNode; selfApprove?: ReactNode };
+  /** The reason fields: `reject` (always asked) takes the API's limit and words; `withdraw` asks for a reason too, for an
+   *  API that needs one. */
+  reasons?: { reject?: PendingReason; withdraw?: PendingReason };
   /** Rows shown before "Show all n" (default 3: a display fold, not a business limit). */
   max?: number;
   /** The id whose action is running (the app's mutation); its buttons are off. */
@@ -74,12 +97,15 @@ export function visiblePending<T>(items: T[], max: number, expanded: boolean): T
   return expanded || items.length <= max ? items : items.slice(0, Math.max(0, max));
 }
 
-/** Which actions a row offers, from what the viewer may do and what the app wired. Pure. */
-export function pendingActions(item: Pick<PendingItem, "mine" | "canApprove">, wired: {
+/** Which actions a row offers, from what the viewer may do and what the app wired: Withdraw for the maker; Approve for a
+ *  second person who may approve (or the maker with `selfApprove`); Reject for a second person who may reject. Pure. */
+export function pendingActions(item: Pick<PendingItem, "mine" | "canApprove" | "canReject" | "selfApprove">, wired: {
   withdraw: boolean; approve: boolean; reject: boolean;
 }): { withdraw: boolean; approve: boolean; reject: boolean } {
-  const decide = !!item.canApprove && !item.mine;
-  return { withdraw: !!item.mine && wired.withdraw, approve: decide && wired.approve, reject: decide && wired.reject };
+  const other = !item.mine;
+  const approve = !!item.canApprove && (other || !!item.selfApprove);
+  const reject = !!(item.canReject ?? item.canApprove) && other;
+  return { withdraw: !other && wired.withdraw, approve: approve && wired.approve, reject: reject && wired.reject };
 }
 
 type PendingKind = "withdraw" | "approve" | "reject";
@@ -90,12 +116,44 @@ const CONFIRM_KEYS = {
   reject: { title: "rejectTitle", consequence: "rejectConsequence" },
 } as const;
 
-/** The confirm of one row action: its title, consequence (the app's sentence first), label, and for Reject the
- *  required reason field. */
-function confirmFor(kind: PendingKind, t: Translator<typeof PROPOSE_MESSAGES.en>, own: PendingBandProps["consequences"]) {
-  const keys = CONFIRM_KEYS[kind];
-  const base = { title: t(keys.title), consequence: own?.[kind] ?? t(keys.consequence), confirmLabel: t(kind) };
-  return kind === "reject" ? { ...base, destructive: true, reason: { label: t("rejectReason"), required: true } } : base;
+type ProposeT = Translator<typeof PROPOSE_MESSAGES.en>;
+type ConfirmSpec = {
+  title: string; consequence: ReactNode; confirmLabel: string; destructive?: boolean;
+  reason?: { label: string; required: boolean; maxLength?: number };
+};
+
+/** One reason field from the app's spec and the kit's default label. */
+function reasonField(spec: PendingReason, label: string, required: boolean): NonNullable<ConfirmSpec["reason"]> {
+  return { label: spec.label ?? label, required, maxLength: spec.maxLength };
+}
+
+/** The reason field of a confirm: Reject always (required), Withdraw when the app asks for one; the app's limit. */
+function reasonFor(kind: PendingKind, t: ProposeT, reasons: PendingBandProps["reasons"]): ConfirmSpec["reason"] {
+  if (kind === "reject") return reasonField(reasons?.reject ?? {}, t("rejectReason"), true);
+  const w = kind === "withdraw" ? reasons?.withdraw : undefined;
+  return w ? reasonField(w, t("withdrawReason"), w.required !== false) : undefined;
+}
+
+/** The consequence line: the app's sentence first; an approval of the viewer's own row says it is flagged. */
+function consequenceFor(kind: PendingKind, t: ProposeT, own: PendingBandProps["consequences"], self: boolean): ReactNode {
+  if (kind === "approve" && self) return own?.selfApprove ?? t("approveSelfConsequence");
+  return own?.[kind] ?? t(CONFIRM_KEYS[kind].consequence);
+}
+
+/** The confirm of one row action: its title, consequence, label, and the reason field (Reject, and Withdraw when the
+ *  app asks). `self` = the viewer approves their own row. Pure. */
+export function pendingConfirm(kind: PendingKind, t: ProposeT, opts: {
+  consequences?: PendingBandProps["consequences"]; reasons?: PendingBandProps["reasons"]; self?: boolean;
+}): ConfirmSpec {
+  const self = kind === "approve" && !!opts.self;
+  const spec: ConfirmSpec = {
+    title: t(CONFIRM_KEYS[kind].title), consequence: consequenceFor(kind, t, opts.consequences, self),
+    confirmLabel: self ? t("approveSelf") : t(kind),
+  };
+  const reason = reasonFor(kind, t, opts.reasons);
+  if (reason) spec.reason = reason;
+  if (kind === "reject") spec.destructive = true;
+  return spec;
 }
 
 export function PendingBand(props: PendingBandProps) {
@@ -110,12 +168,12 @@ export function PendingBand(props: PendingBandProps) {
   const wired = { withdraw: !!handlers.withdraw, approve: !!handlers.approve, reject: !!handlers.reject };
 
   const ask = async (item: PendingItem, kind: PendingKind) => {
-    const ok = await confirm({ ...confirmFor(kind, t, props.consequences), object: item.title, objectLabel,
-      testId: `${testId}-confirm` });
+    const spec = pendingConfirm(kind, t, { consequences: props.consequences, reasons: props.reasons, self: !!item.mine });
+    const ok = await confirm({ ...spec, object: item.title, objectLabel, testId: `${testId}-confirm` });
     if (!ok) return;
     setRunning(item.id);
     try {
-      await (kind === "reject" ? props.onReject?.(item, ok.reason) : handlers[kind]?.(item));
+      await (kind === "approve" ? props.onApprove?.(item) : handlers[kind]?.(item, ok.reason));
     } finally {
       setRunning(null);
     }
@@ -212,7 +270,7 @@ function PendingRowActions({ item, actions, busy, onAction, testId }: {
       <WriteOnly>
         {shown.map((a) => (
           <Button key={a.kind} size="sm" variant={a.variant} disabled={busy} onClick={() => onAction(a.kind)}
-            testId={`${testId}-${a.kind}`}>{t(a.kind)}</Button>
+            testId={`${testId}-${a.kind}`}>{a.kind === "approve" && item.mine ? t("approveSelf") : t(a.kind)}</Button>
         ))}
       </WriteOnly>
     </div>
