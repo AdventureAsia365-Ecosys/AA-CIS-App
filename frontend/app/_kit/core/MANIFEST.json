@@ -72,13 +72,16 @@
       "sha256": "999fadc13a84e0826eaa317097fdf36da90ce039db3f02c9df407adf04fce41b"
     },
     "KitGallery.tsx": {
-      "sha256": "371579e910d923487066c0f4f859217fa443b2f7fb288b124ce32ecac239a03e"
+      "sha256": "92932768c17211dac6eb4a3ce931ca74f63950063a030528278b3fb5382a6a84"
     },
     "KitGalleryForms.tsx": {
       "sha256": "abaee68eb0d49972f3d2a5c1bb3d8d0440e3efcee768546bf19773e17c50e5ae"
     },
     "KitGalleryNav.tsx": {
       "sha256": "60b98c26866b96b3ba16b944bc2b0e3fdb5af01d03df69e451b939e26338e0fb"
+    },
+    "KitGalleryPropose.tsx": {
+      "sha256": "6c3cc7afabcd8b01263ae7219f45b2b93e1b436c063cb243c408bc9608e7137e"
     },
     "KitLink.tsx": {
       "sha256": "bde85f0b3ba941a383e82d1da25df16105794a0bcca65bc3ddc4ab2d1a456fc8"
@@ -118,6 +121,12 @@
     },
     "PageNotFound.tsx": {
       "sha256": "48334a5ede1a65855f7e60a5b2cc62b1bc01b58bbdf194efd4acbbc0144112be"
+    },
+    "PendingBand.tsx": {
+      "sha256": "ffb1e988fefb13b0b1aea91079cdf205aa562497370c7b7e6e95e1822d0aa1d4"
+    },
+    "ProposeDrawer.tsx": {
+      "sha256": "d679859a664e77351634cb0dc1084ee8ae0f93f2fb3551c8208a49cba4b2f3af"
     },
     "Providers.tsx": {
       "sha256": "bbcd0aea4a7b76cad7098c1f6329fd8f137a25281767e75fc8c3d3c39887cfb2"
@@ -252,7 +261,7 @@
       "sha256": "321b02573c2c78708fd7450587a7a7bae1614cee993399e69413121e2ea11751"
     },
     "kitGallery.messages.ts": {
-      "sha256": "5b4007ac8b5c79d2292985e70091caa12bbe99c1a8e75739f9df678e49fb3732"
+      "sha256": "45df716178853410b672ebeb64a5b0a111f18e9f30869a441295a3e066d9471c"
     },
     "kitGalleryNav.messages.ts": {
       "sha256": "6ad62dbb355f295a912b61d09751e76b4a90cd04d1510d02b346d8673273a229"
@@ -271,6 +280,9 @@
     },
     "primitives.tsx": {
       "sha256": "55ca5d632f4ddd27b6c4e8b9ebcc1ae8392c6c1d4040d4a23852eba7e68f4d30"
+    },
+    "propose.messages.ts": {
+      "sha256": "ebb766efc17adb7c23062c82ee27f899be1f409bc889c7fe728c560c40b1b497"
     },
     "roleGate.messages.ts": {
       "sha256": "ee3addd15f7ad374f00bf9455ff55560f64ae0d3e44e2321a4d29bbc7f4313aa"
