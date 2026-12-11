@@ -140,11 +140,29 @@ async def facts_editors(conn: Any, tour_id: Any) -> list:
     return await cw.facts_editors(conn, str(tour_id))
 
 
-async def review_publish_gate(conn: Any, request: Request, review_id: str, tenant_id: str) -> None:
+async def review_publish_gate(conn: Any, request: Request, review_id: str, tenant_id: str,
+                              gate_row: Any = None) -> None:
     """The publish gate of a Review Queue approve (api/routers/v1_pipeline.py approve_review): the editors are the
     version's draft editors, its last hand editor (reviewed_by) and, for a hand-made tour, the writers of its facts
     since the last publish (AA-1148). No extra read while the switch is off (AA-1393: the custom-role rule still
-    runs)."""
+    runs). Then AA-1404: :func:`refuse_reworded` on the approve's gate row."""
+    await _review_publish_editors(conn, request, review_id, tenant_id)
+    refuse_reworded(gate_row, review_id)
+
+
+def refuse_reworded(gate_row: Any, review_id: str) -> None:
+    """AA-1404: 409 ``reworded_copy_waiting`` (no override) for a row whose elephant riding was reworded in an edited
+    copy (services/quality/policy_reword.refusal on the row's ``escalate_detail``): the approve would publish the
+    unreworded version and lift the hold; the Review Queue's Publish to Master publishes the edited copy."""
+    from services.quality import policy_reword
+    reworded = policy_reword.refusal(gate_row.get("escalate_detail")) if gate_row is not None else None
+    if reworded:
+        import structlog
+        structlog.get_logger().info("approve_refused_reworded", review_id=review_id)
+        raise HTTPException(status_code=409, detail=reworded, headers={"X-Error-Code": reworded["code"]})
+
+
+async def _review_publish_editors(conn: Any, request: Request, review_id: str, tenant_id: str) -> None:
     from services.content_generation import tour_draft as td
     if not await gate.switch_on(conn):
         return await enforce_publish_gate(conn, request)

@@ -522,8 +522,7 @@ _APPROVE_GATE_SQL = """
            gc.aa_itineraries, gc.seo_title, gc.seo_meta,
            rt.country, rt.src_name, rt.src_subtitle, rt.src_summary, rt.src_description,
            rt.src_highlights::text AS src_highlights, rt.src_itineraries, rt.inclusions,
-           rt.activities::text AS activities, rt.price_raw,
-           rq.escalate_detail::text AS escalate_detail
+           rt.activities::text AS activities, rt.price_raw, rq.escalate_detail::text AS escalate_detail
     FROM silver_aa_internal.review_queue rq
     JOIN silver_aa_internal.generated_content gc ON gc.id = rq.generated_content_id
     LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = gc.tour_id
@@ -551,9 +550,7 @@ async def approve_review(
     S271 W0 (root ADR 0020, AA-900 l16): an UNEDITED version must pass the auto-publish checks
     (services/quality/approve_gate.py: score floor, hard codes, grounding ran and left no unsupported sentence,
     brand audit not flagged-unfixed / manual_check). Otherwise 409 ``approve_blocked`` with the reasons, unless the
-    body carries an ``override_reason`` (recorded on the review row). AA-1404: a row whose elephant riding was reworded
-    in an edited copy is refused (409 ``reworded_copy_waiting``, no override): the approve would publish the
-    unreworded version; the Review Queue's Publish to Master publishes the edited copy. A tour held only by the elephant-riding policy
+    body carries an ``override_reason`` (recorded on the review row). A tour held only by the elephant-riding policy
     (its code is the only brand code AND the detector hits the version text or the raw source) is approved as
     ``policy_keep``. A human-edited version keeps the AA-234 re-validation gate below.
 
@@ -580,12 +577,7 @@ async def approve_review(
         from services.tour_lifecycle import policy as lifecycle_policy
         held_restore = gate_row is not None and await lifecycle_policy.held_master_version(conn, review_id)
         from api.routers.admin_pipeline._publish import lock_kw, review_publish_gate
-        await review_publish_gate(conn, request, review_id, tenant_id)   # AA-1146 D1: the two-person rule
-        from services.quality import policy_reword   # AA-1404: the rewording waits in the edited copy
-        reworded = policy_reword.refusal(gate_row.get("escalate_detail")) if gate_row is not None else None
-        if reworded:
-            logger.info("approve_refused_reworded", review_id=review_id)
-            raise HTTPException(status_code=409, detail=reworded, headers={"X-Error-Code": reworded["code"]})
+        await review_publish_gate(conn, request, review_id, tenant_id, gate_row)   # AA-1146 D1; AA-1404 reworded
         attest_ok, attest_edited_at = await human_attest.claim_args(conn, gate_row)   # AA-1377: the human-edit rule
         if held_restore:
             policy_keep = True
