@@ -146,7 +146,7 @@ async def _assignment(conn, rid: str):
 
 async def _audits(conn, action: str, rid: str) -> list[dict]:
     rows = await conn.fetch("SELECT actor, details FROM acp_shared.audit_log WHERE action = $1 AND resource_id = $2 "
-                            "ORDER BY created_at", action, rid)
+                            "ORDER BY created_at", action, rid)  # order-ok: callers assert one row or filter by reason
     return [{"actor": r["actor"], **json.loads(r["details"])} for r in rows]
 
 
