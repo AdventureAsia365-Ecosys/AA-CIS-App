@@ -124,8 +124,12 @@ export function policyRewordLine(
   const r = summary?.policy_reword;
   if (!r || typeof r.count !== "number" || r.count <= 0) return null;
   const late = summary?.viewer?.is_business_owner ? 0 : Math.max(0, Number(r.late) || 0);
-  return { count: r.count, late, href: typeof r.href === "string" && r.href.startsWith("/admin/") ? r.href
-    : "/admin/review?policy=elephant_riding&assignee=me" };
+  return { count: r.count, late, href: adminHref(r.href, "/admin/review?policy=elephant_riding&assignee=me") };
+}
+
+/** A link the backend sent, kept only when it stays inside the admin app; `fallback` otherwise. */
+function adminHref(href: unknown, fallback: string): string {
+  return typeof href === "string" && href.startsWith("/admin/") ? href : fallback;
 }
 
 /** AA-1409: the count line Today shows under its list, or null (no line). A link must stay inside the admin app. */

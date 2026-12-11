@@ -10,7 +10,8 @@ A row closes only when ALL of these hold (:func:`eligible_sql`):
 
 - master tenant, an S1 row (``generated_content_id`` set; a tenant T2 row carries ``tenant_tour_version_id``), pending,
   and its source still live (``shared.tour_liveness.live_source_sql``);
-- not an elephant-riding policy review (``policy_review.row_is_policy_sql``): the content writer rewords those (AA-1404);
+- not an elephant-riding policy review (``policy_review.row_is_policy_sql``): the content writer rewords those
+  (AA-1404);
 - not a held staff rewrite (``failure_summary`` without ``content_publish_gate.HELD_SUMMARY``): only an approver
   closes one (AA-1393);
 - the tour's Master is ``active`` with no ``master_status_reason`` (inactive, policy_hold and trashed tours are out);

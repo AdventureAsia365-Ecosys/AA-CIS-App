@@ -41,7 +41,7 @@ import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
 import { AssignControls } from "./AssignControls";
-import { PolicyPassages } from "./PolicyPassages";
+import { PolicyCell } from "./PolicyPassages";
 import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
@@ -60,7 +60,6 @@ import {
   NO_POLICY_FILTER,
   POLICY_FILTER,
   reviewLinkFromSearch,
-  policyEvidenceText,
   type ReviewItem,
 } from "./reviewModel";
 import { reviewLevel, scoreFilterNumbers } from "@/lib/qualityThresholds";
@@ -361,17 +360,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               {c.row.original.closedAutomatically && (
                 <span title={t("closedAutoTitle")}><Badge tone="neutral">{t("closedAutoLabel")}</Badge></span>
               )}
-              {pr && (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.xs, alignItems: "center" }}
-                  title={`${t("policyEvidence", policyEvidenceText(pr))}. ${t("policyHint")}`}>
-                  <Badge tone="warning">{t("policyBadge")}</Badge>
-                  {pr.held && <Badge tone="danger" dot={false}>{t("policyHeld")}</Badge>}
-                </div>
-              )}
-              {/* AA-1404: the detector's passage and what to reword (pending rows: the writer's work) */}
-              {pr && c.row.original.raw?.review_status === "pending" && (pr.passages?.length ?? 0) > 0 && (
-                <PolicyPassages passages={pr.passages ?? []} />
-              )}
+              {pr && <PolicyCell pr={pr} pending={c.row.original.raw?.review_status === "pending"} />}
               {b && (
                 <span
                   style={{
