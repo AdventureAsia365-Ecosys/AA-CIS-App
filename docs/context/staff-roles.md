@@ -977,6 +977,16 @@ to that reviewer (`bell_audience_sql`, `entity_id` = the caller's staff id, in `
 `review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
 (the same rows are in the two Review Queue tiles).
 
+**Policy reviews stay with the business owner (AA-1404, S311).** An elephant-riding policy review
+(`policy_review.row_is_policy_sql`) is never auto-assigned, never counted in the reminder digest and gets no due date:
+the daily pass reads the page's `policy=none` view (`review_assignment._pending_where`). The pass first releases the
+policy reviews it assigned before (`release_policy_rows`: only `assigned_by = 'system:auto_assign'`; a person's
+assignment stays), writing one `review.unassigned` audit row (actor `system:auto_assign`, reason `policy_hold`, the
+ids and count). "Assign unassigned" in the `all` view skips them too (the dialog counts the `none` view and says
+"Policy reviews are not included"); a policy review is assigned only from the `elephant_riding` view or by id (the
+undo). The Reviewer cell of an unassigned pending policy review reads "Business owner decides (policy) · no due date".
+Approving one still needs `content.publish` (403 `approval_required` otherwise).
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)
