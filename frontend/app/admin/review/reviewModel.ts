@@ -173,7 +173,13 @@ export type PolicyReview = {
   held: boolean;
   approvable: boolean;
   evidence: { where: string | null; field: string | null }[];
+  // AA-1404: the detector's matches in the version's page text (a little text around each), for the writer
+  passages?: PolicyPassage[];
+  hint?: string;
 };
+
+/** AA-1404: one highlighted passage of a policy row (`match` is the detector's words). */
+export type PolicyPassage = { field: string; label: string; before: string; match: string; after: string };
 
 // AA-1190: the filter values live in lib/reviewPolicy.ts (dependency-free, tested with My work).
 export { NO_POLICY_FILTER, POLICY_FILTER, policyFromSearch, reviewLinkFromSearch } from "@/lib/reviewPolicy";

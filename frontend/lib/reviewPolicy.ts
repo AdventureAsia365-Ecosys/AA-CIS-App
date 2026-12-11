@@ -79,7 +79,7 @@ export function canAssignUnassigned(status: string, assign: string): boolean {
 }
 
 /** AA-1404: the policy filter "Assign unassigned" really covers: the "all" view leaves the elephant-riding policy
- *  reviews out (the API's bulk assign treats "all" as "none"; the business owner decides them, with no due date), so
+ *  reviews out (the API's bulk assign treats "all" as "none"; the daily pass gives them to the content writer), so
  *  the dialog counts the view with "none". A policy row is assigned in bulk only from the policy view. */
 export function assignCountPolicy(policy: string): string {
   return policy === "all" ? NO_POLICY_FILTER : policy;

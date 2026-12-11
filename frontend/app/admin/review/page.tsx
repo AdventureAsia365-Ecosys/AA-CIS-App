@@ -41,6 +41,7 @@ import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
 import { AssignControls } from "./AssignControls";
+import { PolicyPassages } from "./PolicyPassages";
 import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
@@ -367,6 +368,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                   {pr.held && <Badge tone="danger" dot={false}>{t("policyHeld")}</Badge>}
                 </div>
               )}
+              {/* AA-1404: the detector's passage and what to reword (pending rows: the writer's work) */}
+              {pr && c.row.original.raw?.review_status === "pending" && (pr.passages?.length ?? 0) > 0 && (
+                <PolicyPassages passages={pr.passages ?? []} />
+              )}
               {b && (
                 <span
                   style={{
@@ -398,7 +403,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         id: "reviewer",
         header: ta("colReviewer"),
         enableSorting: false,
-        // AA-1404: an unassigned pending policy review names its decider (the business owner), not "Unassigned"
+        // AA-1404: an unassigned pending policy review says it waits for a writer to reword it, not "Unassigned"
         cell: (c) => <ReviewerCell a={c.row.original.assignment}
           policy={!!c.row.original.policyReview && c.row.original.raw?.review_status === "pending"} />,
       },

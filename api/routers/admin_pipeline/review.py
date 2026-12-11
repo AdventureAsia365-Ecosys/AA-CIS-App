@@ -471,10 +471,14 @@ def _assignment_view(r) -> Optional[dict]:
 
 
 def _policy_review_view(r, policy_gate: dict) -> dict:
-    """AA-1049: the Review Queue's view of an elephant-riding policy review row."""
-    from services.quality import policy_review
+    """AA-1049: the Review Queue's view of an elephant-riding policy review row. AA-1404 (S311 scope change): rewording
+    work for the content writer, so it also carries the detector's matches in the version's page text (``passages``,
+    each with a little text around it; no model call) and a short plain ``hint`` of what to reword."""
+    from services.quality import policy_review, policy_reword
     held_version = bool(r.get("policy_held")) and bool(r.get("is_master_version"))
     return {
+        "passages": policy_reword.passages(dict(r), r.get("country")),
+        "hint": policy_reword.REWORD_HINT,
         "kind": policy_review.FILTER_VALUE,
         # the tour's Master is held (off sale) until this review is approved
         "held": bool(r.get("policy_held")),

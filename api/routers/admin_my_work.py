@@ -63,6 +63,12 @@ pass closed yesterday (ICT) because a newer version of the tour is live, counted
 filter (``?status=dismissed&closed=yesterday``). Null while the close is off (``cis.content.review.expire_live_days``
 = 0) and nothing was closed, and always null for everyone else: the business owner gets nothing from the close. It is
 not a tile: no band, never in the total, not in the cross-app work queue registry.
+
+AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
+(``cis.content.review.policy_assignee``). ``review_assigned_to_me`` leaves them out (the business owner gets no late
+count for them), and with ``?items`` the answer of a reviewer who has such rows assigned adds ``policy_reword`` (Today's
+line "Tours to reword (animal interaction): N"; count, late, due today, the Review Queue link). Like
+``closed_automatically`` it is a summary field, not a tile.
 """
 from __future__ import annotations
 
@@ -126,8 +132,11 @@ async def _review_waiting(conn, _viewer: Viewer) -> dict:
 
 
 async def _review_assigned(conn, viewer: Viewer) -> dict:
-    from api.routers.admin_pipeline.review import review_queue_summary
-    return await review_queue_summary(conn, status="pending", assignee="me", viewer_id=viewer.staff_id, with_due=True)
+    # AA-1404: without the elephant-riding policy rows (rewording work, counted by policy_reword below): the business
+    # owner gets no late count for them, and the writer does not count them twice
+    from api.routers.admin_pipeline.review import NO_POLICY_FILTER, review_queue_summary
+    return await review_queue_summary(conn, status="pending", policy=NO_POLICY_FILTER, assignee="me",
+                                      viewer_id=viewer.staff_id, with_due=True)
 
 
 async def _review_held(conn, _viewer: Viewer) -> dict:
@@ -210,8 +219,8 @@ TILES: tuple[Tile, ...] = (
          APPROVE, path="/admin/platform/compliance"),
     Tile("erasure_to_approve", TENANT_WRITE, {"tab": "offboarding"}, _erasure_to_approve, APPROVE,
          roles=("admin",), path="/admin/tenants/data-erasure"),
-    Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me"}, _review_assigned, APPROVE, counts_toward_total=False,
-         path="/admin/review", own_due=True),
+    Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me", "policy": "none"}, _review_assigned, APPROVE,
+         counts_toward_total=False, path="/admin/review", own_due=True),
     Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review",
          row_due=True),
     Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, path="/admin/supply-content"),
@@ -291,6 +300,17 @@ class MyWorkTile(BaseModel):
     items: Optional[list[OpenItem]] = None
 
 
+# AA-1404: the writer's Today line opens the Review Queue on their own policy rows
+POLICY_REWORD_HREF = "/admin/review?policy=elephant_riding&assignee=me"
+
+
+class PolicyReword(BaseModel):
+    count: int
+    late: int = 0
+    due_today: int = 0
+    href: str = POLICY_REWORD_HREF
+
+
 # AA-1409: Today's line opens the Review Queue on the rows the count used
 CLOSED_AUTOMATICALLY_HREF = "/admin/review?closed=yesterday&status=dismissed"
 
@@ -311,6 +331,8 @@ class MyWorkSummary(BaseModel):
     alerts: Optional[UnreadAlerts] = None
     # AA-1409: the tech lead's count line (administrators who are not the business owner, Today only)
     closed_automatically: Optional[ClosedAutomatically] = None
+    # AA-1404: "Tours to reword (animal interaction)": the caller's own pending elephant-riding policy rows (Today only)
+    policy_reword: Optional[PolicyReword] = None
 
 
 def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False) -> list[Tile]:
@@ -399,9 +421,31 @@ async def my_work_summary(
         out = [await _one(conn, t, viewer, now=now, items=items) for t in tiles]
         alerts = await _alerts(request, conn, principal) if items else None
         closed = await closed_automatically(conn, viewer) if items else None
+        reword = await policy_reword(conn, viewer) if items and REVIEW_ACT in principal.perms else None
     hold = await open_items.deploy_hold(pool) if items and OPS_READ in principal.perms else None
     return MyWorkSummary(role=principal.role, tiles=out, generated_at=now, viewer=Viewing(is_business_owner=owner),
-                         deploy_hold=hold, alerts=alerts, closed_automatically=closed)
+                         deploy_hold=hold, alerts=alerts, closed_automatically=closed, policy_reword=reword)
+
+
+async def policy_reword(conn, viewer: Viewer) -> Optional[dict]:
+    """AA-1404: Today's "Tours to reword (animal interaction): N", the caller's own pending elephant-riding policy rows
+    (the Review Queue's ``?policy=elephant_riding&assignee=me``), with how many are late and due today. None when the
+    caller has none, or is not a verified staff sign-in. A read error is logged and leaves the line out."""
+    from api.routers.admin_pipeline.review import review_queue_summary
+    from services.quality import policy_review
+
+    if not viewer.staff_id:
+        return None
+    try:
+        got = await review_queue_summary(conn, status="pending", policy=policy_review.FILTER_VALUE, assignee="me",
+                                         viewer_id=viewer.staff_id, with_due=True)
+    except Exception as exc:  # noqa: BLE001 — one line never fails the Today page
+        logger.warning("my_work_policy_reword_unavailable", error=type(exc).__name__)
+        return None
+    if not got["count"]:
+        return None
+    return {"count": got["count"], "late": got.get("late", 0), "due_today": got.get("due_today", 0),
+            "href": POLICY_REWORD_HREF}
 
 
 async def closed_automatically(conn, viewer: Viewer) -> Optional[dict]:

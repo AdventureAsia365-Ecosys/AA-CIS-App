@@ -18,7 +18,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  MY_WORK_TILES, closedAutomaticallyLine, knownTiles, splitBands, tileDef, tileHref, totalWaiting,
+  MY_WORK_TILES, closedAutomaticallyLine, knownTiles, policyRewordLine, splitBands, tileDef, tileHref, totalWaiting,
 } from "./myWork.ts";
 import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
@@ -196,4 +196,19 @@ test("AA-1409: Today's closed-automatically line shows only what the backend sen
     { count: 3, href: "/admin/review" });
   assert.equal(closedAutomaticallyLine({ ...base, closed_automatically: { count: -1, href: "/admin/review" } }), null);
   assert.match(read("app/admin/today/page.tsx"), /<ClosedAutomaticallyLine data=\{data\} \/>/);
+});
+
+test("AA-1404: the writer's reword line, its late count (never for the business owner) and a safe link", () => {
+  const base = { role: "content", tiles: [], generated_at: "2026-12-11T01:00:00Z" };
+  const href = "/admin/review?policy=elephant_riding&assignee=me";
+  assert.equal(policyRewordLine(undefined), null);
+  assert.equal(policyRewordLine({ ...base, policy_reword: null }), null);
+  assert.equal(policyRewordLine({ ...base, policy_reword: { count: 0, href } }), null);
+  assert.deepEqual(policyRewordLine({ ...base, policy_reword: { count: 4, late: 1, href } }), { count: 4, late: 1, href });
+  assert.deepEqual(policyRewordLine({ ...base, viewer: { is_business_owner: true },
+    policy_reword: { count: 2, late: 2, href } }), { count: 2, late: 0, href });
+  assert.deepEqual(policyRewordLine({ ...base, policy_reword: { count: 1, href: "https://elsewhere.test/" } }),
+    { count: 1, late: 0, href });
+  assert.match(read("app/admin/today/page.tsx"), /<PolicyRewordLine data=\{data\} \/>/);
+  assert.match(read("app/admin/today/messages.ts"), /Tours to reword \(animal interaction\)/);
 });

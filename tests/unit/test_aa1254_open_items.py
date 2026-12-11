@@ -109,7 +109,8 @@ async def test_the_assigned_tile_takes_its_band_from_the_earliest_row_deadline(d
     out = await admin_my_work._one(None, dataclasses.replace(tile, count=count),
                                    admin_my_work.Viewer(role="admin", perms=frozenset()), now=NOW)
     assert (out.band, out.due_at, out.sla_hours) == (band, due, None)
-    assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me"
+    # AA-1404: the list it opens leaves the policy rows out, as the count does
+    assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me&policy=none"
 
 
 # S309 UAT F2 (tech lead): an assigned Review Queue row is late by its reviewer's due date; only the unassigned rows

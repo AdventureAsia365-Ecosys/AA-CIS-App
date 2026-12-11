@@ -44,8 +44,13 @@ export const MY_WORK = defineMessages(
     ops_open_problems_info: "Alarms firing, services below their desired count and failed rollouts that the status "
       + "sampler sees open now. Overview shows each one.",
     review_held_by_policy: "Held by policy",
-    review_held_by_policy_info: "Review Queue rows held by the elephant-riding policy: a decision of policy, not "
-      + "counted in the total (filter: Elephant riding policy).",
+    review_held_by_policy_info: "Review Queue rows held by the elephant-riding policy: the content writer rewords "
+      + "them; not counted in the total (filter: Elephant riding policy).",
+    // AA-1404: the writer's rewording line
+    policyReword: (n: number) => `Tours to reword (animal interaction): ${n}`,
+    policyRewordLate: (n: number) => ` · ${n} late`,
+    policyRewordTitle: "Tours that offer riding an elephant: reword the highlighted words, then the tour follows the "
+      + "normal approve and publish.",
     // AA-1409: the tech lead's count line (administrators only, never the business owner)
     closedAutomatically: (n: number) => `Closed automatically yesterday: ${n}`,
     closedAutomaticallyTitle: "Older versions in the Review Queue that the daily pass closed yesterday because a newer "
@@ -133,8 +138,12 @@ export const MY_WORK = defineMessages(
     ops_open_problems_info: "Cảnh báo đang kêu, dịch vụ thiếu task và lần rollout lỗi mà bộ lấy mẫu trạng thái đang thấy "
       + "mở. Tổng quan hiện từng mục.",
     review_held_by_policy: "Bị giữ theo chính sách",
-    review_held_by_policy_info: "Dòng Review Queue bị giữ theo chính sách cưỡi voi: chờ quyết định chính sách, không "
-      + "tính vào tổng (bộ lọc: Elephant riding policy).",
+    review_held_by_policy_info: "Dòng Review Queue bị giữ theo chính sách cưỡi voi: người viết nội dung viết lại; "
+      + "không tính vào tổng (bộ lọc: Elephant riding policy).",
+    policyReword: (n: number) => `Tour cần viết lại (tương tác động vật): ${n}`,
+    policyRewordLate: (n: number) => ` · ${n} trễ hạn`,
+    policyRewordTitle: "Các tour có cưỡi voi: viết lại các từ được đánh dấu, sau đó tour đi theo bước duyệt và xuất bản "
+      + "bình thường.",
     closedAutomatically: (n: number) => `Tự động đóng hôm qua: ${n}`,
     closedAutomaticallyTitle: "Các phiên bản cũ trong Review Queue mà lượt chạy hằng ngày đã đóng hôm qua vì một phiên "
       + "bản mới hơn của tour đang bán. Không có gì được xuất bản; quản trị viên có thể mở lại.",

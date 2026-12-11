@@ -206,7 +206,9 @@
   Since AA-1368 (CIS 533) each pending row has a reviewer and a due date, assigned on the page or by the daily
   `review_assignment_tick` pass, with a daily bell reminder to that reviewer; Approve is the reviewer's "sell", Reject with a note the
   "fix" ([staff roles](staff-roles.md), "Review Queue reviewer and due date"). The elephant-riding policy reviews are
-  left out of the pass and the reminders (AA-1404): the business owner decides them, with no due date. The pass first
+  rewording work (AA-1404, S311 scope change): the pass gives them to `cis.content.review.policy_assignee` (CIS 537,
+  default the content writer), never counts them in the reminders, and a saved draft without riding clears the marker
+  so the row follows the normal approve and publish. The pass first
   closes (`dismissed`, actor `system:auto/review_expire_live`, one `review.expired` audit row each) a pending S1 row of
   an older version once a newer version of the tour is live and the row is `cis.content.review.expire_live_days` old
   (AA-1409, CIS 536; 0 = a dry run that only counts); policy reviews, held rewrites, newer rows, rows with an open human

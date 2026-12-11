@@ -109,8 +109,12 @@ export const M = defineMessages(
     policyBadge: "Elephant riding policy",
     policyHeld: "Off sale until approved",
     policyEvidence: (fields: string) => `Elephant riding found in: ${fields}`,
-    policyHint: "Approve puts the tour on sale as it is (policy: the ride is kept, never rewritten away). "
-      + "Reject keeps it off sale.",
+    // AA-1404 (S311 scope change): rewording work for the content writer, then the normal approve
+    policyHint: "The content writer rewords the passage so the tour no longer offers riding an elephant; then it "
+      + "follows the normal approve and publish.",
+    policyPassageIn: (field: string) => `In the ${field}:`,
+    policyRewordHint: "Reword the highlighted words so the tour no longer offers riding an elephant, for example: "
+      + "watch, feed or bathe the elephants, or walk beside them.",
     refresh: "Refresh",
     noneRetryable: "None of the selected rows can be regenerated (raw too thin, needs a person, or a stronger model "
       + "already failed)",
@@ -253,8 +257,11 @@ export const M = defineMessages(
     policyBadge: "Chính sách cưỡi voi",
     policyHeld: "Ngừng bán đến khi được duyệt",
     policyEvidence: (fields: string) => `Có cưỡi voi trong: ${fields}`,
-    policyHint: "Duyệt sẽ mở bán tour như hiện có (chính sách: giữ nguyên hoạt động cưỡi voi, không viết lại để che). "
-      + "Từ chối thì tour vẫn ngừng bán.",
+    policyHint: "Người viết nội dung viết lại đoạn này để tour không còn cưỡi voi; sau đó tour đi theo bước duyệt và "
+      + "xuất bản bình thường.",
+    policyPassageIn: (field: string) => `Trong ${field}:`,
+    policyRewordHint: "Viết lại các từ được đánh dấu để tour không còn cưỡi voi, ví dụ: ngắm, cho voi ăn, tắm cho voi "
+      + "hoặc đi bộ cạnh voi.",
     refresh: "Làm mới",
     noneRetryable: "Không dòng nào đã chọn có thể viết lại (bản gốc quá mỏng, cần người xử lý, hoặc model mạnh hơn đã "
       + "thất bại)",

@@ -5,7 +5,9 @@
   GET    /tours/{tour_id}/draft          the open draft (if any), the live version, the per-field diff, the lock and
                                          whether two-person publishing is on (content.read)
   PUT    /tours/{tour_id}/draft          create the draft (a copy of the live version, or of base_version_num) or save
-                                         fields into the open one; a reason is required (content.write)
+                                         fields into the open one; a reason is required (content.write). AA-1404:
+                                         a save whose page text no longer offers elephant riding clears the policy
+                                         marker of the pending review row of its base version (audited)
   DELETE /tours/{tour_id}/draft          discard the open draft (status rejected, kept for history) (content.write)
   POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation, or AA-1377 the
                                          human-attest structural checks while cis.content.human_attest_publish is
@@ -187,6 +189,19 @@ async def _base_version(conn, tour_id: str, base_version_num: Optional[int]):
     return newest
 
 
+async def _policy_reworded(conn, tour_id: str, base_version_num, fields: dict, actor: str) -> None:
+    """AA-1404: a save whose page text no longer offers elephant riding clears the policy marker of the pending review
+    row of its base version (services/quality/policy_reword.after_draft_save, audited). In a savepoint and
+    best-effort: a failure here is logged and never fails the save (the marker then stays until the next save)."""
+    from services.quality import policy_reword
+    try:
+        async with conn.transaction():
+            await policy_reword.after_draft_save(conn, tour_id=tour_id, base_version_num=base_version_num,
+                                                 fields=fields, actor=actor)
+    except Exception as e:  # noqa: BLE001 — best-effort by contract
+        logger.warning("policy_reword_after_save_failed", tour_id=tour_id, error=repr(e)[:200])
+
+
 @router.put("/tours/{tour_id}/draft")
 async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(...),
                          x_admin_secret: str = Header(None)):
@@ -249,6 +264,8 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                     # AA-1376: the before / after text of each itinerary day the save changed
                     **({"days": day_checks.day_diff(before["aa_itineraries"], body.fields["aa_itineraries"])}
                        if "aa_itineraries" in fields else {})})
+            if fields:
+                await _policy_reworded(conn, tour_id, draft["parent_version_num"], {**before, **body.fields}, actor)
     # AA-1047 W1: the saved text through the REPORT-mode final contract (recorded, never blocks); after the commit.
     async with pool.acquire() as conn:
         await _fc_store.record_s1_exit(conn, draft_id, "human_edit")

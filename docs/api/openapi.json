@@ -8181,6 +8181,16 @@
             "title": "Generated At",
             "type": "string"
           },
+          "policy_reword": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PolicyReword"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "anyOf": [
               {
@@ -9679,6 +9689,34 @@
           "launcher"
         ],
         "title": "PlannerSite",
+        "type": "object"
+      },
+      "PolicyReword": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "due_today": {
+            "default": 0,
+            "title": "Due Today",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/review?policy=elephant_riding&assignee=me",
+            "title": "Href",
+            "type": "string"
+          },
+          "late": {
+            "default": 0,
+            "title": "Late",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "PolicyReword",
         "type": "object"
       },
       "PostActivationBody": {

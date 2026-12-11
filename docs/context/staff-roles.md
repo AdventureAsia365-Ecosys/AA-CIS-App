@@ -977,17 +977,33 @@ to that reviewer (`bell_audience_sql`, `entity_id` = the caller's staff id, in `
 `review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
 (the same rows are in the two Review Queue tiles).
 
-**Policy reviews stay with the business owner (AA-1404, S311).** An elephant-riding policy review
-(`policy_review.row_is_policy_sql`) is never auto-assigned, never counted in the reminder digest and gets no due date:
-the daily pass reads the page's `policy=none` view (`review_assignment._pending_where`). The pass first releases the
-policy reviews it assigned before (`release_policy_rows`: only `assigned_by = 'system:auto_assign'`; a person's
-assignment stays), writing one `review.unassigned` audit row (actor `system:auto_assign`, reason `policy_hold`, the
-ids and count). "Assign unassigned" in the `all` view skips them too (the dialog counts the `none` view and says
-"Policy reviews are not included"); a policy review is assigned only from the `elephant_riding` view or by id (the
-undo). The Reviewer cell of an unassigned pending policy review reads "Business owner decides (policy) · no due date".
-Approving one still needs `content.publish` (403 `approval_required` otherwise).
+**Policy reviews are the content writer's rewording (AA-1404, S311 tech lead scope change).** An elephant-riding policy
+review (`policy_review.row_is_policy_sql`) is not a business-owner decision: the writer rewords the passage so the
+tour no longer offers riding, then the row follows the normal approve and publish (publish rights unchanged, never an
+automatic publish). `services/quality/policy_reword.py`:
+- Who: `cis.content.review.policy_assignee` (CIS 537): `content_writer` (default) = the active staff member holding
+  the CIS role of the people-role preset `content_b2b_desk` (the oldest account when several), `platform_owner`, or
+  `none`. Nobody fitting (missing, inactive, no `review.act`): the rows stay unassigned and are only counted.
+- Routing (a step of the daily pass, after the AA-1409 close): unassigned policy rows (while `auto_assign` is on) and
+  the rows the pass itself assigned to someone else go to that person, due `cis.content.review.due_days` later; this
+  moved the rows the old pass gave the business owner once. A person's assignment is never moved. With nobody to give
+  them to, the pass takes its own assignments back. One audit row per moved row (`review.assigned` or
+  `review.unassigned`, actor `system:auto_assign`, reason `policy_reword`, the previous reviewer and due date: undo by
+  hand). The default-reviewer auto-assign and the reminder digest never take a policy row
+  (`review_assignment._pending_where` is the `policy=none` view): the business owner gets no reminder and no late
+  count for them; `review_assigned_to_me` leaves them out too.
+- Rewording done: a draft save (`PUT /admin/tours/{id}/draft`) of the row's version whose page text no longer offers
+  riding clears the marker (`escalate_detail` without the policy items, `failure_summary` without the policy prefix;
+  audit `review.policy_reworded` with the values before) and hands a row the pass routed to the default reviewer
+  (reason `policy_reworded`). Riding in the raw source alone does not keep the marker; the publish guard still makes
+  the publish a person's.
+- What shows: the Review Queue row carries the detector's passages (`policy_review.passages`, the match marked) and a
+  short hint; the review page highlights every match with the hint as the finding's message. The writer's Today shows
+  "Tours to reword (animal interaction): N" (`policy_reword` of the My work summary, not a tile). "Assign unassigned"
+  in the `all` view skips policy rows; the Reviewer cell of an unassigned one reads "To reword (animal interaction) ·
+  no writer yet".
 
-**Outdated versions close by themselves (AA-1409, S311).** Before the release and the auto-assign, the daily pass
+**Outdated versions close by themselves (AA-1409, S311).** Before the policy routing and the auto-assign, the daily pass
 (`services/quality/review_expire.expire_pass`) closes a pending S1 row of the master tenant whose version is older than
 the tour's live Master, once it is `cis.content.review.expire_live_days` days old (counted from the later of the row's
 queue time and the time the current Master went live; CIS 536, 0-90, default 0 = off: a dry run that records

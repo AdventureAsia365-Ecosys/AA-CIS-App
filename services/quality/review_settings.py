@@ -14,6 +14,11 @@ AA-1409 (S311; CIS 536), outside :data:`ALL` (the CIS 533 five):
     cis.content.review.expire_live_days   after this many days the daily pass closes a pending row of an older version
                                           once a newer version of the tour is live (0 = off: a dry run that counts)
 
+AA-1404 (S311 scope change; CIS 537), outside :data:`ALL`:
+
+    cis.content.review.policy_assignee    content_writer (default) | platform_owner | none: who rewords the pending
+                                          elephant-riding policy rows (services/quality/policy_reword.py)
+
 The keys equal the CIS 533 seed (tests/integration/test_aa1368_migration_533.py and the settings-lint reader check, CIS
 427: every enforced CIS key is named by code). :mod:`services.quality.review_assignment` reads them; this module only
 names them, so the migration can ship before the code that uses it (MIG-4).
@@ -35,3 +40,10 @@ REVIEWER_CHOICES = ("business_owner", "platform_owner")
 # compiled: never edit it without its migration.
 EXPIRE_LIVE_DAYS = "cis.content.review.expire_live_days"
 EXPIRE_SEED = {EXPIRE_LIVE_DAYS: (0, 0, 90)}
+
+# AA-1404 (CIS 537): who rewords the elephant-riding policy rows. content_writer = the active staff member holding the
+# CIS role of the people-role preset CONTENT_PRESET (CIS 532). Its own seed, read only when the key is not compiled.
+POLICY_ASSIGNEE = "cis.content.review.policy_assignee"
+POLICY_ASSIGNEE_CHOICES = ("content_writer", "platform_owner", "none")
+POLICY_SEED = {POLICY_ASSIGNEE: ("content_writer", None, None)}
+CONTENT_PRESET = "content_b2b_desk"   # technical-constant: the preset code of CIS 532 the setting value names

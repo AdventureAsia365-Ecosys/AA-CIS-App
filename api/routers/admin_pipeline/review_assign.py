@@ -54,8 +54,8 @@ async def _unassigned_ids(conn, body: AssignBody) -> tuple[list[str], int]:
     """The unassigned pending rows of the page's view (the list route's WHERE, with ``assignee=none``): the oldest
     :data:`MAX_BULK` ids, and how many there are in all.
 
-    AA-1404 (S311): the ``all`` view leaves the elephant-riding policy reviews out (``policy=none``): the business
-    owner decides them and they get no due date. A policy row is assigned in bulk only from the ``elephant_riding``
+    AA-1404 (S311): the ``all`` view leaves the elephant-riding policy reviews out (``policy=none``): the daily pass
+    routes them to the person who rewords them (services/quality/policy_reword.py). A policy row is assigned in bulk only from the ``elephant_riding``
     view, or by naming its ``review_ids``."""
     from api.routers.admin_pipeline.review import (
         _REVIEW_TENANT_ID, NO_POLICY_FILTER, _check_review_queue_filters, _review_queue_where,

@@ -5,8 +5,9 @@
 // from the API (GET /admin/review-queue/reviewers: active staff with the review permission, the default reviewer
 // first; the due days are the setting cis.content.review.due_days). The due date is a day in Vietnam time; the
 // deadline is its end. Also the Reviewer cell of the queue (name + due chip). AA-1404: "Assign unassigned" leaves the
-// elephant-riding policy reviews out unless the view is the policy view (the business owner decides them, with no due
-// date); the dialog counts and says so, and an unassigned policy row names its decider instead of "Unassigned".
+// elephant-riding policy reviews out unless the view is the policy view (S311 scope change: the daily pass gives them
+// to the content writer to reword); the dialog counts and says so, and an unassigned policy row says it waits for a
+// writer instead of "Unassigned".
 
 import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
@@ -225,7 +226,7 @@ function dueLabel(a: Assignment, t: Translator<(typeof A)["en"]>, lang: Lang) {
 const DUE_TONE = { late: "danger", today: "warning", upcoming: "neutral" } as const;
 
 /** The queue's Reviewer cell: the name and a due chip (Late, Due today, or the day), or "Unassigned". AA-1404: an
- *  unassigned pending policy review (`policy`) says who decides it instead: the business owner, no due date. */
+ *  unassigned pending policy review (`policy`) says it waits for a writer to reword it. */
 export function ReviewerCell({ a, policy = false }: { a: Assignment | null; policy?: boolean }) {
   const t = useT(A);
   const lang = useLang();

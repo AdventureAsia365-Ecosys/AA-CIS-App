@@ -39,8 +39,7 @@ REVIEW_ACT = "review.act"
 AUTO_ACTOR = "system:auto_assign"
 REMINDER_EVENT = "review.assignment.reminder"
 ASSIGNED_ACTION = "review.assigned"
-UNASSIGNED_ACTION = "review.unassigned"   # AA-1404: the daily pass takes its own assignment off a policy review
-POLICY_RELEASE_REASON = "policy_hold"
+UNASSIGNED_ACTION = "review.unassigned"   # AA-1404: the daily pass takes its own assignment back (nobody to give it to)
 DECIDED_ACTION = "review.decided"
 DECISIONS = ("sell", "fix")
 MAX_BULK = 500  # technical-constant: rows per assign call (one UPDATE batch); the rest is reported as remaining
@@ -294,46 +293,14 @@ def _pending_where() -> tuple[str, list]:
     """The Review Queue page's pending WHERE without the policy reviews (the page's ``policy=none`` view), $1 = the
     master tenant.
 
-    AA-1404 (S311): an elephant-riding policy review (``policy_review.row_is_policy_sql``) is the business owner's own
-    decision and is never reminded (business owner 08/10/2026, standing rule), so the daily pass neither auto-assigns
-    it nor counts it in the reminder digest. A person may still assign one by hand (from the policy view or by id)."""
+    AA-1404 (S311, tech lead scope change): an elephant-riding policy review (``policy_review.row_is_policy_sql``) is
+    rewording work routed by its own step (:mod:`services.quality.policy_reword`, setting
+    ``cis.content.review.policy_assignee``), never to the default reviewer, and the reminder digest never counts it:
+    the business owner gets no reminder and no late count for it. A person may still assign one by hand."""
     from api.routers.admin_pipeline.review import NO_POLICY_FILTER, _review_queue_where
 
     where, params, _fw, _fp = _review_queue_where(MASTER_TENANT, status="pending", policy=NO_POLICY_FILTER)
     return " AND ".join(where), params
-
-
-def _release_policy_sql() -> str:
-    from services.quality import policy_review
-
-    return f"""
-    UPDATE silver_aa_internal.review_queue rq
-       SET assigned_to = NULL, assigned_by = NULL, assigned_at = NULL, due_at = NULL
-     WHERE rq.id IN (SELECT q.id FROM silver_aa_internal.review_queue q
-                      WHERE q.tenant_id = $1::uuid AND q.review_status = 'pending' AND q.assigned_to IS NOT NULL
-                        AND q.assigned_by = $2 AND {policy_review.row_is_policy_sql("q")}
-                      ORDER BY q.created_at LIMIT {MAX_BULK})
-       AND rq.review_status = 'pending' AND rq.assigned_by = $2
-    RETURNING rq.id::text AS id
-"""
-
-
-async def release_policy_rows(conn) -> list[str]:
-    """AA-1404: take the daily pass's own assignment off the pending policy reviews (reviewer and due date back to
-    NULL; the CIS 533 CHECK allows both NULL). Only rows the pass assigned (``assigned_by`` = :data:`AUTO_ACTOR`):
-    an assignment a person made stays. One ``review.unassigned`` audit row per call (reason ``policy_hold``, the ids,
-    the count), in the same transaction. Undo: assign the row again by hand (review.act). At most :data:`MAX_BULK`
-    rows per call; the next pass takes the rest. Returns the ids changed."""
-    from services.acp_shared.audit_log import write_audit_log
-
-    async with conn.transaction():
-        changed = [r["id"] for r in await conn.fetch(_release_policy_sql(), MASTER_TENANT, AUTO_ACTOR)]
-        if changed:
-            await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=AUTO_ACTOR, action=UNASSIGNED_ACTION,
-                                  resource_type="review_queue", resource_id=changed[0] if len(changed) == 1 else "bulk",
-                                  details={"reason": POLICY_RELEASE_REASON, "review_ids": changed,
-                                           "count": len(changed)})
-    return changed
 
 
 async def auto_assign_pending(conn, reviewer_rows: list[dict], now: datetime) -> dict:
@@ -414,18 +381,19 @@ async def send_reminders(conn, digest: Iterable[dict], names: dict[str, str], no
 
 async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
     """The job's work: close the outdated older versions (AA-1409, ``cis.content.review.expire_live_days``; 0 = a dry
-    run that counts), release the policy reviews the pass assigned before (AA-1404, always), auto-assign (setting
-    on), then the reminders (setting on). The close runs first, so a row about to close is never assigned or
-    reminded. Database only."""
-    from services.quality import review_expire
+    run that counts), route the elephant-riding policy reviews to the person who rewords them (AA-1404,
+    ``cis.content.review.policy_assignee``: the rows the pass assigned before always follow it, the unassigned ones
+    only while auto-assign is on), auto-assign the other rows (setting on), then the reminders (setting on, never a
+    policy row). The close runs first, so a row about to close is never assigned or reminded. Database only."""
+    from services.quality import policy_reword, review_expire
 
     now = now or datetime.now(timezone.utc)
     out: dict = {"day": ict_day(now).isoformat(), "auto_assign": auto_assign(), "reminders": reminders_enabled()}
     async with pool.acquire() as conn:
         out["expire"] = await review_expire.expire_pass(conn, now)
-        out["policy_released"] = len(await release_policy_rows(conn))
         all_rows = [dict(r) for r in await conn.fetch(REVIEWERS_SQL)]
         ok = [r for r in all_rows if can_review(r)]
+        out.update(await policy_reword.route_pass(conn, ok, now, include_unassigned=out["auto_assign"]))
         if out["auto_assign"]:
             out.update(await auto_assign_pending(conn, ok, now))
         if out["reminders"]:
@@ -439,5 +407,5 @@ async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
 __all__ = ["ALL", "AUTO_ASSIGN", "DEFAULT_REVIEWER", "DUE_DAYS", "REMINDERS_ENABLED", "REMINDER_HOUR_ICT", "SEED",
            "assign", "auto_assign", "bell_audience_sql", "can_review", "daily_pass", "default_due_at",
            "default_reviewer", "due_days", "due_state", "fix_note", "latest_due_day", "record_decision",
-           "record_jwt_decision", "release_policy_rows", "reminder_hour_ict", "reminder_message", "reminders_enabled",
+           "record_jwt_decision", "reminder_hour_ict", "reminder_message", "reminders_enabled",
            "reviewers"]
