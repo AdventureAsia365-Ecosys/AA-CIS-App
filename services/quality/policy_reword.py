@@ -18,25 +18,36 @@ publish (publish rights unchanged, never an automatic publish). This module hold
   reviewer and due date), so every move can be undone by hand. The rows never count in the reviewer reminder (the
   digest reads the ``policy=none`` view), so the business owner gets no reminder and no late count for them.
 - **Rewording done** (:func:`after_draft_save`, in the transaction of ``PUT /admin/tours/{id}/draft``): when a saved
-  draft of the row's version no longer offers riding on its page text, the row loses the policy marker
-  (``escalate_detail`` without the policy items, ``failure_summary`` without the policy prefix; audit
-  ``review.policy_reworded`` with the values before), and a row the pass had routed goes on to the default reviewer
-  like any other row (or back to unassigned when the auto-assign is off). From then on it is an ordinary pending row:
-  the person with publish rights approves or publishes it. Riding in the raw source alone does not keep the marker (the
-  writer cannot change the source); the publish guard still asks the publish itself to be a person's (tour_lifecycle).
-- **What to show** (:func:`passages`, :data:`REWORD_HINT`): the detector's matches in the version's page text with a
-  little context, and a short plain hint. No model call.
+  draft of the row's version no longer offers riding on its page text, the policy items of ``escalate_detail`` are
+  replaced by one *reworded* item (``REWORDED_CHECK_ID``, which keeps the policy items and the old
+  ``failure_summary``: the undo) and ``failure_summary`` loses the policy prefix; audit ``review.policy_reworded``. A
+  row the pass had routed goes on to the default reviewer like any other row (or back to unassigned when the
+  auto-assign is off): the person with publish rights publishes the edited copy (the Review Queue's Publish to Master,
+  which publishes the open draft). The row still points at the unreworded version, so a plain Approve of a reworded
+  row is refused (:func:`approve_refusal`, 409 ``reworded_copy_waiting``; the list says so, ``reworded_copy``): it
+  would put the riding text back on sale. Riding in the raw source alone does not keep the marker (the writer cannot
+  change the source); the publish guard still asks the publish itself to be a person's (tour_lifecycle).
+- **Rewording undone** (:func:`after_draft_discard`, and :func:`after_draft_save` when a later save offers riding
+  again): the reworded item gives the policy items and the summary back (audit ``review.policy_reword_undone``), and a
+  row the pass assigned goes back to the person who rewords. The row is a policy row again (badge, passages, the
+  held-Master approve that records the policy's human review).
+- **What to show** (:func:`passages`, :func:`reword_hint`): the detector's matches in the version's page text with a
+  little context, and the hint of the setting ``cis.content.review.policy_reword_hint`` (CIS 537, one line per
+  language, English the fallback; :func:`hint_problem` is its Settings API check). No model call.
 """
 from __future__ import annotations
 
 import json
+import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 import structlog
 
 from services.quality import elephant_policy, policy_review
-from services.quality.review_settings import CONTENT_PRESET, POLICY_ASSIGNEE, POLICY_ASSIGNEE_CHOICES, POLICY_SEED
+from services.quality.review_settings import (CONTENT_PRESET, POLICY_ASSIGNEE, POLICY_ASSIGNEE_CHOICES,
+                                             POLICY_HINT_SEED, POLICY_REWORD_HINT, POLICY_SEED)
 from shared import settings
 
 logger = structlog.get_logger()
@@ -45,9 +56,15 @@ CONTENT_WRITER, PLATFORM_OWNER, NOBODY = POLICY_ASSIGNEE_CHOICES
 REWORD_REASON = "policy_reword"          # the routing of a policy row to the writer
 REWORDED_REASON = "policy_reworded"      # the hand-off after the writer's rewording
 REWORDED_ACTION = "review.policy_reworded"
+UNDONE_ACTION = "review.policy_reword_undone"
+# The item that replaces the policy items of a reworded row (never matched by policy_review.row_is_policy_sql).
+REWORDED_CHECK_ID = f"{policy_review.CHECK_ID}_reworded"
+REWORDED_JSON = json.dumps([{"check_id": REWORDED_CHECK_ID}])
+REWORDED_COPY_WAITING = "reworded_copy_waiting"   # the 409 code of a plain approve of a reworded row
 MASTER_TENANT = "00000000-0000-0000-0000-000000000001"
-REWORD_HINT = ("Reword the highlighted words so the tour no longer offers riding an elephant, for example: watch, "
-               "feed or bathe the elephants, or walk beside them. Keep the rest of the text as it is.")
+HINT_FALLBACK_LANG = "en"
+HINT_MAX_CHARS = 400   # technical-constant: the shape of a one-line hint (validator bound, not a policy value)
+_LANG_RE = re.compile(r"^[a-z]{2}$")
 PASSAGE_CONTEXT = 60   # technical-constant: characters of text shown each side of a highlighted match
 MAX_PASSAGES = 3       # technical-constant: passages shown per row (the review page shows every match)
 _FIELD_LABELS = {"name": "name", "subtitle": "subtitle", "summary": "summary", "description": "description",
@@ -69,6 +86,52 @@ def assignee_choice() -> str:
             logger.warning("policy_reword_setting_unreadable", error=f"{type(e).__name__}: {e}"[:200])
         value = None
     return value if value in POLICY_ASSIGNEE_CHOICES else POLICY_SEED[POLICY_ASSIGNEE][0]
+
+
+def hint_problem(value: Any) -> Optional[str]:
+    """Why ``value`` is not a valid ``cis.content.review.policy_reword_hint`` (None when it is): an object of
+    two-letter language code to one non-empty line of at most :data:`HINT_MAX_CHARS` characters, with ``en``. The
+    Settings API answers 422 with this reason (api/services/settings_registry.shape_problem)."""
+    if not isinstance(value, dict) or not value:
+        return "value must be a JSON object of language code to hint line, with \"en\""
+    if HINT_FALLBACK_LANG not in value:
+        return "the hint must have an English line (\"en\"): it is the fallback of every other language"
+    for lang, line in value.items():
+        if not isinstance(lang, str) or not _LANG_RE.match(lang):
+            return f"language code {lang!r} must be two lowercase letters (en, vi, ...)"
+        if not isinstance(line, str) or not line.strip():
+            return f"the {lang} line must not be empty"
+        if any(unicodedata.category(ch)[0] == "C" or unicodedata.category(ch) in ("Zl", "Zp") for ch in line):
+            return f"the {lang} line must be one line of plain text (no tab, line break or control character)"
+        if len(line.strip()) > HINT_MAX_CHARS:
+            return f"the {lang} line is longer than {HINT_MAX_CHARS} characters"
+    return None
+
+
+def reword_hint() -> dict[str, str]:
+    """The rewording hint in force, one line per language: the setting's value when it reads and fits
+    :func:`hint_problem`, else the CIS 537 seed (never raises; logged once per process)."""
+    try:
+        value = settings.get(POLICY_REWORD_HINT)
+    except Exception as e:  # noqa: BLE001 — a settings read never stops the list or the review page
+        if POLICY_REWORD_HINT not in _warned:
+            _warned.add(POLICY_REWORD_HINT)
+            logger.warning("policy_reword_setting_unreadable", key=POLICY_REWORD_HINT,
+                           error=f"{type(e).__name__}: {e}"[:200])
+        value = None
+    problem = hint_problem(value) if value is not None else "unset"
+    if problem:
+        if value is not None and f"{POLICY_REWORD_HINT}:shape" not in _warned:
+            _warned.add(f"{POLICY_REWORD_HINT}:shape")
+            logger.warning("policy_reword_setting_refused", key=POLICY_REWORD_HINT, problem=problem)
+        return dict(POLICY_HINT_SEED)
+    return {lang: line.strip() for lang, line in value.items()}
+
+
+def hint_for(lang: Optional[str] = None, hint: Optional[dict] = None) -> str:
+    """The hint line in ``lang`` (the English line when the setting has none for it)."""
+    hint = hint or reword_hint()
+    return hint.get((lang or HINT_FALLBACK_LANG).lower()[:2]) or hint[HINT_FALLBACK_LANG]
 
 
 # ── who rewords (pure pick + one read) ─────────────────────────────────────────────────────────────────────────────
@@ -183,23 +246,43 @@ async def route_pass(conn, reviewer_rows: list[dict], now: datetime, *, include_
     return out
 
 
-# ── the rewording is done: the marker clears ───────────────────────────────────────────────────────────────────────
+# ── the rewording is done: the marker becomes the reworded item; undone on discard ──────────────────────────────────
 
 _ROW_SQL = f"""
     SELECT rq.id::text AS id, rq.escalate_detail::text AS escalate_detail, rq.failure_summary,
-           rq.assigned_to::text AS assigned_to, rq.assigned_by, rq.due_at, rt.country
+           rq.assigned_to::text AS assigned_to, rq.assigned_by, rq.due_at, rt.country,
+           ({policy_review.row_is_policy_sql("rq")}) AS marked
       FROM silver_aa_internal.review_queue rq
       JOIN silver_aa_internal.generated_content gc ON gc.id = rq.generated_content_id
       JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
      WHERE rq.tour_id = $1::uuid AND rq.tenant_id = $2::uuid AND rq.review_status = 'pending'
-       AND gc.version_num = $3 AND {policy_review.row_is_policy_sql("rq")}
+       AND gc.version_num = $3
+       AND ({policy_review.row_is_policy_sql("rq")} OR COALESCE(rq.escalate_detail @> '{REWORDED_JSON}'::jsonb, false))
      ORDER BY rq.created_at DESC, rq.id LIMIT 1
        FOR UPDATE OF rq
 """
-_CLEAR_SQL = """
+_SET_DETAIL_SQL = """
     UPDATE silver_aa_internal.review_queue SET escalate_detail = $2::jsonb, failure_summary = $3
      WHERE id = $1::uuid AND review_status = 'pending'
 """
+_PENDING_DETAIL_SQL = """
+    SELECT escalate_detail::text AS escalate_detail FROM silver_aa_internal.review_queue
+     WHERE id = $1::uuid AND review_status = 'pending'
+"""
+
+
+def _items(escalate_detail: Any) -> list:
+    value = escalate_detail
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return []
+    return value if isinstance(value, list) else []
+
+
+def _is(item: Any, check_id: str) -> bool:
+    return isinstance(item, dict) and item.get("check_id") == check_id
 
 
 def page_hits(fields: dict, country: Optional[str] = None) -> list[dict]:
@@ -208,18 +291,35 @@ def page_hits(fields: dict, country: Optional[str] = None) -> list[dict]:
     return elephant_policy.scan(elephant_policy.version_content_from_row(fields), None, country=country)
 
 
-def cleared_detail(escalate_detail: Any) -> Optional[str]:
-    """``escalate_detail`` (list or JSON text) without the policy items, as JSON text; None when nothing is left."""
-    value = escalate_detail
-    if isinstance(value, str):
-        try:
-            value = json.loads(value)
-        except (TypeError, ValueError):
-            return None
-    if not isinstance(value, list):
+def reworded_detail(escalate_detail: Any, failure_summary: Optional[str], draft_version_num: Optional[int]) -> str:
+    """``escalate_detail`` of a reworded row, as JSON text: the other items kept, the policy items replaced by one
+    reworded item that holds them and the old ``failure_summary`` (``was``, what :func:`restored` gives back)."""
+    items = _items(escalate_detail)
+    n = int(draft_version_num) if draft_version_num is not None else None
+    item = {"check_id": REWORDED_CHECK_ID, "where": None, "field": None, "draft_version_num": n,
+            "description": (f"Reworded in the edited copy v{n}: publish that copy. Approve would put this version "
+                            "on sale as it is") if n is not None else "Reworded in an edited copy: publish that copy",
+            "source_span": None, "suggested_fix": None,
+            "was": {"policy_items": [i for i in items if _is(i, policy_review.CHECK_ID)],
+                    "failure_summary": failure_summary}}
+    return json.dumps([i for i in items if not _is(i, policy_review.CHECK_ID) and not _is(i, REWORDED_CHECK_ID)]
+                      + [item])
+
+
+def reworded_item(escalate_detail: Any) -> Optional[dict]:
+    """The reworded item of a row's ``escalate_detail``, or None (not reworded)."""
+    return next((i for i in _items(escalate_detail) if _is(i, REWORDED_CHECK_ID)), None)
+
+
+def restored(escalate_detail: Any) -> Optional[tuple[str, Optional[str]]]:
+    """(``escalate_detail`` JSON text, ``failure_summary``) of a reworded row put back: the policy items and the
+    summary it had; None when the row is not reworded (or its item lost what it was)."""
+    item = reworded_item(escalate_detail)
+    was = item.get("was") if item else None
+    if not isinstance(was, dict) or not was.get("policy_items"):
         return None
-    kept = [i for i in value if not (isinstance(i, dict) and i.get("check_id") == policy_review.CHECK_ID)]
-    return json.dumps(kept) if kept else None
+    others = [i for i in _items(escalate_detail) if not _is(i, REWORDED_CHECK_ID)]
+    return json.dumps(others + list(was["policy_items"])), was.get("failure_summary")
 
 
 def cleared_summary(summary: Optional[str]) -> Optional[str]:
@@ -230,43 +330,122 @@ def cleared_summary(summary: Optional[str]) -> Optional[str]:
     return text or None
 
 
-async def after_draft_save(conn, *, tour_id: str, base_version_num: Optional[int], fields: dict, actor: str,
-                           now: Optional[datetime] = None) -> Optional[dict]:
-    """Called inside the draft save's transaction with the draft's fields after the save. When the pending policy row
-    of the draft's base version exists and the saved page text no longer offers riding: clear its marker (audited)
-    and hand a row the pass routed on to the default reviewer. Returns what happened, or None (no such row)."""
+def refusal(escalate_detail: Any) -> Optional[dict]:
+    """Why a plain Approve of this row is refused (None = it is not): the row was reworded in an edited copy, and the
+    row's own version still offers riding. {code, draft_version_num, message}. Pure."""
+    item = reworded_item(escalate_detail)
+    if item is None:
+        return None
+    n = item.get("draft_version_num")
+    copy = f"the edited copy v{n}" if n is not None else "an edited copy"
+    return {"code": REWORDED_COPY_WAITING, "draft_version_num": n,
+            "message": (f"This version was reworded in {copy}, so approving it would put the elephant riding back on "
+                        "sale: publish the edited copy (Publish to Master on the review page). To put this version on "
+                        "sale as it is, discard the edited copy first.")}
+
+
+async def approve_refusal(conn, review_id: str) -> Optional[dict]:
+    """:func:`refusal` of a pending Review Queue row (v1_pipeline.approve_review answers 409 with it)."""
+    row = await conn.fetchrow(_PENDING_DETAIL_SQL, str(review_id))
+    return refusal(row["escalate_detail"]) if row else None
+
+
+async def _reviewers(conn) -> list[dict]:
+    from services.quality import review_assignment as ra
+    return [r for r in (dict(x) for x in await conn.fetch(ra.REVIEWERS_SQL)) if ra.can_review(r)]
+
+
+async def _reword(conn, row, *, tour_id: str, base_version_num: int, actor: str, now: datetime) -> dict:
     from services.acp_shared.audit_log import write_audit_log
     from services.quality import review_assignment as ra
 
-    if base_version_num is None:
-        return None
-    row = await conn.fetchrow(_ROW_SQL, tour_id, MASTER_TENANT, int(base_version_num))
-    if row is None:
-        return None
-    hits = page_hits(fields, row["country"])
-    if hits:
-        return {"review_id": row["id"], "cleared": False, "hits": len(hits)}
-    now = now or datetime.now(timezone.utc)
-    detail, summary = cleared_detail(row["escalate_detail"]), cleared_summary(row["failure_summary"])
-    await conn.execute(_CLEAR_SQL, row["id"], detail, summary)
+    detail = reworded_detail(row["escalate_detail"], row["failure_summary"], await _draft_num(conn, tour_id))
+    await conn.execute(_SET_DETAIL_SQL, row["id"], detail, cleared_summary(row["failure_summary"]))
     await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=actor[:100], action=REWORDED_ACTION,
                           resource_type="review_queue", resource_id=row["id"],
-                          details={"reason": REWORD_REASON, "tour_id": tour_id,
-                                   "base_version_num": int(base_version_num),
+                          details={"reason": REWORD_REASON, "tour_id": tour_id, "base_version_num": base_version_num,
                                    "before": {"escalate_detail": row["escalate_detail"],
                                               "failure_summary": row["failure_summary"]}})
     out: dict = {"review_id": row["id"], "cleared": True, "handed_to": None}
     if row["assigned_by"] == ra.AUTO_ACTOR and row["assigned_to"]:
-        target = None
-        if ra.auto_assign():
-            ok = [dict(r) for r in await conn.fetch(ra.REVIEWERS_SQL)]
-            target = ra.default_reviewer([r for r in ok if ra.can_review(r)])
+        target = ra.default_reviewer(await _reviewers(conn)) if ra.auto_assign() else None
         tid = target["id"] if target else None
         await _move(conn, [dict(row)], tid, ra.default_due_at(now) if tid else None, actor=ra.AUTO_ACTOR,
                     reason=REWORDED_REASON)
         out["handed_to"] = tid
     logger.info("policy_reword_cleared", review_id=row["id"], tour_id=tour_id, handed_to=out["handed_to"])
     return out
+
+
+async def _restore(conn, row, *, tour_id: str, base_version_num: int, actor: str, cause: str,
+                   now: datetime) -> Optional[dict]:
+    from services.acp_shared.audit_log import write_audit_log
+    from services.quality import review_assignment as ra
+
+    back = restored(row["escalate_detail"])
+    if back is None:
+        return None
+    await conn.execute(_SET_DETAIL_SQL, row["id"], *back)
+    await write_audit_log(conn, tenant_id=MASTER_TENANT, actor=actor[:100], action=UNDONE_ACTION,
+                          resource_type="review_queue", resource_id=row["id"],
+                          details={"reason": REWORD_REASON, "cause": cause, "tour_id": tour_id,
+                                   "base_version_num": base_version_num,
+                                   "before": {"escalate_detail": row["escalate_detail"],
+                                              "failure_summary": row["failure_summary"]}})
+    out: dict = {"review_id": row["id"], "restored": True, "returned_to": None}
+    if row["assigned_by"] == ra.AUTO_ACTOR and row["assigned_to"]:
+        # a row the pass assigned goes back to the person who rewords now (the daily pass would move it too)
+        target = await assignee(conn, await _reviewers(conn))
+        tid = target["id"] if target else None
+        if tid != row["assigned_to"]:
+            await _move(conn, [dict(row)], tid, ra.default_due_at(now) if tid else None, actor=ra.AUTO_ACTOR,
+                        reason=REWORD_REASON)
+        out["returned_to"] = tid
+    logger.info("policy_reword_undone", review_id=row["id"], tour_id=tour_id, cause=cause,
+                returned_to=out["returned_to"])
+    return out
+
+
+async def _draft_num(conn, tour_id: str) -> Optional[int]:
+    return await conn.fetchval("SELECT version_num FROM silver_aa_internal.generated_content WHERE tour_id = $1::uuid "
+                               "AND status = 'draft' ORDER BY version_num DESC LIMIT 1", tour_id)
+
+
+async def after_draft_save(conn, *, tour_id: str, base_version_num: Optional[int], fields: dict, actor: str,
+                           now: Optional[datetime] = None) -> Optional[dict]:
+    """Called inside the draft save's transaction with the draft's fields after the save. The pending policy row of
+    the draft's base version: when the saved page text no longer offers riding, its marker becomes the reworded item
+    (audited) and a row the pass routed is handed on to the default reviewer; a reworded row whose draft offers riding
+    again is a policy row again (:func:`after_draft_discard`'s undo). Returns what happened, or None (no such row)."""
+    if base_version_num is None:
+        return None
+    row = await conn.fetchrow(_ROW_SQL, tour_id, MASTER_TENANT, int(base_version_num))
+    if row is None:
+        return None
+    hits = page_hits(fields, row["country"])
+    now = now or datetime.now(timezone.utc)
+    if not row["marked"]:   # already reworded
+        if not hits:
+            return {"review_id": row["id"], "cleared": True, "unchanged": True}
+        return await _restore(conn, row, tour_id=tour_id, base_version_num=int(base_version_num), actor=actor,
+                              cause="draft_saved_with_riding", now=now)
+    if hits:
+        return {"review_id": row["id"], "cleared": False, "hits": len(hits)}
+    return await _reword(conn, row, tour_id=tour_id, base_version_num=int(base_version_num), actor=actor, now=now)
+
+
+async def after_draft_discard(conn, *, tour_id: str, base_version_num: Optional[int], actor: str,
+                              now: Optional[datetime] = None) -> Optional[dict]:
+    """Called inside the draft discard's transaction: the reworded row of the discarded draft's base version is a
+    policy row again (marker and summary back, audited ``review.policy_reword_undone``; a row the pass assigned goes
+    back to the person who rewords). None when there is no such row."""
+    if base_version_num is None:
+        return None
+    row = await conn.fetchrow(_ROW_SQL, tour_id, MASTER_TENANT, int(base_version_num))
+    if row is None or row["marked"]:
+        return None
+    return await _restore(conn, row, tour_id=tour_id, base_version_num=int(base_version_num), actor=actor,
+                          cause="draft_discarded", now=now or datetime.now(timezone.utc))
 
 
 # ── what the row shows ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -291,6 +470,7 @@ def passages(page: dict, country: Optional[str] = None, *, limit: int = MAX_PASS
     return out
 
 
-__all__ = ["CONTENT_WRITER", "NOBODY", "PLATFORM_OWNER", "REWORDED_ACTION", "REWORDED_REASON", "REWORD_HINT",
-           "REWORD_REASON", "after_draft_save", "assignee", "assignee_choice", "cleared_detail", "cleared_summary",
-           "page_hits", "passages", "pick", "route_pass"]
+__all__ = ["CONTENT_WRITER", "NOBODY", "PLATFORM_OWNER", "REWORDED_ACTION", "REWORDED_CHECK_ID", "REWORDED_COPY_WAITING",
+           "REWORDED_REASON", "REWORD_REASON", "UNDONE_ACTION", "after_draft_discard", "after_draft_save",
+           "approve_refusal", "assignee", "assignee_choice", "cleared_summary", "hint_for", "hint_problem", "page_hits",
+           "passages", "pick", "refusal", "restored", "reword_hint", "reworded_detail", "reworded_item", "route_pass"]

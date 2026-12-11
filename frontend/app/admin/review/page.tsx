@@ -41,7 +41,7 @@ import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
 import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
 import { AssignControls } from "./AssignControls";
-import { PolicyCell } from "./PolicyPassages";
+import { PolicyCell, RewordedCopyNote } from "./PolicyPassages";
 import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
@@ -297,6 +297,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
 
   // ── Columns ──
   const canApprove = useCallback((item: ReviewItem) => {
+    // AA-1404: reworded in an edited copy: Approve would put the riding back on sale (the server refuses it too)
+    if (item.rewordedCopy) return false;
     // AA-1049: an elephant-riding policy review is approvable when the server says so (the held Master's own version,
     // or a version that passes the approve gate with the policy as its only hold).
     if (item.policyReview && !item.human_edited) return item.policyReview.approvable;
@@ -383,6 +385,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                 <span title={t("closedAutoTitle")}><Badge tone="neutral">{t("closedAutoLabel")}</Badge></span>
               )}
               {pr && <PolicyCell pr={pr} pending={c.row.original.raw?.review_status === "pending"} />}
+              <RewordedCopyNote rc={c.row.original.rewordedCopy} />
               {b && (
                 <span
                   style={{

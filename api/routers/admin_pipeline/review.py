@@ -378,6 +378,8 @@ async def admin_review_queue(
             ORDER BY (brand_name = 'default') DESC, version DESC LIMIT 1
         """, tenant_id)
     brand_words = _as_list(brand_words)
+    from services.quality import policy_reword
+    hint = policy_reword.reword_hint()   # AA-1404: the rewording hint setting (one line per language)
 
     data = []
     for r in rows:
@@ -439,7 +441,10 @@ async def admin_review_queue(
             "country":            r["country"],
             "duration":           r["duration"],
             # AA-1049: the elephant-riding policy review (null for any other row)
-            "policy_review":      _policy_review_view(r, policy_gate) if r.get("is_policy_review") else None,
+            "policy_review":      _policy_review_view(r, policy_gate, hint) if r.get("is_policy_review") else None,
+            # AA-1404: reworded in an edited copy (Approve refused, publish the copy): {code, draft_version_num, message}
+            "reworded_copy":      (policy_reword.refusal(r.get("escalate_detail"))
+                                   if r["review_status"] == "pending" else None),
             # AA-1368: the reviewer, the due date and its state (null = unassigned); the fix note of a rejected row
             "assignment":         _assignment_view(r),
             "reviewer_notes":     r.get("reviewer_notes"),
@@ -470,15 +475,16 @@ def _assignment_view(r) -> Optional[dict]:
             "due_state": ra.due_state(due, ra.utc_now()) if r["review_status"] == "pending" else None}
 
 
-def _policy_review_view(r, policy_gate: dict) -> dict:
+def _policy_review_view(r, policy_gate: dict, hint: dict) -> dict:
     """AA-1049: the Review Queue's view of an elephant-riding policy review row. AA-1404 (S311 scope change): rewording
     work for the content writer, so it also carries the detector's matches in the version's page text (``passages``,
-    each with a little text around it; no model call) and a short plain ``hint`` of what to reword."""
+    each with a little text around it; no model call) and the ``hint`` of what to reword (the setting
+    cis.content.review.policy_reword_hint: {language: line}, ``en`` always there)."""
     from services.quality import policy_review, policy_reword
     held_version = bool(r.get("policy_held")) and bool(r.get("is_master_version"))
     return {
         "passages": policy_reword.passages(dict(r), r.get("country")),
-        "hint": policy_reword.REWORD_HINT,
+        "hint": hint,
         "kind": policy_review.FILTER_VALUE,
         # the tour's Master is held (off sale) until this review is approved
         "held": bool(r.get("policy_held")),

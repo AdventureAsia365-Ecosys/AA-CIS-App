@@ -1,12 +1,14 @@
 """AA-1404 (S311, tech lead scope change) — the elephant-riding policy rows are rewording work for the content writer,
 without a database: the default-reviewer auto-assign and the reminder digest read the ``policy=none`` view, who
 rewords them (the setting, the preset holder, nobody), the routing SQL never touches a person's assignment, one audit
-row per moved row with the system actor and reason ``policy_reword``, the marker clearing helpers, the passages the
-row shows, and "Assign unassigned" in the ``all`` view. The flow on Postgres:
+row per moved row with the system actor and reason ``policy_reword``, the reworded item that replaces the marker (and
+gives it back), the refusal of a plain approve of a reworded row, the rewording hint setting, the passages the row
+shows, and "Assign unassigned" in the ``all`` view. The flow on Postgres:
 tests/integration/test_aa1404_policy_reword.py.
 """
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -145,13 +147,100 @@ async def test_nothing_to_route_writes_no_audit_row(audit):
     audit.assert_not_awaited()
 
 
-def test_the_marker_clears_from_the_detail_and_the_summary():
+def test_the_marker_becomes_the_reworded_item_which_gives_it_back():
     detail = policy_review.detail([{"where": "version", "field": "highlights"}])
     other = {"check_id": "FACT_X", "description": "a fact to check"}
-    assert policy_reword.cleared_detail(detail) is None
-    assert policy_reword.cleared_detail([*detail, other]) == (
-        '[{"check_id": "FACT_X", "description": "a fact to check"}]')
-    assert policy_reword.cleared_detail("not json") is None
+    summary = policy_review.summary("LOW_SCORE")
+    out = json.loads(policy_reword.reworded_detail([*detail, other], summary, 4))
+    assert [i["check_id"] for i in out] == ["FACT_X", policy_reword.REWORDED_CHECK_ID]
+    assert not policy_review.is_policy_detail(out)                 # no longer a policy row (no badge, no routing)
+    assert policy_reword.reworded_item(out)["draft_version_num"] == 4
+    back_detail, back_summary = policy_reword.restored(json.dumps(out))
+    assert json.loads(back_detail) == [other, *detail] and back_summary == summary
+    assert policy_review.is_policy_detail(back_detail)
+    assert policy_reword.restored(detail) is None and policy_reword.restored("not json") is None
+    assert policy_reword.reworded_item("not json") is None
+    # rewording twice keeps one reworded item
+    again = json.loads(policy_reword.reworded_detail(out, None, 5))
+    assert [i["check_id"] for i in again] == ["FACT_X", policy_reword.REWORDED_CHECK_ID]
+
+
+def test_a_plain_approve_of_a_reworded_row_is_refused_with_the_copy_named():
+    detail = policy_reword.reworded_detail(policy_review.detail([{"where": "version", "field": "summary"}]), None, 3)
+    got = policy_reword.refusal(detail)
+    assert (got["code"], got["draft_version_num"]) == (policy_reword.REWORDED_COPY_WAITING, 3)
+    assert "v3" in got["message"] and "discard" in got["message"]
+    assert policy_reword.refusal(policy_review.detail([{"where": "version", "field": "summary"}])) is None
+    assert policy_reword.refusal(None) is None
+
+
+def test_approve_review_refuses_a_reworded_row_before_the_claim():
+    from tests.unit.test_aa1049_elephant_policy_hold import _approve, _blocked_gate_row
+    detail = policy_reword.reworded_detail(policy_review.detail([{"where": "version", "field": "summary"}]), None, 2)
+    conn = AsyncMock()
+    conn.fetchrow = AsyncMock(side_effect=[{**_blocked_gate_row(), "escalate_detail": detail}])
+    conn.fetchval = AsyncMock(return_value=False)
+    conn.execute = AsyncMock(return_value="UPDATE 1")
+    out, export = _approve(conn)
+    assert out.status_code == 409 and out.detail["code"] == policy_reword.REWORDED_COPY_WAITING
+    assert out.headers["X-Error-Code"] == policy_reword.REWORDED_COPY_WAITING
+    conn.execute.assert_not_awaited()          # no claim, nothing approved
+    export.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_approve_refusal_reads_the_pending_row():
+    detail = policy_reword.reworded_detail([], None, 2)
+    conn = SimpleNamespace(fetchrow=AsyncMock(return_value={"escalate_detail": detail}))
+    assert (await policy_reword.approve_refusal(conn, "r1"))["draft_version_num"] == 2
+    conn = SimpleNamespace(fetchrow=AsyncMock(return_value=None))      # not pending (or unknown): nothing to refuse
+    assert await policy_reword.approve_refusal(conn, "r1") is None
+
+
+@pytest.mark.parametrize("value,problem", [
+    ({"en": "Reword it.", "vi": "Viết lại."}, None),
+    ({"en": "Reword it."}, None),
+    ({"vi": "Viết lại."}, "English line"),
+    ({}, "JSON object"),
+    ("Reword it.", "JSON object"),
+    ({"en": " "}, "must not be empty"),
+    ({"en": "Reword\nit."}, "one line"),
+    ({"en": "x" * 401}, "longer than 400"),
+    ({"en": "Reword it.", "eng": "Reword it."}, "two lowercase letters"),
+    ({"en": 3}, "must not be empty"),
+])
+def test_the_hint_setting_shape(value, problem):
+    got = policy_reword.hint_problem(value)
+    assert (got is None) if problem is None else (problem in got)
+
+
+def test_the_hint_reads_the_setting_and_falls_back_to_the_seed(monkeypatch):
+    monkeypatch.setattr(policy_reword.settings, "get", lambda _k: {"en": " Only watch them. ", "vi": "Chỉ ngắm voi."})
+    assert policy_reword.reword_hint() == {"en": "Only watch them.", "vi": "Chỉ ngắm voi."}
+    assert policy_reword.hint_for("vi") == "Chỉ ngắm voi." and policy_reword.hint_for("fr") == "Only watch them."
+    monkeypatch.setattr(policy_reword.settings, "get", lambda _k: {"vi": "Chỉ ngắm voi."})   # breaks the shape
+    assert policy_reword.reword_hint() == rs.POLICY_HINT_SEED
+
+    def _boom(_k):
+        raise RuntimeError("settings store down")
+    monkeypatch.setattr(policy_reword.settings, "get", _boom)
+    assert policy_reword.reword_hint() == rs.POLICY_HINT_SEED
+
+
+def test_the_settings_api_checks_the_hint_shape():
+    from api.services import settings_registry
+    assert settings_registry.shape_problem(rs.POLICY_REWORD_HINT, {"en": "Reword it."}) is None
+    assert "English line" in settings_registry.shape_problem(rs.POLICY_REWORD_HINT, {"vi": "Viết lại."})
+
+
+def test_the_review_page_finding_message_is_the_hint(monkeypatch):
+    from services.quality import review_days
+    monkeypatch.setattr(policy_reword.settings, "get", lambda _k: {"en": "Only watch them."})
+    out = review_days._riding_findings({"aa_summary": "Ride an elephant to the falls."}, [], "", None)
+    assert out and out[0]["message"].endswith("Only watch them.")
+
+
+def test_the_summary_loses_the_policy_prefix():
     assert policy_reword.cleared_summary(policy_review.summary("LOW_SCORE")) == "LOW_SCORE"
     assert policy_reword.cleared_summary(policy_review.summary()) is None
     assert policy_reword.cleared_summary("LOW_SCORE") == "LOW_SCORE"
@@ -181,8 +270,8 @@ def test_passages_mark_the_match_with_a_little_text_around_it():
 def test_the_review_row_carries_the_passages_and_the_hint():
     r = {"id": "r1", "review_status": "pending", "policy_held": True, "is_master_version": True, "country": "Laos",
          "escalate_detail": None, "aa_highlights": '["Morning elephant ride"]'}
-    view = review._policy_review_view(r, {})
-    assert view["hint"] == policy_reword.REWORD_HINT and view["passages"][0]["match"] == "elephant ride"
+    view = review._policy_review_view(r, {}, rs.POLICY_HINT_SEED)
+    assert view["hint"] == rs.POLICY_HINT_SEED and view["passages"][0]["match"] == "elephant ride"
 
 
 @pytest.mark.asyncio

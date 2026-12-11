@@ -113,8 +113,9 @@ export const M = defineMessages(
     policyHint: "The content writer rewords the passage so the tour no longer offers riding an elephant; then it "
       + "follows the normal approve and publish.",
     policyPassageIn: (field: string) => `In the ${field}:`,
-    policyRewordHint: "Reword the highlighted words so the tour no longer offers riding an elephant, for example: "
-      + "watch, feed or bathe the elephants, or walk beside them.",
+    rewordedCopy: (v: string) => `Reworded in edited copy ${v}: publish it from the review page`,
+    rewordedCopyTitle: "Approve would put this version, with its elephant riding, back on sale. Open the review and "
+      + "publish the edited copy, or discard the copy there to keep this version as it is.",
     refresh: "Refresh",
     noneRetryable: "None of the selected rows can be regenerated (raw too thin, needs a person, or a stronger model "
       + "already failed)",
@@ -260,8 +261,9 @@ export const M = defineMessages(
     policyHint: "Người viết nội dung viết lại đoạn này để tour không còn cưỡi voi; sau đó tour đi theo bước duyệt và "
       + "xuất bản bình thường.",
     policyPassageIn: (field: string) => `Trong ${field}:`,
-    policyRewordHint: "Viết lại các từ được đánh dấu để tour không còn cưỡi voi, ví dụ: ngắm, cho voi ăn, tắm cho voi "
-      + "hoặc đi bộ cạnh voi.",
+    rewordedCopy: (v: string) => `Đã viết lại trong bản sửa ${v}: xuất bản bản đó từ trang duyệt`,
+    rewordedCopyTitle: "Duyệt sẽ mở bán lại phiên bản này cùng hoạt động cưỡi voi. Mở trang duyệt và xuất bản bản sửa, "
+      + "hoặc bỏ bản sửa ở đó để giữ phiên bản này như hiện có.",
     refresh: "Làm mới",
     noneRetryable: "Không dòng nào đã chọn có thể viết lại (bản gốc quá mỏng, cần người xử lý, hoặc model mạnh hơn đã "
       + "thất bại)",

@@ -993,12 +993,17 @@ automatic publish). `services/quality/policy_reword.py`:
   (`review_assignment._pending_where` is the `policy=none` view): the business owner gets no reminder and no late
   count for them; `review_assigned_to_me` leaves them out too.
 - Rewording done: a draft save (`PUT /admin/tours/{id}/draft`) of the row's version whose page text no longer offers
-  riding clears the marker (`escalate_detail` without the policy items, `failure_summary` without the policy prefix;
-  audit `review.policy_reworded` with the values before) and hands a row the pass routed to the default reviewer
-  (reason `policy_reworded`). Riding in the raw source alone does not keep the marker; the publish guard still makes
-  the publish a person's.
-- What shows: the Review Queue row carries the detector's passages (`policy_review.passages`, the match marked) and a
-  short hint; the review page highlights every match with the hint as the finding's message. The writer's Today shows
+  riding turns the marker into a reworded item (`escalate_detail` item `policy:elephant_riding_reworded`, which keeps
+  the policy items and the old summary; `failure_summary` without the policy prefix; audit `review.policy_reworded`)
+  and hands a row the pass routed to the default reviewer (reason `policy_reworded`). The row still points at the
+  unreworded version, so a plain Approve of it is refused (409 `reworded_copy_waiting`; the list shows "Reworded in
+  edited copy vN"): the person with publish rights publishes the edited copy with the Review Queue's Publish to
+  Master. Discarding the copy, or a save that offers riding again, makes it a policy row again (audit
+  `review.policy_reword_undone`) and gives it back to the writer. Riding in the raw source alone does not keep the
+  marker; the publish guard still makes the publish a person's.
+- What shows: the Review Queue row carries the detector's passages (`policy_review.passages`, the match marked) and
+  the hint of the setting `cis.content.review.policy_reword_hint` (one line per language); the review page
+  highlights every match with the hint as the finding's message. The writer's Today shows
   "Tours to reword (animal interaction): N" (`policy_reword` of the My work summary, not a tile). "Assign unassigned"
   in the `all` view skips policy rows; the Reviewer cell of an unassigned one reads "To reword (animal interaction) ·
   no writer yet".

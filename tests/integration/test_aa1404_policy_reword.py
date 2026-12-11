@@ -5,8 +5,11 @@ The daily Review Queue pass gives the pending policy rows to the holder of the C
 (``cis.content.review.policy_assignee``, default content_writer): the rows it gave the business owner before move once,
 one audit row each (actor ``system:auto_assign``, reason ``policy_reword``, the previous reviewer), an assignment a
 person made stays, and the reminder digest never counts a policy row; with nobody holding the role the pass takes its
-own rows back and only counts them. A draft save without riding clears the marker (audited) and hands the row to the
-default reviewer; a save that still offers riding keeps it. Today: the writer's "Tours to reword" line counts their
+own rows back and only counts them. A draft save without riding turns the marker into the reworded item (audited) and
+hands the row to the default reviewer; a save that still offers riding keeps it. A plain Approve of a reworded row is
+refused (it would put the unreworded version back on sale); Publish to Master puts the edited copy on sale with the
+policy's approval recorded. Discarding the copy, or a save that offers riding again, makes the row a policy row again
+and gives it back to the writer. Today: the writer's "Tours to reword" line counts their
 rows, the business owner's "assigned to you" tile has no policy row. "Assign unassigned" in the ``all`` view skips the
 policy rows; a staff role without ``content.publish`` still gets 403 ``approval_required``. Each test runs in one
 transaction that is rolled back. Invented names and places only.
@@ -18,7 +21,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import asyncpg
 import pytest
@@ -30,7 +33,9 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.routers import admin_my_work, admin_pipeline  # noqa: E402
 from api.routers.admin_pipeline import drafts, review_assign  # noqa: E402
+from api.routers.admin_pipeline import review_days as review_days_router  # noqa: E402
 from services import tour_lifecycle as tl  # noqa: E402
+from services.tour_lifecycle import policy as tl_policy  # noqa: E402
 from services.quality import policy_review, policy_reword  # noqa: E402
 from services.quality import review_assignment as ra  # noqa: E402
 
@@ -39,6 +44,10 @@ MASTER = "00000000-0000-0000-0000-000000000001"
 BATCH_ID = "00000000-0000-0000-0000-000000000002"
 RIDE_SOURCE = "Day 1: Arrive in Quillmere. Day 2: Ride an elephant through the Brannoch forest, then lunch."
 RIDE_PAGE = '["Morning elephant ride along the Brannoch river"]'
+CALM_PAGE = ["Watch the elephants bathe in the Brannoch river"]
+ITIN = ("Day 1 — Arrive in Quillmere\nMeet your guide at the Larkfold inn and walk the old lanes.\n\n"
+        "Day 2 — The Brannoch forest\nA quiet walk through the Brannoch forest to the river.\n\n"
+        "Day 3 — Depart\nTransfer to the Quillmere station for your onward train.")
 NOW = datetime.now(timezone.utc)
 
 
@@ -239,6 +248,17 @@ async def test_the_routing_of_new_rows_waits_for_auto_assign_but_the_move_does_n
     assert (await _assignment(conn, by_pass))["t"] == writer and (await _assignment(conn, fresh))["t"] is None
 
 
+async def _reword(conn, tour: str, highlights=CALM_PAGE) -> None:
+    await drafts.put_tour_draft(tour, _draft_req(conn), drafts.DraftSave(
+        fields={"aa_summary": "Three days in the hills", "aa_highlights": highlights},
+        reason="reword the elephant ride", base_version_num=1), x_admin_secret="x")
+
+
+async def _detail(conn, rid: str) -> str:
+    return await conn.fetchval("SELECT escalate_detail::text FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               rid)
+
+
 def _draft_req(conn):
     return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))), headers={},
                            state=SimpleNamespace())
@@ -268,10 +288,10 @@ async def test_a_reworded_draft_clears_the_marker_and_goes_to_the_default_review
     assert await _marked(conn, rid) and await _audits(conn, policy_reword.REWORDED_ACTION, rid) == []
 
     # the reworded text: no riding left on the page (the raw source still says it; that does not keep the marker)
-    await drafts.put_tour_draft(tour, _draft_req(conn), drafts.DraftSave(
-        fields={"aa_summary": "Three days in the hills", "aa_highlights": ["Watch the elephants bathe in the river"]},
-        reason="reword the elephant ride", base_version_num=1), x_admin_secret="x")
+    await _reword(conn, tour)
     assert not await _marked(conn, rid)
+    item = policy_reword.reworded_item(await _detail(conn, rid))
+    assert item["draft_version_num"] == 2 and policy_review.is_policy_detail(item["was"]["policy_items"])
     row = await conn.fetchrow("SELECT review_status::text AS s, failure_summary FROM silver_aa_internal.review_queue "
                               "WHERE id = $1::uuid", rid)
     assert row["s"] == "pending" and not (row["failure_summary"] or "").startswith(policy_review.SUMMARY_PREFIX)
@@ -332,3 +352,123 @@ async def test_a_staff_role_without_content_publish_still_cannot_approve_a_polic
     assert (m["s"], m["r"]) == ("inactive", "policy_hold")
     assert await conn.fetchval("SELECT review_status::text FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
                                rid) == "pending"
+
+
+def _approve_as_owner(monkeypatch, conn, owner: str):
+    """The business owner's plain Approve (content.publish; the two-person switch off)."""
+    from api.core.staff_authz import StaffPrincipal
+    from api.routers.admin_pipeline import _publish, review
+    from api.services import content_publish_gate as gate
+
+    principal = StaffPrincipal(kind="staff", role="admin", auth="cognito",
+                               perms=frozenset({"content.read", "content.write", "review.act", "content.publish"}))
+    monkeypatch.setattr(review, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(gate, "switch_on", AsyncMock(return_value=False))
+    monkeypatch.setattr(_publish, "request_actor", lambda _r: f"admin:{owner}")
+    monkeypatch.setattr(_publish, "_principal", lambda _r: principal)
+    req = SimpleNamespace(headers={"x-admin-role": "admin"}, state=SimpleNamespace(),
+                          app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))))
+    return lambda rid: review.admin_approve_review(rid, req, body=None, x_admin_secret="x")
+
+
+@pytest.mark.asyncio
+async def test_a_plain_approve_of_a_reworded_row_is_refused_and_publish_puts_the_edited_copy_on_sale(
+        conn, draft_route):
+    from api.routers.admin_pipeline import review as review_router
+    from services.quality import human_attest
+    from services.quality.human_attest_settings import CONFIRMABLE, HUMAN_ATTEST_PUBLISH
+
+    owner = await _staff(conn, "Ilse Varrow", "admin", business_owner=True)
+    writer = await _writer(conn)
+    tour, rid = await _policy_row(conn)
+    await conn.execute("UPDATE silver_aa_internal.generated_content SET aa_itineraries = $2 WHERE tour_id = $1::uuid",
+                       tour, ITIN)
+    draft_route.setattr(drafts, "request_actor", lambda _r: f"admin:{writer}")
+    await _reword(conn, tour)
+
+    approve = _approve_as_owner(draft_route, conn, owner)
+    with pytest.raises(HTTPException) as e:
+        await approve(rid)
+    assert e.value.status_code == 409 and e.value.detail["code"] == policy_reword.REWORDED_COPY_WAITING
+    assert e.value.headers["X-Error-Code"] == policy_reword.REWORDED_COPY_WAITING
+    assert e.value.detail["draft_version_num"] == 2
+    assert await conn.fetchval("SELECT review_status::text FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               rid) == "pending"
+    m = await conn.fetchrow("SELECT master_status::text AS s, generated_content_id::text AS v "
+                            "FROM gold_aa_internal.published_tours WHERE tour_id = $1::uuid", tour)
+    assert m["s"] == "inactive"                         # nothing went back on sale
+    # the list says so and its Approve is off
+    draft_route.setattr(review_router, "verify_admin_secret", lambda _s: None)
+    draft_route.setattr(review_router, "staff_id_of", lambda _r: owner)
+    page = await review_router.admin_review_queue(_draft_req(conn), x_admin_secret="x", page=1, page_size=50,
+                                                  status="pending", country=None, score="all", tour_id=tour,
+                                                  policy=None, assignee=None, due=None, closed=None)
+    row = next(d for d in page["data"] if d["id"] == rid)
+    assert row["reworded_copy"]["draft_version_num"] == 2 and row["policy_review"] is None
+
+    # Publish to Master publishes the edited copy, and records the person's approval of the policy for it
+    draft_route.setattr(review_days_router, "verify_admin_secret", lambda _s: None)
+    draft_route.setattr(drafts, "request_actor", lambda _r: f"admin:{owner}")
+    draft_route.setattr(human_attest, "_default",
+                        lambda key: True if key == HUMAN_ATTEST_PUBLISH else list(CONFIRMABLE))
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))), scope={},
+                          headers={"x-admin-role": "admin", "x-admin-user-id": owner}, state=SimpleNamespace(),
+                          json=AsyncMock(return_value={}))
+    view = await review_days_router.admin_review_findings(rid, req, x_admin_secret="x")
+    assert view["text_from"] == "draft"
+    confirm = sorted({f["code"] for f in view["findings"] if f["severity"] == "confirm"})
+    exported = []
+
+    async def _export(version_id, **kw):
+        exported.append(version_id)
+        return {"catalog_id": "pt-zz", "atomize_job_id": "job-zz"}
+    with patch("services.export.handler.process_export", _export):
+        out = await review_days_router.admin_review_publish(
+            rid, req, drafts.AttestBody(text_sha=view["text_sha"], confirm=confirm), x_admin_secret="x")
+    assert out["published"] and exported == [out["version_id"]] and out["version_num"] == 2
+    assert await conn.fetchval("SELECT review_status::text FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               rid) == "superseded"
+    # the source still offers riding: the approved row of the published copy is the policy's human review, which is
+    # what lets process_export lift the hold
+    assert await tl_policy.policy_approved(conn, out["version_id"])
+
+
+@pytest.mark.asyncio
+async def test_discarding_the_reworded_copy_makes_it_a_policy_row_again_back_with_the_writer(conn, draft_route):
+    owner = await _staff(conn, "Ilse Varrow", "admin", business_owner=True)
+    writer = await _writer(conn)
+    tour, rid = await _policy_row(conn)
+    await ra.daily_pass(_OneConnPool(conn), now=NOW)
+    draft_route.setattr(drafts, "request_actor", lambda _r: f"admin:{writer}")
+    before = await _detail(conn, rid)
+    summary = await conn.fetchval("SELECT failure_summary FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                                  rid)
+    await _reword(conn, tour)
+    assert (await _assignment(conn, rid))["t"] == owner and await policy_reword.approve_refusal(conn, rid)
+
+    await drafts.discard_tour_draft(tour, _draft_req(conn), x_admin_secret="x")
+    assert await _marked(conn, rid) and json.loads(await _detail(conn, rid)) == json.loads(before)
+    assert await conn.fetchval("SELECT failure_summary FROM silver_aa_internal.review_queue WHERE id = $1::uuid",
+                               rid) == summary
+    undone = await _audits(conn, policy_reword.UNDONE_ACTION, rid)
+    assert len(undone) == 1 and (undone[0]["cause"], undone[0]["actor"]) == ("draft_discarded", f"admin:{writer}")
+    back = await _assignment(conn, rid)
+    assert (back["t"], back["b"]) == (writer, ra.AUTO_ACTOR)
+    # no refusal any more: the approve of the held Master's version is the policy's human review again
+    assert await policy_reword.approve_refusal(conn, rid) is None
+    assert await tl_policy.held_master_version(conn, rid)
+
+
+@pytest.mark.asyncio
+async def test_a_later_save_that_offers_riding_again_makes_it_a_policy_row_again(conn, draft_route):
+    writer = await _writer(conn)
+    tour, rid = await _policy_row(conn)
+    draft_route.setattr(drafts, "request_actor", lambda _r: f"admin:{writer}")
+    await _reword(conn, tour)
+    assert not await _marked(conn, rid)
+    await _reword(conn, tour, highlights=["Watch the elephants bathe"])          # still reworded: nothing changes
+    assert not await _marked(conn, rid) and await _audits(conn, policy_reword.UNDONE_ACTION, rid) == []
+    await _reword(conn, tour, highlights=["Ride an elephant along the river"])
+    assert await _marked(conn, rid) and await policy_reword.approve_refusal(conn, rid) is None
+    undone = await _audits(conn, policy_reword.UNDONE_ACTION, rid)
+    assert len(undone) == 1 and undone[0]["cause"] == "draft_saved_with_riding"

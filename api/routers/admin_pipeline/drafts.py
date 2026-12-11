@@ -190,9 +190,11 @@ async def _base_version(conn, tour_id: str, base_version_num: Optional[int]):
 
 
 async def _policy_reworded(conn, tour_id: str, base_version_num, fields: dict, actor: str) -> None:
-    """AA-1404: a save whose page text no longer offers elephant riding clears the policy marker of the pending review
-    row of its base version (services/quality/policy_reword.after_draft_save, audited). In a savepoint and
-    best-effort: a failure here is logged and never fails the save (the marker then stays until the next save)."""
+    """AA-1404: a save whose page text no longer offers elephant riding marks the pending policy review row of its
+    base version reworded (a plain Approve of it is refused: the edited copy is what gets published), and a later save
+    that offers riding again makes it a policy row again (services/quality/policy_reword.after_draft_save, audited).
+    In a savepoint and best-effort: a failure here is logged and never fails the save (the row then stays as it was
+    until the next save)."""
     from services.quality import policy_reword
     try:
         async with conn.transaction():
@@ -200,6 +202,18 @@ async def _policy_reworded(conn, tour_id: str, base_version_num, fields: dict, a
                                                  fields=fields, actor=actor)
     except Exception as e:  # noqa: BLE001 — best-effort by contract
         logger.warning("policy_reword_after_save_failed", tour_id=tour_id, error=repr(e)[:200])
+
+
+async def _policy_reword_undone(conn, tour_id: str, base_version_num, actor: str) -> None:
+    """AA-1404: the discarded draft was the rewording of a policy review row: the row is a policy row again (marker
+    and summary back, audited; services/quality/policy_reword.after_draft_discard). Same savepoint, best-effort."""
+    from services.quality import policy_reword
+    try:
+        async with conn.transaction():
+            await policy_reword.after_draft_discard(conn, tour_id=tour_id, base_version_num=base_version_num,
+                                                    actor=actor)
+    except Exception as e:  # noqa: BLE001 — best-effort by contract
+        logger.warning("policy_reword_after_discard_failed", tour_id=tour_id, error=repr(e)[:200])
 
 
 @router.put("/tours/{tour_id}/draft")
@@ -288,6 +302,7 @@ async def discard_tour_draft(tour_id: str, request: Request, x_admin_secret: str
             await write_audit_log(conn, tenant_id=None, actor=actor, action="tour_version.draft_discarded",
                                   resource_type=RESOURCE, resource_id=draft["id"],
                                   details={"tour_id": tour_id, "version_num": draft["version_num"]})
+            await _policy_reword_undone(conn, tour_id, draft["parent_version_num"], actor)
     return {"tour_id": tour_id, "discarded": draft["version_num"]}
 
 
