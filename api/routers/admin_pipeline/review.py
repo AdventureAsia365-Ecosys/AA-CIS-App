@@ -442,7 +442,8 @@ async def admin_review_queue(
             "duration":           r["duration"],
             # AA-1049: the elephant-riding policy review (null for any other row)
             "policy_review":      _policy_review_view(r, policy_gate, hint) if r.get("is_policy_review") else None,
-            # AA-1404: reworded in an edited copy (Approve refused, publish the copy): {code, draft_version_num, message}
+            # AA-1404: reworded in an edited copy (Approve refused, publish the copy): {code, draft_version_num,
+            # message}
             "reworded_copy":      (policy_reword.refusal(r.get("escalate_detail"))
                                    if r["review_status"] == "pending" else None),
             # AA-1368: the reviewer, the due date and its state (null = unassigned); the fix note of a rejected row
