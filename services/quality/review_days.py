@@ -268,13 +268,16 @@ def _forbidden_findings(content, days, preamble: str, words: list[str], confirma
 
 
 def _riding_findings(content, days, preamble: str, country: Optional[str]) -> list[dict]:
-    from services.quality import elephant_policy
+    from services.quality import elephant_policy, policy_reword
     out = []
-    # always a tick: the elephant policy keeps the tour as it is with a person's confirmation (never a block)
+    # always a tick, never a block: AA-1404 (S311 scope change) the writer rewords the passage so the tour no longer
+    # offers riding (the message is the hint of cis.content.review.policy_reword_hint, its English line: the finding
+    # messages are English); a person with publish rights may still confirm the text as it is
+    hint = None
     for field, d, item, text, part in _scanned(content, days, preamble):
         for s, e, words in elephant_policy.riding_spans(text, country):
-            out.append(_finding(ELEPHANT_RIDING, CONFIRM,
-                                f"Elephant riding: '{words}' (policy: a person confirms the tour as it is)",
+            hint = hint or policy_reword.hint_for("en")
+            out.append(_finding(ELEPHANT_RIDING, CONFIRM, f"Elephant riding: '{words}'. {hint}",
                                 field=field, day=d, item=item, start=s, end=e, part=part))
     return out
 

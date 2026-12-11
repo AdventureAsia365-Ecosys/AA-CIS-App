@@ -977,6 +977,53 @@ to that reviewer (`bell_audience_sql`, `entity_id` = the caller's staff id, in `
 `review_assigned_to_me` tile (approve band, `?assignee=me`) counts the caller's own rows and is not added to the total
 (the same rows are in the two Review Queue tiles).
 
+**Policy reviews are the content writer's rewording (AA-1404, S311 tech lead scope change).** An elephant-riding policy
+review (`policy_review.row_is_policy_sql`) is not a business-owner decision: the writer rewords the passage so the
+tour no longer offers riding, then the row follows the normal approve and publish (publish rights unchanged, never an
+automatic publish). `services/quality/policy_reword.py`:
+- Who: `cis.content.review.policy_assignee` (CIS 537): `content_writer` (default) = the active staff member holding
+  the CIS role of the people-role preset `content_b2b_desk` (the oldest account when several), `platform_owner`, or
+  `none`. Nobody fitting (missing, inactive, no `review.act`): the rows stay unassigned and are only counted.
+- Routing (a step of the daily pass, after the AA-1409 close): unassigned policy rows (while `auto_assign` is on) and
+  the rows the pass itself assigned to someone else go to that person, due `cis.content.review.due_days` later; this
+  moved the rows the old pass gave the business owner once. A person's assignment is never moved. With nobody to give
+  them to, the pass takes its own assignments back. One audit row per moved row (`review.assigned` or
+  `review.unassigned`, actor `system:auto_assign`, reason `policy_reword`, the previous reviewer and due date: undo by
+  hand). The default-reviewer auto-assign and the reminder digest never take a policy row
+  (`review_assignment._pending_where` is the `policy=none` view): the business owner gets no reminder and no late
+  count for them; `review_assigned_to_me` leaves them out too.
+- Rewording done: a draft save (`PUT /admin/tours/{id}/draft`) of the row's version whose page text no longer offers
+  riding turns the marker into a reworded item (`escalate_detail` item `policy:elephant_riding_reworded`, which keeps
+  the policy items and the old summary; `failure_summary` without the policy prefix; audit `review.policy_reworded`)
+  and hands a row the pass routed to the default reviewer (reason `policy_reworded`). The row still points at the
+  unreworded version, so a plain Approve of it is refused (409 `reworded_copy_waiting`; the list shows "Reworded in
+  edited copy vN"): the person with publish rights publishes the edited copy with the Review Queue's Publish to
+  Master. Discarding the copy, or a save that offers riding again, makes it a policy row again (audit
+  `review.policy_reword_undone`) and gives it back to the writer. Riding in the raw source alone does not keep the
+  marker; the publish guard still makes the publish a person's.
+- What shows: the Review Queue row carries the detector's passages (`policy_review.passages`, the match marked) and
+  the hint of the setting `cis.content.review.policy_reword_hint` (one line per language); the review page
+  highlights every match with the hint as the finding's message. The writer's Today shows
+  "Tours to reword (animal interaction): N" (`policy_reword` of the My work summary, not a tile). "Assign unassigned"
+  in the `all` view skips policy rows; the Reviewer cell of an unassigned one reads "To reword (animal interaction) ·
+  no writer yet".
+
+**Outdated versions close by themselves (AA-1409, S311).** Before the policy routing and the auto-assign, the daily pass
+(`services/quality/review_expire.expire_pass`) closes a pending S1 row of the master tenant whose version is older than
+the tour's live Master, once it is `cis.content.review.expire_live_days` days old (counted from the later of the row's
+queue time and the time the current Master went live; CIS 536, 0-90, default 0 = off: a dry run that records
+`would_close` in the job result). It never closes a policy review, a held staff rewrite (`HELD_SUMMARY`), a row on a
+tour that is not `active` with no reason, a row as new as the Master or newer, a row with an open human draft on its
+version, a tenant T2 row, or a row an administrator reopened. A closed row is `dismissed` with `reviewed_by =
+system:auto/review_expire_live`, a reviewer note naming the live date, and one `review.expired` audit row (rule
+version, threshold, live Master version, age); no writing-memory reason and no grounding outcome. Closing never
+publishes. Undo: Reopen (`POST /admin/review-queue/{id}/reopen`, `settings.write`, administrators only) puts it back to
+pending with a `review.reopened` audit row; it refuses a tour that is no longer active (409 `tour_not_active`) or a
+tour with a newer pending row (409 `newer_pending_row`). The Review Queue's Closed view labels such rows "Closed
+automatically: tour is live" (`?closed=auto|yesterday`); Today shows administrators who are not the business owner one
+line, "Closed automatically yesterday: N" (`closed_automatically` of the My work summary, not a tile). The business
+owner gets no bell, list or reminder from it.
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)

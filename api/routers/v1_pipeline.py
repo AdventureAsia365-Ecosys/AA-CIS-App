@@ -522,7 +522,7 @@ _APPROVE_GATE_SQL = """
            gc.aa_itineraries, gc.seo_title, gc.seo_meta,
            rt.country, rt.src_name, rt.src_subtitle, rt.src_summary, rt.src_description,
            rt.src_highlights::text AS src_highlights, rt.src_itineraries, rt.inclusions,
-           rt.activities::text AS activities, rt.price_raw
+           rt.activities::text AS activities, rt.price_raw, rq.escalate_detail::text AS escalate_detail
     FROM silver_aa_internal.review_queue rq
     JOIN silver_aa_internal.generated_content gc ON gc.id = rq.generated_content_id
     LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = gc.tour_id
@@ -577,7 +577,7 @@ async def approve_review(
         from services.tour_lifecycle import policy as lifecycle_policy
         held_restore = gate_row is not None and await lifecycle_policy.held_master_version(conn, review_id)
         from api.routers.admin_pipeline._publish import lock_kw, review_publish_gate
-        await review_publish_gate(conn, request, review_id, tenant_id)   # AA-1146 D1: the two-person rule
+        await review_publish_gate(conn, request, review_id, tenant_id, gate_row)   # AA-1146 D1; AA-1404 reworded
         attest_ok, attest_edited_at = await human_attest.claim_args(conn, gate_row)   # AA-1377: the human-edit rule
         if held_restore:
             policy_keep = True

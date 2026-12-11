@@ -13,6 +13,30 @@ export function policyFromSearch(search: string): string {
   return POLICY_VALUES.includes(v) ? v : "all";
 }
 
+/** AA-1409: the statuses a link may open the queue on (`?status=`, Today's "Closed automatically yesterday" line);
+ *  "pending" for anything else. */
+export const STATUS_LINK_VALUES: readonly string[] = ["pending", "approved", "rejected", "dismissed", "all"];
+
+export function statusFromSearch(search: string): string {
+  const v = new URLSearchParams(search).get("status") ?? "pending";
+  return STATUS_LINK_VALUES.includes(v) ? v : "pending";
+}
+
+/** AA-1409: the "closed automatically" filter (GET ?closed=): "auto" = the rows the daily pass closed because a newer
+ *  version of the tour is live, "yesterday" = those it closed yesterday (Vietnam time); "all" = no filter. */
+export const CLOSED_FILTERS: readonly string[] = ["all", "auto", "yesterday"];
+
+export function closedFromSearch(search: string): string {
+  const v = new URLSearchParams(search).get("closed") ?? "all";
+  return CLOSED_FILTERS.includes(v) ? v : "all";
+}
+
+/** AA-1409: a closed row is a dismissed one (a reopened row is pending again and no longer counts as closed), so the
+ *  filter holds only in the Closed and All views; another status drops it. */
+export function closedForStatus(status: string, closed: string): string {
+  return status === "dismissed" || status === "all" ? closed : "all";
+}
+
 /** AA-1368: the reviewer filter of the page, one select: "all", "me" / "none" (GET ?assignee=) or "late" / "today"
  *  (GET ?due=). A link asks for it with ?assignee=me|none or ?due=late|today (My work's "assigned to you" tile). */
 export const ASSIGN_FILTERS: readonly string[] = ["all", "me", "none", "late", "today"];
@@ -52,6 +76,18 @@ export function assignForStatus(status: string, assign: string): string {
  *  filter "all" or "unassigned" (me / late / today list assigned rows only). */
 export function canAssignUnassigned(status: string, assign: string): boolean {
   return status === "pending" && (assign === "all" || assign === "none");
+}
+
+/** AA-1404: the policy filter "Assign unassigned" really covers: the "all" view leaves the elephant-riding policy
+ *  reviews out (the API's bulk assign treats "all" as "none"; the daily pass gives them to the content writer), so
+ *  the dialog counts the view with "none". A policy row is assigned in bulk only from the policy view. */
+export function assignCountPolicy(policy: string): string {
+  return policy === "all" ? NO_POLICY_FILTER : policy;
+}
+
+/** AA-1404: the dialog says "Policy reviews are not included" when the view would otherwise hold them. */
+export function assignSkipsPolicyReviews(policy: string): boolean {
+  return policy !== POLICY_FILTER;
 }
 
 /** S309 UAT F6: the empty state a reviewer filter names ("Nothing is assigned to you" for ?assignee=me), or null for

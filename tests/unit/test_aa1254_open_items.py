@@ -16,6 +16,7 @@ import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
@@ -108,7 +109,8 @@ async def test_the_assigned_tile_takes_its_band_from_the_earliest_row_deadline(d
     out = await admin_my_work._one(None, dataclasses.replace(tile, count=count),
                                    admin_my_work.Viewer(role="admin", perms=frozenset()), now=NOW)
     assert (out.band, out.due_at, out.sla_hours) == (band, due, None)
-    assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me"
+    # AA-1404: the list it opens leaves the policy rows out, as the count does
+    assert out.severity == open_items.SEVERITY[band] and out.href == "/admin/review?assignee=me&policy=none"
 
 
 # S309 UAT F2 (tech lead): an assigned Review Queue row is late by its reviewer's due date; only the unassigned rows
@@ -393,6 +395,8 @@ def client(monkeypatch):
     monkeypatch.setattr(open_items, "queue_detail", detail)
     monkeypatch.setattr(open_items, "deploy_hold", hold)
     monkeypatch.setattr(open_items, "unread_alerts", alerts)
+    # AA-1409: Today's closed-automatically line (its own rules: tests/unit/test_aa1409_review_expire.py)
+    monkeypatch.setattr(admin_my_work, "closed_automatically", AsyncMock(return_value={"count": 2, "href": "/admin/r"}))
     app = FastAPI()
     app.include_router(admin_my_work.router)
     app.state.pool = _Pool()
@@ -425,6 +429,7 @@ def test_with_items_each_queue_lists_its_items_and_the_chip_and_alerts_come(clie
     assert body["deploy_hold"]["state"] == "hold" and body["alerts"]["count"] == 3
     assert body["alerts"]["href"] == "/admin/notifications?unread=1"     # S309 UAT D1: View all on unread
     assert body["viewer"] == {"is_business_owner": False}
+    assert body["closed_automatically"] == {"count": 2, "href": "/admin/r"}   # AA-1409
 
 
 def test_the_chip_is_for_ops_readers_only_and_the_owner_mark_is_sent(client):

@@ -486,6 +486,7 @@ POLICY: dict[tuple[str, str], Any] = {
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
        for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
+    ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # AA-1409: admins (they set expire_live_days)
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,
@@ -507,8 +508,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/brand-identity/upload"): CONTENT_SETTINGS_WRITE,
     ("POST", "/admin/brand-identity/parse"): CONTENT_SETTINGS_WRITE,
     # admin_pipeline — admin-only reads: any tenant's billing, live AWS infra state
-    ("GET", "/admin/billing"): any_of(TENANT_READ, BILLING_READ),
-    ("GET", "/admin/infra/status"): OPS_READ,
+    ("GET", "/admin/billing"): any_of(TENANT_READ, BILLING_READ), ("GET", "/admin/infra/status"): OPS_READ,
 
     # ── admin_atoms — Social Content atoms (Atom Curation page, admin-only)
     ("POST", "/admin/atoms/atomize"): ATOMS_WRITE, ("PATCH", "/admin/atoms/{atom_id}"): ATOMS_WRITE,

@@ -205,7 +205,15 @@
   `dismissed`).
   Since AA-1368 (CIS 533) each pending row has a reviewer and a due date, assigned on the page or by the daily
   `review_assignment_tick` pass, with a daily bell reminder to that reviewer; Approve is the reviewer's "sell", Reject with a note the
-  "fix" ([staff roles](staff-roles.md), "Review Queue reviewer and due date").
+  "fix" ([staff roles](staff-roles.md), "Review Queue reviewer and due date"). The elephant-riding policy reviews are
+  rewording work (AA-1404, S311 scope change): the pass gives them to `cis.content.review.policy_assignee` (CIS 537,
+  default the content writer), never counts them in the reminders, and a saved draft without riding marks the row
+  reworded: Approve is then refused and Publish to Master publishes the edited copy (a discard gives the marker
+  back). The pass first
+  closes (`dismissed`, actor `system:auto/review_expire_live`, one `review.expired` audit row each) a pending S1 row of
+  an older version once a newer version of the tour is live and the row is `cis.content.review.expire_live_days` old
+  (AA-1409, CIS 536; 0 = a dry run that only counts); policy reviews, held rewrites, newer rows, rows with an open human
+  draft and tours that are not plainly active stay pending, and an administrator can reopen a closed row.
   - **S271 W0 safety interim** (root ADR 0020, AA-900; notes `docs/implementation-notes/AA-900-l16-w0-t2s1.md`):
     the **hitl exit** (retries used up below the line) no longer ends the graph: `hitl_exit` → brand_audit →
     grounding → revalidate (flag_fix skipped), so the day guard, route guard and degraded hold run on it too

@@ -108,6 +108,37 @@ export interface MyWorkSummary {
   viewer?: { is_business_owner: boolean } | null;
   deploy_hold?: DeployHold | null;
   alerts?: { count: number; oldest_at?: string | null; href: string } | null;
+  /** AA-1409: Today's "Closed automatically yesterday: N" (administrators who are not the business owner; null for
+   *  everyone else and while the close is off with nothing closed). */
+  closed_automatically?: { count: number; href: string } | null;
+  /** AA-1404: Today's "Tours to reword (animal interaction): N", the caller's own pending elephant-riding policy rows
+   *  (null when there are none). */
+  policy_reword?: { count: number; late?: number; due_today?: number; href: string } | null;
+}
+
+/** AA-1404: the rewording line Today shows above its list, or null (no line). `late` is left out for the business
+ *  owner (no late count for these rows). A link must stay inside the admin app. */
+export function policyRewordLine(
+  summary: MyWorkSummary | null | undefined,
+): { count: number; late: number; href: string } | null {
+  const r = summary?.policy_reword;
+  if (!r || typeof r.count !== "number" || r.count <= 0) return null;
+  const late = summary?.viewer?.is_business_owner ? 0 : Math.max(0, Number(r.late) || 0);
+  return { count: r.count, late, href: adminHref(r.href, "/admin/review?policy=elephant_riding&assignee=me") };
+}
+
+/** A link the backend sent, kept only when it stays inside the admin app; `fallback` otherwise. */
+function adminHref(href: unknown, fallback: string): string {
+  return typeof href === "string" && href.startsWith("/admin/") ? href : fallback;
+}
+
+/** AA-1409: the count line Today shows under its list, or null (no line). A link must stay inside the admin app. */
+export function closedAutomaticallyLine(
+  summary: MyWorkSummary | null | undefined,
+): { count: number; href: string } | null {
+  const c = summary?.closed_automatically;
+  if (!c || typeof c.count !== "number" || c.count < 0) return null;
+  return { count: c.count, href: typeof c.href === "string" && c.href.startsWith("/admin/") ? c.href : "/admin/review" };
 }
 
 export const MY_WORK_API = "/api/admin/my-work/summary";

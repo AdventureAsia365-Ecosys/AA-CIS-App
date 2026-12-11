@@ -39,6 +39,7 @@ REVIEW_ACT = "review.act"
 AUTO_ACTOR = "system:auto_assign"
 REMINDER_EVENT = "review.assignment.reminder"
 ASSIGNED_ACTION = "review.assigned"
+UNASSIGNED_ACTION = "review.unassigned"   # AA-1404: the daily pass takes its own assignment back (nobody to give it to)
 DECIDED_ACTION = "review.decided"
 DECISIONS = ("sell", "fix")
 MAX_BULK = 500  # technical-constant: rows per assign call (one UPDATE batch); the rest is reported as remaining
@@ -289,10 +290,16 @@ def bell_audience_sql(staff_id: Optional[str]) -> str:
 # ── the daily pass ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 def _pending_where() -> tuple[str, list]:
-    """The Review Queue page's pending WHERE (same rows the page lists), $1 = the master tenant."""
-    from api.routers.admin_pipeline.review import _review_queue_where
+    """The Review Queue page's pending WHERE without the policy reviews (the page's ``policy=none`` view), $1 = the
+    master tenant.
 
-    where, params, _fw, _fp = _review_queue_where(MASTER_TENANT, status="pending")
+    AA-1404 (S311, tech lead scope change): an elephant-riding policy review (``policy_review.row_is_policy_sql``) is
+    rewording work routed by its own step (:mod:`services.quality.policy_reword`, setting
+    ``cis.content.review.policy_assignee``), never to the default reviewer, and the reminder digest never counts it:
+    the business owner gets no reminder and no late count for it. A person may still assign one by hand."""
+    from api.routers.admin_pipeline.review import NO_POLICY_FILTER, _review_queue_where
+
+    where, params, _fw, _fp = _review_queue_where(MASTER_TENANT, status="pending", policy=NO_POLICY_FILTER)
     return " AND ".join(where), params
 
 
@@ -373,12 +380,20 @@ async def send_reminders(conn, digest: Iterable[dict], names: dict[str, str], no
 
 
 async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
-    """The job's work: auto-assign (setting on), then the reminders (setting on). Database only."""
+    """The job's work: close the outdated older versions (AA-1409, ``cis.content.review.expire_live_days``; 0 = a dry
+    run that counts), route the elephant-riding policy reviews to the person who rewords them (AA-1404,
+    ``cis.content.review.policy_assignee``: the rows the pass assigned before always follow it, the unassigned ones
+    only while auto-assign is on), auto-assign the other rows (setting on), then the reminders (setting on, never a
+    policy row). The close runs first, so a row about to close is never assigned or reminded. Database only."""
+    from services.quality import policy_reword, review_expire
+
     now = now or datetime.now(timezone.utc)
     out: dict = {"day": ict_day(now).isoformat(), "auto_assign": auto_assign(), "reminders": reminders_enabled()}
     async with pool.acquire() as conn:
+        out["expire"] = await review_expire.expire_pass(conn, now)
         all_rows = [dict(r) for r in await conn.fetch(REVIEWERS_SQL)]
         ok = [r for r in all_rows if can_review(r)]
+        out.update(await policy_reword.route_pass(conn, ok, now, include_unassigned=out["auto_assign"]))
         if out["auto_assign"]:
             out.update(await auto_assign_pending(conn, ok, now))
         if out["reminders"]:
@@ -392,4 +407,5 @@ async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
 __all__ = ["ALL", "AUTO_ASSIGN", "DEFAULT_REVIEWER", "DUE_DAYS", "REMINDERS_ENABLED", "REMINDER_HOUR_ICT", "SEED",
            "assign", "auto_assign", "bell_audience_sql", "can_review", "daily_pass", "default_due_at",
            "default_reviewer", "due_days", "due_state", "fix_note", "latest_due_day", "record_decision",
-           "record_jwt_decision", "reminder_hour_ict", "reminder_message", "reminders_enabled", "reviewers"]
+           "record_jwt_decision", "reminder_hour_ict", "reminder_message", "reminders_enabled",
+           "reviewers"]

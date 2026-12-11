@@ -71,6 +71,16 @@ export const M = defineMessages(
     statusApproved: "Approved",
     statusRejected: "Rejected",
     statusAll: "All",
+    // AA-1409: rows the daily pass closed because a newer version of the tour is live
+    statusDismissed: "Closed",
+    closedAutoLabel: "Closed automatically: tour is live",
+    closedAutoTitle: "A newer version of this tour is live, so this older version was closed. It was never published.",
+    showingClosedAuto: "Showing the versions closed automatically because a newer version is live.",
+    showingClosedYesterday: "Showing the versions closed automatically yesterday because a newer version is live.",
+    reopen: "Reopen",
+    reopenTitle: "Put this version back in the queue as pending",
+    reopened: "Reopened: the version is pending again",
+    reopenFailed: "Could not reopen",
     showingFor: "Showing failed versions for ",
     oneSelectedTour: "one selected tour",
     only: " only.",
@@ -99,8 +109,13 @@ export const M = defineMessages(
     policyBadge: "Elephant riding policy",
     policyHeld: "Off sale until approved",
     policyEvidence: (fields: string) => `Elephant riding found in: ${fields}`,
-    policyHint: "Approve puts the tour on sale as it is (policy: the ride is kept, never rewritten away). "
-      + "Reject keeps it off sale.",
+    // AA-1404 (S311 scope change): rewording work for the content writer, then the normal approve
+    policyHint: "The content writer rewords the passage so the tour no longer offers riding an elephant; then it "
+      + "follows the normal approve and publish.",
+    policyPassageIn: (field: string) => `In the ${field}:`,
+    rewordedCopy: (v: string) => `Reworded in edited copy ${v}: publish it from the review page`,
+    rewordedCopyTitle: "Approve would put this version, with its elephant riding, back on sale. Open the review and "
+      + "publish the edited copy, or discard the copy there to keep this version as it is.",
     refresh: "Refresh",
     noneRetryable: "None of the selected rows can be regenerated (raw too thin, needs a person, or a stronger model "
       + "already failed)",
@@ -208,6 +223,15 @@ export const M = defineMessages(
     statusApproved: "Đã duyệt",
     statusRejected: "Đã từ chối",
     statusAll: "Tất cả",
+    statusDismissed: "Đã đóng",
+    closedAutoLabel: "Tự động đóng: tour đang bán",
+    closedAutoTitle: "Một phiên bản mới hơn của tour đang bán, nên phiên bản cũ này đã được đóng. Nó chưa từng được xuất bản.",
+    showingClosedAuto: "Đang hiện các phiên bản tự động đóng vì một phiên bản mới hơn đang bán.",
+    showingClosedYesterday: "Đang hiện các phiên bản tự động đóng hôm qua vì một phiên bản mới hơn đang bán.",
+    reopen: "Mở lại",
+    reopenTitle: "Đưa phiên bản này trở lại hàng chờ duyệt",
+    reopened: "Đã mở lại: phiên bản đang chờ duyệt",
+    reopenFailed: "Không mở lại được",
     showingFor: "Đang hiện các phiên bản lỗi của ",
     oneSelectedTour: "một tour đã chọn",
     only: ".",
@@ -234,8 +258,12 @@ export const M = defineMessages(
     policyBadge: "Chính sách cưỡi voi",
     policyHeld: "Ngừng bán đến khi được duyệt",
     policyEvidence: (fields: string) => `Có cưỡi voi trong: ${fields}`,
-    policyHint: "Duyệt sẽ mở bán tour như hiện có (chính sách: giữ nguyên hoạt động cưỡi voi, không viết lại để che). "
-      + "Từ chối thì tour vẫn ngừng bán.",
+    policyHint: "Người viết nội dung viết lại đoạn này để tour không còn cưỡi voi; sau đó tour đi theo bước duyệt và "
+      + "xuất bản bình thường.",
+    policyPassageIn: (field: string) => `Trong ${field}:`,
+    rewordedCopy: (v: string) => `Đã viết lại trong bản sửa ${v}: xuất bản bản đó từ trang duyệt`,
+    rewordedCopyTitle: "Duyệt sẽ mở bán lại phiên bản này cùng hoạt động cưỡi voi. Mở trang duyệt và xuất bản bản sửa, "
+      + "hoặc bỏ bản sửa ở đó để giữ phiên bản này như hiện có.",
     refresh: "Làm mới",
     noneRetryable: "Không dòng nào đã chọn có thể viết lại (bản gốc quá mỏng, cần người xử lý, hoặc model mạnh hơn đã "
       + "thất bại)",

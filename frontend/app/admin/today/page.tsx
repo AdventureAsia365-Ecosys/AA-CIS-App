@@ -15,6 +15,10 @@
 // copy in a Vietnamese UI) in the docs reader at the signed-in person's section (lib/roleGuide.ts: business owner
 // marker, else settings.write, else content.write, else the roles nobody holds today). Every staff role reads the docs
 // (docs.read); a role without it gets no link.
+// AA-1404: above the list, a reviewer with elephant-riding tours to reword (the content writer) reads "Tours to reword
+// (animal interaction): N" (the summary's policy_reword), linked to the Review Queue on those rows.
+// AA-1409: under the list, an administrator who is not the business owner reads one count line, "Closed automatically
+// yesterday: N" (the summary's closed_automatically), linked to the Review Queue on those rows.
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, RefreshCw } from "lucide-react";
@@ -24,7 +28,7 @@ import {
   SPACE, TYPE, type NeedsSource, type Translator,
 } from "../../_kit";
 import { appPageUrl } from "@/lib/apps";
-import { TODAY_API, type MyWorkSummary } from "@/lib/myWork";
+import { TODAY_API, closedAutomaticallyLine, policyRewordLine, type MyWorkSummary } from "@/lib/myWork";
 import { deployChip, hidesEngineering, platformRows, todayRows } from "@/lib/openItems";
 import { can } from "@/lib/rbac";
 import { ROLE_GUIDE, roleGuideHref, roleGuideSection } from "@/lib/roleGuide";
@@ -49,9 +53,11 @@ export default function TodayPage() {
         description={t("description")}
         actions={<HeaderActions data={data} fetching={q.isFetching} onRefresh={refresh} />}
       />
+      <PolicyRewordLine data={data} />
       {q.isError && !data
         ? <ErrorState message={errorText(q.error) || t("loadError")} onRetry={refresh} />
         : <TodayList data={data} failed={q.isError} onRetry={refresh} platform={platform} />}
+      <ClosedAutomaticallyLine data={data} />
       {hidesEngineering(data) && (
         <p data-testid="today-engineering-hidden" style={note}>{t("engineeringHidden")}</p>
       )}
@@ -145,6 +151,34 @@ function RoleGuideLink({ data }: { data: MyWorkSummary | undefined }) {
       data-section={section} style={headerLink}>
       <BookOpen size={12} /> {t("roleGuideLink")}
     </a>
+  );
+}
+
+/** AA-1404: the writer's rewording line, "Tours to reword (animal interaction): N" (their own elephant-riding policy
+ *  rows), linked to the Review Queue on those rows. */
+function PolicyRewordLine({ data }: { data: MyWorkSummary | undefined }) {
+  const t = useT(MY_WORK);
+  const line = policyRewordLine(data);
+  if (!line) return null;
+  return (
+    <p data-testid="today-policy-reword" style={{ ...note, margin: `0 0 ${SPACE.md}`, color: K.body }}
+      title={t("policyRewordTitle")}>
+      <Link href={line.href} style={{ color: K.accentDeep, fontWeight: 600 }}>{t("policyReword", line.count)}</Link>
+      {line.late > 0 && <span style={{ color: K.danger }}>{t("policyRewordLate", line.late)}</span>}
+    </p>
+  );
+}
+
+/** AA-1409: the tech lead's one count line, the Review Queue rows the daily pass closed yesterday because a newer
+ *  version of the tour is live (the backend sends it to administrators who are not the business owner only). */
+function ClosedAutomaticallyLine({ data }: { data: MyWorkSummary | undefined }) {
+  const t = useT(MY_WORK);
+  const line = closedAutomaticallyLine(data);
+  if (!line) return null;
+  return (
+    <p data-testid="today-closed-automatically" style={note} title={t("closedAutomaticallyTitle")}>
+      <Link href={line.href} style={{ color: K.accentDeep }}>{t("closedAutomatically", line.count)}</Link>
+    </p>
   );
 }
 

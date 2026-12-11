@@ -7,6 +7,9 @@ export const A = defineMessages(
   {
     colReviewer: "Reviewer",
     unassigned: "Unassigned",
+    // AA-1404 (S311 scope change): an unassigned elephant-riding policy review waits for the content writer
+    policyDecider: "To reword (animal interaction) · no writer yet",
+    policyExcluded: "Elephant-riding tours are not included: the daily pass gives them to the content writer to reword.",
     inactive: "(inactive)",
     late: "Late",
     dueToday: "Due today",
@@ -57,6 +60,8 @@ export const A = defineMessages(
   {
     colReviewer: "Người duyệt",
     unassigned: "Chưa giao",
+    policyDecider: "Cần viết lại (tương tác động vật) · chưa có người viết",
+    policyExcluded: "Không gồm các tour cưỡi voi: lượt chạy hằng ngày giao chúng cho người viết nội dung để viết lại.",
     inactive: "(đã ngừng)",
     late: "Trễ hạn",
     dueToday: "Đến hạn hôm nay",

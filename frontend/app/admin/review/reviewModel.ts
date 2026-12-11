@@ -160,6 +160,11 @@ export type ReviewItem = {
   // AA-1049: the elephant-riding policy review (server-computed; null for any other row).
   policyReview: PolicyReview | null;
   assignment: Assignment | null;
+  // AA-1409: closed by the daily pass because a newer version of the tour is live (an administrator may reopen it)
+  closedAutomatically: boolean;
+  // AA-1404: the elephant riding of this version was reworded in an edited copy: Approve is refused (it would put the
+  // riding back on sale), the copy is published from the review page
+  rewordedCopy: RewordedCopy | null;
   // Client-only: set while a non-blocking regenerate job is in flight for this row (AA-719).
   regenerating?: boolean;
 };
@@ -171,7 +176,17 @@ export type PolicyReview = {
   held: boolean;
   approvable: boolean;
   evidence: { where: string | null; field: string | null }[];
+  // AA-1404: the detector's matches in the version's page text (a little text around each), for the writer
+  passages?: PolicyPassage[];
+  // the setting cis.content.review.policy_reword_hint: one line per language, `en` always there
+  hint?: Record<string, string>;
 };
+
+/** AA-1404: a row reworded in an edited copy (server-computed; `message` is the approve refusal's). */
+export type RewordedCopy = { code: string; draft_version_num: number | null; message: string };
+
+/** AA-1404: one highlighted passage of a policy row (`match` is the detector's words). */
+export type PolicyPassage = { field: string; label: string; before: string; match: string; after: string };
 
 // AA-1190: the filter values live in lib/reviewPolicy.ts (dependency-free, tested with My work).
 export { NO_POLICY_FILTER, POLICY_FILTER, policyFromSearch, reviewLinkFromSearch } from "@/lib/reviewPolicy";
@@ -238,6 +253,8 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     hint: typeof r.hint === "string" ? r.hint : "",
     policyReview: objectOrNull<PolicyReview>(r.policy_review),
     assignment: objectOrNull<Assignment>(r.assignment),
+    closedAutomatically: r.closed_automatically === true,
+    rewordedCopy: objectOrNull<RewordedCopy>(r.reworded_copy),
   };
 }
 

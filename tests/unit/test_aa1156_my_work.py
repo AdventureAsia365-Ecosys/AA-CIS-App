@@ -122,7 +122,8 @@ def test_the_filters_are_the_target_pages_filters(client):
     assert tiles["compliance_exceptions_to_approve"]["filter"] == {"tab": "exceptions"}
     assert tiles["erasure_to_approve"]["filter"] == {"tab": "offboarding"}
     assert tiles["review_waiting"]["filter"] == {"policy": "none"}          # ready: without the policy reviews
-    assert tiles["review_assigned_to_me"]["filter"] == {"assignee": "me"}   # AA-1368: the caller's own rows
+    # AA-1368: the caller's own rows; AA-1404: without the elephant-riding policy rows (Today's reword line has them)
+    assert tiles["review_assigned_to_me"]["filter"] == {"assignee": "me", "policy": "none"}
     assert tiles["review_held_by_policy"]["filter"] == {"policy": "elephant_riding"}
     assert tiles["supply_drafts"]["filter"] == {"has_draft": "1"}    # by open draft, not by entity status
     assert tiles["supply_no_description"]["filter"] == {"status": "draft"}

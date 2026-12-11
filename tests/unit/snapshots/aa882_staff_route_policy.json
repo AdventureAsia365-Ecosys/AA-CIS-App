@@ -2027,6 +2027,10 @@
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
   },
+  "POST /admin/review-queue/{review_id}/reopen": {
+    "capability": "settings.write",
+    "module": "api.routers.admin_pipeline"
+  },
   "POST /admin/review-queue/{review_id}/supersede": {
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"
