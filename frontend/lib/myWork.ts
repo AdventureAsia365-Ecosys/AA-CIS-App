@@ -108,6 +108,18 @@ export interface MyWorkSummary {
   viewer?: { is_business_owner: boolean } | null;
   deploy_hold?: DeployHold | null;
   alerts?: { count: number; oldest_at?: string | null; href: string } | null;
+  /** AA-1409: Today's "Closed automatically yesterday: N" (administrators who are not the business owner; null for
+   *  everyone else and while the close is off with nothing closed). */
+  closed_automatically?: { count: number; href: string } | null;
+}
+
+/** AA-1409: the count line Today shows under its list, or null (no line). A link must stay inside the admin app. */
+export function closedAutomaticallyLine(
+  summary: MyWorkSummary | null | undefined,
+): { count: number; href: string } | null {
+  const c = summary?.closed_automatically;
+  if (!c || typeof c.count !== "number" || c.count < 0) return null;
+  return { count: c.count, href: typeof c.href === "string" && c.href.startsWith("/admin/") ? c.href : "/admin/review" };
 }
 
 export const MY_WORK_API = "/api/admin/my-work/summary";

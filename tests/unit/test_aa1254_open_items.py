@@ -16,6 +16,7 @@ import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
@@ -393,6 +394,8 @@ def client(monkeypatch):
     monkeypatch.setattr(open_items, "queue_detail", detail)
     monkeypatch.setattr(open_items, "deploy_hold", hold)
     monkeypatch.setattr(open_items, "unread_alerts", alerts)
+    # AA-1409: Today's closed-automatically line (its own rules: tests/unit/test_aa1409_review_expire.py)
+    monkeypatch.setattr(admin_my_work, "closed_automatically", AsyncMock(return_value={"count": 2, "href": "/admin/r"}))
     app = FastAPI()
     app.include_router(admin_my_work.router)
     app.state.pool = _Pool()
@@ -425,6 +428,7 @@ def test_with_items_each_queue_lists_its_items_and_the_chip_and_alerts_come(clie
     assert body["deploy_hold"]["state"] == "hold" and body["alerts"]["count"] == 3
     assert body["alerts"]["href"] == "/admin/notifications?unread=1"     # S309 UAT D1: View all on unread
     assert body["viewer"] == {"is_business_owner": False}
+    assert body["closed_automatically"] == {"count": 2, "href": "/admin/r"}   # AA-1409
 
 
 def test_the_chip_is_for_ops_readers_only_and_the_owner_mark_is_sent(client):

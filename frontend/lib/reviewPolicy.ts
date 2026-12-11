@@ -13,6 +13,30 @@ export function policyFromSearch(search: string): string {
   return POLICY_VALUES.includes(v) ? v : "all";
 }
 
+/** AA-1409: the statuses a link may open the queue on (`?status=`, Today's "Closed automatically yesterday" line);
+ *  "pending" for anything else. */
+export const STATUS_LINK_VALUES: readonly string[] = ["pending", "approved", "rejected", "dismissed", "all"];
+
+export function statusFromSearch(search: string): string {
+  const v = new URLSearchParams(search).get("status") ?? "pending";
+  return STATUS_LINK_VALUES.includes(v) ? v : "pending";
+}
+
+/** AA-1409: the "closed automatically" filter (GET ?closed=): "auto" = the rows the daily pass closed because a newer
+ *  version of the tour is live, "yesterday" = those it closed yesterday (Vietnam time); "all" = no filter. */
+export const CLOSED_FILTERS: readonly string[] = ["all", "auto", "yesterday"];
+
+export function closedFromSearch(search: string): string {
+  const v = new URLSearchParams(search).get("closed") ?? "all";
+  return CLOSED_FILTERS.includes(v) ? v : "all";
+}
+
+/** AA-1409: a closed row is a dismissed one (a reopened row is pending again and no longer counts as closed), so the
+ *  filter holds only in the Closed and All views; another status drops it. */
+export function closedForStatus(status: string, closed: string): string {
+  return status === "dismissed" || status === "all" ? closed : "all";
+}
+
 /** AA-1368: the reviewer filter of the page, one select: "all", "me" / "none" (GET ?assignee=) or "late" / "today"
  *  (GET ?due=). A link asks for it with ?assignee=me|none or ?due=late|today (My work's "assigned to you" tile). */
 export const ASSIGN_FILTERS: readonly string[] = ["all", "me", "none", "late", "today"];

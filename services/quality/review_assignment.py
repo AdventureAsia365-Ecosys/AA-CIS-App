@@ -413,11 +413,16 @@ async def send_reminders(conn, digest: Iterable[dict], names: dict[str, str], no
 
 
 async def daily_pass(pool, now: Optional[datetime] = None) -> dict:
-    """The job's work: release the policy reviews the pass assigned before (AA-1404, always), auto-assign (setting
-    on), then the reminders (setting on). Database only."""
+    """The job's work: close the outdated older versions (AA-1409, ``cis.content.review.expire_live_days``; 0 = a dry
+    run that counts), release the policy reviews the pass assigned before (AA-1404, always), auto-assign (setting
+    on), then the reminders (setting on). The close runs first, so a row about to close is never assigned or
+    reminded. Database only."""
+    from services.quality import review_expire
+
     now = now or datetime.now(timezone.utc)
     out: dict = {"day": ict_day(now).isoformat(), "auto_assign": auto_assign(), "reminders": reminders_enabled()}
     async with pool.acquire() as conn:
+        out["expire"] = await review_expire.expire_pass(conn, now)
         out["policy_released"] = len(await release_policy_rows(conn))
         all_rows = [dict(r) for r in await conn.fetch(REVIEWERS_SQL)]
         ok = [r for r in all_rows if can_review(r)]

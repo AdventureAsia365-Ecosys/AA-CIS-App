@@ -17,13 +17,15 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { MY_WORK_TILES, knownTiles, splitBands, tileDef, tileHref, totalWaiting } from "./myWork.ts";
+import {
+  MY_WORK_TILES, closedAutomaticallyLine, knownTiles, splitBands, tileDef, tileHref, totalWaiting,
+} from "./myWork.ts";
 import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
 import {
   assignCountPolicy, assignEmpty, assignForStatus, assignFiltersFor, assignQuery, assignSkipsPolicyReviews,
-  canAssignUnassigned, dueDayProblem, policyFromSearch, reviewLinkFromSearch,
+  canAssignUnassigned, closedForStatus, closedFromSearch, dueDayProblem, policyFromSearch, reviewLinkFromSearch, statusFromSearch,
 } from "./reviewPolicy.ts";
 import { erasureTabFromSearch } from "./erasureView.ts";
 
@@ -83,7 +85,9 @@ test("5. the target pages read the tile's filter, or open on it by default", () 
   assert.match(listUrl(filtersFromSearch("?has_draft=1"), 0, 25), /[?&]has_draft=1&/);
   assert.match(read("app/admin/aa-content/AaContentConsole.tsx"), /useLinkFilters\(filtersFromSearch\)/);
   assert.match(read("app/admin/places/cards/page.tsx"), /useLinkFilters\(placeCardsViewFromSearch\)/);
-  assert.match(read("app/admin/review/page.tsx"), /useState\("pending"\)/);
+  // the Review Queue opens on the status a link names (AA-1409), pending by default
+  assert.match(read("app/admin/review/page.tsx"), /useState\(link\.status\)/);
+  assert.equal(statusFromSearch(""), "pending");
   assert.match(read("app/admin/tenant-qa/compliance/page.tsx"), /useState<StateTab>\("open"\)/);
 });
 
@@ -119,7 +123,18 @@ test("5b. AA-1190 target pages read the new filters", () => {
   assert.equal(assignCountPolicy("none"), "none");
   assert.ok(assignSkipsPolicyReviews("all") && assignSkipsPolicyReviews("none"));
   assert.ok(!assignSkipsPolicyReviews("elephant_riding"));
-  assert.match(read("app/admin/review/page.tsx"), /reviewLinkFromSearch\(useSearchParams\(\)\.toString\(\)\)/);
+  assert.match(read("app/admin/review/page.tsx"), /const search = useSearchParams\(\)\.toString\(\)/);
+  assert.match(read("app/admin/review/page.tsx"), /reviewLinkFromSearch\(search\)/);
+  // AA-1409: Today's "Closed automatically yesterday" line opens the dismissed view on the rows closed yesterday
+  assert.equal(statusFromSearch("?closed=yesterday&status=dismissed"), "dismissed");
+  assert.equal(statusFromSearch("?status=expired"), "pending");
+  assert.equal(closedFromSearch("?closed=yesterday&status=dismissed"), "yesterday");
+  assert.equal(closedFromSearch("?closed=auto"), "auto");
+  assert.equal(closedFromSearch("?closed=soon"), "all");
+  assert.equal(closedFromSearch(""), "all");
+  assert.equal(closedForStatus("dismissed", "yesterday"), "yesterday");
+  assert.equal(closedForStatus("all", "auto"), "auto");
+  assert.equal(closedForStatus("pending", "yesterday"), "all");
   assert.match(read("app/admin/platform/settings/SettingsRegistry.tsx"), /params\.get\("pending"\) === "1"/);
   const items = [{ proposals: [] }, { proposals: [{ id: "a" }, { id: "b" }] }, { proposals: [{ id: "c" }] }];
   assert.equal(withOpenProposal(items).length, 2);
@@ -169,3 +184,16 @@ test("S309 UAT F7: a due day before today or past a year ahead is named, a day i
   assert.equal(dueDayProblem("", "2026-12-09", "2027-12-09"), null);
 });
 
+
+test("AA-1409: Today's closed-automatically line shows only what the backend sends, linked inside the admin app", () => {
+  const base = { role: "admin", generated_at: "", tiles: [] };
+  assert.equal(closedAutomaticallyLine(undefined), null);
+  assert.equal(closedAutomaticallyLine({ ...base, closed_automatically: null }), null);
+  assert.deepEqual(closedAutomaticallyLine({ ...base, closed_automatically: { count: 0,
+    href: "/admin/review?closed=yesterday&status=dismissed" } }),
+  { count: 0, href: "/admin/review?closed=yesterday&status=dismissed" });
+  assert.deepEqual(closedAutomaticallyLine({ ...base, closed_automatically: { count: 3, href: "https://elsewhere.test/" } }),
+    { count: 3, href: "/admin/review" });
+  assert.equal(closedAutomaticallyLine({ ...base, closed_automatically: { count: -1, href: "/admin/review" } }), null);
+  assert.match(read("app/admin/today/page.tsx"), /<ClosedAutomaticallyLine data=\{data\} \/>/);
+});

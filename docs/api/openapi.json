@@ -3180,6 +3180,24 @@
         "title": "ClearBody",
         "type": "object"
       },
+      "ClosedAutomatically": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/review?closed=yesterday&status=dismissed",
+            "title": "Href",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "ClosedAutomatically",
+        "type": "object"
+      },
       "ComplianceDecisionBody": {
         "additionalProperties": false,
         "properties": {
@@ -8127,6 +8145,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/UnreadAlerts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closed_automatically": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosedAutomatically"
               },
               {
                 "type": "null"
@@ -51402,7 +51430,7 @@
     },
     "/admin/review-queue": {
       "get": {
-        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAn unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
+        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those\nclosed yesterday, ICT); each row says ``closed_automatically``.\n\nAn unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
         "operationId": "admin_review_queue_admin_review_queue_get",
         "parameters": [
           {
@@ -51523,6 +51551,22 @@
                 }
               ],
               "title": "Due"
+            }
+          },
+          {
+            "in": "query",
+            "name": "closed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Closed"
             }
           },
           {
@@ -52340,6 +52384,79 @@
           }
         },
         "summary": "Admin Reject Review",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/{review_id}/reopen": {
+      "post": {
+        "description": "AA-1409: the undo of the daily pass's close of an older version (services/quality/review_expire.py). Puts a\nrow that pass closed back to pending and writes one ``review.reopened`` audit row; the pass never closes it again.\nAdministrators only (route policy: settings.write, the capability that sets cis.content.review.expire_live_days).\n404 unknown row; 409 ``not_closed_automatically`` (closed another way), ``tour_not_active`` (the tour is no longer\nlive) or ``newer_pending_row`` (a newer version of the tour already waits).",
+        "operationId": "admin_reopen_review_admin_review_queue__review_id__reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "review_id",
+            "required": true,
+            "schema": {
+              "title": "Review Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Reopen Review",
         "tags": [
           "admin-pipeline"
         ]

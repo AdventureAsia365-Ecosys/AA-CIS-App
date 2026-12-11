@@ -122,6 +122,9 @@ REVIEW_SCORE_FILTERS = ("all", "critical", "low", "ok")
 # late = past due, today = due by 23:59 ICT today and not late).
 REVIEW_ASSIGNEE_FILTERS = ("all", "me", "none")
 REVIEW_DUE_FILTERS = ("all", "late", "today")
+# AA-1409: the rows the daily pass closed because a newer version of the tour is live (auto), and those it closed
+# yesterday, ICT (Today's count line); services/quality/review_expire.closed_where.
+REVIEW_CLOSED_FILTERS = ("all", "auto", "yesterday")
 
 
 def _review_policy_filters() -> tuple[str, ...]:
@@ -130,8 +133,10 @@ def _review_policy_filters() -> tuple[str, ...]:
 
 
 def _check_review_queue_filters(status: str, score: str, policy: Optional[str], assignee: Optional[str] = None,
-                                due: Optional[str] = None) -> None:
+                                due: Optional[str] = None, closed: Optional[str] = None) -> None:
     """422 for a Review Queue filter value the queue does not know (never a 500 from the enum cast)."""
+    if closed is not None and closed not in REVIEW_CLOSED_FILTERS:
+        raise HTTPException(status_code=422, detail=f"closed must be one of {', '.join(REVIEW_CLOSED_FILTERS)}")
     if assignee is not None and assignee not in REVIEW_ASSIGNEE_FILTERS and not _is_uuid(assignee):
         raise HTTPException(status_code=422, detail="assignee must be all, me, none or a staff id")
     if due is not None and due not in REVIEW_DUE_FILTERS:
@@ -150,7 +155,7 @@ _REVIEW_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
 def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Optional[str] = None, score: str = "all",
                         tour_id: Optional[str] = None, policy: Optional[str] = None, assignee: Optional[str] = None,
-                        due: Optional[str] = None, viewer_id: Optional[str] = None
+                        due: Optional[str] = None, viewer_id: Optional[str] = None, closed: Optional[str] = None
                         ) -> tuple[list[str], list, list[str], list]:
     """The Review Queue's WHERE clauses and parameters ($1 = tenant, more appended in order), plus the facet copy that
     ignores the country / score / tour filters. One builder for the page (admin_review_queue) and the My work tile
@@ -184,6 +189,10 @@ def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Opt
         # AA-1190: the rows a reviewer can decide now, without the policy reviews (My work's "ready to review")
         where.append(f"NOT {policy_review.row_is_policy_sql('rq')}")
     _assignment_where(where, params, assignee=assignee, due=due, viewer_id=viewer_id)
+    from services.quality import review_expire
+    closed_sql = review_expire.closed_where(closed, params)   # AA-1409: closed by the daily pass (auto / yesterday)
+    if closed_sql:
+        where.append(closed_sql)
     return where, params, facet_where, facet_params
 
 
@@ -212,7 +221,7 @@ def _assignment_where(where: list[str], params: list, *, assignee: Optional[str]
 
 async def review_queue_summary(conn, *, status: str = "pending", policy: Optional[str] = None,
                                assignee: Optional[str] = None, viewer_id: Optional[str] = None,
-                               with_due: bool = False) -> dict:
+                               with_due: bool = False, closed: Optional[str] = None) -> dict:
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
     of them was queued. Same FROM / WHERE as the page's total.
@@ -221,7 +230,8 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
     ``?due=today`` on top of the same filters (the same instants as :func:`_assignment_where`: late = past ``due_at``,
     due today = not late and due by 23:59 ICT today); the cross-app count of the assigned tile reads them
     (workqueue.counts.v1, registry due ``dated``)."""
-    from_where, params = review_queue_from(status=status, policy=policy, assignee=assignee, viewer_id=viewer_id)
+    from_where, params = review_queue_from(status=status, policy=policy, assignee=assignee, viewer_id=viewer_id,
+                                           closed=closed)
     due_sql = ""
     if with_due:
         from services.quality import review_assignment as ra
@@ -245,12 +255,12 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
 
 
 def review_queue_from(*, status: str = "pending", policy: Optional[str] = None, assignee: Optional[str] = None,
-                      viewer_id: Optional[str] = None) -> tuple[str, list]:
+                      viewer_id: Optional[str] = None, closed: Optional[str] = None) -> tuple[str, list]:
     """AA-1254: the FROM / WHERE (aliases rq, rt) and parameters of :func:`review_queue_summary`, so the Today items
     (api/services/open_items.py) list exactly the rows the tile counts. AA-1368: ``assignee`` / ``viewer_id`` are the
     reviewer filter (``me`` = the caller's own rows)."""
     where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy, assignee=assignee,
-                                                  viewer_id=viewer_id)
+                                                  viewer_id=viewer_id, closed=closed)
     return ("FROM silver_aa_internal.review_queue rq "
             "JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id "
             f"WHERE {' AND '.join(where)}"), params
@@ -269,6 +279,7 @@ async def admin_review_queue(
     policy: Optional[str] = None,
     assignee: Optional[str] = None,
     due: Optional[str] = None,
+    closed: Optional[str] = None,
 ):
     """AA-739: server-side paging + filters (country, score band, tour) and full facets, so the
     page no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only
@@ -278,10 +289,13 @@ async def admin_review_queue(
     (services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,
     evidence}) and the facets count them (``facets.policy_reviews``).
 
+    AA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those
+    closed yesterday, ICT); each row says ``closed_automatically``.
+
     An unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
-    from services.quality import approve_gate, policy_review
+    from services.quality import approve_gate, policy_review, review_expire
     verify_admin_secret(x_admin_secret)
-    _check_review_queue_filters(status, score, policy, assignee, due)
+    _check_review_queue_filters(status, score, policy, assignee, due, closed)
     pool = request.app.state.pool
     tenant_id = _REVIEW_TENANT_ID
     page = max(1, page)
@@ -290,7 +304,8 @@ async def admin_review_queue(
 
     where, params, facet_where, facet_params = _review_queue_where(
         tenant_id, status=status, country=country, score=score, tour_id=tour_id, policy=policy, assignee=assignee,
-        due=due, viewer_id=staff_id_of(request) if assignee == "me" else None)   # only "me" reads the caller
+        due=due, viewer_id=staff_id_of(request) if assignee == "me" else None,   # only "me" reads the caller
+        closed=closed)
     where_sql = " AND ".join(where)
 
     async with pool.acquire() as conn:
@@ -311,6 +326,7 @@ async def admin_review_queue(
                    (pt.master_status::text = 'inactive' AND pt.master_status_reason = 'policy_hold') AS policy_held,
                    (pt.generated_content_id = rq.generated_content_id) AS is_master_version,
                    rq.assigned_to::text AS assigned_to, rq.assigned_at, rq.due_at, rq.reviewer_notes,
+                   rq.reviewed_by AS review_closed_by,
                    au.display_name AS assignee_display_name, au.username AS assignee_username,
                    au.is_active AS assignee_active
             FROM silver_aa_internal.review_queue rq
@@ -427,6 +443,8 @@ async def admin_review_queue(
             # AA-1368: the reviewer, the due date and its state (null = unassigned); the fix note of a rejected row
             "assignment":         _assignment_view(r),
             "reviewer_notes":     r.get("reviewer_notes"),
+            # AA-1409: closed by the daily pass because a newer version of the tour is live (Reopen: administrators)
+            "closed_automatically": r.get("review_closed_by") == review_expire.ACTOR,
         })
 
     return {
@@ -699,3 +717,27 @@ async def admin_dismiss_review(
         raise HTTPException(status_code=409, detail="review row not pending or not found")
     await _record_review_reason(pool, review_id, "dismiss", body.reason_code if body else None, x_admin_user_id)
     return {"status": "dismissed", "review_id": review_id}
+
+
+@router.post("/review-queue/{review_id}/reopen")
+async def admin_reopen_review(review_id: str, request: Request, x_admin_secret: str = Header(None)):
+    """AA-1409: the undo of the daily pass's close of an older version (services/quality/review_expire.py). Puts a
+    row that pass closed back to pending and writes one ``review.reopened`` audit row; the pass never closes it again.
+    Administrators only (route policy: settings.write, the capability that sets cis.content.review.expire_live_days).
+    404 unknown row; 409 ``not_closed_automatically`` (closed another way), ``tour_not_active`` (the tour is no longer
+    live) or ``newer_pending_row`` (a newer version of the tour already waits)."""
+    from services.quality import review_expire
+    verify_admin_secret(x_admin_secret)
+    if not _is_uuid(review_id):
+        raise HTTPException(status_code=404, detail="review not found")
+    actor = f"admin:{staff_id_of(request) or 'unknown'}"
+    async with request.app.state.pool.acquire() as conn:
+        try:
+            out = await review_expire.reopen(conn, review_id, actor=actor)
+        except review_expire.ReopenRefused as e:
+            if e.code == "not_found":
+                raise HTTPException(status_code=404, detail="review not found")
+            raise HTTPException(status_code=409, headers={"X-Error-Code": e.code},
+                                detail={"code": e.code, "message": review_expire.REOPEN_MESSAGES[e.code]})
+    logger.info("review_reopened", review_id=review_id)
+    return out

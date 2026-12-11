@@ -46,6 +46,10 @@ export const MY_WORK = defineMessages(
     review_held_by_policy: "Held by policy",
     review_held_by_policy_info: "Review Queue rows held by the elephant-riding policy: a decision of policy, not "
       + "counted in the total (filter: Elephant riding policy).",
+    // AA-1409: the tech lead's count line (administrators only, never the business owner)
+    closedAutomatically: (n: number) => `Closed automatically yesterday: ${n}`,
+    closedAutomaticallyTitle: "Older versions in the Review Queue that the daily pass closed yesterday because a newer "
+      + "version of the tour is live. Nothing was published; an administrator can reopen one.",
     refresh: "Refresh",
     refreshing: "Refreshing…",
     contentBand: "Content",
@@ -131,6 +135,9 @@ export const MY_WORK = defineMessages(
     review_held_by_policy: "Bị giữ theo chính sách",
     review_held_by_policy_info: "Dòng Review Queue bị giữ theo chính sách cưỡi voi: chờ quyết định chính sách, không "
       + "tính vào tổng (bộ lọc: Elephant riding policy).",
+    closedAutomatically: (n: number) => `Tự động đóng hôm qua: ${n}`,
+    closedAutomaticallyTitle: "Các phiên bản cũ trong Review Queue mà lượt chạy hằng ngày đã đóng hôm qua vì một phiên "
+      + "bản mới hơn của tour đang bán. Không có gì được xuất bản; quản trị viên có thể mở lại.",
     refresh: "Làm mới",
     refreshing: "Đang làm mới…",
     contentBand: "Nội dung",

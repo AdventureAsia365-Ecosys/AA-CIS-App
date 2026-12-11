@@ -56,6 +56,13 @@ count, null without an allowed time) and its N oldest items by name, and the ans
 with ops.read) and the unread alerts of the bell. The rules and the item sources: api/services/open_items.py.
 S309 UAT F2 (tech lead): in review_waiting an assigned row is due by its reviewer's due date (``Tile.row_due``), as the
 Review Queue page counts it; only its unassigned rows are due by the waiting time.
+
+AA-1409 (S311): with ``?items`` the answer of an administrator who is not the business owner adds
+``closed_automatically`` (Today's one count line "Closed automatically yesterday: N"): the Review Queue rows the daily
+pass closed yesterday (ICT) because a newer version of the tour is live, counted with the Review Queue page's own
+filter (``?status=dismissed&closed=yesterday``). Null while the close is off (``cis.content.review.expire_live_days``
+= 0) and nothing was closed, and always null for everyone else: the business owner gets nothing from the close. It is
+not a tile: no band, never in the total, not in the cross-app work queue registry.
 """
 from __future__ import annotations
 
@@ -284,6 +291,15 @@ class MyWorkTile(BaseModel):
     items: Optional[list[OpenItem]] = None
 
 
+# AA-1409: Today's line opens the Review Queue on the rows the count used
+CLOSED_AUTOMATICALLY_HREF = "/admin/review?closed=yesterday&status=dismissed"
+
+
+class ClosedAutomatically(BaseModel):
+    count: int
+    href: str = CLOSED_AUTOMATICALLY_HREF
+
+
 class MyWorkSummary(BaseModel):
     role: Optional[str]
     tiles: list[MyWorkTile]
@@ -293,6 +309,8 @@ class MyWorkSummary(BaseModel):
     viewer: Optional[Viewing] = None
     deploy_hold: Optional[DeployHold] = None
     alerts: Optional[UnreadAlerts] = None
+    # AA-1409: the tech lead's count line (administrators who are not the business owner, Today only)
+    closed_automatically: Optional[ClosedAutomatically] = None
 
 
 def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False) -> list[Tile]:
@@ -380,9 +398,28 @@ async def my_work_summary(
         tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner)
         out = [await _one(conn, t, viewer, now=now, items=items) for t in tiles]
         alerts = await _alerts(request, conn, principal) if items else None
+        closed = await closed_automatically(conn, viewer) if items else None
     hold = await open_items.deploy_hold(pool) if items and OPS_READ in principal.perms else None
     return MyWorkSummary(role=principal.role, tiles=out, generated_at=now, viewer=Viewing(is_business_owner=owner),
-                         deploy_hold=hold, alerts=alerts)
+                         deploy_hold=hold, alerts=alerts, closed_automatically=closed)
+
+
+async def closed_automatically(conn, viewer: Viewer) -> Optional[dict]:
+    """AA-1409: Today's "Closed automatically yesterday: N" for an administrator who is not the business owner; None
+    for anyone else, and while the close is off with nothing closed. A read error is logged and leaves the line out."""
+    from api.routers.admin_pipeline.review import review_queue_summary
+    from services.quality import review_expire
+
+    if viewer.role != "admin" or viewer.is_business_owner:
+        return None
+    try:
+        count = int((await review_queue_summary(conn, status="dismissed", closed="yesterday"))["count"])
+    except Exception as exc:  # noqa: BLE001 — one count line never fails the Today page
+        logger.warning("my_work_closed_automatically_unavailable", error=type(exc).__name__)
+        return None
+    if count == 0 and review_expire.expire_days() <= 0:
+        return None
+    return {"count": count, "href": CLOSED_AUTOMATICALLY_HREF}
 
 
 async def _alerts(request: Request, conn, principal: StaffPrincipal) -> Optional[dict]:

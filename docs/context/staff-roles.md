@@ -987,6 +987,22 @@ ids and count). "Assign unassigned" in the `all` view skips them too (the dialog
 undo). The Reviewer cell of an unassigned pending policy review reads "Business owner decides (policy) · no due date".
 Approving one still needs `content.publish` (403 `approval_required` otherwise).
 
+**Outdated versions close by themselves (AA-1409, S311).** Before the release and the auto-assign, the daily pass
+(`services/quality/review_expire.expire_pass`) closes a pending S1 row of the master tenant whose version is older than
+the tour's live Master, once it is `cis.content.review.expire_live_days` days old (counted from the later of the row's
+queue time and the time the current Master went live; CIS 536, 0-90, default 0 = off: a dry run that records
+`would_close` in the job result). It never closes a policy review, a held staff rewrite (`HELD_SUMMARY`), a row on a
+tour that is not `active` with no reason, a row as new as the Master or newer, a row with an open human draft on its
+version, a tenant T2 row, or a row an administrator reopened. A closed row is `dismissed` with `reviewed_by =
+system:auto/review_expire_live`, a reviewer note naming the live date, and one `review.expired` audit row (rule
+version, threshold, live Master version, age); no writing-memory reason and no grounding outcome. Closing never
+publishes. Undo: Reopen (`POST /admin/review-queue/{id}/reopen`, `settings.write`, administrators only) puts it back to
+pending with a `review.reopened` audit row; it refuses a tour that is no longer active (409 `tour_not_active`) or a
+tour with a newer pending row (409 `newer_pending_row`). The Review Queue's Closed view labels such rows "Closed
+automatically: tour is live" (`?closed=auto|yesterday`); Today shows administrators who are not the business owner one
+line, "Closed automatically yesterday: N" (`closed_automatically` of the My work summary, not a tile). The business
+owner gets no bell, list or reminder from it.
+
 ### Booking staff token (AA-680) — retired (AA-911, S271)
 
 CIS no longer mints AA-Booking tokens. `POST /auth/booking-token` and `GET /auth/.well-known/jwks.json` are gone (404)

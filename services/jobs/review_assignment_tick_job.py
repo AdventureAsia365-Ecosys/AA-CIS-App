@@ -4,7 +4,9 @@ What it does (``services.quality.review_assignment.daily_pass``): when ``cis.con
 pending Review Queue row with no reviewer (or a reviewer who can no longer review) goes to the default reviewer
 (``cis.content.review.default_reviewer``), due ``cis.content.review.due_days`` later; then, when
 ``cis.content.review.reminders_enabled`` is on, one admin bell row per reviewer with open rows (how many, late, due
-today). Database only, $0.
+today). AA-1409: first, the Review Queue rows of an older version whose tour has a newer live Master close
+(``services.quality.review_expire``; ``cis.content.review.expire_live_days``, 0 = a dry run that counts). Database
+only, $0.
 
 Payload: {"trigger": "schedule" | "manual"}. Schedule: queued by the api's ops metrics sampler (:func:`tick_part`,
 api/core/ops_metrics_sampler.sample_once) once per ICT day from ``cis.content.review.reminder_hour_ict`` (idempotency
@@ -49,10 +51,12 @@ async def enqueue_daily(pool, now: Optional[datetime] = None) -> tuple[Optional[
 
 
 async def tick_part(pool, kinds: dict, now: datetime, out: dict) -> None:
-    """The ops metrics sampler's part: today's run, only while the kind is registered and either switch is on."""
+    """The ops metrics sampler's part: today's run, only while the kind is registered and either switch is on, or the
+    AA-1409 close of outdated versions is on (``cis.content.review.expire_live_days`` above 0)."""
     from services.quality import review_assignment as ra
+    from services.quality import review_expire
 
-    if KIND not in kinds or not (ra.auto_assign() or ra.reminders_enabled()):
+    if KIND not in kinds or not (ra.auto_assign() or ra.reminders_enabled() or review_expire.expire_days() > 0):
         return
     job_id, created, key = await enqueue_daily(pool, now=now)
     if created:
@@ -72,6 +76,6 @@ async def run(ctx: JobContext) -> dict:
     out = await ra.daily_pass(ctx.pool)
     result = {"kind": KIND, "trigger": trigger, **out}
     logger.info("review_assignment_tick_done", job_id=str(ctx.job_id), assigned=out.get("assigned", 0),
-                reminders=out.get("reminders_sent", 0))
+                reminders=out.get("reminders_sent", 0), expired=(out.get("expire") or {}).get("closed", 0))
     ctx.set_result(result)
     return result

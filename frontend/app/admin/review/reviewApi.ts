@@ -34,6 +34,8 @@ export type ReviewQueueQuery = {
   policy?: string;
   // AA-1368: the reviewer filter (all | me | none | late | today, lib/reviewPolicy.ts)
   assign?: string;
+  // AA-1409: closed automatically (all | auto | yesterday, lib/reviewPolicy.ts CLOSED_FILTERS)
+  closed?: string;
 };
 
 // AA-739: paging and filters run on the server (the page used to filter a 20-row slice).
@@ -48,7 +50,14 @@ export function fetchReviewQueue(q: ReviewQueueQuery): Promise<ReviewQueueRespon
   if (q.tourId) qs.set("tour_id", q.tourId);
   if (q.policy && q.policy !== "all") qs.set("policy", q.policy);
   for (const [k, v] of Object.entries(assignQuery(q.assign))) qs.set(k, v);
+  if (q.closed && q.closed !== "all") qs.set("closed", q.closed);
   return apiGet<ReviewQueueResponse>(`/api/admin/review-queue?${qs.toString()}`, { admin: true });
+}
+
+// AA-1409: an administrator puts back a row the daily pass closed (an older version of a live tour); 409 when the tour
+// is no longer live or a newer version already waits.
+export function reopenReview(id: string): Promise<unknown> {
+  return apiSend(`/api/admin/review-queue/${id}/reopen`, { method: "POST", admin: true });
 }
 
 export function approveReview(id: string): Promise<unknown> {

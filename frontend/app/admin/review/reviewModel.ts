@@ -160,6 +160,8 @@ export type ReviewItem = {
   // AA-1049: the elephant-riding policy review (server-computed; null for any other row).
   policyReview: PolicyReview | null;
   assignment: Assignment | null;
+  // AA-1409: closed by the daily pass because a newer version of the tour is live (an administrator may reopen it)
+  closedAutomatically: boolean;
   // Client-only: set while a non-blocking regenerate job is in flight for this row (AA-719).
   regenerating?: boolean;
 };
@@ -238,6 +240,7 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     hint: typeof r.hint === "string" ? r.hint : "",
     policyReview: objectOrNull<PolicyReview>(r.policy_review),
     assignment: objectOrNull<Assignment>(r.assignment),
+    closedAutomatically: r.closed_automatically === true,
   };
 }
 
