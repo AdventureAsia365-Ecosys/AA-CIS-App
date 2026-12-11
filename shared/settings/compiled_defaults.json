@@ -2594,6 +2594,45 @@
    }
   },
   {
+   "key": "cis.content.review.policy_reword_hint",
+   "app": "cis",
+   "area": "content",
+   "label": "Review Queue: rewording hint for elephant-riding tours",
+   "description": "The plain hint the Review Queue shows the content writer under the highlighted passages of a tour held by the elephant-riding detector, and the message of the review page's elephant-riding findings: what the tour may offer instead of riding an elephant. JSON {<two-letter language>: <line>}: the UI language picks the line, English (required) is the fallback of every other language; every line non-empty, one line, at most 400 characters. A stored value that breaks the shape is refused by the Settings page and ignored when read (the seeded wording is served). Read by services/quality/policy_reword.py (the Review Queue list's policy_review.hint and services/quality/review_days.py).",
+   "value_type": "json",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": {
+    "en": "Reword the highlighted words so the tour no longer offers riding an elephant, for example: watch, feed or bathe the elephants, or walk beside them. Keep the rest of the text as it is.",
+    "vi": "Viết lại các từ được đánh dấu để tour không còn cưỡi voi, ví dụ: ngắm voi, cho voi ăn, tắm cho voi hoặc đi bộ cạnh voi. Giữ nguyên phần còn lại của bài."
+   },
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The short hint shown to the content writer under the highlighted elephant-riding words of a held tour: which activities the tour may offer instead of riding. One line per language; the page language picks the line and English is used when there is none for it.",
+     "raise": "A longer hint can name more allowed activities or the reason of the policy; keep it one line, at most 400 characters.",
+     "lower": "A shorter hint names fewer activities, for example only watching the elephants, if the business owner narrows what the tours may offer.",
+     "when": "Change it when the animal-interaction policy changes what a tour may offer with elephants, or when a new language needs its own line.",
+     "example": "With the default, the writer reads: Reword the highlighted words so the tour no longer offers riding an elephant, for example: watch, feed or bathe the elephants, or walk beside them."
+    },
+    "vi": {
+     "what": "Gợi ý ngắn hiện cho người viết nội dung dưới các từ cưỡi voi được đánh dấu của một tour bị giữ: tour có thể đưa hoạt động nào thay cho cưỡi voi. Mỗi ngôn ngữ một dòng; ngôn ngữ của trang chọn dòng, và dùng dòng tiếng Anh khi không có dòng cho ngôn ngữ đó.",
+     "raise": "Gợi ý dài hơn có thể nêu thêm hoạt động được phép hoặc lý do của chính sách; giữ trong một dòng, tối đa 400 ký tự.",
+     "lower": "Gợi ý ngắn hơn nêu ít hoạt động hơn, ví dụ chỉ ngắm voi, nếu chủ doanh nghiệp thu hẹp những gì tour được đưa ra.",
+     "when": "Đổi khi chính sách về tương tác với động vật thay đổi những gì tour được đưa ra với voi, hoặc khi một ngôn ngữ mới cần dòng riêng.",
+     "example": "Với mặc định, người viết đọc: Viết lại các từ được đánh dấu để tour không còn cưỡi voi, ví dụ: ngắm voi, cho voi ăn, tắm cho voi hoặc đi bộ cạnh voi."
+    }
+   }
+  },
+  {
    "key": "cis.content.review.reminder_hour_ict",
    "app": "cis",
    "area": "content",

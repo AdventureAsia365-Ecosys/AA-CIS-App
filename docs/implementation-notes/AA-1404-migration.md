@@ -1,4 +1,4 @@
-# AA-1404 — CIS 537 (migration-only PR, with CIS 536 of AA-1409): the setting cis.content.review.policy_assignee
+# AA-1404 — CIS 537 (migration-only PR, with CIS 536 of AA-1409): the settings cis.content.review.policy_assignee and policy_reword_hint
 
 Part of AA-1404 after the tech lead's S311 scope change: the elephant-riding policy rows are rewording work for the
 content writer, not a business-owner decision. The code PR is described in `AA-1404.md`.
@@ -12,9 +12,16 @@ content writer, not a business-owner decision. The code PR is described in `AA-1
 - An enum, not a staff id: the value survives a person leaving (the next holder of the preset gets the rows), and the
   Settings page validates it without a staff lookup. `business_owner` is not a choice: the point of the scope change
   is that the business owner does not decide these rows.
-- `services/quality/review_settings.py` names the key (`POLICY_ASSIGNEE`, `POLICY_ASSIGNEE_CHOICES`, `POLICY_SEED`,
-  `CONTENT_PRESET`), outside `ALL`; the CIS 427 reader check needs the key named by code before the setting exists.
+- `services/quality/review_settings.py` names the keys (`POLICY_ASSIGNEE`, `POLICY_ASSIGNEE_CHOICES`, `POLICY_SEED`,
+  `CONTENT_PRESET`, `POLICY_REWORD_HINT`, `POLICY_HINT_SEED`), outside `ALL`; the CIS 427 reader check needs the key named by code before the setting exists.
 - Same PR as CIS 536 (AA-1409): one batch for the Infra copy and one Migration Apply run.
+- Second row (fix pass after the independent review of the code PR): `cis.content.review.policy_reword_hint`, json
+  `{"en": <line>, "vi": <line>}`, single approval, impact low, enforced. The hint lists what a tour may offer with
+  elephants instead of riding (watch, feed, bathe, walk beside): animal-interaction policy wording the business owner
+  may narrow without a deploy, and it had four copies that already disagreed (the API hint, the review page finding
+  message, the EN and VI UI strings). Now one value: the code PR reads it (seed fallback
+  `review_settings.POLICY_HINT_SEED`), the Settings API checks its shape (English required, one line each, at most
+  400 characters).
 
 ## Changed
 - `api/migrations/537_aa1404_policy_reword_assignee.sql`, `shared/settings/compiled_defaults.json` (regenerated),
@@ -24,6 +31,7 @@ content writer, not a business-owner decision. The code PR is described in `AA-1
 ## Tradeoffs
 - The due date of a rewording row reuses `cis.content.review.due_days` (no second due setting): one rule for every
   assigned Review Queue row.
+- The review page's finding message reads the English line only (its finding messages are English today).
 
 ## Should know
 - Class contract (a config row INSERTed into an existing table, no migrate directive). Applied by Infra Migration

@@ -16,3 +16,12 @@ def test_the_policy_assignee_key_and_its_seed_are_the_compiled_default():
 
 def test_the_content_preset_is_the_cis_532_preset():
     assert rs.CONTENT_PRESET == "content_b2b_desk"
+
+
+def test_the_policy_reword_hint_key_and_its_seed_are_the_compiled_default():
+    key = rs.POLICY_REWORD_HINT
+    assert key == "cis.content.review.policy_reword_hint" and key not in rs.ALL
+    d = settings.definition(key)
+    assert d.default_value == rs.POLICY_HINT_SEED and set(rs.POLICY_HINT_SEED) == {"en", "vi"}
+    assert (d.value_type, d.area, d.approval, d.enforced) == ("json", "content", "single", True)
+    assert all(isinstance(v, str) and v.strip() and "\n" not in v for v in rs.POLICY_HINT_SEED.values())

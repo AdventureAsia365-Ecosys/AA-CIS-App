@@ -1,7 +1,8 @@
-"""AA-1404 (S311 scope change; CIS 537) — the setting cis.content.review.policy_assignee, conftest replays every
-migration. Registered once; one enum row in area content (content_writer | platform_owner | none, default
-content_writer), single approval, enforced, with a label and a complete EN + VI guide, equal to the compiled default;
-a re-run changes nothing. Runs in a transaction that is rolled back."""
+"""AA-1404 (S311 scope change; CIS 537) — the settings cis.content.review.policy_assignee and
+cis.content.review.policy_reword_hint, conftest replays every migration. Registered once; one enum row in area content
+(content_writer | platform_owner | none, default content_writer) and one json row (the hint, EN + VI), single approval,
+enforced, with a label and a complete EN + VI guide, equal to the compiled default; a re-run changes nothing. Runs in a
+transaction that is rolled back."""
 import json
 import os
 import sys
@@ -49,6 +50,15 @@ async def test_537_registered_once_with_the_policy_assignee_equal_to_the_compile
 
 
 @pytest.mark.asyncio
+async def test_537_registers_the_reword_hint_equal_to_the_compiled_default(conn):
+    r = await conn.fetchrow(ROW_SQL, rs.POLICY_REWORD_HINT)
+    assert json.loads(r["d"]) == settings.definition(rs.POLICY_REWORD_HINT).default_value == rs.POLICY_HINT_SEED
+    assert (r["value_type"], r["area"], r["approval"], r["enforced"], r["guided"]) == (
+        "json", "content", "single", True, True)
+    assert r["label"] and r["allowed"] is None
+
+
+@pytest.mark.asyncio
 async def test_the_content_preset_the_setting_names_exists(conn):
     role = await conn.fetchval("SELECT cis_role FROM shared.staff_role_preset WHERE code = $1", rs.CONTENT_PRESET)
     assert role == "custom_content_writer"
@@ -56,8 +66,9 @@ async def test_the_content_preset_the_setting_names_exists(conn):
 
 @pytest.mark.asyncio
 async def test_a_rerun_of_537_changes_nothing(conn):
-    before = tuple(await conn.fetchrow(ROW_SQL, rs.POLICY_ASSIGNEE))
+    keys = (rs.POLICY_ASSIGNEE, rs.POLICY_REWORD_HINT)
+    before = [tuple(await conn.fetchrow(ROW_SQL, k)) for k in keys]
     with open(M537, encoding="utf-8") as f:
         await conn.execute(f.read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0])
-    assert tuple(await conn.fetchrow(ROW_SQL, rs.POLICY_ASSIGNEE)) == before
+    assert [tuple(await conn.fetchrow(ROW_SQL, k)) for k in keys] == before
     assert await conn.fetchval("SELECT count(*) FROM shared.schema_versions WHERE version = '537'") == 1
