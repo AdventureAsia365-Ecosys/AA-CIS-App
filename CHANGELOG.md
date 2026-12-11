@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.28.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.27.0...v0.28.0) (2026-12-11)
+
+
+### Features
+
+* content role opens photos and places, and the Content + B2B desk staff preset ([#1853](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1853)) ([a15889d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a15889d7a14aa90e1bde4ee3f19a937c795b5982))
+* content role opens Photos and Places, sets a place card's status, ([a15889d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a15889d7a14aa90e1bde4ee3f19a937c795b5982))
+* GET /workqueue/v1/counts answers the Booking and CRM Today with ([389e870](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/389e8704a54015b26fc62bc55f3eff3d56a5f832))
+* kit chart tokens and Sparkline, kit-level accessibility fixes ([#1867](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1867)) ([ee01ad4](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/ee01ad42e44f63e9d296678c4e96aaa28bb820af))
+* kit FilterBar phone sheet, chips and URL segments; DataTable no-match, groups and phone card priority ([#1870](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1870)) ([dee86fa](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/dee86fad7d2f623fbe97df0547cb29a08ef9e28a))
+* kit NeedsYouNow and KpiTile v2 for Today pages ([f5520ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/f5520ea0a29d310207322e3facfc4962d982a192))
+* kit NeedsYouNow and KpiTile v2 for Today pages ([#1847](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1847)) ([f5520ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/f5520ea0a29d310207322e3facfc4962d982a192))
+* kit ProposeDrawer and PendingBand, one maker-checker style ([#1876](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1876)) ([cb0e012](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/cb0e01283100e3264268fc0c4c361df257e9f0de))
+* kit role-tier colour tokens and the kit lint on every path that renders UI ([#1861](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1861)) ([a28d2fe](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a28d2fe5edc0706b639130a406fa3add1a0a1f75))
+* kit RoleGate, DateField read-back and CountrySelect, no native date inputs ([#1871](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1871)) ([04f5251](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/04f5251311145da52369d38d08c58cd07525a2d4))
+* kit Tabs v2, Callout, PageHeader v2 and PageNotFound ([#1869](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1869)) ([a300659](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a300659cda715aa20d9d261cbdda6034eb233e3b))
+* kit visual refresh v2 (warm depth, status chips, KPI tile, ([0ddc01f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0ddc01fdb04f6570517d05a22c1de9f9a4671301))
+* match tour photos by tour SKU and add the photo import sheet ([49b0341](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/49b03413128f88b5a87be216e9b73529eb5dbc01))
+* name the CRM threshold areas and units on Platform &gt; Settings ([23bf450](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/23bf4507e511894c1d647de949c29dab37b1e80b))
+* name the CRM threshold areas and units on Platform &gt; Settings ([#1841](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1841)) ([23bf450](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/23bf4507e511894c1d647de949c29dab37b1e80b))
+* one money display rule in the kit and every CIS money helper folded into it ([#1868](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1868)) ([e64144f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/e64144fd0eb517e998437bd46bec294c8836c095))
+* open_items.v1 fields, Today wait-time settings and readable bell ([80e6dbd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/80e6dbdcf37ee445c8cdeb62dae7888e5c770997))
+* OpenTelemetry gen_ai spans of the AI gateway, exported to X-Ray (Dev pilot, off by default) ([#1873](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1873)) ([00e7481](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/00e7481a3dbab5ae58f027cb8b68d46b152017bd))
+* Review Queue closes outdated rows and routes elephant-riding rows to the content writer to reword ([#1877](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1877)) ([46d4b3c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/46d4b3c1bc3e98a778a8ced29691972786a30973))
+* Review Queue reviewer and due date with bulk assign, daily reminder and decision audit ([#1851](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1851)) ([650f8ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/650f8eafc10cac7ab41775bc5d2ad6dfd6976229))
+* role mailboxes for system e-mail (Reply-To per mail role, admin ([c4728d6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c4728d6225a0840dd2a3064aa4d3087b16527987))
+* role mailboxes for system e-mail (Reply-To per mail role, admin setting, catalog view for Booking) ([#1846](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1846)) ([c4728d6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c4728d6225a0840dd2a3064aa4d3087b16527987))
+* Today links "Your job here" to the role guide at your role ([#1862](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1862)) ([a1adaa6](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a1adaa6f10ea72c4c118fdc358f6cc29a7013267))
+* Today page, readable bell with View all, deep links after sign-in ([80e6dbd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/80e6dbdcf37ee445c8cdeb62dae7888e5c770997))
+* UX measurement journeys (clicks and time per step) on the deployed admin after each deploy ([#1874](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1874)) ([fbd99d9](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/fbd99d9e3fb1575f051287924b54dd3d6d281e53))
+* visual refresh v2 (warm depth) in the kit, with pixel baselines for the kit gallery ([#1848](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1848)) ([0ddc01f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0ddc01fdb04f6570517d05a22c1de9f9a4671301))
+* workqueue counts route (counts only, other apps' staff tokens) ([#1854](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1854)) ([389e870](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/389e8704a54015b26fc62bc55f3eff3d56a5f832))
+
+
+### Bug Fixes
+
+* admin shell and Photos page names hold their visible words; axe ([075ae40](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/075ae402a87cc1e2d53e75c760c4c7f6ebcae48e))
+* admin shell and Photos page names hold their visible words; axe baseline shrinks ([#1859](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1859)) ([075ae40](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/075ae402a87cc1e2d53e75c760c4c7f6ebcae48e))
+* an S1 run a custom role without content.publish starts waits for ([a15889d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a15889d7a14aa90e1bde4ee3f19a937c795b5982))
+* bump langgraph-sdk to 0.4.16 so orjson (PYSEC-2026-4403..4406) leaves the CIS tree ([#1878](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1878)) ([c5082f0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c5082f0f682786eba547f36fac2db592f1765853))
+* cross-app counts switch and limits are admin settings, fenced off ([389e870](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/389e8704a54015b26fc62bc55f3eff3d56a5f832))
+* kit language switch names each button by its visible code ([22bedbc](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/22bedbca99f67a6489cd66a50b11cbc7fb6ac020))
+* kit language switch names each button by its visible code ([#1855](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1855)) ([22bedbc](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/22bedbca99f67a6489cd66a50b11cbc7fb6ac020))
+* KpiTile v2 keeps v1 tile structure while loading; NeedsYouNow ([f5520ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/f5520ea0a29d310207322e3facfc4962d982a192))
+* only an approver closes a held review row; the S1 hold commits the ([a15889d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a15889d7a14aa90e1bde4ee3f19a937c795b5982))
+* ops assistant replays open in the admin and the watch card measures readable items ([#1866](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1866)) ([f07ea22](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/f07ea22540cd641ac9b3fa516690390a6707924e))
+* photo import sheet swaps covers safely and works for tours without ([49b0341](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/49b03413128f88b5a87be216e9b73529eb5dbc01))
+* primary button gradient keeps the tenant label readable, staged ([0ddc01f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0ddc01fdb04f6570517d05a22c1de9f9a4671301))
+* tenant accent-deep checked on the shell canvas, table search box ([0ddc01f](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/0ddc01fdb04f6570517d05a22c1de9f9a4671301))
+* tenant details cost test plans through the rollup; tree rows shaped ([3a45bb8](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/3a45bb8e4c3516284dcc409f53ae4b4e97f049f1))
+* the retired My work path leaves the page rules, so the ([9c37ecd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/9c37ecd6598bec923b3d3f6841d1705a68a9fd7d))
+* the retired My work path leaves the page rules, so the forged-session smoke passes after the Today redirect ([#1858](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1858)) ([9c37ecd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/9c37ecd6598bec923b3d3f6841d1705a68a9fd7d))
+* the Review Queue answers 422 for a status, score or policy filter ([8f275ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8f275ea74f1041edcc0f6e76521f969b794e531f))
+* the Review Queue answers 422 for a status, score or policy filter it does not know ([#1839](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1839)) ([8f275ea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/8f275ea74f1041edcc0f6e76521f969b794e531f))
+* the Upload page names its max-tours number box with its visible label ([#1875](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1875)) ([581ab10](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/581ab10e228baa77bb179ca932f5c7cd5ddefffe))
+* Today empty-state text names Today, not My work ([80e6dbd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/80e6dbdcf37ee445c8cdeb62dae7888e5c770997))
+* Today journey spec loads its fixture through __dirname (Playwright ([80e6dbd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/80e6dbdcf37ee445c8cdeb62dae7888e5c770997))
+* Today shows the status page's platform number, smoke and route ([80e6dbd](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/80e6dbdcf37ee445c8cdeb62dae7888e5c770997))
+* Today, Review Queue, docs reader and sign-in fixes from the S309 Today UAT ([#1865](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1865)) ([e0fd9a0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/e0fd9a04fcf2d3b7fa797948ed8846fb6370eee1))
+* track the staff preset live check script; the Content writer role ([a15889d](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/a15889d7a14aa90e1bde4ee3f19a937c795b5982))
+
+
+### Performance Improvements
+
+* CIS admin cost reads take closed days from a daily LLM rollup kept ([3a45bb8](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/3a45bb8e4c3516284dcc409f53ae4b4e97f049f1))
+
 ## [0.27.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.26.0...v0.27.0) (2026-12-06)
 
 
