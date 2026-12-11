@@ -380,7 +380,9 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         id: "reviewer",
         header: ta("colReviewer"),
         enableSorting: false,
-        cell: (c) => <ReviewerCell a={c.row.original.assignment} />,
+        // AA-1404: an unassigned pending policy review names its decider (the business owner), not "Unassigned"
+        cell: (c) => <ReviewerCell a={c.row.original.assignment}
+          policy={!!c.row.original.policyReview && c.row.original.raw?.review_status === "pending"} />,
       },
       {
         id: "actions",

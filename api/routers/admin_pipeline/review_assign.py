@@ -8,7 +8,8 @@
   POST /admin/review-queue/assign      assign pending rows to one reviewer with a due date: the listed ``review_ids``
                                        (at most 500) or, with ``all_unassigned``, the unassigned pending rows of the
                                        page's view (its policy, country, score band and tour filters; the oldest 500
-                                       per call, ``remaining`` says how many are left). No ``assignee_id`` = the
+                                       per call, ``remaining`` says how many are left; the ``all`` view leaves the
+                                       policy reviews out, AA-1404). No ``assignee_id`` = the
                                        default reviewer; no ``due_date`` = the setting (a picked day: today to a year
                                        ahead, ICT). Closed rows are skipped. One audit row (review.assigned).
 """
@@ -51,11 +52,17 @@ async def admin_review_reviewers(request: Request, x_admin_secret: str = Header(
 
 async def _unassigned_ids(conn, body: AssignBody) -> tuple[list[str], int]:
     """The unassigned pending rows of the page's view (the list route's WHERE, with ``assignee=none``): the oldest
-    :data:`MAX_BULK` ids, and how many there are in all."""
-    from api.routers.admin_pipeline.review import _REVIEW_TENANT_ID, _check_review_queue_filters, _review_queue_where
+    :data:`MAX_BULK` ids, and how many there are in all.
+
+    AA-1404 (S311): the ``all`` view leaves the elephant-riding policy reviews out (``policy=none``): the business
+    owner decides them and they get no due date. A policy row is assigned in bulk only from the ``elephant_riding``
+    view, or by naming its ``review_ids``."""
+    from api.routers.admin_pipeline.review import (
+        _REVIEW_TENANT_ID, NO_POLICY_FILTER, _check_review_queue_filters, _review_queue_where,
+    )
     from services.quality import review_assignment as ra
 
-    policy = None if body.policy in (None, "all") else body.policy
+    policy = NO_POLICY_FILTER if body.policy in (None, "all") else body.policy
     _check_review_queue_filters("pending", body.score, policy)
     where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status="pending", country=body.country or None,
                                                   score=body.score, tour_id=body.tour_id or None, policy=policy,

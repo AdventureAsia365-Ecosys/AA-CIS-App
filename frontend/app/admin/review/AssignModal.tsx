@@ -4,7 +4,9 @@
 // many before the write, and the API takes the oldest 500 per call). The reviewer list and the default due date come
 // from the API (GET /admin/review-queue/reviewers: active staff with the review permission, the default reviewer
 // first; the due days are the setting cis.content.review.due_days). The due date is a day in Vietnam time; the
-// deadline is its end. Also the Reviewer cell of the queue (name + due chip).
+// deadline is its end. Also the Reviewer cell of the queue (name + due chip). AA-1404: "Assign unassigned" leaves the
+// elephant-riding policy reviews out unless the view is the policy view (the business owner decides them, with no due
+// date); the dialog counts and says so, and an unassigned policy row names its decider instead of "Unassigned".
 
 import { useQuery } from "@tanstack/react-query";
 import { UserCheck } from "lucide-react";
@@ -12,7 +14,7 @@ import { useState } from "react";
 import {
   K, Badge, Button, DateField, Field, Modal, Select, useLang, useT, SPACE, TYPE, formatDay, type Lang, type Translator,
 } from "../../_kit";
-import { dueDayProblem } from "@/lib/reviewPolicy";
+import { assignCountPolicy, assignSkipsPolicyReviews, dueDayProblem } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
 import { assignReviews, fetchReviewers, fetchReviewQueue, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
@@ -55,8 +57,8 @@ function scopeOf(target: AssignTarget) {
   };
 }
 
-/** How many unassigned pending rows the view holds (the list's total with the "unassigned" filter); null for a
- *  selection or while loading. */
+/** How many unassigned pending rows the view holds (the list's total with the "unassigned" filter; AA-1404: the "all"
+ *  view without the policy reviews, as the API assigns it); null for a selection or while loading. */
 function useUnassignedCount(target: AssignTarget): number | null {
   const view = "view" in target ? target.view : null;
   const query = useQuery({
@@ -64,7 +66,7 @@ function useUnassignedCount(target: AssignTarget): number | null {
     enabled: view !== null,
     queryFn: () => fetchReviewQueue({
       status: "pending", page: 1, pageSize: 1, country: view?.country, score: view?.score, tourId: view?.tourId,
-      policy: view?.policy, assign: "none",
+      policy: view ? assignCountPolicy(view.policy) : undefined, assign: "none",
     }),
   });
   return view && query.data ? query.data.pagination?.total ?? query.data.data.length : null;
@@ -133,6 +135,10 @@ export function AssignModal({ target, onClose, onDone }: {
     >
       <p style={{ fontSize: TYPE.small, color: K.body, lineHeight: 1.6, margin: `0 0 ${SPACE.md}` }}>{t("body")}</p>
       {count !== null && <ViewCount count={count} />}
+      {"view" in target && assignSkipsPolicyReviews(target.view.policy) && (
+        <p data-testid="review-assign-policy-note" style={{ fontSize: TYPE.small, color: K.body,
+          margin: `0 0 ${SPACE.md}` }}>{t("policyExcluded")}</p>
+      )}
       <AssignFields f={f} />
       {f.error && <p style={{ ...NOTE, marginTop: SPACE.md }}>{f.error}</p>}
     </Modal>
@@ -218,11 +224,19 @@ function dueLabel(a: Assignment, t: Translator<(typeof A)["en"]>, lang: Lang) {
 
 const DUE_TONE = { late: "danger", today: "warning", upcoming: "neutral" } as const;
 
-/** The queue's Reviewer cell: the name and a due chip (Late, Due today, or the day), or "Unassigned". */
-export function ReviewerCell({ a }: { a: Assignment | null }) {
+/** The queue's Reviewer cell: the name and a due chip (Late, Due today, or the day), or "Unassigned". AA-1404: an
+ *  unassigned pending policy review (`policy`) says who decides it instead: the business owner, no due date. */
+export function ReviewerCell({ a, policy = false }: { a: Assignment | null; policy?: boolean }) {
   const t = useT(A);
   const lang = useLang();
-  if (!a) return <span style={{ fontSize: TYPE.caption, color: K.muted2 }}>{t("unassigned")}</span>;
+  if (!a) {
+    return (
+      <span data-testid={policy ? "review-policy-decider" : undefined}
+        style={{ fontSize: TYPE.caption, color: K.muted2, maxWidth: 160, display: "inline-block" }}>
+        {t(policy ? "policyDecider" : "unassigned")}
+      </span>
+    );
+  }
   const label = dueLabel(a, t, lang);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE["2xs"], alignItems: "flex-start", maxWidth: 160 }}>

@@ -7,6 +7,9 @@ export const A = defineMessages(
   {
     colReviewer: "Reviewer",
     unassigned: "Unassigned",
+    // AA-1404: an unassigned elephant-riding policy review: the business owner decides it, with no due date
+    policyDecider: "Business owner decides (policy) · no due date",
+    policyExcluded: "Policy reviews are not included: the business owner decides them, with no due date.",
     inactive: "(inactive)",
     late: "Late",
     dueToday: "Due today",
@@ -57,6 +60,8 @@ export const A = defineMessages(
   {
     colReviewer: "Người duyệt",
     unassigned: "Chưa giao",
+    policyDecider: "Chủ doanh nghiệp quyết định (chính sách) · không có hạn",
+    policyExcluded: "Không gồm các tour giữ theo chính sách: chủ doanh nghiệp tự quyết định, không có hạn duyệt.",
     inactive: "(đã ngừng)",
     late: "Trễ hạn",
     dueToday: "Đến hạn hôm nay",

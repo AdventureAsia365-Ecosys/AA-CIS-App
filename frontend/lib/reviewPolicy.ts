@@ -54,6 +54,18 @@ export function canAssignUnassigned(status: string, assign: string): boolean {
   return status === "pending" && (assign === "all" || assign === "none");
 }
 
+/** AA-1404: the policy filter "Assign unassigned" really covers: the "all" view leaves the elephant-riding policy
+ *  reviews out (the API's bulk assign treats "all" as "none"; the business owner decides them, with no due date), so
+ *  the dialog counts the view with "none". A policy row is assigned in bulk only from the policy view. */
+export function assignCountPolicy(policy: string): string {
+  return policy === "all" ? NO_POLICY_FILTER : policy;
+}
+
+/** AA-1404: the dialog says "Policy reviews are not included" when the view would otherwise hold them. */
+export function assignSkipsPolicyReviews(policy: string): boolean {
+  return policy !== POLICY_FILTER;
+}
+
 /** S309 UAT F6: the empty state a reviewer filter names ("Nothing is assigned to you" for ?assignee=me), or null for
  *  "all" (the queue's own "Review queue is empty"). The values are message keys of app/admin/review/assign.messages.ts. */
 export type AssignEmpty = { title: "emptyMeTitle" | "emptyNoneTitle" | "emptyLateTitle" | "emptyTodayTitle";

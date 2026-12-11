@@ -22,8 +22,8 @@ import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
 import {
-  assignEmpty, assignForStatus, assignFiltersFor, assignQuery, canAssignUnassigned, dueDayProblem, policyFromSearch,
-  reviewLinkFromSearch,
+  assignCountPolicy, assignEmpty, assignForStatus, assignFiltersFor, assignQuery, assignSkipsPolicyReviews,
+  canAssignUnassigned, dueDayProblem, policyFromSearch, reviewLinkFromSearch,
 } from "./reviewPolicy.ts";
 import { erasureTabFromSearch } from "./erasureView.ts";
 
@@ -112,6 +112,13 @@ test("5b. AA-1190 target pages read the new filters", () => {
   assert.ok(canAssignUnassigned("pending", "all") && canAssignUnassigned("pending", "none"));
   assert.ok(!canAssignUnassigned("pending", "me") && !canAssignUnassigned("pending", "late"));
   assert.ok(!canAssignUnassigned("approved", "all"));
+  // AA-1404: "Assign unassigned" in the "all" view leaves the policy reviews out (the dialog counts "none" and says
+  // so); only the policy view assigns them in bulk
+  assert.equal(assignCountPolicy("all"), "none");
+  assert.equal(assignCountPolicy("elephant_riding"), "elephant_riding");
+  assert.equal(assignCountPolicy("none"), "none");
+  assert.ok(assignSkipsPolicyReviews("all") && assignSkipsPolicyReviews("none"));
+  assert.ok(!assignSkipsPolicyReviews("elephant_riding"));
   assert.match(read("app/admin/review/page.tsx"), /reviewLinkFromSearch\(useSearchParams\(\)\.toString\(\)\)/);
   assert.match(read("app/admin/platform/settings/SettingsRegistry.tsx"), /params\.get\("pending"\) === "1"/);
   const items = [{ proposals: [] }, { proposals: [{ id: "a" }, { id: "b" }] }, { proposals: [{ id: "c" }] }];
