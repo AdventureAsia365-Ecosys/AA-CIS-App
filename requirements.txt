@@ -12,7 +12,7 @@ anthropic==2.3.0
 # and langgraph-checkpoint-postgres were never imported and were dropped (pip-audit, see
 # docs/implementation-notes/AA-907-s245.md). langchain-core comes in through langgraph.
 langgraph==1.2.16
-langgraph-sdk==0.4.14  # PYSEC-2026-4240 fixed in 0.4.4; transitive via langgraph, pinned explicitly
+langgraph-sdk==0.4.16  # PYSEC-2026-4240 fixed in 0.4.4; 0.4.16 swaps orjson for meteorjson (PYSEC-2026-4403..4406, no fixed orjson); transitive via langgraph, pinned explicitly
 pytrends==4.9.2
 
 # Data
