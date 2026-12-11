@@ -48,6 +48,8 @@ CALM_PAGE = ["Watch the elephants bathe in the Brannoch river"]
 ITIN = ("Day 1 — Arrive in Quillmere\nMeet your guide at the Larkfold inn and walk the old lanes.\n\n"
         "Day 2 — The Brannoch forest\nA quiet walk through the Brannoch forest to the river.\n\n"
         "Day 3 — Depart\nTransfer to the Quillmere station for your onward train.")
+META = ("Walk the Quillmere ridge over three easy days, from the old Larkfold lanes to the quiet Brannoch forest and "
+        "the river where the elephants bathe.")
 NOW = datetime.now(timezone.utc)
 
 
@@ -381,8 +383,9 @@ async def test_a_plain_approve_of_a_reworded_row_is_refused_and_publish_puts_the
     owner = await _staff(conn, "Ilse Varrow", "admin", business_owner=True)
     writer = await _writer(conn)
     tour, rid = await _policy_row(conn)
-    await conn.execute("UPDATE silver_aa_internal.generated_content SET aa_itineraries = $2 WHERE tour_id = $1::uuid",
-                       tour, ITIN)
+    await conn.execute(   # a complete page, so Publish to Master meets only its structural checks
+        "UPDATE silver_aa_internal.generated_content SET aa_itineraries = $2, aa_subtitle = 'Three days of hills', "
+        "seo_title = 'Quillmere Ridge: three days', seo_meta = $3 WHERE tour_id = $1::uuid", tour, ITIN, META)
     draft_route.setattr(drafts, "request_actor", lambda _r: f"admin:{writer}")
     await _reword(conn, tour)
 
