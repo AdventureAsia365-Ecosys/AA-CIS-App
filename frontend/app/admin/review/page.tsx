@@ -117,6 +117,28 @@ const selectStyle: React.CSSProperties = {
   minWidth: 0,
 };
 
+/** The caption under the row count, per status filter (message keys of ./messages). */
+const STATUS_LABEL: Record<string, "statusApproved" | "statusRejected" | "statusPending" | "statusDismissed"> = {
+  approved: "statusApproved", rejected: "statusRejected", pending: "statusPending", dismissed: "statusDismissed",
+};
+
+/** AA-1409: the banner of the "closed automatically" view a Today link opened (nothing for "all"). */
+function ClosedBanner({ closed, onClear }: { closed: string; onClear: () => void }) {
+  const t = useT(M);
+  if (closed === "all") return null;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.lg,
+      padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, background: K.accentTint, border: `1px solid ${K.accent}`,
+      fontSize: TYPE.caption, color: K.ink }} data-testid="review-closed-auto-banner">
+      <Filter size={13} style={{ color: K.accentDeep }} />
+      <span>{closed === "yesterday" ? t("showingClosedYesterday") : t("showingClosedAuto")}</span>
+      <Button size="sm" variant="ghost" onClick={onClear} style={{ marginLeft: "auto" }}>
+        <X size={12} /> {t("clearFilter")}
+      </Button>
+    </div>
+  );
+}
+
 /** What a link asked for (?policy=, ?tour_id=; AA-1409 ?status=, ?closed=): the queue's starting filters. */
 interface ReviewLink { policy: string; tourId: string | null; assign: string; status: string; closed: string }
 
@@ -494,27 +516,14 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               {total}
             </div>
             <div style={{ fontSize: TYPE.caption, color: K.muted }}>
-              {filterStatus === "approved" ? t("statusApproved") : filterStatus === "rejected" ? t("statusRejected")
-                : filterStatus === "pending" ? t("statusPending") : filterStatus === "dismissed" ? t("statusDismissed")
-                  : t("total")}
+              {t(STATUS_LABEL[filterStatus] ?? "total")}
             </div>
           </div>
         }
       />
 
       {/* AA-1409: the "closed automatically" view a Today link opened */}
-      {filterClosed !== "all" && (
-        <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, marginBottom: SPACE.lg,
-          padding: `${SPACE.sm} ${SPACE.md}`, borderRadius: 8, background: K.accentTint, border: `1px solid ${K.accent}`,
-          fontSize: TYPE.caption, color: K.ink }} data-testid="review-closed-auto-banner">
-          <Filter size={13} style={{ color: K.accentDeep }} />
-          <span>{filterClosed === "yesterday" ? t("showingClosedYesterday") : t("showingClosedAuto")}</span>
-          <Button size="sm" variant="ghost" onClick={() => { setFilterClosed("all"); setPageIndex(0); }}
-            style={{ marginLeft: "auto" }}>
-            <X size={12} /> {t("clearFilter")}
-          </Button>
-        </div>
-      )}
+      <ClosedBanner closed={filterClosed} onClear={() => { setFilterClosed("all"); setPageIndex(0); }} />
 
       {/* status/country/score filters — rendered as DataTable toolbarExtra */}
       {tourFilter && (
