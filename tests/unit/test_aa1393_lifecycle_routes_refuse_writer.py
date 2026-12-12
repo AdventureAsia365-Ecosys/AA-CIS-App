@@ -8,6 +8,9 @@ check (api/routers/admin_pipeline/_publish.refuse_live_change) refuses a role th
 - PATCH /admin/tours/{id}/restore            (services/tour_lifecycle.restore_source: Master back to active)
 - POST  /admin/raw-tours/{id}/set-active     (services/tour_lifecycle.set_active: a superseded Master back on)
 - POST  /admin/upload-staging/{id}/decide    with decision ``restore`` (restore_source of the trashed version)
+- POST  /admin/upload-staging/{id}/decide    with decision ``replace`` / ``update`` (AA-1401, tour_lifecycle.supersede:
+  the live Master switched off and the key's pending reviews dismissed), with LIVE_REPLACE_APPROVAL_MESSAGE; on a key
+  never published that holds a review row waiting for an approver, 403 ``held_for_approval``
 
 A key never published (S0/A0 only, no Master) stays hers; an administrator, a content lead, the built-in Content role
 and the machine keep their behaviour and never pay the published-key read. The principal is patched (a verified
@@ -49,12 +52,16 @@ class _Conn:
     read fails the test). The staging row is a pending Restore candidate; the only write allowed is the decide route's
     DELETE of that row after the restore (the lifecycle actions themselves are mocks)."""
 
-    def __init__(self, *, published: bool, reads: bool = True):
+    def __init__(self, *, published: bool, reads: bool = True, held: bool = False):
         self.published, self.allow_reads, self.reads, self.deleted = published, reads, 0, []
+        self.held = held          # AA-1401: a version of the key holds a review row waiting for an approver
 
     async def fetchval(self, sql, *a, **k):
         assert self.allow_reads, "no published-key read for a caller that may publish"
         self.reads += 1
+        if "review_queue" in sql:
+            assert a[1] == gate.HELD_SUMMARY
+            return self.held
         return self.published if "EXISTS" in sql else KEY
 
     async def fetchrow(self, sql, *a, **k):
@@ -99,10 +106,12 @@ def actions(monkeypatch):
         run_lifecycle=AsyncMock(side_effect=lambda _req, _action, tid, **_k: _outcome(tid)),
         set_active=AsyncMock(side_effect=lambda _c, tid, **_k: _outcome(tid)),
         restore_source=AsyncMock(side_effect=lambda _c, tid, **_k: _outcome(tid)),
+        supersede=AsyncMock(side_effect=lambda _c, **k: _outcome("00000000-0000-4000-8000-0000000014a1")),
     )
     monkeypatch.setattr(admin, "_run_lifecycle", mocks.run_lifecycle)
     monkeypatch.setattr(tl, "set_active", mocks.set_active)
     monkeypatch.setattr(tl, "restore_source", mocks.restore_source)
+    monkeypatch.setattr(tl, "supersede", mocks.supersede)
     monkeypatch.setattr(tl, "run_after_commit", AsyncMock())
     monkeypatch.setattr(tl, "key_of", AsyncMock(return_value=KEY))          # the decide route's own key lookup
     monkeypatch.setattr(tl, "deleted_key_info", AsyncMock(return_value={"deleted": True, "trashed_tour_id": TRASHED}))
@@ -174,3 +183,100 @@ def test_the_check_is_the_publish_gate_rule(monkeypatch):
         monkeypatch.setattr(_publish, "_principal", lambda _r, p=principal: p)
         assert _publish.hold_for_approval_of(req) is refused, principal.role
         assert gate.needs_approval(principal.perms, principal.role.startswith("custom_")) is refused
+
+
+# ── AA-1401: the Replace / Update decision of an upload staging row on a published key ──────────────────────────────
+
+def _decide(conn, decision):
+    return uploads.decide_staging(STAGING, uploads.DecideRequest(decision=decision), _request(conn),
+                                  x_admin_secret=SECRET, x_admin_user_id=None)
+
+
+@pytest.mark.parametrize("decision", ["replace", "update"])
+def test_the_content_writer_cannot_replace_a_published_key(actions, decision):
+    conn = _Conn(published=True)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(_decide(conn, decision))
+    assert e.value.status_code == 403, e.value.detail
+    assert e.value.headers["X-Error-Code"] == gate.APPROVAL_REQUIRED
+    assert e.value.detail == {"code": gate.APPROVAL_REQUIRED, "message": _publish.LIVE_REPLACE_APPROVAL_MESSAGE}
+    assert actions.supersede.await_count == 0
+    assert conn.deleted == []              # the staging row stays pending for an approver
+
+
+@pytest.mark.parametrize("decision", ["keep_both", "create_new"])
+def test_the_content_writer_keeps_keep_both_and_create_new_on_a_published_key(actions, decision):
+    conn = _Conn(published=True, reads=False)          # nothing live changes: no published-key read
+    out = asyncio.run(_decide(conn, decision))
+    assert out["committed"] is True
+    assert actions.supersede.await_args.kwargs["decision"] == decision
+    assert len(conn.deleted) == 1
+
+
+@pytest.mark.parametrize("decision", ["replace", "update"])
+def test_the_content_writer_replaces_a_key_never_published(actions, decision):
+    conn = _Conn(published=False)
+    out = asyncio.run(_decide(conn, decision))
+    assert out["committed"] is True and actions.supersede.await_count == 1
+    assert conn.reads == 3                 # key_of + the published-key EXISTS + the held-row EXISTS
+
+
+@pytest.mark.parametrize("decision", ["replace", "update"])
+def test_the_content_writer_cannot_replace_a_key_holding_a_row_for_an_approver(actions, decision):
+    conn = _Conn(published=False, held=True)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(_decide(conn, decision))
+    assert e.value.status_code == 403
+    assert e.value.detail == {"code": gate.HELD_FOR_APPROVAL, "message": _publish.HELD_REPLACE_APPROVAL_MESSAGE}
+    assert actions.supersede.await_count == 0 and conn.deleted == []
+
+
+@pytest.mark.parametrize("principal", [ADMIN, LEAD, CONTENT, WRITER_WHO_PUBLISHES, MACHINE],
+                         ids=["admin", "content_lead", "content", "custom_with_publish", "machine"])
+@pytest.mark.parametrize("decision", ["replace", "update"])
+def test_an_approver_replaces_without_the_read(actions, decision, principal):
+    actions.as_role(principal)
+    conn = _Conn(published=True, reads=False, held=True)
+    out = asyncio.run(_decide(conn, decision))
+    assert out["committed"] is True and actions.supersede.await_count == 1
+
+
+def test_bypass_never_reads_the_key(actions):
+    conn = _Conn(published=True, reads=False)
+    assert asyncio.run(_decide(conn, "bypass"))["committed"] is False
+
+
+def _staging_row(*, published, held, matched=TOUR):
+    return {"staging_id": STAGING, "parsed_payload": "{}", "matched_tour_id": matched,
+            "matched_source_group_id": KEY if matched else None, "decision": "pending", "created_at": None,
+            "src_name": "Velmora Ridge Walk", "src_summary": None, "country": "Laos", "price_raw": None,
+            "provider": None, "ingest_at": None, "source_status": "active", "deleted_at": None,
+            "matched_deleted": False, "key_deleted_at": None, "matched_hand_made": False,
+            "matched_published": published, "matched_held": held}
+
+
+class _ListConn:
+    def __init__(self, rows):
+        self.rows, self.args = rows, None
+
+    async def fetch(self, sql, *a, **k):
+        assert "published_tours" in sql and "review_queue" in sql
+        self.args = a
+        return self.rows
+
+
+@pytest.mark.parametrize("principal, expected", [
+    (WRITER, [True, True, False, False]),
+    (LEAD, [False, False, False, False]),
+    (CONTENT, [False, False, False, False]),
+    (MACHINE, [False, False, False, False]),
+], ids=["writer", "content_lead", "content", "machine"])
+def test_the_staging_list_says_when_replace_needs_an_approver(actions, principal, expected):
+    actions.as_role(principal)
+    conn = _ListConn([_staging_row(published=True, held=False), _staging_row(published=False, held=True),
+                      _staging_row(published=False, held=False), _staging_row(published=False, held=False,
+                                                                              matched=None)])
+    out = asyncio.run(uploads.list_upload_staging(KEY, _request(conn), x_admin_secret=SECRET))
+    assert [i["replace_needs_approver"] for i in out["items"]] == expected
+    assert [i["matched_published"] for i in out["items"]] == [True, False, False, False]
+    assert conn.args == (KEY, gate.HELD_SUMMARY)

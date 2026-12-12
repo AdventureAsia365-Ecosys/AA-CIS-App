@@ -473,7 +473,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/view-as/sessions/{session_id}"): TENANT_VIEW_AS,
     ("POST", "/admin/view-as/sessions/{session_id}/end"): TENANT_VIEW_AS,
 
-    # ── admin_pipeline — Upload (S0), every staff role (restore / set-active: _publish.refuse_live_change, AA-1393)
+    # ── admin_pipeline — Upload (S0), every staff role (restore / set-active / replace / update of a published key:
+    #    _publish.refuse_live_change, AA-1393, AA-1401)
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
     ("POST", "/admin/upload-staging/{staging_id}/decide"): CONTENT_WRITE,
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE,

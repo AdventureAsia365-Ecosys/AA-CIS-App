@@ -176,7 +176,8 @@ async def test_the_staging_list_flags_a_match_with_another_provider():
                 "matched_tour_id": matched, "matched_source_group_id": None, "decision": "pending",
                 "created_at": None, "src_name": "Zorvane", "src_summary": None, "country": "Laos",
                 "price_raw": None, "provider": existing_provider, "ingest_at": None, "source_status": "active",
-                "deleted_at": None, "matched_deleted": False, "key_deleted_at": None, "matched_hand_made": False}
+                "deleted_at": None, "matched_deleted": False, "key_deleted_at": None, "matched_hand_made": False,
+                "matched_published": False, "matched_held": False}
 
     conn = AsyncMock()
     conn.fetch = AsyncMock(return_value=[

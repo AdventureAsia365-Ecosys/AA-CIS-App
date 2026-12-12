@@ -71,6 +71,12 @@ LIVE_CHANGE_APPROVAL_MESSAGE = ("Your staff role sends tour content for approval
                                 "administrator or a content lead restores it or changes its live version.")
 LIVE_FACTS_APPROVAL_MESSAGE = ("Your staff role sends tour content for approval: this tour was published, so an "
                                "administrator or a content lead changes its source facts.")
+LIVE_REPLACE_APPROVAL_MESSAGE = ("Your staff role sends tour content for approval: this tour was published, so an "
+                                 "administrator or a content lead replaces it. Choose Merge (your changes wait for "
+                                 "approval) or Keep both (the sheet is kept as an extra version).")
+HELD_REPLACE_APPROVAL_MESSAGE = ("A version of this tour waits for an administrator or a content lead, so one of them "
+                                 "replaces it. Choose Merge (your changes wait for approval) or Keep both (the sheet "
+                                 "is kept as an extra version).")
 
 
 async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None,
@@ -83,6 +89,8 @@ async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None,
     built-in roles keep their behaviour (the trash rule of the same key is admin.py _require_master_admin_if_published).
     Second pass: PATCH /admin/tours/{id}/raw and /country write the source facts the live view (catalog._live_tour,
     CIS 516) serves for a published tour, so they refuse the same way (``message`` LIVE_FACTS_APPROVAL_MESSAGE).
+    AA-1401: the Replace / Update decision of an upload staging row (POST /admin/upload-staging/{id}/decide) supersedes
+    the live version and switches its Master off, so it refuses the same way through :func:`refuse_replacing`.
     ``conn``: read in the caller's connection (inside its transaction); None acquires one from the pool."""
     if not hold_for_approval_of(request):
         return
@@ -95,6 +103,42 @@ async def refuse_live_change(request: Request, tour_id: Any, conn: Any = None,
     if published:
         code = gate.APPROVAL_REQUIRED
         raise HTTPException(status_code=403, detail={"code": code, "message": message},
+                            headers={"X-Error-Code": code})
+
+
+# AA-1401: does some version of the tour's key hold a pending Review Queue row an S1 run held for approval created
+# (the _HELD_ROW_SQL test, over the key; services/tour_lifecycle KEY_EXPR)?
+_KEY_HELD_ROWS_SQL = """
+    SELECT EXISTS (
+        SELECT 1 FROM silver_aa_internal.review_queue rq
+          JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
+         WHERE COALESCE(rt.source_group_id, rt.tour_id) = (SELECT COALESCE(k.source_group_id, k.tour_id)
+                                                             FROM silver_aa_internal.raw_tours k
+                                                            WHERE k.tour_id = $1::uuid)
+           AND rq.review_status = 'pending'
+           AND strpos(coalesce(rq.failure_summary, ''), $2) > 0
+    ) AS held
+"""
+
+
+async def refuse_replacing(conn: Any, request: Request, tour_id: Any) -> None:
+    """AA-1401: the Replace / Update decision of an upload staging row by a role that sends tour content for approval.
+
+    - a key that was ever published: 403 ``approval_required`` (LIVE_REPLACE_APPROVAL_MESSAGE) before any write; the
+      replace would switch the live Master off and dismiss the key's pending reviews (a policy review
+      included). Merge (a fact draft for an approver) and Keep both (an extra version, nothing live changes) stay hers;
+    - a key never published whose versions still hold a pending held row (an S1 submission waiting for an approver,
+      ``gate.HELD_SUMMARY``): 403 ``held_for_approval`` (HELD_REPLACE_APPROVAL_MESSAGE), so the replace never
+      dismisses a row only an approver closes (the rule of :func:`refuse_closing_held`, at key level). A policy review
+      is not refused here: since AA-1404 the content writer rewords it, and a new version runs the policy check again.
+
+    No read for any other caller. Runs in the decide route's transaction (a refusal rolls it back)."""
+    if not hold_for_approval_of(request):
+        return
+    await refuse_live_change(request, tour_id, conn, message=LIVE_REPLACE_APPROVAL_MESSAGE)
+    if await conn.fetchval(_KEY_HELD_ROWS_SQL, str(tour_id), gate.HELD_SUMMARY):
+        code = gate.HELD_FOR_APPROVAL
+        raise HTTPException(status_code=403, detail={"code": code, "message": HELD_REPLACE_APPROVAL_MESSAGE},
                             headers={"X-Error-Code": code})
 
 
