@@ -102,6 +102,13 @@ function UnpublishControl({ acts, status, label, message, onUnpublish }: {
   return <ApprovalNote code={acts.unpublishNote} serverMessage={message} unpublish testId="supply-unpublish-approval-note" />;
 }
 
+/** Publish again of the published version, or (AA-1407) who publishes it when the API would refuse this role. The
+ *  API sends no message of its own for this flag: the note's text comes from the code. */
+function RepublishControl({ acts, label, onRepublish }: { acts: SupplyActs; label: string; onRepublish: () => void }) {
+  if (acts.republish) return <Button size="sm" variant="primary" onClick={onRepublish}>{label}</Button>;
+  return <ApprovalNote code={acts.republishNote} testId="supply-republish-approval-note" />;
+}
+
 /** Publish of the open draft (disabled while a blocker is listed), or (AA-1407) who approves it. */
 function DraftPublishButton({ acts, title, disabled, label, message, onPublish }: {
   acts: SupplyActs; title: string | undefined; disabled: boolean; label: string; message?: string | null;
@@ -215,10 +222,9 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
                 {t("regenerate")}
               </Button>
             )}
-            {acts.republish && published && republishable && (
-              <Button size="sm" variant="primary" onClick={() => setPending({ kind: "publish", version: published })}>
-                {t("publishAgain", published.content_version)}
-              </Button>
+            {published && republishable && (
+              <RepublishControl acts={acts} label={t("publishAgain", published.content_version)}
+                onRepublish={() => setPending({ kind: "publish", version: published })} />
             )}
             <UnpublishControl acts={acts} status={entity.content_status} label={t("unpublish")}
               message={d.unpublish_refusal_message} onUnpublish={() => setPending({ kind: "unpublish" })} />

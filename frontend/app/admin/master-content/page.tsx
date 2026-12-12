@@ -14,7 +14,7 @@ import {
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, useUrlFilters, type ColumnDef,
   Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE, useCanWrite,
 } from "../../_kit";
-import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
+import { holdsPublishCap, noteRefusal, showPromote } from "@/lib/publishRefusal";
 import { can, staffErrorMessage } from "@/lib/rbac";
 import { ApprovalNote } from "../_components/ApprovalNote";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
@@ -89,6 +89,7 @@ interface DetailsResponse {
 interface TourVersion {
   id: string;
   version_num: number;
+  status: string;                        // only an `approved` version can be made current (the promote route's rule)
   model_id: string | null;
   quality_score: number | null;          // = score_overall (gate)
   score_brand?: number | null;           // AA-220 (H1): validate sub-scores from list endpoint
@@ -785,8 +786,9 @@ function MasterContentPageInner() {
   const { formatDate } = useFormat();
   const canLifecycle = can(role, "master.admin");
   // AA-1407 — promoting a version is a publish (the route policy: content.publish or review.act, then the publish
-  // gate): the button needs that capability and a session that may write; per version the server's publish_refusal
-  // replaces it with who approves (was content.write, AA-878, which showed it to roles the API refuses).
+  // gate): the button needs that capability and a session that may write, and only an `approved` version shows it (the
+  // route refuses every other status with 409); per approved version the server's publish_refusal replaces it with who
+  // approves (was content.write, AA-878, which showed it to roles the API refuses).
   const canPromote = useCanWrite(["content.publish", "review.act"]);
   const holdsPromote = holdsPublishCap(role);
   // AA-752 — deep link from the ⌘K palette: /admin/master-content?tour=<tour_id> opens that tour's
@@ -1466,7 +1468,7 @@ function MasterContentPageInner() {
                             {v.version_num > 0 && (
                               <Button size="sm" variant="ghost" onClick={() => exportVersionDocx(tourId, Number(v.version_num))} title={t("exportDocx")}>DOCX</Button>
                             )}
-                            {!v.is_current && showPublish(canPromote, v.publish_refusal) && (
+                            {!v.is_current && showPromote(canPromote, v) && (
                               <Button size="sm" variant="secondary" onClick={() => promoteVersion(tourId, tourName, v.version_num)}
                                 disabled={promoting === `${tourId}-${v.version_num}`}>
                                 {promoting === `${tourId}-${v.version_num}` ? "…" : t("promote")}

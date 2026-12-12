@@ -57,6 +57,22 @@ test("supply split: the writer keeps Reject, loses Publish, Publish again and Un
   assert.deepEqual([viewer.reject, viewer.publish, viewer.publishNote], [false, false, null]);
 });
 
+test("showPromote: only an approved version, then the server flag (a draft never shows Promote to anyone)", async () => {
+  const { showPromote } = await lib();
+  // the writer: the list flags approved versions only; every other status has no flag (null)
+  assert.equal(showPromote(true, { status: "draft", publish_refusal: null }), false);
+  assert.equal(showPromote(true, { status: "published", publish_refusal: null }), false);
+  assert.equal(showPromote(true, { status: "rejected", publish_refusal: null }), false);
+  assert.equal(showPromote(true, { status: "hitl", publish_refusal: null }), false);
+  assert.equal(showPromote(true, { status: "approved", publish_refusal: "approval_required" }), false);
+  // a lead: an approved version with no refusal shows Promote; an older API (no flag) too
+  assert.equal(showPromote(true, { status: "approved", publish_refusal: null }), true);
+  assert.equal(showPromote(true, { status: "approved" }), true);
+  // no capability or no status: never
+  assert.equal(showPromote(false, { status: "approved", publish_refusal: null }), false);
+  assert.equal(showPromote(true, { publish_refusal: null }), false);
+});
+
 test("refusalKey maps each gate code to a note, an unknown code to the server's message", async () => {
   const { refusalKey } = await lib();
   assert.equal(refusalKey("approval_required"), "approvalRequired");
@@ -81,13 +97,18 @@ test("every page that offered a refused button reads the server flag", () => {
     "../app/admin/_components/TourFactDraft.tsx": /showPublish\(holdsPublish, state\.publish_refusal\)/,
     "../app/admin/content-workspace/_parts/FactsDraftPanel.tsx": /draft\.publish_refusal/,
     "../app/admin/supply-content/SupplyContentDetail.tsx": /supplyActions\(canReview, d\)/,
-    "../app/admin/master-content/page.tsx": /showPublish\(canPromote, v\.publish_refusal\)/,
+    "../app/admin/master-content/page.tsx": /showPromote\(canPromote, v\)/,
     "../app/admin/_components/TourDetailPanelV2.tsx": /<MakeCurrentButton variant="secondary"/,
     "../app/admin/_components/MakeCurrentButton.tsx": /modeRefusal\(mode\)/,
     "../app/admin/review/page.tsx": /modeRefusal\(publishMode\)/,
     "../app/admin/review/ReviewWorkspace.tsx": /publishRefusal: ws\.publish_refusal/,
   };
   for (const [file, re] of Object.entries(wired)) assert.match(read(file), re, file);
+  // supply content: Publish again is replaced by who publishes it, not hidden without a word
+  const supply = read("../app/admin/supply-content/SupplyContentDetail.tsx");
+  assert.match(supply, /<ApprovalNote code=\{acts\.republishNote\}/);
+  assert.match(supply, /<RepublishControl acts=\{acts\}/);
+  assert.doesNotMatch(supply, /\{acts\.republish && published && republishable && \(/);
   // master content: Make current is a publish capability now, not content.write
   assert.doesNotMatch(read("../app/admin/master-content/page.tsx"), /const canPromote = can\(role, "content\.write"\)/);
   // the Review Queue hides Dismiss on a held row for a role that sends content for approval

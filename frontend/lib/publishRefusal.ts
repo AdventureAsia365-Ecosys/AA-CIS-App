@@ -17,6 +17,13 @@ export function showPublish(canCap: boolean, refusal: string | null | undefined)
   return canCap && refusal === null;
 }
 
+/** Master Content "Promote" (make a version current): only an `approved` version can be promoted (the promote route
+ *  refuses every other status with 409, and the list sends publish_refusal only on approved versions), then the
+ *  server's flag decides as for any publish button. */
+export function showPromote(canCap: boolean, v: { status?: string | null; publish_refusal?: string | null }): boolean {
+  return v.status === "approved" && showPublish(canCap, v.publish_refusal);
+}
+
 /** The refusal to explain in place of the button, or null. `holdsCap`: the role holds the capability (read-only or
  *  not: an owner's View-as session sees the note too). */
 export function noteRefusal(holdsCap: boolean, refusal: string | null | undefined): string | null {
