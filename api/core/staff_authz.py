@@ -256,8 +256,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # ── admin_llm_ops — stage model, fallback route, catalog (GĐ1)
     ("PATCH", "/admin/llm-config/{stage}"): AI_ADMIN, ("PATCH", "/admin/llm-config/{stage}/route"): AI_ADMIN,
     # AA-642 A1 — the stage kill switch (llm_role_config.is_active, audited)
-    ("PATCH", "/admin/llm-config/{stage}/switch"): AI_ADMIN,
-    ("PATCH", "/admin/llm-catalog/{model_key}"): AI_ADMIN,
+    ("PATCH", "/admin/llm-config/{stage}/switch"): AI_ADMIN, ("PATCH", "/admin/llm-catalog/{model_key}"): AI_ADMIN,
     # AA-1002 — the LLM connection registry names secrets, roles and endpoints: admin-only read
     ("GET", "/admin/llm-connections"): AI_ADMIN,
     # AA-1002 S2 / S4 — switch a connection on / off, edit its secret name, endpoint and limits (audited)
@@ -285,8 +284,7 @@ POLICY: dict[tuple[str, str], Any] = {
     # admin_llm_ops — market requests tenants made that no market covers (Tenants page, admin-only)
     ("GET", "/admin/unmapped-market-requests"): TENANT_READ,
     # ── admin_budgets
-    ("GET", "/admin/budgets"): SPEND_READ,
-    ("PUT", "/admin/budgets/{provider}/{scope}"): SPEND_WRITE,
+    ("GET", "/admin/budgets"): SPEND_READ, ("PUT", "/admin/budgets/{provider}/{scope}"): SPEND_WRITE,
     ("DELETE", "/admin/budgets/llm/{scope}"): SPEND_WRITE,        # AA-1025 A7: remove a central LLM cap
     # ── admin_ai_gateway (AA-804) — AI providers page: every paid source's health / spend / balance and the job trace
     ("GET", "/admin/ai-gateway/providers"): SPEND_READ, ("GET", "/admin/ai-gateway/trace"): SPEND_READ,
@@ -494,6 +492,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/tours/{tour_id}/draft"): CONTENT_WRITE, ("DELETE", "/admin/tours/{tour_id}/draft"): CONTENT_WRITE,
     ("DELETE", "/admin/tours/{tour_id}/fact-draft"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/draft/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
+    ("POST", "/admin/tours/{tour_id}/draft/send"): CONTENT_WRITE,  # AA-1406: a mark + an audit row, never a publish
     ("POST", "/admin/tours/{tour_id}/fact-draft/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
     ("POST", "/admin/tours/{tour_id}/unlock"): MASTER_ADMIN,
     # admin_pipeline — brand rules + AA brand identity (Settings › Brand; §5.1 content.settings.write).
@@ -616,11 +615,12 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("GET", "/admin/overview/" + p): OPS_READ for p in (  # AA-1142: incidents, per-agency drill-down, SLO drill
         "incidents", "incidents/{incident_id}", "status/tenants", "status/slo/drill")},
     ("GET", "/admin/data-coverage"): OPS_READ, ("GET", "/admin/my-work/summary"): any_of(REVIEW_ACT, CONTENT_WRITE,
-      QUALITY_WRITE, SETTINGS_APPROVE, COMPLIANCE_WRITE, TENANT_WRITE, OPS_WRITE, PHOTOS_WRITE, OPS_READ),  # My work
+      QUALITY_WRITE, SETTINGS_APPROVE, COMPLIANCE_WRITE, TENANT_WRITE, OPS_WRITE, PHOTOS_WRITE, OPS_READ,
+      CONTENT_PUBLISH),  # My work; AA-1406: + the list behind the two "sent for approval" tiles
+    ("GET", "/admin/my-work/content-to-publish"): any_of(CONTENT_PUBLISH, CONTENT_WRITE),
     # ── admin_reports (AA-1003) — report register, runs, generate now (admin-only page)
-    ("GET", "/admin/reports"): OPS_READ,
+    ("GET", "/admin/reports"): OPS_READ, ("POST", "/admin/reports/{report_id}/run"): OPS_WRITE,
     ("GET", "/admin/reports/runs/{run_id}"): OPS_READ, ("GET", "/admin/reports/{report_id}/runs"): OPS_READ,
-    ("POST", "/admin/reports/{report_id}/run"): OPS_WRITE,
     ("POST", "/admin/reports/snapshots"): OPS_WRITE,
     # AA-900 (S271 W0): the CIS-08 content quality funnel snapshot (numbers only, no tenant text)
     ("GET", "/admin/quality/funnel"): any_of(OPS_READ, LAB_READ),

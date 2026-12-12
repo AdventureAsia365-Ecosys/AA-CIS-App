@@ -217,7 +217,9 @@ async def _page_totals(conn, monkeypatch) -> dict:
     # AA-1254 (S309 UAT D1): Photos › Tours with ?cover=missing, the list the tile opens (the Overview KPI "Tours with
     # photos" reads the same set: test_aa1127_photo_coverage_db)
     no_cover = await admin_photos.tour_coverage(req, cover="missing")
-    return {"tours_without_cover": no_cover["total"],
+    # AA-1406: the list behind "Sent for your approval" (this summary's principal has no verified sign-in: no actor)
+    to_publish = await admin_my_work.content_to_publish(req, principal=None, mine=False, limit=200)
+    return {"tours_without_cover": no_cover["total"], "content_to_publish": to_publish.count,
             "settings_to_approve": sum(len(i["proposals"]) for i in registry["settings"]),
             "compliance_exceptions_to_approve": exceptions["counts"]["proposed"],
             "erasure_to_approve": sum(1 for r in erasures if r["phase"] == "awaiting_approval"),
@@ -261,7 +263,8 @@ async def test_every_tile_counts_what_its_target_page_lists(conn, monkeypatch):
     await _ops_event(conn, "deploy", severity="info")        # a deploy is not a problem
 
     tiles = await _summary(conn, "admin")
-    assert list(tiles) == [t.key for t in admin_my_work.TILES]
+    # AA-1406: an administrator publishes tour content, so the writer's "Sent for approval: yours" row is not theirs
+    assert list(tiles) == [t.key for t in admin_my_work.TILES if t.key != "sent_for_approval"]
     assert all(t.available for t in tiles.values())
     counts = {k: t.count for k, t in tiles.items() if k != "ops_open_problems"}
     assert counts == await _page_totals(conn, monkeypatch)

@@ -172,6 +172,7 @@ def test_item_sources_read_the_counting_helpers_constants():
     from api.services import compliance_exceptions as ce
     from api.services.ops_status import store as ops
     from services.aa_content import store as aac
+    from services.content_generation import to_publish
     from services.supply_content import review as supply
     from services.tenant_erasure import store as erasure
 
@@ -184,6 +185,9 @@ def test_item_sources_read_the_counting_helpers_constants():
         "compliance_holds": (atc.SUMMARY_FROM, atc.SUMMARY_SQL),
         "ops_open_problems": (ops.OPEN_PROBLEMS_FROM, ops.OPEN_PROBLEMS_SQL),
         "review_waiting": (review.review_queue_from(status="pending", policy=review.NO_POLICY_FILTER)[0], None),
+        # AA-1406: both read the one FROM / WHERE of to_publish (mine false / true)
+        "content_to_publish": (to_publish.TO_PUBLISH_FROM, to_publish.SUMMARY_SQL),
+        "sent_for_approval": (to_publish.TO_PUBLISH_FROM, to_publish.SUMMARY_SQL),
     }
     assert set(pairs) == set(open_items.SOURCES)
     for key, (from_where, summary_sql) in pairs.items():

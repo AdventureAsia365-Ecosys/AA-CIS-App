@@ -9,6 +9,9 @@
                                          a save whose page text no longer offers elephant riding clears the policy
                                          marker of the pending review row of its base version (audited)
   DELETE /tours/{tour_id}/draft          discard the open draft (status rejected, kept for history) (content.write)
+  POST   /tours/{tour_id}/draft/send     AA-1406: send the open draft for approval: mark it (metadata
+                                         sent_for_approval, its text hash and last save) and audit it; never
+                                         publishes. The next save clears the mark (content.write)
   POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation, or AA-1377 the
                                          human-attest structural checks while cis.content.human_attest_publish is
                                          on), the two-person rule, then process_export (exit human_publish), which
@@ -37,6 +40,7 @@ from api.routers.admin_pipeline.uploads import _lifecycle_http
 from api.services import content_publish_gate as gate
 from services.acp_shared.audit_log import write_audit_log
 from services.content_generation import human_lock
+from services.content_generation import to_publish
 from services.content_generation import tour_draft as td
 from services.quality import final_contract_store as _fc_store
 from services.quality import human_attest
@@ -108,7 +112,9 @@ def _draft_out(d) -> Optional[dict]:
             "reason": d["edit_reason"], "author": d["author_id"],
             "editors": _draft_editors(d),
             "checks_passed": d["revalidate_passed"], "created_at": _iso(d["created_at"]),
-            "edited_at": _iso(d["edited_at"]), "fields": td.fields_of(d)}
+            "edited_at": _iso(d["edited_at"]), "fields": td.fields_of(d),
+            # AA-1406: {by, at, current} once sent for approval (current: no save since), else None
+            "sent_for_approval": to_publish.view(d)}
 
 
 async def _read(conn, tour_id: str):
@@ -172,7 +178,8 @@ _INSERT_DRAFT_SQL = """
            g.aa_name, g.aa_subtitle, g.aa_summary, g.aa_description, g.aa_highlights, g.aa_itineraries,
            g.mobile_card_text, g.seo_title, g.seo_meta, g.seo_keywords_used, g.og_tags,
            g.model_editorial, g.model_schema, g.prompt_version, g.brand_rules_version,
-           'draft', 0, g.metadata - 'final_contract' - 'final_contract_log' - 's1_job_id' - 'recompose_of',
+           'draft', 0,
+           g.metadata - 'final_contract' - 'final_contract_log' - 's1_job_id' - 'recompose_of' - 'sent_for_approval',
            false, true, now(), $3::jsonb, NULL,
            false, g.fs_id, 'human', g.version_num, $4, $5
       FROM silver_aa_internal.generated_content g
@@ -265,6 +272,9 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                         "message": (f"This tour already has an open draft (v{draft['version_num']}, from "
                                     f"v{draft['parent_version_num']}): publish or discard it first")})
             before = td.fields_of(draft)
+            # AA-1406: a save of the text takes back a sent-for-approval mark (the approver never publishes another
+            # text); the writer sends it again
+            mark_cleared = bool(fields) and to_publish.is_current(draft)
             if fields:
                 cols = ", ".join(
                     f"{f} = ${i + 1}::jsonb" if f in td.JSONB_FIELDS else f"{f} = ${i + 1}"
@@ -272,7 +282,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                 n = len(fields)
                 await conn.execute(
                     f"UPDATE silver_aa_internal.generated_content SET {cols}, edit_reason = ${n + 1},"
-                    " edited_at = now(),"
+                    f" edited_at = now(), metadata = {to_publish.WITHDRAW},"
                     f" edit_diff = ${n + 2}::jsonb, revalidate_passed = NULL, human_edited = true"
                     f" WHERE id = ${n + 3}::uuid AND status = 'draft'",
                     *[td.db_value(f, body.fields[f]) for f in fields], reason,
@@ -286,6 +296,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                 resource_id=draft_id, details={
                     "tour_id": tour_id, "version_num": draft["version_num"], "created": created, "reason": reason,
                     "base_version_num": draft["parent_version_num"],
+                    **({"sent_mark_cleared": True} if mark_cleared else {}),
                     "before": {f: before[f] for f in fields}, "after": {f: body.fields[f] for f in fields},
                     # AA-1376: the before / after text of each itinerary day the save changed
                     **({"days": day_checks.day_diff(before["aa_itineraries"], body.fields["aa_itineraries"])}
@@ -298,6 +309,38 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
         state = await _state(conn, tour_id, request)
     logger.info("tour_draft_saved", tour_id=tour_id, version_id=draft_id, created=created, fields=fields)
     return {**state, "created": created, "checks_required": True}
+
+
+@router.post("/tours/{tour_id}/draft/send")
+async def send_tour_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
+    """AA-1406: send the tour's open draft for approval. Marks the draft (``metadata.sent_for_approval``: who, when,
+    the hash of its text and its last save) and writes one audit row ``tour_version.sent_for_approval``; an approver
+    then finds it on Today (``content_to_publish``). Never publishes, never changes the status, never notifies.
+    404 no open draft; 409 ``no_changes`` when the draft equals the live version; a draft already sent and not saved
+    since answers 200 ``already_sent`` (no second audit row). The next save of the draft clears the mark."""
+    verify_admin_secret(x_admin_secret)
+    actor = request_actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        await _tour_exists(conn, tour_id)
+        async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1146))", tour_id)
+            draft, live = await _read(conn, tour_id)
+            if draft is None:
+                raise HTTPException(status_code=404, detail="This tour has no open draft")
+            if live is not None and not td.diff_fields(td.fields_of(live), td.fields_of(draft)):
+                raise HTTPException(status_code=409, headers={"X-Error-Code": "no_changes"}, detail={
+                    "code": "no_changes", "message": "This draft has no change from the live version yet"})
+            already = to_publish.is_current(draft)
+            if not already:
+                sha = human_attest.text_sha(draft)
+                await conn.fetchval(to_publish.MARK_SQL, draft["id"], actor, sha)
+                await write_audit_log(
+                    conn, tenant_id=None, actor=actor, action="tour_version.sent_for_approval",
+                    resource_type=RESOURCE, resource_id=draft["id"],
+                    details={"tour_id": tour_id, "version_num": draft["version_num"], "text_sha": sha})
+        state = await _state(conn, tour_id, request)
+    logger.info("tour_draft_sent_for_approval", tour_id=tour_id, version_id=draft["id"], already_sent=already)
+    return {**state, "already_sent": already}
 
 
 @router.delete("/tours/{tour_id}/draft")

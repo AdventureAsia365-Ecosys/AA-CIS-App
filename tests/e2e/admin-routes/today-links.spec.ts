@@ -47,6 +47,8 @@ const FILTERS: Record<MyWorkKey, Record<string, string>> = {
   review_held_by_policy: { policy: "elephant_riding" },
   place_cards_to_review: { status: "auto_checked" },
   tours_without_cover: { cover: "missing", tab: "tours" },   // S309 UAT D1: the list of those tours
+  content_to_publish: {},                // AA-1406: the list of what waits for an approver
+  sent_for_approval: { mine: "1" },      // AA-1406: the same list, what the caller sent
 };
 
 // Bands of at most five rows each, so no row hides behind "Show N more".
@@ -54,6 +56,9 @@ const BAND: Partial<Record<MyWorkKey, string>> = {
   settings_to_approve: "decide", compliance_exceptions_to_approve: "decide", erasure_to_approve: "decide",
   review_assigned_to_me: "decide", review_waiting: "decide", review_held_by_policy: "watch",
   place_cards_to_review: "watch", tours_without_cover: "watch",
+  // AA-1406: content_to_publish in "late" here only to keep every band at five rows or fewer (the fixture's bands are
+  // not the backend's)
+  content_to_publish: "late", sent_for_approval: "watch",
 };
 const REVIEW_ITEM = { id: "tour-7", label: "Everest Base Camp", type: "Tour", href: "/admin/review?policy=none&tour_id=tour-7",
   entered_at: "2026-11-26T08:00:00Z", due_at: null, band: "decide" };

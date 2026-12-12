@@ -14,12 +14,15 @@ says which band it belongs to and whether it counts toward the page's total.
       review_assigned_to_me             approve   review.act         /admin/review?assignee=me (AA-1368; not counted:
                                                                      its rows are in the two Review Queue tiles too)
       review_waiting                    approve   review.act         /admin/review?policy=none
-      supply_drafts                     work      content.write      /admin/supply-content?has_draft=1
+      content_to_publish                approve   content.publish    /admin/today/to-publish (AA-1406)
+      supply_drafts                     approve   content.write      /admin/supply-content?has_draft=1
       supply_no_description             work      content.write      /admin/supply-content?status=draft
-      aa_content_drafts                 work      content.write      /admin/aa-content?status=draft
+      aa_content_drafts                 approve   content.write      /admin/aa-content?status=draft
       compliance_holds                  work      quality.write      /admin/tenant-qa/compliance (default: open)
       ops_open_problems                 platform  ops.write (**)     /admin/overview
       review_held_by_policy             watch     review.act         /admin/review?policy=elephant_riding
+      sent_for_approval                 watch     content.write      /admin/today/to-publish?mine=1 (AA-1406; only
+                                                                     for a viewer who may not publish tour content)
       place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
       tours_without_cover               watch     photos.write       /admin/photos?tab=tours&cover=missing (S309 UAT
                                                                      D1: the list of those tours, total = the count)
@@ -64,6 +67,15 @@ filter (``?status=dismissed&closed=yesterday``). Null while the close is off (``
 = 0) and nothing was closed, and always null for everyone else: the business owner gets nothing from the close. It is
 not a tile: no band, never in the total, not in the cross-app work queue registry.
 
+AA-1406 (S312): the band follows what the viewer may publish (:func:`publish_kinds`, the rule of the publish routes
+and ``content_publish_gate.refusal``). ``content_to_publish`` counts the tour wording drafts sent for approval and every
+open fact draft (services/content_generation/to_publish.py; never the viewer's own, never a tour with a pending Review
+Queue row). The publisher's queues (``review_waiting``, ``supply_drafts``, ``aa_content_drafts``) are approval work in
+``approve``; for a viewer who may not publish that kind (the content writer, a custom role without content.publish)
+they are ``watch`` (shown, never counted, never late) and ``review_assigned_to_me`` is her ``work``; her own
+``sent_for_approval`` watch row lists what she handed over. ``Tile.publish_kind`` / ``writer_group``; the answer's
+``group`` is the viewer's. Pull only: no bell, e-mail or reminder.
+
 AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
 (``cis.content.review.policy_assignee``). ``review_assigned_to_me`` leaves them out (the business owner gets no late
 count for them), and with ``?items`` the answer of a reviewer who has such rows assigned adds ``policy_reword`` (Today's
@@ -72,7 +84,7 @@ line "Tours to reword (animal interaction): N"; count, late, due today, the Revi
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Annotated, Any, Awaitable, Callable, Optional
 from urllib.parse import urlencode
@@ -83,8 +95,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 from api.core.staff_authz import (
-    COMPLIANCE_WRITE, CONTENT_WRITE, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE, REVIEW_ACT, SETTINGS_APPROVE,
-    TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
+    COMPLIANCE_WRITE, CONTENT_PUBLISH, CONTENT_WRITE, MASTER_ADMIN, OPS_READ, OPS_WRITE, PHOTOS_WRITE, QUALITY_WRITE,
+    REVIEW_ACT, SETTINGS_APPROVE, TENANT_WRITE, StaffPrincipal, request_staff_identity, staff_policy,
 )
 from api.core.tenant_scope import staff_id_of
 from api.services import open_items, today_settings
@@ -95,6 +107,50 @@ router = APIRouter(prefix="/admin/my-work", tags=["admin-my-work"], dependencies
 
 APPROVE, WORK, PLATFORM, WATCH = "approve", "work", "platform", "watch"
 GROUPS: tuple[str, ...] = (APPROVE, WORK, PLATFORM, WATCH)
+
+# AA-1406: the kinds of content a viewer may publish (publish_kinds)
+TOUR, SUPPLY, AA_CONTENT = "tour", "supply", "aa_content"
+
+
+def publish_kinds(perms: frozenset[str], role: Optional[str], *, switch: bool) -> frozenset[str]:
+    """AA-1406: what the viewer may publish, the rule of the publish routes (POLICY) and their gate
+    (``content_publish_gate.refusal`` without the per-draft same-person case; ``switch``: two-person publishing on):
+
+    - ``tour`` (draft, fact draft, Review Queue approve: content.publish | review.act + the gate): content.publish, or
+      review.act for a built-in role while the switch is off;
+    - ``supply`` (review.act + the gate): review.act and (content.publish, or a built-in role while the switch is off);
+    - ``aa_content`` (master.admin).
+    A custom role without content.publish publishes neither tour nor supply content, whatever the switch. Pure."""
+    from api.core import staff_roles
+
+    custom = staff_roles.is_custom_code(role)
+    built_in_open = not custom and not switch
+    out: set[str] = set()
+    if CONTENT_PUBLISH in perms or (REVIEW_ACT in perms and built_in_open):
+        out.add(TOUR)
+    if REVIEW_ACT in perms and (CONTENT_PUBLISH in perms or built_in_open):
+        out.add(SUPPLY)
+    if MASTER_ADMIN in perms:
+        out.add(AA_CONTENT)
+    return frozenset(out)
+
+
+def switch_matters(perms: frozenset[str], role: Optional[str]) -> bool:
+    """Only a built-in review.act role without content.publish publishes or not by the two-person switch."""
+    from api.core import staff_roles
+    return REVIEW_ACT in perms and CONTENT_PUBLISH not in perms and not staff_roles.is_custom_code(role)
+
+
+async def _switch_on(conn) -> bool:
+    from api.services import content_publish_gate
+    return await content_publish_gate.switch_on(conn)
+
+
+async def publishes_of(conn, perms: frozenset[str], role: Optional[str]) -> frozenset[str]:
+    """:func:`publish_kinds` with the switch in force (read only when it decides; a failed read is on: fail
+    closed, the viewer then sees the publisher queues in watch)."""
+    switch = await _switch_on(conn) if switch_matters(perms, role) else False
+    return publish_kinds(perms, role, switch=switch)
 
 
 @dataclass(frozen=True)
@@ -107,6 +163,8 @@ class Viewer:
     actor: Optional[str] = None
     is_business_owner: bool = False
     staff_id: Optional[str] = None   # AA-1368: the caller's admin_users.id (the "assigned to me" tile)
+    # AA-1406: what the viewer may publish (publishes_of); None = the rule with the switch off (sync callers)
+    publishes: Optional[frozenset[str]] = None
 
 
 async def _settings_to_approve(conn, viewer: Viewer) -> dict:
@@ -165,6 +223,16 @@ async def _aa_content_drafts(conn, _viewer: Viewer) -> dict:
     return await store.summary(conn, status="draft")
 
 
+async def _content_to_publish(conn, viewer: Viewer) -> dict:
+    from services.content_generation import to_publish
+    return await to_publish.summary(conn, actor=viewer.actor, mine=False)
+
+
+async def _sent_for_approval(conn, viewer: Viewer) -> dict:
+    from services.content_generation import to_publish
+    return await to_publish.summary(conn, actor=viewer.actor, mine=True)
+
+
 async def _place_cards(conn, _viewer: Viewer) -> dict:
     from services.acp_shared import place_card_list
     return await place_card_list.summary(conn, status=place_card_list.TO_REVIEW)
@@ -208,6 +276,11 @@ class Tile:
     # due by its reviewer's due date, as the Review Queue page counts it); the others keep the waiting-time rule. The
     # counter answers ``due_at`` (earliest own deadline) and ``oldest_undated`` (oldest row without one)
     row_due: bool = False
+    # AA-1406: the kind of content the tile's items are published as (publish_kinds); a viewer who may not publish it
+    # gets the tile in ``writer_group`` instead (None: hidden). ``publisher_hidden``: shown only to such a viewer.
+    publish_kind: Optional[str] = None
+    writer_group: Optional[str] = None
+    publisher_hidden: bool = False
 
 
 # Display order (bands first approve, work, platform, watch; the page groups them). frontend/lib/myWork.ts
@@ -219,19 +292,30 @@ TILES: tuple[Tile, ...] = (
          APPROVE, path="/admin/platform/compliance"),
     Tile("erasure_to_approve", TENANT_WRITE, {"tab": "offboarding"}, _erasure_to_approve, APPROVE,
          roles=("admin",), path="/admin/tenants/data-erasure"),
+    # AA-1406: for a viewer who may not publish tour content, the rows assigned to her are her editing work and the
+    # waiting rows are only to watch
     Tile("review_assigned_to_me", REVIEW_ACT, {"assignee": "me", "policy": "none"}, _review_assigned, APPROVE,
-         counts_toward_total=False, path="/admin/review", own_due=True),
+         counts_toward_total=False, path="/admin/review", own_due=True, publish_kind=TOUR, writer_group=WORK),
     Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review",
-         row_due=True),
-    Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, path="/admin/supply-content"),
+         row_due=True, publish_kind=TOUR, writer_group=WATCH),
+    # AA-1406: tour wording sent for approval and open fact drafts (wait time cis.today.sla_hours_content_to_publish,
+    # CIS 540)
+    Tile("content_to_publish", CONTENT_PUBLISH, {}, _content_to_publish, APPROVE, path="/admin/today/to-publish",
+         publish_kind=TOUR),
+    Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, APPROVE, path="/admin/supply-content",
+         publish_kind=SUPPLY, writer_group=WATCH),
     Tile("supply_no_description", CONTENT_WRITE, {"status": "draft"}, _supply_no_description,
          path="/admin/supply-content"),
-    Tile("aa_content_drafts", CONTENT_WRITE, {"status": "draft"}, _aa_content_drafts, path="/admin/aa-content"),
+    Tile("aa_content_drafts", CONTENT_WRITE, {"status": "draft"}, _aa_content_drafts, APPROVE,
+         path="/admin/aa-content", publish_kind=AA_CONTENT, writer_group=WATCH),
     Tile("compliance_holds", QUALITY_WRITE, {}, _compliance, path="/admin/tenant-qa/compliance"),
     Tile("ops_open_problems", OPS_WRITE, {}, _ops_open_problems, PLATFORM, not_business_owner=True,
          path="/admin/overview"),
     Tile("review_held_by_policy", REVIEW_ACT, {"policy": "elephant_riding"}, _review_held, WATCH,
          counts_toward_total=False, path="/admin/review"),
+    # AA-1406: what the viewer sent for approval (only for a viewer who may not publish tour content)
+    Tile("sent_for_approval", CONTENT_WRITE, {"mine": "1"}, _sent_for_approval, WATCH, counts_toward_total=False,
+         path="/admin/today/to-publish", publish_kind=TOUR, writer_group=WATCH, publisher_hidden=True),
     Tile("place_cards_to_review", QUALITY_WRITE, {"status": "auto_checked"}, _place_cards, WATCH,
          counts_toward_total=False, path="/admin/places/cards"),
     # AA-1345 (S300 UI audit P3-T05): photo coverage of the live catalogue, backlog (never in the total). AA-1254 (S309
@@ -335,12 +419,31 @@ class MyWorkSummary(BaseModel):
     policy_reword: Optional[PolicyReword] = None
 
 
-def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False) -> list[Tile]:
-    """The tiles a caller holding ``perms`` (with ``role``) may act on, in display order."""
-    return [t for t in TILES
-            if t.capability in perms
-            and (t.roles is None or role in t.roles)
-            and not (t.not_business_owner and is_business_owner)]
+def effective_group(tile: Tile, publishes: frozenset[str]) -> Optional[str]:
+    """AA-1406: the tile's group for a viewer who may publish ``publishes`` (None: hidden)."""
+    if tile.publish_kind is None or tile.publish_kind in publishes:
+        return None if tile.publisher_hidden else tile.group
+    return tile.writer_group
+
+
+def tiles_for(perms: frozenset[str], role: Optional[str] = None, *, is_business_owner: bool = False,
+              publishes: Optional[frozenset[str]] = None) -> list[Tile]:
+    """The tiles a caller holding ``perms`` (with ``role``) may act on, in display order, each in the caller's group
+    (AA-1406: ``publishes`` from :func:`publishes_of`; None = :func:`publish_kinds` with the switch off). A tile the
+    caller only watches never counts toward the total."""
+    kinds = publish_kinds(perms, role, switch=False) if publishes is None else publishes
+    out: list[Tile] = []
+    for t in TILES:
+        if (t.capability not in perms or (t.roles is not None and role not in t.roles)
+                or (t.not_business_owner and is_business_owner)):
+            continue
+        group = effective_group(t, kinds)
+        if group is None:
+            continue
+        if group != t.group:
+            t = replace(t, group=group, counts_toward_total=t.counts_toward_total and group != WATCH)
+        out.append(t)
+    return out
 
 
 def tile_href(path: str, filt: dict) -> str:
@@ -415,9 +518,10 @@ async def my_work_summary(
         owner = False
         if items or any(t.not_business_owner for t in tiles_for(principal.perms, principal.role)):
             owner = await _is_business_owner(request, conn)
+        publishes = await publishes_of(conn, principal.perms, principal.role)
         viewer = Viewer(role=principal.role, perms=principal.perms, actor=_actor(request), is_business_owner=owner,
-                        staff_id=staff_id_of(request))
-        tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner)
+                        staff_id=staff_id_of(request), publishes=publishes)
+        tiles = tiles_for(principal.perms, principal.role, is_business_owner=owner, publishes=publishes)
         out = [await _one(conn, t, viewer, now=now, items=items) for t in tiles]
         alerts = await _alerts(request, conn, principal) if items else None
         closed = await closed_automatically(conn, viewer) if items else None
@@ -425,6 +529,48 @@ async def my_work_summary(
     hold = await open_items.deploy_hold(pool) if items and OPS_READ in principal.perms else None
     return MyWorkSummary(role=principal.role, tiles=out, generated_at=now, viewer=Viewing(is_business_owner=owner),
                          deploy_hold=hold, alerts=alerts, closed_automatically=closed, policy_reword=reword)
+
+
+class ToPublishItem(BaseModel):
+    """AA-1406: one row of /admin/today/to-publish."""
+    id: str
+    kind: str
+    tour_id: str
+    label: str
+    type: str
+    href: str
+    entered_at: Optional[datetime] = None
+    mine: bool = False
+
+
+class ToPublishList(BaseModel):
+    mine: bool
+    count: int
+    items: list[ToPublishItem]
+
+
+# the list route's page-size bound (its page shows one page; the tile says the count)
+TO_PUBLISH_MAX = 200  # technical-constant: response page-size bound, not a business threshold
+
+
+@router.get("/content-to-publish", response_model=ToPublishList,
+            summary="Tour content waiting for an approver (Today's content_to_publish / sent_for_approval)")
+async def content_to_publish(
+    request: Request,
+    principal: StaffPrincipal = Depends(staff_policy),
+    mine: Annotated[bool, Query(description="Only what the caller sent or wrote (the writer's watch row)")] = False,
+    limit: Annotated[int, Query(ge=1, le=TO_PUBLISH_MAX)] = 100,
+) -> ToPublishList:
+    """AA-1406: the list behind the two Today tiles, read with the tiles' own FROM / WHERE
+    (services/content_generation/to_publish.py): ``mine=false`` what waits for the caller to publish (never their
+    own), ``mine=true`` what the caller sent. ``count`` equals the tile's count. Read-only."""
+    from services.content_generation import to_publish
+
+    actor = _actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        got = await to_publish.summary(conn, actor=actor, mine=mine)
+        rows = await to_publish.list_items(conn, actor=actor, mine=mine, limit=limit)
+    return ToPublishList(mine=mine, count=got["count"], items=[ToPublishItem(**r) for r in rows])
 
 
 async def policy_reword(conn, viewer: Viewer) -> Optional[dict]:

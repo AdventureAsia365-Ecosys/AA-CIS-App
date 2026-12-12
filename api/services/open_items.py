@@ -14,8 +14,9 @@ assigned Review Queue row is late by its reviewer's due date (review_queue.due_a
 Same WHERE as the count (the My work parity rule extends to the items): every item source below reads the FROM / WHERE
 constant the tile's own counting helper reads (compliance_exceptions.PROPOSED_FROM, tenant_erasure.store
 AWAITING_APPROVAL_FROM, review.review_queue_from, supply_content.review SUMMARY_FROM, aa_content.store LIST_FROM,
-admin_tenant_compliance.SUMMARY_FROM, ops_status.store OPEN_PROBLEMS_FROM; settings_registry.open_proposals for
-settings), so the late and due-today counts are parts of the tile's count and the items are rows of its page.
+admin_tenant_compliance.SUMMARY_FROM, ops_status.store OPEN_PROBLEMS_FROM, AA-1406 content_generation.to_publish
+TO_PUBLISH_FROM; settings_registry.open_proposals for settings), so the late and due-today counts are parts of the
+tile's count and the items are rows of its page.
 
 Labels are names a person reads (a tour, a setting, an agency); never a UUID, pipeline code or issue id. Items never
 leave CIS (decision 2 rule 1). Read-only, no LLM.
@@ -127,6 +128,10 @@ class ItemSource:
     label_needs: Optional[str] = None
     # S309 F2: the row's own deadline (SQL, NULL for a row without one), which wins over the waiting-time rule
     own_due: Optional[str] = None
+    # AA-1406: the row's own link and type (SQL), when they differ per row (a tour's wording draft or fact draft, a
+    # hand-made tour in the content workspace or a sheet tour in Master Content); None = ``href`` / ``type_``
+    link: Optional[str] = None
+    type_sql: Optional[str] = None
 
 
 async def _no_params(_conn, _viewer) -> list:
@@ -210,6 +215,24 @@ async def _ops_params(_conn, _viewer) -> list:
     return [list(store.OPEN_PROBLEM_KINDS)]
 
 
+def _to_publish_from() -> str:
+    from services.content_generation import to_publish
+    return to_publish.TO_PUBLISH_FROM
+
+
+def _to_publish_params(mine: bool):
+    async def params(_conn, viewer) -> list:
+        from services.content_generation import to_publish
+        return to_publish.params(getattr(viewer, "actor", None), mine)
+    return params
+
+
+def _to_publish_source(mine: bool) -> ItemSource:
+    from services.content_generation import to_publish
+    return ItemSource(_to_publish_from, _to_publish_params(mine), to_publish.ENTERED, to_publish.IDENT,
+                      to_publish.LABEL, "Tour content", link=to_publish.LINK, type_sql=to_publish.TYPE_SQL)
+
+
 def _review_href(tour_id: str, _queue_href: str) -> str:
     return "/admin/review?" + urlencode({"policy": "none", "tour_id": tour_id})
 
@@ -239,6 +262,9 @@ SOURCES: dict[str, ItemSource] = {
         label_needs="tenant_content.read"),
     "ops_open_problems": ItemSource(
         _ops_from, _ops_params, "occurred_at", "event_id", "title", "Platform problem"),
+    # AA-1406: tour wording sent for approval and open fact drafts (never the viewer's own); the writer's own ones
+    "content_to_publish": _to_publish_source(False),
+    "sent_for_approval": _to_publish_source(True),
 }
 # Sources whose entry time is a helper constant (read at call time, never copied).
 _ENTERED: dict[str, Callable[[], str]] = {
@@ -272,10 +298,12 @@ def own_due_params(now: datetime) -> tuple[datetime, datetime]:
 
 
 def items_sql(from_where: str, entered: str, ident: str, label: str, n_params: int,
-              own_due: Optional[str] = None) -> str:
+              own_due: Optional[str] = None, link: Optional[str] = None, type_sql: Optional[str] = None) -> str:
     own = f"({own_due})" if own_due else "NULL::timestamptz"
+    extra = (f", ({link})::text AS item_link" if link else "") + (f", ({type_sql})::text AS item_type" if type_sql
+                                                                  else "")
     return (f"SELECT ({ident})::text AS item_id, ({label})::text AS item_label, ({entered}) AS item_entered, "
-            f"{own} AS item_due {from_where} ORDER BY 3 ASC NULLS LAST, 1 LIMIT ${n_params + 1}")
+            f"{own} AS item_due{extra} {from_where} ORDER BY 3 ASC NULLS LAST, 1 LIMIT ${n_params + 1}")
 
 
 async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any, *, sla_hours: Optional[int],
@@ -299,10 +327,13 @@ async def queue_detail(conn, key: str, group: str, queue_href: str, viewer: Any,
             out["late"], out["due_today"] = int(row["late"] or 0), int(row["due_today"] or 0)
         if limit > 0:
             rows = await conn.fetch(items_sql(from_where, entered, src.ident, label_sql(src, viewer), len(params),
-                                              src.own_due), *params, limit)
+                                              src.own_due, src.link, src.type_sql), *params, limit)
             out["items"] = [item_out(group, sla_hours, now, ident=r["item_id"], label=_label(r["item_label"], src),
-                                     href=src.href(r["item_id"], queue_href), entered=r["item_entered"],
-                                     type_=src.type_, own_due=r.get("item_due")) for r in rows]
+                                     href=(r.get("item_link") if src.link else None) or src.href(r["item_id"],
+                                                                                                  queue_href),
+                                     entered=r["item_entered"],
+                                     type_=(r.get("item_type") if src.type_sql else None) or src.type_,
+                                     own_due=r.get("item_due")) for r in rows]
     except (asyncpg.UndefinedTableError, asyncpg.UndefinedColumnError) as exc:
         logger.warning("open_items_queue_unavailable", queue=key, error=type(exc).__name__)
         return {"late": None, "due_today": None, "items": []}

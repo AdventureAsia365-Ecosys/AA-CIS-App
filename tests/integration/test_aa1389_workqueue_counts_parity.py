@@ -21,6 +21,7 @@ from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
 from api.core.staff_authz import principal_from_role  # noqa: E402
 from api.routers import admin_my_work  # noqa: E402
+from api.services import open_items  # noqa: E402
 from api.services import workqueue_counts as wc  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
@@ -59,7 +60,10 @@ async def test_serve_counts_equal_my_work_for_each_role(conn, role):
     queues = await wc.count_queues(pool, _viewer(role))
     req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)), headers={})
     summary = await admin_my_work.my_work_summary(req, principal_from_role(role))
-    my_work = {t.key: t.count for t in summary.tiles}
+    # AA-1406: a tile is served only in its registry band (a viewer who only watches a publisher queue, e.g. the
+    # content role's aa_content_drafts without master.admin, sees it on Today but another app is not sent it)
+    my_work = {t.key: t.count for t in summary.tiles
+               if open_items.BASE_BAND.get(t.group) == wc.QUEUES.get(t.key)}
     assert [q["key"] for q in queues] == list(my_work)
     assert all(q["available"] for q in queues), queues
     assert {q["key"]: q["counted"] for q in queues} == my_work
@@ -73,8 +77,8 @@ async def test_a_counter_that_writes_is_refused_by_the_database(conn, monkeypatc
         await c.execute("CREATE TEMP TABLE aa1389_probe (x int)")
         return {"count": 1}
 
-    def tiles(perms, role=None, *, is_business_owner=False):
-        out = real(perms, role, is_business_owner=is_business_owner)
+    def tiles(perms, role=None, *, is_business_owner=False, publishes=None):
+        out = real(perms, role, is_business_owner=is_business_owner, publishes=publishes)
         return [dataclasses.replace(out[0], count=writes), *out[1:]]
 
     monkeypatch.setattr(wc, "tiles_for", tiles)

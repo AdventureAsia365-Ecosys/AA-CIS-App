@@ -71,6 +71,7 @@ export const PAGES: VisualPage[] = [
   { slug: "master-content", route: "/admin/master-content", path: "/admin/master-content", auth: "staff" },
   { slug: "overview", route: "/admin/overview", path: "/admin/overview", auth: "staff" },
   { slug: "today", route: "/admin/today", path: "/admin/today", auth: "staff" },   // AA-1254 (was My work)
+  { slug: "today-to-publish", route: "/admin/today/to-publish", path: "/admin/today/to-publish", auth: "staff" },   // AA-1406
   { slug: "notifications", route: "/admin/notifications", path: "/admin/notifications", auth: "staff" },   // AA-1254
   { slug: "photos", route: "/admin/photos", path: "/admin/photos", auth: "staff" },
   { slug: "places", route: "/admin/places", path: "/admin/places", auth: "staff" },

@@ -7,6 +7,9 @@
 // 503 and the drawer keeps its old inline editor (`fallback`). Buttons follow can() (the backend re-checks every call).
 // AA-1217 (S300 audit P0-07): Discard and Unlock ask in the kit ConfirmModal (the tour named, Unlock's reason typed
 // there), not the browser's confirm() / prompt().
+// AA-1406: a role whose Publish goes to an approver (the server's publish_refusal) gets "Send for approval" on the saved
+// draft (POST …/draft/send: a mark and an audit row, never a publish); the approver finds it on Today. A later save
+// takes it back (the note says so).
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -16,6 +19,7 @@ import {
 import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { FIELD } from "../review/messages";
 import { ApprovalNote } from "./ApprovalNote";
+import { SendButton, SentNote, mayHandOver, sentMarkOf, type SentMark } from "./DraftSendControl";
 import { D } from "./tourDraft.messages";
 
 type FieldKey =
@@ -42,6 +46,8 @@ interface DiffOp { op: "equal" | "insert" | "delete"; text: string }
 interface Draft {
   id: string; version_num: number; reason: string | null; editors: string[]; checks_passed: boolean | null;
   fields: Fields;
+  /** AA-1406: set once sent for approval; `current` false after a later save. */
+  sent_for_approval?: SentMark | null;
 }
 interface DraftState {
   live: { id: string; version_num: number; fields: Fields } | null;
@@ -53,7 +59,7 @@ interface DraftState {
   publish_refusal?: string | null;
   publish_refusal_message?: string | null;
 }
-type Busy = "" | "save" | "checks" | "publish" | "discard" | "unlock";
+type Busy = "" | "save" | "checks" | "publish" | "discard" | "unlock" | "send";
 type T = Translator<typeof D.en>;
 
 function asText(v: unknown, list?: boolean): string {
@@ -144,11 +150,13 @@ function FieldBox({ f, value, readOnly, onChange }: {
   );
 }
 
-interface Actions { save: () => void; checks: () => void; refresh: () => void; publish: () => void; discard: () => void }
+interface Actions {
+  save: () => void; checks: () => void; refresh: () => void; publish: () => void; discard: () => void; send: () => void;
+}
 
-function DraftActions({ draft, canEdit, canPublish, dirty, reasonReady, busy, on, t }: {
-  draft: Draft | null; canEdit: boolean; canPublish: boolean; dirty: boolean; reasonReady: boolean; busy: Busy;
-  on: Actions; t: T;
+function DraftActions({ draft, canEdit, canPublish, canSend, dirty, reasonReady, busy, on, t }: {
+  draft: Draft | null; canEdit: boolean; canPublish: boolean; canSend: boolean; dirty: boolean; reasonReady: boolean;
+  busy: Busy; on: Actions; t: T;
 }) {
   const idle = busy === "";
   const passed = draft?.checks_passed === true;
@@ -161,6 +169,8 @@ function DraftActions({ draft, canEdit, canPublish, dirty, reasonReady, busy, on
       )}
       {draft && <DraftOnlyActions canEdit={canEdit} canPublish={canPublish} idle={idle} dirty={dirty} passed={passed}
         publishing={busy === "publish"} on={on} t={t} />}
+      <SendButton draft={draft} canSend={canSend} idle={idle} dirty={dirty} sending={busy === "send"} onSend={on.send}
+        t={t} />
     </div>
   );
 }
@@ -271,6 +281,8 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
   // AA-1407: a Publish the API would refuse is replaced by who approves (the server's publish_refusal)
   const canPublish = showPublish(mayPublish, state.publish_refusal);
   const refusal = noteRefusal(holdsPublishCap(role), state.publish_refusal);
+  // AA-1406: whoever may not publish this draft hands it over (an editing session only; the API re-checks)
+  const canSend = mayHandOver(canEdit, canPublish, state.publish_refusal);
   const [texts, setTexts] = useState<Texts>(() => textsOf(initial));
   const [reason, setReason] = useState(initial.draft?.reason ?? "");
   const [busy, setBusy] = useState<Busy>("");
@@ -290,6 +302,9 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
     checks: () => call("checks", `${url}/generated/${draft?.id}/revalidate`, { method: "POST" },
       () => toast.success(t("checksQueued"), 4000)),
     refresh: reload,
+    send: () => call("send", `${url}/draft/send`, { method: "POST" }, body => {
+      setState(body as DraftState); toast.success(t("sentToast"), 4000);
+    }),
     publish: () => call("publish", `${url}/draft/publish`, { method: "POST" }, body => {
       toast.success(t("published", (body as { version_num: number }).version_num), 5000);
       reload();
@@ -325,8 +340,9 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
             placeholder={t("reasonHint")} />
         </div>
       )}
-      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
+      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish} canSend={canSend}
         dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
+      <SentNote mark={sentMarkOf(draft)} t={t} />
       {draft && refusal && (
         <ApprovalNote code={refusal} serverMessage={state.publish_refusal_message} testId="draft-approval-note" />
       )}

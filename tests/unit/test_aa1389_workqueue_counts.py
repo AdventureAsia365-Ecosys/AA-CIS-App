@@ -85,7 +85,7 @@ def env(monkeypatch):
     counted: list[str] = []
     viewers: list = []
 
-    def fake_tiles(perms, role=None, *, is_business_owner=False):
+    def fake_tiles(perms, role=None, *, is_business_owner=False, publishes=None):
         def counter(key):
             async def _count(conn, viewer):
                 counted.append(key)
@@ -94,7 +94,8 @@ def env(monkeypatch):
                 return {"count": 4, "oldest_at": None, "late": 1, "due_today": 2}
             return _count
         return [dataclasses.replace(t, count=counter(t.key))
-                for t in admin_my_work.tiles_for(perms, role, is_business_owner=is_business_owner)]
+                for t in admin_my_work.tiles_for(perms, role, is_business_owner=is_business_owner,
+                                                 publishes=publishes)]
 
     monkeypatch.setattr(wc, "tiles_for", fake_tiles)
     directory.viewers = viewers
@@ -174,8 +175,8 @@ def test_a_counter_that_fails_answers_unavailable_not_zero(env, monkeypatch):
 
     real = wc.tiles_for
 
-    def failing(perms, role=None, *, is_business_owner=False):
-        tiles = real(perms, role, is_business_owner=is_business_owner)
+    def failing(perms, role=None, *, is_business_owner=False, publishes=None):
+        tiles = real(perms, role, is_business_owner=is_business_owner, publishes=publishes)
 
         async def boom(conn, viewer):
             raise asyncpg.QueryCanceledError("canceling statement due to statement timeout")

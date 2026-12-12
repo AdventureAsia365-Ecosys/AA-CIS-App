@@ -122,10 +122,16 @@ otherwise. Neither preset ever sets the owner flag.
 
 ## Known gaps (follow-ups)
 
-- Sending a finished draft to the business owner is still done outside the system (a "Send for review" step and a
-  "waiting to publish" count on Today are later work). Since AA-1407 she no longer sees Publish, Approve, Promote,
-  Make current or Unpublish buttons the API refuses: each page shows who approves instead (the API's
-  `publish_refusal` on each item, `content_publish` on the session hint).
+- Hand-off (AA-1406, S312): she presses **Send for approval** on a saved tour wording draft (Master Content or the
+  content workspace; `POST /admin/tours/{id}/draft/send`: a mark on the draft and one audit row
+  `tour_version.sent_for_approval`, never a publish). It then waits on the approver's Today as "Sent for your
+  approval" (`content_to_publish`, approve band, `content.publish` holders, never their own draft); her own Today
+  shows "Sent for approval: yours" (watch). A later save of the draft takes it back until she sends it again. Fact
+  drafts wait there as soon as they are saved (no send step); supply copy and AA content drafts are the approvers'
+  own queues (watch on her Today, never counted, never late). Pull only: no bell, e-mail or reminder. Since AA-1407 she
+  no longer sees Publish, Approve, Promote, Make current or Unpublish buttons the API refuses: each page shows who
+  approves instead (the API's `publish_refusal` on each item, `content_publish` on the session hint). Supply copy and
+  AA content have no Send step yet (follow-up if the business owner wants one).
 - The Restore and Set active controls of the Upload page still show for the Content writer; on a published tour a
   click answers 403 "this tour was published, so an administrator or a content lead restores it".
 - The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").

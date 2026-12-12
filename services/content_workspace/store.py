@@ -41,6 +41,7 @@ from typing import Any, Optional
 import structlog
 
 from services.acp_shared.audit_log import write_audit_log
+from services.content_generation import to_publish
 from services.content_workspace import facts as F
 from services.content_workspace import facts_draft as FD
 from services.content_workspace import images as IMG
@@ -519,6 +520,7 @@ async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: 
             if live:                     # AA-1181 d: a published tour's change waits as its facts draft
                 if plan[2]:
                     await _check_images(conn, stored, base)
+                await to_publish.facts_saved(conn, tour_id)   # AA-1406
                 return await FD.save(conn, row, draft, stored=stored, plan=plan, reason=why, actor=actor,
                                      now=_now_iso())
             new_cols, sup, changed, hist_b, hist_a = plan
@@ -533,6 +535,7 @@ async def save_facts(pool, tour_id: str, form: F.FactsIn, *, expected_saved_at: 
                 f"UPDATE silver_aa_internal.raw_tours SET {sets}, manual_facts = ${n + 2}::jsonb, "
                 f"supplier_id = ${n + 3}::uuid WHERE tour_id = $1::uuid",
                 tour_id, *[new_cols[c] for c in cols], json.dumps(stored, ensure_ascii=False), sup)
+            await to_publish.facts_saved(conn, tour_id)   # AA-1406
             revision = await record_raw_revision(conn, tour_id, source="staff_edit", before=hist_b, after=hist_a,
                                                  actor=actor, reason=why)
             await write_audit_log(conn, tenant_id=None, actor=actor, action="raw_tour.manual_facts_saved",
