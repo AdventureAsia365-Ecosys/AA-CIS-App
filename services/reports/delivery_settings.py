@@ -9,6 +9,9 @@ the value in force with ``shared.settings.aget``, never a copied number. The key
 reader check, tests/unit/test_s279_settings_lint.py).
 
 Each banded metric has a green and an amber value; ``HIGHER_IS_BETTER`` says which way the bands run.
+
+AA-1273 (CIS 540): the target of the non-code red rate of each app's deploy workflows (the flaky budget the root
+collector publishes as ``apps[].non_code_red``); one value, no amber band (the issue's target is "under 5 %").
 """
 from __future__ import annotations
 
@@ -68,3 +71,9 @@ CUSTOM_RANGE_MAX_DAYS = "cis.delivery.custom_range_max_days"
 CUSTOM_RANGE_CACHE_ENTRIES = "cis.delivery.custom_range_cache_entries"
 
 RANGE_ALL = (CUSTOM_RANGE_MAX_DAYS, CUSTOM_RANGE_CACHE_ENTRIES)
+
+# AA-1273 (CIS 540): the non-code red rate of an app's deploy workflows is within its target while it stays under this
+# percent (the root collector's tools/delivery/non_code_red.py; the card on Platform › Delivery). MIN_SAMPLE applies.
+NON_CODE_RED_TARGET_PCT = "cis.delivery.non_code_red_target_pct"
+
+NON_CODE_RED_ALL = (NON_CODE_RED_TARGET_PCT,)
