@@ -24,7 +24,7 @@ export const NON_CODE_RED = defineMessages(
     none: "No data",
     causes: (rerun: string, later: string, infra: string) =>
       `${rerun} re-run green · ${later} later run green · ${infra} infra step`,
-    unreadTip: "Runs whose jobs the collector has not read yet: they are left out of the rate, never guessed.",
+    unreadTip: "The Not read yet column counts runs whose jobs the collector has not read yet: they are left out of the rate, never guessed.",
     empty: "The published summary has no non-code red rate yet. It appears after the next run of the root Delivery metrics workflow.",
     overCount: (n: number) => (n === 1 ? "1 app over target" : `${n} apps over target`),
     allWithin: "Every app with enough runs is within target",
@@ -50,7 +50,7 @@ export const NON_CODE_RED = defineMessages(
     none: "Chưa có số liệu",
     causes: (rerun: string, later: string, infra: string) =>
       `${rerun} chạy lại thì qua · ${later} lượt sau thì qua · ${infra} bước hạ tầng`,
-    unreadTip: "Các lượt mà bộ thu thập chưa đọc job: chúng không được tính vào tỷ lệ, không bao giờ đoán.",
+    unreadTip: "Cột Chưa đọc đếm các lượt mà bộ thu thập chưa đọc job: chúng không được tính vào tỷ lệ, không bao giờ đoán.",
     empty: "Bản tóm tắt đã đăng chưa có tỷ lệ đỏ không do code. Số liệu xuất hiện sau lượt chạy kế tiếp của workflow Delivery metrics ở repo gốc.",
     overCount: (n: number) => `${n} app vượt mục tiêu`,
     allWithin: "Mọi app có đủ lượt chạy đều đạt mục tiêu",

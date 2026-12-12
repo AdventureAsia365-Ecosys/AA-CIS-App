@@ -46,17 +46,18 @@ function useColumns(t: NT): ColumnDef<Row, unknown>[] {
     { id: "nonCode", header: t("colNonCode"), cell: ({ row: { original: r } }) => count(r.block?.non_code) },
     { id: "causes", header: t("colCauses"), cell: ({ row: { original: r } }) => (
       <span style={small}>{causes(r.block, t)}</span>) },
-    { id: "unread", header: () => <span style={{ display: "inline-flex", gap: SPACE.xs, alignItems: "center" }}>
-      {t("colUnread")} <InfoTip text={t("unreadTip")} testId="delivery-ncr-unread-tip" /></span>,
-    cell: ({ row: { original: r } }) => count(r.block?.unread) },
+    // a string header: the kit's phone card and column menu name a column by its string header, else by its raw id
+    // (dataTableHeader columnLabel); the column's explanation sits in the card title's InfoTip instead
+    { id: "unread", header: t("colUnread"), cell: ({ row: { original: r } }) => count(r.block?.unread) },
   ], [t]);
 }
 
-/** The card's title: the name, the explanation and a summary badge once any app carries a block. */
+/** The card's title: the name, the explanation (it also says what the Not read yet column counts) and a summary
+ * badge once any app carries a block. */
 function CardTitle({ t, over, any }: { t: NT; over: number; any: boolean }) {
   return (
     <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
-      {t("title")} <InfoTip text={t("tip")} testId="delivery-ncr-tip" />
+      {t("title")} <InfoTip text={`${t("tip")} ${t("unreadTip")}`} testId="delivery-ncr-tip" />
       {any && <span data-testid="delivery-ncr-summary">
         <Badge tone={over ? "danger" : "success"}>{over ? t("overCount", over) : t("allWithin")}</Badge></span>}
     </span>
