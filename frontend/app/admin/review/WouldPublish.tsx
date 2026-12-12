@@ -58,7 +58,7 @@ export function ApproveWouldPublish({ rows, hidden, toast, onDone }: {
   if (hidden || ids.length === 0) return null;
   return (
     <Button variant="primary" size="sm" disabled={m.isPending} title={t("approveTitle", ids.length)}
-      aria-label={t("approveTitle", ids.length)} onClick={() => m.mutate()} data-testid="review-approve-would-publish">
+      aria-label={t("approveTitle", ids.length)} onClick={() => m.mutate()} testId="review-approve-would-publish">
       <CheckCircle size={12} /> {t("approveSelected", ids.length)}
     </Button>
   );
