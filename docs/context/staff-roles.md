@@ -961,6 +961,14 @@ pending review. Its list is `/admin/today/to-publish` (`GET /admin/my-work/conte
 WHERE, `services/content_generation/to_publish.py`). Wait time: `cis.today.sla_hours_content_to_publish` (CIS 540,
 default 48 hours). The peer work-queue relay serves a tile only in its registry band.
 
+**Decided for you (AA-1410 follow-up, S312).** With `cis.content.s1.custom_role_auto_publish` in shadow, a held S1
+run of a custom role whose shadow decision is "would have published" (for the row's own version, not edited since:
+`s1_custom_role_auto.would_publish_sql`) carries a badge on the Review Queue, a filter `?would_publish=1` and, for an
+approver, "Approve N that would have published" on the ticked rows (`POST /admin/review-queue/approve-batch`: each row
+through the normal approve route; refused at once for a role whose approval goes to someone else; one audit row
+`review_queue.batch_approved`). Today's `s1_decided_for_you` (watch, not counted, approvers only) counts the same rows.
+The S1 page's confirm dialog shows the caller's daily AI limit left (`GET /admin/s1/daily-limit`).
+
 **Today (AA-1254, S308; CIS 531 settings only; root ADR 0025 slice 2).** My work is now Today: `/admin/today` is the
 landing page of the roles that landed on My work (admin, content, content_lead, tenant_qa, an `ops.read` custom role);
 `/admin/my-work` redirects there with its query string, and the sign-in keeps the page that was asked for

@@ -37,6 +37,11 @@ export function closedForStatus(status: string, closed: string): string {
   return status === "dismissed" || status === "all" ? closed : "all";
 }
 
+/** AA-1410: Today's "Decided for you" opens the queue on the held runs that would have published (?would_publish=1). */
+export function wouldPublishFromSearch(search: string): boolean {
+  return new URLSearchParams(search).get("would_publish") === "1";
+}
+
 /** AA-1368: the reviewer filter of the page, one select: "all", "me" / "none" (GET ?assignee=) or "late" / "today"
  *  (GET ?due=). A link asks for it with ?assignee=me|none or ?due=late|today (My work's "assigned to you" tile). */
 export const ASSIGN_FILTERS: readonly string[] = ["all", "me", "none", "late", "today"];

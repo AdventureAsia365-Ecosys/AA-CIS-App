@@ -153,6 +153,16 @@
           "path": "/admin/photos",
           "query": {},
           "due": "none"
+        },
+        "s1_decided_for_you": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Decided for you: would have published",
+          "path": "/admin/review",
+          "query": {
+            "would_publish": "1"
+          },
+          "due": "none"
         }
       }
     },

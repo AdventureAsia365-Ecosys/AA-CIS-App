@@ -18,6 +18,7 @@ import { TourDetailPanelV2 } from "../_components/TourDetailPanelV2";
 import { CompareModal } from "../_components/CompareModal";
 import { Pagination } from "../_components/Pagination";
 import AdminLiveWriter from "../_components/AdminLiveWriter";  // AA-667
+import { DailyLimitLine } from "./DailyLimitLine";  // AA-1410: today's AI limit left, before Submit
 import { M } from "./messages";
 
 type T = Translator<typeof M.en>;
@@ -860,10 +861,8 @@ function S1RewritePageInner() {
             title={t("confirmTitle")}
             width={420}
             footer={
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setShowConfirm(false)}>{t("cancel")}</Button>
-                <Button size="sm" variant="primary" onClick={startRun}>{t("yesRun")}</Button>
-              </>
+              <><Button size="sm" variant="ghost" onClick={() => setShowConfirm(false)}>{t("cancel")}</Button>
+                <Button size="sm" variant="primary" onClick={startRun}>{t("yesRun")}</Button></>
             }
           >
             <div style={{ fontSize: TYPE.body, color: K.body, lineHeight: 1.6 }}>
@@ -873,6 +872,7 @@ function S1RewritePageInner() {
               <strong>{modelLabel()}</strong>
               {brandName ? t("brandSuffix", brandName) : ""}{t("continueQ")}
             </div>
+            <DailyLimitLine tours={selectedIds.size} enabled={showConfirm} />
           </Modal>
 
           {/* AA-667: live writing panel (steps + streamed tour fields) for one running tour */}

@@ -165,6 +165,8 @@ export type ReviewItem = {
   // AA-1407: an S1 run held for approval made this row: only an approver closes it (a role that sends content for
   // approval never dismisses it; the server refuses with held_for_approval)
   heldForApproval: boolean;
+  // AA-1410: the shadow auto-publish switch would have published this held run (badge, batch approve)
+  wouldPublish: boolean;
   // AA-1404: the elephant riding of this version was reworded in an edited copy: Approve is refused (it would put the
   // riding back on sale), the copy is published from the review page
   rewordedCopy: RewordedCopy | null;
@@ -258,6 +260,7 @@ export function mapRow(r: any, text: RowText = ROW_TEXT_EN): ReviewItem {
     assignment: objectOrNull<Assignment>(r.assignment),
     closedAutomatically: r.closed_automatically === true,
     heldForApproval: r.held_for_approval === true,
+    wouldPublish: r.would_publish === true,
     rewordedCopy: objectOrNull<RewordedCopy>(r.reworded_copy),
   };
 }

@@ -44,7 +44,9 @@ import { useContentPublishMode } from "../../_kit/useSessionAccess";
 import { modeRefusal } from "@/lib/publishRefusal";
 import { AssignControls } from "./AssignControls";
 import { PolicyCell, RewordedCopyNote } from "./PolicyPassages";
-import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch } from "@/lib/reviewPolicy";
+import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch, wouldPublishFromSearch,
+} from "@/lib/reviewPolicy";
+import { ApproveWouldPublish, WouldPublishBadge, WouldPublishFilter } from "./WouldPublish";
 import { A } from "./assign.messages";
 import type { ReasonCode } from "@/lib/writingReasons";
 import {
@@ -142,7 +144,8 @@ function ClosedBanner({ closed, onClear }: { closed: string; onClear: () => void
 }
 
 /** What a link asked for (?policy=, ?tour_id=; AA-1409 ?status=, ?closed=): the queue's starting filters. */
-interface ReviewLink { policy: string; tourId: string | null; assign: string; status: string; closed: string }
+interface ReviewLink { policy: string; tourId: string | null; assign: string; status: string; closed: string;
+  wouldPublish: boolean }   // AA-1410: ?would_publish=1 (Today's "Decided for you")
 
 /** Dismiss, hidden (AA-1407) on a row held for approval for a role whose approval goes to someone else. */
 function DismissButton({ hidden, disabled, title, label, onClick }: {
@@ -195,6 +198,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const [filterPolicy, setPolicyRaw] = useState(link.policy);
   // AA-1368: the reviewer filter (all | me | none | late | today); ?assignee=me from My work's "assigned to you"
   const [filterAssign, setAssignRaw] = useState(link.assign);
+  const [filterWouldPublish, setWouldPublishRaw] = useState(link.wouldPublish);   // AA-1410
   // AA-739: server-side paging. Any filter change goes back to the first page.
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(25);
@@ -209,6 +213,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const setScore = (v: string) => { setScoreRaw(v); setPageIndex(0); };
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
   const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
+  const setWouldPublish = (v: boolean) => { setWouldPublishRaw(v); setPageIndex(0); };
   const emptyCopy = assignEmpty(filterAssign);
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [clearOnAssign, setClearOnAssign] = useState<(() => void) | null>(null);
@@ -223,7 +228,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // ── Query: the review queue for the selected status ──
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["review-queue", filterStatus, filterCountry, filterScore, filterPolicy, filterAssign, tourFilter, filterClosed,
-      pageIndex, pageSize],
+      filterWouldPublish, pageIndex, pageSize],
     queryFn: () =>
       fetchReviewQueue({
         status: filterStatus,
@@ -235,6 +240,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
         policy: filterPolicy,
         assign: filterAssign,
         closed: filterClosed,
+        wouldPublish: filterWouldPublish,
       }),
     placeholderData: (prev) => prev, // keep the current page visible while the next one loads
     // Poll while any row we kicked off is still present in the queue (AA-719). Reading the live
@@ -411,6 +417,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               {c.row.original.closedAutomatically && (
                 <span title={t("closedAutoTitle")}><Badge tone="neutral">{t("closedAutoLabel")}</Badge></span>
               )}
+              <WouldPublishBadge on={c.row.original.wouldPublish} />
               {pr && <PolicyCell pr={pr} pending={c.row.original.raw?.review_status === "pending"} />}
               <RewordedCopyNote rc={c.row.original.rewordedCopy} />
               {b && (
@@ -664,6 +671,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
               <option value={POLICY_FILTER}>{t("policyFilter", policyCount)}</option>
               <option value={NO_POLICY_FILTER}>{t("noPolicyFilter")}</option>
             </Select>
+            <WouldPublishFilter on={filterWouldPublish} facets={data?.facets} onChange={setWouldPublish}
+              selectStyle={selectStyle} />
             <AssignControls status={filterStatus} value={filterAssign} onChange={setAssign} canAct={canAct}
               selectStyle={selectStyle} onAssignUnassigned={() => setAssignTarget({ allUnassigned: true,
                 view: { policy: filterPolicy, country: filterCountry, score: filterScore, tourId: tourFilter } })} />
@@ -682,6 +691,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
           const skipped = selectedRows.length - retryable.length;
           const noneRetryable = retryable.length === 0;
           return (<>
+            <ApproveWouldPublish rows={selectedRows} hidden={approveRefused} toast={toast}
+              onDone={() => { clearSelection(); invalidate(); }} />
             <Button variant="ghost" size="sm" onClick={() => {
               // the selection stays until the dialog assigns (Cancel keeps it)
               setAssignTarget({ ids: selectedRows.map((r) => r.id) });
@@ -756,9 +767,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
  *  writes the URL itself, so only a navigation changes it); the person's own filter picks hold until then. */
 function ReviewQueueFromUrl() {
   const search = useSearchParams().toString();
-  const link = { ...reviewLinkFromSearch(search), status: statusFromSearch(search), closed: closedFromSearch(search) };
-  return <ReviewQueueInner key={`${link.policy}|${link.tourId ?? ""}|${link.assign}|${link.status}|${link.closed}`}
-    link={link} />;
+  const link = { ...reviewLinkFromSearch(search), status: statusFromSearch(search), closed: closedFromSearch(search),
+    wouldPublish: wouldPublishFromSearch(search) };
+  return <ReviewQueueInner key={`${link.policy}|${link.tourId ?? ""}|${link.assign}|${link.status}|${link.closed}|${
+    link.wouldPublish}`} link={link} />;
 }
 
 export default function AdminReviewPage() {

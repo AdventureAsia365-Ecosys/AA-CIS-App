@@ -319,8 +319,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/usage-explorer/invoices"): SPEND_READ,
     ("GET", "/admin/usage-explorer/views"): SPEND_READ, ("POST", "/admin/usage-explorer/views"): SPEND_READ,
     ("DELETE", "/admin/usage-explorer/views/{view_id}"): SPEND_READ,
-    ("GET", "/admin/usage-explorer/rollup/check"): SPEND_READ,
-    ("POST", "/admin/usage-explorer/rollup/run"): OPS_WRITE,
+    ("GET", "/admin/usage-explorer/rollup/check"): SPEND_READ, ("POST", "/admin/usage-explorer/rollup/run"): OPS_WRITE,
     ("PUT", "/admin/ai-gateway/capacity/{connection_key}/{model_key}"): AI_ADMIN,     # AA-1025 H2: audited
     ("DELETE", "/admin/ai-gateway/capacity/{connection_key}/{model_key}"): AI_ADMIN,  # AA-1025 H2: audited
     # AA-1042 (S268): the Route control tab (order mode, chains, provider order, presets, versions); writes audited
@@ -485,6 +484,7 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
        for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
     ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # AA-1409: admins (they set expire_live_days)
+    ("POST", "/admin/review-queue/approve-batch"): any_of(CONTENT_PUBLISH, REVIEW_ACT),  # AA-1410: would-publish rows
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/generated/{content_id}/revalidate"): CONTENT_WRITE,

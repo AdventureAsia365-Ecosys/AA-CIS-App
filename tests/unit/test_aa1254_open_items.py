@@ -452,7 +452,7 @@ def test_items_is_bounded_by_the_contract(client, query):
 
 def test_backend_and_frontend_give_each_tile_the_same_page():
     src = (REPO / "frontend" / "lib" / "myWork.ts").read_text()
-    paths = dict(re.findall(r'\{ key: "([a-z_]+)", capability: "[a-z_.]+", path: "([^"]+)" \}', src))
+    paths = dict(re.findall(r'\{ key: "([a-z0-9_]+)", capability: "[a-z_.]+", path: "([^"]+)" \}', src))
     assert paths == {t.key: t.path for t in admin_my_work.TILES}
 
 

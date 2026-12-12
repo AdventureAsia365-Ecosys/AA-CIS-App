@@ -235,6 +235,19 @@ async def record(conn: Any, decision: Decision) -> None:
                           actor_type="machine")
 
 
+def would_publish_sql(alias: str = "rq") -> str:
+    """S312 follow-up: the Review Queue row ``alias`` is pending and its held run has a shadow decision
+    :data:`WOULD_PUBLISH` for the row's own version, and nobody edited that version since the decision. One expression
+    for the Review Queue badge and filter (``?would_publish=1``), Today's ``s1_decided_for_you`` and the batch approve
+    (api/routers/admin_pipeline/review_batch.py), so the three always mean the same rows."""
+    return (f"({alias}.review_status = 'pending' AND EXISTS (SELECT 1 FROM acp_shared.audit_log wp"
+            f" WHERE wp.action = '{ACTION}' AND wp.resource_type = 'review_queue'"
+            f" AND wp.resource_id = {alias}.id::text AND wp.details ->> 'decision' = '{WOULD_PUBLISH}'"
+            f" AND wp.details ->> 'version_id' = {alias}.generated_content_id::text"
+            f" AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.generated_content wg"
+            f" WHERE wg.id = {alias}.generated_content_id AND wg.edited_at > wp.created_at)))")
+
+
 __all__ = ["ACTION", "ACTOR", "Decision", "HELD", "LOCKED_MESSAGE", "OUTCOMES", "PUBLISHED", "RULE_VERSION",
            "WOULD_HOLD", "WOULD_PUBLISH", "after_export", "decide_rules", "evaluate", "read_mode", "record",
-           "shadow_problem"]
+           "shadow_problem", "would_publish_sql"]

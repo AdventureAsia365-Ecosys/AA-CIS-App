@@ -83,6 +83,7 @@ QUEUES: dict[str, str] = {
     "sent_for_approval": "watch",
     "place_cards_to_review": "watch",
     "tours_without_cover": "watch",
+    "s1_decided_for_you": "watch",
 }
 # Registry due ``dated`` (AA-1368): the queues whose rows carry their own deadline, so ``late`` and ``due_today`` are
 # counts (the counter answers them); every other key is due ``none`` (null). A test keeps this set in step with the

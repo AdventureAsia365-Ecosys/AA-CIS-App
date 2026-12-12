@@ -26,6 +26,9 @@ says which band it belongs to and whether it counts toward the page's total.
       place_cards_to_review             watch     quality.write      /admin/places/cards?status=auto_checked
       tours_without_cover               watch     photos.write       /admin/photos?tab=tours&cover=missing (S309 UAT
                                                                      D1: the list of those tours, total = the count)
+      s1_decided_for_you                watch     review.act         /admin/review?would_publish=1 (AA-1410: held S1
+                                                                     runs the shadow switch would have published;
+                                                                     only for a viewer who may publish tour content)
 
       Counted by (each next to its page's list query): settings_registry.open_proposals_summary,
       compliance_exceptions.proposed_summary, tenant_erasure.store.awaiting_approval_summary, review_queue_summary
@@ -243,6 +246,11 @@ async def _compliance(conn, _viewer: Viewer) -> dict:
     return await admin_tenant_compliance.summary(conn, state="open")
 
 
+async def _s1_decided_for_you(conn, _viewer: Viewer) -> dict:
+    from api.routers.admin_pipeline import review
+    return await review.review_queue_summary(conn, status="pending", would_publish=True)
+
+
 async def _tours_without_cover(conn, _viewer: Viewer) -> dict:
     from api.routers import admin_photos
     return await admin_photos.tours_without_cover_summary(conn)
@@ -323,6 +331,10 @@ TILES: tuple[Tile, ...] = (
     # Overview, where the number appeared nowhere
     Tile("tours_without_cover", PHOTOS_WRITE, {"cover": "missing", "tab": "tours"}, _tours_without_cover, WATCH,
          counts_toward_total=False, path="/admin/photos"),
+    # AA-1410 follow-up: held S1 runs the shadow auto-publish switch would have published (approvers only; batch
+    # approve on the Review Queue with the same filter)
+    Tile("s1_decided_for_you", REVIEW_ACT, {"would_publish": "1"}, _s1_decided_for_you, WATCH,
+         counts_toward_total=False, path="/admin/review", publish_kind=TOUR),
 )
 CAPABILITIES: tuple[str, ...] = tuple(dict.fromkeys(t.capability for t in TILES))
 # The route also opens to ops.read alone: a custom role with it lands on My work (lib/rbac.ts customLanding).
