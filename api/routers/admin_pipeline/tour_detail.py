@@ -124,11 +124,17 @@ async def get_tour_version_detail(
 async def list_tour_versions(
     tour_id: str, request: Request, x_admin_secret: str = Header(None),
 ):
+    """The tour's versions, newest first. AA-1407: ``publish_refusal`` / ``publish_refusal_message`` on each
+    ``approved`` version (the only state Make current promotes) say whether the caller's promote would be refused (the
+    promote's gate and editors, versions._version_editors + facts_editors); null on every other version."""
+    from api.routers.admin_pipeline._publish import facts_editors, publish_refusal_of, refusal_fields
+    from api.routers.admin_pipeline.versions import _version_editors
     verify_admin_secret(x_admin_secret)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         rows = await conn.fetch("""
-            SELECT gc.id, gc.version_num, gc.model_editorial AS model_id,
+            SELECT gc.id, gc.version_num, gc.model_editorial AS model_id, gc.status::text AS status,
+                   gc.edit_diff, gc.reviewed_by::text AS reviewed_by,
                    qs.score_overall AS quality_score,
                    qs.score_brand, qs.score_seo, qs.score_structure, qs.score_quality,
                    gc.metadata, gc.created_at,
@@ -142,10 +148,18 @@ async def list_tour_versions(
             WHERE gc.tour_id = $1::uuid
             ORDER BY gc.version_num DESC
         """, tour_id)
+        refusals: dict = {}
+        approved = [r for r in rows if r["status"] == "approved"]
+        if approved:
+            facts = await facts_editors(conn, tour_id)
+            for r in approved:
+                refusals[r["id"]] = await publish_refusal_of(conn, request, editors=_version_editors(r) + facts)
 
     return {"versions": [
         {
             "id":                 str(r["id"]),
+            "status":             r["status"],
+            **refusal_fields(refusals.get(r["id"])),
             "version_num":        r["version_num"],
             "model_id":           r["model_id"],
             "quality_score":      float(r["quality_score"]) if r["quality_score"] else None,

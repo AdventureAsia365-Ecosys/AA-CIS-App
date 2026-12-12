@@ -46,5 +46,6 @@ def test_dev_e2e_admin_is_read_only_like_the_api():
 
 
 def test_route_returns_the_callers_hint():
-    out = asyncio.run(router_mod.get_session(principal=_principal("viewer")))
-    assert out.model_dump() == {"role": "viewer", "read_only": True, "reason": "role"}
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=None)))   # the viewer reads no switch
+    out = asyncio.run(router_mod.get_session(request, principal=_principal("viewer")))
+    assert out.model_dump() == {"role": "viewer", "read_only": True, "reason": "role", "content_publish": None}

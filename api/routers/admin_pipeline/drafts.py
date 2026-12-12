@@ -29,7 +29,8 @@ from fastapi import Body, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from api.routers.admin import verify_admin_secret
-from api.routers.admin_pipeline._publish import enforce_publish_gate, facts_editors, human_attest_gate, request_actor
+from api.routers.admin_pipeline._publish import (enforce_publish_gate, facts_editors, human_attest_gate,
+                                                 publish_refusal_of, refusal_fields, request_actor)
 from api.routers.admin_pipeline._shared import logger, router
 from api.routers.admin_pipeline.tour_detail import _record_field_edit_signals
 from api.routers.admin_pipeline.uploads import _lifecycle_http
@@ -120,10 +121,21 @@ async def _read(conn, tour_id: str):
     return draft, live
 
 
-async def _state(conn, tour_id: str) -> dict:
+async def draft_refusal(conn, request: Optional[Request], tour_id: str, draft) -> Optional[str]:
+    """AA-1407: the publish gate's refusal code for this caller on the tour's open draft (the editors the publish
+    counts, :func:`_publish_gate`), or None (no draft, or no request)."""
+    if draft is None or request is None:
+        return None
+    return await publish_refusal_of(conn, request, editors=_draft_editors(draft) + await facts_editors(conn, tour_id))
+
+
+async def _state(conn, tour_id: str, request: Optional[Request] = None) -> dict:
+    """The draft view of a tour. AA-1407: with ``request``, ``publish_refusal`` / ``publish_refusal_message`` say
+    whether the caller's Publish of the open draft would be refused (null: no draft, or it would not)."""
     draft, live = await _read(conn, tour_id)
     live_fields = td.fields_of(live) if live else None
     return {
+        **refusal_fields(await draft_refusal(conn, request, tour_id, draft)),
         "tour_id": tour_id,
         "live": ({"id": live["id"], "version_num": live["version_num"], "fields": live_fields} if live else None),
         "draft": _draft_out(draft),
@@ -143,7 +155,7 @@ async def get_tour_draft(tour_id: str, request: Request, x_admin_secret: str = H
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
         await _tour_exists(conn, tour_id)
-        return await _state(conn, tour_id)
+        return await _state(conn, tour_id, request)
 
 
 _INSERT_DRAFT_SQL = """
@@ -283,7 +295,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
     # AA-1047 W1: the saved text through the REPORT-mode final contract (recorded, never blocks); after the commit.
     async with pool.acquire() as conn:
         await _fc_store.record_s1_exit(conn, draft_id, "human_edit")
-        state = await _state(conn, tour_id)
+        state = await _state(conn, tour_id, request)
     logger.info("tour_draft_saved", tour_id=tour_id, version_id=draft_id, created=created, fields=fields)
     return {**state, "created": created, "checks_required": True}
 

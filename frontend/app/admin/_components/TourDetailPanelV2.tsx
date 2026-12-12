@@ -16,6 +16,7 @@ import Link from "next/link";
 import { CW_PAGE } from "@/lib/contentWorkspace";
 import TourDraftEditor from "./TourDraftEditor";
 import TourFactDraft from "./TourFactDraft";
+import { MakeCurrentButton } from "./MakeCurrentButton";   // AA-1407: who approves instead of a refused promote
 import { D as DRAFT_M } from "./tourDraft.messages";
 import type { TourDetailFull, HistoryRow, VersionContent } from "./tourDetail.types";
 export type { JudgeMeta, TourDetailFull } from "./tourDetail.types";
@@ -542,10 +543,10 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
             onClick={e => { e.stopPropagation(); loadVersion(h.version_num); }}>
             {loadingVersion && isActive ? "…" : t("viewContent")}
           </Button>
-          <Button size="sm" variant="secondary" disabled={promoting}
+          <MakeCurrentButton variant="secondary" disabled={promoting} short testId="history-approval-note"
             onClick={e => { e.stopPropagation(); promoteVersion(h.version_num); }}>
             {promoting ? "…" : t("makeCurrent")}
-          </Button>
+          </MakeCurrentButton>
         </ButtonGroup>
       );
     } },
@@ -796,9 +797,10 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                           </span>
                         )}
                       </div>
-                      <Button size="sm" variant="primary" onClick={() => promoteVersion(selectedVersion.version_num)} disabled={promoting}>
+                      <MakeCurrentButton variant="primary" onClick={() => promoteVersion(selectedVersion.version_num)}
+                        disabled={promoting} testId="version-view-approval-note">
                         {promoting ? t("promoting") : t("makeCurrent")}
-                      </Button>
+                      </MakeCurrentButton>
                     </div>
                     {[
                       { label: t("vName"),        val: selectedVersion.aa_name },

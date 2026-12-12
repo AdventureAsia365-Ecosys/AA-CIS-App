@@ -5,6 +5,7 @@
 // "Review and publish", which opens the confirm step (PublishDialog). When a step is not done the button that follows
 // it stays disabled and the reason is written next to it (never a silent grey button).
 
+import { ApprovalNote } from "../_components/ApprovalNote";
 import { Check, Save, Send } from "lucide-react";
 import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT, type Translator } from "../../_kit";
 import { W } from "./workspace.messages";
@@ -116,13 +117,30 @@ function StatusLine({ phone, reasonOk, status, dirty, reason }: {
   );
 }
 
+/** "Review and publish", or (AA-1407) who approves when the API would refuse the publish. */
+function PublishSlot({ mayPublish, primary, disabled, onReview, refusal, refusalMessage }: {
+  mayPublish: boolean; primary: boolean; disabled: boolean; onReview: () => void;
+  refusal: string | null; refusalMessage: string | null;
+}) {
+  const t = useT(W);
+  if (!mayPublish) return <ApprovalNote code={refusal} serverMessage={refusalMessage} testId="review-approval-note" />;
+  return (
+    <Button variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={onReview}
+      aria-describedby="rv-bar-why">
+      <Send size={13} /> {t("reviewPublish")}
+    </Button>
+  );
+}
+
 export function ActionBar({
   steps, attest, reason, reasonOk, onReason, dirtyCount, draftVersion, busy, canSave, onSave, mayPublish, block,
-  mustFix, onReview,
+  mustFix, onReview, refusal = null, refusalMessage = null,
 }: {
   steps: Steps; attest: boolean; reason: string; reasonOk: boolean; onReason: (v: string) => void;
   dirtyCount: number; draftVersion: number | null; busy: Busy; canSave: boolean; onSave: () => void;
   mayPublish: boolean; block: PublishBlock; mustFix: number; onReview: () => void;
+  /** AA-1407: the server's publish refusal: who approves is shown in place of "Review and publish". */
+  refusal?: string | null; refusalMessage?: string | null;
 }) {
   const t = useT(W);
   const phone = useIsPhone();
@@ -135,12 +153,8 @@ export function ActionBar({
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.sm, flexWrap: "wrap" }}>
         <WhyField reason={reason} reasonOk={reasonOk} onReason={onReason} />
         <SaveButton primary={saveFirst} busy={busy} canSave={canSave} onSave={onSave} />
-        {mayPublish && (
-          <Button variant={saveFirst ? "secondary" : "primary"} disabled={busy !== null || !reviewOpens(block)}
-            onClick={onReview} aria-describedby="rv-bar-why">
-            <Send size={13} /> {t("reviewPublish")}
-          </Button>
-        )}
+        <PublishSlot mayPublish={mayPublish} primary={!saveFirst} disabled={busy !== null || !reviewOpens(block)}
+          onReview={onReview} refusal={refusal} refusalMessage={refusalMessage} />
       </div>
       <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
         reason={mayPublish ? barReason(t, block, mustFix) : null} />

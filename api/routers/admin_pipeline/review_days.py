@@ -23,9 +23,9 @@ from typing import Any, Optional
 from fastapi import Body, Header, HTTPException, Request
 
 from api.routers.admin import verify_admin_secret
-from api.routers.admin_pipeline._publish import MASTER_TENANT_ID, attest_inputs
+from api.routers.admin_pipeline._publish import MASTER_TENANT_ID, attest_inputs, refusal_fields
 from api.routers.admin_pipeline._shared import _as_list, _is_uuid, router
-from api.routers.admin_pipeline.drafts import AttestBody, publish_open_draft
+from api.routers.admin_pipeline.drafts import AttestBody, draft_refusal, publish_open_draft
 from api.services import content_publish_gate as gate
 from services.content_generation import tour_draft as td
 from services.quality import human_attest
@@ -47,7 +47,8 @@ _REVIEW_SQL = f"""
 """
 _OPEN_DRAFT_SQL = f"""
     SELECT gc.id::text AS id, gc.version_num, gc.parent_version_num, gc.edit_reason, gc.edited_at, gc.metadata,
-           gc.human_edited, gc.revalidate_passed, {", ".join(f"gc.{f}" for f in td.DRAFT_FIELDS)}
+           gc.human_edited, gc.revalidate_passed, gc.author_id, gc.edit_diff, gc.reviewed_by::text AS reviewed_by,
+           {", ".join(f"gc.{f}" for f in td.DRAFT_FIELDS)}
       FROM silver_aa_internal.generated_content gc
      WHERE gc.tour_id = $1::uuid AND gc.status = 'draft' AND gc.origin = 'human'
      ORDER BY gc.version_num DESC LIMIT 1
@@ -119,7 +120,10 @@ def _source_days(source: dict) -> list[dict]:
             for first, last, text in source_day_blocks(field_text(source.get("itineraries")))]
 
 
-async def _workspace(conn: Any, review_id: str) -> dict:
+async def _workspace(conn: Any, review_id: str, request: Optional[Request] = None) -> dict:
+    """The review workspace. AA-1407: ``publish_refusal`` / ``publish_refusal_message`` say whether the caller's
+    Publish to Master of this review's edited copy would be refused (the gate of publish_open_draft, with the open
+    draft's editors); null when it would not, or when there is no edited copy yet and the caller may publish."""
     if not _is_uuid(review_id):
         raise HTTPException(status_code=404, detail="review not found")
     row = await conn.fetchrow(_REVIEW_SQL, review_id, MASTER_TENANT_ID)
@@ -151,6 +155,8 @@ async def _workspace(conn: Any, review_id: str) -> dict:
         "notes": _notes(row["failure_summary"], row["issues"]),
         "human_attest_publish": await human_attest.attest_on(conn),
         "two_person_publish": await gate.switch_on(conn),
+        **refusal_fields(await draft_refusal(conn, request, row["tour_id"], draft if mine else {
+            "edit_diff": None, "author_id": None, "reviewed_by": None})),
     }
 
 
@@ -159,7 +165,7 @@ async def _workspace(conn: Any, review_id: str) -> dict:
 async def admin_review_findings(review_id: str, request: Request, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
-        return await _workspace(conn, review_id)
+        return await _workspace(conn, review_id, request)
 
 
 # ── Publish to Master ───────────────────────────────────────────────────────────────────────────────────────────

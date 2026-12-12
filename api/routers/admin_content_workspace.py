@@ -184,11 +184,21 @@ async def link_tours(request: Request, body: LinkBody):
 
 @router.get("/tours/{tour_id}", summary="A tour in the content workspace")
 async def get_tour(tour_id: str, request: Request):
+    """AA-1407: an open facts draft carries ``publish_refusal`` / ``publish_refusal_message``: whether the caller's
+    Publish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal)."""
     _uuid(tour_id)
     try:
-        return await store.read_tour(request.app.state.pool, tour_id)
+        view = await store.read_tour(request.app.state.pool, tour_id)
     except store.WorkspaceError as e:
         _raise(e)
+    if view.get("facts_draft"):
+        from api.routers.admin_pipeline._publish import refusal_fields
+        from api.routers.admin_pipeline.fact_drafts import fact_draft_refusal
+        from services.content_workspace import facts_draft as fd
+        async with request.app.state.pool.acquire() as conn:
+            code = await fact_draft_refusal(conn, request, await fd.open_draft(conn, tour_id))
+        view["facts_draft"] = {**view["facts_draft"], **refusal_fields(code)}
+    return view
 
 
 @router.get("/tours/{tour_id}/impact", summary="Who a publish of the tour reaches (agencies, TripPlanner, Booking)")

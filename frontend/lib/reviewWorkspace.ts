@@ -12,6 +12,7 @@
 //   - dayChanges / fieldChanges / wordDiff: the before / after of each changed day and field, shown in the confirm
 //     step, so a stray word typed by mistake is seen before it goes live.
 
+import { noteRefusal, showPublish } from "./publishRefusal.ts";
 import type { ReviewFinding, ReviewWorkspace, Severity, Span } from "./reviewDays";
 
 // ── Spans in edited text ─────────────────────────────────────────────────────────────────────────────────────────
@@ -155,6 +156,8 @@ export type AccessInput = {
   draftConflict: boolean;
   /** The review's status (pending, approved, rejected, superseded, dismissed, ...). */
   reviewStatus: string;
+  /** AA-1407: the server's publish refusal for this caller (lib/publishRefusal.ts); undefined from an older API. */
+  publishRefusal?: string | null;
 };
 
 /** A review the API has closed (published, approved, rejected, superseded, dismissed) is never edited again: a save
@@ -164,13 +167,18 @@ export function reviewClosed(status: string): boolean {
 }
 
 /** What the signed-in person may do on this review (the BFF and the API check every call again). */
-export function workspaceAccess(a: AccessInput): { readOnly: boolean; closed: boolean; canLabel: boolean; mayPublish: boolean } {
+export function workspaceAccess(a: AccessInput): {
+  readOnly: boolean; closed: boolean; canLabel: boolean; mayPublish: boolean; refusal: string | null;
+} {
   const closed = reviewClosed(a.reviewStatus);
+  const holds = !closed && (a.canAct || a.canPublish);
   return {
     readOnly: closed || !a.canWrite || a.draftConflict,
     closed,
     canLabel: a.canAct,
-    mayPublish: !closed && (a.canAct || a.canPublish),
+    // AA-1407: a refused publish is replaced by the note that says who approves (`refusal`)
+    mayPublish: showPublish(holds, a.publishRefusal),
+    refusal: noteRefusal(holds, a.publishRefusal),
   };
 }
 

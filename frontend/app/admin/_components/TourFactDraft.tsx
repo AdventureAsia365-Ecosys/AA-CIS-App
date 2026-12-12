@@ -16,7 +16,9 @@ import {
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
+import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { can } from "@/lib/rbac";
+import { ApprovalNote } from "./ApprovalNote";
 import { D } from "./tourDraft.messages";
 
 interface FactField { field: string; before: unknown; after: unknown; current: unknown; stale: boolean }
@@ -24,7 +26,11 @@ interface FactDraft {
   id: number; author: string; reason: string; stale: string[]; fields: FactField[]; kind?: "sheet" | "workspace";
   version?: string | null;   // a content workspace draft: the version a publish carries (AA-1181 d)
 }
-interface FactState { draft: FactDraft | null; two_person_publish: boolean; price_editable: boolean; hand_made?: boolean }
+interface FactState {
+  draft: FactDraft | null; two_person_publish: boolean; price_editable: boolean; hand_made?: boolean;
+  // AA-1407: the publish gate's answer for this caller on the open draft (null: Publish passes the gate)
+  publish_refusal?: string | null; publish_refusal_message?: string | null;
+}
 
 function show(v: unknown): string {
   if (v == null || v === "") return "—";
@@ -95,6 +101,9 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
     if (ok) act("DELETE", t("factDiscarded"));
   };
   const publishOff = busy || draft.stale.length > 0 || (state.hand_made === true && draft.kind !== "workspace");
+  // AA-1407: a Publish the API would refuse is replaced by who approves (the server's publish_refusal)
+  const holdsPublish = holdsPublishCap(role);
+  const refusal = noteRefusal(holdsPublish, state.publish_refusal);
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.lg }}>
       {confirmDialog}
@@ -104,7 +113,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
       <DataTable<FactField> tableId="tour-fact-draft" data={draft.fields} columns={columns} getRowId={f => f.field}
         searchable={false} paginate={false} compact />
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: SPACE.sm }}>
-        {can(role, "content.publish") || can(role, "review.act") ? (
+        {showPublish(holdsPublish, state.publish_refusal) ? (
           <Button variant="primary" disabled={publishOff} onClick={() => act("POST", t("factPublished"))}>
             {t("factPublish")}
           </Button>
@@ -113,6 +122,9 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
           <Button variant="secondary" disabled={busy} onClick={() => discard()}>{t("factDiscard")}</Button>
         ) : null}
       </div>
+      {refusal && (
+        <ApprovalNote code={refusal} serverMessage={state.publish_refusal_message} testId="fact-draft-approval-note" />
+      )}
     </div>
   );
 }

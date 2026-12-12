@@ -68,6 +68,10 @@ export type ReviewWorkspace = {
   notes: string[];
   human_attest_publish: boolean;
   two_person_publish: boolean;
+  /** AA-1407: the publish gate's answer for this caller (null: Publish to Master would pass the gate); missing from
+   *  an older API. */
+  publish_refusal?: string | null;
+  publish_refusal_message?: string | null;
 };
 
 /** The itinerary with `edits` ({day index: new body}, PREAMBLE: new preamble) and `titles` ({day index: new title})

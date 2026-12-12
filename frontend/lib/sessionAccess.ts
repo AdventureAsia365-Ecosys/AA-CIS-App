@@ -10,6 +10,10 @@ export interface SessionHint {
   read_only: boolean;
   /** AA-1157: "view_as" = the owner's read-only "view as a lower role" session. */
   reason: "role" | "e2e" | "view_as" | null;
+  /** AA-1407: how the content publish gate treats this session, for list pages (Review Queue Approve, Make current):
+   *  "approval_required" (a role that sends content for approval), "two_person_required" (no content.publish while
+   *  two-person publishing is on), "publishes"; null without a publish capability; missing from an older API. */
+  content_publish?: "publishes" | "approval_required" | "two_person_required" | null;
 }
 
 /** The API's answer when it has one; otherwise (pending, failed) the role cookie's own rule. */

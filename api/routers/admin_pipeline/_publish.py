@@ -157,18 +157,32 @@ def price_read_only() -> HTTPException:
                          detail="Prices are entered by the pricing team (Reference prices), not on the tour")
 
 
+async def publish_refusal_of(conn: Any, request: Request, *, editors: Iterable[Optional[str]] = ()) -> Optional[str]:
+    """AA-1407: the refusal code :func:`enforce_publish_gate` would raise for this caller and these ``editors``, or
+    None: ``approval_required`` (a custom role without content.publish, whatever the switch), and with
+    cis.content.publish_two_person on, ``two_person_required`` (no content.publish) or ``same_person`` (the caller is
+    one of ``editors``). Reads the switch in ``conn`` (fails closed). The GET payloads carry it as ``publish_refusal``
+    so the UI shows who approves instead of a button the API refuses; the publish routes raise it."""
+    perms, custom = request_perms(request), request_is_custom(request)
+    switch = await gate.switch_on(conn)
+    if not switch and not gate.needs_approval(perms, custom):
+        return None
+    actor = request_actor(request)
+    wrote = actor if actor != "admin" and actor in {e for e in editors if e} else None
+    return gate.refusal(switch=switch, perms=perms, actor=actor, author=wrote, custom=custom)
+
+
+def refusal_fields(code: Optional[str]) -> dict:
+    """AA-1407: the two display fields of a refusal code: ``publish_refusal`` and ``publish_refusal_message``."""
+    return {"publish_refusal": code, "publish_refusal_message": gate.MESSAGES[code] if code else None}
+
+
 async def enforce_publish_gate(conn: Any, request: Request, *, editors: Iterable[Optional[str]] = ()) -> None:
     """403 when cis.content.publish_two_person is on and the caller may not publish this version: no content.publish
     (``two_person_required``), or the caller wrote it (``same_person``; ``editors`` = everyone who wrote it). Reads
     the switch in ``conn`` (fails closed). AA-1393: a custom role without content.publish gets ``approval_required``
-    whatever the switch."""
-    perms, custom = request_perms(request), request_is_custom(request)
-    switch = await gate.switch_on(conn)
-    if not switch and not gate.needs_approval(perms, custom):
-        return
-    actor = request_actor(request)
-    wrote = actor if actor != "admin" and actor in {e for e in editors if e} else None
-    code = gate.refusal(switch=switch, perms=perms, actor=actor, author=wrote, custom=custom)
+    whatever the switch. AA-1407: the decision is :func:`publish_refusal_of` (one rule for the 403 and the flag)."""
+    code = await publish_refusal_of(conn, request, editors=editors)
     if code is not None:
         raise HTTPException(status_code=403, detail={"code": code, "message": gate.MESSAGES[code]},
                             headers={"X-Error-Code": code})
@@ -207,9 +221,16 @@ def refuse_reworded(gate_row: Any, review_id: str) -> None:
 
 
 async def _review_publish_editors(conn: Any, request: Request, review_id: str, tenant_id: str) -> None:
+    await enforce_publish_gate(conn, request, editors=await review_editors(conn, review_id, tenant_id))
+
+
+async def review_editors(conn: Any, review_id: str, tenant_id: str) -> list:
+    """The editors the publish gate counts for a Review Queue row's version (its draft editors, its last hand editor,
+    and a hand-made tour's facts writers since the last publish); [] and no read while the two-person switch is off
+    (the gate then counts nobody). Shared by the approve (:func:`review_publish_gate`) and the AA-1407 flag."""
     from services.content_generation import tour_draft as td
     if not await gate.switch_on(conn):
-        return await enforce_publish_gate(conn, request)
+        return []
     row = await conn.fetchrow("""
         SELECT gc.reviewed_by::text AS reviewed_by, gc.edit_diff, rq.tour_id::text AS tour_id
           FROM silver_aa_internal.review_queue rq
@@ -221,7 +242,7 @@ async def _review_publish_editors(conn: Any, request: Request, review_id: str, t
         editors.append(f"admin:{row['reviewed_by']}")
     if row is not None:
         editors += await facts_editors(conn, row["tour_id"])
-    await enforce_publish_gate(conn, request, editors=editors)
+    return editors
 
 
 _REVIEW_DISMISS_SQL = """

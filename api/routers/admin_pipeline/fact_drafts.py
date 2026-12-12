@@ -39,7 +39,8 @@ import asyncpg
 from fastapi import Header, HTTPException, Request
 
 from api.routers.admin import verify_admin_secret
-from api.routers.admin_pipeline._publish import enforce_publish_gate, may_edit_price, price_read_only, request_actor
+from api.routers.admin_pipeline._publish import (enforce_publish_gate, may_edit_price, price_read_only,
+                                                 publish_refusal_of, refusal_fields, request_actor)
 from api.routers.admin_pipeline._shared import logger, router
 from api.services import content_publish_gate as gate
 from services.acp_shared.audit_log import write_audit_log
@@ -159,7 +160,17 @@ async def get_fact_draft(tour_id: str, request: Request, x_admin_secret: str = H
             raise HTTPException(status_code=404, detail=f"Tour {tour_id} not found")
         return {"tour_id": tour_id, "draft": await _fd_draft_out(conn, tour_id, d, current),
                 "two_person_publish": await gate.switch_on(conn), "price_editable": may_edit_price(request),
-                "hand_made": await key_is_hand_made(conn, tour_id)}
+                "hand_made": await key_is_hand_made(conn, tour_id),
+                **refusal_fields(await fact_draft_refusal(conn, request, d))}
+
+
+async def fact_draft_refusal(conn, request: Request, d) -> Optional[str]:
+    """AA-1407: the publish gate's refusal code for this caller on the open fact draft ``d`` (the editors its publish
+    counts: a sheet draft's author, a workspace draft's editors), or None (no draft, or it would not refuse)."""
+    if d is None:
+        return None
+    wrote = await cw_draft.editors(conn, d) if cw_draft.is_workspace(d) else [d["author"]]
+    return await publish_refusal_of(conn, request, editors=wrote)
 
 
 async def _fd_draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:

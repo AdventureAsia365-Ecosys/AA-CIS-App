@@ -121,6 +121,9 @@ export interface Entity {
 export interface Detail {
   entity: Entity; versions: Version[]; current_draft: Version | null; published: Version | null;
   diff_base_version: number | null; diff: string[]; media: Media[]; edit_in_booking_path: string;
+  // AA-1407: the gate's answer for this caller (null: the call passes; missing from an older API)
+  publish_refusal?: string | null; publish_refusal_message?: string | null; republish_refusal?: string | null;
+  unpublish_refusal?: string | null; unpublish_refusal_message?: string | null;
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -48,7 +48,7 @@ async function fetchRow(reviewId: string, tourId: string, lang: "en" | "vi"): Pr
 function accessOf(role: string, ws: ReviewWorkspace) {
   return workspaceAccess({
     canWrite: can(role, "content.write"), canAct: can(role, "review.act"), canPublish: can(role, "content.publish"),
-    draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status,
+    draftConflict: !!ws.draft_conflict, reviewStatus: ws.review_status, publishRefusal: ws.publish_refusal,
   });
 }
 
@@ -199,9 +199,9 @@ function toggled(s: Set<string>, c: string, on: boolean): Set<string> {
   return next;
 }
 
-function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, onChanged, onPublished, queryKey }: {
+function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusal, onChanged, onPublished, queryKey }: {
   ws: ReviewWorkspace; row: ReviewItem | null; readOnly: boolean; closed: boolean; canLabel: boolean;
-  mayPublish: boolean; onChanged: () => Promise<void>; onPublished: (p: Published) => Promise<void>;
+  mayPublish: boolean; refusal: string | null; onChanged: () => Promise<void>; onPublished: (p: Published) => Promise<void>;
   queryKey: readonly unknown[];
 }) {
   const t = useT(W);
@@ -264,7 +264,8 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, onChan
         <ActionBar steps={stepStates(stepIn)} attest={ws.human_attest_publish} reason={ed.reason} reasonOk={ed.reasonOk}
           onReason={ed.setReason} dirtyCount={ed.dirtyCount} draftVersion={ws.draft?.version_num ?? null} busy={act.busy}
           canSave={act.busy === null && ed.dirty && ed.reasonOk} onSave={save} mayPublish={mayPublish} block={block}
-          mustFix={mustFix} onReview={() => setDialog(true)} />
+          mustFix={mustFix} onReview={() => setDialog(true)} refusal={refusal}
+          refusalMessage={ws.publish_refusal_message} />
       )}
       {dialog && (
         <PublishDialog open onClose={() => setDialog(false)} ws={ws} days={diff.days} fields={diff.fields} codes={codes}
