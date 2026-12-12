@@ -8,7 +8,8 @@ Covers, without a database:
 - the two-person switch moves a built-in content role's review tiles to watch (read only when it decides);
 - the peer relay serves a tile only in its registry band;
 - the mark: current only while the text hash and the last save match; a save flags it changed; the copy of a base
-  version strips it; the counter's FROM / WHERE excludes pending Review Queue tours and the viewer's own drafts;
+  version strips it; the counter's FROM / WHERE excludes a wording draft whose base version waits in the Review Queue
+  (never a fact draft) and the viewer's own drafts;
 - the Send route: 404 without a draft, 409 no_changes, one mark + one audit row, idempotent, never a publish.
 The counts on Postgres: tests/integration/test_aa1406_content_to_publish_pg.py. Invented ids only.
 """
@@ -233,9 +234,12 @@ def test_the_save_flags_the_mark_and_a_new_draft_never_inherits_it():
     assert "metadata = {to_publish.WITHDRAW}" in open(drafts.__file__).read()   # the draft save's UPDATE
 
 
-def test_the_counter_excludes_pending_review_tours_trashed_tours_and_own_drafts():
+def test_the_counter_excludes_drafts_of_a_pending_review_version_trashed_tours_and_own_drafts():
     sql = " ".join(to_publish.TO_PUBLISH_FROM.split())
     assert "rq.review_status = 'pending'" in sql and "NOT EXISTS" in sql
+    # only the review's own version: a draft from another version and every fact draft (base_num NULL) still count
+    assert "rv.id = rq.generated_content_id" in sql and "rv.version_num = tp.base_num" in sql
+    assert "gc.parent_version_num AS base_num" in sql and "d.created_at, NULL::smallint" in sql
     assert "rt.deleted_at IS NULL" in sql
     assert "tp.sent_by IS DISTINCT FROM $1::text" in sql and "tp.sent_by = $1::text" in sql
     assert "IS NOT DISTINCT FROM gc.edited_at" in sql

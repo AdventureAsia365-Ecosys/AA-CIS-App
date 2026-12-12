@@ -3,7 +3,8 @@
 The writer saves a wording draft (PUT /admin/tours/{id}/draft), presses Send (POST .../draft/send): one mark in the
 draft's metadata and one audit row; the approver's count goes up by one. A later save takes the mark back (count
 down); a new draft never inherits a mark; a workspace facts save marks it changed. Every open fact draft counts with
-no send step. A tour with a pending Review Queue row (an elephant-riding hold) is never counted. The viewer's own
+no send step. A wording draft from a version with a pending Review Queue row (an elephant-riding hold) is published
+from the review and not counted; a draft from another version and every fact draft still count. The viewer's own
 drafts are left out of their count and are their "Sent for approval" list. The list route reads the same FROM / WHERE
 (count = list length).
 
@@ -210,6 +211,42 @@ async def test_an_elephant_hold_is_not_counted(conn):
     assert tour_id not in await _ids(conn, actor=W_ACTOR, mine=True)
     # pull only: the send wrote no notification for the tour
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.notifications WHERE entity_id = $1", tour_id) == 0
+
+
+async def _pending_review(conn, tour_id: str, version_num: int, summary: str = "POLICY_ELEPHANT_RIDING") -> None:
+    gc = await conn.fetchval("SELECT id FROM silver_aa_internal.generated_content WHERE tour_id = $1::uuid "
+                             "AND version_num = $2", tour_id, version_num)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, failure_summary, "
+        "score_overall, review_status) VALUES ($1::uuid, $2, $3, $4, 4.0, 'pending')", tour_id, gc, MASTER, summary)
+
+
+@pytest.mark.asyncio
+async def test_a_draft_from_the_live_version_counts_while_a_newer_version_waits_in_review(conn):
+    tour_id = await _tour(conn)
+    # a held S1 run: v2 waits in the Review Queue, the live version is still v1
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_summary, "
+        "status) VALUES ($1::uuid, $2, 2, 'Tarnwick Valley Walk', 'Three slow days', 'hitl')",
+        tour_id, MASTER)
+    await _pending_review(conn, tour_id, 2, "zz held run")
+    saved = await _save(conn, tour_id, "Three calm days in Tarnwick")
+    assert saved["draft"]["base_version_num"] == 1
+    await _send(conn, tour_id)
+    assert tour_id in await _ids(conn), "not in the Review Queue (its review is of v2), so it waits on Today"
+    assert tour_id in await _ids(conn, actor=W_ACTOR, mine=True)
+
+
+@pytest.mark.asyncio
+async def test_a_fact_draft_counts_on_a_tour_with_a_pending_review(conn):
+    tour_id = await _tour(conn)
+    await _pending_review(conn, tour_id, 1)
+    before = await _count(conn)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, fields, before, after, resolutions, author, "
+        "reason, status) VALUES ($1::uuid, ARRAY['duration'], '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, $2, "
+        "'zz the walk is now four days', 'draft')", tour_id, W_ACTOR)
+    assert await _count(conn) == before + 1 and tour_id in await _ids(conn)
 
 
 @pytest.mark.asyncio

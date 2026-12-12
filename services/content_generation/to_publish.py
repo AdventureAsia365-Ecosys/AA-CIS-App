@@ -18,8 +18,12 @@ What waits (``TO_PUBLISH_FROM``, parameters ``$1`` the viewer's actor ``admin:<i
 - a human wording draft (status 'draft', origin 'human') with a current mark, entered when it was sent;
 - every open fact draft (raw_tour_fact_draft status 'draft', from a sheet or the content workspace), entered when it
   was created: a fact draft needs no send step (it is a change of facts an approver publishes anyway);
-- never a trashed tour, and never a tour with a pending Review Queue row: elephant-riding policy rows and held S1 runs
-  stay in the Review Queue tiles only, so nothing shows twice and a policy row is never pushed to the business owner;
+- never a trashed tour, and never a wording draft whose base version has a pending Review Queue row: that draft is
+  published from the review (Publish to Master takes the human draft whose parent is the review's version), so it
+  shows in the Review Queue tiles only and nothing shows twice; an elephant-riding policy row or a held S1 run is a
+  review row of a version, never an item here. A wording draft from another version (say the live one while a newer
+  version waits in review) and every fact draft are not in the Review Queue, so they always count here: nothing
+  that was sent disappears from every queue;
 - ``mine`` false: everything except what the viewer sent or wrote (an own draft is not an approval, whatever the
   two-person switch says); ``mine`` true: only that (the writer's "Sent for approval" watch row). A viewer without a
   verified company sign-in (NULL actor) excludes nothing and owns nothing.
@@ -62,20 +66,22 @@ TO_PUBLISH_FROM = f"""
       FROM (
             SELECT '{WORDING}'::text AS kind, gc.id::text AS item_id, gc.tour_id,
                    gc.metadata->'{MARK_KEY}'->>'by' AS sent_by,
-                   (gc.metadata->'{MARK_KEY}'->>'at')::timestamptz AS entered_at
+                   (gc.metadata->'{MARK_KEY}'->>'at')::timestamptz AS entered_at, gc.parent_version_num AS base_num
               FROM silver_aa_internal.generated_content gc
              WHERE gc.status = 'draft' AND gc.origin = 'human' AND gc.metadata ? '{MARK_KEY}'
                AND NOT coalesce((gc.metadata->'{MARK_KEY}'->>'changed')::boolean, false)
                AND (gc.metadata->'{MARK_KEY}'->>'edited_at')::timestamptz IS NOT DISTINCT FROM gc.edited_at
             UNION ALL
-            SELECT '{FACTS}'::text, d.id::text, d.tour_id, d.author, d.created_at
+            SELECT '{FACTS}'::text, d.id::text, d.tour_id, d.author, d.created_at, NULL::smallint
               FROM silver_aa_internal.raw_tour_fact_draft d
              WHERE d.status = 'draft'
            ) tp
       JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = tp.tour_id
      WHERE rt.deleted_at IS NULL
        AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.review_queue rq
-                        WHERE rq.tour_id = tp.tour_id AND rq.review_status = 'pending')
+                         JOIN silver_aa_internal.generated_content rv ON rv.id = rq.generated_content_id
+                        WHERE rq.tour_id = tp.tour_id AND rq.review_status = 'pending'
+                          AND rv.version_num = tp.base_num)
        AND CASE WHEN $2::boolean THEN tp.sent_by = $1::text
                 ELSE ($1::text IS NULL OR tp.sent_by IS DISTINCT FROM $1::text) END
 """
