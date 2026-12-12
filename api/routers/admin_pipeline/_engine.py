@@ -579,6 +579,7 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
     summary = {**result, "hard_block_codes": sorted(_surviving_hard_codes(result)),
                "publishable": _is_publishable(result)}
     kw = dict(tour_id=req.tour_id, version_id=str(version_id), started_by=req.started_by, result=summary)
+    decision = None
     if mode == "on":
         decision = await _auto.evaluate(conn, mode=mode, **kw)
         if decision.publish:
@@ -593,7 +594,7 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
         await _enqueue_review(conn, req.tour_id, version_id, result, failure_summary=HELD_FOR_APPROVAL_SUMMARY,
                               held=True)
         if mode != "off":
-            decision = await _auto.evaluate(conn, mode=mode, **kw)
+            decision = decision or await _auto.evaluate(conn, mode=mode, **kw)
             if decision.decision == _auto.WOULD_PUBLISH:
                 outcome = "held_would_publish"
             await _auto.record(conn, decision)   # last in the transaction (QRY-4)

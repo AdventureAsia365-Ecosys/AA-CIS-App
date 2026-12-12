@@ -64,7 +64,7 @@ async def s1_seo_prefetch(req: S1SeoPrefetchRequest, request: Request, x_admin_s
         raise HTTPException(status_code=422, detail="tour_ids is empty")
     tour_ids = req.tour_ids[:1000]
     # AA-1410: the S1 page prefetches exactly the tours it is about to rewrite (DataForSEO spend), so they count.
-    await s1_daily_cap.enforce(request.app.state.pool, request, len(tour_ids))
+    await s1_daily_cap.enforce(_pool(request), request, len(tour_ids))
     # AA-1410: the verified person, never the forwarded header alone (the daily limit counts by it).
     job_id, created = await enqueue(
         request.app.state.pool, "s1_seo_prefetch",
@@ -79,7 +79,7 @@ async def s1_daily_limit(request: Request, tours: int = Query(1, ge=0, le=1000),
     for a role the limit does not cover; else tours used / max / left, USD used / max, when it resets (00:00 UTC) and
     whether ``tours`` more would be allowed (with the plain message when not). A read of the caller's own usage."""
     verify_admin_secret(x_admin_secret)
-    return (await s1_daily_cap.check(request.app.state.pool, request, tours)).out()
+    return (await s1_daily_cap.check(_pool(request), request, tours)).out()
 
 
 @router.post("/run-tour-async")
@@ -96,7 +96,7 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     from shared.jobs.registry import enqueue
 
     # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate).
-    await s1_daily_cap.enforce(request.app.state.pool, request, 1)
+    await s1_daily_cap.enforce(_pool(request), request, 1)
     actor = request_actor(request)
     # AA-1393: the server decides whether the run waits for approval (never the body); the job carries it.
     # AA-1410: and who started it (the auto-publish switch's audit row names them).
@@ -244,7 +244,7 @@ async def submit_s1_batch_endpoint(req: S1BatchSubmitRequest, request: Request,
         raise HTTPException(status_code=409, detail={"code": "human_locked", "skipped_locked": locked,
                                                      "message": "Every tour of this batch is locked by a hand edit"})
     # AA-1410: a custom role's daily AI limit, before submit_s1_batch starts the Bedrock billing.
-    await s1_daily_cap.enforce(request.app.state.pool, request, len(tour_ids))
+    await s1_daily_cap.enforce(_pool(request), request, len(tour_ids))
     actor = request_actor(request)
     try:
         submit = await submit_s1_batch(

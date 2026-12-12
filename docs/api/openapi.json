@@ -52900,6 +52900,82 @@
         ]
       }
     },
+    "/admin/s1/daily-limit": {
+      "get": {
+        "description": "AA-1410: the caller's daily AI limit for S1 runs, from the same decision the S1 routes apply: ``applies`` false\nfor a role the limit does not cover; else tours used / max / left, USD used / max, when it resets (00:00 UTC) and\nwhether ``tours`` more would be allowed (with the plain message when not). A read of the caller's own usage.",
+        "operationId": "s1_daily_limit_admin_s1_daily_limit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tours",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 1000,
+              "minimum": 0,
+              "title": "Tours",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "S1 Daily Limit",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
     "/admin/s1/seo-prefetch": {
       "post": {
         "description": "AA-653: enqueue one `s1_seo_prefetch` job for the tours about to be rewritten, so their\nDataForSEO data is bought in shared tasks (and reused for a year) instead of per tour.",
