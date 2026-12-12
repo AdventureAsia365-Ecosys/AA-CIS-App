@@ -501,6 +501,9 @@ class TourRunRequest(BaseModel):
     # route overwrites it; hidden from the OpenAPI schema). True: an approved run waits in the Review Queue for an
     # administrator or a content lead instead of the S1 auto publish. Carried in the s1_rewrite job payload.
     hold_for_approval: SkipJsonSchema[bool] = False
+    # AA-1410: who started the run (admin:<id>, set by the server like hold_for_approval, never read from a body): the
+    # auto-publish switch's audit row (services/content_generation/s1_custom_role_auto.py) names them.
+    started_by: SkipJsonSchema[Optional[str]] = None
 
     @model_validator(mode="before")
     @classmethod

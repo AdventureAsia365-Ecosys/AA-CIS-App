@@ -11,6 +11,7 @@ from shared.llm_client import call_log as _call_log  # AA-1058: the tour every S
 from shared.llm_client import run_cap
 from shared.llm_client.errors import is_llm_access_denied
 from services.content_generation import s1_checkpoint as _ckpt  # AA-993 G2
+from services.content_generation import s1_custom_role_auto as _auto  # AA-1410: the auto-publish switch
 from shared.secrets import get_database_url  # AA-838 D9: default application_name
 from shared.tour_liveness import SourceNotLiveError
 from api.services import content_publish_gate as _gate  # AA-1393: the held row's summary
@@ -474,9 +475,11 @@ async def _execute_run_tour(
         # AA-211: audit-aware publish gate (see _is_publishable).
         status = "approved" if _is_publishable(result) else "pending"
         _route = bool(version_id) and not _ckpt.done(checkpoint, "routed")   # AA-993 G2: not routed before a release
+        outcome = None   # AA-1410: the plain result the S1 page shows (s1_custom_role_auto.OUTCOMES)
         if _route and status == "approved":
-            await _route_approved(conn, req, version_id, result)   # AA-1393: auto publish, or held for approval
+            outcome = await _route_approved(conn, req, version_id, result)   # AA-1393: auto publish, or held
         elif _route and status == "pending":
+            outcome = "held_check"
             # AA-212: route blocked / low-quality tour to HITL review_queue (idempotent enqueue).
             try:
                 await _enqueue_review(conn, req.tour_id, version_id, result)
@@ -541,6 +544,8 @@ async def _execute_run_tour(
             "fix_pass_applied":   result.get("fix_pass_applied", False),
             "fix_pass_fields":    result.get("fix_pass_fields", []),
             "fallback_used":    result.get("fallback_used", False),  # AA-233
+            "outcome":            outcome,                                       # AA-1410
+            "outcome_detail":     _auto.OUTCOMES.get(outcome) if outcome else None,
         }
     finally:
         await conn.close()
@@ -554,7 +559,7 @@ _HOLD_SQL = """
 """
 
 
-async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -> None:
+async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -> str:
     """An approved S1 version: the auto publish, unless the run was started by a role that sends tour content for
     approval (``req.hold_for_approval``, set by the server from the caller's role, AA-1393). Then the version leaves
     'approved' for 'hitl' (as every other refused automatic exit does) and enters the Review Queue 'pending', even for a
@@ -562,26 +567,51 @@ async def _route_approved(conn, req: TourRunRequest, version_id, result: dict) -
     A hand-made and a sheet tour alike, whatever the two-person switch. Both writes in one transaction, and an error
     is NOT swallowed (unlike the pending path): a 'hitl' version without its Review Queue row would wait unseen, so the
     run fails and _run_tour_safe retries it (idempotent: the UPDATE needs 'approved', the enqueue skips a pending
-    row)."""
+    row).
+
+    AA-1410: the auto-publish switch of such a run (services/content_generation/s1_custom_role_auto.py, shipped as
+    shadow; 'on' is locked). Shadow: the hold above, unchanged, plus one audit row of what 'on' would do, written last
+    in the same transaction (an evaluation error is recorded, never raised). 'On' (unreachable in AA-1410): the S1 auto
+    publish when every rule passes, else the hold. Returns the run's outcome (s1_custom_role_auto.OUTCOMES key)."""
     if not req.hold_for_approval:
         return await _auto_publish(conn, req, version_id, result)
-    logger.info("s1_export_held_for_approval", tour_id=req.tour_id, version_id=str(version_id))
+    mode = await _auto.read_mode(conn)
+    summary = {**result, "hard_block_codes": sorted(_surviving_hard_codes(result)),
+               "publishable": _is_publishable(result)}
+    kw = dict(tour_id=req.tour_id, version_id=str(version_id), started_by=req.started_by, result=summary)
+    if mode == "on":
+        decision = await _auto.evaluate(conn, mode=mode, **kw)
+        if decision.publish:
+            outcome = await _auto_publish(conn, req, version_id, result)
+            async with conn.transaction():
+                await _auto.record(conn, _auto.after_export(decision, outcome))
+            return outcome
+    logger.info("s1_export_held_for_approval", tour_id=req.tour_id, version_id=str(version_id), switch=mode)
+    outcome = "held_for_approval"
     async with conn.transaction():
         await conn.execute(_HOLD_SQL, str(version_id))
         await _enqueue_review(conn, req.tour_id, version_id, result, failure_summary=HELD_FOR_APPROVAL_SUMMARY,
                               held=True)
+        if mode != "off":
+            decision = await _auto.evaluate(conn, mode=mode, **kw)
+            if decision.decision == _auto.WOULD_PUBLISH:
+                outcome = "held_would_publish"
+            await _auto.record(conn, decision)   # last in the transaction (QRY-4)
+    return outcome
 
 
-async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> None:
+async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> str:
     """The S1 auto publish of an approved version (moved out of _execute_run_tour, AA-1146): the expected refusals
     (a hand-locked Master, the elephant-riding policy, a dead source, a hand-made tour that is incomplete or whose facts
-    a person wrote while two-person publishing is on) are warnings, never errors."""
+    a person wrote while two-person publishing is on) are warnings, never errors. AA-1410: returns the outcome
+    (``published``, ``held_hand_made`` or ``held_check``)."""
     from services.export.handler import process_export
     from services.tour_lifecycle.policy import PolicyReviewRequiredError
     from services.content_generation.human_lock import HumanLockedError
     from services.content_workspace.store import HandMadeRefusal
     try:
         await process_export(str(version_id), contract_exit="auto_publish")
+        return "published"
     except HumanLockedError as _locked:
         # AA-1146: a person locked this Master (a published hand edit); an automatic publish leaves it as it
         # is. process_export moved the version approved -> hitl. Expected, not an error.
@@ -604,6 +634,7 @@ async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> 
             await _enqueue_review(conn, req.tour_id, version_id, result, failure_summary=str(_hand_made))
         except Exception as _rq_err:
             logger.warning("review_queue_enqueue_failed", tour_id=req.tour_id, error=str(_rq_err))
+        return "held_hand_made"
     except SourceNotLiveError as _dead:
         # AA-986: the source was trashed / superseded while S1 ran. An expected refusal, not an error
         # (no Sentry event): process_export already moved the version approved → hitl; file the
@@ -616,6 +647,7 @@ async def _auto_publish(conn, req: TourRunRequest, version_id, result: dict) -> 
             logger.warning("review_queue_enqueue_failed", tour_id=req.tour_id, error=str(_rq_err))
     except Exception as _exp_err:
         logger.error("export_failed", tour_id=req.tour_id, error=str(_exp_err))
+    return "held_check"
 
 
 async def _sonnet_upgrade(tour: dict, *, tour_id: str, **kwargs) -> Optional[dict]:

@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -2701,6 +2701,154 @@
      "lower": "Tắt: không có nhắc việc hằng ngày; người duyệt chỉ thấy tour của mình khi mở My work hoặc Review Queue.",
      "when": "Tắt khi nhắc việc trở thành nhiễu, ví dụ khi cả nhóm đã xử lý hàng chờ mỗi ngày.",
      "example": "Với mặc định (bật), người duyệt có 4 tour bị giữ, 1 tour trễ hạn, thấy một nhắc việc trên chuông mỗi sáng."
+    }
+   }
+  },
+  {
+   "key": "cis.content.s1.custom_role_auto_publish",
+   "app": "cis",
+   "area": "content",
+   "label": "Automatic publishing of a custom staff role's rewrites",
+   "description": "What happens to a tour rewrite a custom staff role started when it passed every check. off: it waits in the Review Queue for an administrator or a content lead. shadow: it waits the same way, and one audit row (action s1.custom_role_auto_decision, system actor) records whether it would have published, so approvers can see and approve those rows together. on: it publishes through the S1 automatic publish when every rule passes (no elephant-riding hit, not hand-made, no person changed the source since the last approval by a person, under the daily automatic publish count); on is refused until the business owner signs it off, the 30-tour audit is done and Dup Review refuses Replace or Update on live tours for this role. Moving it toward on needs a second administrator; moving it toward off does not. Read by services/content_generation/s1_custom_role_auto.py.",
+   "value_type": "enum",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": [
+    "off",
+    "shadow",
+    "on"
+   ],
+   "default_value": "shadow",
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether a tour rewrite started by a custom staff role, such as the content writer, may go live without an approver when it passed every check. Today it always waits for an approver; shadow only marks the rewrites that would have gone live.",
+     "raise": "Moving toward on lets clean rewrites go live without waiting, but nobody reads them first. On stays locked until the business owner signs it off and the checks behind it are done; the move needs a second administrator.",
+     "lower": "Off keeps every rewrite waiting for an approver and stops marking the ones that would have gone live. Lowering takes effect on your own approval.",
+     "when": "Keep shadow while the business owner approves tour content; use the marks to see how often the checks agree with the approvers before anyone proposes on.",
+     "example": "With shadow, a clean rewrite waits in the Review Queue marked as would have published; with off, it waits with no mark."
+    },
+    "vi": {
+     "what": "Một lượt viết lại tour do vai trò nhân viên tuỳ chỉnh (ví dụ người viết nội dung) bắt đầu có được lên bán mà không cần người duyệt khi đã qua mọi kiểm tra hay không. Hiện tại nó luôn chờ người duyệt; shadow chỉ đánh dấu những lượt lẽ ra đã lên bán.",
+     "raise": "Chuyển về phía on cho phép lượt viết lại sạch lên bán không phải chờ, nhưng không ai đọc trước. On bị khoá tới khi chủ doanh nghiệp ký duyệt và các kiểm tra đi kèm đã xong; việc chuyển cần một quản trị viên thứ hai.",
+     "lower": "Off giữ mọi lượt viết lại chờ người duyệt và không đánh dấu những lượt lẽ ra đã lên bán nữa. Giảm có hiệu lực khi chính bạn duyệt.",
+     "when": "Giữ shadow trong khi chủ doanh nghiệp còn duyệt nội dung tour; dùng các dấu để xem kiểm tra tự động đồng ý với người duyệt thường xuyên tới đâu trước khi ai đó đề xuất on.",
+     "example": "Với shadow, một lượt viết lại sạch chờ trong Review Queue kèm dấu lẽ ra đã lên bán; với off, nó chờ mà không có dấu."
+    }
+   }
+  },
+  {
+   "key": "cis.content.s1.custom_role_auto_publish_daily_max",
+   "app": "cis",
+   "area": "content",
+   "label": "Automatic publishes per person per day (custom staff role)",
+   "description": "Only used while automatic publishing of a custom staff role's rewrites is on: the most of that person's rewrites that may go live without an approver per UTC day (reset 00:00 UTC); the next one waits in the Review Queue. Counted from the s1.custom_role_auto_decision audit rows with decision published. Raising it needs a second administrator; lowering it does not. Read by services/content_generation/s1_custom_role_auto.py. 0-25 tours.",
+   "value_type": "int",
+   "unit": "tours/day",
+   "min_value": 0,
+   "max_value": 25,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Once automatic publishing is on, how many of one person's clean rewrites may go live in a day without an approver. Until then it has no effect.",
+     "raise": "More clean rewrites go live the same day, but more text reaches customers before anyone reads it. A raise needs a second administrator to approve it.",
+     "lower": "Fewer rewrites go live unread and the rest wait for an approver. Lowering takes effect on your own approval.",
+     "when": "Set it before automatic publishing is switched on, and raise it only after the approvers have checked a sample of the tours that went live on their own.",
+     "example": "With 5, the first five clean rewrites of her day go live and the sixth waits in the Review Queue."
+    },
+    "vi": {
+     "what": "Khi đã bật xuất bản tự động, số lượt viết lại sạch của một người được lên bán trong một ngày mà không cần người duyệt. Trước khi bật, giá trị này không có tác dụng.",
+     "raise": "Nhiều lượt viết lại sạch lên bán ngay trong ngày hơn, nhưng nhiều nội dung tới khách hơn trước khi có người đọc. Tăng cần một quản trị viên thứ hai duyệt.",
+     "lower": "Ít lượt viết lại lên bán khi chưa ai đọc hơn, phần còn lại chờ người duyệt. Giảm có hiệu lực khi chính bạn duyệt.",
+     "when": "Đặt trước khi bật xuất bản tự động, và chỉ tăng sau khi người duyệt đã kiểm một mẫu các tour tự lên bán.",
+     "example": "Với 5, năm lượt viết lại sạch đầu tiên trong ngày của cô ấy lên bán và lượt thứ sáu chờ trong Review Queue."
+    }
+   }
+  },
+  {
+   "key": "cis.content.s1.custom_role_daily_usd",
+   "app": "cis",
+   "area": "content",
+   "label": "AI spend a custom staff role may start per day",
+   "description": "The most AI spend (USD) the S1 jobs one person with a custom staff role started today may reach before a new start is refused, per UTC day (reset 00:00 UTC). Spend is the shared.llm_call_log and shared.dfs_call_log cost of that person's S1 jobs of the day (tour rewrite, batch ingest, SEO prefetch). Checked as spent so far before anything is queued; a run already started finishes, so the overshoot is bounded by the per-run cap times the tours still allowed. An unreadable ledger refuses the start. Raising it needs a second administrator; lowering it does not. Read by services/content_generation/s1_daily_cap.py. 0-30 USD.",
+   "value_type": "usd",
+   "unit": "USD/day",
+   "min_value": 0,
+   "max_value": 30,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most AI money the tour rewrites one person with a custom staff role started today may cost. Once it is reached, new rewrites are refused until 00:00 UTC (07:00 in Vietnam).",
+     "raise": "More rewrites fit in a day, but one person can spend more company money without anyone looking first. A raise needs a second administrator to approve it.",
+     "lower": "A day's AI bill stays smaller, but her rewrites may stop before the tour limit is reached. Lowering takes effect on your own approval.",
+     "when": "Raise it when the tour limit is raised and the cost of a usual rewrite is known; lower it when the cost report shows rewrites getting more expensive.",
+     "example": "With 10 USD and rewrites costing about 0.60 USD each, she reaches the tour limit of 10 first; at 2 USD a rewrite she is stopped after about five."
+    },
+    "vi": {
+     "what": "Số tiền AI tối đa mà các lượt viết lại tour do một người có vai trò nhân viên tuỳ chỉnh bắt đầu hôm nay được tiêu. Khi chạm mức này, lượt viết lại mới bị từ chối tới 00:00 UTC (07:00 giờ Việt Nam).",
+     "raise": "Một ngày chứa được nhiều lượt viết lại hơn, nhưng một người có thể tiêu nhiều tiền công ty hơn mà chưa ai xem trước. Tăng cần một quản trị viên thứ hai duyệt.",
+     "lower": "Hoá đơn AI mỗi ngày nhỏ hơn, nhưng việc viết lại có thể dừng trước khi chạm giới hạn số tour. Giảm có hiệu lực khi chính bạn duyệt.",
+     "when": "Tăng khi đã tăng giới hạn số tour và đã biết chi phí một lượt viết lại thông thường; giảm khi báo cáo chi phí cho thấy lượt viết lại đắt lên.",
+     "example": "Với 10 USD và mỗi lượt viết lại khoảng 0,60 USD, cô ấy chạm giới hạn 10 tour trước; nếu mỗi lượt 2 USD thì dừng sau khoảng năm lượt."
+    }
+   }
+  },
+  {
+   "key": "cis.content.s1.custom_role_max_tours",
+   "app": "cis",
+   "area": "content",
+   "label": "Tour rewrites a custom staff role may start per day",
+   "description": "How many tours one person with a custom staff role (for example the content writer) may send to the S1 rewrite per UTC day (reset 00:00 UTC). Counted per person from the S1 jobs they started today: one per tour rewrite and the tour list of a batch; a job cancelled before it started does not count. Checked before anything is queued or paid on every S1 entry point (single run, queued run, Regenerate, batch submit, SEO prefetch); over the limit the start is refused with a plain message. Built-in roles and the machine are not limited here. Raising it needs a second administrator; lowering it does not. 0 stops these runs. Read by services/content_generation/s1_daily_cap.py. 0-25 tours.",
+   "value_type": "int",
+   "unit": "tours/day",
+   "min_value": 0,
+   "max_value": 25,
+   "allowed_values": null,
+   "default_value": 10,
+   "scope_kind": "platform",
+   "impact": "high",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 30,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The most tours one person with a custom staff role, such as the content writer, may send to the AI rewrite in one day. The day resets at 00:00 UTC (07:00 in Vietnam).",
+     "raise": "She can rewrite more tours a day without waiting, but the AI bill of a day can grow. A raise needs a second administrator to approve it.",
+     "lower": "Spend stays smaller and each day's work is easier to check, but larger batches wait for the next day. Lowering takes effect on your own approval.",
+     "when": "Raise it once her held tours are being approved quickly and the daily spend stays well under the USD limit; lower it when the Review Queue grows faster than it is approved.",
+     "example": "With 10, she can start ten tour rewrites today; the eleventh is refused with a message saying when the limit resets."
+    },
+    "vi": {
+     "what": "Số tour tối đa một người có vai trò nhân viên tuỳ chỉnh (ví dụ người viết nội dung) được gửi cho AI viết lại trong một ngày. Ngày tính lại lúc 00:00 UTC (07:00 giờ Việt Nam).",
+     "raise": "Cô ấy viết lại được nhiều tour hơn mỗi ngày mà không phải chờ, nhưng chi phí AI của một ngày có thể tăng. Tăng cần một quản trị viên thứ hai duyệt.",
+     "lower": "Chi phí nhỏ hơn và việc của mỗi ngày dễ kiểm hơn, nhưng lô lớn phải chờ sang ngày sau. Giảm có hiệu lực khi chính bạn duyệt.",
+     "when": "Tăng khi các tour đang chờ của cô ấy được duyệt nhanh và chi phí mỗi ngày còn xa giới hạn USD; giảm khi Review Queue dài ra nhanh hơn tốc độ duyệt.",
+     "example": "Với 10, hôm nay cô ấy bắt đầu được mười lượt viết lại tour; lượt thứ mười một bị từ chối kèm thông báo khi nào giới hạn được tính lại."
     }
    }
   },

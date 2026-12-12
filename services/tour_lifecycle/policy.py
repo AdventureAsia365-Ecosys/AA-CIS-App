@@ -7,7 +7,8 @@ Review Queue use for that rule; the writes of the status columns stay in service
 - ``master_hits`` / ``version_hits``: the detector (``services/quality/elephant_policy.scan``) over a live Master's
   published text, or a version's stored text, plus the tour's raw source (the same fields and country rule as S1);
 - ``human_approved``: a person approved this version in the Review Queue (a ``review_queue`` row of the version with
-  ``review_status = 'approved'``; the approve claims that row before it publishes);
+  ``review_status = 'approved'``; the approve claims that row before it publishes). AA-1410: a row whose
+  ``reviewed_by`` starts with ``system:`` (an automatic actor) never counts as a person; NULL (older rows) still does;
 - ``policy_approved``: a person approved this version's own policy review (an approved row that carries the policy
   marker): the hold refuses such a version (409 ``policy_approved``) and the one-time script leaves it out, so a
   re-run never undoes a person's approval;
@@ -57,9 +58,17 @@ _VERSION_SQL = f"""
 
 SOURCE_SQL = f"SELECT {_SOURCE_COLUMNS} FROM silver_aa_internal.raw_tours rt WHERE rt.tour_id = $1::uuid"
 
-_APPROVED_SQL = """
+# AA-1410: an approval is a person's only when its reviewer is not an automatic ``system:`` actor (NULL = older rows,
+# a person). So a system approval can never lift an elephant-riding hold or count as human.
+def not_system_reviewer_sql(alias: str = "") -> str:
+    col = f"{alias}.reviewed_by" if alias else "reviewed_by"
+    return f"coalesce({col}, '') NOT LIKE 'system:%'"
+
+
+_APPROVED_SQL = f"""
     SELECT EXISTS (SELECT 1 FROM silver_aa_internal.review_queue
-                    WHERE generated_content_id = $1::uuid AND review_status = 'approved') AS ok
+                    WHERE generated_content_id = $1::uuid AND review_status = 'approved'
+                      AND {not_system_reviewer_sql()}) AS ok
 """
 
 
@@ -67,7 +76,8 @@ _APPROVED_SQL = """
 def policy_approved_sql(version_expr: str) -> str:
     """SQL boolean: the version ``version_expr`` has an approved S1 policy review (never NULL)."""
     return (f"EXISTS (SELECT 1 FROM silver_aa_internal.review_queue a WHERE a.generated_content_id = {version_expr}"
-            f" AND a.review_status = 'approved' AND {policy_review.row_is_policy_sql('a')})")
+            f" AND a.review_status = 'approved' AND {not_system_reviewer_sql('a')}"
+            f" AND {policy_review.row_is_policy_sql('a')})")
 
 
 _POLICY_APPROVED_SQL = f"SELECT {policy_approved_sql('$1::uuid')} AS ok"
@@ -186,4 +196,5 @@ async def ensure_policy_review(conn, tour_id, version_id, hits: list[dict], *,
 __all__ = ["HELD_MASTER_VERSION_SQL", "MASTER_SCAN_COLUMNS", "MASTER_SCAN_FROM", "POLICY_APPROVED", "POLICY_HOLD",
            "POLICY_HOLD_MIGRATION", "POLICY_REVIEW_REQUIRED", "PolicyReviewRequiredError", "SOURCE_SQL",
            "ensure_policy_review", "held_master_version", "hits_from_row", "human_approved", "master_hits",
+           "not_system_reviewer_sql",
            "policy_approved", "policy_approved_sql", "refusal_message", "source_row", "version_hits"]

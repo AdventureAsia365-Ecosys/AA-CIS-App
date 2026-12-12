@@ -104,7 +104,8 @@ _LATEST_SQL = f"""
 # The open proposals the page lists (one WHERE for the list and the My work tile, AA-1190).
 OPEN_WHERE = "v.key LIKE $1 AND v.status = 'proposed'"
 _OPEN_SQL = f"SELECT {_ROW_COLS} FROM shared.setting_value v WHERE {OPEN_WHERE} ORDER BY v.proposed_at"
-OPEN_SUMMARY_SQL = f"SELECT v.key, v.proposed_by, v.proposed_at FROM shared.setting_value v WHERE {OPEN_WHERE}"
+OPEN_SUMMARY_SQL = (f"SELECT v.key, v.proposed_by, v.proposed_at, v.value::text AS value_text "
+                    f"FROM shared.setting_value v WHERE {OPEN_WHERE}")
 # AA-1096 (S280): the approved tenant values in force of every tenant-scoped key, one row per (key, tenant): the page
 # counts them on the row and names each tenant's value (the reader's own resolution order: latest in force wins).
 _TENANT_SQL = """
@@ -270,20 +271,63 @@ async def open_proposals(conn: Any, *, viewer: Optional[str] = None) -> list[tup
             continue
         if d.app not in PAGE_APPS:  # the Booking tab links to Booking's own page; the CRM keeps its own registry
             continue
-        if viewer is not None and r["proposed_by"] == viewer and await _own_refused(conn, d, switches):
+        if viewer is not None and r["proposed_by"] == viewer and await _own_refused(
+                conn, d, switches, value=_proposed_value(r)):
             continue
         out.append((r, d))
     return out
 
 
-async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool]) -> bool:
+_UNKNOWN = object()
+
+
+def _proposed_value(r: Any) -> Any:
+    """The proposed value of an open-proposal row (``value_text``), or :data:`_UNKNOWN` when the row has none."""
+    try:
+        raw = r["value_text"]
+    except (KeyError, IndexError):
+        return _UNKNOWN
+    return _json(raw) if raw is not None else _UNKNOWN
+
+
+async def _value_in_force(conn: Any, d: Definition) -> Any:
+    """The approved platform value of ``d`` in force, read in the caller's transaction (the definition's default when
+    none); :data:`_UNKNOWN` on a read error (the caller fails closed)."""
+    try:
+        async with conn.transaction():
+            row = await conn.fetchrow(_TWO_PERSON_SQL, d.key)
+    except Exception as exc:  # noqa: BLE001 — fail closed
+        logger.warning("settings_value_in_force_read_failed", key=d.key, error=repr(exc)[:200])
+        return _UNKNOWN
+    return _json(row["value_text"]) if row is not None else d.default_value
+
+
+async def _loosens_money_limit(conn: Any, d: Definition, value: Any) -> bool:
+    """AA-1410: does this proposal raise a money limit of the custom-role S1 runs (a higher tours / USD / auto-publish
+    count, or the auto-publish switch toward 'on')? Then its proposer may never approve it alone, whatever
+    cis.settings.two_person_approval says; lowering stays a recorded self-approval (stopping spend must be easy). An
+    unknown proposed value or an unreadable value in force counts as a raise (fail closed)."""
+    from services.content_generation import s1_custom_role_settings as s1_keys
+
+    if d.key not in s1_keys.SECOND_PERSON_TO_LOOSEN:
+        return False
+    if value is _UNKNOWN:
+        return True
+    before = await _value_in_force(conn, d)
+    return before is _UNKNOWN or s1_keys.loosens(d.key, before, value)
+
+
+async def _own_refused(conn: Any, d: Definition, switches: dict[str, bool], *, value: Any = _UNKNOWN) -> bool:
     """Would :func:`_decide` refuse its proposer's approval of ``d`` (409 second_person_required)? The same predicate;
-    ``switches`` caches the two switch reads for one summary."""
+    ``switches`` caches the two switch reads for one summary. ``value``: the proposed value (AA-1410, the money limits
+    of :func:`_loosens_money_limit`)."""
     if d.approval != "maker_checker":
         return False
     if "two_person" not in switches:
         switches["two_person"] = await two_person_on(conn)
     if switches["two_person"]:
+        return True
+    if await _loosens_money_limit(conn, d, value):
         return True
     if d.key != _PUBLISH_TWO_PERSON_KEY:
         return False
@@ -326,11 +370,13 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     ``cis.spend.llm_reconcile_billing_view_changes`` (AA-1279, CIS 524): connection keys with a ``changed_on`` date and
     an optional ``trust_after_days``. ``cis.platform.mail_role_mailboxes`` (AA-1384, CIS 529): one plain address per
     role (technical, agency, supplier) and copy_roles a list of those roles.
-    ``cis.content.review.policy_reword_hint`` (AA-1404, CIS 537): one line per two-letter language, English required."""
+    ``cis.content.review.policy_reword_hint`` (AA-1404, CIS 537): one line per two-letter language, English required.
+    ``cis.content.s1.custom_role_auto_publish`` (AA-1410, CIS 538): 'on' is refused while it is locked."""
     from api.services import aws_budget_settings, cost_statement_settings
     from shared import mail_roles
     from services.acp_content_writing import ai_disclosure_setting
     from services.llm_cost import reconcile_settings
+    from services.content_generation import s1_custom_role_auto, s1_custom_role_settings
     from services.quality import policy_reword, review_settings
 
     checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
@@ -338,6 +384,7 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
               reconcile_settings.VIEW_CHANGES: reconcile_settings.value_problem,
               mail_roles.KEY: mail_roles.value_problem,
               review_settings.POLICY_REWORD_HINT: policy_reword.hint_problem,
+              s1_custom_role_settings.AUTO_PUBLISH: s1_custom_role_auto.shadow_problem,
               **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None
@@ -574,6 +621,14 @@ async def two_person_on(conn: Any) -> bool:
     return value is not False
 
 
+def _second_person_why(d: Definition) -> str:
+    from services.content_generation import s1_custom_role_settings as s1_keys
+
+    if d.key in s1_keys.SECOND_PERSON_TO_LOOSEN:
+        return "raising a daily AI limit or the automatic publishing switch needs a second administrator"
+    return "two-person approval is on"
+
+
 async def _decide(conn: Any, d: Definition, proposal: dict, *, actor: str, approve: bool,
                   note: Optional[str]) -> tuple[dict, tuple[str, dict]]:
     """Decide ``proposal`` inside the caller's transaction; returns the row and the audit row (action, details) the
@@ -588,8 +643,8 @@ async def _decide(conn: Any, d: Definition, proposal: dict, *, actor: str, appro
         # The flag itself is maker_checker (CIS 407): while it is on, the one person it checks cannot turn it off.
         # AA-1146 D1 (S285): the content publish switch is the same: while it is on, changing it needs a second person
         # whatever cis.settings.two_person_approval says. AA-1190: one predicate with the My work tile (_own_refused).
-        if await _own_refused(conn, d, {}):
-            raise SettingsError(409, f"{d.label} needs a second person to approve (two-person approval is on)",
+        if await _own_refused(conn, d, {}, value=proposal["value"]):
+            raise SettingsError(409, f"{d.label} needs a second person to approve ({_second_person_why(d)})",
                                 "second_person_required")
         self_approved = True
     status = "approved" if approve else "rejected"
