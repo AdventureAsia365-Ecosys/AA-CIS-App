@@ -63,13 +63,14 @@ async def s1_seo_prefetch(req: S1SeoPrefetchRequest, request: Request, x_admin_s
     if not req.tour_ids:
         raise HTTPException(status_code=422, detail="tour_ids is empty")
     tour_ids = req.tour_ids[:1000]
-    # AA-1410: the S1 page prefetches exactly the tours it is about to rewrite (DataForSEO spend), so they count.
-    await s1_daily_cap.enforce(_pool(request), request, len(tour_ids))
-    # AA-1410: the verified person, never the forwarded header alone (the daily limit counts by it).
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_seo_prefetch",
-        {"tour_ids": tour_ids, "tenant_id": req.tenant_id},
-        created_by=request_actor(request))
+    # AA-1410: the S1 page prefetches exactly the tours it is about to rewrite (DataForSEO spend), so they count. The
+    # person's limit is held until the job row commits (parallel starts of one person cannot all pass).
+    async with s1_daily_cap.reserve(request.app.state.pool, request, len(tour_ids)) as (_decision, db):
+        # AA-1410: the verified person, never the forwarded header alone (the daily limit counts by it).
+        job_id, created = await enqueue(
+            db, "s1_seo_prefetch",
+            {"tour_ids": tour_ids, "tenant_id": req.tenant_id},
+            created_by=request_actor(request))
     return {"job_id": job_id, "created": created}
 
 
@@ -95,8 +96,6 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     from fastapi.responses import JSONResponse
     from shared.jobs.registry import enqueue
 
-    # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate).
-    await s1_daily_cap.enforce(_pool(request), request, 1)
     actor = request_actor(request)
     # AA-1393: the server decides whether the run waits for approval (never the body); the job carries it.
     # AA-1410: and who started it (the auto-publish switch's audit row names them).
@@ -109,9 +108,12 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     # Dedup key = tour + batch (AA-1024 A2: model_tier left the request, so it left the key), so a double-click or an
     # overlapping wave reuses the in-flight job instead of writing a 2nd version.
     idem = f"s1_rewrite:{payload.get('tour_id')}:{payload.get('batch_id')}"
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_rewrite", payload,
-        idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
+    # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate); the person's
+    # limit is held until the job row commits, so parallel starts of one person cannot all pass the same tours left.
+    async with s1_daily_cap.reserve(request.app.state.pool, request, 1) as (_decision, db):
+        job_id, created = await enqueue(
+            db, "s1_rewrite", payload,
+            idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
 
     if created and req.review_id and _is_uuid(req.review_id):  # AA-916: one signal per real regeneration
         await _record_review_reason(request.app.state.pool, req.review_id, "regenerate", req.reason_code,
@@ -243,26 +245,28 @@ async def submit_s1_batch_endpoint(req: S1BatchSubmitRequest, request: Request,
     if not tour_ids:
         raise HTTPException(status_code=409, detail={"code": "human_locked", "skipped_locked": locked,
                                                      "message": "Every tour of this batch is locked by a hand edit"})
-    # AA-1410: a custom role's daily AI limit, before submit_s1_batch starts the Bedrock billing.
-    await s1_daily_cap.enforce(_pool(request), request, len(tour_ids))
     actor = request_actor(request)
-    try:
-        submit = await submit_s1_batch(
-            tour_ids, account=req.account, enforce_min=req.enforce_min,
-        )
-    except BatchUnavailable as e:
-        raise HTTPException(status_code=400, detail=f"batch submit failed: {e}")
+    # AA-1410: a custom role's daily AI limit, before submit_s1_batch starts the Bedrock billing. The person's limit is
+    # held across the submit and the job row (one transaction): a parallel start of the same person waits and then
+    # counts these tours; a failed submit rolls back, so nothing stays reserved.
+    async with s1_daily_cap.reserve(request.app.state.pool, request, len(tour_ids)) as (_decision, db):
+        try:
+            submit = await submit_s1_batch(
+                tour_ids, account=req.account, enforce_min=req.enforce_min,
+            )
+        except BatchUnavailable as e:
+            raise HTTPException(status_code=400, detail=f"batch submit failed: {e}")
 
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_batch_ingest",
-        {"job_arn": submit["job_arn"], "output_uri": submit["output_uri"],
-         "account": submit["account"], "tour_ids": submit["tour_ids"],
-         "batch_id": req.batch_id, "seo_mode": req.seo_mode,
-         "record_count": submit["record_count"],
-         "hold_for_approval": hold_for_approval_of(request),   # AA-1393: from the caller's role, never the body
-         "started_by": actor},
-        idempotency_key=f"s1_batch_ingest:{submit['job_arn']}",
-        created_by=actor)   # AA-1410: the verified person (was "admin:s1-batch"; the daily limit counts by it)
+        job_id, created = await enqueue(
+            db, "s1_batch_ingest",
+            {"job_arn": submit["job_arn"], "output_uri": submit["output_uri"],
+             "account": submit["account"], "tour_ids": submit["tour_ids"],
+             "batch_id": req.batch_id, "seo_mode": req.seo_mode,
+             "record_count": submit["record_count"],
+             "hold_for_approval": hold_for_approval_of(request),   # AA-1393: from the caller's role, never the body
+             "started_by": actor},
+            idempotency_key=f"s1_batch_ingest:{submit['job_arn']}",
+            created_by=actor)   # AA-1410: the verified person (was "admin:s1-batch"; the daily limit counts by it)
 
     return JSONResponse(status_code=202, content={
         "job_id": job_id, "status": "submitted", "job_arn": submit["job_arn"],

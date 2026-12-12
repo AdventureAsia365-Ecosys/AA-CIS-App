@@ -16,13 +16,21 @@ custom role) may start S1 runs up to a daily limit, in tours and in USD, per per
 - The limits are settings (CIS 538, Platform › Settings, maker_checker, a raise needs a second administrator):
   ``s1_custom_role_settings.MAX_TOURS`` / ``DAILY_USD``.
 
-:func:`decide` is pure; :func:`check` reads; :func:`refusal_http` turns a refusal into the route's HTTP error.
+- One person at a time (:func:`reserve`): the routes that queue work take a per-person transaction advisory lock
+  (:data:`LOCK_SQL`), read the usage, decide and insert the job row on that one connection, and the lock is released
+  when the job row commits. A second start of the same person waits and then counts the first one, so parallel tabs
+  or the S1 page's parallel workers cannot all pass the same "tours left" (check-then-act). Other people are not
+  blocked.
+
+:func:`decide` is pure; :func:`check` reads (the limit-left GET); :func:`reserve` decides and holds the person's lock
+while the caller queues; :func:`refusal_http` turns a refusal into the route's HTTP error.
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any, AsyncIterator, Optional
 
 import structlog
 
@@ -35,6 +43,9 @@ CODE = "daily_ai_limit"
 UNAVAILABLE = "daily_ai_limit_unavailable"
 NO_PERSON = "daily_ai_limit_no_person"
 ASYNC_ONLY = "async_only"
+# Per-person lock of the daily limit: held from the usage read until the job row commits (transaction scope, so a
+# rollback or a dropped connection releases it). 1410 seeds the 64-bit hash so the key space differs from other locks.
+LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtextextended('s1_daily_cap:' || $1::text, 1410))"
 
 USAGE_SQL = """
     WITH jobs AS (
@@ -150,22 +161,68 @@ async def check(pool: Any, request: Any, n: int, *, now: Optional[datetime] = No
     now = now or datetime.now(timezone.utc)
     actor = verified_actor(request)
     if actor is None:
-        return CapDecision(applies=True, allowed=False, code=NO_PERSON, resets_at=resets_at(now).isoformat(),
-                           message="Your sign-in could not be tied to a person, so today's AI limit cannot be checked. "
-                                   "Sign out and sign in again.")
+        return _no_person(now)
     try:
-        max_tours, cap_usd = await _limits()
         async with pool.acquire() as conn:
-            usage = await read_usage(conn, actor, day_start(now))
+            return await _decide_on(conn, actor, n, now)
     except Exception as exc:  # noqa: BLE001 — fail closed
-        logger.warning("s1_daily_cap_read_failed", actor=actor, error=repr(exc)[:200])
-        return CapDecision(applies=True, allowed=False, code=UNAVAILABLE, resets_at=resets_at(now).isoformat(),
-                           message="Today's AI limit could not be checked. Try again in a minute.")
+        return _unavailable(actor, exc, now)
+
+
+def _no_person(now: datetime) -> CapDecision:
+    return CapDecision(applies=True, allowed=False, code=NO_PERSON, resets_at=resets_at(now).isoformat(),
+                       message="Your sign-in could not be tied to a person, so today's AI limit cannot be checked. "
+                               "Sign out and sign in again.")
+
+
+def _unavailable(actor: str, exc: BaseException, now: datetime) -> CapDecision:
+    logger.warning("s1_daily_cap_read_failed", actor=actor, error=repr(exc)[:200])
+    return CapDecision(applies=True, allowed=False, code=UNAVAILABLE, resets_at=resets_at(now).isoformat(),
+                       message="Today's AI limit could not be checked. Try again in a minute.")
+
+
+async def _decide_on(conn: Any, actor: str, n: int, now: datetime) -> CapDecision:
+    """Read the limits and the person's usage on ``conn`` and decide; raises on a read error."""
+    max_tours, cap_usd = await _limits()
+    usage = await read_usage(conn, actor, day_start(now))
     decision = decide(usage, n, max_tours=max_tours, cap_usd=cap_usd, now=now)
     if not decision.allowed:
         logger.info("s1_daily_cap_refused", actor=actor, asked=n, tours_used=usage.tours_used,
                     usd_used=usage.usd_used, tours_max=max_tours, usd_max=cap_usd)
     return decision
+
+
+@asynccontextmanager
+async def reserve(pool: Any, request: Any, n: int, *,
+                  now: Optional[datetime] = None) -> AsyncIterator[tuple[CapDecision, Any]]:
+    """Decide for ``request`` asking to start ``n`` tours and, when allowed, hold the person's limit until the block
+    ends. Yields ``(decision, db)``: the caller queues its job with ``db`` (``enqueue(db, ...)``).
+
+    - Not capped: ``(NOT_CAPPED, pool)``; nothing is locked, the caller queues on the pool as before.
+    - Capped: one connection, one transaction: :data:`LOCK_SQL` for the person, the usage read, the decision; a
+      refusal raises :func:`refusal_http` (nothing queued). Allowed: ``db`` is that connection, so the job row the
+      caller inserts commits together with the release of the lock, and the person's next start counts it. An error
+      in the block rolls the transaction back (no job row, the lock released), so a failed Bedrock submit inside the
+      block reserves nothing.
+    - Fail closed like :func:`check`: no verified person, or a lock / ledger error, is refused (503 for the ledger).
+    """
+    if not is_capped(request):
+        yield NOT_CAPPED, pool
+        return
+    now = now or datetime.now(timezone.utc)
+    actor = verified_actor(request)
+    if actor is None:
+        raise refusal_http(_no_person(now))
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            try:
+                await conn.execute(LOCK_SQL, actor)
+                decision = await _decide_on(conn, actor, n, now)
+            except Exception as exc:  # noqa: BLE001 — fail closed
+                decision = _unavailable(actor, exc, now)
+            if not decision.allowed:
+                raise refusal_http(decision)
+            yield decision, conn
 
 
 def refusal_http(decision: CapDecision):
@@ -198,6 +255,6 @@ def async_only_http():
                                        "today's AI limit is counted."})
 
 
-__all__ = ["ASYNC_ONLY", "CODE", "CapDecision", "KINDS", "NOT_CAPPED", "NO_PERSON", "UNAVAILABLE", "USAGE_SQL",
-           "Usage", "async_only_http", "check", "day_start", "decide", "enforce", "is_capped", "read_usage",
-           "refusal_http", "resets_at", "verified_actor"]
+__all__ = ["ASYNC_ONLY", "CODE", "CapDecision", "KINDS", "LOCK_SQL", "NOT_CAPPED", "NO_PERSON", "UNAVAILABLE",
+           "USAGE_SQL", "Usage", "async_only_http", "check", "day_start", "decide", "enforce", "is_capped",
+           "read_usage", "refusal_http", "reserve", "resets_at", "verified_actor"]

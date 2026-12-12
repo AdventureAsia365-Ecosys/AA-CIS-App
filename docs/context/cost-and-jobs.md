@@ -141,7 +141,10 @@
   refuses a custom role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
   reset time, 503 `daily_ai_limit_unavailable` when the ledger cannot be read (fail closed). `GET
   /admin/s1/daily-limit?tours=<n>` answers the same decision. `services/content_generation/s1_daily_cap.py`. The S1
-  jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`).
+  jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`). One
+  person at a time (`s1_daily_cap.reserve`): the queueing routes take a per-person transaction advisory lock, read the
+  usage and insert the job row on that one connection, so parallel tabs or the S1 page's workers cannot all pass the
+  same tours left; the batch route holds it across the Bedrock submit (a failed submit rolls back).
   Alerts: `maybe_alert` writes a `spend_budget_alert` bell row (one unread per provider per 24 h)
   and, since AA-828, queues one `ops_alert_email` job that the worker sends through SES
   (`shared/ops_alerts.py`, `shared/aws_client/ses_mailer.py`; env `SES_FROM_ADDRESS`,

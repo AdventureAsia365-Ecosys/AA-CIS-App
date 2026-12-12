@@ -80,3 +80,51 @@ async def test_read_usage_separates_people_and_days(conn):
     assert theirs.tours_used == 1 and theirs.usd_used == pytest.approx(3.0)
     nobody = await cap.read_usage(conn, "admin:71410000-0000-4000-8000-0000000000c9", TODAY)
     assert (nobody.tours_used, nobody.usd_used) == (0, 0.0)
+
+
+@pytest.mark.asyncio
+async def test_parallel_reservations_of_one_person_queue_only_what_the_limit_allows(monkeypatch):
+    """Negative (check-then-act): 9 of 10 tours used, three parallel starts of the same person on three connections of
+    a real pool: the per-person advisory lock serializes them, so exactly one job row is written and two are refused
+    (409). Another person's start is not blocked by the lock. Committed rows (the lock is released at commit); the
+    test deletes its own rows."""
+    import asyncio
+
+    from fastapi import HTTPException
+
+    from shared.jobs import queue
+
+    racer, other = "admin:71410000-0000-4000-8000-0000000000d4", "admin:71410000-0000-4000-8000-0000000000e5"
+    actor_of = {"racer": racer, "other": other}
+    monkeypatch.setattr(cap, "is_capped", lambda _r: True)
+    monkeypatch.setattr(cap, "verified_actor", lambda r: actor_of[r])
+
+    async def limits():
+        return 10, 10.0
+
+    monkeypatch.setattr(cap, "_limits", limits)
+    pool = await asyncpg.create_pool(DSN, min_size=1, max_size=5)
+    try:
+        async with pool.acquire() as c:
+            await c.execute("DELETE FROM shared.job WHERE created_by = ANY($1::text[])", [racer, other])
+            for i in range(9):
+                await _job(c, "s1_rewrite", racer, payload='{"n": %d}' % i)
+
+        async def start(who, n):
+            async with cap.reserve(pool, who, 1) as (_decision, db):
+                await asyncio.sleep(0.05)        # the window the check-then-act race used
+                await queue.enqueue(db, "s1_rewrite", {"probe": n}, idempotency_key=f"aa1410-race:{who}:{n}",
+                                    created_by=actor_of[who])
+
+        out = await asyncio.gather(*(start("racer", n) for n in range(3)), start("other", 9),
+                                   return_exceptions=True)
+        refused = [o for o in out if isinstance(o, HTTPException)]
+        assert len(refused) == 2 and {e.status_code for e in refused} == {409}
+        assert out[3] is None                    # the other person passed
+        async with pool.acquire() as c:
+            assert (await cap.read_usage(c, racer, TODAY)).tours_used == 10
+            assert (await cap.read_usage(c, other, TODAY)).tours_used == 1
+    finally:
+        async with pool.acquire() as c:
+            await c.execute("DELETE FROM shared.job WHERE created_by = ANY($1::text[])", [racer, other])
+        await pool.close()

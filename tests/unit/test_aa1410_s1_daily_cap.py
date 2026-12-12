@@ -85,6 +85,9 @@ class _Conn:
                 return False
         return _Tx()
 
+    async def execute(self, sql, *args):
+        self.calls.append((sql, args))
+
     async def fetchrow(self, sql, *args):
         self.calls.append((sql, args))
         if self.error:
@@ -301,6 +304,197 @@ def test_daily_limit_read_answers_the_same_decision(as_caller, monkeypatch):
 
 def test_the_started_by_field_is_not_in_the_openapi_schema():
     assert "started_by" not in admin_pipeline.TourRunRequest.model_json_schema().get("properties", {})
+
+
+# ── 3b. One person at a time (check-then-act) ─────────────────────────────────────────────────────────────────────
+
+class _Ledger:
+    """A fake of the DB for the race: one advisory lock per key (held until the transaction ends) and job rows that
+    become visible to other connections only when their transaction commits."""
+
+    def __init__(self, tours_used=0):
+        self.committed, self.locks, self.lock_calls = tours_used, {}, []
+
+    def pool(self):
+        ledger = self
+
+        class _LConn:
+            def __init__(self):
+                self.pending, self.held, self.depth = 0, None, 0
+
+            def transaction(self):
+                conn = self
+
+                class _Tx:
+                    async def __aenter__(self_inner):
+                        conn.depth += 1
+                        return None
+
+                    async def __aexit__(self_inner, exc_type, *exc):
+                        conn.depth -= 1
+                        if conn.depth:          # a savepoint: the transaction and its lock go on
+                            return False
+                        if exc_type is None:
+                            ledger.committed += conn.pending
+                        conn.pending = 0
+                        if conn.held is not None:
+                            ledger.locks[conn.held].release()
+                            conn.held = None
+                        return False
+                return _Tx()
+
+            async def execute(self, sql, *args):
+                assert sql == cap.LOCK_SQL
+                ledger.lock_calls.append(args)
+                lock = ledger.locks.setdefault(args[0], asyncio.Lock())
+                await lock.acquire()
+                self.held = args[0]
+
+            async def fetchrow(self, sql, *args):
+                assert sql == cap.USAGE_SQL
+                seen = ledger.committed         # the snapshot of this statement
+                await asyncio.sleep(0.01)       # let the other request run between the read and the insert
+                return {"tours_used": seen, "usd_used": 0.0}
+
+        class _LPool:
+            def acquire(self_inner):
+                class _Acq:
+                    async def __aenter__(self_a):
+                        return _LConn()
+
+                    async def __aexit__(self_a, *exc):
+                        return False
+                return _Acq()
+        return _LPool()
+
+    def enqueue(self):
+        async def _enqueue(db, kind, payload, **kw):
+            await asyncio.sleep(0.01)
+            db.pending += 1
+            return f"job-{kind}", True
+        return AsyncMock(side_effect=_enqueue)
+
+
+def test_two_parallel_starts_of_one_person_cannot_both_pass_the_last_tour(as_caller):
+    """Negative: 9 of 10 used, two tabs start a run at the same moment: exactly one is queued, the other gets 409."""
+    ledger = _Ledger(tours_used=9)
+    enqueue = ledger.enqueue()
+
+    async def both():
+        reqs = []
+        for _ in range(2):
+            r = _request(WRITER, WRITER_ID)
+            r.app.state.pool = ledger.pool()
+            reqs.append(r)
+        body = admin_pipeline.TourRunRequest(tour_id=TOUR, batch_id="b-1410", tenant_id="aa_internal")
+        return await asyncio.gather(*(runs.run_tour_async(body, r, x_admin_secret="s", x_admin_user_id=None)
+                                      for r in reqs), return_exceptions=True)
+
+    with patch("shared.jobs.registry.enqueue", enqueue):
+        out = asyncio.run(both())
+    refused = [o for o in out if isinstance(o, HTTPException)]
+    assert len(refused) == 1 and refused[0].status_code == 409 and refused[0].detail["code"] == cap.CODE
+    assert enqueue.await_count == 1 and ledger.committed == 10
+    assert ledger.lock_calls == [(f"admin:{WRITER_ID}",), (f"admin:{WRITER_ID}",)]
+
+
+def test_two_parallel_batches_of_one_person_cannot_both_pass(as_caller):
+    """Negative: 0 of 10 used, two batch submits of 10 tours each at the same moment: one passes, one is refused
+    before Bedrock."""
+    ledger = _Ledger(tours_used=0)
+
+    async def _enqueue(db, kind, payload, **kw):
+        db.pending += len(payload["tour_ids"])
+        return "job-batch", True
+
+    enqueue = AsyncMock(side_effect=_enqueue)
+    ten = [f"71410000-0000-4000-8000-0000000001{i:02d}" for i in range(10)]
+    submit = AsyncMock(return_value={"job_arn": "arn:zz", "output_uri": "s3://zz/out", "account": "acc3",
+                                     "tour_ids": ten, "record_count": 10})
+
+    async def both():
+        reqs = []
+        for _ in range(2):
+            r = _request(WRITER, WRITER_ID)
+            r.app.state.pool = ledger.pool()
+            reqs.append(r)
+        body = runs.S1BatchSubmitRequest(tour_ids=ten, batch_id="b-1410")
+        return await asyncio.gather(*(runs.submit_s1_batch_endpoint(body, r, x_admin_secret="s") for r in reqs),
+                                    return_exceptions=True)
+
+    with patch("services.content_generation.s1_batch.writer_v2_refusal", return_value=None), \
+            patch("shared.llm_client.bedrock_batch.batch_submit_closed_reason", return_value=None), \
+            patch("services.content_generation.s1_batch.submit_s1_batch", submit), \
+            patch("shared.jobs.registry.enqueue", enqueue):
+        out = asyncio.run(both())
+    refused = [o for o in out if isinstance(o, HTTPException)]
+    assert len(refused) == 1 and refused[0].status_code == 409 and refused[0].detail["code"] == cap.CODE
+    assert submit.await_count == 1 and enqueue.await_count == 1 and ledger.committed == 10
+
+
+def test_failed_batch_submit_reserves_nothing(as_caller):
+    """A Bedrock submit that fails inside the reservation rolls back: no job row, the lock released."""
+    from shared.llm_client.bedrock_batch import BatchUnavailable
+
+    ledger = _Ledger(tours_used=0)
+    enqueue = ledger.enqueue()
+    submit = AsyncMock(side_effect=BatchUnavailable("no capacity"))
+    r = _request(WRITER, WRITER_ID)
+    r.app.state.pool = ledger.pool()
+    body = runs.S1BatchSubmitRequest(tour_ids=[TOUR], batch_id="b-1410")
+    with patch("services.content_generation.s1_batch.writer_v2_refusal", return_value=None), \
+            patch("shared.llm_client.bedrock_batch.batch_submit_closed_reason", return_value=None), \
+            patch("services.content_generation.s1_batch.submit_s1_batch", submit), \
+            patch("shared.jobs.registry.enqueue", enqueue), pytest.raises(HTTPException) as e:
+        asyncio.run(runs.submit_s1_batch_endpoint(body, r, x_admin_secret="s"))
+    assert e.value.status_code == 400
+    enqueue.assert_not_called()
+    assert ledger.committed == 0 and not any(lock.locked() for lock in ledger.locks.values())
+
+
+def test_reserve_queues_on_the_locked_connection_and_uncapped_on_the_pool(as_caller):
+    conn = _Conn(row={"tours_used": 0, "usd_used": 0.0})
+    pool = _Pool(conn)
+
+    async def run(req):
+        async with cap.reserve(pool, req, 1, now=NOW) as (decision, db):
+            return decision, db
+
+    decision, db = asyncio.run(run(_request(WRITER, WRITER_ID)))
+    assert decision.allowed and decision.applies and db is conn
+    assert [c[0] for c in conn.calls] == [cap.LOCK_SQL, cap.USAGE_SQL]
+    assert conn.calls[0][1] == (f"admin:{WRITER_ID}",)
+    other = _Conn(error=AssertionError("no lock for an uncapped caller"))
+    other_pool = _Pool(other)
+
+    async def uncapped():
+        async with cap.reserve(other_pool, _request(principal_from_role("admin"), OTHER_ID), 99, now=NOW) as out:
+            return out
+
+    decision, db = asyncio.run(uncapped())
+    assert decision is cap.NOT_CAPPED and db is other_pool and other.calls == []
+
+
+def test_reserve_fails_closed_without_a_person_or_with_a_lock_error(as_caller):
+    async def run(pool, req):
+        async with cap.reserve(pool, req, 1, now=NOW):
+            raise AssertionError("must not get here")
+
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(run(_Pool(_Conn()), _request(WRITER, None, headers={"x-admin-user-id": WRITER_ID})))
+    assert e.value.status_code == 409 and e.value.detail["code"] == cap.NO_PERSON
+
+    class _LockDown(_Conn):
+        async def execute(self, sql, *args):
+            raise RuntimeError("lock timeout")
+
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(run(_Pool(_LockDown()), _request(WRITER, WRITER_ID)))
+    assert e.value.status_code == 503 and e.value.detail["code"] == cap.UNAVAILABLE
+
+
+def test_lock_key_is_per_person():
+    assert "pg_advisory_xact_lock" in cap.LOCK_SQL and "'s1_daily_cap:' || $1::text" in cap.LOCK_SQL
 
 
 # ── 4. The usage query ─────────────────────────────────────────────────────────────────────────────────────────────
