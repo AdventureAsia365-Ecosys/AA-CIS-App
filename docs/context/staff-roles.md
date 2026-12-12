@@ -954,11 +954,12 @@ the same, AA content with `master.admin`. For a viewer who may publish it, `revi
 "Sent for approval: yours" (`sent_for_approval`, watch) lists what she handed over. The approver's
 "Sent for your approval" (`content_to_publish`, approve, `content.publish`) counts tour wording drafts sent with
 `POST /admin/tours/{id}/draft/send` (a `generated_content.metadata.sent_for_approval` mark whose text hash and last
-save still match the draft) and every open fact draft, never the viewer's own and never a tour with a pending Review
-Queue row (elephant-riding holds stay in `review_held_by_policy`); its list is `/admin/today/to-publish`
-(`GET /admin/my-work/content-to-publish`, the same FROM / WHERE, `services/content_generation/to_publish.py`). No
-wait time until `cis.today.sla_hours_content_to_publish` is seeded (follow-up). The peer work-queue relay serves a
-tile only in its registry band.
+save still match the draft) and every open fact draft, never the viewer's own and never a wording draft whose base
+version has a pending Review Queue row (it is published from that review; elephant-riding holds stay in
+`review_held_by_policy`). A fact draft, or a wording draft from another version, counts even while the tour has a
+pending review. Its list is `/admin/today/to-publish` (`GET /admin/my-work/content-to-publish`, the same FROM /
+WHERE, `services/content_generation/to_publish.py`). Wait time: `cis.today.sla_hours_content_to_publish` (CIS 540,
+default 48 hours). The peer work-queue relay serves a tile only in its registry band.
 
 **Today (AA-1254, S308; CIS 531 settings only; root ADR 0025 slice 2).** My work is now Today: `/admin/today` is the
 landing page of the roles that landed on My work (admin, content, content_lead, tenant_qa, an `ops.read` custom role);

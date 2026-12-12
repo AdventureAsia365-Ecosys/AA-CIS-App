@@ -46,7 +46,7 @@ export const MY_WORK = defineMessages(
     // AA-1406
     content_to_publish: "Sent for your approval",
     content_to_publish_info: "Tour wording a writer sent for approval and open fact drafts, oldest first. Your own "
-      + "drafts and tours that wait in the Review Queue are left out. Each item opens its draft.",
+      + "drafts and wording you approve from its Review Queue row are left out. Each item opens its draft.",
     sent_for_approval: "Sent for approval: yours",
     sent_for_approval_info: "What you sent for approval and your open fact drafts. An administrator or a content lead "
       + "publishes them; saving the wording again takes it back until you send it again. Not counted in the total.",
@@ -146,7 +146,7 @@ export const MY_WORK = defineMessages(
       + "mở. Tổng quan hiện từng mục.",
     content_to_publish: "Chờ bạn duyệt",
     content_to_publish_info: "Nội dung tour người viết đã gửi duyệt và bản nháp dữ kiện đang mở, cũ nhất trước. Không "
-      + "gồm bản nháp của chính bạn và tour đang chờ trong Review Queue. Mỗi mục mở đúng bản nháp.",
+      + "gồm bản nháp của chính bạn và nội dung bạn duyệt từ dòng Review Queue của nó. Mỗi mục mở đúng bản nháp.",
     sent_for_approval: "Đã gửi duyệt: của bạn",
     sent_for_approval_info: "Những gì bạn đã gửi duyệt và bản nháp dữ kiện đang mở của bạn. Quản trị viên hoặc trưởng "
       + "nhóm nội dung xuất bản; lưu lại phần chữ sẽ rút lại cho tới khi bạn gửi lại. Không tính vào tổng.",

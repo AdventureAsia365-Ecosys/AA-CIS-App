@@ -5,7 +5,7 @@ export const TO_PUBLISH = defineMessages(
   {
     title: "Sent for your approval",
     description: "Tour wording a writer sent for approval and open fact drafts, oldest first. Open one to read the "
-      + "draft and publish it. Your own drafts and tours that wait in the Review Queue are not listed.",
+      + "draft and publish it. Your own drafts and wording you approve from its Review Queue row are not listed.",
     titleMine: "Sent for approval: yours",
     descriptionMine: "What you sent for approval and your open fact drafts. An administrator or a content lead "
       + "publishes them. Saving the wording again takes it back until you press Send for approval again.",
@@ -24,7 +24,7 @@ export const TO_PUBLISH = defineMessages(
   {
     title: "Chờ bạn duyệt",
     description: "Nội dung tour người viết đã gửi duyệt và bản nháp dữ kiện đang mở, cũ nhất trước. Mở một mục để đọc "
-      + "bản nháp và xuất bản. Không gồm bản nháp của chính bạn và tour đang chờ trong Review Queue.",
+      + "bản nháp và xuất bản. Không gồm bản nháp của chính bạn và nội dung bạn duyệt từ dòng Review Queue của nó.",
     titleMine: "Đã gửi duyệt: của bạn",
     descriptionMine: "Những gì bạn đã gửi duyệt và bản nháp dữ kiện đang mở của bạn. Quản trị viên hoặc trưởng nhóm "
       + "nội dung xuất bản. Lưu lại phần chữ sẽ rút lại cho tới khi bạn bấm Gửi duyệt lần nữa.",
