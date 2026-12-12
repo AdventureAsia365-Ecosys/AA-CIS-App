@@ -245,3 +245,22 @@ def test_a_view_as_writer_session_is_approval_required(setup, monkeypatch):
     hint, acquired = _session(viewed, True)
     assert hint.read_only is True and hint.reason == "view_as" and hint.content_publish == "approval_required"
     assert acquired == 0
+
+
+def test_the_content_workspace_facts_draft_carries_the_flag(setup, monkeypatch):
+    from api.routers import admin_content_workspace as cw_router
+    from api.routers.admin_pipeline import fact_drafts
+    from services.content_workspace import facts_draft as fd
+    view = {"tour_id": TOUR, "facts_draft": {"id": 7, "kind": "workspace"}}
+    monkeypatch.setattr(cw_router.store, "read_tour", AsyncMock(side_effect=lambda _p, _t: dict(view)))
+    monkeypatch.setattr(fd, "open_draft", AsyncMock(return_value={"id": 7, "author": f"admin:{ME}"}))
+    monkeypatch.setattr(fd, "is_workspace", lambda d: d is not None)
+    monkeypatch.setattr(fd, "editors", AsyncMock(return_value=[f"admin:{ME}"]))
+    assert fact_drafts.cw_draft is fd
+    setup.set(WRITER)
+    out = asyncio.run(cw_router.get_tour(TOUR, _request()))
+    assert out["facts_draft"]["publish_refusal"] == gate.APPROVAL_REQUIRED
+    setup.set(ADMIN, switch=True)
+    assert asyncio.run(cw_router.get_tour(TOUR, _request()))["facts_draft"]["publish_refusal"] == gate.SAME_PERSON
+    monkeypatch.setattr(cw_router.store, "read_tour", AsyncMock(return_value={"tour_id": TOUR, "facts_draft": None}))
+    assert asyncio.run(cw_router.get_tour(TOUR, _request()))["facts_draft"] is None

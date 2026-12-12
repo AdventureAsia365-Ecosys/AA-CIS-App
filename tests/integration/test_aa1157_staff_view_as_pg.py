@@ -127,7 +127,8 @@ async def test_view_as_a_role_end_to_end(world):
 
     view = {**_owner(), "x-staff-view-as": tok}
     hint = await client.get("/admin/session", headers=view)
-    assert hint.json() == {"role": "content", "read_only": True, "reason": "view_as"}
+    assert hint.json() == {"role": "content", "read_only": True, "reason": "view_as",
+                           "content_publish": "publishes"}   # AA-1407: the two-person switch is off here
     write = await client.post("/admin/platform/roles/cis", headers=view, json={})
     assert write.status_code == 403 and write.json()["detail"] == "view_as_read_only"
     refused = await pool.fetch(
