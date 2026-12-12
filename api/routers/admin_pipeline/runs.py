@@ -65,7 +65,7 @@ async def s1_seo_prefetch(req: S1SeoPrefetchRequest, request: Request, x_admin_s
     tour_ids = req.tour_ids[:1000]
     # AA-1410: the S1 page prefetches exactly the tours it is about to rewrite (DataForSEO spend), so they count. The
     # person's limit is held until the job row commits (parallel starts of one person cannot all pass).
-    async with s1_daily_cap.reserve(request.app.state.pool, request, len(tour_ids)) as (_decision, db):
+    async with s1_daily_cap.reserve(_pool(request), request, len(tour_ids)) as (_decision, db):
         # AA-1410: the verified person, never the forwarded header alone (the daily limit counts by it).
         job_id, created = await enqueue(
             db, "s1_seo_prefetch",
@@ -110,7 +110,7 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     idem = f"s1_rewrite:{payload.get('tour_id')}:{payload.get('batch_id')}"
     # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate); the person's
     # limit is held until the job row commits, so parallel starts of one person cannot all pass the same tours left.
-    async with s1_daily_cap.reserve(request.app.state.pool, request, 1) as (_decision, db):
+    async with s1_daily_cap.reserve(_pool(request), request, 1) as (_decision, db):
         job_id, created = await enqueue(
             db, "s1_rewrite", payload,
             idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
@@ -249,7 +249,7 @@ async def submit_s1_batch_endpoint(req: S1BatchSubmitRequest, request: Request,
     # AA-1410: a custom role's daily AI limit, before submit_s1_batch starts the Bedrock billing. The person's limit is
     # held across the submit and the job row (one transaction): a parallel start of the same person waits and then
     # counts these tours; a failed submit rolls back, so nothing stays reserved.
-    async with s1_daily_cap.reserve(request.app.state.pool, request, len(tour_ids)) as (_decision, db):
+    async with s1_daily_cap.reserve(_pool(request), request, len(tour_ids)) as (_decision, db):
         try:
             submit = await submit_s1_batch(
                 tour_ids, account=req.account, enforce_min=req.enforce_min,

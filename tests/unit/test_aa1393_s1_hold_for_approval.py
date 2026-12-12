@@ -56,6 +56,15 @@ def as_caller(monkeypatch):
 
     monkeypatch.setattr(runs.s1_daily_cap, "enforce", under_limit)
 
+    # The queueing routes decide inside reserve (the per-person lock); here they queue on the pool as before.
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def reserve_under_limit(pool, request, n):
+        yield await under_limit(pool, request, n), pool
+
+    monkeypatch.setattr(runs.s1_daily_cap, "reserve", reserve_under_limit)
+
 
 # ── 1. The server decides, never the body ──────────────────────────────────────────────────────────────────────────
 
