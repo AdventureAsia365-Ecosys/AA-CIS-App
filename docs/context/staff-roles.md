@@ -46,7 +46,15 @@ only". A custom role without `content.publish` never publishes tour content, wha
 publish route answers 403 `approval_required` (`api/services/content_publish_gate.py`), the supply content unpublish
 too, and an S1 run it starts (run-tour, run-tour-async, s1-batch/submit) is held: the server sets
 `hold_for_approval` from the caller's role, and an approved version goes to the Review Queue instead of the S1 auto
-publish (`admin_pipeline/_engine._route_approved`). The built-in `content` role also gained Photos per photo
+publish (`admin_pipeline/_engine._route_approved`). AA-1410 (CIS 538): a custom role's S1 runs have a daily AI limit
+per person (tours and USD, settings `cis.content.s1.custom_role_max_tours` / `custom_role_daily_usd`; see
+[cost and jobs](cost-and-jobs.md)), and the auto-publish switch `cis.content.s1.custom_role_auto_publish` ships as
+`shadow`: the run is held exactly as above and one `s1.custom_role_auto_decision` audit row (actor
+`system:auto/s1_custom_role`) says whether it would have published; `on` is refused until the business owner's
+sign-off, the 30-tour audit and the Dup Review refusal are named in code. Raising any of the four keys needs a second
+administrator whatever `cis.settings.two_person_approval` says; lowering stays a recorded self-approval. A `system:`
+reviewer never counts as a person's approval (`services/tour_lifecycle/policy.py`). The built-in `content` role also
+gained Photos per photo
 (`photos.write`: assign / reject) and Places / Place cards (`places.read`, `place_cards.review`: a card's status only;
 merge, build and facts stay `quality.write`, place fixes `ops.write`). The bulk photo jobs (Drive sync and its daily
 schedule, the rendition backfill, the destination match, the import sheet) moved to `photos.bulk` (admin,

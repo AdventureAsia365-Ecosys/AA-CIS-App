@@ -132,6 +132,16 @@
   budget (the S1 rewrite / batch prep: `dfs/job:s1_rewrite`, 0.50 per tour; no kind = the `global` row); a budget
   stop or a fatal DataForSEO error (401/402/403) skips the remaining sub-calls, the partial result is neither cached
   nor persisted and S1 goes on without fresh SEO data. `s1_prefetch.prefetch()` needs a budgeted client.
+  **AA-1410 (CIS 538): the daily AI limit of a custom staff role's S1 runs.** A person holding a CIS custom role
+  (`custom_<name>`, e.g. the content writer) may start S1 runs up to `cis.content.s1.custom_role_max_tours` tours
+  (default 10, 0-25) and `cis.content.s1.custom_role_daily_usd` USD (default 10, 0-30) per UTC day, counted from her
+  own S1 jobs of the day (`shared.job.created_by` = the verified `admin:<id>`; tours = one per `s1_rewrite` plus the
+  tour list of an `s1_batch_ingest`; USD = `llm_call_log` + `dfs_call_log` of those jobs). Checked before anything is
+  queued or paid on run-tour-async (also Regenerate), s1-batch/submit, s1/seo-prefetch and run-tour (which then
+  refuses a custom role anyway, 409 `async_only`: a sync run has no job row); refusal 409 `daily_ai_limit` with the
+  reset time, 503 `daily_ai_limit_unavailable` when the ledger cannot be read (fail closed). `GET
+  /admin/s1/daily-limit?tours=<n>` answers the same decision. `services/content_generation/s1_daily_cap.py`. The S1
+  jobs' `created_by` is the verified person on every path (was the forwarded header, or `admin:s1-batch`).
   Alerts: `maybe_alert` writes a `spend_budget_alert` bell row (one unread per provider per 24 h)
   and, since AA-828, queues one `ops_alert_email` job that the worker sends through SES
   (`shared/ops_alerts.py`, `shared/aws_client/ses_mailer.py`; env `SES_FROM_ADDRESS`,
