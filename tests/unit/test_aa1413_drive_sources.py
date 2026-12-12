@@ -387,18 +387,18 @@ async def test_a_failed_walk_records_the_error_on_the_source(monkeypatch):
 
 def test_source_routes_are_bulk_photo_writes():
     from api.core.staff_authz import PHOTOS_BULK, POLICY
-    from api.routers import admin_photos
+    from api.routers import admin_photo_sources, admin_photos
     for key in (("POST", "/admin/photos/sources/preview"), ("POST", "/admin/photos/sources"),
                 ("PATCH", "/admin/photos/sources/{source_id}"), ("POST", "/admin/photos/sources/{source_id}/sync")):
         assert POLICY[key] == PHOTOS_BULK
-    paths = {r.path for r in admin_photos.router.routes}
+    paths = {r.path for r in admin_photo_sources.router.routes}
     assert {"/admin/photos/sources", "/admin/photos/sources/preview", "/admin/photos/sources/{source_id}",
             "/admin/photos/sources/{source_id}/sync"} <= paths
     assert "gone" in admin_photos.STATUSES
 
 
 def test_preview_suggests_a_kind_from_the_tree():
-    from api.routers.admin_photos import _suggest_kind
+    from services.photos.sources import suggest_kind as _suggest_kind
     flat = _walk(_img("i1", "Zz.jpg"), kind_path=())
     flat.max_depth = 0
     assert _suggest_kind(flat) == "place_library"
@@ -413,7 +413,7 @@ def test_preview_suggests_a_kind_from_the_tree():
 
 @pytest.mark.asyncio
 async def test_preview_suggests_one_country_from_the_folder_name():
-    from api.routers.admin_photos import _suggest_country
+    from services.photos.sources import suggest_country as _suggest_country
 
     class _C:
         async def fetch(self, sql, *a):

@@ -55,8 +55,13 @@ Dev first; readiness requires 541.
 - `services/jobs/photo_sync_job.py`: payload `source_id`, `sync_one_source` (source row counts / errors), the schedule
   and `last_scheduled` per source.
 - `shared/jobs/registry.py` (`concurrency_cap`, `JobKind.cap()`), `shared/jobs/worker.py` (`caps()` uses it).
-- `api/routers/admin_photos.py`: `/sources` (GET, POST, PATCH, preview, sync), `/sync` by source, summary per source and
-  `gone`; `api/core/staff_authz.py` policies; `api/core/readiness.py` requires 541.
+- `api/routers/admin_photo_sources.py` (new, same prefix and guards as admin_photos.py, which would pass the 800-line
+  limit otherwise): `/sources` (GET, POST, PATCH, preview, sync); `services/photos/sources.py` (new): its SQL, the
+  Preview's kind / country suggestions and the one-job-per-source enqueue. `api/routers/admin_photos.py`: `/sync` by
+  source, summary per source and `gone`. `api/main.py` includes the new router. `api/core/staff_authz.py` policies
+  (the photo block packed to stay under its line baseline); `api/core/readiness.py` requires 541.
+- Code health: `sync_folder` split (`_Run`, `_plan`, `_keep_own_sources`, `_unchanged`, `_count_match`; complexity 9,
+  its baseline entry removed), `walk_tree` on a `_Walker`.
 - `services/photos/policy.py`, `shared/settings/compiled_defaults.json`: identical to the migration PR (git merges the
   same change cleanly).
 - `requirements.txt`: `pillow-heif==1.9.0` (needs Pillow >= 13, the pin).

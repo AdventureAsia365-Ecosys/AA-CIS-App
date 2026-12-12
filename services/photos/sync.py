@@ -394,6 +394,95 @@ class OversizeError(ValueError):
     """A file over MAX_BYTES (counted as oversize)."""
 
 
+def _keep_own_sources(photos, existing: dict, source_id: Optional[str], skipped: Counter) -> list:
+    """A file reached through a shortcut whose row belongs to another source stays with that source (no tug of war)."""
+    kept = []
+    for w in photos:
+        old = existing.get(w.file.id)
+        if w.via_shortcut and source_id and old and old.get("drive_source_id") not in (None, source_id):
+            skipped["shortcut_elsewhere"] += 1
+            continue
+        kept.append(w)
+    return kept
+
+
+def _plan(photos, existing: dict, kind: str, folder_match) -> list:
+    """(path, file, tour folder, automatic tour, the tour the photo will carry, keep_match, folder match) per photo:
+    the folder's match, or the kept tour of a manual / rejected row. A place library has no tour folder (its folders
+    are places or regions; AA-1414 matches them)."""
+    plan = []
+    for w in photos:
+        path, f = w.path, w.file
+        tour_folder = path[-1] if path and kind != "place_library" else None   # the folder holding the image is the
+        found_tour = folder_match(tour_folder)                                   # tour (Bhutan has a supplier level)
+        old = existing.get(f.id)
+        keep_match = bool(old and (old["match_source"] == "manual" or old["status"] == "rejected"))
+        kept_tour = str(old["tour_id"]) if keep_match and old.get("tour_id") else None
+        plan.append((path, f, tour_folder, found_tour.tour_id, kept_tour if keep_match else found_tour.tour_id,
+                     keep_match, found_tour))
+    return plan
+
+
+def _unchanged(old: Optional[dict], f, modified) -> bool:
+    """The row has its files and the same bytes: the same md5 or, for a row stored before CIS 541 without an md5, the
+    same modifiedTime. A row without the original (synced before migration 202) is downloaded once more; a row without
+    the 960 w file (before 301) is NOT: photo_medium_backfill renders it (AA-995)."""
+    if not (old and old["s3_key_small"] and old.get("s3_key_original")):
+        return False
+    if old.get("md5") and f.md5:
+        return old["md5"] == f.md5
+    return old["drive_modified_at"] == modified
+
+
+class _Run:
+    """The per-run state of one source's sync: counts, skipped reasons, the md5 index and the download budget."""
+
+    def __init__(self, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
+                 dry_run: bool):
+        self.client, self.s3, self.country, self.c, self.skipped = client, s3, country, counts, skipped
+        self.stored, self.max_new, self.dry_run = stored, max_new, dry_run
+        self.bucket = photo_bucket()
+        self.attempts = 0
+        self.consecutive_errors = 0
+
+    async def renditions(self, f, old, modified) -> tuple[Optional[str], dict, Optional[str], Optional[str]]:
+        """(action, renditions, md5 written, error); action None = defer (no row this run)."""
+        if _unchanged(old, f, modified):
+            self.c["unchanged"] += 1
+            return "unchanged", {}, f.md5, None
+        if f.md5 and f.md5 in self.stored:
+            self.c["reused"] += 1
+            return "reused", dict(self.stored[f.md5]), f.md5, None
+        if self.attempts >= self.max_new:
+            self.c["deferred"] += 1
+            self.skipped["deferred_cap"] += 1
+            return None, {}, None, None
+        if self.dry_run:
+            return "dry_run", {}, None, None
+        self.attempts += 1
+        try:
+            meta = await _download(self.client, self.s3, self.bucket, self.country, f)
+        except Exception as e:  # one bad file must not stop the source
+            return "error", {}, None, self._failed(f, e)
+        if f.md5:
+            self.stored[f.md5] = dict(meta)
+        self.c["downloaded"] += 1
+        self.consecutive_errors = 0
+        return "downloaded", meta, f.md5, None
+
+    def _failed(self, f, e: Exception) -> str:
+        error = re.sub(r"key=[^&\s'\"]+", "key=***", str(e))[:500]
+        self.c["errors"] += 1
+        if isinstance(e, OversizeError):
+            self.skipped["oversize"] += 1
+        elif isinstance(e, DecodeError):
+            self.skipped["decode_error"] += 1
+        else:
+            self.consecutive_errors += 1
+        logger.warning("photo_sync_file_failed", file_id=f.id, name=f.name, error=error)
+        return error
+
+
 async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: str,
                       limit: Optional[int] = None, dry_run: bool = False,
                       match_destinations: bool = False, name_fallback: Optional[bool] = None,
@@ -417,29 +506,8 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
         return {**c_walk, "images": 0, "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0, "errors": 0,
                 "matched_tour": 0, "unmatched": 0}
     existing = {r["drive_file_id"]: dict(r) for r in await conn.fetch(EXISTING_SQL, [w.file.id for w in photos])}
-    # A file reached through a shortcut whose row belongs to another source stays with that source (no tug of war).
-    kept = []
-    for w in photos:
-        old = existing.get(w.file.id)
-        if w.via_shortcut and source_id and old and old.get("drive_source_id") not in (None, source_id):
-            skipped["shortcut_elsewhere"] += 1
-            continue
-        kept.append(w)
-    photos = kept
-    folder_match = await folder_matcher(conn, country, name_fallback)
-    # The tour each photo will carry: the folder's match, or the kept one of a manual / rejected row. A place library
-    # has no tour folder (its folders are places or regions; AA-1414 matches them).
-    plan = []
-    for w in photos:
-        path, f = w.path, w.file
-        tour_folder = path[-1] if path and kind != "place_library" else None   # the folder holding the image is the
-        found_tour = folder_match(tour_folder)                                   # tour (Bhutan has a supplier level)
-        auto_tour = found_tour.tour_id
-        old = existing.get(f.id)
-        keep_match = bool(old and (old["match_source"] == "manual" or old["status"] == "rejected"))
-        kept_tour = str(old["tour_id"]) if keep_match and old.get("tour_id") else None
-        plan.append((path, f, tour_folder, auto_tour, kept_tour if keep_match else auto_tour, keep_match,
-                     found_tour))
+    photos = _keep_own_sources(photos, existing, source_id, skipped)
+    plan = _plan(photos, existing, kind, await folder_matcher(conn, country, name_fallback))
     # AA-671 S257: destinations are matched on every sync, against the places of the photo's OWN tour only (CIS place
     # pipeline, services.photos.destinations — never every place in the country), and only an unambiguous answer
     # counts (match.resolve_destination; a WEAK label-inside-a-name answer is counted, never written). Which existing
@@ -455,62 +523,19 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
          "unmatched": 0, "errors": 0, "tour_folders": len({p[2] for p in plan if p[2]}),
          "destination_candidates_unavailable": candidates_read is None, "max_new_per_run": max_new,
          **folder_report(plan), "tours_without_sku": await tours_without_sku(conn, country)}
-    bucket = photo_bucket()
-    consecutive_errors = 0
-    attempts = 0
+    run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run)
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, found_tour) in enumerate(plan, 1):
-        old = existing.get(f.id)
         modified = _ts(f.modified_time)
-        # Unchanged: the row has its files and the same bytes (same md5) or, for a row stored before CIS 541 without
-        # an md5, the same modifiedTime. A row without the original (synced before migration 202) is downloaded once
-        # more; a row without the 960 w file (before 301) is NOT: photo_medium_backfill renders it (AA-995).
-        has_files = bool(old and old["s3_key_small"] and old.get("s3_key_original"))
-        same_bytes = (old.get("md5") == f.md5) if (old and old.get("md5") and f.md5) else \
-            bool(old and old["drive_modified_at"] == modified)
-        fresh = has_files and same_bytes
-        sizes_meta: dict = {}
-        md5_written = None
-        error = None
-        if fresh:
-            c["unchanged"] += 1
-            md5_written = f.md5
-        elif f.md5 and f.md5 in stored:
-            sizes_meta, md5_written = dict(stored[f.md5]), f.md5
-            c["reused"] += 1
-        elif attempts >= max_new:
-            c["deferred"] += 1
-            skipped["deferred_cap"] += 1
-            continue                     # no row yet: the next run downloads it
-        elif not dry_run:
-            attempts += 1
-            try:
-                sizes_meta = await _download(client, s3, bucket, country, f)
-                md5_written = f.md5
-                if f.md5:
-                    stored[f.md5] = dict(sizes_meta)
-                c["downloaded"] += 1
-                consecutive_errors = 0
-            except Exception as e:  # one bad file must not stop the folder
-                error = re.sub(r"key=[^&\s'\"]+", "key=***", str(e))[:500]
-                c["errors"] += 1
-                if isinstance(e, OversizeError):
-                    skipped["oversize"] += 1
-                elif isinstance(e, DecodeError):
-                    skipped["decode_error"] += 1
-                else:
-                    consecutive_errors += 1
-                logger.warning("photo_sync_file_failed", file_id=f.id, name=f.name, error=error)
+        action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
+        if action is None:
+            continue                     # past the per-run cap: no row yet, the next run downloads it
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
         dest_id = found.destination_id if found else None
         rematch = bool(match_destinations and photo_tour and tour_places.get(photo_tour))
         status = "matched" if (tour_id or dest_id) else "unmatched"
-        c["matched_tour"] += bool(tour_id)
-        c["matched_destination"] += bool(dest_id)
-        c["destination_ambiguous"] += bool(found and found.outcome == AMBIGUOUS)
-        c["destination_weak"] += bool(found and found.outcome == WEAK)
-        c["unmatched"] += status == "unmatched"
+        _count_match(c, tour_id, dest_id, found, status)
         if dry_run:
             continue
         await conn.execute(
@@ -523,11 +548,19 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             found_tour.rule if found_tour.rule in (SKU, NAME) else None, source_id, md5_written)
         if progress and (n % 10 == 0 or n == len(plan)):
             await progress(step=country, done=n, total=len(plan))
-        if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
-            raise DriveQuotaStop(f"{consecutive_errors} downloads failed in a row in {country} (last: {error}); "
+        if run.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+            raise DriveQuotaStop(f"{run.consecutive_errors} downloads failed in a row in {country} (last: {error}); "
                                  "stopped — the next sync resumes where this one stopped")
     c["skipped"] = dict(sorted(skipped.items()))
     return c
+
+
+def _count_match(c: dict, tour_id, dest_id, found, status: str) -> None:
+    c["matched_tour"] += bool(tour_id)
+    c["matched_destination"] += bool(dest_id)
+    c["destination_ambiguous"] += bool(found and found.outcome == AMBIGUOUS)
+    c["destination_weak"] += bool(found and found.outcome == WEAK)
+    c["unmatched"] += status == "unmatched"
 
 
 # AA-1413: after a complete walk of a source, the rows of that source (or, before CIS 541's backfill, of its Drive root)

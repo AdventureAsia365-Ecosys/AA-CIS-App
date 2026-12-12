@@ -62,14 +62,17 @@ async function call<T>(method: string, path: string, body?: unknown):
     });
     const json = await r.json().catch(() => null);
     if (r.ok) return { ok: true, body: json as T };
-    const detail = (json as { detail?: unknown } | null)?.detail;
-    const message = typeof detail === "string" ? detail
-      : detail && typeof detail === "object" && "message" in detail ? String((detail as { message: unknown }).message)
-        : String(r.status);
-    return { ok: false, status: r.status, message };
+    return { ok: false, status: r.status, message: detailMessage((json as { detail?: unknown } | null)?.detail, r.status) };
   } catch (e) {
     return { ok: false, status: 0, message: (e as Error).message || "Network error" };
   }
+}
+
+/** The API's refusal as one line: a string detail, or the message of an object detail, else the status. */
+function detailMessage(detail: unknown, status: number): string {
+  if (typeof detail === "string") return detail;
+  if (detail && typeof detail === "object" && "message" in detail) return String((detail as { message: unknown }).message);
+  return String(status);
 }
 
 function Skipped({ skipped }: { skipped?: Record<string, number> }) {
@@ -180,6 +183,42 @@ function SourcesTable({ sources, mayBulk, busy, onSync, onToggle }: {
   );
 }
 
+function ChildFolders({ items, total, onUseChild }: { items: Child[]; total: number; onUseChild: (c: Child) => void }) {
+  const t = useT(SP);
+  if (!items.length) return null;
+  return (
+    <details>
+      <summary style={{ cursor: "pointer" }}>{t("children", total)}</summary>
+      <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
+        {items.map((c) => (
+          <li key={c.id} style={{ marginBottom: SPACE["2xs"] }}>
+            {c.name}{" "}
+            {c.source_id ? <Badge tone="neutral">{t("childAdded")}</Badge>
+              : <LinkButton tone="muted" weight="regular" onClick={() => onUseChild(c)}>{t("useChild")}</LinkButton>}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** What a Preview read in a folder: counts, depth, why it is partial, skipped items and the child folders. */
+function FolderCounts({ preview, onUseChild }: { preview: Preview; onUseChild: (c: Child) => void }) {
+  const t = useT(SP);
+  const n = { folders: 0, photos: 0, distinct_md5: 0, sheets: 0, max_depth: 0, children_total: 0, skipped: {},
+              children: [] as Child[], ...preview };
+  const deep = (n.skipped as Record<string, number>).depth_limit || 0;
+  return (
+    <>
+      <div>{t("counts", n.folders, n.photos, n.distinct_md5, n.sheets)}</div>
+      <div data-testid="sources-preview-depth">{t("depth", n.max_depth)}</div>
+      {n.complete === false && <Callout tone="info">{deep > 0 ? t("depthLimited", deep) : t("partial")}</Callout>}
+      {Object.keys(n.skipped).length > 0 && <div>{t("skippedLine")}: <Skipped skipped={n.skipped} /></div>}
+      <ChildFolders items={n.children} total={n.children_total} onUseChild={onUseChild} />
+    </>
+  );
+}
+
 function PreviewResult({ preview, onUseChild }: { preview: Preview; onUseChild: (c: Child) => void }) {
   const t = useT(SP);
   if (!preview.readable) {
@@ -191,83 +230,87 @@ function PreviewResult({ preview, onUseChild }: { preview: Preview; onUseChild: 
         <div style={{ fontWeight: 600, color: K.ink }}>{t("readable", preview.name ?? preview.drive_id)}</div>
         {preview.existing && <Callout tone="warning">{t("alreadySource", preview.existing.label)}</Callout>}
         {preview.message && <Callout tone="warning">{preview.message}</Callout>}
-        {preview.is_folder && (
-          <>
-            <div>{t("counts", preview.folders ?? 0, preview.photos ?? 0, preview.distinct_md5 ?? 0, preview.sheets ?? 0)}</div>
-            <div data-testid="sources-preview-depth">{t("depth", preview.max_depth ?? 0)}</div>
-            {preview.complete === false && (
-              <Callout tone="info">
-                {(preview.skipped?.depth_limit ?? 0) > 0 ? t("depthLimited", preview.skipped?.depth_limit ?? 0) : t("partial")}
-              </Callout>
-            )}
-            {Object.keys(preview.skipped ?? {}).length > 0 && (
-              <div>{t("skippedLine")}: <Skipped skipped={preview.skipped} /></div>
-            )}
-            {(preview.children?.length ?? 0) > 0 && (
-              <details>
-                <summary style={{ cursor: "pointer" }}>{t("children", preview.children_total ?? 0)}</summary>
-                <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
-                  {preview.children?.map((c) => (
-                    <li key={c.id} style={{ marginBottom: SPACE["2xs"] }}>
-                      {c.name}{" "}
-                      {c.source_id ? <Badge tone="neutral">{t("childAdded")}</Badge>
-                        : <LinkButton tone="muted" weight="regular" onClick={() => onUseChild(c)}>{t("useChild")}</LinkButton>}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
+        {preview.is_folder && <FolderCounts preview={preview} onUseChild={onUseChild} />}
       </div>
     </Section>
   );
 }
 
-function AddSourceDrawer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+/** The fields filled after a readable Preview: country, label, kind, supplier. */
+function SourceFields({ form, set }: {
+  form: { country: string; label: string; kind: string; supplier: string };
+  set: (patch: Partial<{ country: string; label: string; kind: string; supplier: string }>) => void;
+}) {
+  const t = useT(SP);
+  return (
+    <>
+      <Field label={t("countryLabel")} required>
+        <CountrySelect value={form.country} onChange={(e) => set({ country: e.target.value })} placeholder="—" />
+      </Field>
+      <Field label={t("labelLabel")} required>
+        <Input value={form.label} maxLength={200} onChange={(e) => set({ label: e.target.value })} />
+      </Field>
+      <Field label={t("kindLabel")} hint={t("kindHint")}>
+        <Select value={form.kind} onChange={(e) => set({ kind: e.target.value })}>
+          {KINDS.map((k) => <option key={k} value={k}>{t(KIND_LABEL[k])}</option>)}
+        </Select>
+      </Field>
+      <Field label={t("supplierLabel")} hint={t("supplierHint")}>
+        <Input value={form.supplier} maxLength={200} onChange={(e) => set({ supplier: e.target.value })} />
+      </Field>
+    </>
+  );
+}
+
+const EMPTY_FORM = { country: "", label: "", kind: "auto", supplier: "" };
+
+/** Why Save is refused before it is sent, or null. */
+function saveRefusal(preview: Preview | null, country: string): "needPreview" | "needCountry" | null {
+  if (!preview?.readable) return "needPreview";
+  return country ? null : "needCountry";
+}
+
+/** The form after a Preview: the folder's name as the label, the suggested country and kind (staff can change them). */
+function formFromPreview(p: Preview, cur: typeof EMPTY_FORM): typeof EMPTY_FORM {
+  if (!p.readable) return cur;
+  return { ...cur, label: cur.label || p.name || "", country: cur.country || p.suggested_country_iso2 || "",
+           kind: p.suggested_kind || cur.kind };
+}
+
+/** The Add drawer's state and its two calls (Preview, Save). */
+function useAddSource(onSaved: () => void) {
   const t = useT(SP);
   const toast = useToast();
-  const linkRef = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [country, setCountry] = useState("");
-  const [label, setLabel] = useState("");
-  const [kind, setKind] = useState<string>("auto");
-  const [supplier, setSupplier] = useState("");
+  const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const set = (patch: Partial<typeof EMPTY_FORM>) => setForm((cur) => ({ ...cur, ...patch }));
+  const reset = () => { setLink(""); setPreview(null); setForm(EMPTY_FORM); setError(null); };
 
-  function reset() {
-    setLink(""); setPreview(null); setCountry(""); setLabel(""); setKind("auto"); setSupplier(""); setError(null);
-  }
-
-  async function runPreview(value = link) {
+  async function runPreview(value: string) {
     setBusy("preview"); setError(null); setPreview(null);
     const r = await call<Preview>("POST", "/sources/preview", { link: value.trim() });
     setBusy(null);
     if (!r.ok) { setError(t("previewFailed", r.message)); return; }
-    const p = r.body;
-    setPreview(p);
-    if (p.readable) {
-      setLabel((cur) => cur || p.name || "");
-      if (p.suggested_country_iso2) setCountry((cur) => cur || p.suggested_country_iso2 || "");
-      if (p.suggested_kind) setKind(p.suggested_kind);
-    }
+    setPreview(r.body);
+    setForm((cur) => formFromPreview(r.body, cur));
   }
 
-  function useChild(c: Child) {
+  function pickChild(c: Child) {
     const childLink = `https://drive.google.com/drive/folders/${c.id}`;
-    setLink(childLink); setLabel(c.name); setCountry(""); setKind("auto");
+    setLink(childLink); setForm({ ...EMPTY_FORM, label: c.name });
     void runPreview(childLink);
   }
 
   async function save() {
-    if (!preview?.readable) { setError(t("needPreview")); return; }
-    if (!country) { setError(t("needCountry")); return; }
+    const refusal = saveRefusal(preview, form.country);
+    if (refusal || !preview) { setError(t(refusal ?? "needPreview")); return; }
     setBusy("save"); setError(null);
     const r = await call<DriveSource>("POST", "/sources", {
-      link: preview.drive_id, country_iso2: country, label: label.trim() || preview.name || preview.drive_id, kind,
-      supplier_hint: supplier.trim() || null,
+      link: preview.drive_id, country_iso2: form.country, label: form.label.trim() || preview.name || preview.drive_id,
+      kind: form.kind, supplier_hint: form.supplier.trim() || null,
     });
     setBusy(null);
     if (!r.ok) { setError(t("saveFailed", r.message)); return; }
@@ -276,46 +319,52 @@ function AddSourceDrawer({ open, onClose, onSaved }: { open: boolean; onClose: (
     onSaved();
   }
 
+  return { link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save };
+}
+
+/** The link field and its Preview button. */
+function LinkField({ link, busy, inputRef, onChange, onPreview }: {
+  link: string; busy: "preview" | "save" | null; inputRef: React.RefObject<HTMLInputElement | null>;
+  onChange: (v: string) => void; onPreview: () => void;
+}) {
+  const t = useT(SP);
   return (
-    <Drawer open={open} onClose={() => { reset(); onClose(); }} width={600} title={t("drawerTitle")}
-            initialFocusRef={linkRef} testId="sources-add-drawer"
+    <Field label={t("linkLabel")} hint={t("linkHint")} required>
+      <div style={{ display: "flex", gap: SPACE.sm }}>
+        <Input ref={inputRef} value={link} onChange={(e) => onChange(e.target.value)}
+               placeholder="https://drive.google.com/drive/folders/…" style={{ flex: 1 }} />
+        <Button onClick={onPreview} disabled={busy !== null || link.trim().length < 10}>
+          {busy === "preview" ? t("previewing") : t("preview")}
+        </Button>
+      </div>
+    </Field>
+  );
+}
+
+function AddSourceDrawer({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const t = useT(SP);
+  const linkRef = useRef<HTMLInputElement>(null);
+  const { link, setLink, preview, setPreview, form, set, busy, error, setError, reset, runPreview, pickChild, save } =
+    useAddSource(onSaved);
+  const close = () => { reset(); onClose(); };
+  const showFields = !!preview?.readable && !preview?.existing;
+  return (
+    <Drawer open={open} onClose={close} width={600} title={t("drawerTitle")} initialFocusRef={linkRef}
+            testId="sources-add-drawer"
             footer={
               <div style={{ display: "flex", gap: SPACE.sm, justifyContent: "flex-end" }}>
-                <Button onClick={() => { reset(); onClose(); }}>{t("cancel")}</Button>
-                <Button variant="primary" disabled={busy !== null || !preview?.readable || !!preview?.existing}
-                        onClick={save}>{busy === "save" ? t("saving") : t("save")}</Button>
+                <Button onClick={close}>{t("cancel")}</Button>
+                <Button variant="primary" disabled={busy !== null || !showFields} onClick={save}>
+                  {busy === "save" ? t("saving") : t("save")}
+                </Button>
               </div>
             }>
       <div style={{ display: "grid", gap: SPACE.md }}>
-        <Field label={t("linkLabel")} hint={t("linkHint")} required>
-          <div style={{ display: "flex", gap: SPACE.sm }}>
-            <Input ref={linkRef} value={link} onChange={(e) => { setLink(e.target.value); setPreview(null); }}
-                   placeholder="https://drive.google.com/drive/folders/…" style={{ flex: 1 }} />
-            <Button onClick={() => runPreview()} disabled={busy !== null || link.trim().length < 10}>
-              {busy === "preview" ? t("previewing") : t("preview")}
-            </Button>
-          </div>
-        </Field>
+        <LinkField link={link} busy={busy} inputRef={linkRef} onPreview={() => runPreview(link)}
+                   onChange={(v) => { setLink(v); setPreview(null); }} />
         {error && <Callout tone="danger" role="alert" onDismiss={() => setError(null)}>{error}</Callout>}
-        {preview && <PreviewResult preview={preview} onUseChild={useChild} />}
-        {preview?.readable && !preview.existing && (
-          <>
-            <Field label={t("countryLabel")} required>
-              <CountrySelect value={country} onChange={(e) => setCountry(e.target.value)} placeholder="—" />
-            </Field>
-            <Field label={t("labelLabel")} required>
-              <Input value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} />
-            </Field>
-            <Field label={t("kindLabel")} hint={t("kindHint")}>
-              <Select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {KINDS.map((k) => <option key={k} value={k}>{t(KIND_LABEL[k])}</option>)}
-              </Select>
-            </Field>
-            <Field label={t("supplierLabel")} hint={t("supplierHint")}>
-              <Input value={supplier} maxLength={200} onChange={(e) => setSupplier(e.target.value)} />
-            </Field>
-          </>
-        )}
+        {preview && <PreviewResult preview={preview} onUseChild={pickChild} />}
+        {showFields && <SourceFields form={form} set={set} />}
       </div>
     </Drawer>
   );

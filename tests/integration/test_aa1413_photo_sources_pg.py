@@ -22,7 +22,9 @@ from fastapi import HTTPException
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import BATCH_ID, DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
+from api.routers import admin_photo_sources as APS  # noqa: E402
 from api.routers import admin_photos as AP  # noqa: E402
+from services.photos import sources as SRC  # noqa: E402
 from services.jobs import photo_sync_job as J  # noqa: E402  (registers the kind)
 from services.photos import sync as S  # noqa: E402
 
@@ -135,7 +137,7 @@ async def test_the_sync_reads(conn):
     assert stored and stored[0]["s3_key_large"] == "photos/zz/l.webp" and stored[0]["s3_key_original"]
     old = await conn.fetchrow(S.EXISTING_SQL, [fid])
     assert old["md5"] == MD5 and old["drive_source_id"] == a and old["s3_key_small"]
-    row = await conn.fetchrow(AP.SOURCES_SQL, a)
+    row = await conn.fetchrow(SRC.SOURCES_SQL, a)
     assert row["photos_stored"] == 1 and row["photos_gone"] == 0 and row["country"] == "Vietnam"
     src = await conn.fetchrow(J.SOURCE_SQL, a)
     assert src["country"] == "Vietnam" and src["drive_id"] == root_a
@@ -155,26 +157,26 @@ async def test_add_change_and_sync_a_source(pool, monkeypatch):
     monkeypatch.setattr(AP, "verify_admin_secret", lambda secret: None)    # the route's own secret check
     p, made = pool
     link = f"https://drive.google.com/drive/folders/{_did()}?usp=sharing"
-    body = AP.SourceCreateRequest(link=link, country_iso2="lk", label="Zz Sri Lanka extra", kind="place_library")
-    got = await AP.create_source(body, _req(p), x_admin_user_id="zz1413")
+    body = APS.SourceCreateRequest(link=link, country_iso2="lk", label="Zz Sri Lanka extra", kind="place_library")
+    got = await APS.create_source(body, _req(p), x_admin_user_id="zz1413")
     made.append(got["id"])
     assert got["country"] == "Sri Lanka" and got["kind"] == "place_library" and got["active"]
     assert got["created_by"] == "admin:zz1413" and got["photos_stored"] == 0
     with pytest.raises(HTTPException) as dup:
-        await AP.create_source(body, _req(p), x_admin_user_id="zz1413")
+        await APS.create_source(body, _req(p), x_admin_user_id="zz1413")
     assert dup.value.status_code == 409 and dup.value.detail["source_id"] == got["id"]
     with pytest.raises(HTTPException) as bad:
-        await AP.create_source(AP.SourceCreateRequest(link=_did(), country_iso2="QQ", label="Zz"), _req(p))
+        await APS.create_source(APS.SourceCreateRequest(link=_did(), country_iso2="QQ", label="Zz"), _req(p))
     assert bad.value.status_code == 422
 
-    changed = await AP.update_source(got["id"], AP.SourceUpdateRequest(label="Zz renamed", supplier_hint="Zz Co"),
+    changed = await APS.update_source(got["id"], APS.SourceUpdateRequest(label="Zz renamed", supplier_hint="Zz Co"),
                                      _req(p))
     assert changed["label"] == "Zz renamed" and changed["supplier_hint"] == "Zz Co"
 
-    first = await AP.sync_source(got["id"], _req(p), AP.SourceSyncRequest(), x_admin_user_id="zz1413")
-    again = await AP.sync_source(got["id"], _req(p), None, x_admin_user_id="zz1413")
+    first = await APS.sync_source(got["id"], _req(p), APS.SourceSyncRequest(), x_admin_user_id="zz1413")
+    again = await APS.sync_source(got["id"], _req(p), None, x_admin_user_id="zz1413")
     assert first["created"] and not again["created"] and again["job_id"] == first["job_id"]
-    listed = await AP.list_sources(_req(p))
+    listed = await APS.list_sources(_req(p))
     mine = next(s for s in listed["sources"] if s["id"] == got["id"])
     assert mine["job_id"] == first["job_id"] and mine["job_status"] == "queued"
 
@@ -184,8 +186,8 @@ async def test_add_change_and_sync_a_source(pool, monkeypatch):
     assert len(out["jobs"]) >= 3 and out["folders"] == ["Sri Lanka"]
     assert next(j for j in out["jobs"] if j["source_id"] == got["id"])["job_id"] == first["job_id"]
 
-    off = await AP.update_source(got["id"], AP.SourceUpdateRequest(active=False), _req(p))
+    off = await APS.update_source(got["id"], APS.SourceUpdateRequest(active=False), _req(p))
     assert off["active"] is False
     with pytest.raises(HTTPException) as none:
-        await AP.update_source(str(uuid.uuid4()), AP.SourceUpdateRequest(active=True), _req(p))
+        await APS.update_source(str(uuid.uuid4()), APS.SourceUpdateRequest(active=True), _req(p))
     assert none.value.status_code == 404

@@ -705,7 +705,7 @@
   },
   "GET /admin/photos/sources": {
     "capability": null,
-    "module": "api.routers.admin_photos"
+    "module": "api.routers.admin_photo_sources"
   },
   "GET /admin/photos/summary": {
     "capability": null,
@@ -1417,7 +1417,7 @@
   },
   "PATCH /admin/photos/sources/{source_id}": {
     "capability": "photos.bulk",
-    "module": "api.routers.admin_photos"
+    "module": "api.routers.admin_photo_sources"
   },
   "PATCH /admin/plans/{plan_key}": {
     "capability": "tenant.write",
@@ -1821,15 +1821,15 @@
   },
   "POST /admin/photos/sources": {
     "capability": "photos.bulk",
-    "module": "api.routers.admin_photos"
+    "module": "api.routers.admin_photo_sources"
   },
   "POST /admin/photos/sources/preview": {
     "capability": "photos.bulk",
-    "module": "api.routers.admin_photos"
+    "module": "api.routers.admin_photo_sources"
   },
   "POST /admin/photos/sources/{source_id}/sync": {
     "capability": "photos.bulk",
-    "module": "api.routers.admin_photos"
+    "module": "api.routers.admin_photo_sources"
   },
   "POST /admin/photos/sync": {
     "capability": "photos.bulk",

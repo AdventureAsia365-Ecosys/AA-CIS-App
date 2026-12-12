@@ -19,13 +19,7 @@ Admin (`/admin/photos`, behind the admin BFF):
   - GET  /import/template?country= — AA-1367: the photo import sheet (.xlsx, base64) of one country, prefilled.
   - POST /import                  — AA-1367: {file_base64, dry_run: true}: check the sheet (DRY RUN, 0 writes) or
                                      apply it (refused while a row has an error; idempotent).
-  - GET  /sources                 — AA-1413 (CIS 541): the Drive sources of the sync (shared.drive_source) with their
-                                     last walk, counts, last error, stored photos and latest job.
-  - POST /sources/preview         — AA-1413: {link}: a read-only walk of a pasted Drive link (can the reader key see
-                                     it, depth, folders / photos / sheets, skipped by reason). Writes nothing.
-  - POST /sources                 — AA-1413: add a source {link, country_iso2, label, kind, supplier_hint}. No deploy.
-  - PATCH /sources/{source_id}    — AA-1413: change label / kind / country / supplier hint, or deactivate.
-  - POST /sources/{source_id}/sync — AA-1413: Sync now, one photo_sync job for that source (photos.bulk).
+  - /sources …                    — AA-1413 (CIS 541): the Drive source registry, in api/routers/admin_photo_sources.py.
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
 the TripPlanner (`cover_image_url`, `og:image`) and the Booking admin use (API Gateway `/content/*`
@@ -40,8 +34,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import json
-import re
 import uuid
 from datetime import datetime, timezone
 from typing import Literal, Optional
@@ -337,29 +329,11 @@ class SyncRequest(BaseModel):
     match_destinations: bool = False        # True: also re-match the automatic rows that have a destination
 
 
-ACTIVE_JOB_SQL = """SELECT id::text AS id, status FROM shared.job
-                     WHERE kind = 'photo_sync' AND status IN ('queued', 'running') AND payload ->> 'source_id' = $1
-                     ORDER BY created_at DESC LIMIT 1"""
-
-
-async def _enqueue_source_sync(pool, source_id: str, payload: dict, actor: Optional[str]) -> tuple[str, bool]:
-    """One photo_sync job for one source; the queued or running one when there is already one (a double click, or
-    the night run still going)."""
-    from shared.jobs.registry import enqueue
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"photo_sync:{source_id}")
-            active = await conn.fetchrow(ACTIVE_JOB_SQL, source_id)
-            if active:
-                return active["id"], False
-            return await enqueue(conn, "photo_sync", {**payload, "source_id": source_id, "trigger": "manual"},
-                                 created_by=f"admin:{actor or 'unknown'}")
-
-
 @router.post("/sync", summary="Enqueue photo_sync jobs (one per Drive source)")
 async def sync(body: SyncRequest, request: Request, x_admin_secret: str = Header(None),
                x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
+    from services.photos.sources import enqueue_source_sync
     pool = request.app.state.pool
     if body.source_ids:
         ids = [_uuid(i, "source_ids") for i in body.source_ids]
@@ -376,7 +350,7 @@ async def sync(body: SyncRequest, request: Request, x_admin_secret: str = Header
     payload = {"limit": body.limit, "dry_run": body.dry_run, "match_destinations": body.match_destinations}
     jobs = []
     for r in rows:
-        job_id, created = await _enqueue_source_sync(pool, r["id"], payload, x_admin_user_id)
+        job_id, created = await enqueue_source_sync(pool, r["id"], payload, x_admin_user_id)
         jobs.append({"source_id": r["id"], "label": r["label"], "country": r["country"], "job_id": job_id,
                      "created": created})
     return {"job_id": jobs[0]["job_id"], "created": any(j["created"] for j in jobs), "jobs": jobs,
@@ -549,241 +523,6 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
             covers = await fill_destination_covers(conn)
     return {"id": pid, "status": status, "tour_id": tour_id, "destination_id": dest_id,
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
-
-
-# ── AA-1413: the Drive source registry (CIS 541) ───────────────────────────────────────────────────────────────────
-
-SOURCE_KINDS = ("auto", "tour_folders", "place_library", "sheets", "root")
-# technical-constant: the Preview walk answers inside the API Gateway's 29 s; a bigger tree answers what it read with
-# complete = false (the sync itself has no such budget)
-PREVIEW_WALK_SECONDS = 20
-PREVIEW_CHILDREN_SHOWN = 200   # technical-constant: child folders listed by a Preview (the counts stay complete)
-
-SOURCES_SQL = """
-    SELECT s.id::text AS id, s.country_iso2, c.name AS country, s.drive_id, s.label, s.kind, s.supplier_hint, s.active,
-           s.last_walk_at, s.last_ok_at, s.last_error, s.counts, s.created_by, s.created_at, s.updated_at,
-           (SELECT count(*) FROM shared.place_photo p WHERE p.drive_source_id = s.id AND p.status <> 'gone')
-               AS photos_stored,
-           (SELECT count(*) FROM shared.place_photo p WHERE p.drive_source_id = s.id AND p.status = 'gone')
-               AS photos_gone,
-           (SELECT count(*) FROM shared.place_photo p WHERE p.drive_source_id = s.id AND p.status = 'error')
-               AS photos_error,
-           j.id::text AS job_id, j.status AS job_status, j.created_at AS job_created_at
-      FROM shared.drive_source s
-      JOIN shared.countries c ON c.iso2 = s.country_iso2
-      LEFT JOIN LATERAL (SELECT id, status, created_at FROM shared.job
-                          WHERE kind = 'photo_sync' AND payload ->> 'source_id' = s.id::text
-                          ORDER BY created_at DESC LIMIT 1) j ON true
-     WHERE ($1::uuid IS NULL OR s.id = $1::uuid)
-     ORDER BY c.name, s.label, s.id"""
-
-
-def _source(row) -> dict:
-    d = dict(row)
-    for k in ("last_walk_at", "last_ok_at", "created_at", "updated_at", "job_created_at"):
-        d[k] = d[k].isoformat() if d.get(k) else None
-    counts = d.get("counts")
-    d["counts"] = json.loads(counts) if isinstance(counts, str) else (counts or {})
-    if d.get("last_error"):
-        d["last_error"] = re.sub(r"key=[^&\s'\"]+", "key=***", d["last_error"])
-    d["url"] = f"https://drive.google.com/drive/folders/{d['drive_id']}"
-    return d
-
-
-@router.get("/sources", summary="Drive sources of the photo sync, with their last walk and counts")
-async def list_sources(request: Request):
-    rows = await request.app.state.pool.fetch(SOURCES_SQL, None)
-    out = [_source(r) for r in rows]
-    return {"sources": out, "total": len(out), "active": sum(1 for d in out if d["active"]), "kinds": SOURCE_KINDS}
-
-
-class SourcePreviewRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    link: str = Field(min_length=10, max_length=500)
-
-
-def _suggest_kind(walked) -> str:
-    if walked.photos:
-        return "place_library" if walked.max_depth == 0 else "auto"
-    if walked.sheets:
-        return "sheets"
-    return "root" if walked.children else "auto"
-
-
-async def _suggest_country(conn, name: str) -> Optional[str]:
-    """The ISO-2 code of the one country whose name or alias is a word of the folder name ("SRI-LANKA", "LAOS - TIGER
-    TRAIL"), or None (none, or more than one). Staff still pick the country; this only prefills it."""
-    import re
-    text = " " + re.sub(r"[^a-z]+", " ", name.lower()) + " "
-    found = set()
-    for r in await conn.fetch("SELECT iso2, name, aliases FROM shared.countries"):
-        for n in [r["name"], *(r["aliases"] or [])]:
-            words = re.sub(r"[^a-z]+", " ", n.lower()).strip()
-            if words and f" {words} " in text:
-                found.add(r["iso2"].strip())
-    return found.pop() if len(found) == 1 else None
-
-
-def _drive_client():
-    from services.photos.drive import DriveClient, load_credentials
-    try:
-        return DriveClient(load_credentials())
-    except Exception:  # noqa: BLE001 — the secret is unreadable: say so, never the reason (it may name the secret)
-        raise HTTPException(status_code=503, detail="The Google Drive reader key is not available") from None
-
-
-@router.post("/sources/preview", summary="Read-only walk of a pasted Drive link (nothing is saved)")
-async def preview_source(body: SourcePreviewRequest, request: Request):
-    """Can the reader key open the link, and what is in it: depth, folders, photos (distinct by md5), sheets, skipped
-    items by reason, the child folders, a suggested kind and country. Writes nothing; a tree too big to read in
-    PREVIEW_WALK_SECONDS answers what it read (complete false)."""
-    from services.photos.drive import DriveError, WalkResult, parse_drive_link, walk_tree
-    from services.photos.policy import scale_policy
-    drive_id = parse_drive_link(body.link)
-    if not drive_id:
-        raise HTTPException(status_code=422, detail="This is not a Google Drive link or id")
-    client = _drive_client()
-    pool = request.app.state.pool
-    try:
-        try:
-            item = await client.get_file(drive_id)
-            if item.is_shortcut and item.shortcut_target:
-                item = await client.get_file(item.shortcut_target)
-        except DriveError as e:
-            if e.status in (403, 404):
-                return {"drive_id": drive_id, "readable": False, "reason": "not_shared",
-                        "message": "The reader key cannot open this link. In Google Drive, set its sharing to "
-                                   "\"Anyone with the link: Viewer\", then preview again."}
-            raise HTTPException(status_code=502, detail=f"Google Drive did not answer: {e}") from None
-        existing = await pool.fetchrow(
-            "SELECT id::text AS id, label FROM shared.drive_source WHERE drive_id = $1", item.id)
-        out = {"drive_id": item.id, "readable": True, "name": item.name, "mime_type": item.mime_type,
-               "is_folder": item.is_folder, "existing": dict(existing) if existing else None}
-        async with pool.acquire() as conn:
-            out["suggested_country_iso2"] = await _suggest_country(conn, item.name)
-        if not item.is_folder:
-            is_sheet = item.mime_type in ("application/vnd.google-apps.spreadsheet",
-                                          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-            return {**out, "suggested_kind": "sheets" if is_sheet else None, "complete": True,
-                    "message": None if is_sheet else "Only a folder or a spreadsheet can be a source."}
-        scale = await scale_policy()
-        walked = WalkResult()
-        try:
-            await asyncio.wait_for(walk_tree(client, item.id, max_depth=scale.walk_max_depth, result=walked),
-                                   timeout=PREVIEW_WALK_SECONDS)
-        except asyncio.TimeoutError:
-            walked.complete = False
-        except DriveError as e:
-            raise HTTPException(status_code=502, detail=f"Google Drive did not answer: {e}") from None
-    finally:
-        await client.aclose()
-    known = {r["drive_id"]: r["id"] for r in await pool.fetch(
-        "SELECT drive_id, id::text AS id FROM shared.drive_source WHERE drive_id = ANY($1::text[])",
-        [ch["id"] for ch in walked.children])}
-    children = [{**ch, "source_id": known.get(ch["id"])} for ch in walked.children[:PREVIEW_CHILDREN_SHOWN]]
-    return {**out, **walked.counts(), "suggested_kind": _suggest_kind(walked), "children": children,
-            "children_total": len(walked.children), "walk_max_depth": scale.walk_max_depth,
-            "sheet_files": walked.sheets[:PREVIEW_CHILDREN_SHOWN]}
-
-
-class SourceCreateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    link: str = Field(min_length=10, max_length=500)
-    country_iso2: str = Field(pattern="^[A-Za-z]{2}$")
-    label: str = Field(min_length=1, max_length=200)
-    kind: Literal["auto", "tour_folders", "place_library", "sheets", "root"] = "auto"
-    supplier_hint: Optional[str] = Field(default=None, max_length=200)
-    active: bool = True
-
-
-@router.post("/sources", summary="Add a Drive source (no deploy)")
-async def create_source(body: SourceCreateRequest, request: Request, x_admin_user_id: Optional[str] = Header(None)):
-    from services.photos.drive import parse_drive_link
-    drive_id = parse_drive_link(body.link)
-    if not drive_id:
-        raise HTTPException(status_code=422, detail="This is not a Google Drive link or id")
-    pool = request.app.state.pool
-    iso2 = body.country_iso2.upper()
-    if not await pool.fetchval("SELECT 1 FROM shared.countries WHERE iso2 = $1", iso2):
-        raise HTTPException(status_code=422, detail="Unknown country code")
-    try:
-        sid = await pool.fetchval(
-            """INSERT INTO shared.drive_source (country_iso2, drive_id, label, kind, supplier_hint, active, created_by)
-               VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text""",
-            iso2, drive_id, body.label.strip(), body.kind, (body.supplier_hint or "").strip() or None, body.active,
-            f"admin:{x_admin_user_id or 'unknown'}"[:64])
-    except asyncpg.UniqueViolationError:
-        existing = await pool.fetchrow("SELECT id::text AS id, label FROM shared.drive_source WHERE drive_id = $1",
-                                       drive_id)
-        raise HTTPException(status_code=409, detail={
-            "message": f"This Drive folder is already a source: {existing['label'] if existing else drive_id}",
-            "source_id": existing["id"] if existing else None}) from None
-    except asyncpg.CheckViolationError:
-        raise HTTPException(status_code=422, detail="The source does not pass the registry checks "
-                                                    "(label, Drive id or supplier hint)") from None
-    logger.info("admin_photo_source_added", source_id=sid, country=iso2, kind=body.kind,
-                actor=x_admin_user_id or "unknown")
-    return _source(await pool.fetchrow(SOURCES_SQL, sid))
-
-
-class SourceUpdateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    label: Optional[str] = Field(default=None, min_length=1, max_length=200)
-    kind: Optional[Literal["auto", "tour_folders", "place_library", "sheets", "root"]] = None
-    country_iso2: Optional[str] = Field(default=None, pattern="^[A-Za-z]{2}$")
-    supplier_hint: Optional[str] = Field(default=None, max_length=200)   # "" clears it
-    active: Optional[bool] = None
-
-
-@router.patch("/sources/{source_id}", summary="Change a Drive source, or deactivate it")
-async def update_source(source_id: str, body: SourceUpdateRequest, request: Request,
-                        x_admin_user_id: Optional[str] = Header(None)):
-    sid = _uuid(source_id, "source_id")
-    fields = body.model_dump(exclude_unset=True)
-    if not fields:
-        raise HTTPException(status_code=422, detail="Nothing to change")
-    pool = request.app.state.pool
-    if "country_iso2" in fields:
-        fields["country_iso2"] = fields["country_iso2"].upper()
-        if not await pool.fetchval("SELECT 1 FROM shared.countries WHERE iso2 = $1", fields["country_iso2"]):
-            raise HTTPException(status_code=422, detail="Unknown country code")
-    if "supplier_hint" in fields:
-        fields["supplier_hint"] = (fields["supplier_hint"] or "").strip() or None
-    if "label" in fields:
-        fields["label"] = fields["label"].strip()
-    if any(k in fields and fields[k] is None for k in ("active", "kind", "label", "country_iso2")):
-        raise HTTPException(status_code=422, detail="active and kind cannot be empty")
-    cols = list(fields)          # names from the model, never from the request text
-    sets = ", ".join(f"{c} = ${i}" for i, c in enumerate(cols, 2))
-    try:
-        res = await pool.execute(f"UPDATE shared.drive_source SET {sets}, updated_at = now() WHERE id = $1::uuid",
-                                 sid, *[fields[c] for c in cols])
-    except asyncpg.CheckViolationError:
-        raise HTTPException(status_code=422, detail="The change does not pass the registry checks") from None
-    if res.split()[-1] == "0":
-        raise HTTPException(status_code=404, detail="source not found")
-    logger.info("admin_photo_source_changed", source_id=sid, fields=sorted(cols), actor=x_admin_user_id or "unknown")
-    return _source(await pool.fetchrow(SOURCES_SQL, sid))
-
-
-class SourceSyncRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    dry_run: bool = False
-    match_destinations: bool = False
-
-
-@router.post("/sources/{source_id}/sync", summary="Sync now: one photo_sync job for this source")
-async def sync_source(source_id: str, request: Request, body: Optional[SourceSyncRequest] = None,
-                      x_admin_user_id: Optional[str] = Header(None)):
-    sid = _uuid(source_id, "source_id")
-    pool = request.app.state.pool
-    row = await pool.fetchrow("SELECT label, kind FROM shared.drive_source WHERE id = $1::uuid", sid)
-    if not row:
-        raise HTTPException(status_code=404, detail="source not found")
-    body = body or SourceSyncRequest()
-    job_id, created = await _enqueue_source_sync(
-        pool, sid, {"dry_run": body.dry_run, "match_destinations": body.match_destinations}, x_admin_user_id)
-    return {"job_id": job_id, "created": created, "source_id": sid, "label": row["label"]}
 
 
 # ── AA-1367: the rename report and the photo import sheet ───────────────────────────────────────────────────────

@@ -294,6 +294,59 @@ class WalkResult:
 LIST_FANOUT = 4
 
 
+class _Walker:
+    """One walk: the folders and files already seen (loop and duplicate protection) and the result being filled."""
+
+    def __init__(self, client, root_id: str, max_depth: int, res: WalkResult):
+        self.client, self.root_id, self.max_depth, self.res = client, root_id, max_depth, res
+        self.seen_folders = {root_id}
+        self.seen_files: set[str] = set()
+        self.complete = True
+        self.sem = asyncio.Semaphore(LIST_FANOUT)
+
+    async def listing(self, folder_id: str):
+        async with self.sem:
+            return await self.client.list_children(folder_id)
+
+    def add_photo(self, path: list[str], f: DriveFile, via_shortcut: bool) -> None:
+        if f.id in self.seen_files:
+            self.res.skipped["duplicate_item"] += 1
+            return
+        self.seen_files.add(f.id)
+        self.res.photos.append(WalkedFile(path, f, via_shortcut))
+        self.res.max_depth = max(self.res.max_depth, len(path))
+
+    def add_folder(self, folder_id: str, path: list[str], nxt: list) -> bool:
+        if folder_id in self.seen_folders:
+            self.res.skipped["shortcut_loop"] += 1
+            return False
+        if len(path) > self.max_depth:
+            self.res.skipped["depth_limit"] += 1
+            self.complete = False
+            return False
+        self.seen_folders.add(folder_id)
+        self.res.folders += 1
+        nxt.append((folder_id, path))
+        return True
+
+    async def visit(self, parent_id: str, path: list[str], f: DriveFile, nxt: list) -> None:
+        name = f.name.strip()
+        if f.is_folder:
+            if self.add_folder(f.id, path + [name], nxt) and parent_id == self.root_id:
+                self.res.children.append({"id": f.id, "name": name})
+            return
+        if f.is_shortcut:
+            await _follow_shortcut(self.client, f, path, self.res, self.add_photo, self.add_folder, nxt)
+            return
+        reason = skip_reason(f)
+        if reason is None:
+            self.add_photo(path, f, False)
+            return
+        self.res.skipped[reason] += 1
+        if reason == "sheet":
+            self.res.sheets.append({"id": f.id, "name": f.name, "mime_type": f.mime_type, "path": " › ".join(path)})
+
+
 async def walk_tree(client, root_id: str, *, max_depth: int, result: Optional[WalkResult] = None) -> WalkResult:
     """Every photo below ``root_id`` with its folder path, folder level by level (``LIST_FANOUT`` listings at once).
 
@@ -301,59 +354,16 @@ async def walk_tree(client, root_id: str, *, max_depth: int, result: Optional[Wa
     filled in place; ``complete`` is set false first and back to true only at the end)."""
     res = result if result is not None else WalkResult()
     res.complete = False
-    seen_folders = {root_id}
-    seen_files: set[str] = set()
-    sem = asyncio.Semaphore(LIST_FANOUT)
+    walker = _Walker(client, root_id, max_depth, res)
     level: list[tuple[str, list[str]]] = [(root_id, [])]
-    complete = True
-
-    async def listing(folder_id: str):
-        async with sem:
-            return await client.list_children(folder_id)
-
-    def add_photo(path: list[str], f: DriveFile, via_shortcut: bool) -> None:
-        if f.id in seen_files:
-            res.skipped["duplicate_item"] += 1
-            return
-        seen_files.add(f.id)
-        res.photos.append(WalkedFile(path, f, via_shortcut))
-        res.max_depth = max(res.max_depth, len(path))
-
-    def add_folder(folder_id: str, path: list[str], nxt: list) -> bool:
-        nonlocal complete
-        if folder_id in seen_folders:
-            res.skipped["shortcut_loop"] += 1
-            return False
-        if len(path) > max_depth:
-            res.skipped["depth_limit"] += 1
-            complete = False
-            return False
-        seen_folders.add(folder_id)
-        res.folders += 1
-        nxt.append((folder_id, path))
-        return True
-
     while level:
-        listed = await asyncio.gather(*(listing(fid) for fid, _ in level))
+        listed = await asyncio.gather(*(walker.listing(fid) for fid, _ in level))
         nxt: list[tuple[str, list[str]]] = []
         for (folder_id, path), children in zip(level, listed):
             for f in sorted(children, key=lambda x: (x.name, x.id)):
-                name = f.name.strip()
-                if f.is_folder:
-                    if add_folder(f.id, path + [name], nxt) and folder_id == root_id:
-                        res.children.append({"id": f.id, "name": name})
-                elif f.is_shortcut:
-                    await _follow_shortcut(client, f, path, res, add_photo, add_folder, nxt)
-                elif skip_reason(f) is None:
-                    add_photo(path, f, False)
-                else:
-                    reason = skip_reason(f)
-                    res.skipped[reason] += 1
-                    if reason == "sheet":
-                        res.sheets.append({"id": f.id, "name": f.name, "mime_type": f.mime_type,
-                                           "path": " › ".join(path)})
+                await walker.visit(folder_id, path, f, nxt)
         level = nxt
-    res.complete = complete
+    res.complete = walker.complete
     return res
 
 
