@@ -73,6 +73,27 @@ export interface ChangeRow {
   segments: Partial<Record<SegmentKey, number>>;
 }
 
+/** AA-1273: why a red deploy run counts as non-code (root tools/delivery/non_code_red.py). */
+export type NonCodeCause = "rerun_green" | "later_green" | "infra_step";
+export const NON_CODE_CAUSES: NonCodeCause[] = ["rerun_green", "later_green", "infra_step"];
+
+/** AA-1273: the non-code red rate of the app's deploy workflows over the collector's last `days` (30), independent of
+ * the range picker. The API serves known keys only and null where a number is missing or broken. `status` is the
+ * colour against the setting cis.delivery.non_code_red_target_pct: green within target, red over, few under
+ * cis.delivery.min_sample runs, none without a value. */
+export interface NonCodeRed {
+  days: number | null; from: string | null; to: string | null;
+  n: number | null; unread: number | null; green: number | null; red: number | null; non_code: number | null;
+  code: number | null;
+  by_cause: Record<NonCodeCause, number | null>;
+  value: number | null; red_rate: number | null;
+  workflows: { workflow: string; runs: number | null; red: number | null; non_code: number | null;
+    value: number | null }[];
+  recent: { at: string | null; workflow: string | null; cause: NonCodeCause | null; sha: string | null;
+    url: string | null }[];
+  status: MetricStatus;
+}
+
 export interface DeliveryApp {
   id: string; name: string; repo: string; environment: string;
   window: { start: string; end: string; days: number; covered_days?: number; requested_start?: string };
@@ -89,6 +110,8 @@ export interface DeliveryApp {
     awaiting_deploy: number; bot: ChangeRow[]; slowest: ChangeRow[] };
   trend: { weeks: WeekRow[] };
   status: Record<MetricKey, MetricStatus>;
+  /** AA-1273: null (or absent from an older API) when the summary has no block for the app */
+  non_code_red?: NonCodeRed | null;
 }
 
 export interface Band { green: number; amber: number; higher_is_better: boolean; keys: string[] }
@@ -102,7 +125,9 @@ export interface DeliveryResp {
     guide?: string } | null;
   collection: { requests?: number | null; stopped?: string | null; errors?: string[] } | null;
   apps: DeliveryApp[];
-  thresholds: Record<Exclude<MetricKey, "main">, Band> & { main_red_hours: number; min_sample: number };
+  thresholds: Record<Exclude<MetricKey, "main">, Band> & { main_red_hours: number; min_sample: number;
+    /** AA-1273 (CIS 540): the non-code red rate target in percent; absent from an older API */
+    non_code_red_target_pct?: number };
   /** AA-1135: the range served and what the date picker may offer */
   range?: RangeMeta;
   cache_ttl_s: number;
@@ -136,6 +161,27 @@ export function fmtSeconds(s: number | null | undefined): string {
 export function fmtRatio(r: number | null | undefined): string {
   if (r === null || r === undefined || !Number.isFinite(r)) return "—";
   return `${Math.round(r * 100)} %`;
+}
+
+/** A 0..1 ratio as a percent with one decimal (the non-code red rate: 0.02 -> "2.0 %"). */
+export function fmtRatio1(r: number | null | undefined): string {
+  if (r === null || r === undefined || !Number.isFinite(r)) return "—";
+  return `${(Math.round(r * 1000) / 10).toFixed(1)} %`;
+}
+
+/** AA-1273: the state of an app's non-code red rate as the card shows it, from the API's colour only (the target is
+ * a setting: the page never compares with a number of its own). */
+export type NonCodeRedState = "within" | "over" | "few" | "none";
+export function nonCodeRedState(b: NonCodeRed | null | undefined): NonCodeRedState {
+  const s = b?.status;
+  return s === "green" ? "within" : s === "red" ? "over" : s === "few" ? "few" : "none";
+}
+
+/** AA-1273: the card's rows, one per app in the page's order; apps over target first, then the rest as served. */
+export function nonCodeRedRows(apps: DeliveryApp[]): { app: DeliveryApp; block: NonCodeRed | null;
+  state: NonCodeRedState }[] {
+  const rows = apps.map((app) => ({ app, block: app.non_code_red ?? null, state: nonCodeRedState(app.non_code_red) }));
+  return [...rows.filter((r) => r.state === "over"), ...rows.filter((r) => r.state !== "over")];
 }
 
 /** A number with at most one decimal (deploys a week). */
