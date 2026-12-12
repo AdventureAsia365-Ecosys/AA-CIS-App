@@ -62,8 +62,16 @@
           },
           "due": "none"
         },
+        "content_to_publish": {
+          "band": "decide",
+          "counts_toward_total": true,
+          "label": "Sent for your approval",
+          "path": "/admin/today/to-publish",
+          "query": {},
+          "due": "none"
+        },
         "supply_drafts": {
-          "band": "do",
+          "band": "decide",
           "counts_toward_total": true,
           "label": "Supply copy: drafts to review",
           "path": "/admin/supply-content",
@@ -83,7 +91,7 @@
           "due": "none"
         },
         "aa_content_drafts": {
-          "band": "do",
+          "band": "decide",
           "counts_toward_total": true,
           "label": "AA content: drafts",
           "path": "/admin/aa-content",
@@ -115,6 +123,16 @@
           "path": "/admin/review",
           "query": {
             "policy": "elephant_riding"
+          },
+          "due": "none"
+        },
+        "sent_for_approval": {
+          "band": "watch",
+          "counts_toward_total": false,
+          "label": "Sent for approval: yours",
+          "path": "/admin/today/to-publish",
+          "query": {
+            "mine": "1"
           },
           "due": "none"
         },

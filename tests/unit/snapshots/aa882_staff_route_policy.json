@@ -599,8 +599,12 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/my-work/content-to-publish": {
+    "capability": "content.publish|content.write",
+    "module": "api.routers.admin_my_work"
+  },
   "GET /admin/my-work/summary": {
-    "capability": "review.act|content.write|quality.write|settings.approve|compliance.write|tenant.write|ops.write|photos.write|ops.read",
+    "capability": "review.act|content.write|quality.write|settings.approve|compliance.write|tenant.write|ops.write|photos.write|ops.read|content.publish",
     "module": "api.routers.admin_my_work"
   },
   "GET /admin/notifications": {
@@ -2173,6 +2177,10 @@
   },
   "POST /admin/tours/{tour_id}/draft/publish": {
     "capability": "content.publish|review.act",
+    "module": "api.routers.admin_pipeline"
+  },
+  "POST /admin/tours/{tour_id}/draft/send": {
+    "capability": "content.write",
     "module": "api.routers.admin_pipeline"
   },
   "POST /admin/tours/{tour_id}/fact-draft/publish": {

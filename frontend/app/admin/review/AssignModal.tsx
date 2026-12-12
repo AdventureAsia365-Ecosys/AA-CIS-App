@@ -250,6 +250,9 @@ export function ReviewerCell({ a, policy = false }: { a: Assignment | null; poli
   );
 }
 
+// S312: the note wraps inside the Actions column (its own line under Dismiss / Reject), never past the table edge.
+const WAIT_MAX_WIDTH = 180;
+
 /** AA-1407: in place of Approve for a role whose approval goes to someone else (the session's content_publish mode):
  *  who the row waits for and when. The viewer's own row (AA-1404: reworded by the writer herself) and an unassigned
  *  row say it waits for an approver. The test id sits on the span (never on a kit component). */
@@ -261,7 +264,9 @@ export function ApproverWait({ a, viewerName }: { a: Assignment | null; viewerNa
     ? t("waitingFor", a.assignee_name, a.due_at ? formatDay(ictDay(a.due_at), lang) : "")
     : t("waitingForApprover");
   return (
-    <span data-testid="review-approver-wait" role="note" style={{ fontSize: TYPE.caption, color: K.muted }}>
+    <span data-testid="review-approver-wait" role="note"
+      style={{ display: "block", maxWidth: WAIT_MAX_WIDTH, whiteSpace: "normal", overflowWrap: "anywhere",
+        fontSize: TYPE.caption, color: K.muted }}>
       {text}
     </span>
   );

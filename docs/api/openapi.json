@@ -14939,6 +14939,88 @@
         "title": "TenantSubscription",
         "type": "object"
       },
+      "ToPublishItem": {
+        "description": "AA-1406: one row of /admin/today/to-publish.",
+        "properties": {
+          "entered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entered At"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mine": {
+            "default": false,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "tour_id": {
+            "title": "Tour Id",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "tour_id",
+          "label",
+          "type",
+          "href"
+        ],
+        "title": "ToPublishItem",
+        "type": "object"
+      },
+      "ToPublishList": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ToPublishItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mine",
+          "count",
+          "items"
+        ],
+        "title": "ToPublishList",
+        "type": "object"
+      },
       "TopupCreate": {
         "properties": {
           "amount_usd": {
@@ -38355,6 +38437,96 @@
         ]
       }
     },
+    "/admin/my-work/content-to-publish": {
+      "get": {
+        "description": "AA-1406: the list behind the two Today tiles, read with the tiles' own FROM / WHERE\n(services/content_generation/to_publish.py): ``mine=false`` what waits for the caller to publish (never their\nown), ``mine=true`` what the caller sent. ``count`` equals the tile's count. Read-only.",
+        "operationId": "content_to_publish_admin_my_work_content_to_publish_get",
+        "parameters": [
+          {
+            "description": "Only what the caller sent or wrote (the writer's watch row)",
+            "in": "query",
+            "name": "mine",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only what the caller sent or wrote (the writer's watch row)",
+              "title": "Mine",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToPublishList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tour content waiting for an approver (Today's content_to_publish / sent_for_approval)",
+        "tags": [
+          "admin-my-work"
+        ]
+      }
+    },
     "/admin/my-work/summary": {
       "get": {
         "operationId": "my_work_summary_admin_my_work_summary_get",
@@ -60819,6 +60991,79 @@
           }
         },
         "summary": "Publish Tour Draft",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/tours/{tour_id}/draft/send": {
+      "post": {
+        "description": "AA-1406: send the tour's open draft for approval. Marks the draft (``metadata.sent_for_approval``: who, when,\nthe hash of its text and its last save) and writes one audit row ``tour_version.sent_for_approval``; an approver\nthen finds it on Today (``content_to_publish``). Never publishes, never changes the status, never notifies.\n404 no open draft; 409 ``no_changes`` when the draft equals the live version; a draft already sent and not saved\nsince answers 200 ``already_sent`` (no second audit row). The next save of the draft clears the mark.",
+        "operationId": "send_tour_draft_admin_tours__tour_id__draft_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Tour Draft",
         "tags": [
           "admin-pipeline"
         ]

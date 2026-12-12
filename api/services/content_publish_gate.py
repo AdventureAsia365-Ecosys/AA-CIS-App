@@ -50,8 +50,11 @@ MESSAGES = {
     TWO_PERSON_REQUIRED: ("Two-person publishing is on: a content lead or an administrator publishes this version. "
                           "Ask one of them to publish it."),
     SAME_PERSON: ("Two-person publishing is on: you wrote this version, so someone else must publish it."),
+    # AA-1406: a tour's wording draft is handed over with Send for approval; a fact draft or a supply draft waits for
+    # them as soon as it is saved
     APPROVAL_REQUIRED: ("Your staff role sends tour content for approval: an administrator or a content lead publishes "
-                        "it. Save your draft; it stays ready for them."),
+                        "it. Save your draft (for a tour's wording, also press Send for approval); it then waits "
+                        "for them on Today."),
     HELD_FOR_APPROVAL: ("This version waits for an administrator or a content lead, who publish or close it. To "
                         "withdraw your own submission, reject it with a reason."),
 }

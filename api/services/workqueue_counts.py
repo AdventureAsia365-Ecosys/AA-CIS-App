@@ -11,6 +11,8 @@ for that person in CIS, counts only:
   (AA-1368, registry due ``dated``, :data:`DATED`): its rows carry the reviewer's own deadline, so it answers how many
   are late and how many fall due today (the Review Queue's ``?due=late`` / ``?due=today`` for the same person). The
   person is the staff row the route resolved (``Viewer.staff_id``), so "assigned to me" is the caller's own rows.
+- **Band per viewer** (AA-1406): a key whose My work group depends on what the viewer may publish
+  (:func:`api.routers.admin_my_work.publish_kinds`) is answered only when the viewer's band equals the registry band.
 - **Read only.** Every counter runs inside one ``READ ONLY`` transaction with ``statement_timeout``
   :data:`STATEMENT_TIMEOUT_MS` (a write is refused by the database itself); each counter in its own savepoint, so a
   counter that times out or meets a missing table answers ``available: false`` and the others still count.
@@ -45,6 +47,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.admin_my_work import TILES, Tile, Viewer, tiles_for
+from api.services.open_items import BASE_BAND
 
 logger = structlog.get_logger()
 
@@ -70,12 +73,14 @@ QUEUES: dict[str, str] = {
     "erasure_to_approve": "decide",
     "review_assigned_to_me": "decide",
     "review_waiting": "decide",
-    "supply_drafts": "do",
+    "content_to_publish": "decide",
+    "supply_drafts": "decide",
     "supply_no_description": "do",
-    "aa_content_drafts": "do",
+    "aa_content_drafts": "decide",
     "compliance_holds": "do",
     "ops_open_problems": "do",
     "review_held_by_policy": "watch",
+    "sent_for_approval": "watch",
     "place_cards_to_review": "watch",
     "tours_without_cover": "watch",
 }
@@ -213,8 +218,11 @@ def _queue(tile: Tile, got: Optional[dict], available: bool) -> dict:
 
 async def count_queues(pool: Any, viewer: Viewer) -> list[dict]:
     """The viewer's queues, counted read-only (one READ ONLY transaction, one savepoint per counter)."""
-    tiles = [t for t in tiles_for(viewer.perms, viewer.role, is_business_owner=viewer.is_business_owner)
-             if t.key in QUEUES]
+    # AA-1406: a tile is served only in its registry band: a viewer who only watches a publisher queue (the content
+    # writer's copy of supply_drafts) gets nothing for it here, so another app never shows it as work to decide
+    tiles = [t for t in tiles_for(viewer.perms, viewer.role, is_business_owner=viewer.is_business_owner,
+                                  publishes=viewer.publishes)
+             if t.key in QUEUES and BASE_BAND.get(t.group) == QUEUES[t.key]]
     if not tiles:
         return []
     out: list[dict] = []

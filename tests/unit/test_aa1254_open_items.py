@@ -87,7 +87,11 @@ def test_item_out_has_age_due_and_its_own_band():
 
 def test_every_counted_tile_has_a_wait_time_key_and_no_watch_tile_has_one():
     # AA-1368: a tile whose rows carry their own deadline (review_assigned_to_me) has no wait-time key either
-    counted = {t.key for t in admin_my_work.TILES if t.group != admin_my_work.WATCH and not t.own_due}
+    # AA-1406: content_to_publish has no wait time until cis.today.sla_hours_content_to_publish is seeded (a follow-up
+    # CIS settings migration; today_settings.sla_hours answers None, so the tile has no due time and is never late)
+    no_sla_yet = {"content_to_publish"}
+    counted = {t.key for t in admin_my_work.TILES
+               if t.group != admin_my_work.WATCH and not t.own_due and t.key not in no_sla_yet}
     no_key = {t.key for t in admin_my_work.TILES if t.group == admin_my_work.WATCH or t.own_due}
     assert set(today_settings.QUEUES) == counted
     assert not no_key & set(today_settings.KEYS)
@@ -172,6 +176,7 @@ def test_item_sources_read_the_counting_helpers_constants():
     from api.services import compliance_exceptions as ce
     from api.services.ops_status import store as ops
     from services.aa_content import store as aac
+    from services.content_generation import to_publish
     from services.supply_content import review as supply
     from services.tenant_erasure import store as erasure
 
@@ -184,6 +189,9 @@ def test_item_sources_read_the_counting_helpers_constants():
         "compliance_holds": (atc.SUMMARY_FROM, atc.SUMMARY_SQL),
         "ops_open_problems": (ops.OPEN_PROBLEMS_FROM, ops.OPEN_PROBLEMS_SQL),
         "review_waiting": (review.review_queue_from(status="pending", policy=review.NO_POLICY_FILTER)[0], None),
+        # AA-1406: both read the one FROM / WHERE of to_publish (mine false / true)
+        "content_to_publish": (to_publish.TO_PUBLISH_FROM, to_publish.SUMMARY_SQL),
+        "sent_for_approval": (to_publish.TO_PUBLISH_FROM, to_publish.SUMMARY_SQL),
     }
     assert set(pairs) == set(open_items.SOURCES)
     for key, (from_where, summary_sql) in pairs.items():

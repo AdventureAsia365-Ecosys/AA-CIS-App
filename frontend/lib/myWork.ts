@@ -15,8 +15,9 @@ import type { Capability } from "./rbac";
 
 export type MyWorkKey =
   | "settings_to_approve" | "compliance_exceptions_to_approve" | "erasure_to_approve"
-  | "review_assigned_to_me" | "review_waiting" | "supply_drafts" | "supply_no_description" | "aa_content_drafts" | "compliance_holds"
-  | "ops_open_problems" | "review_held_by_policy" | "place_cards_to_review" | "tours_without_cover";
+  | "review_assigned_to_me" | "review_waiting" | "content_to_publish" | "supply_drafts" | "supply_no_description"
+  | "aa_content_drafts" | "compliance_holds" | "ops_open_problems" | "review_held_by_policy" | "sent_for_approval"
+  | "place_cards_to_review" | "tours_without_cover";
 
 /** AA-1190: the bands of the page, in display order (the backend sends each tile's band). */
 export type MyWorkGroup = "approve" | "work" | "platform" | "watch";
@@ -30,6 +31,9 @@ export interface MyWorkTileDef {
   path: string;
 }
 
+/** AA-1406: the list of tour content waiting for an approver (both Today tiles; `?mine=1` = what the caller sent). */
+export const TO_PUBLISH_API = "/api/admin/my-work/content-to-publish";
+
 /** Display order = the backend's TILES order. */
 export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   { key: "settings_to_approve", capability: "settings.approve", path: "/admin/platform/settings" },
@@ -38,12 +42,16 @@ export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   // AA-1368: the caller's own assigned Review Queue rows (not counted: they are in the two Review Queue tiles too)
   { key: "review_assigned_to_me", capability: "review.act", path: "/admin/review" },
   { key: "review_waiting", capability: "review.act", path: "/admin/review" },
+  // AA-1406: tour wording sent for approval and open fact drafts, for whoever may publish them (never their own)
+  { key: "content_to_publish", capability: "content.publish", path: "/admin/today/to-publish" },
   { key: "supply_drafts", capability: "content.write", path: "/admin/supply-content" },
   { key: "supply_no_description", capability: "content.write", path: "/admin/supply-content" },
   { key: "aa_content_drafts", capability: "content.write", path: "/admin/aa-content" },
   { key: "compliance_holds", capability: "quality.write", path: "/admin/tenant-qa/compliance" },
   { key: "ops_open_problems", capability: "ops.write", path: "/admin/overview" },
   { key: "review_held_by_policy", capability: "review.act", path: "/admin/review" },
+  // AA-1406: what the writer sent for approval (shown only to a role that may not publish tour content)
+  { key: "sent_for_approval", capability: "content.write", path: "/admin/today/to-publish" },
   { key: "place_cards_to_review", capability: "quality.write", path: "/admin/places/cards" },
   // AA-1345: live tours without a cover photo (Photos › Overview "Tours with photos" counts the same set)
   { key: "tours_without_cover", capability: "photos.write", path: "/admin/photos" },

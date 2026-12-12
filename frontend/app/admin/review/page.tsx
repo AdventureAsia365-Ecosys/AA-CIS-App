@@ -152,12 +152,13 @@ function DismissButton({ hidden, disabled, title, label, onClick }: {
   return <IconButton size="sm" onClick={onClick} disabled={disabled} title={title} label={label}><Ban size={13} /></IconButton>;
 }
 
-/** Approve, or (AA-1407) who the row waits for when the session's approval goes to someone else. */
-function ApproveOrWait({ refused, a, viewerName, ok, busy, label, onApprove }: {
-  refused: boolean; a: ReviewItem["assignment"]; viewerName: string; ok: boolean; busy?: boolean; label: string;
-  onApprove: () => void;
+/** Approve (in the one-line button row), or nothing there when (AA-1407) the session's approval goes to someone else:
+ *  the note saying who the row waits for then sits on its own wrapping line under the row (S312: inside the
+ *  non-wrapping row it ran past the table's right edge at 1440). */
+function ApproveButton({ refused, ok, busy, label, onApprove }: {
+  refused: boolean; ok: boolean; busy?: boolean; label: string; onApprove: () => void;
 }) {
-  if (refused) return <ApproverWait a={a} viewerName={viewerName} />;
+  if (refused) return null;
   return <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={onApprove}>{label}</Button>;
 }
 
@@ -488,9 +489,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                 <Button variant="danger" size="sm" disabled={busy} onClick={() => setReasonAction({ action: "reject", item })}>
                   {t("reject")}
                 </Button>
-                <ApproveOrWait refused={approveRefused} a={item.assignment} viewerName={userName} ok={ok}
-                  busy={busy} label={t("approve")} onApprove={() => approveM.mutate(item.id)} />
+                <ApproveButton refused={approveRefused} ok={ok} busy={busy} label={t("approve")}
+                  onApprove={() => approveM.mutate(item.id)} />
               </div>
+              {approveRefused && <ApproverWait a={item.assignment} viewerName={userName} />}
             </div>
           );
         },

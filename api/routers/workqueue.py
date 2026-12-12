@@ -109,6 +109,16 @@ async def _peer_principal(request: Request, limits: wc.Limits) -> tuple[str, obj
     return token, principal, client
 
 
+async def _publishes(pool, perms, role) -> frozenset:
+    """AA-1406: what the person may publish (the two-person switch read only when it decides)."""
+    from api.routers import admin_my_work as mw
+    perms = frozenset(perms)
+    if not mw.switch_matters(perms, role):
+        return mw.publish_kinds(perms, role, switch=False)
+    async with pool.acquire() as conn:
+        return await mw.publishes_of(conn, perms, role)
+
+
 async def _person_queues(pool, principal, token: str, client: str) -> tuple[str, str, list[dict]]:
     """(access, reason, queues) of the person, read only (step 6-7); :class:`_Refused` when CIS cannot answer.
     A person with no CIS group is ``none`` before :func:`staff_identity.resolve_staff` runs: a Booking-only or CRM-only
@@ -125,9 +135,11 @@ async def _person_queues(pool, principal, token: str, client: str) -> tuple[str,
         access = wc.MFA_REQUIRED if exc.detail == staff_mfa.MFA_REQUIRED else wc.NONE
         return access, exc.reason, []
     owner = await _business_owner(pool, identity.admin_id)
+    publishes = await _publishes(pool, identity.capabilities, identity.role)
     # AA-1368: the staff id makes review_assigned_to_me count the caller's own assigned rows (My work's same filter)
     viewer = Viewer(role=identity.role, perms=identity.capabilities, actor=f"admin:{identity.admin_id}",
-                    is_business_owner=owner, staff_id=str(identity.admin_id) if identity.admin_id else None)
+                    is_business_owner=owner, staff_id=str(identity.admin_id) if identity.admin_id else None,
+                    publishes=publishes)
     try:
         queues = await wc.count_queues(pool, viewer)
     except Exception as exc:  # noqa: BLE001 - a pool failure: the relay shows "unavailable", never 0
