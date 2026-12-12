@@ -112,6 +112,19 @@ class JobKind:
     # its own lane: never counted toward, nor held by, the background group cap, with its own running cap
     # (worker.claim_caps_for; settings cis.ops.jobs_background_max_running / cis.ops.jobs_monitor_max_running).
     monitor: bool = False
+    # AA-1413: the kind's running cap read at every claim (a settings reader, sync, never raising), bounded by
+    # ``concurrency`` (the ceiling registered at start). None = ``concurrency`` alone. photo_sync:
+    # cis.photos.sync_max_parallel_sources.
+    concurrency_cap: Optional[Callable[[], int]] = None
+
+    def cap(self) -> int:
+        """The running cap in force: ``concurrency_cap()`` within 1..``concurrency``; ``concurrency`` when it fails."""
+        if self.concurrency_cap is None:
+            return self.concurrency
+        try:
+            return max(1, min(self.concurrency, int(self.concurrency_cap())))
+        except Exception:  # noqa: BLE001 — a cap read never stops the claim loop
+            return self.concurrency
 
 
 _KINDS: dict[str, JobKind] = {}
@@ -131,7 +144,8 @@ def job_kind(name: str, *, concurrency: int = 1, max_attempts: int = 3,
              on_terminal: Optional[Callable[[Any, dict], Awaitable[None]]] = None,
              expected_seconds: int = 600, background: bool = False, deploy_gate_exempt: bool = False,
              retry_refusal: Optional[Callable[[dict], Optional[str]]] = None,
-             release_delay_seconds: int = 0, deploy_blocking: bool = False, monitor: bool = False):
+             release_delay_seconds: int = 0, deploy_blocking: bool = False, monitor: bool = False,
+             concurrency_cap: Optional[Callable[[], int]] = None):
     if release_delay_seconds < 0:
         raise ValueError(f"job kind {name!r}: release_delay_seconds must be >= 0")
     if deploy_blocking and deploy_gate_exempt:
@@ -143,7 +157,8 @@ def job_kind(name: str, *, concurrency: int = 1, max_attempts: int = 3,
 
     def deco(fn):
         _KINDS[name] = JobKind(name, fn, concurrency, max_attempts, on_terminal, expected_seconds, background,
-                               deploy_gate_exempt, retry_refusal, release_delay_seconds, deploy_blocking, monitor)
+                               deploy_gate_exempt, retry_refusal, release_delay_seconds, deploy_blocking, monitor,
+                               concurrency_cap)
         return fn
     return deco
 

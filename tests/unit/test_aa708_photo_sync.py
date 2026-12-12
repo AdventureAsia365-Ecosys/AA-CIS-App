@@ -5,7 +5,7 @@ import pytest
 
 from services.photos import match as M
 from services.photos import sync as S
-from services.photos.drive import FOLDER_MIME, DriveFile, walk
+from services.photos.drive import FOLDER_MIME, DriveFile, walk_tree
 
 
 def test_place_label_strips_extension_and_counters():
@@ -66,8 +66,9 @@ async def test_walk_keeps_folder_path_and_skips_sheets():
     tree = {"root": [DriveFile("f1", "THE DRUK PATH", FOLDER_MIME, None, None), _img("i0", "Paro.jpg"),
                      DriveFile("s1", "list", "application/vnd.google-apps.spreadsheet", None, None)],
             "f1": [_img("i1", "Tango Monastery1.jpg")]}
-    found = await walk(_FakeDrive(tree), "root")
-    assert sorted((p, f.id) for p, f in found) == [([], "i0"), (["THE DRUK PATH"], "i1")]
+    found = await walk_tree(_FakeDrive(tree), "root", max_depth=12)
+    assert sorted((w.path, w.file.id) for w in found.photos) == [([], "i0"), (["THE DRUK PATH"], "i1")]
+    assert found.skipped == {"sheet": 1} and found.complete
 
 
 def _jpeg(w=2400, h=1600) -> bytes:
@@ -285,9 +286,15 @@ async def test_row_without_original_is_downloaded_again():
     assert res["downloaded"] == 1 and "photos/bhutan/i1-orig.jpg" in s3.keys
 
 
-def test_original_ext():
-    assert S.original_ext("A.JPEG", "image/jpeg") == "jpeg"
-    assert S.original_ext("noext", "image/png") == "png"
+def test_format_read_from_the_bytes_not_the_name():
+    """AA-1413: a .jfif, a PNG named .jpg and a file with no extension keep their real format."""
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), (1, 2, 3)).save(buf, "PNG")
+    assert S.sniff(buf.getvalue()) == ("png", "image/png")
+    assert S.sniff(_jpeg(40, 30)) == ("jpg", "image/jpeg")
+    with pytest.raises(S.DecodeError):
+        S.sniff(b"not an image")
 
 
 def test_large_jpeg_decoded_at_reduced_scale(monkeypatch):

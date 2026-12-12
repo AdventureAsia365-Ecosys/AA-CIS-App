@@ -580,6 +580,11 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,   # AA-671 S257, photo -> place of its tour
     ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE,
     ("POST", "/admin/photos/import"): PHOTOS_BULK,   # AA-1367, photo import sheet (DRY RUN by default)
+    # AA-1413 (CIS 541): the Drive source registry. Preview walks a pasted link (Drive reads only); add / change a
+    # source changes what the nightly sync reads; Sync now queues one photo_sync job. The list (GET) is a read.
+    ("POST", "/admin/photos/sources/preview"): PHOTOS_BULK, ("POST", "/admin/photos/sources"): PHOTOS_BULK,
+    ("PATCH", "/admin/photos/sources/{source_id}"): PHOTOS_BULK,
+    ("POST", "/admin/photos/sources/{source_id}/sync"): PHOTOS_BULK,
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)

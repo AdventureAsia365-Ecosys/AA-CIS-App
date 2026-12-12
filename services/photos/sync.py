@@ -8,6 +8,15 @@ AA-1367 (S308, business owner D6 / D7): a folder is matched to its tour by the t
 (match.match_folder; exact, a SKU two tours share is refused), then — while the setting
 cis.content.photo_sync.name_fallback is on — by its name. place_photo.tour_match_rule (CIS 528) records which rule
 matched, and the result reports the folders per rule (folder_report: the ones still to rename).
+
+AA-1413 (CIS 541): one call syncs one Drive source (shared.drive_source; the hard-coded folder list is gone). The walk
+reads the whole tree (services/photos/drive.walk_tree) and every item that is not a photo is counted by reason. Before
+a download, a file whose Drive md5 is already stored is not downloaded again: its row points at the stored renditions
+(``reused``). At most ``max_new`` files are downloaded per run (setting cis.photos.sync_max_new_per_run); the rest is
+``deferred`` to the next run and gets no row yet. The format of a download is read from its bytes (``sniff``, Pillow +
+pillow-heif), never from the file name. A file seen again under another folder, source or country follows it (folder
+path, root, source, country). After a complete walk, :func:`mark_gone` sets the files of the source the walk no longer
+saw to status ``gone`` (a soft delete; a rejected row keeps its status and only gets gone_at).
 """
 from __future__ import annotations
 
@@ -16,6 +25,7 @@ import hashlib
 import io
 import os
 import re
+from collections import Counter
 from datetime import datetime
 from typing import Awaitable, Callable, Optional
 from urllib.parse import quote
@@ -23,7 +33,7 @@ from urllib.parse import quote
 import structlog
 
 from services.photos.credit import extract_credit
-from services.photos.drive import DriveClient, walk
+from services.photos.drive import DriveClient, WalkResult, walk_tree
 from shared.aws_client.bronze import bronze_bucket
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index, match_folder,
                                    place_label, resolve_destination, sku_key)
@@ -46,16 +56,9 @@ MAX_BYTES = 40 * 1024 * 1024
 # folder.
 FOLDER_REPORT_MAX = 25   # technical-constant: keeps shared.job.result small; the counts stay complete
 
-# Jira CON board, PHOTOS column (01/10/2026). Laos (CON-31) has no folder link yet.
-CON_FOLDERS = [
-    {"country": "South Korea", "folder_id": "1eGe9jMRK45UYPDzv7MTyJgT-zgHqJOCK", "source": "CON-18"},
-    {"country": "Mongolia", "folder_id": "1iZ7MMyFAOUGF29x2bEYaiL8ECo6u37RK", "source": "CON-19"},
-    {"country": "China", "folder_id": "1yuz_t8Hgwk4283jMlhwWP_kSjDTROpX1", "source": "CON-24"},
-    {"country": "Taiwan", "folder_id": "1NHsu_IEaqwsY5Vp_PkLx_48HtDqMHsnJ", "source": "CON-28"},
-    {"country": "Philippines", "folder_id": "1KWXPa3AJElzkSHa3JbX2W6MNWCPkBovz", "source": "CON-30"},
-    {"country": "Bhutan", "folder_id": "1SnPWO2-tDVXmVDwOJM2P0t8xRWw3_mC9", "source": "CON-32"},
-    {"country": "Sri Lanka", "folder_id": "1qm8YGNj2Tz2Hddl1LZRcZgR8y9kdOZlI", "source": "CON-36"},
-]
+# AA-1413: the source kinds that import photos (a 'sheets' source is read by AA-1415, a 'root' source only lists its
+# child folders for a person to confirm as sources).
+PHOTO_KINDS = ("auto", "tour_folders", "place_library")
 
 
 def public_base() -> str:
@@ -102,11 +105,45 @@ def s3_key(country: str, file_id: str, size: str, ext: str = "jpg") -> str:
     return f"photos/{slug}/{file_id}-{SIZES[size]}.webp"
 
 
-def original_ext(file_name: str, mime_type: str) -> str:
-    ext = (file_name.rsplit(".", 1)[-1] if "." in file_name else "").lower()
-    if ext in ("jpg", "jpeg", "png", "webp", "gif", "heic", "tif", "tiff"):
-        return ext
-    return {"image/png": "png", "image/webp": "webp", "image/gif": "gif"}.get(mime_type, "jpg")
+# Pillow format -> (stored extension, Content-Type) of the original. .jfif / .jpe / no extension are JPEG (CON-44).
+_FORMATS = {"JPEG": ("jpg", "image/jpeg"), "MPO": ("jpg", "image/jpeg"), "PNG": ("png", "image/png"),
+            "WEBP": ("webp", "image/webp"), "AVIF": ("avif", "image/avif"), "HEIF": ("heic", "image/heic"),
+            "GIF": ("gif", "image/gif"), "TIFF": ("tif", "image/tiff"), "BMP": ("bmp", "image/bmp")}
+
+
+class DecodeError(ValueError):
+    """The bytes are not an image Pillow can read (counted as decode_error)."""
+
+
+_heif_registered = False
+
+
+def register_heif() -> bool:
+    """Teach Pillow HEIC / HEIF (pillow-heif; Pillow 13 reads AVIF itself). Once per process; False when the package
+    is missing (a HEIC file is then a decode_error, never a crash)."""
+    global _heif_registered
+    if not _heif_registered:
+        try:
+            import pillow_heif
+            pillow_heif.register_heif_opener()
+            _heif_registered = True
+        except ImportError:   # pragma: no cover — the image installs it (requirements.txt)
+            return False
+    return True
+
+
+def sniff(data: bytes) -> tuple[str, str]:
+    """(extension, Content-Type) of an image from its bytes, never from its name. Raises DecodeError."""
+    from PIL import Image, UnidentifiedImageError
+    register_heif()
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            fmt = (im.format or "").upper()
+    except (UnidentifiedImageError, OSError, ValueError) as e:
+        raise DecodeError(f"not a readable image: {type(e).__name__}") from None
+    if fmt not in _FORMATS:
+        raise DecodeError(f"unsupported image format {fmt or 'unknown'}")
+    return _FORMATS[fmt]
 
 
 def make_sizes(data: bytes, sizes: Optional[dict[str, int]] = None) -> tuple[dict[str, bytes], int, int]:
@@ -117,6 +154,7 @@ def make_sizes(data: bytes, sizes: Optional[dict[str, int]] = None) -> tuple[dic
     task OOM-killed it. JPEGs are decoded at a reduced scale (`draft`, ≥ the largest rendition)
     so memory stays ~30 MB per image; the original file itself is stored as raw bytes."""
     from PIL import Image, ImageOps
+    register_heif()
     widths = sizes or SIZES
     with Image.open(io.BytesIO(data)) as im:
         w, h = im.size
@@ -171,25 +209,36 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # A tour-bound sheet fact (photo_kind tour_cover / body and its sort_order) belongs to the tour it was set for: when the
 # sync moves the photo to another tour (folder renamed to another SKU), it is cleared (and the one-cover-per-tour index
 # can never be hit by a sync).
+# AA-1413 (CIS 541): $25 the source whose walk saw the file, $26 its Drive md5 when this row's renditions are those
+# bytes (downloaded, reused from another row of the same md5, or unchanged). A file seen again follows its new folder,
+# root, source and country (a move in Drive; a country cover role is cleared when the country changes), and a gone row
+# comes back: gone_at cleared and its status recomputed (a hand-matched row is 'matched' again).
 UPSERT_SQL = """
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
         height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
-        destination_match_source, credit, tour_match_rule)
+        destination_match_source, credit, tour_match_rule, drive_source_id, md5)
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9::uuid,
             CASE WHEN $18::text IS NOT NULL AND $11::text IS NULL THEN 'error' ELSE $10 END,
             $11, $12, $13, $14, $15, $16, $17, $18, now(), $21, $22,
-            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24)
+            CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END, $23, $24, $25::uuid, $26)
     ON CONFLICT (drive_file_id) DO UPDATE SET
+        drive_root_id = EXCLUDED.drive_root_id, country = EXCLUDED.country,
+        drive_source_id = coalesce(EXCLUDED.drive_source_id, place_photo.drive_source_id),
+        md5 = coalesce($26, place_photo.md5), gone_at = NULL,
         folder_path = EXCLUDED.folder_path, tour_folder = EXCLUDED.tour_folder,
         file_name = EXCLUDED.file_name, place_label = EXCLUDED.place_label,
         tour_id = CASE WHEN $19 THEN place_photo.tour_id ELSE EXCLUDED.tour_id END,
         tour_match_rule = CASE WHEN $19 THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END,
         photo_kind = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
+                          WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country
+                               AND place_photo.photo_kind = 'country_cover' THEN NULL
                           ELSE place_photo.photo_kind END,
         sort_order = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
+                          WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country
+                               AND place_photo.photo_kind = 'country_cover' THEN NULL
                           ELSE place_photo.sort_order END,
         destination_id = CASE WHEN place_photo.status = 'rejected'
                                    OR (place_photo.destination_match_source = 'manual'
@@ -209,7 +258,10 @@ UPSERT_SQL = """
                                         WHEN place_photo.destination_id IS NOT NULL
                                              THEN place_photo.destination_match_source
                                         ELSE EXCLUDED.destination_match_source END,
-        status = CASE WHEN $19 THEN place_photo.status
+        status = CASE WHEN $19 AND place_photo.status = 'gone'
+                           THEN CASE WHEN place_photo.tour_id IS NOT NULL OR place_photo.destination_id IS NOT NULL
+                                     THEN 'matched' ELSE 'unmatched' END
+                      WHEN $19 THEN place_photo.status
                       WHEN NOT $20 AND EXCLUDED.status = 'unmatched'
                            AND place_photo.destination_id IS NOT NULL
                            AND place_photo.tour_id IS NOT DISTINCT FROM EXCLUDED.tour_id THEN 'matched'
@@ -287,23 +339,101 @@ async def tours_without_sku(conn, country: str) -> int:
     return sum(1 for r in await conn.fetch(TOURS_WITHOUT_SKU_SQL, country) if not sku_key(r["sku"]))
 
 
+# AA-1413: the stored renditions of each md5 (the first row stored with it), reused for a new file of the same bytes.
+MD5_STORED_SQL = """
+    SELECT DISTINCT ON (md5) md5, s3_key_large, s3_key_small, s3_key_medium, s3_key_original, width, height, bytes,
+           sha256, credit
+      FROM shared.place_photo
+     WHERE md5 = ANY($1::text[]) AND s3_key_large IS NOT NULL AND s3_key_small IS NOT NULL
+       AND s3_key_original IS NOT NULL
+     ORDER BY md5, created_at, id"""
+EXISTING_SQL = """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status, tour_id,
+                         md5, drive_source_id::text AS drive_source_id
+                    FROM shared.place_photo WHERE drive_file_id = ANY($1::text[])"""
+
+
+def _renditions(row) -> dict:
+    return {"s3_key_original": row["s3_key_original"], "s3_key_medium": row.get("s3_key_medium"),
+            "s3_key_large": row["s3_key_large"], "s3_key_small": row["s3_key_small"], "width": row["width"],
+            "height": row["height"], "bytes": row["bytes"], "sha256": row["sha256"], "credit": row.get("credit")}
+
+
+async def _stored_by_md5(conn, md5s: list[str]) -> dict[str, dict]:
+    if not md5s:
+        return {}
+    return {r["md5"]: _renditions(dict(r)) for r in await conn.fetch(MD5_STORED_SQL, md5s)
+            if r.get("md5") and r.get("s3_key_large")}
+
+
+async def _download(client, s3, bucket: str, country: str, f) -> dict:
+    """Download one file, read its format from the bytes, store the original and the WebP renditions."""
+    if f.size and f.size > MAX_BYTES:
+        raise OversizeError(f"file is {f.size} bytes (max {MAX_BYTES})")
+    data = await client.download(f.id, f.thumbnail_link)
+    if len(data) > MAX_BYTES:
+        raise OversizeError(f"file is {len(data)} bytes (max {MAX_BYTES})")
+    ext, content_type = await asyncio.to_thread(sniff, data)
+    try:
+        sizes, w, h = await asyncio.to_thread(make_sizes, data)
+    except Exception as e:  # noqa: BLE001 — Pillow knows the format but cannot decode these bytes
+        raise DecodeError(f"cannot decode: {type(e).__name__}: {str(e)[:200]}") from None
+    credit = await asyncio.to_thread(extract_credit, data)
+    keys = {name: s3_key(country, f.id, name) for name in SIZES}
+    for name, body in sizes.items():
+        await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=keys[name], Body=body,
+                                ContentType="image/webp", CacheControl="public, max-age=31536000")
+    orig_key = s3_key(country, f.id, "original", ext)
+    await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=orig_key, Body=data, ContentType=content_type,
+                            CacheControl="public, max-age=31536000")
+    return {"s3_key_original": orig_key, "s3_key_medium": keys["medium"], "s3_key_large": keys["large"],
+            "s3_key_small": keys["small"], "width": w, "height": h, "bytes": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(), "credit": credit}
+
+
+class OversizeError(ValueError):
+    """A file over MAX_BYTES (counted as oversize)."""
+
+
 async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: str,
                       limit: Optional[int] = None, dry_run: bool = False,
                       match_destinations: bool = False, name_fallback: Optional[bool] = None,
-                      progress: Optional[Callable[..., Awaitable[None]]] = None) -> dict:
-    images = await walk(client, root_id)
-    if limit:
-        images = images[:limit]
+                      progress: Optional[Callable[..., Awaitable[None]]] = None,
+                      source_id: Optional[str] = None, kind: str = "auto", walked: Optional[WalkResult] = None,
+                      max_new: Optional[int] = None, walk_max_depth: Optional[int] = None) -> dict:
+    """Sync the photos of one Drive source (``root_id``) into ``country``. ``walked``: a walk already made (the job
+    walks first so a failed walk never writes); else the tree is walked here to ``walk_max_depth`` (None = the
+    setting). ``max_new``: downloads this run (None = the setting cis.photos.sync_max_new_per_run)."""
+    if walked is None or max_new is None:
+        from services.photos.policy import scale_policy
+        scale = await scale_policy()
+        max_new = scale.max_new_per_run if max_new is None else max_new
+        if walked is None:
+            walked = await walk_tree(client, root_id, max_depth=walk_max_depth or scale.walk_max_depth)
+    photos = walked.photos[:limit] if limit else list(walked.photos)
+    skipped = Counter(walked.skipped)
+    c_walk = {"country": country, "source_id": source_id, "kind": kind, **walked.counts()}
+    if kind not in PHOTO_KINDS:
+        # a sheets / root source imports no photo: its counts only (the sheets are read by the sheet reconciler)
+        return {**c_walk, "images": 0, "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0, "errors": 0,
+                "matched_tour": 0, "unmatched": 0}
+    existing = {r["drive_file_id"]: dict(r) for r in await conn.fetch(EXISTING_SQL, [w.file.id for w in photos])}
+    # A file reached through a shortcut whose row belongs to another source stays with that source (no tug of war).
+    kept = []
+    for w in photos:
+        old = existing.get(w.file.id)
+        if w.via_shortcut and source_id and old and old.get("drive_source_id") not in (None, source_id):
+            skipped["shortcut_elsewhere"] += 1
+            continue
+        kept.append(w)
+    photos = kept
     folder_match = await folder_matcher(conn, country, name_fallback)
-    existing = {r["drive_file_id"]: r for r in await conn.fetch(
-        """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status,
-                  tour_id
-             FROM shared.place_photo WHERE drive_file_id = ANY($1::text[])""", [f.id for _, f in images])}
-    # The tour each photo will carry: the folder's match, or the kept one of a manual / rejected row.
+    # The tour each photo will carry: the folder's match, or the kept one of a manual / rejected row. A place library
+    # has no tour folder (its folders are places or regions; AA-1414 matches them).
     plan = []
-    for path, f in images:
-        tour_folder = path[-1] if path else None       # the folder holding the image is the tour (Bhutan has a
-        found_tour = folder_match(tour_folder)         # supplier level above it)
+    for w in photos:
+        path, f = w.path, w.file
+        tour_folder = path[-1] if path and kind != "place_library" else None   # the folder holding the image is the
+        found_tour = folder_match(tour_folder)                                   # tour (Bhutan has a supplier level)
         auto_tour = found_tour.tour_id
         old = existing.get(f.id)
         keep_match = bool(old and (old["match_source"] == "manual" or old["status"] == "rejected"))
@@ -314,22 +444,63 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     # pipeline, services.photos.destinations — never every place in the country), and only an unambiguous answer
     # counts (match.resolve_destination; a WEAK label-inside-a-name answer is counted, never written). Which existing
     # destination survives is UPSERT_SQL's rule: hand-set never changes, automatic follows its tour, match_destinations
-    # re-matches the automatic ones. (S207 had switched matching off because
-    # shared.destinations still held the places of the tours published before the reset; the candidates now come
-    # from the tour's current geo.tour_place rows.)
-    # A re-match (match_destinations=True) takes this run's answer even when it is "none", so it only runs for a tour
-    # whose places were read: never after a failed read, never for a tour with no places (yet, e.g. re-extracting).
+    # re-matches the automatic ones. A re-match (match_destinations=True) takes this run's answer even when it is
+    # "none", so it only runs for a tour whose places were read: never after a failed read, never for a tour with no
+    # places (yet, e.g. re-extracting).
     candidates_read = await destination_candidates(conn, {p[4] for p in plan if p[4]})
     tour_places = candidates_read or {}
-    c = {"country": country, "images": len(images), "downloaded": 0, "unchanged": 0, "matched_tour": 0,
-         "matched_destination": 0, "destination_ambiguous": 0, "destination_weak": 0, "unmatched": 0, "errors": 0,
-         "tour_folders": len({p[-1] for p, _ in images if p}),
-         "destination_candidates_unavailable": candidates_read is None,
+    stored = await _stored_by_md5(conn, sorted({w.file.md5 for w in photos if w.file.md5}))
+    c = {**c_walk, "images": len(photos), "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0,
+         "matched_tour": 0, "matched_destination": 0, "destination_ambiguous": 0, "destination_weak": 0,
+         "unmatched": 0, "errors": 0, "tour_folders": len({p[2] for p in plan if p[2]}),
+         "destination_candidates_unavailable": candidates_read is None, "max_new_per_run": max_new,
          **folder_report(plan), "tours_without_sku": await tours_without_sku(conn, country)}
     bucket = photo_bucket()
     consecutive_errors = 0
+    attempts = 0
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, found_tour) in enumerate(plan, 1):
+        old = existing.get(f.id)
+        modified = _ts(f.modified_time)
+        # Unchanged: the row has its files and the same bytes (same md5) or, for a row stored before CIS 541 without
+        # an md5, the same modifiedTime. A row without the original (synced before migration 202) is downloaded once
+        # more; a row without the 960 w file (before 301) is NOT: photo_medium_backfill renders it (AA-995).
+        has_files = bool(old and old["s3_key_small"] and old.get("s3_key_original"))
+        same_bytes = (old.get("md5") == f.md5) if (old and old.get("md5") and f.md5) else \
+            bool(old and old["drive_modified_at"] == modified)
+        fresh = has_files and same_bytes
+        sizes_meta: dict = {}
+        md5_written = None
+        error = None
+        if fresh:
+            c["unchanged"] += 1
+            md5_written = f.md5
+        elif f.md5 and f.md5 in stored:
+            sizes_meta, md5_written = dict(stored[f.md5]), f.md5
+            c["reused"] += 1
+        elif attempts >= max_new:
+            c["deferred"] += 1
+            skipped["deferred_cap"] += 1
+            continue                     # no row yet: the next run downloads it
+        elif not dry_run:
+            attempts += 1
+            try:
+                sizes_meta = await _download(client, s3, bucket, country, f)
+                md5_written = f.md5
+                if f.md5:
+                    stored[f.md5] = dict(sizes_meta)
+                c["downloaded"] += 1
+                consecutive_errors = 0
+            except Exception as e:  # one bad file must not stop the folder
+                error = re.sub(r"key=[^&\s'\"]+", "key=***", str(e))[:500]
+                c["errors"] += 1
+                if isinstance(e, OversizeError):
+                    skipped["oversize"] += 1
+                elif isinstance(e, DecodeError):
+                    skipped["decode_error"] += 1
+                else:
+                    consecutive_errors += 1
+                logger.warning("photo_sync_file_failed", file_id=f.id, name=f.name, error=error)
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
         dest_id = found.destination_id if found else None
@@ -340,44 +511,6 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
         c["destination_ambiguous"] += bool(found and found.outcome == AMBIGUOUS)
         c["destination_weak"] += bool(found and found.outcome == WEAK)
         c["unmatched"] += status == "unmatched"
-        old = existing.get(f.id)
-        modified = _ts(f.modified_time)
-        # A row without the original (synced before migration 202) is downloaded once more.
-        # A row without the 960 w file (synced before migration 301) is NOT: photo_medium_backfill renders it from the
-        # stored original, without a Drive download (AA-995).
-        fresh = bool(old and old["s3_key_small"] and old.get("s3_key_original")
-                     and old["drive_modified_at"] == modified)
-        sizes_meta: dict = {}
-        error = None
-        if fresh:
-            c["unchanged"] += 1
-        elif not dry_run:
-            try:
-                if f.size and f.size > MAX_BYTES:
-                    raise ValueError(f"file is {f.size} bytes (max {MAX_BYTES})")
-                data = await client.download(f.id, f.thumbnail_link)
-                sizes, w, h = await asyncio.to_thread(make_sizes, data)
-                credit = await asyncio.to_thread(extract_credit, data)
-                keys = {name: s3_key(country, f.id, name) for name in SIZES}
-                for name, body in sizes.items():
-                    await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=keys[name], Body=body,
-                                            ContentType="image/webp", CacheControl="public, max-age=31536000")
-                orig_key = s3_key(country, f.id, "original", original_ext(f.name, f.mime_type))
-                await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=orig_key, Body=data,
-                                        ContentType=f.mime_type or "image/jpeg",
-                                        CacheControl="public, max-age=31536000")
-                sizes_meta = {"s3_key_original": orig_key, "s3_key_medium": keys["medium"],
-                              "s3_key_large": keys["large"], "s3_key_small": keys["small"], "width": w,
-                              "height": h, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest(),
-                              "credit": credit}
-                del data, sizes
-                c["downloaded"] += 1
-                consecutive_errors = 0
-            except Exception as e:  # one bad file must not stop the folder
-                error = re.sub(r"key=[^&\s'\"]+", "key=***", str(e))[:500]
-                c["errors"] += 1
-                consecutive_errors += 1
-                logger.warning("photo_sync_file_failed", file_id=f.id, name=f.name, error=error)
         if dry_run:
             continue
         await conn.execute(
@@ -387,13 +520,34 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             sizes_meta.get("height"), sizes_meta.get("bytes"), sizes_meta.get("sha256"),
             modified, error, keep_match, rematch, sizes_meta.get("s3_key_original"),
             sizes_meta.get("s3_key_medium"), sizes_meta.get("credit"),
-            found_tour.rule if found_tour.rule in (SKU, NAME) else None)
-        if progress and (n % 10 == 0 or n == len(images)):
-            await progress(step=country, done=n, total=len(images))
+            found_tour.rule if found_tour.rule in (SKU, NAME) else None, source_id, md5_written)
+        if progress and (n % 10 == 0 or n == len(plan)):
+            await progress(step=country, done=n, total=len(plan))
         if consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
             raise DriveQuotaStop(f"{consecutive_errors} downloads failed in a row in {country} (last: {error}); "
                                  "stopped — the next sync resumes where this one stopped")
+    c["skipped"] = dict(sorted(skipped.items()))
     return c
+
+
+# AA-1413: after a complete walk of a source, the rows of that source (or, before CIS 541's backfill, of its Drive root)
+# the walk did not see. A rejected row keeps its status (a person's decision) and gets gone_at; a cover role (tour or
+# country) is cleared so the one-cover indexes never hold a photo that is gone.
+MARK_GONE_SQL = """
+    UPDATE shared.place_photo
+       SET status = CASE WHEN status = 'rejected' THEN status ELSE 'gone' END,
+           gone_at = coalesce(gone_at, now()), updated_at = now(),
+           photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE photo_kind END,
+           sort_order = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE sort_order END
+     WHERE (drive_source_id = $1::uuid OR (drive_source_id IS NULL AND drive_root_id = $2))
+       AND NOT (drive_file_id = ANY($3::text[])) AND gone_at IS NULL"""
+
+
+async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str]) -> int:
+    """Soft-delete the files of a source a COMPLETE walk no longer saw (caller's duty: never after an incomplete walk,
+    a limited trial run or a dry run). Returns the rows changed."""
+    res = await conn.execute(MARK_GONE_SQL, source_id, root_id, seen)
+    return int(res.split()[-1])
 
 
 async def fill_destination_covers(conn) -> int:

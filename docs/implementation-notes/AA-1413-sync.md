@@ -1,0 +1,86 @@
+# AA-1413 — Drive source registry and full-tree photo walk: the code (sync by source, walk, Sources tab)
+
+S312 lane l10 (Claude Code). The code PR of MIG-4: it needs CIS 541 (`AA-1413.md`, the migration-only PR) applied on
+Dev first; readiness requires 541.
+
+## Decisions
+
+- **One job per source.** `photo_sync` takes `{source_id}`; the daily schedule enqueues one job per active source with
+  key `photo_sync:<source_id>:<day>`, so Sri Lanka's two folders run the same night. A source whose own job is queued
+  or running is skipped (a manual Sync now); a job of the old folder-list payload skips the whole run once (only during
+  the deploy). A job queued before the deploy (`{"folders": [...]}`) still runs: each folder is mapped to its source by
+  Drive id (the seed holds the seven old folders).
+- **Parallel sources are a setting read on every claim.** `JobKind` got `concurrency_cap` (a sync reader, never
+  raising) bounded by `concurrency` (the ceiling, here the setting's upper bound 6, read from its definition at import).
+  `Worker.caps()` uses `JobKind.cap()`. The claim's cap is global (running count of the kind across workers), so two
+  workers never exceed it. The default 2 means two photo_sync jobs can hold two main slots at 04:00 ICT.
+- **The walk** (`drive.walk_tree`) lists folder by folder level, four listings at once (`LIST_FANOUT`, a technical
+  constant), paged by `list_children`. Depth limit = setting `cis.photos.sync_walk_max_depth` (12); a deeper folder is
+  counted as `depth_limit` and makes the walk incomplete. Shortcuts: a folder target is walked once (a folder already
+  seen = `shortcut_loop`), a file target is read with `files.get` (unreadable = `shortcut_unreadable`). A file met twice
+  is `duplicate_item`. Everything that is not a photo is counted by reason (`skip_reason`): video, doc, sheet,
+  desktop_ini, other; the sync adds oversize, decode_error, deferred_cap, shortcut_elsewhere.
+- **A photo** is an `image/*` item (not SVG) or an untyped binary with a photo extension (`.jfif` etc.); its real format
+  is read from its bytes (`sync.sniff`: Pillow + pillow-heif for HEIC; Pillow 13 reads AVIF), so a PNG named `.jpg` is
+  stored as `.png` with `image/png`.
+- **md5 before download.** The sync reads the stored renditions of every listed md5 (`MD5_STORED_SQL`, first row
+  stored with it). A listed file whose md5 is stored is not downloaded: its row points at the same S3 objects and
+  carries the same sha256, so the photo views de-duplicate it as before. "Unchanged" is now "same md5" when both sides
+  have one (a rename or a metadata edit no longer re-downloads), else the old modifiedTime rule (rows from before 541).
+- **Per-run cap** (`cis.photos.sync_max_new_per_run`, 600): download attempts count; a file past the cap gets no row
+  this run (counted `deferred`), so the next run picks it up and the gone sweep still sees it in the listing.
+- **Moves** follow the file: the upsert now writes `drive_root_id`, `country` and `drive_source_id` on conflict (it
+  kept the first values before). A country change clears a `country_cover` role (one cover per country index).
+  A file reached through a shortcut whose row belongs to another source stays with that source (`shortcut_elsewhere`).
+- **Gone** (`sync.mark_gone`): only after a complete walk, never with a trial `limit`, never in a dry run, only for
+  photo kinds. Rows of the source (or, for a row without a source, of its Drive root) not seen become `gone` with
+  `gone_at`; a rejected row keeps `rejected`; a tour / country cover role is cleared. A file seen again gets `gone_at`
+  NULL and its status recomputed (a hand-matched row is `matched` again).
+- **Kinds.** `place_library`: no tour folder (the place matcher is AA-1414); `sheets` and `root`: no photo imported,
+  counts only (a root source records its child folders and how many are not sources yet; the Preview lists them with
+  "Use this folder", which previews the child so a person picks its country).
+- **Preview** runs in the API (the CIS task role already reads the Drive key) inside a 20 s budget (API Gateway 29 s);
+  a bigger tree answers what it read with `complete: false`. It suggests a kind and, when exactly one country name or
+  alias is a word of the folder name, a country; staff always pick the country.
+- **Who.** Preview, add, change and Sync now are `photos.bulk` (admin, content_lead), like the other bulk photo jobs;
+  the list is a read. The content role sees the list without the buttons.
+
+## Changed
+
+- `services/photos/drive.py`: `walk_tree`, `WalkResult` / `WalkedFile`, `skip_reason`, `parse_drive_link`,
+  `DriveClient.get_file`, md5 and shortcut fields on `DriveFile`; the old `walk` is gone.
+- `services/photos/sync.py`: `CON_FOLDERS` removed; `sniff`, `register_heif`, `DecodeError`, `OversizeError`;
+  `sync_folder` (source, kind, walked, cap, md5 reuse, skip counts); `UPSERT_SQL` $25 / $26 and the move / come-back
+  rules; `MD5_STORED_SQL`, `EXISTING_SQL`, `mark_gone`.
+- `services/jobs/photo_sync_job.py`: payload `source_id`, `sync_one_source` (source row counts / errors), the schedule
+  and `last_scheduled` per source.
+- `shared/jobs/registry.py` (`concurrency_cap`, `JobKind.cap()`), `shared/jobs/worker.py` (`caps()` uses it).
+- `api/routers/admin_photos.py`: `/sources` (GET, POST, PATCH, preview, sync), `/sync` by source, summary per source and
+  `gone`; `api/core/staff_authz.py` policies; `api/core/readiness.py` requires 541.
+- `services/photos/policy.py`, `shared/settings/compiled_defaults.json`: identical to the migration PR (git merges the
+  same change cleanly).
+- `requirements.txt`: `pillow-heif==1.9.0` (needs Pillow >= 13, the pin).
+- Frontend: `app/admin/photos/SourcesPanel.tsx` (+ messages), the Sources tab, the gone status, the daily line per
+  source.
+- Tests: `tests/unit/test_aa1413_drive_sources.py`, `tests/integration/test_aa1413_photo_sources_pg.py`; the schedule,
+  upsert and credit tests follow the new shapes; snapshots (route policy, role matrix, openapi).
+- `docs/context/data-places-settings.md` (photos paragraph).
+
+## Tradeoffs
+
+- Two parallel sources double the download rate from the NAT address (Drive slowed it after about 100 downloads in a
+  row in S207); `MIN_DOWNLOAD_INTERVAL` stays per client. Lower the setting to 1 if the night run reports many Drive
+  errors.
+- A Preview of a very large tree stops at 20 s (counts partial, said on screen); the sync has no such budget.
+- A gone photo keeps its S3 objects (a URL handed out earlier keeps working, like a reject) and leaves the views.
+- Matching is unchanged here (folder name / SKU, places of the photo's own tour): the 764 flat library photos stay
+  `unmatched` until the place matcher (AA-1414); sheets are read by AA-1415.
+
+## Should know
+
+- Live check after deploy: Sources lists 12 rows (the seven old folders are seven of the twelve CON-44 folders, not 19
+  sources); a Laos Preview shows depth 4; Sync now on Pakistan stores 328 rows with about 136 downloads (the rest
+  reused by md5), Thailand 92 rows.
+- The first run of each old source writes the md5 of its unchanged rows (no download) and backfilled sources; files
+  already deleted in Drive since their sync become gone then.
+- `docs/ops/job-kinds.md` (root) lists photo_sync concurrency 1: now 6 at most, the setting in force (default 2).

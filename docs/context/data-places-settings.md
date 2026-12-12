@@ -42,9 +42,25 @@
   route, but a CDN URL handed out earlier keeps working (the object stays in S3, edge cache 1 year)
   — reject is reversible, so objects are not deleted. A daily schedule (Infra ops-probe Lambda,
   21:00 UTC = 04:00 ICT) calls `POST /admin/photos/sync/schedule`: one incremental `photo_sync` job
-  per CON country, idempotent per UTC day, skipped while another `photo_sync` job is queued or
+  per active Drive source, key `photo_sync:<source_id>:<day>`, a source skipped while its own job is queued or
   running (not skipped during a rerun wave: no LLM work); `/admin/photos/summary` reports it as
-  `last_scheduled`. (Before AA-993 G5 those serial jobs held the deploy gate around 04:00 ICT; they no longer do.)
+  `last_scheduled` (one entry per source).
+  **AA-1413 (CIS 541): the Drive source registry.** The folders are rows of `shared.drive_source` (country ISO-2 FK to
+  `shared.countries`, Drive id, label, kind `auto | tour_folders | place_library | sheets | root`, supplier hint,
+  active, last walk / OK / error, counts), added in Content › Photos › Sources by pasting a link (Preview = a
+  read-only walk; no deploy); the hard-coded folder list is gone. One job syncs one source: the walk reads the whole
+  tree (paged, `LIST_FANOUT` listings at once, down to the setting `cis.photos.sync_walk_max_depth`, a deeper folder
+  counted as `depth_limit` and the walk then incomplete), follows shortcuts once (loops counted), and counts every
+  item that is not a photo by reason (video, doc, sheet, desktop_ini, other, oversize, decode_error, …). A file whose
+  Drive md5 is already stored is not downloaded again (`place_photo.md5`; the row points at the stored renditions);
+  a run downloads at most `cis.photos.sync_max_new_per_run` files and leaves the rest (`deferred`) for the next run;
+  the worker runs at most `cis.photos.sync_max_parallel_sources` `photo_sync` jobs at once (the kind's
+  `concurrency_cap`, read on every claim). The format of a download is read from its bytes (Pillow, pillow-heif for
+  HEIC; Pillow 13 reads AVIF), never from the name. A file seen again under another folder, source or country
+  follows it (`drive_source_id`, `drive_root_id`, `folder_path`, `country`); after a COMPLETE walk (not a trial
+  `limit`, not a dry run) the files of the source the walk no longer saw become status `gone` with `gone_at` (a
+  rejected row keeps `rejected`, a cover role is cleared); a file seen again comes back. A `place_library` source has
+  no tour folder (its photos wait for the place matcher of AA-1414); `sheets` and `root` sources import no photo. (Before AA-993 G5 those serial jobs held the deploy gate around 04:00 ICT; they no longer do.)
   AA-671 S257 — **photo → destination**: a photo is compared only with the places of ITS OWN tour (the `geo.tour_place`
   rows of the tour's source key + the current graph build's stops, non-duplicate destinations;
   `services/photos/destinations.py`), and only an unambiguous answer of a strong rule is written
