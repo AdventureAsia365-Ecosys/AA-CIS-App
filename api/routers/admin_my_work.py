@@ -298,8 +298,8 @@ TILES: tuple[Tile, ...] = (
          counts_toward_total=False, path="/admin/review", own_due=True, publish_kind=TOUR, writer_group=WORK),
     Tile("review_waiting", REVIEW_ACT, {"policy": "none"}, _review_waiting, APPROVE, path="/admin/review",
          row_due=True, publish_kind=TOUR, writer_group=WATCH),
-    # AA-1406: tour wording sent for approval and open fact drafts (no SLA until cis.today.sla_hours_content_to_publish
-    # is seeded: today_settings answers None)
+    # AA-1406: tour wording sent for approval and open fact drafts (wait time cis.today.sla_hours_content_to_publish,
+    # CIS 540)
     Tile("content_to_publish", CONTENT_PUBLISH, {}, _content_to_publish, APPROVE, path="/admin/today/to-publish",
          publish_kind=TOUR),
     Tile("supply_drafts", CONTENT_WRITE, {"has_draft": "1"}, _supply_drafts, APPROVE, path="/admin/supply-content",

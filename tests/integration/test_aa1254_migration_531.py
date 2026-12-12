@@ -24,6 +24,8 @@ DEFAULTS = {
     "review_waiting": 48, "supply_drafts": 72, "supply_no_description": 168, "aa_content_drafts": 72,
     "compliance_holds": 48, "ops_open_problems": 4,
 }
+# Keys a later migration adds to the same area (tests/integration/test_aa1406_migration_540.py covers it).
+LATER = {"cis.today.sla_hours_content_to_publish"}
 ROWS_SQL = (
     "SELECT key, app, area, value_type, unit, min_value, max_value, default_value::text AS d, scope_kind, approval, "
     "evidence_required, env_override, enforced, label, shared.setting_guide_complete(guide) AS guided "
@@ -63,7 +65,7 @@ async def test_531_registered_once(conn):
 @pytest.mark.asyncio
 async def test_531_nine_rows_with_their_shape(conn):
     rows = await conn.fetch(ROWS_SQL)
-    got = {r["key"]: r for r in rows}
+    got = {r["key"]: r for r in rows if r["key"] not in LATER}
     assert set(got) == {f"cis.today.sla_hours_{q}" for q in DEFAULTS}
     for queue, hours in DEFAULTS.items():
         r = got[f"cis.today.sla_hours_{queue}"]

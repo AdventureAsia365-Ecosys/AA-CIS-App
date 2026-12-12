@@ -6,9 +6,11 @@ An item's due time is when it entered its queue plus the queue's allowed hours. 
 these values: no count, list page or approval rule does. The three Keep an eye on queues have no key (a watch row is
 never late): :func:`sla_hours` answers None for them.
 
-The keys equal the CIS 531 seed (tests/integration/test_aa1254_migration_531.py and the settings-lint reader check). A
-read that fails falls back to the compiled default, so Today never fails on a settings read; a key that is not compiled
-(a checkout without CIS 531) answers None, and the queue shows without a due time (never a made-up one).
+The keys equal the CIS 531 seed plus CIS 540 (content_to_publish, AA-1406):
+tests/integration/test_aa1254_migration_531.py, tests/integration/test_aa1406_migration_540.py and the settings-lint
+reader check. A read that fails falls back to the
+compiled default, so Today never fails on a settings read; a key that is not compiled (a checkout without CIS 531)
+answers None, and the queue shows without a due time (never a made-up one).
 """
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ PREFIX = "cis.today.sla_hours_"
 QUEUES: tuple[str, ...] = (
     "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
     "supply_drafts", "supply_no_description", "aa_content_drafts", "compliance_holds", "ops_open_problems",
+    "content_to_publish",
 )
 KEYS: dict[str, str] = {q: PREFIX + q for q in QUEUES}
 # Named literally for the settings-lint reader check (every enforced compiled key is named by code).
@@ -30,6 +33,7 @@ _NAMED = (
     "cis.today.sla_hours_erasure_to_approve", "cis.today.sla_hours_review_waiting", "cis.today.sla_hours_supply_drafts",
     "cis.today.sla_hours_supply_no_description", "cis.today.sla_hours_aa_content_drafts",
     "cis.today.sla_hours_compliance_holds", "cis.today.sla_hours_ops_open_problems",
+    "cis.today.sla_hours_content_to_publish",  # AA-1406, CIS 540
 )
 assert set(_NAMED) == set(KEYS.values())  # noqa: S101 - import-time guard: the literal list is the generated one
 

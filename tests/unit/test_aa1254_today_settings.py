@@ -1,6 +1,6 @@
-"""AA-1254 (CIS 531) — the nine Today wait-time settings as compiled from the migration seed, and the reader
-(api/services/today_settings.py): defaults, the fallback on a failed read or a bad value, no key for a watch queue.
-No DB; invented failures."""
+"""AA-1254 (CIS 531; AA-1406 CIS 540) — the ten Today wait-time settings as compiled from the migration seeds, and the
+reader (api/services/today_settings.py): defaults, the fallback on a failed read or a bad value, no key for a watch
+queue. No DB; invented failures."""
 from __future__ import annotations
 
 import pytest
@@ -11,11 +11,11 @@ from shared import settings
 DEFAULTS = {
     "settings_to_approve": 48, "compliance_exceptions_to_approve": 72, "erasure_to_approve": 72,
     "review_waiting": 48, "supply_drafts": 72, "supply_no_description": 168, "aa_content_drafts": 72,
-    "compliance_holds": 48, "ops_open_problems": 4,
+    "compliance_holds": 48, "ops_open_problems": 4, "content_to_publish": 48,
 }
 
 
-def test_each_key_is_compiled_from_the_531_seed():
+def test_each_key_is_compiled_from_the_531_and_540_seeds():
     assert today_settings.QUEUES == tuple(DEFAULTS)
     for queue, hours in DEFAULTS.items():
         key = today_settings.KEYS[queue]
