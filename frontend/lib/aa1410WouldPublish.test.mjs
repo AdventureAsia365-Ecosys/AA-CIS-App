@@ -1,7 +1,8 @@
 // frontend/lib/aa1410WouldPublish.test.mjs
 // AA-1410 follow-up (S312): Today's "Decided for you" opens the Review Queue on ?would_publish=1; the queue sends the
-// filter to the API, shows the badge, and offers "Approve N that would have published" only where Approve is not
-// refused (the API refuses the batch for that role anyway). The S1 page reads today's AI limit only while the confirm
+// filter to the API, shows the badge, and offers "Approve N" (N = ticked rows that would have published) only where
+// Approve is not refused (the API refuses the batch for that role anyway) and only while N > 0, so the kit bulk bar
+// stays short for Assign / Regenerate at 390. The S1 page reads today's AI limit only while the confirm
 // dialog is open. EN + VI copy, no issue ids in the UI text.
 // Run: npm run test:unit (node --test with --experimental-strip-types).
 
@@ -36,6 +37,15 @@ test("the queue sends the filter, shows the badge and hides the batch approve wh
   assert.match(page, /<WouldPublishBadge on=\{c\.row\.original\.wouldPublish\} \/>/);
   assert.match(page, /<ApproveWouldPublish rows=\{selectedRows\} hidden=\{approveRefused\}/);
   assert.match(page, /wouldPublish: wouldPublishFromSearch\(search\)/);
+  const comp = read("../app/admin/review/WouldPublish.tsx");
+  assert.match(comp, /if \(hidden \|\| ids\.length === 0\) return null;/);
+});
+
+test("the batch approve label is short and the title explains it", () => {
+  const src = read("../app/admin/review/wouldPublish.messages.ts");
+  assert.match(src, /approveSelected: \(n: number\) => `Approve \$\{n\}`,/);
+  assert.match(src, /approveSelected: \(n: number\) => `Duyệt \$\{n\}`,/);
+  assert.match(src, /approveTitle: \(n: number\) => `Approve the \$\{n\} ticked rows that would have published/);
 });
 
 test("the copy exists in English and Vietnamese without issue ids", () => {

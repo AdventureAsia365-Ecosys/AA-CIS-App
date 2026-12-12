@@ -3,7 +3,7 @@
 // that passed every check is marked "would have published" by the API (`would_publish` on the row, the same
 // expression as Today's "Decided for you" and the batch approve: services/content_generation/s1_custom_role_auto
 // would_publish_sql). The Review Queue shows a badge, a filter (?would_publish=1, Today's link) and, for a person who
-// may approve, "Approve N that would have published" on the ticked rows (POST /admin/review-queue/approve-batch: one
+// may approve, "Approve N" on the ticked rows that would have published (shown only when there is one) (POST /admin/review-queue/approve-batch: one
 // approve per row, the same checks as Approve; a refused row says why on its own page).
 
 import { useMutation } from "@tanstack/react-query";
@@ -38,7 +38,8 @@ export function WouldPublishFilter({ on, facets, onChange, selectStyle }: {
 }
 
 /** The bulk action: approve the ticked rows that would have published. Hidden for a role whose approval goes to
- *  someone else (the API refuses the batch for it anyway). */
+ *  someone else (the API refuses the batch for it anyway), and hidden while none of the ticked rows would have
+ *  published, so a selection for Assign or Regenerate keeps its short bulk bar (the kit bar does not wrap at 390). */
 export function ApproveWouldPublish({ rows, hidden, toast, onDone }: {
   rows: { id: string; wouldPublish: boolean }[]; hidden: boolean; toast: ReturnType<typeof useToast>;
   onDone: () => void;
@@ -54,10 +55,10 @@ export function ApproveWouldPublish({ rows, hidden, toast, onDone }: {
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : t("failed")),
   });
-  if (hidden) return null;
+  if (hidden || ids.length === 0) return null;
   return (
-    <Button variant="primary" size="sm" disabled={ids.length === 0 || m.isPending}
-      title={ids.length === 0 ? t("noneEligible") : t("approveTitle")} onClick={() => m.mutate()}>
+    <Button variant="primary" size="sm" disabled={m.isPending} title={t("approveTitle", ids.length)}
+      aria-label={t("approveTitle", ids.length)} onClick={() => m.mutate()} data-testid="review-approve-would-publish">
       <CheckCircle size={12} /> {t("approveSelected", ids.length)}
     </Button>
   );
