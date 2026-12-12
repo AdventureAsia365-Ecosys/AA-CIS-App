@@ -96,6 +96,9 @@ async def test_531_rows_equal_the_compiled_defaults_when_compiled(conn):
 
 @pytest.mark.asyncio
 async def test_531_rerun_changes_nothing(conn):
+    # 531's post-check counts every cis.today.sla_hours_* key (nine): re-run it in the state it left, without the keys
+    # of later files (the Infra runner never re-applies a registered file; this rolled-back test does)
+    await conn.execute("DELETE FROM shared.setting_definition WHERE key = ANY($1::text[])", sorted(LATER))
     before = [tuple(r) for r in await conn.fetch(ROWS_SQL)]
     await conn.execute(_body(M531))
     assert [tuple(r) for r in await conn.fetch(ROWS_SQL)] == before
