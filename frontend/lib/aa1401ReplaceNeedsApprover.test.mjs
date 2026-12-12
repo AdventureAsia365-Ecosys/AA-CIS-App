@@ -29,7 +29,7 @@ test("Duplicate Review leaves Replace out when it needs an approver", async () =
 
 test("the row explains who replaces, in English and Vietnamese, in a muted note", () => {
   const page = read("../app/admin/upload/MatchNote.tsx");
-  assert.match(page, /item\.replace_needs_approver && !item\.matched_deleted && !item\.matched_hand_made/);
+  assert.match(page, /!!item\.replace_needs_approver && !item\.matched_deleted && !item\.matched_hand_made/);
   assert.match(page, /t\("replaceNeedsApprover"\)/);
   assert.match(page, /data-testid="replace-needs-approver"[\s\S]{0,200}color: K\.muted/);
   const lines = read("../app/admin/upload/messages.ts").split("\n")
