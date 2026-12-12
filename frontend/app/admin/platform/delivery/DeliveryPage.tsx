@@ -11,6 +11,7 @@
 // AA-1135: one range picker for every tab (?range=7d|28d|90d|custom&from=&to=; presets from the collector, a custom
 // range recomputed by the API), card sorting (?sort=), the DORA trend chart, the delivery flow diagram and the charts
 // of RangeCharts.tsx.
+// AA-1273: the non-code red rate card on the Overview (NonCodeRedCard.tsx), each app against the target setting.
 //
 // API (backend api/routers/admin_platform_delivery.py; BFF /api/admin/platform/delivery, admin only — lib/rbac.ts):
 //   GET /api/admin/platform/delivery[?refresh=1][&section=queue|git]
@@ -37,6 +38,7 @@ import {
   doraNumber, parseRange, rangeQuery, sortCards, statusRank, withRange, type RangeChoice, type RangeMeta,
 } from "@/lib/deliveryRange";
 import { GitMapTab, MergeQueueTab } from "./ActivityTabs";
+import { NonCodeRedCard } from "./NonCodeRedCard";
 import {
   AppTrend, FlowDiagram, RangeBar, SortPicker, TrendCompare, WindowLabel, useCardSort, useRangeWhen,
 } from "./RangeCharts";
@@ -130,6 +132,8 @@ function Overview({ data, t, open }: { data: DeliveryResp; t: DT; open: (id: str
     (m) => Boolean(data.thresholds?.[m as Exclude<MetricKey, "main">]?.higher_is_better));
   return (
     <div style={grid}>
+      {/* AA-1273: the flaky budget of every app (its own 30-day window, never the range picker's) */}
+      <NonCodeRedCard apps={data.apps} targetPct={data.thresholds?.non_code_red_target_pct} />
       <SortPicker value={sort} onChange={setSort} metrics={CARD_METRICS.map((m) => ({ key: m, label: t(m) }))} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: SPACE.md }}
         data-testid="delivery-cards">

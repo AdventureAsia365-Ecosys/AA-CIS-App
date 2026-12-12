@@ -38,12 +38,20 @@ deploys, changes, merge queue, the git window), so the page renders every range 
 `config` and the apps' `ranges` are never served. Serving a preset also starts the background preparation of the
 custom ranges of that summary (delivery_range.warm), so the first custom range does not wait for the day files.
 
+AA-1273 (S312): the non-code red rate of each app's deploy workflows (the flaky budget), the block `non_code_red` the
+root collector adds to every app (tools/delivery/non_code_red.py: the last 30 days, independent of `range`). The dora
+section serves it typed (non_code_red_block: known keys only, numbers checked, null when the summary has none) with
+its status against the setting cis.delivery.non_code_red_target_pct (CIS 539): green while the rate is under the
+target, red ("over target") at or above it, few under cis.delivery.min_sample runs, none without a value. The
+collector's own `target` and `met` are not served: the page and the colour follow the CIS setting.
+
 DeliveryMissing -> 404 (nothing published yet), DeliveryUnavailable -> 503 (storage or format).
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import math
 import re
 import time
 from datetime import datetime, timezone
@@ -243,6 +251,71 @@ def grade(app: dict, th: dict) -> dict[str, str]:
     return out
 
 
+# ── AA-1273: the non-code red rate of the deploy workflows (flaky budget) ─────────────────────────────────────────
+
+NCR_COUNTS = ("n", "unread", "green", "red", "non_code", "code")
+NCR_CAUSES = ("rerun_green", "later_green", "infra_step")
+
+
+def _count(v: Any) -> Optional[int]:
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def _ratio(v: Any) -> Optional[float]:
+    """A 0..1 share, or None (a value outside the range is a broken summary, never shown as a rate)."""
+    f = _num(v)
+    return f if f is not None and math.isfinite(f) and 0.0 <= f <= 1.0 else None
+
+
+def _text(v: Any) -> Optional[str]:
+    return v if isinstance(v, str) and v else None
+
+
+def non_code_red_block(raw: Any) -> Optional[dict]:
+    """The collector's `non_code_red` block of one app with its known keys only, every number checked; None when the
+    summary has no block for the app (a collector before AA-1273, or an app without deploy workflows)."""
+    if not isinstance(raw, dict):
+        return None
+    causes = raw.get("by_cause") if isinstance(raw.get("by_cause"), dict) else {}
+    workflows = []
+    for w in raw.get("workflows") if isinstance(raw.get("workflows"), list) else []:
+        if isinstance(w, dict) and _text(w.get("workflow")):
+            workflows.append({"workflow": w["workflow"], "runs": _count(w.get("runs")), "red": _count(w.get("red")),
+                              "non_code": _count(w.get("non_code")), "value": _ratio(w.get("value"))})
+    recent = []
+    for r in raw.get("recent") if isinstance(raw.get("recent"), list) else []:
+        if isinstance(r, dict):
+            recent.append({"at": _text(r.get("at")), "workflow": _text(r.get("workflow")),
+                           "cause": r.get("cause") if r.get("cause") in NCR_CAUSES else None,
+                           "sha": _text(r.get("sha")), "url": _text(r.get("url"))})
+    return {
+        "days": _count(raw.get("days")), "from": _text(raw.get("from")), "to": _text(raw.get("to")),
+        **{k: _count(raw.get(k)) for k in NCR_COUNTS},
+        "by_cause": {c: _count(causes.get(c)) for c in NCR_CAUSES},
+        "value": _ratio(raw.get("value")), "red_rate": _ratio(raw.get("red_rate")),
+        "workflows": workflows, "recent": recent,
+    }
+
+
+def non_code_red_status(block: Optional[dict], target_pct: float, min_sample: float) -> str:
+    """green while the rate is under the target (percent), red at or above it; few when fewer than `min_sample` runs
+    were read; none without a value."""
+    if block is None or block.get("value") is None:
+        return NONE
+    n = block.get("n")
+    if n is not None and n < min_sample:
+        return FEW
+    return GREEN if block["value"] * 100 < float(target_pct) else RED
+
+
+def with_non_code_red(app: dict, target_pct: float, min_sample: float) -> dict:
+    """The app with its `non_code_red` block typed and coloured (null when the summary has none)."""
+    block = non_code_red_block(app.get("non_code_red"))
+    if block is not None:
+        block["status"] = non_code_red_status(block, target_pct, min_sample)
+    return {**app, "non_code_red": block}
+
+
 # ── AA-1125: merge queue and git activity ──────────────────────────────────────────────────────────────────────
 
 
@@ -374,6 +447,10 @@ async def view(refresh: bool = False, section: str = "dora", range_: str = "28d"
         apps = [{**_head(a), "git": a["git"]} for a in ranged() if isinstance(a.get("git"), dict)]
         return {**base, "apps": apps, "thresholds": {}}
     th = await thresholds()
-    apps = [{**{k: v for k, v in a.items() if k not in _HEAVY}, "status": grade(a, th)}
+    # AA-1273: the flaky budget's target (CIS 539); the block itself is the collector's 30 days, never the range
+    th["non_code_red_target_pct"] = await settings.aget(ds.NON_CODE_RED_TARGET_PCT)
+    target, floor = float(th["non_code_red_target_pct"]), float(th["min_sample"])
+    apps = [with_non_code_red({**{k: v for k, v in a.items() if k not in _HEAVY}, "status": grade(a, th)}, target,
+                              floor)
             for a in ranged()]
     return {**base, "apps": apps, "thresholds": th}
