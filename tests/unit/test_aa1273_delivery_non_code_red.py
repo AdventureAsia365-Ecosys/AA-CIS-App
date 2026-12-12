@@ -1,6 +1,6 @@
 """AA-1273 (S312) — the non-code red rate (flaky budget) on Platform › Delivery: GET /admin/platform/delivery serves
 each app's `non_code_red` block of the published summary typed (known keys only, numbers checked, null when the
-summary has none) and coloured against the setting cis.delivery.non_code_red_target_pct (CIS 540, compiled defaults:
+summary has none) and coloured against the setting cis.delivery.non_code_red_target_pct (CIS 539, compiled defaults:
 no database here). The summary is invented: this repo is public and ships no delivery data.
 """
 from __future__ import annotations
@@ -90,7 +90,7 @@ def _get(apps: list[dict], query: str = "") -> dict:
 
 def test_the_block_is_served_typed_with_its_status_and_the_target_in_force():
     body = _get([_app(), _app("harbour", non_code_red=_block(value=0.06, non_code=3))])
-    assert body["thresholds"]["non_code_red_target_pct"] == 5                 # the CIS 540 compiled default
+    assert body["thresholds"]["non_code_red_target_pct"] == 5                 # the CIS 539 compiled default
     lantern, harbour = body["apps"]
     b = lantern["non_code_red"]
     assert b == {

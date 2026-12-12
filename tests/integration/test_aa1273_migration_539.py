@@ -1,4 +1,4 @@
-"""AA-1273 (S312) — CIS 540: the target of the non-code red rate of Platform › Delivery in shared.setting_definition
+"""AA-1273 (S312) — CIS 539: the target of the non-code red rate of Platform › Delivery in shared.setting_definition
 (conftest replays every migration). Registered; the row equals the compiled default the reader serves; values within
 their bounds only; platform scope, single approval, no evidence, enforced; the key carries its label and a complete
 guide; a re-run changes nothing. Runs in a transaction that is rolled back; invented values only."""
@@ -17,8 +17,8 @@ from services.reports import delivery_settings as ds  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-M540 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                    "540_aa1273_delivery_non_code_red_target.sql")
+M539 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
+                    "539_aa1273_delivery_non_code_red_target.sql")
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
 
@@ -42,8 +42,8 @@ async def _refused(c, *args):
 
 
 @pytest.mark.asyncio
-async def test_540_registered_and_the_row_is_the_compiled_default(conn):
-    assert await conn.fetchval("SELECT version AS ok FROM shared.schema_versions WHERE version = '540'") == "540"
+async def test_539_registered_and_the_row_is_the_compiled_default(conn):
+    assert await conn.fetchval("SELECT version AS ok FROM shared.schema_versions WHERE version = '539'") == "539"
     row = await conn.fetchrow(
         "SELECT default_value::text AS d, min_value::float AS lo, max_value::float AS hi, unit, area, scope_kind, "
         "impact, approval, evidence_required, env_override, enforced, value_type, label, "
@@ -67,7 +67,7 @@ async def test_a_value_must_stay_within_its_bounds(conn):
 
 @pytest.mark.asyncio
 async def test_rerun_changes_nothing(conn):
-    body = open(M540, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
+    body = open(M539, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
     before = await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition")
     await conn.execute(body)
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition") == before

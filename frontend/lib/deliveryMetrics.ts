@@ -126,7 +126,7 @@ export interface DeliveryResp {
   collection: { requests?: number | null; stopped?: string | null; errors?: string[] } | null;
   apps: DeliveryApp[];
   thresholds: Record<Exclude<MetricKey, "main">, Band> & { main_red_hours: number; min_sample: number;
-    /** AA-1273 (CIS 540): the non-code red rate target in percent; absent from an older API */
+    /** AA-1273 (CIS 539): the non-code red rate target in percent; absent from an older API */
     non_code_red_target_pct?: number };
   /** AA-1135: the range served and what the date picker may offer */
   range?: RangeMeta;

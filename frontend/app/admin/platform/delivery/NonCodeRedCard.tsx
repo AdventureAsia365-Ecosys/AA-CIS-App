@@ -2,7 +2,7 @@
 // app/admin/platform/delivery/NonCodeRedCard.tsx — AA-1273: the non-code red rate (flaky budget) card of the Overview
 // tab of Platform › Delivery: each app's share of deploy runs on the default branch that went red for a reason outside
 // the change, over the collector's last 30 days (root tools/delivery/non_code_red.py), against the target setting
-// cis.delivery.non_code_red_target_pct (CIS 540). The colour comes from the API (`non_code_red.status`): the page never
+// cis.delivery.non_code_red_target_pct (CIS 539). The colour comes from the API (`non_code_red.status`): the page never
 // compares with a number of its own. Kit only.
 
 import { SlidersHorizontal } from "lucide-react";

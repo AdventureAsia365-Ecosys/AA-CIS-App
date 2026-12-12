@@ -41,7 +41,7 @@ custom ranges of that summary (delivery_range.warm), so the first custom range d
 AA-1273 (S312): the non-code red rate of each app's deploy workflows (the flaky budget), the block `non_code_red` the
 root collector adds to every app (tools/delivery/non_code_red.py: the last 30 days, independent of `range`). The dora
 section serves it typed (non_code_red_block: known keys only, numbers checked, null when the summary has none) with
-its status against the setting cis.delivery.non_code_red_target_pct (CIS 540): green while the rate is under the
+its status against the setting cis.delivery.non_code_red_target_pct (CIS 539): green while the rate is under the
 target, red ("over target") at or above it, few under cis.delivery.min_sample runs, none without a value. The
 collector's own `target` and `met` are not served: the page and the colour follow the CIS setting.
 
@@ -447,7 +447,7 @@ async def view(refresh: bool = False, section: str = "dora", range_: str = "28d"
         apps = [{**_head(a), "git": a["git"]} for a in ranged() if isinstance(a.get("git"), dict)]
         return {**base, "apps": apps, "thresholds": {}}
     th = await thresholds()
-    # AA-1273: the flaky budget's target (CIS 540); the block itself is the collector's 30 days, never the range
+    # AA-1273: the flaky budget's target (CIS 539); the block itself is the collector's 30 days, never the range
     th["non_code_red_target_pct"] = await settings.aget(ds.NON_CODE_RED_TARGET_PCT)
     target, floor = float(th["non_code_red_target_pct"]), float(th["min_sample"])
     apps = [with_non_code_red({**{k: v for k, v in a.items() if k not in _HEAVY}, "status": grade(a, th)}, target,

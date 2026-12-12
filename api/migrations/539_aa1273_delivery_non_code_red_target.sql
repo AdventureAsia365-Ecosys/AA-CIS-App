@@ -1,4 +1,4 @@
--- Migration 540: AA-1273 (S312, the last Done-when row of the issue; tech lead option a on 12/12/2026: build the card) —
+-- Migration 539: AA-1273 (S312, the last Done-when row of the issue; tech lead option a on 12/12/2026: build the card) —
 -- the target of the non-code red rate of each app's deploy workflows (the flaky budget) in the platform settings
 -- registry (CIS 407; tech lead S279: a threshold is a setting on Platform › Settings, never a code literal or an env
 -- var). Same area and pattern as CIS 433, 445 and 450 (AA-1108, AA-1125, AA-1135).
@@ -16,7 +16,7 @@
 --        cis.delivery.non_code_red_target_pct   pct 1-100, default 5 (an app is within target while its rate is
 --                                               under this percent; cis.delivery.min_sample runs needed first)
 --      Plain label and EN + VI operator guide (CIS 416 rule).
---   2. A post-check of the row, and register 540.
+--   2. A post-check of the row, and register 539.
 --
 -- Behaviour on apply. None for running code: the reader ships with this file and serves the compiled default (5) until
 -- the row exists; an administrator's value applies once the row is here. No data changes. DM-6.1: no personal data.
@@ -26,10 +26,10 @@
 -- Applied on Dev by Infra Migration Apply when every job table is idle (root ADR 0017a). Shipped WITH its reader in one
 -- PR (CIS 458 pattern of a settings seed: the reader falls back to the compiled default, so no readiness raise).
 --
--- Number. 540 on 12/12/2026: CIS main max is 537; 538 is taken by a parallel lane (AA-1410) and 539 is held for
--- another lane of the same wave. If the owner main max + 1 differs at merge, renumber: git grep '540_' and "'540'"
+-- Number. 539 on 12/12/2026: CIS main max is 538 (AA-1410); the parallel lane of the same wave ships no migration.
+-- If the owner main max + 1 differs at merge, renumber: git grep '539_' and "'539'"
 -- (this file, compiled_defaults.json's _generated line, docs/implementation-notes/AA-1273.md,
--- tests/integration/test_aa1273_migration_540.py).
+-- tests/integration/test_aa1273_migration_539.py).
 --
 -- Locks. One INSERT ... ON CONFLICT of one row (the definition guard trigger allows the file's role, cis_owner).
 -- lock_timeout 5s. Idempotent, one transaction, self-registering.
@@ -42,11 +42,11 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration 540: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 539: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration 540: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 539: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -74,12 +74,12 @@ BEGIN
                     WHERE key IN ('cis.delivery.non_code_red_target_pct')
                       AND area = 'delivery' AND approval = 'single' AND enforced AND value_type = 'pct'
                       AND default_value = '5'::jsonb AND shared.setting_guide_complete(guide)) THEN
-        RAISE EXCEPTION 'migration 540: the non-code red target setting is not the row of this file';
+        RAISE EXCEPTION 'migration 539: the non-code red target setting is not the row of this file';
     END IF;
 END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('540', now(), 'AA-1273: the Platform › Delivery non-code red rate target in the settings registry')
+VALUES ('539', now(), 'AA-1273: the Platform › Delivery non-code red rate target in the settings registry')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;
