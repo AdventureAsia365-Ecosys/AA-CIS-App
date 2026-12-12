@@ -105,10 +105,14 @@ otherwise. Neither preset ever sets the owner flag.
   Drive folders, it changes no text, price or fact, and an approver can undo it the same way. This is a deliberate,
   recorded exception, not an oversight; the bulk photo jobs that can rewrite many covers stay with an administrator
   or a content lead (`photos.bulk`).
-- **Open decision: the upload Replace / Update pause.** A Replace or Update decision on an upload whose matched tour
-  is published supersedes the live version and switches its Master off until an approver publishes the new one. It
-  puts nothing new live, so she keeps it, but it takes the live tour down meanwhile. Whether that pause should also
-  wait for an approver stays open for the tech lead (see "Known gaps").
+- **Decided (tech lead, S311): the upload Replace / Update of a published tour waits for an approver.** A Replace or
+  Update decision on an upload whose matched tour was ever published (on sale, paused, retired or policy-held) would
+  supersede the live version, switch its Master off and dismiss the tour's pending reviews. For her it answers 403
+  `approval_required` before any write, and Duplicate Review does not offer Replace on such a row (a muted note says
+  why). Her path for a new sheet version is Merge (the changes wait for an approver as one fact draft) or Keep both
+  (the sheet is kept as an extra version, which an approver can make live with Set active). On a tour never published
+  she keeps Replace, unless a version of it holds a review row waiting for an approver (403 `held_for_approval`).
+  An administrator or a content lead replaces as before; the lifecycle record names who did it, and Set active undoes it.
 - **Prices.** She enters none: the B2B desk role (Sales without `bill.read`) holds no `pricing.write` or
   `price_version.write`, so "prices she enters wait for the business owner" is met by absence, not by a maker-checker
   flow. When she starts entering prices she needs a maker-only Booking role (a custom role with the make capability
@@ -121,10 +125,6 @@ otherwise. Neither preset ever sets the owner flag.
   403 "Your staff role sends tour content for approval". Hiding them by "needs approval" is a follow-up UI slice.
 - The Restore and Set active controls of the Upload page still show for the Content writer; on a published tour a
   click answers 403 "this tour was published, so an administrator or a content lead restores it".
-- A Replace or Update decision on an upload whose matched tour is published supersedes the live version and switches
-  its Master off (the key pauses until the new version is published, Q11). It puts nothing live, so she keeps it (it is
-  how she uploads a new version of a sheet), but it takes the live tour down until an approver publishes the new one.
-  Whether that pause should also wait for an approver is an open decision for the tech lead.
 - The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").
 - A maker-only Booking pricing role, for the day she enters prices (see "Prices").
 

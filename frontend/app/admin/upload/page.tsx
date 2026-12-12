@@ -15,6 +15,7 @@ import {
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { phoneCardColumns } from "@/lib/tableSort";
 import { UP } from "./messages";
+import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
 import { canConfirm, decisionBody, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
@@ -715,30 +716,6 @@ function UploadHistorySection({ history, loading, onRefresh }: {
 }
 
 // ─── DuplicateReview (Step 5) ─────────────────────────────────────────────────
-
-// The red note above a staged row whose match takes other decisions: a deleted tour (AA-986 L2, Q6: Restore or Create
-// a new tour), a tour made by hand in the content workspace (AA-1181: Bypass or Create a new tour) or a tour of
-// another Provider (AA-1187: Create a new tour is offered too).
-function MatchNote({ item }: { item: StagingItem }) {
-  const t = useT(UP);
-  let text: string | null = null;
-  if (item.matched_deleted) {
-    text = t("deletedOn", item.matched_deleted_at ? item.matched_deleted_at.slice(0, 10) : t("earlierDate"));
-  } else if (item.matched_hand_made) {
-    text = t("handMadeMatch");
-  } else if (item.matched_other_provider) {
-    text = t("otherProviderMatch", item.existing.provider || "—", item.incoming.provider || "—");
-  }
-  if (!text) return null;
-  return (
-    <div style={{
-      padding: `${SPACE.sm} ${SPACE.lg}`, background: K.dangerTint, borderBottom: `1px solid ${K.line}`,
-      fontSize: TYPE.caption, color: K.danger, fontWeight: 600,
-    }}>
-      {text}
-    </div>
-  );
-}
 
 function DuplicateReviewStep({
   batchIds,

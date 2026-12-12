@@ -17,6 +17,11 @@ export interface StagingItem {
   matched_hand_made?: boolean;
   // AA-1187: the row names another Provider than the matched tour (matched on Name + country): Create a new tour too.
   matched_other_provider?: boolean;
+  // AA-1401: some version of the matched tour was published.
+  matched_published?: boolean;
+  // AA-1401: the server says this caller's Replace would be refused (a staff role that sends tour content for
+  // approval, on a published tour): Replace is left out and the row explains Merge / Keep both. Display only.
+  replace_needs_approver?: boolean;
   incoming: Record<string, string | null>;
   existing: {
     src_name: string | null;
@@ -67,11 +72,27 @@ const OTHER_PROVIDER_DECISION_LABELS: Record<Exclude<Decision, "restore">, Decis
   keep_both:  "decKeepBoth",
 };
 
+// AA-1401 — a published tour is replaced by an administrator or a content lead: for a staff role that sends tour
+// content for approval (the server's replace_needs_approver), Replace is not offered. Merge sends the changes for
+// approval as one draft; Keep both keeps the sheet as an extra version.
+function withoutReplace<K extends string>(labels: Record<K, DecisionLabel>): Record<string, DecisionLabel> {
+  return Object.fromEntries(Object.entries(labels).filter(([k]) => k !== "replace")) as Record<string, DecisionLabel>;
+}
+const APPROVER_REPLACE_DECISION_LABELS = withoutReplace(DECISION_LABELS);
+const APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS = withoutReplace(OTHER_PROVIDER_DECISION_LABELS);
+
 export function decisionLabels(
-  item: { matched_deleted?: boolean; matched_hand_made?: boolean; matched_other_provider?: boolean },
+  item: {
+    matched_deleted?: boolean; matched_hand_made?: boolean; matched_other_provider?: boolean;
+    replace_needs_approver?: boolean;
+  },
 ): Record<string, DecisionLabel> {
   if (item.matched_deleted) return DELETED_DECISION_LABELS;
   if (item.matched_hand_made) return HAND_MADE_DECISION_LABELS;
+  if (item.replace_needs_approver) {
+    return item.matched_other_provider ? APPROVER_REPLACE_OTHER_PROVIDER_DECISION_LABELS
+      : APPROVER_REPLACE_DECISION_LABELS;
+  }
   return item.matched_other_provider ? OTHER_PROVIDER_DECISION_LABELS : DECISION_LABELS;
 }
 

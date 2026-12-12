@@ -50,7 +50,7 @@ test("Duplicate Review offers only Bypass and Create a new tour when the match w
     ["bypass", "restore", "create_new"]);
   assert.deepEqual(Object.keys(decisionLabels({})), ["bypass", "merge", "replace", "keep_both"]);
   const page = read("../app/admin/upload/page.tsx");
-  assert.match(page, /else if \(item\.matched_hand_made\)/);
+  assert.match(read("../app/admin/upload/MatchNote.tsx"), /if \(item\.matched_hand_made\) return t\("handMadeMatch"\)/);
   // Confirm all shows the hand-made text for a refused merge, not the bare HTTP status
   assert.match(page, /refusalText\(body, String\(res\.status\), \{ \[FACT_DRAFT_HAND_MADE\]: t\("handMadeMatch"\) \}\)/);
   const msgs = read("../app/admin/upload/messages.ts");

@@ -14,7 +14,7 @@ from api.routers.admin import verify_admin_secret
 from shared.aws_client.bronze import bronze_bucket
 from shared.tour_liveness import SOURCE_NOT_LIVE, source_not_live_message, source_state
 
-from api.routers.admin_pipeline._publish import refuse_live_change
+from api.routers.admin_pipeline._publish import hold_for_approval_of, refuse_live_change, refuse_replacing
 from api.routers.admin_pipeline._shared import IngestS3Request, UploadUrlRequest, UploadUrlResponse, logger, router
 
 
@@ -434,6 +434,25 @@ _STAGING_KEY_HAND_MADE_SQL = """
     ) hm ON true
 """
 
+# AA-1401: was some version of the matched key ever published (a gold_aa_internal.published_tours row, the
+# tour_lifecycle key_was_published test), and does one hold a pending Review Queue row waiting for an approver ($2 =
+# content_publish_gate.HELD_SUMMARY, the _publish._KEY_HELD_ROWS_SQL test)? Either one makes Replace an approver's step
+# for a role that sends tour content for approval (_publish.refuse_replacing).
+_STAGING_KEY_APPROVER_SQL = """
+    LEFT JOIN LATERAL (
+        SELECT EXISTS (SELECT 1 FROM silver_aa_internal.raw_tours k
+                         JOIN gold_aa_internal.published_tours pt ON pt.tour_id = k.tour_id
+                        WHERE COALESCE(k.source_group_id, k.tour_id)
+                              = COALESCE(us.matched_source_group_id, us.matched_tour_id)) AS published,
+               EXISTS (SELECT 1 FROM silver_aa_internal.review_queue rq
+                         JOIN silver_aa_internal.raw_tours k ON k.tour_id = rq.tour_id
+                        WHERE COALESCE(k.source_group_id, k.tour_id)
+                              = COALESCE(us.matched_source_group_id, us.matched_tour_id)
+                          AND rq.review_status = 'pending'
+                          AND strpos(coalesce(rq.failure_summary, ''), $2) > 0) AS held
+    ) kp ON true
+"""
+
 
 @router.get("/upload-staging/{batch_id}")
 async def list_upload_staging(
@@ -446,9 +465,15 @@ async def list_upload_staging(
     deleted at S0/A0 (the UI then offers Restore or Create a new tour). AA-1181: `matched_hand_made` says the matched
     tour was made by hand in the content workspace (the UI then offers Bypass or Create a new tour). AA-1187:
     `matched_other_provider` says the row names another Provider than the matched tour (it matched on Name + country):
-    the UI then also offers Create a new tour (another operator's tour of the same name)."""
+    the UI then also offers Create a new tour (another operator's tour of the same name). AA-1401: `matched_published`
+    says some version of the matched tour was published; `replace_needs_approver` says the caller's Replace / Update
+    would be refused (a role that sends tour content for approval, on a published key or one holding a review that
+    waits for an approver): the UI then leaves Replace out and explains Merge / Keep both. A display hint only: the
+    decide route refuses on its own (_publish.refuse_replacing)."""
+    from api.services.content_publish_gate import HELD_SUMMARY
     from services.ingestion.tour_match import same_provider
     verify_admin_secret(x_admin_secret)
+    needs_approver = hold_for_approval_of(request)
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         rows = await conn.fetch(f"""
@@ -464,16 +489,19 @@ async def list_upload_staging(
                 rt.source_status::text AS source_status, rt.deleted_at,
                 (kd.deleted_at IS NOT NULL AND NOT COALESCE(kd.has_live, false)) AS matched_deleted,
                 kd.deleted_at AS key_deleted_at,
-                COALESCE(hm.hand_made, false) AS matched_hand_made
+                COALESCE(hm.hand_made, false) AS matched_hand_made,
+                COALESCE(kp.published, false) AS matched_published,
+                COALESCE(kp.held, false) AS matched_held
             FROM silver_aa_internal.upload_staging us
             LEFT JOIN silver_aa_internal.raw_tours rt
                 ON rt.tour_id = us.matched_tour_id
             {_STAGING_KEY_DELETED_SQL}
             {_STAGING_KEY_HAND_MADE_SQL}
+            {_STAGING_KEY_APPROVER_SQL}
             WHERE us.batch_id = $1::uuid
               AND us.decision = 'pending'
             ORDER BY us.created_at
-        """, batch_id)
+        """, batch_id, HELD_SUMMARY)
 
     def _incoming(r) -> dict:
         p = r["parsed_payload"]
@@ -492,6 +520,9 @@ async def list_upload_staging(
                 "matched_deleted_at":      (r["key_deleted_at"].isoformat()
                                             if r["matched_deleted"] and r["key_deleted_at"] else None),
                 "matched_hand_made":       bool(r["matched_hand_made"]),
+                "matched_published":       bool(r["matched_published"]),
+                "replace_needs_approver":  (needs_approver and bool(r["matched_tour_id"])
+                                            and bool(r["matched_published"] or r["matched_held"])),
                 "matched_other_provider":  (bool(r["matched_tour_id"])
                                             and not same_provider(incoming.get("provider"), r["provider"])),
                 "incoming": incoming,
@@ -528,7 +559,10 @@ async def decide_staging(
     """Apply decision for one staged duplicate row.
 
     bypass     → discard incoming; delete staging row
-    replace    → incoming INSERT as active; old active → superseded (its Master switched off); delete staging
+    replace    → incoming INSERT as active; old active → superseded (its Master switched off); delete staging.
+                 AA-1401: on a key that was ever published, a role that sends tour content for approval gets 403
+                 approval_required before any write (Merge or Keep both instead; an approver replaces), and on a key
+                 never published whose versions hold a review row waiting for an approver, 403 held_for_approval
     update     → same as replace (alias)
     keep_both  → incoming INSERT as superseded; active unchanged; delete staging
                  (replace / update / keep_both / merge on a hand-made match → 409, AA-1181: Bypass or Create new)
@@ -595,6 +629,8 @@ async def decide_staging(
                     outcome = await restore_source(conn, info["trashed_tour_id"], actor=actor)
                     restored_tour_id = outcome.tour_id
                 else:
+                    if body.decision in ("replace", "update") and matched_tour_id:
+                        await refuse_replacing(conn, request, matched_tour_id)   # AA-1401: published key, approver
                     outcome = await _supersede(
                         conn, decision=body.decision, tenant_id=tenant_id, batch_id=str(staging_row["batch_id"]),
                         payload=payload, matched_tour_id=matched_tour_id, matched_group_id=matched_source_group_id,
