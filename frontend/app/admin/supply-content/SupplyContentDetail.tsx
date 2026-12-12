@@ -91,6 +91,30 @@ function useSupplyListBack(fallback: string) {
   return { href: "/admin/supply-content", label: ia?.title ?? fallback };
 }
 
+type SupplyActs = ReturnType<typeof supplyActions>;
+
+/** Unpublish of content Booking shows, or (AA-1407) who takes it off when the API would refuse this role. */
+function UnpublishControl({ acts, status, label, message, onUnpublish }: {
+  acts: SupplyActs; status: string; label: string; message?: string | null; onUnpublish: () => void;
+}) {
+  if (status !== "published" && status !== "stale") return null;
+  if (acts.unpublish) return <Button size="sm" variant="danger" onClick={onUnpublish}>{label}</Button>;
+  return <ApprovalNote code={acts.unpublishNote} serverMessage={message} unpublish testId="supply-unpublish-approval-note" />;
+}
+
+/** Publish of the open draft (disabled while a blocker is listed), or (AA-1407) who approves it. */
+function DraftPublishButton({ acts, title, disabled, label, message, onPublish }: {
+  acts: SupplyActs; title: string | undefined; disabled: boolean; label: string; message?: string | null;
+  onPublish: () => void;
+}) {
+  if (!acts.publish) return <ApprovalNote code={acts.publishNote} serverMessage={message} testId="supply-approval-note" />;
+  return (
+    <span data-testid="supply-publish" title={title}>
+      <Button size="sm" variant="primary" disabled={disabled} onClick={onPublish}>{label}</Button>
+    </span>
+  );
+}
+
 export default function SupplyContentDetail({ entityId }: { entityId: string }) {
   const t = useT(SC);
   const st = useSupplyText();
@@ -196,13 +220,8 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
                 {t("publishAgain", published.content_version)}
               </Button>
             )}
-            {acts.unpublish && (entity.content_status === "published" || entity.content_status === "stale") && (
-              <Button size="sm" variant="danger" onClick={() => setPending({ kind: "unpublish" })}>{t("unpublish")}</Button>
-            )}
-            {acts.unpublishNote && (entity.content_status === "published" || entity.content_status === "stale") && (
-              <ApprovalNote code={acts.unpublishNote} serverMessage={d.unpublish_refusal_message} unpublish
-                testId="supply-unpublish-approval-note" />
-            )}
+            <UnpublishControl acts={acts} status={entity.content_status} label={t("unpublish")}
+              message={d.unpublish_refusal_message} onUnpublish={() => setPending({ kind: "unpublish" })} />
           </div>
         )}
         {acts.republish && published && republishBlockers && republishBlockers.length > 0 && (
@@ -233,19 +252,12 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
             {canReview && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.md }}>
                 {/* AA-1127 (C1): the same blockers the box above lists disable Publish (review.publish refuses them) */}
-                {acts.publish && (
-                  <span data-testid="supply-publish" title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}>
-                    <Button size="sm" variant="primary" disabled={draftBlockers.length > 0}
-                            onClick={() => setPending({ kind: "publish", version: draft })}>{t("publish")}</Button>
-                  </span>
-                )}
+                <DraftPublishButton acts={acts} title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}
+                  disabled={draftBlockers.length > 0} label={t("publish")} message={d.publish_refusal_message}
+                  onPublish={() => setPending({ kind: "publish", version: draft })} />
                 <span data-testid="supply-reject">
                   <Button size="sm" variant="danger" onClick={() => setPending({ kind: "reject", version: draft })}>{t("reject")}</Button>
                 </span>
-                {acts.publishNote && (
-                  <ApprovalNote code={acts.publishNote} serverMessage={d.publish_refusal_message}
-                    testId="supply-approval-note" />
-                )}
               </div>
             )}
           </div>

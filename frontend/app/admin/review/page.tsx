@@ -144,6 +144,23 @@ function ClosedBanner({ closed, onClear }: { closed: string; onClear: () => void
 /** What a link asked for (?policy=, ?tour_id=; AA-1409 ?status=, ?closed=): the queue's starting filters. */
 interface ReviewLink { policy: string; tourId: string | null; assign: string; status: string; closed: string }
 
+/** Dismiss, hidden (AA-1407) on a row held for approval for a role whose approval goes to someone else. */
+function DismissButton({ hidden, disabled, title, label, onClick }: {
+  hidden: boolean; disabled?: boolean; title: string; label: string; onClick: () => void;
+}) {
+  if (hidden) return null;
+  return <IconButton size="sm" onClick={onClick} disabled={disabled} title={title} label={label}><Ban size={13} /></IconButton>;
+}
+
+/** Approve, or (AA-1407) who the row waits for when the session's approval goes to someone else. */
+function ApproveOrWait({ refused, a, viewerName, ok, busy, label, onApprove }: {
+  refused: boolean; a: ReviewItem["assignment"]; viewerName: string; ok: boolean; busy?: boolean; label: string;
+  onApprove: () => void;
+}) {
+  if (refused) return <ApproverWait a={a} viewerName={viewerName} />;
+  return <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={onApprove}>{label}</Button>;
+}
+
 function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const bands = useScoreBands();
   const passLine = usePassLine();
@@ -162,6 +179,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const publishMode = useContentPublishMode();
   const approveRefused = modeRefusal(publishMode) !== null;
   const holdsForApproval = publishMode === "approval_required";
+  const dismissHidden = useCallback((item: ReviewItem) => holdsForApproval && item.heldForApproval,
+    [holdsForApproval]);
   // AA-1409: Reopen of a row the daily pass closed is an administrator's (the API checks settings.write)
   const canReopen = can(role, "settings.write");
 
@@ -464,27 +483,13 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                 </Button>
               )}
               <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", whiteSpace: "nowrap", flexWrap: "nowrap" }}>
-                {!(holdsForApproval && item.heldForApproval) && (
-                  <IconButton
-                    size="sm"
-                    onClick={() => setReasonAction({ action: "dismiss", item })}
-                    disabled={busy}
-                    title={t("dismissTitle")}
-                    label={t("dismiss")}
-                  >
-                    <Ban size={13} />
-                  </IconButton>
-                )}
+                <DismissButton hidden={dismissHidden(item)} disabled={busy} title={t("dismissTitle")}
+                  label={t("dismiss")} onClick={() => setReasonAction({ action: "dismiss", item })} />
                 <Button variant="danger" size="sm" disabled={busy} onClick={() => setReasonAction({ action: "reject", item })}>
                   {t("reject")}
                 </Button>
-                {approveRefused ? (
-                  <ApproverWait a={item.assignment} viewerName={userName} />
-                ) : (
-                  <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={() => approveM.mutate(item.id)}>
-                    {t("approve")}
-                  </Button>
-                )}
+                <ApproveOrWait refused={approveRefused} a={item.assignment} viewerName={userName} ok={ok}
+                  busy={busy} label={t("approve")} onApprove={() => approveM.mutate(item.id)} />
               </div>
             </div>
           );
@@ -493,7 +498,7 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
     ],
     // bands / canApprove (the pass line): the score colour and the Approve rule follow the thresholds in force
     [approveM, reopenM, canAct, canReopen, t, ta, bands, canApprove, setRegenItems, setReasonAction, approveRefused,
-      holdsForApproval, userName],
+      dismissHidden, userName],
   );
 
   // ── Non-blocking regenerate: mark rows regenerating, close modal, let the poll refresh ──

@@ -265,7 +265,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, mayPublish, refusa
           onReason={ed.setReason} dirtyCount={ed.dirtyCount} draftVersion={ws.draft?.version_num ?? null} busy={act.busy}
           canSave={act.busy === null && ed.dirty && ed.reasonOk} onSave={save} mayPublish={mayPublish} block={block}
           mustFix={mustFix} onReview={() => setDialog(true)} refusal={refusal}
-          refusalMessage={ws.publish_refusal_message ?? null} />
+          refusalMessage={ws.publish_refusal_message} />
       )}
       {dialog && (
         <PublishDialog open onClose={() => setDialog(false)} ws={ws} days={diff.days} fields={diff.fields} codes={codes}

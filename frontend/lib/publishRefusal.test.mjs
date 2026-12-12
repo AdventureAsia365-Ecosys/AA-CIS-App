@@ -82,7 +82,8 @@ test("every page that offered a refused button reads the server flag", () => {
     "../app/admin/content-workspace/_parts/FactsDraftPanel.tsx": /draft\.publish_refusal/,
     "../app/admin/supply-content/SupplyContentDetail.tsx": /supplyActions\(canReview, d\)/,
     "../app/admin/master-content/page.tsx": /showPublish\(canPromote, v\.publish_refusal\)/,
-    "../app/admin/_components/TourDetailPanelV2.tsx": /modeRefusal\(publishMode\)/,
+    "../app/admin/_components/TourDetailPanelV2.tsx": /<MakeCurrentButton variant="secondary"/,
+    "../app/admin/_components/MakeCurrentButton.tsx": /modeRefusal\(mode\)/,
     "../app/admin/review/page.tsx": /modeRefusal\(publishMode\)/,
     "../app/admin/review/ReviewWorkspace.tsx": /publishRefusal: ws\.publish_refusal/,
   };
@@ -90,7 +91,8 @@ test("every page that offered a refused button reads the server flag", () => {
   // master content: Make current is a publish capability now, not content.write
   assert.doesNotMatch(read("../app/admin/master-content/page.tsx"), /const canPromote = can\(role, "content\.write"\)/);
   // the Review Queue hides Dismiss on a held row for a role that sends content for approval
-  assert.match(read("../app/admin/review/page.tsx"), /!\(holdsForApproval && item\.heldForApproval\)/);
+  assert.match(read("../app/admin/review/page.tsx"), /holdsForApproval && item\.heldForApproval/);
+  assert.match(read("../app/admin/review/page.tsx"), /<DismissButton hidden=\{dismissHidden\(item\)\}/);
 });
 
 test("holdsPublishCap: content.publish or review.act", async () => {

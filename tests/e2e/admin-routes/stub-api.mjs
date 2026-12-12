@@ -34,7 +34,7 @@ export const ADMIN_VERIFY = {
 };
 
 // GET /admin/session (lib/sessionAccess.ts SessionHint): writable, so WriteOnly / useReadOnly controls render.
-export const ADMIN_SESSION = { role: "admin", read_only: false, reason: null, content_publish: "publishes" };
+export const ADMIN_SESSION = { role: "admin", read_only: false, reason: null };
 
 // AA-1198: the Ecosystem status page's data (shape of GET /admin/overview/status, invented values only).
 export const OVERVIEW_STATUS = JSON.parse(

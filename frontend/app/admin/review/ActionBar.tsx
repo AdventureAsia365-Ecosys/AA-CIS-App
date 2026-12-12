@@ -117,6 +117,21 @@ function StatusLine({ phone, reasonOk, status, dirty, reason }: {
   );
 }
 
+/** "Review and publish", or (AA-1407) who approves when the API would refuse the publish. */
+function PublishSlot({ mayPublish, primary, disabled, onReview, refusal, refusalMessage }: {
+  mayPublish: boolean; primary: boolean; disabled: boolean; onReview: () => void;
+  refusal: string | null; refusalMessage: string | null;
+}) {
+  const t = useT(W);
+  if (!mayPublish) return <ApprovalNote code={refusal} serverMessage={refusalMessage} testId="review-approval-note" />;
+  return (
+    <Button variant={primary ? "primary" : "secondary"} disabled={disabled} onClick={onReview}
+      aria-describedby="rv-bar-why">
+      <Send size={13} /> {t("reviewPublish")}
+    </Button>
+  );
+}
+
 export function ActionBar({
   steps, attest, reason, reasonOk, onReason, dirtyCount, draftVersion, busy, canSave, onSave, mayPublish, block,
   mustFix, onReview, refusal = null, refusalMessage = null,
@@ -138,15 +153,8 @@ export function ActionBar({
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE.sm, flexWrap: "wrap" }}>
         <WhyField reason={reason} reasonOk={reasonOk} onReason={onReason} />
         <SaveButton primary={saveFirst} busy={busy} canSave={canSave} onSave={onSave} />
-        {mayPublish && (
-          <Button variant={saveFirst ? "secondary" : "primary"} disabled={busy !== null || !reviewOpens(block)}
-            onClick={onReview} aria-describedby="rv-bar-why">
-            <Send size={13} /> {t("reviewPublish")}
-          </Button>
-        )}
-        {!mayPublish && refusal && (
-          <ApprovalNote code={refusal} serverMessage={refusalMessage} testId="review-approval-note" />
-        )}
+        <PublishSlot mayPublish={mayPublish} primary={!saveFirst} disabled={busy !== null || !reviewOpens(block)}
+          onReview={onReview} refusal={refusal} refusalMessage={refusalMessage} />
       </div>
       <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}
         reason={mayPublish ? barReason(t, block, mustFix) : null} />
