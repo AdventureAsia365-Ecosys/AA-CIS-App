@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.29.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.28.0...v0.29.0) (2026-12-12)
+
+
+### Features
+
+* admin pages show who approves instead of publish buttons the API refuses ([#1882](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1882)) ([96ddffa](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/96ddffaa06e9485b4a48bc36ddd4f741074391ca))
+* approve the held runs that would have published in one click, a Today watch row for them, and the S1 daily limit line ([#1886](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1886)) ([1a4b537](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/1a4b53747bb8d84945972e085ec07c77d9a6de64))
+* daily AI limit for custom-role S1 runs and a shadow-only auto-publish switch ([#1883](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1883)) ([9417aea](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/9417aea8f2c6978c370c9eb93af103ee325be4b5))
+* Duplicate Review Replace / Update of a published tour waits for an approver ([#1880](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1880)) ([c59b93c](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c59b93c9bc60d0c88393f361056bf5b4163e6a15))
+* Platform › Delivery card of the non-code red rate per app against an admin target setting ([#1884](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1884)) ([493ae35](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/493ae35d4088b337a268247700b58f6d4b3e000d))
+* Send for approval on a tour draft, and Today shows what waits for an approver ([#1885](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/issues/1885)) ([c397300](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/commit/c397300af6e63ccdb852da1f5928934b7016cb50))
+
 ## [0.28.0](https://github.com/AdventureAsia365-Ecosys/AA-CIS-App/compare/v0.27.0...v0.28.0) (2026-12-11)
 
 
