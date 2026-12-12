@@ -29,7 +29,7 @@ test("Duplicate Review offers Create a new tour when the match names another pro
 });
 
 test("the note and the merge choice explain the other provider in English and Vietnamese", () => {
-  const page = read("../app/admin/upload/page.tsx");
+  const page = read("../app/admin/upload/MatchNote.tsx");
   assert.match(page, /else if \(item\.matched_other_provider\)/);
   assert.match(page, /t\("otherProviderMatch", item\.existing\.provider \|\| "—", item\.incoming\.provider \|\| "—"\)/);
   const msgs = read("../app/admin/upload/messages.ts");
