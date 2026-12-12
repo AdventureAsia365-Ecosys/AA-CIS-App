@@ -39,7 +39,9 @@ import { M } from "./messages";
 import { can } from "@/lib/rbac";
 import { RegenerateModal } from "./RegenerateModal";
 import { ReasonActionModal, type ReasonAction } from "./ReasonActionModal";
-import { AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
+import { ApproverWait, AssignModal, ReviewerCell, toastAssigned, type AssignTarget } from "./AssignModal";
+import { useContentPublishMode } from "../../_kit/useSessionAccess";
+import { modeRefusal } from "@/lib/publishRefusal";
 import { AssignControls } from "./AssignControls";
 import { PolicyCell, RewordedCopyNote } from "./PolicyPassages";
 import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch } from "@/lib/reviewPolicy";
@@ -155,6 +157,11 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   // backend refuse its writes anyway).
   const { role, userName } = useAdminIdentity();
   const canAct = can(role, "review.act");
+  // AA-1407: the session's publish mode (GET /admin/session): a role whose approval goes to someone else sees who the
+  // row waits for instead of Approve, and never Dismiss on a row held for approval (both refused by the API)
+  const publishMode = useContentPublishMode();
+  const approveRefused = modeRefusal(publishMode) !== null;
+  const holdsForApproval = publishMode === "approval_required";
   // AA-1409: Reopen of a row the daily pass closed is an administrator's (the API checks settings.write)
   const canReopen = can(role, "settings.write");
 
@@ -457,21 +464,27 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
                 </Button>
               )}
               <div style={{ display: "flex", gap: SPACE.xs, alignItems: "center", whiteSpace: "nowrap", flexWrap: "nowrap" }}>
-                <IconButton
-                  size="sm"
-                  onClick={() => setReasonAction({ action: "dismiss", item })}
-                  disabled={busy}
-                  title={t("dismissTitle")}
-                  label={t("dismiss")}
-                >
-                  <Ban size={13} />
-                </IconButton>
+                {!(holdsForApproval && item.heldForApproval) && (
+                  <IconButton
+                    size="sm"
+                    onClick={() => setReasonAction({ action: "dismiss", item })}
+                    disabled={busy}
+                    title={t("dismissTitle")}
+                    label={t("dismiss")}
+                  >
+                    <Ban size={13} />
+                  </IconButton>
+                )}
                 <Button variant="danger" size="sm" disabled={busy} onClick={() => setReasonAction({ action: "reject", item })}>
                   {t("reject")}
                 </Button>
-                <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={() => approveM.mutate(item.id)}>
-                  {t("approve")}
-                </Button>
+                {approveRefused ? (
+                  <ApproverWait a={item.assignment} viewerName={userName} />
+                ) : (
+                  <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={() => approveM.mutate(item.id)}>
+                    {t("approve")}
+                  </Button>
+                )}
               </div>
             </div>
           );
@@ -479,7 +492,8 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
       },
     ],
     // bands / canApprove (the pass line): the score colour and the Approve rule follow the thresholds in force
-    [approveM, reopenM, canAct, canReopen, t, ta, bands, canApprove, setRegenItems, setReasonAction],
+    [approveM, reopenM, canAct, canReopen, t, ta, bands, canApprove, setRegenItems, setReasonAction, approveRefused,
+      holdsForApproval, userName],
   );
 
   // ── Non-blocking regenerate: mark rows regenerating, close modal, let the poll refresh ──

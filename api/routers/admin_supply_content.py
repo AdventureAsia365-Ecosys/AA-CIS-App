@@ -31,7 +31,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from api.core.staff_authz import staff_policy
-from api.routers.admin_pipeline._publish import enforce_publish_gate, hold_for_approval_of
+from api.routers.admin_pipeline._publish import (enforce_publish_gate, hold_for_approval_of, publish_refusal_of,
+                                                 refusal_fields)
 from api.services import content_publish_gate as publish_gate
 from api.routers.admin import verify_admin_secret
 from services.supply_content import review
@@ -89,10 +90,31 @@ async def supply_feed_status(request: Request):
 
 @router.get("/{entity_id}", summary="One entity: facts, versions, open draft and its diff, photos")
 async def get_supply_content(entity_id: UUID, request: Request):
+    """AA-1407: besides the detail, whether the caller's buttons would be refused: ``publish_refusal`` /
+    ``publish_refusal_message`` (Publish of the open draft), ``republish_refusal`` (Publish again of the published
+    version), ``unpublish_refusal`` / ``unpublish_refusal_message`` (Unpublish). The same gates as the routes; null
+    when the call would pass (or there is nothing to publish)."""
+    pool = request.app.state.pool
     try:
-        return await review.get_detail(request.app.state.pool, str(entity_id))
+        detail = await review.get_detail(pool, str(entity_id))
     except review.ReviewError as e:
         _raise(e)
+    async with pool.acquire() as conn:
+        draft, published = detail.get("current_draft"), detail.get("published")
+        republish = await _version_refusal(conn, request, str(entity_id), published)
+        unpublish = publish_gate.APPROVAL_REQUIRED if hold_for_approval_of(request) else None
+        return {**detail, **refusal_fields(await _version_refusal(conn, request, str(entity_id), draft)),
+                "republish_refusal": republish, "unpublish_refusal": unpublish,
+                "unpublish_refusal_message": UNPUBLISH_APPROVAL_MESSAGE if unpublish else None}
+
+
+async def _version_refusal(conn, request: Request, entity_id: str, version: Optional[dict]) -> Optional[str]:
+    """The publish route's gate for one version (its editors while the two-person switch is on), or None."""
+    if not version:
+        return None
+    editors = (await review.version_editors(conn, entity_id, str(version["id"]))
+               if await publish_gate.switch_on(conn) else [])
+    return await publish_refusal_of(conn, request, editors=editors)
 
 
 @router.post("/{entity_id}/versions", status_code=201, summary="An edit (a new human draft)")

@@ -5,6 +5,7 @@
 // "Review and publish", which opens the confirm step (PublishDialog). When a step is not done the button that follows
 // it stays disabled and the reason is written next to it (never a silent grey button).
 
+import { ApprovalNote } from "../_components/ApprovalNote";
 import { Check, Save, Send } from "lucide-react";
 import { Button, Input, K, RADIUS, SPACE, Spinner, TYPE, useIsPhone, useT, type Translator } from "../../_kit";
 import { W } from "./workspace.messages";
@@ -118,11 +119,13 @@ function StatusLine({ phone, reasonOk, status, dirty, reason }: {
 
 export function ActionBar({
   steps, attest, reason, reasonOk, onReason, dirtyCount, draftVersion, busy, canSave, onSave, mayPublish, block,
-  mustFix, onReview,
+  mustFix, onReview, refusal = null, refusalMessage = null,
 }: {
   steps: Steps; attest: boolean; reason: string; reasonOk: boolean; onReason: (v: string) => void;
   dirtyCount: number; draftVersion: number | null; busy: Busy; canSave: boolean; onSave: () => void;
   mayPublish: boolean; block: PublishBlock; mustFix: number; onReview: () => void;
+  /** AA-1407: the server's publish refusal: who approves is shown in place of "Review and publish". */
+  refusal?: string | null; refusalMessage?: string | null;
 }) {
   const t = useT(W);
   const phone = useIsPhone();
@@ -140,6 +143,9 @@ export function ActionBar({
             onClick={onReview} aria-describedby="rv-bar-why">
             <Send size={13} /> {t("reviewPublish")}
           </Button>
+        )}
+        {!mayPublish && refusal && (
+          <ApprovalNote code={refusal} serverMessage={refusalMessage} testId="review-approval-note" />
         )}
       </div>
       <StatusLine phone={phone} reasonOk={reasonOk} status={saveStatus(t, dirtyCount, draftVersion)} dirty={dirtyCount > 0}

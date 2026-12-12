@@ -65,6 +65,8 @@ import {
   type SupplyWords,
   type Version,
 } from "@/lib/supplyContent";
+import { supplyActions } from "@/lib/publishRefusal";
+import { ApprovalNote } from "../_components/ApprovalNote";
 import { SC } from "./messages";
 import { useSupplyText } from "./useSupplyText";
 
@@ -145,6 +147,8 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
   // AA-1127 (C1): one list drives both the blockers box and the Publish button, so the page never offers what it says
   // would be refused
   const draftBlockers = draftBlockersOf(entity, draft, media, st.words);
+  // AA-1407: Reject stays with review.act; Publish, Publish again and Unpublish follow the server's refusal flags
+  const acts = supplyActions(canReview, d);
 
   return (
     <Shell>
@@ -187,17 +191,21 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
                 {t("regenerate")}
               </Button>
             )}
-            {canReview && published && republishable && (
+            {acts.republish && published && republishable && (
               <Button size="sm" variant="primary" onClick={() => setPending({ kind: "publish", version: published })}>
                 {t("publishAgain", published.content_version)}
               </Button>
             )}
-            {canReview && (entity.content_status === "published" || entity.content_status === "stale") && (
+            {acts.unpublish && (entity.content_status === "published" || entity.content_status === "stale") && (
               <Button size="sm" variant="danger" onClick={() => setPending({ kind: "unpublish" })}>{t("unpublish")}</Button>
+            )}
+            {acts.unpublishNote && (entity.content_status === "published" || entity.content_status === "stale") && (
+              <ApprovalNote code={acts.unpublishNote} serverMessage={d.unpublish_refusal_message} unpublish
+                testId="supply-unpublish-approval-note" />
             )}
           </div>
         )}
-        {canReview && published && republishBlockers && republishBlockers.length > 0 && (
+        {acts.republish && published && republishBlockers && republishBlockers.length > 0 && (
           <div data-testid="supply-republish-blocked" title={t("whyNotAgain", published.content_version)}>
             <Blockers items={republishBlockers} />
           </div>
@@ -225,13 +233,19 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
             {canReview && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.md }}>
                 {/* AA-1127 (C1): the same blockers the box above lists disable Publish (review.publish refuses them) */}
-                <span data-testid="supply-publish" title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}>
-                  <Button size="sm" variant="primary" disabled={draftBlockers.length > 0}
-                          onClick={() => setPending({ kind: "publish", version: draft })}>{t("publish")}</Button>
-                </span>
+                {acts.publish && (
+                  <span data-testid="supply-publish" title={whenBlocked(draftBlockers, t("publishBlockedTitle"))}>
+                    <Button size="sm" variant="primary" disabled={draftBlockers.length > 0}
+                            onClick={() => setPending({ kind: "publish", version: draft })}>{t("publish")}</Button>
+                  </span>
+                )}
                 <span data-testid="supply-reject">
                   <Button size="sm" variant="danger" onClick={() => setPending({ kind: "reject", version: draft })}>{t("reject")}</Button>
                 </span>
+                {acts.publishNote && (
+                  <ApprovalNote code={acts.publishNote} serverMessage={d.publish_refusal_message}
+                    testId="supply-approval-note" />
+                )}
               </div>
             )}
           </div>

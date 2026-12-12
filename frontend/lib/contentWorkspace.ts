@@ -100,6 +100,9 @@ export interface DraftField {
 export interface FactsDraft {
   id: number; kind: "workspace"; version: string | null; author: string; editors: string[]; reason: string;
   created_at: string | null; stale: string[]; fields: DraftField[];
+  /** AA-1407: the publish gate's answer for this caller (null: Publish passes the gate); missing from an older API. */
+  publish_refusal?: string | null;
+  publish_refusal_message?: string | null;
 }
 export interface TourView {
   tour_id: string;

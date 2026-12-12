@@ -134,15 +134,29 @@ test("1b. relocateSpans: one of two flagged words rewritten keeps the other; two
 
 test("7. workspaceAccess: only a pending review is editable", () => {
   const editor = { canWrite: true, canAct: true, canPublish: true, draftConflict: false, reviewStatus: "pending" };
-  assert.deepEqual(workspaceAccess(editor), { readOnly: false, closed: false, canLabel: true, mayPublish: true });
+  assert.deepEqual(workspaceAccess(editor),
+    { readOnly: false, closed: false, canLabel: true, mayPublish: true, refusal: null });
   for (const status of ["superseded", "approved", "rejected", "dismissed"]) {
     assert.equal(reviewClosed(status), true);
     assert.deepEqual(workspaceAccess({ ...editor, reviewStatus: status }),
-      { readOnly: true, closed: true, canLabel: true, mayPublish: false });
+      { readOnly: true, closed: true, canLabel: true, mayPublish: false, refusal: null });
   }
   assert.equal(reviewClosed("pending"), false);
   assert.equal(workspaceAccess({ ...editor, canWrite: false }).readOnly, true);
   assert.equal(workspaceAccess({ ...editor, draftConflict: true }).readOnly, true);
   assert.equal(workspaceAccess({ ...editor, canAct: false, canPublish: false }).mayPublish, false);
   assert.equal(workspaceAccess({ ...editor, canAct: false }).mayPublish, true);
+});
+
+test("7b. AA-1407 workspaceAccess: a refused publish shows who approves instead of the button", () => {
+  const writer = { canWrite: true, canAct: true, canPublish: false, draftConflict: false, reviewStatus: "pending" };
+  assert.deepEqual(workspaceAccess({ ...writer, publishRefusal: "approval_required" }),
+    { readOnly: false, closed: false, canLabel: true, mayPublish: false, refusal: "approval_required" });
+  assert.equal(workspaceAccess({ ...writer, publishRefusal: null }).mayPublish, true);
+  // an older API without the flag keeps the button (the API refuses with its message)
+  assert.equal(workspaceAccess(writer).mayPublish, true);
+  assert.equal(workspaceAccess(writer).refusal, null);
+  // a closed review shows neither
+  assert.deepEqual(workspaceAccess({ ...writer, reviewStatus: "approved", publishRefusal: "approval_required" }),
+    { readOnly: true, closed: true, canLabel: true, mayPublish: false, refusal: null });
 });

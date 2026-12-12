@@ -11,9 +11,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  ApiError, Badge, Button, DataTable, K, Section, apiSend, useCanWrite, useConfirm, useT, useToast, type ColumnDef,
-  type Translator, SPACE, TYPE,
+  ApiError, Badge, Button, DataTable, K, Section, apiSend, useAdminIdentity, useCanWrite, useConfirm, useT, useToast,
+  type ColumnDef, type Translator, SPACE, TYPE,
 } from "../../../_kit";
+import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
+import { ApprovalNote } from "../../_components/ApprovalNote";
 import {
   DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
 } from "@/lib/contentWorkspace";
@@ -74,7 +76,10 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
 }) {
   const t = useT(CW);
   // AA-1215: the role's capability AND a session that may change data (useCanWrite): a read-only session gets none.
-  const publish = useCanWrite(["content.publish", "review.act"]);
+  // AA-1407: a Publish the API would refuse is replaced by who approves (the server's publish_refusal)
+  const publish = showPublish(useCanWrite(["content.publish", "review.act"]), draft.publish_refusal);
+  const { role } = useAdminIdentity();
+  const refusal = noteRefusal(holdsPublishCap(role), draft.publish_refusal);
   const write = useCanWrite("content.write");
   const { busy, run, confirmDialog } = useDraftAction(tourId, draft.version, t);
   const acts = draftActions(draft, { publish, write });
@@ -103,6 +108,9 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
             <Button variant="secondary" disabled={busy} onClick={() => void run(false)}>{t("fdDiscard")}</Button>
           )}
         </div>
+        {refusal && (
+          <ApprovalNote code={refusal} serverMessage={draft.publish_refusal_message} testId="cw-facts-approval-note" />
+        )}
       </div>
     </Section>
   );

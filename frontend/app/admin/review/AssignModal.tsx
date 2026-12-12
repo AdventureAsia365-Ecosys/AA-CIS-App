@@ -17,6 +17,7 @@ import {
 } from "../../_kit";
 import { assignCountPolicy, assignSkipsPolicyReviews, dueDayProblem } from "@/lib/reviewPolicy";
 import { A } from "./assign.messages";
+import { AN } from "../_components/ApprovalNote.messages";
 import { assignReviews, fetchReviewers, fetchReviewQueue, type AssignResult } from "./reviewApi";
 import type { Assignment } from "./reviewModel";
 
@@ -246,5 +247,22 @@ export function ReviewerCell({ a, policy = false }: { a: Assignment | null; poli
       </span>
       {label && <Badge tone={a.due_state ? DUE_TONE[a.due_state] : "neutral"}>{label}</Badge>}
     </div>
+  );
+}
+
+/** AA-1407: in place of Approve for a role whose approval goes to someone else (the session's content_publish mode):
+ *  who the row waits for and when. The viewer's own row (AA-1404: reworded by the writer herself) and an unassigned
+ *  row say it waits for an approver. The test id sits on the span (never on a kit component). */
+export function ApproverWait({ a, viewerName }: { a: Assignment | null; viewerName: string }) {
+  const t = useT(AN);
+  const lang = useLang();
+  const mine = !!a && !!viewerName && a.assignee_name === viewerName;
+  const text = a && !mine
+    ? t("waitingFor", a.assignee_name, a.due_at ? formatDay(ictDay(a.due_at), lang) : "")
+    : t("waitingForApprover");
+  return (
+    <span data-testid="review-approver-wait" role="note" style={{ fontSize: TYPE.caption, color: K.muted }}>
+      {text}
+    </span>
   );
 }

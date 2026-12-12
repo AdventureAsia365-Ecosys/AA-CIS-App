@@ -12,9 +12,11 @@ import {
   K, alpha, serif, sans, mono, Eyebrow, Badge, LoadingScreen, KpiTile, Section,
   KX, type Tone,
   ButtonGroup, DataTable, Drawer, IconButton, LinkButton, useUrlFilters, type ColumnDef,
-  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE,
+  Tabs, ToastProvider, useToast, useConfirm, SPACE, TYPE, space, FRAME_INSET, NEG_HAIRLINE, useCanWrite,
 } from "../../_kit";
+import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { can, staffErrorMessage } from "@/lib/rbac";
+import { ApprovalNote } from "../_components/ApprovalNote";
 import { RBAC_MESSAGES } from "@/lib/rbac.messages";
 import { pageSortProps, phoneCardColumns } from "@/lib/tableSort";
 import { M } from "./messages";
@@ -101,6 +103,9 @@ interface TourVersion {
   brand_audit_issues: string[];
   fix_pass_applied: boolean;
   fix_pass_fields: string[];
+  // AA-1407: the publish gate's answer for this caller on an approved version (null on every other version)
+  publish_refusal?: string | null;
+  publish_refusal_message?: string | null;
 }
 
 interface JudgeMeta {
@@ -779,8 +784,11 @@ function MasterContentPageInner() {
   const rbacT = useT(RBAC_MESSAGES);
   const { formatDate } = useFormat();
   const canLifecycle = can(role, "master.admin");
-  // AA-878 — promoting a version is content.write: the read-only viewer sees the versions without the button.
-  const canPromote = can(role, "content.write");
+  // AA-1407 — promoting a version is a publish (the route policy: content.publish or review.act, then the publish
+  // gate): the button needs that capability and a session that may write; per version the server's publish_refusal
+  // replaces it with who approves (was content.write, AA-878, which showed it to roles the API refuses).
+  const canPromote = useCanWrite(["content.publish", "review.act"]);
+  const holdsPromote = holdsPublishCap(role);
   // AA-752 — deep link from the ⌘K palette: /admin/master-content?tour=<tour_id> opens that tour's
   // detail panel. Read the param once with a lazy useState initializer (no setState-in-effect).
   const searchParams = useSearchParams();
@@ -1458,11 +1466,15 @@ function MasterContentPageInner() {
                             {v.version_num > 0 && (
                               <Button size="sm" variant="ghost" onClick={() => exportVersionDocx(tourId, Number(v.version_num))} title={t("exportDocx")}>DOCX</Button>
                             )}
-                            {!v.is_current && canPromote && (
+                            {!v.is_current && showPublish(canPromote, v.publish_refusal) && (
                               <Button size="sm" variant="secondary" onClick={() => promoteVersion(tourId, tourName, v.version_num)}
                                 disabled={promoting === `${tourId}-${v.version_num}`}>
                                 {promoting === `${tourId}-${v.version_num}` ? "…" : t("promote")}
                               </Button>
+                            )}
+                            {!v.is_current && (
+                              <ApprovalNote code={noteRefusal(holdsPromote, v.publish_refusal)} short
+                                serverMessage={v.publish_refusal_message} testId="version-approval-note" />
                             )}
                           </ButtonGroup>
                         ) },

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { X, ChevronRight } from "lucide-react";
 import {
   formatUsd, K, KX, AiNotice, Badge, Button, ButtonGroup, DataTable, IconButton, Tabs, ToastProvider, mono, sans, serif,
-  useAdminIdentity, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space, NEG_HAIRLINE,
+  useAdminIdentity, useCanWrite, useConfirm, useFormat, useT, useToast, Input, Textarea, type ColumnDef, SPACE, TYPE, space, NEG_HAIRLINE,
 } from "../../_kit";
 import { tourTraceHref } from "@/lib/aiGateway";
 import { M } from "./tour.messages";
@@ -12,6 +12,9 @@ import { scoreTone, type ScoreBands } from "@/lib/qualityThresholds";
 import { useScoreBands } from "./useQualityThresholds";
 import { SubjectLabelSection } from "../tenant-qa/quality/PieceLabel";
 import { can } from "@/lib/rbac";
+import { holdsPublishCap, modeRefusal, noteRefusal, showPublish } from "@/lib/publishRefusal";
+import { useContentPublishMode } from "../../_kit/useSessionAccess";
+import { ApprovalNote } from "./ApprovalNote";
 import Link from "next/link";
 import { CW_PAGE } from "@/lib/contentWorkspace";
 import TourDraftEditor from "./TourDraftEditor";
@@ -373,6 +376,12 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
   // AA-1146: the source tour's fields follow the role (content.write); the price text only reference_price.write (D5)
   const roleMayEditRaw = can(role, "content.write");
   const canEditPrice = can(role, "reference_price.write");
+  // AA-1407: Make current is a publish (promote: content.publish or review.act, then the publish gate). History rows
+  // carry no per-version flag, so the session's publish mode decides; a refused promote shows who approves instead.
+  const publishMode = useContentPublishMode();
+  const promoteRefusal = publishMode === undefined ? undefined : modeRefusal(publishMode);
+  const mayPromote = showPublish(useCanWrite(["content.publish", "review.act"]), promoteRefusal);
+  const promoteNote = noteRefusal(holdsPublishCap(role), promoteRefusal);
   const priceHint = priceHintText(canEditPrice, td("priceReadOnly"));
   const rel = useRelTime();
   const [detail, setDetail] = useState<TourDetailFull | null>(null);
@@ -542,10 +551,13 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
             onClick={e => { e.stopPropagation(); loadVersion(h.version_num); }}>
             {loadingVersion && isActive ? "…" : t("viewContent")}
           </Button>
-          <Button size="sm" variant="secondary" disabled={promoting}
-            onClick={e => { e.stopPropagation(); promoteVersion(h.version_num); }}>
-            {promoting ? "…" : t("makeCurrent")}
-          </Button>
+          {mayPromote && (
+            <Button size="sm" variant="secondary" disabled={promoting}
+              onClick={e => { e.stopPropagation(); promoteVersion(h.version_num); }}>
+              {promoting ? "…" : t("makeCurrent")}
+            </Button>
+          )}
+          {!mayPromote && <ApprovalNote code={promoteNote} short testId="history-approval-note" />}
         </ButtonGroup>
       );
     } },
@@ -796,9 +808,11 @@ function TourDetailPanel({ tourId, tourName, rewriteCount = 0, onClose }: PanelP
                           </span>
                         )}
                       </div>
-                      <Button size="sm" variant="primary" onClick={() => promoteVersion(selectedVersion.version_num)} disabled={promoting}>
-                        {promoting ? t("promoting") : t("makeCurrent")}
-                      </Button>
+                      {mayPromote ? (
+                        <Button size="sm" variant="primary" onClick={() => promoteVersion(selectedVersion.version_num)} disabled={promoting}>
+                          {promoting ? t("promoting") : t("makeCurrent")}
+                        </Button>
+                      ) : <ApprovalNote code={promoteNote} testId="version-view-approval-note" />}
                     </div>
                     {[
                       { label: t("vName"),        val: selectedVersion.aa_name },

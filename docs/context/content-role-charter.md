@@ -121,8 +121,10 @@ otherwise. Neither preset ever sets the owner flag.
 
 ## Known gaps (follow-ups)
 
-- Publish, Approve and Promote buttons still show for the Content writer (they read `review.act`); a click answers
-  403 "Your staff role sends tour content for approval". Hiding them by "needs approval" is a follow-up UI slice.
+- Sending a finished draft to the business owner is still done outside the system (a "Send for review" step and a
+  "waiting to publish" count on Today are later work). Since AA-1407 she no longer sees Publish, Approve, Promote,
+  Make current or Unpublish buttons the API refuses: each page shows who approves instead (the API's
+  `publish_refusal` on each item, `content_publish` on the session hint).
 - The Restore and Set active controls of the Upload page still show for the Content writer; on a published tour a
   click answers 403 "this tour was published, so an administrator or a content lead restores it".
 - The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").

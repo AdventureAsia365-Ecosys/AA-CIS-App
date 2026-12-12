@@ -32,3 +32,18 @@ export function useSessionAccess(): { readOnly: boolean; reason: SessionHint["re
     settled: q.isSuccess || q.isError,
   };
 }
+
+/** AA-1407: the session's content publish mode from the same cached GET /admin/session answer (see
+ *  lib/sessionAccess.ts SessionHint.content_publish). `undefined` while pending, after a failed read or from an older
+ *  API without the field: pages then keep today's buttons and the API refuses with its message. */
+export function useContentPublishMode(): SessionHint["content_publish"] | undefined {
+  const { role } = useAdminIdentity();
+  const q = useQuery({
+    queryKey: SESSION_ACCESS_KEY,
+    queryFn: () => apiGet<SessionHint>(SESSION_API, { admin: true }),
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: !!role,
+  });
+  return q.data?.content_publish;
+}

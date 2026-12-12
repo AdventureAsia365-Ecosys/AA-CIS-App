@@ -13357,6 +13357,22 @@
       },
       "SessionHint": {
         "properties": {
+          "content_publish": {
+            "anyOf": [
+              {
+                "enum": [
+                  "publishes",
+                  "approval_required",
+                  "two_person_required"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Publish"
+          },
           "read_only": {
             "title": "Read Only",
             "type": "boolean"
@@ -28895,6 +28911,7 @@
     },
     "/admin/content-workspace/tours/{tour_id}": {
       "get": {
+        "description": "AA-1407: an open facts draft carries ``publish_refusal`` / ``publish_refusal_message``: whether the caller's\nPublish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal).",
         "operationId": "get_tour_admin_content_workspace_tours__tour_id__get",
         "parameters": [
           {
@@ -54448,6 +54465,7 @@
     },
     "/admin/supply-content/{entity_id}": {
       "get": {
+        "description": "AA-1407: besides the detail, whether the caller's buttons would be refused: ``publish_refusal`` /\n``publish_refusal_message`` (Publish of the open draft), ``republish_refusal`` (Publish again of the published\nversion), ``unpublish_refusal`` / ``unpublish_refusal_message`` (Unpublish). The same gates as the routes; null\nwhen the call would pass (or there is nothing to publish).",
         "operationId": "get_supply_content_admin_supply_content__entity_id__get",
         "parameters": [
           {
@@ -61839,6 +61857,7 @@
     },
     "/admin/tours/{tour_id}/versions": {
       "get": {
+        "description": "The tour's versions, newest first. AA-1407: ``publish_refusal`` / ``publish_refusal_message`` on each\n``approved`` version (the only state Make current promotes) say whether the caller's promote would be refused (the\npromote's gate and editors, versions._version_editors + facts_editors); null on every other version.",
         "operationId": "list_tour_versions_admin_tours__tour_id__versions_get",
         "parameters": [
           {

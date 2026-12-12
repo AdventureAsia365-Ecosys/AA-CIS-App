@@ -9,6 +9,7 @@ from api.core.tenant_scope import staff_id_of
 from api.routers.admin import verify_admin_secret
 from api.routers.v1_pipeline import ReviewApproveBody
 from api.routers.admin_pipeline._publish import refuse_closing_held
+from api.services.content_publish_gate import HELD_SUMMARY
 from shared.tour_liveness import live_source_exists_sql, live_source_sql
 from services.writing_memory.reason_codes import ReasonCode  # AA-916 WM-06
 
@@ -451,6 +452,8 @@ async def admin_review_queue(
             "reviewer_notes":     r.get("reviewer_notes"),
             # AA-1409: closed by the daily pass because a newer version of the tour is live (Reopen: administrators)
             "closed_automatically": r.get("review_closed_by") == review_expire.ACTOR,
+            # AA-1407: an S1 run held for approval created this row (refuse_closing_held: only an approver closes it)
+            "held_for_approval":  is_held_summary(r["failure_summary"]),
         })
 
     return {
@@ -461,6 +464,12 @@ async def admin_review_queue(
                                  if f["country"]],
                    "policy_reviews": sum(int(f.get("policy_n") or 0) for f in facet_rows)},
     }
+
+
+def is_held_summary(failure_summary: Optional[str]) -> bool:
+    """AA-1407: does this Review Queue summary name an S1 run held for approval (``HELD_SUMMARY`` anywhere in it: a
+    policy review may prefix it; the ``_publish._HELD_ROW_SQL`` test)?"""
+    return HELD_SUMMARY in (failure_summary or "")
 
 
 def _assignment_view(r) -> Optional[dict]:

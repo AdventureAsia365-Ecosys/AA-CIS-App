@@ -10,9 +10,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, Input, Textarea, mono, useCanWrite, useConfirm, useFormat, useT, useToast, type Translator, SPACE, TYPE,
+  K, Badge, Button, Input, Textarea, mono, useAdminIdentity, useCanWrite, useConfirm, useFormat, useT, useToast,
+  type Translator, SPACE, TYPE,
 } from "../../_kit";
+import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { FIELD } from "../review/messages";
+import { ApprovalNote } from "./ApprovalNote";
 import { D } from "./tourDraft.messages";
 
 type FieldKey =
@@ -46,6 +49,9 @@ interface DraftState {
   diff: { field: string; ops: DiffOp[] }[];
   lock: { at: string | null; by: string | null; reason: string | null } | null;
   two_person_publish: boolean;
+  /** AA-1407: the publish gate's answer for this caller on the open draft (null: Publish passes the gate). */
+  publish_refusal?: string | null;
+  publish_refusal_message?: string | null;
 }
 type Busy = "" | "save" | "checks" | "publish" | "discard" | "unlock";
 type T = Translator<typeof D.en>;
@@ -259,8 +265,12 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
   // AA-1215: every write here needs its capability AND a session that may change data (useCanWrite).
   const canEdit = useCanWrite("content.write");
   const canUnlock = useCanWrite("master.admin");
-  const canPublish = useCanWrite(["content.publish", "review.act"]);
+  const mayPublish = useCanWrite(["content.publish", "review.act"]);
+  const { role } = useAdminIdentity();
   const [state, setState] = useState<DraftState>(initial);
+  // AA-1407: a Publish the API would refuse is replaced by who approves (the server's publish_refusal)
+  const canPublish = showPublish(mayPublish, state.publish_refusal);
+  const refusal = noteRefusal(holdsPublishCap(role), state.publish_refusal);
   const [texts, setTexts] = useState<Texts>(() => textsOf(initial));
   const [reason, setReason] = useState(initial.draft?.reason ?? "");
   const [busy, setBusy] = useState<Busy>("");
@@ -317,6 +327,9 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
       )}
       <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
         dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
+      {draft && refusal && (
+        <ApprovalNote code={refusal} serverMessage={state.publish_refusal_message} testId="draft-approval-note" />
+      )}
       {draft && <DraftChecks draft={draft} diff={state.diff} t={t} />}
     </div>
   );
