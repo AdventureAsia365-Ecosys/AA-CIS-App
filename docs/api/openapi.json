@@ -854,6 +854,24 @@
         "title": "ApplyBody",
         "type": "object"
       },
+      "ApproveBatchBody": {
+        "properties": {
+          "review_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Review Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "review_ids"
+        ],
+        "title": "ApproveBatchBody",
+        "type": "object"
+      },
       "ApproveBody": {
         "additionalProperties": false,
         "properties": {
@@ -51657,7 +51675,7 @@
     },
     "/admin/review-queue": {
       "get": {
-        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those\nclosed yesterday, ICT); each row says ``closed_automatically``.\n\nAn unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
+        "description": "AA-739: server-side paging + filters (country, score band, tour) and full facets, so the\npage no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only\nthe countries on that slice).\n\nAA-1049: ``policy=elephant_riding`` keeps only the elephant-riding policy reviews\n(services/quality/policy_review.py); every row carries ``policy_review`` (null, or {kind, held, approvable,\nevidence}) and the facets count them (``facets.policy_reviews``).\n\nAA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those\nclosed yesterday, ICT); each row says ``closed_automatically``.\n\nAA-1410 follow-up: ``would_publish=1`` keeps the held runs the shadow switch would have published (each row says\n``would_publish``; ``facets.would_publish`` counts them), the rows the batch approve takes.\n\nAn unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS).",
         "operationId": "admin_review_queue_admin_review_queue_get",
         "parameters": [
           {
@@ -51797,6 +51815,16 @@
             }
           },
           {
+            "in": "query",
+            "name": "would_publish",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Would Publish",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "x-admin-secret",
             "required": false,
@@ -51850,6 +51878,80 @@
           }
         },
         "summary": "Admin Review Queue",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/review-queue/approve-batch": {
+      "post": {
+        "description": "Approve the ticked \"would have published\" rows; ``results`` says, per row, approved or the refusal.",
+        "operationId": "admin_approve_review_batch_admin_review_queue_approve_batch_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Approve Review Batch",
         "tags": [
           "admin-pipeline"
         ]

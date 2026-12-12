@@ -156,8 +156,8 @@ _REVIEW_TENANT_ID = "00000000-0000-0000-0000-000000000001"
 
 def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Optional[str] = None, score: str = "all",
                         tour_id: Optional[str] = None, policy: Optional[str] = None, assignee: Optional[str] = None,
-                        due: Optional[str] = None, viewer_id: Optional[str] = None, closed: Optional[str] = None
-                        ) -> tuple[list[str], list, list[str], list]:
+                        due: Optional[str] = None, viewer_id: Optional[str] = None, closed: Optional[str] = None,
+                        would_publish: bool = False) -> tuple[list[str], list, list[str], list]:
     """The Review Queue's WHERE clauses and parameters ($1 = tenant, more appended in order), plus the facet copy that
     ignores the country / score / tour filters. One builder for the page (admin_review_queue) and the My work tile
     (review_queue_summary, AA-1156), so the tile counts exactly the rows the page lists for the same filters."""
@@ -194,6 +194,9 @@ def _review_queue_where(tenant_id: str, *, status: str = "pending", country: Opt
     closed_sql = review_expire.closed_where(closed, params)   # AA-1409: closed by the daily pass (auto / yesterday)
     if closed_sql:
         where.append(closed_sql)
+    if would_publish:   # AA-1410 follow-up: held runs the shadow switch would have published (s1_custom_role_auto)
+        from services.content_generation import s1_custom_role_auto
+        where.append(s1_custom_role_auto.would_publish_sql("rq"))
     return where, params, facet_where, facet_params
 
 
@@ -222,7 +225,8 @@ def _assignment_where(where: list[str], params: list, *, assignee: Optional[str]
 
 async def review_queue_summary(conn, *, status: str = "pending", policy: Optional[str] = None,
                                assignee: Optional[str] = None, viewer_id: Optional[str] = None,
-                               with_due: bool = False, closed: Optional[str] = None) -> dict:
+                               with_due: bool = False, closed: Optional[str] = None,
+                               would_publish: bool = False) -> dict:
     """AA-1156 My work: how many Review Queue rows the page lists for ``status`` (its default view: pending) and
     ``policy`` (AA-1190: ``none`` = without the policy reviews, ``elephant_riding`` = only them), and when the oldest
     of them was queued. Same FROM / WHERE as the page's total.
@@ -232,7 +236,7 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
     due today = not late and due by 23:59 ICT today); the cross-app count of the assigned tile reads them
     (workqueue.counts.v1, registry due ``dated``)."""
     from_where, params = review_queue_from(status=status, policy=policy, assignee=assignee, viewer_id=viewer_id,
-                                           closed=closed)
+                                           closed=closed, would_publish=would_publish)
     due_sql = ""
     if with_due:
         from services.quality import review_assignment as ra
@@ -256,12 +260,13 @@ async def review_queue_summary(conn, *, status: str = "pending", policy: Optiona
 
 
 def review_queue_from(*, status: str = "pending", policy: Optional[str] = None, assignee: Optional[str] = None,
-                      viewer_id: Optional[str] = None, closed: Optional[str] = None) -> tuple[str, list]:
+                      viewer_id: Optional[str] = None, closed: Optional[str] = None,
+                      would_publish: bool = False) -> tuple[str, list]:
     """AA-1254: the FROM / WHERE (aliases rq, rt) and parameters of :func:`review_queue_summary`, so the Today items
     (api/services/open_items.py) list exactly the rows the tile counts. AA-1368: ``assignee`` / ``viewer_id`` are the
     reviewer filter (``me`` = the caller's own rows)."""
     where, params, _fw, _fp = _review_queue_where(_REVIEW_TENANT_ID, status=status, policy=policy, assignee=assignee,
-                                                  viewer_id=viewer_id, closed=closed)
+                                                  viewer_id=viewer_id, closed=closed, would_publish=would_publish)
     return ("FROM silver_aa_internal.review_queue rq "
             "JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id "
             f"WHERE {' AND '.join(where)}"), params
@@ -281,6 +286,7 @@ async def admin_review_queue(
     assignee: Optional[str] = None,
     due: Optional[str] = None,
     closed: Optional[str] = None,
+    would_publish: bool = False,
 ):
     """AA-739: server-side paging + filters (country, score band, tour) and full facets, so the
     page no longer paginates/filters client-side over a 20-row slice (it showed 20 of 54 and only
@@ -292,6 +298,9 @@ async def admin_review_queue(
 
     AA-1409: ``closed=auto`` keeps the rows the daily pass closed because a newer version is live (``yesterday``: those
     closed yesterday, ICT); each row says ``closed_automatically``.
+
+    AA-1410 follow-up: ``would_publish=1`` keeps the held runs the shadow switch would have published (each row says
+    ``would_publish``; ``facets.would_publish`` counts them), the rows the batch approve takes.
 
     An unknown ``status`` / ``score`` / ``policy`` value is a 422 (REVIEW_STATUS_FILTERS, REVIEW_SCORE_FILTERS)."""
     from services.quality import approve_gate, policy_review, review_expire
@@ -306,7 +315,8 @@ async def admin_review_queue(
     where, params, facet_where, facet_params = _review_queue_where(
         tenant_id, status=status, country=country, score=score, tour_id=tour_id, policy=policy, assignee=assignee,
         due=due, viewer_id=staff_id_of(request) if assignee == "me" else None,   # only "me" reads the caller
-        closed=closed)
+        closed=closed, would_publish=would_publish)
+    from services.content_generation.s1_custom_role_auto import would_publish_sql
     where_sql = " AND ".join(where)
 
     async with pool.acquire() as conn:
@@ -329,7 +339,7 @@ async def admin_review_queue(
                    rq.assigned_to::text AS assigned_to, rq.assigned_at, rq.due_at, rq.reviewer_notes,
                    rq.reviewed_by AS review_closed_by,
                    au.display_name AS assignee_display_name, au.username AS assignee_username,
-                   au.is_active AS assignee_active
+                   au.is_active AS assignee_active, ({would_publish_sql("rq")}) AS would_publish
             FROM silver_aa_internal.review_queue rq
             JOIN silver_aa_internal.generated_content gc ON gc.id = rq.generated_content_id
             -- AA-739: latest evaluation only; a plain LEFT JOIN repeated a row per evaluation.
@@ -353,7 +363,8 @@ async def admin_review_queue(
         """, *params)
         facet_rows = await conn.fetch(f"""
             SELECT rt.country, COUNT(*) AS n,
-                   COUNT(*) FILTER (WHERE {policy_review.row_is_policy_sql("rq")}) AS policy_n
+                   COUNT(*) FILTER (WHERE {policy_review.row_is_policy_sql("rq")}) AS policy_n,
+                   COUNT(*) FILTER (WHERE {would_publish_sql("rq")}) AS would_publish_n
             FROM silver_aa_internal.review_queue rq
             JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = rq.tour_id
             WHERE {" AND ".join(facet_where)}
@@ -454,6 +465,8 @@ async def admin_review_queue(
             "closed_automatically": r.get("review_closed_by") == review_expire.ACTOR,
             # AA-1407: an S1 run held for approval created this row (refuse_closing_held: only an approver closes it)
             "held_for_approval":  is_held_summary(r["failure_summary"]),
+            # AA-1410 follow-up: the shadow switch would have published this held run (the batch approve takes it)
+            "would_publish":      bool(r.get("would_publish")),
         })
 
     return {
@@ -462,7 +475,8 @@ async def admin_review_queue(
         # AA-739: every country present for this status, regardless of page/filters.
         "facets": {"countries": [{"country": f["country"], "n": f["n"]} for f in facet_rows
                                  if f["country"]],
-                   "policy_reviews": sum(int(f.get("policy_n") or 0) for f in facet_rows)},
+                   "policy_reviews": sum(int(f.get("policy_n") or 0) for f in facet_rows),
+                   "would_publish": sum(int(f.get("would_publish_n") or 0) for f in facet_rows)},
     }
 
 

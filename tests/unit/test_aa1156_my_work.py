@@ -34,13 +34,14 @@ CONTENT_KEYS = ["supply_drafts", "supply_no_description", "aa_content_drafts"]
 ALL_KEYS = ["settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_assigned_to_me",
             "review_waiting", "content_to_publish",
             *CONTENT_KEYS, "compliance_holds", "ops_open_problems", "review_held_by_policy", "place_cards_to_review",
-            "tours_without_cover"]
+            "tours_without_cover", "s1_decided_for_you"]   # AA-1410: held runs that would have published (watch)
 EXPECTED = {
     "admin": ALL_KEYS,
     "content_lead": ["review_assigned_to_me", "review_waiting", "content_to_publish", *CONTENT_KEYS,
-                     "compliance_holds", "review_held_by_policy", "place_cards_to_review", "tours_without_cover"],
+                     "compliance_holds", "review_held_by_policy", "place_cards_to_review", "tours_without_cover",
+                     "s1_decided_for_you"],
     "content": ["review_assigned_to_me", "review_waiting", *CONTENT_KEYS, "review_held_by_policy",
-                "tours_without_cover"],   # AA-1393: content holds photos.write
+                "tours_without_cover", "s1_decided_for_you"],   # AA-1393: content holds photos.write
     "tenant_qa": ["compliance_holds", "place_cards_to_review"],
 }
 REFUSED = ["viewer", "ai_ops", "finance", "support", "customer_success"]
@@ -152,12 +153,13 @@ def test_bands_and_the_total_flag(client):
         "settings_to_approve", "compliance_exceptions_to_approve", "erasure_to_approve", "review_waiting",
         "review_assigned_to_me", "content_to_publish", "supply_drafts", "aa_content_drafts"}   # AA-1406
     assert {k for k, g in groups.items() if g == "watch"} == {"review_held_by_policy", "place_cards_to_review",
-                                                              "tours_without_cover"}
+                                                              "tours_without_cover", "s1_decided_for_you"}
     assert groups["ops_open_problems"] == "platform"
     # backlog and policy decisions are shown, never added to the total; AA-1368: the assigned rows are in the two Review
     # Queue tiles already
     assert {k for k, t in tiles.items() if not t["counts_toward_total"]} == {
-        "review_held_by_policy", "place_cards_to_review", "tours_without_cover", "review_assigned_to_me"}
+        "review_held_by_policy", "place_cards_to_review", "tours_without_cover", "review_assigned_to_me",
+        "s1_decided_for_you"}
     assert set(admin_my_work.GROUPS) == set(groups.values())
 
 
@@ -292,7 +294,8 @@ def _ts_tiles() -> dict[str, str]:
     src = (REPO / "frontend" / "lib" / "myWork.ts").read_text()
     block = re.search(r"export const MY_WORK_TILES[^=]*=\s*\[(.*?)\n\];", src, re.S)
     assert block, "MY_WORK_TILES not found in frontend/lib/myWork.ts"
-    return dict(re.findall(r'key:\s*"([a-z_]+)",\s*capability:\s*"([a-z_.]+)"', block.group(1)))
+    # AA-1410: a key may hold a digit (s1_decided_for_you; the registry key pattern allows it)
+    return dict(re.findall(r'key:\s*"([a-z0-9_]+)",\s*capability:\s*"([a-z_.]+)"', block.group(1)))
 
 
 def test_the_frontend_lists_the_same_tiles_and_capabilities():

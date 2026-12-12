@@ -2011,6 +2011,10 @@
     "capability": "ops.write",
     "module": "api.routers.admin_reports"
   },
+  "POST /admin/review-queue/approve-batch": {
+    "capability": "content.publish|review.act",
+    "module": "api.routers.admin_pipeline"
+  },
   "POST /admin/review-queue/assign": {
     "capability": "review.act",
     "module": "api.routers.admin_pipeline"

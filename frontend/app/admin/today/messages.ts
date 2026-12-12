@@ -104,6 +104,10 @@ export const MY_WORK = defineMessages(
     tours_without_cover_info: "Live tours with no cover travellers can see (a matched photo with its rendition, or "
       + "the cover picked for a hand-made tour): they see a destination photo or a plain tile instead. Backlog: not "
       + "counted in the total. Photos › Overview counts the same tours.",
+    // AA-1410: held S1 runs the shadow auto-publish switch would have published
+    s1_decided_for_you: "Decided for you: would have published",
+    s1_decided_for_you_info: "S1 runs of the content writer that passed every check, held for your approval. "
+      + "Automatic publishing is off: open the list, tick the rows and approve them together. Not counted in the total.",
     coverShare: (have: number, total: number) => `${have} of ${total} live tours have a cover`,
   },
   {
@@ -203,6 +207,9 @@ export const MY_WORK = defineMessages(
     tours_without_cover_info: "Tour đang bán chưa có ảnh bìa khách xem được (ảnh khớp đã có bản hiển thị, hoặc ảnh "
       + "bìa đã chọn cho tour tạo tay): khách thấy ảnh điểm đến hoặc ô trơn thay vào. Tồn đọng: không tính vào tổng. "
       + "Photos › Overview đếm cùng các tour này.",
+    s1_decided_for_you: "Hệ thống đã quyết thay bạn: lẽ ra đã đăng",
+    s1_decided_for_you_info: "Lần chạy S1 của người viết nội dung đã qua mọi bước kiểm, đang chờ bạn duyệt. Đăng tự "
+      + "động đang tắt: mở danh sách, đánh dấu các dòng rồi duyệt cùng lúc. Không tính vào tổng.",
     coverShare: (have: number, total: number) => `${have}/${total} tour đang bán đã có ảnh bìa`,
   },
 );

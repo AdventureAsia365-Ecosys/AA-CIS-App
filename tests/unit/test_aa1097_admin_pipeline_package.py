@@ -28,10 +28,11 @@ def test_every_part_file_is_in_the_package_tuple():
 def test_one_router_with_every_route_on_it():
     assert all(getattr(p, "router", ap.router) is ap.router for p in _parts())
     routes = [r for r in ap.router.routes if isinstance(r, APIRoute)]
-    assert len(routes) == 74   # AA-1146: + draft (GET, PUT, DELETE, publish), unlock, raw-revisions, merge-preview,
+    assert len(routes) == 75   # AA-1146: + draft (GET, PUT, DELETE, publish), unlock, raw-revisions, merge-preview,
     #                            fact-draft (GET, DELETE, publish); AA-1375/1377: + review findings, review publish;
     #                            AA-1368: + review-queue reviewers, review-queue assign; AA-1409: + review-queue reopen;
-    #                            AA-1410: + s1/daily-limit; AA-1406: + draft/send
+    #                            AA-1410: + s1/daily-limit, review-queue/approve-batch;
+    #                            AA-1406: + draft/send
     assert all(r.path.startswith("/admin/") for r in routes)
 
 

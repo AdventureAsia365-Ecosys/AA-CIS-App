@@ -19,7 +19,7 @@ export type ReviewQueueResponse = {
   pagination?: { page?: number; page_size?: number; total?: number };
   // AA-739: every country present for this status, independent of the current page/filters.
   // AA-1049: policy_reviews = the elephant-riding policy reviews in this status (any country).
-  facets?: { countries?: { country: string; n: number }[]; policy_reviews?: number };
+  facets?: { countries?: { country: string; n: number }[]; policy_reviews?: number; would_publish?: number };
 };
 
 export type ReviewQueueQuery = {
@@ -36,6 +36,8 @@ export type ReviewQueueQuery = {
   assign?: string;
   // AA-1409: closed automatically (all | auto | yesterday, lib/reviewPolicy.ts CLOSED_FILTERS)
   closed?: string;
+  // AA-1410: only the held runs the shadow switch would have published
+  wouldPublish?: boolean;
 };
 
 /** Set the filters whose value is not "all" (= no filter) or empty. */
@@ -52,7 +54,7 @@ export function fetchReviewQueue(q: ReviewQueueQuery): Promise<ReviewQueueRespon
   });
   setFilters(qs, { country: q.country, score: q.score, tour_id: q.tourId, policy: q.policy });
   for (const [k, v] of Object.entries(assignQuery(q.assign))) qs.set(k, v);
-  setFilters(qs, { closed: q.closed });   // AA-1409
+  setFilters(qs, { closed: q.closed, would_publish: q.wouldPublish ? "1" : null });   // AA-1409, AA-1410
   return apiGet<ReviewQueueResponse>(`/api/admin/review-queue?${qs.toString()}`, { admin: true });
 }
 
@@ -60,6 +62,15 @@ export function fetchReviewQueue(q: ReviewQueueQuery): Promise<ReviewQueueRespon
 // is no longer live or a newer version already waits.
 export function reopenReview(id: string): Promise<unknown> {
   return apiSend(`/api/admin/review-queue/${id}/reopen`, { method: "POST", admin: true });
+}
+
+// AA-1410: approve the ticked rows that would have published, one approve per row (the same checks as Approve)
+export type BatchApproveResult = { approved: number; refused: number;
+  results: { review_id: string; approved: boolean; code: string | null; message: string | null }[] };
+
+export function approveReviewBatch(ids: string[]): Promise<BatchApproveResult> {
+  return apiSend<BatchApproveResult>("/api/admin/review-queue/approve-batch",
+    { method: "POST", admin: true, body: { review_ids: ids } });
 }
 
 export function approveReview(id: string): Promise<unknown> {

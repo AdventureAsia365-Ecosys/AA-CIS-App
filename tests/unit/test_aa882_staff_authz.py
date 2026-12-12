@@ -209,6 +209,7 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/review-queue/{review_id}/dismiss", "/admin/review-queue/{review_id}/supersede",
         "/admin/review-queue/{review_id}/claims/label",
         "/admin/review-queue/{review_id}/publish",                        # AA-1377: Publish to Master
+        "/admin/review-queue/approve-batch",                              # AA-1410: would-have-published rows
         "/admin/review-queue/reviewers", "/admin/review-queue/assign",    # AA-1368: reviewer + due date
         "/admin/tours/{tour_id}/country", "/admin/tours/{tour_id}/raw",
         "/admin/tours/{tour_id}/generated/{content_id}",
