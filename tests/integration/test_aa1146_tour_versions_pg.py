@@ -373,3 +373,30 @@ async def test_a_check_that_ran_on_older_text_never_passes_the_newer_text(conn):
         await ap._revalidate._write_verdict(conn, vid, fresh, MASTER, result, True)
     assert await conn.fetchval("SELECT revalidate_passed FROM silver_aa_internal.generated_content "
                                "WHERE id = $1::uuid", vid) is True
+
+
+@pytest.mark.asyncio
+async def test_aa1407_draft_and_versions_carry_the_gate_refusal(conn):
+    """AA-1407: GET draft / versions say whether this caller's publish or promote would be refused, with the editors the
+    publish counts (read on real Postgres). Switch on: the draft's author gets same_person, another approver none, the
+    built-in content role two_person_required on the approved version; a custom role without content.publish gets
+    approval_required."""
+    from api.core.staff_authz import StaffPrincipal
+    from api.routers.admin_pipeline import _publish
+    tour_id, _v1 = await _tour(conn)
+    saved = await ap.put_tour_draft(tour_id, _request(conn, role="content_lead", user=LEAD), ap.drafts.DraftSave(
+        fields={"aa_summary": "Three calm days"}, reason="zz tone"))
+    assert saved["publish_refusal"] is None                     # switch off: the lead's own publish passes
+    await _switch(conn, True)
+    author = await ap.get_tour_draft(tour_id, _request(conn, role="content_lead", user=LEAD), x_admin_secret="s")
+    assert author["publish_refusal"] == "same_person" and author["publish_refusal_message"]
+    other = await ap.get_tour_draft(tour_id, _request(conn, role="admin", user=EDITOR), x_admin_secret="s")
+    assert other["publish_refusal"] is None
+    versions = (await ap.list_tour_versions(tour_id, _request(conn, role="content"), x_admin_secret="s"))["versions"]
+    assert [(v["version_num"], v["status"], v["publish_refusal"]) for v in versions] == [
+        (2, "draft", None), (1, "approved", "two_person_required")]
+    writer = StaffPrincipal(kind="staff", role="custom_content_writer", auth="cognito",
+                            perms=frozenset({"content.read", "content.write", "review.act"}))
+    with patch.object(_publish, "_principal", lambda _r: writer):
+        assert (await ap.get_tour_draft(tour_id, _request(conn), x_admin_secret="s"))["publish_refusal"] == \
+            "approval_required"

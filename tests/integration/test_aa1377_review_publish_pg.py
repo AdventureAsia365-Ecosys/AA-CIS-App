@@ -104,6 +104,8 @@ async def test_findings_then_a_day_save_makes_a_human_version(conn):
         again = await ap.admin_review_findings(review, _request(conn), x_admin_secret="s")
     assert again["text_from"] == "draft" and again["draft"]["id"] == out["draft"]["id"]
     assert not [f for f in again["findings"] if f["code"] == "FORBIDDEN_WORD"]
+    # AA-1407: the open draft's editors read on real Postgres; the switch is off, so this role's publish passes
+    assert again["publish_refusal"] is None and again["publish_refusal_message"] is None
 
 
 @pytest.mark.asyncio
