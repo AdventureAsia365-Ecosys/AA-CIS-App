@@ -3469,7 +3469,7 @@
    "app": "cis",
    "area": "delivery",
    "label": "Delivery: target for deploy runs red without a code cause (%)",
-   "description": "Platform › Delivery (api/services/delivery_metrics.py) shows each app's non-code red rate: the share of its deploy-workflow runs on the default branch over the last 30 days that went red for no reason in the change (re-run green on the same commit, redeployed green later on the same commit, or every red job failed in a known infrastructure step), from the root collector tools/delivery/non_code_red.py (summary apps[].non_code_red). An app is within target while its rate is under this percent and over target at or above it; with fewer than cis.delivery.min_sample runs read it shows 'too few runs'. Starting value 5 % (AA-1273 target). The collector's own target is not used for the colour.",
+   "description": "Platform › Delivery (api/services/delivery_metrics.py) shows each app's non-code red rate: the share of its deploy-workflow runs on the default branch over the last 30 days that went red for no reason in the change (re-run green on the same commit, redeployed green later on the same commit, or every red job failed in a known infrastructure step), from the root collector tools/delivery/non_code_red.py (summary apps[].non_code_red). An app is within target while its rate is under this percent and over target at or above it; with fewer than cis.delivery.min_sample runs read it shows 'too few runs'. Starting value 5 %, the agreed target for steady deploys. The collector's own target is not used for the colour.",
    "value_type": "pct",
    "unit": "%",
    "min_value": 1,

@@ -52,27 +52,44 @@ function useColumns(t: NT): ColumnDef<Row, unknown>[] {
   ], [t]);
 }
 
+/** The card's title: the name, the explanation and a summary badge once any app carries a block. */
+function CardTitle({ t, over, any }: { t: NT; over: number; any: boolean }) {
+  return (
+    <span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+      {t("title")} <InfoTip text={t("tip")} testId="delivery-ncr-tip" />
+      {any && <span data-testid="delivery-ncr-summary">
+        <Badge tone={over ? "danger" : "success"}>{over ? t("overCount", over) : t("allWithin")}</Badge></span>}
+    </span>
+  );
+}
+
+function SettingsLink({ t }: { t: NT }) {
+  return (
+    <a href={SETTINGS_HREF} style={{ color: K.accentDeep, display: "inline-flex", gap: SPACE.xs, alignItems: "center",
+      fontSize: TYPE.caption }} data-testid="delivery-ncr-settings">
+      <SlidersHorizontal size={13} /> {t("thresholds")}</a>
+  );
+}
+
+/** "30 days" and "5 %" for the description, a placeholder for a missing window or target. */
+function windowAndTarget(rows: Row[], targetPct: number | undefined, t: NT): [string, string] {
+  const days = rows.find((r) => r.block?.days)?.block?.days;
+  const target = typeof targetPct === "number" && Number.isFinite(targetPct) ? `${targetPct} %` : t("targetUnset");
+  return [days ? String(days) : "—", target];
+}
+
 /** The Overview card: one row per app, the apps over target first. Hidden while no app carries a block (a summary of a
  * collector before AA-1273), with a one-line note instead. */
 export function NonCodeRedCard({ apps, targetPct }: { apps: DeliveryApp[]; targetPct: number | undefined }) {
   const t = useNonCodeRedT();
   const columns = useColumns(t);
   const rows = nonCodeRedRows(apps);
-  const days = rows.find((r) => r.block?.days)?.block?.days;
-  const target = typeof targetPct === "number" && Number.isFinite(targetPct) ? `${targetPct} %` : t("targetUnset");
   const over = rows.filter((r) => r.state === "over").length;
   const any = rows.some((r) => r.block);
   return (
-    <Section testId="delivery-non-code-red"
-      title={<span style={{ display: "inline-flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
-        {t("title")} <InfoTip text={t("tip")} testId="delivery-ncr-tip" />
-        {any && <span data-testid="delivery-ncr-summary">
-          <Badge tone={over ? "danger" : "success"}>{over ? t("overCount", over) : t("allWithin")}</Badge></span>}
-      </span>}
-      description={any ? <span style={small}>{t("description", days ? String(days) : "—", target)}</span> : undefined}
-      actions={<a href={SETTINGS_HREF} style={{ color: K.accentDeep, display: "inline-flex", gap: SPACE.xs,
-        alignItems: "center", fontSize: TYPE.caption }} data-testid="delivery-ncr-settings">
-        <SlidersHorizontal size={13} /> {t("thresholds")}</a>}>
+    <Section testId="delivery-non-code-red" title={<CardTitle t={t} over={over} any={any} />}
+      description={any ? <span style={small}>{t("description", ...windowAndTarget(rows, targetPct, t))}</span> : undefined}
+      actions={<SettingsLink t={t} />}>
       {!any ? <span style={small} data-testid="delivery-ncr-empty">{t("empty")}</span> : (
         <DataTable<Row> tableId="delivery-non-code-red" data={rows} columns={columns} getRowId={(r) => r.app.id}
           paginate={false} searchable={false} tableMinWidth={760} emptyTitle={t("none")} />
