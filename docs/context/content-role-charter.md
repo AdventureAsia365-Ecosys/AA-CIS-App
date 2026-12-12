@@ -27,7 +27,8 @@ otherwise. Neither preset ever sets the owner flag.
 ## Her jobs
 
 1. Write and improve tours: upload source sheets, run the S1 rewrite (its result waits in the Review Queue for an
-   approver, see below), edit draft versions and hand-made tours in the content workspace, label claims in the Review
+   approver, see below; up to a daily AI limit per person, by default 10 tours and 10 USD a day, reset 00:00 UTC =
+   07:00 in Vietnam: over it the start is refused with "Today's AI limit is reached. It resets at 00:00 UTC."), edit draft versions and hand-made tours in the content workspace, label claims in the Review
    Queue, reject or dismiss a version. A Review Queue row her own held S1 run created is closed only by an approver:
    she cannot dismiss or supersede it (403 "This version waits for an administrator or a content lead"); she
    withdraws her own submission with a reject, which records her and the reason.

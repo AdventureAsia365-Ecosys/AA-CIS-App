@@ -49,6 +49,22 @@ def as_caller(monkeypatch):
 
     monkeypatch.setattr(runs, "_refuse_locked", no_lock)
 
+    # AA-1410: every caller is under its daily AI limit here (tests/unit/test_aa1410_s1_daily_cap.py tests the limit).
+    async def under_limit(_pool, request, _n):
+        from services.content_generation import s1_daily_cap
+        return s1_daily_cap.CapDecision(applies=s1_daily_cap.is_capped(request), allowed=True)
+
+    monkeypatch.setattr(runs.s1_daily_cap, "enforce", under_limit)
+
+    # The queueing routes decide inside reserve (the per-person lock); here they queue on the pool as before.
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def reserve_under_limit(pool, request, n):
+        yield await under_limit(pool, request, n), pool
+
+    monkeypatch.setattr(runs.s1_daily_cap, "reserve", reserve_under_limit)
+
 
 # ── 1. The server decides, never the body ──────────────────────────────────────────────────────────────────────────
 
@@ -78,7 +94,10 @@ def test_run_tour_async_puts_the_server_decision_in_the_job(as_caller, principal
     assert payload["hold_for_approval"] is held
 
 
-@pytest.mark.parametrize("principal,held", [(WRITER, True), (principal_from_role("content_lead"), False)])
+# AA-1410: a custom role (the writer) never reaches the sync run any more (409 async_only, its spend could not be tied
+# to the person: tests/unit/test_aa1410_s1_daily_cap.py); the server still decides for every other caller.
+@pytest.mark.parametrize("principal,held", [(principal_from_role("content_lead"), False),
+                                            (principal_from_role("admin"), False)])
 def test_run_tour_sync_runs_with_the_server_decision(as_caller, monkeypatch, principal, held):
     seen = {}
 
@@ -170,12 +189,15 @@ def test_a_held_run_goes_to_the_review_queue_and_never_publishes(monkeypatch, to
 
     monkeypatch.setattr(store, "required_gaps", AsyncMock(return_value=gaps))
     monkeypatch.setattr(gate, "switch_on", AsyncMock(return_value=switch))
+    # AA-1410: the auto-publish switch off here (shadow and 'on': tests/unit/test_aa1410_auto_publish_switch.py)
+    monkeypatch.setattr(_engine._auto, "read_mode", AsyncMock(return_value="off"))
     export = AsyncMock(side_effect=AssertionError("a held run never reaches process_export"))
     enqueue = AsyncMock()
     conn = _Conn()
     with patch("services.export.handler.process_export", export), patch.object(_engine, "_enqueue_review", enqueue):
-        asyncio.run(_engine._route_approved(conn, _req(True), VERSION, {"quality_score": 9.1}))
+        outcome = asyncio.run(_engine._route_approved(conn, _req(True), VERSION, {"quality_score": 9.1}))
     export.assert_not_called()
+    assert outcome == "held_for_approval"
     assert len(conn.executed) == 1
     sql, args = conn.executed[0]
     assert "SET status = 'hitl'" in sql and "status = 'approved'" in sql and args == (VERSION,)

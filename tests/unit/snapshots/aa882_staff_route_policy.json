@@ -951,6 +951,10 @@
     "capability": null,
     "module": "api.routers.admin_pipeline"
   },
+  "GET /admin/s1/daily-limit": {
+    "capability": null,
+    "module": "api.routers.admin_pipeline"
+  },
   "GET /admin/search": {
     "capability": null,
     "module": "api.routers.admin_search"

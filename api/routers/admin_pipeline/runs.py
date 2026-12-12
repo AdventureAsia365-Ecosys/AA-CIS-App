@@ -14,7 +14,12 @@ from api.routers.admin_pipeline._shared import (
     TourRunRequest, _MASTER_TENANT_ID, _is_uuid, _record_review_reason, logger, router,
 )
 from api.routers.admin_pipeline._engine import _execute_run_tour
-from api.routers.admin_pipeline._publish import hold_for_approval_of
+from api.routers.admin_pipeline._publish import hold_for_approval_of, request_actor
+from services.content_generation import s1_daily_cap
+
+
+def _pool(request: Request):
+    return getattr(getattr(getattr(request, "app", None), "state", None), "pool", None)
 
 
 async def _refuse_locked(request: Request, tour_ids: List[str]) -> List[str]:
@@ -30,12 +35,17 @@ async def _refuse_locked(request: Request, tour_ids: List[str]) -> List[str]:
 @router.post("/run-tour")
 async def run_tour(req: TourRunRequest, request: Request, x_admin_secret: str = Header(None)):
     verify_admin_secret(x_admin_secret)
+    # AA-1410: a custom role gets the same daily-limit answer as on every S1 path, then async_only even under the
+    # limit: a sync run has no job row, so its spend could not be tied to the person.
+    if (await s1_daily_cap.enforce(_pool(request), request, 1)).applies:
+        raise s1_daily_cap.async_only_http()
     if await _refuse_locked(request, [req.tour_id]):   # AA-1146: unlock first (master.admin)
         raise HTTPException(status_code=409, headers={"X-Error-Code": "human_locked"},
                             detail={"code": "human_locked",
                                     "message": "A person locked this tour's published text: unlock it to rewrite it"})
     # AA-1393: the server decides whether the run waits for approval (never the body).
-    return await _execute_run_tour(req.model_copy(update={"hold_for_approval": hold_for_approval_of(request)}))
+    return await _execute_run_tour(req.model_copy(update={"hold_for_approval": hold_for_approval_of(request),
+                                                          "started_by": request_actor(request)}))
 
 
 class S1SeoPrefetchRequest(BaseModel):
@@ -52,11 +62,25 @@ async def s1_seo_prefetch(req: S1SeoPrefetchRequest, request: Request, x_admin_s
     from shared.jobs.registry import enqueue
     if not req.tour_ids:
         raise HTTPException(status_code=422, detail="tour_ids is empty")
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_seo_prefetch",
-        {"tour_ids": req.tour_ids[:1000], "tenant_id": req.tenant_id},
-        created_by=f"admin:{x_admin_user_id or 'unknown'}")
+    tour_ids = req.tour_ids[:1000]
+    # AA-1410: the S1 page prefetches exactly the tours it is about to rewrite (DataForSEO spend), so they count. The
+    # person's limit is held until the job row commits (parallel starts of one person cannot all pass).
+    async with s1_daily_cap.reserve(_pool(request), request, len(tour_ids)) as (_decision, db):
+        # AA-1410: the verified person, never the forwarded header alone (the daily limit counts by it).
+        job_id, created = await enqueue(
+            db, "s1_seo_prefetch",
+            {"tour_ids": tour_ids, "tenant_id": req.tenant_id},
+            created_by=request_actor(request))
     return {"job_id": job_id, "created": created}
+
+
+@router.get("/s1/daily-limit")
+async def s1_daily_limit(request: Request, tours: int = Query(1, ge=0, le=1000), x_admin_secret: str = Header(None)):
+    """AA-1410: the caller's daily AI limit for S1 runs, from the same decision the S1 routes apply: ``applies`` false
+    for a role the limit does not cover; else tours used / max / left, USD used / max, when it resets (00:00 UTC) and
+    whether ``tours`` more would be allowed (with the plain message when not). A read of the caller's own usage."""
+    verify_admin_secret(x_admin_secret)
+    return (await s1_daily_cap.check(_pool(request), request, tours)).out()
 
 
 @router.post("/run-tour-async")
@@ -72,9 +96,11 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     from fastapi.responses import JSONResponse
     from shared.jobs.registry import enqueue
 
+    actor = request_actor(request)
     # AA-1393: the server decides whether the run waits for approval (never the body); the job carries it.
+    # AA-1410: and who started it (the auto-publish switch's audit row names them).
     payload = {**req.model_dump(exclude={"review_id", "reason_code"}),
-               "hold_for_approval": hold_for_approval_of(request)}
+               "hold_for_approval": hold_for_approval_of(request), "started_by": actor}
     # AA-993 follow-up: the job carries the platform tenant's UUID, never its slug. The worker binds the payload's
     # tenant for every LLM log row and Jev decision of the job; the slug made each llm_call_log write fail.
     if str(payload.get("tenant_id") or "").strip().lower() == "aa_internal":
@@ -82,9 +108,12 @@ async def run_tour_async(req: TourRunRequest, request: Request, x_admin_secret: 
     # Dedup key = tour + batch (AA-1024 A2: model_tier left the request, so it left the key), so a double-click or an
     # overlapping wave reuses the in-flight job instead of writing a 2nd version.
     idem = f"s1_rewrite:{payload.get('tour_id')}:{payload.get('batch_id')}"
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_rewrite", payload,
-        idempotency_key=idem, created_by=f"admin:{x_admin_user_id or 'unknown'}")
+    # AA-1410: a custom role's daily AI limit, before anything is queued or written (also a Regenerate); the person's
+    # limit is held until the job row commits, so parallel starts of one person cannot all pass the same tours left.
+    async with s1_daily_cap.reserve(_pool(request), request, 1) as (_decision, db):
+        job_id, created = await enqueue(
+            db, "s1_rewrite", payload,
+            idempotency_key=idem, created_by=actor)   # AA-1410: the verified person (the daily limit counts by it)
 
     if created and req.review_id and _is_uuid(req.review_id):  # AA-916: one signal per real regeneration
         await _record_review_reason(request.app.state.pool, req.review_id, "regenerate", req.reason_code,
@@ -130,6 +159,9 @@ async def get_run_tour_job(job_id: str, request: Request, x_admin_secret: str = 
             "started_at":        row.get("started_at").isoformat() if row.get("started_at") else None,
             "finished_at":       row.get("finished_at").isoformat() if row.get("finished_at") else None,
             "heartbeat_at":      None,
+            # AA-1410: what happened to the version, in plain words (published / held for approval / held by a check)
+            "outcome":           result.get("outcome"),
+            "outcome_detail":    result.get("outcome_detail"),
         }
 
     # Legacy: a job created on the old in-process path before AA-723.
@@ -213,22 +245,28 @@ async def submit_s1_batch_endpoint(req: S1BatchSubmitRequest, request: Request,
     if not tour_ids:
         raise HTTPException(status_code=409, detail={"code": "human_locked", "skipped_locked": locked,
                                                      "message": "Every tour of this batch is locked by a hand edit"})
-    try:
-        submit = await submit_s1_batch(
-            tour_ids, account=req.account, enforce_min=req.enforce_min,
-        )
-    except BatchUnavailable as e:
-        raise HTTPException(status_code=400, detail=f"batch submit failed: {e}")
+    actor = request_actor(request)
+    # AA-1410: a custom role's daily AI limit, before submit_s1_batch starts the Bedrock billing. The person's limit is
+    # held across the submit and the job row (one transaction): a parallel start of the same person waits and then
+    # counts these tours; a failed submit rolls back, so nothing stays reserved.
+    async with s1_daily_cap.reserve(_pool(request), request, len(tour_ids)) as (_decision, db):
+        try:
+            submit = await submit_s1_batch(
+                tour_ids, account=req.account, enforce_min=req.enforce_min,
+            )
+        except BatchUnavailable as e:
+            raise HTTPException(status_code=400, detail=f"batch submit failed: {e}")
 
-    job_id, created = await enqueue(
-        request.app.state.pool, "s1_batch_ingest",
-        {"job_arn": submit["job_arn"], "output_uri": submit["output_uri"],
-         "account": submit["account"], "tour_ids": submit["tour_ids"],
-         "batch_id": req.batch_id, "seo_mode": req.seo_mode,
-         "record_count": submit["record_count"],
-         "hold_for_approval": hold_for_approval_of(request)},   # AA-1393: from the caller's role, never the body
-        idempotency_key=f"s1_batch_ingest:{submit['job_arn']}",
-        created_by="admin:s1-batch")
+        job_id, created = await enqueue(
+            db, "s1_batch_ingest",
+            {"job_arn": submit["job_arn"], "output_uri": submit["output_uri"],
+             "account": submit["account"], "tour_ids": submit["tour_ids"],
+             "batch_id": req.batch_id, "seo_mode": req.seo_mode,
+             "record_count": submit["record_count"],
+             "hold_for_approval": hold_for_approval_of(request),   # AA-1393: from the caller's role, never the body
+             "started_by": actor},
+            idempotency_key=f"s1_batch_ingest:{submit['job_arn']}",
+            created_by=actor)   # AA-1410: the verified person (was "admin:s1-batch"; the daily limit counts by it)
 
     return JSONResponse(status_code=202, content={
         "job_id": job_id, "status": "submitted", "job_arn": submit["job_arn"],

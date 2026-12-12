@@ -298,6 +298,7 @@ async def ingest_s1_batch(
     seo_mode: str = "standard",
     poll: bool = True,
     hold_for_approval: bool = False,
+    started_by: str | None = None,
 ) -> dict:
     """Poll the batch job (optional), read its output, then run each tour through the existing
     persist path via _execute_run_tour(batch_text=...). Returns a per-tour summary.
@@ -309,7 +310,8 @@ async def ingest_s1_batch(
     metadata carry the same batch traceability the synchronous ingest already records.
 
     AA-1393: ``hold_for_approval`` (the submit route derives it from the caller's role) sends every approved version to
-    the Review Queue instead of the S1 auto publish."""
+    the Review Queue instead of the S1 auto publish. AA-1410: ``started_by`` (the submit route's verified person) goes
+    on each tour's run, for the auto-publish switch's audit row."""
     from api.routers.admin_pipeline import TourRunRequest, _execute_run_tour
 
     if poll:
@@ -337,7 +339,8 @@ async def ingest_s1_batch(
             # still gets a version (the writer retry loop starts from generate, not the seed node).
             summary["batch_write_failed"] += 1
             req = TourRunRequest(tour_id=tid, batch_id=batch_id, tenant_id=_MASTER_TENANT_ID,
-                                 seo_mode=seo_mode, hold_for_approval=hold_for_approval)
+                                 seo_mode=seo_mode, hold_for_approval=hold_for_approval,
+                                 started_by=started_by)
             try:
                 await _execute_run_tour(req)
                 summary["per_tour"].append({"tour_id": tid, "outcome": "batch_failed_fell_back_sync"})
@@ -346,7 +349,8 @@ async def ingest_s1_batch(
             continue
 
         req = TourRunRequest(tour_id=tid, batch_id=batch_id, tenant_id=_MASTER_TENANT_ID,
-                             seo_mode=seo_mode, hold_for_approval=hold_for_approval)
+                             seo_mode=seo_mode, hold_for_approval=hold_for_approval,
+                             started_by=started_by)
         try:
             result = await _execute_run_tour(
                 req,
