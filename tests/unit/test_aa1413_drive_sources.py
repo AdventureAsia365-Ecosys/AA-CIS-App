@@ -9,7 +9,8 @@
   when modifiedTime moved, skipped items are counted by reason, the upsert carries the source and the md5;
 - the format of a download is read from its bytes (AVIF; HEIC with pillow-heif);
 - the worker reads a kind's settings-driven cap (photo_sync: cis.photos.sync_max_parallel_sources) within its ceiling;
-- sync_one_source marks gone only after a complete, unlimited, real walk, and records a failure on the source;
+- sync_one_source marks gone only after a complete, unlimited, real walk that saw a photo, refuses a source the reader
+  key cannot open before walking it, and records a failure on the source; a gone photo is never matched again;
 - the source routes are photos.bulk writes; the Preview's kind and country suggestions.
 Invented ids, names and places only.
 """
@@ -359,15 +360,55 @@ async def test_sync_one_source_marks_gone_only_after_a_complete_real_walk(monkey
     source = {"id": "11111111-2222-3333-4444-555555555555", "drive_id": "root", "label": "Zz", "kind": "auto",
               "country": "Zzland"}
     conn = _JobConn()
-    res = await J.sync_one_source(conn, None, None, source, limit=None, dry_run=False, match_dest=False)
+    drive = _Drive({}, files={"root": _folder("root", "Zz")})
+    res = await J.sync_one_source(conn, drive, None, source, limit=None, dry_run=False, match_dest=False)
     assert res["gone"] == 3 and any("UPDATE shared.place_photo" in c[0] for c in conn.calls)
     assert any("UPDATE shared.drive_source SET last_walk" in c[0] for c in conn.calls)
     for kw, complete in (({"limit": 5, "dry_run": False}, True), ({"limit": None, "dry_run": True}, True),
                          ({"limit": None, "dry_run": False}, False)):
         seen["complete"] = complete
         conn = _JobConn()
-        res = await J.sync_one_source(conn, None, None, source, match_dest=False, **kw)
+        res = await J.sync_one_source(conn, drive, None, source, match_dest=False, **kw)
         assert res["gone"] == 0 and not any("UPDATE shared.place_photo" in c[0] for c in conn.calls)
+    assert res["gone_not_marked"] == "incomplete_walk"
+
+
+@pytest.mark.asyncio
+async def test_an_empty_walk_never_marks_the_source_gone(monkeypatch):
+    from services.jobs import photo_sync_job as J
+
+    async def empty_walk(client, root_id, *, max_depth, result=None):
+        return WalkResult()
+
+    async def fake_sync(conn, client, s3, **kw):
+        return {"images": 0}
+    monkeypatch.setattr(D, "walk_tree", empty_walk)
+    monkeypatch.setattr(S, "sync_folder", fake_sync)
+    conn = _JobConn()
+    res = await J.sync_one_source(conn, _Drive({}, files={"root": _folder("root", "Zz")}), None,
+                                  {"id": "s", "drive_id": "root", "label": "Zz", "kind": "auto", "country": "Zzland"},
+                                  limit=None, dry_run=False, match_dest=False)
+    assert res["gone"] == 0 and res["gone_not_marked"] == "empty_walk"
+    assert not any("UPDATE shared.place_photo" in c[0] for c in conn.calls)
+
+
+@pytest.mark.asyncio
+async def test_a_source_the_reader_key_cannot_open_fails_before_the_walk(monkeypatch):
+    from services.jobs import photo_sync_job as J
+    from shared.jobs.registry import NonRetryable
+    walks = []
+
+    async def walk(client, root_id, *, max_depth, result=None):
+        walks.append(root_id)
+        return WalkResult()
+    monkeypatch.setattr(D, "walk_tree", walk)
+    conn = _JobConn()
+    with pytest.raises(NonRetryable):
+        await J.sync_one_source(conn, _Drive({}), None, {"id": "s", "drive_id": "root", "label": "Zz", "kind": "auto",
+                                                         "country": "Zzland"},
+                                limit=None, dry_run=False, match_dest=False)
+    (sql, args), = conn.calls
+    assert walks == [] and "sharing" in args[1]
 
 
 @pytest.mark.asyncio
@@ -379,7 +420,7 @@ async def test_a_failed_walk_records_the_error_on_the_source(monkeypatch):
     monkeypatch.setattr(D, "walk_tree", broken_walk)
     conn = _JobConn()
     with pytest.raises(D.DriveError):
-        await J.sync_one_source(conn, None, None, {"id": "s", "drive_id": "root", "label": "Zz", "kind": "auto",
+        await J.sync_one_source(conn, _Drive({}, files={"root": _folder("root", "Zz")}), None, {"id": "s", "drive_id": "root", "label": "Zz", "kind": "auto",
                                                    "country": "Zzland"}, limit=None, dry_run=False, match_dest=False)
     (sql, args), = conn.calls
     assert "last_error" in J.SOURCE_FAILED_SQL and "SECRET9" not in args[1] and "backendError" in args[1]
@@ -395,6 +436,42 @@ def test_source_routes_are_bulk_photo_writes():
     assert {"/admin/photos/sources", "/admin/photos/sources/preview", "/admin/photos/sources/{source_id}",
             "/admin/photos/sources/{source_id}/sync"} <= paths
     assert "gone" in admin_photos.STATUSES
+    # a gone photo is never put back in the catalogue by a folder-wide tour change or the photo sheet
+    assert "status <> 'gone'" in " ".join(admin_photos.FOLDER_ASSIGN_SQL.split())
+    from services.photos import sheet
+    assert "p.status <> 'gone'" in sheet.PHOTOS_SQL and "p.status <> 'gone'" in sheet.COVERS_SQL
+
+
+@pytest.mark.asyncio
+async def test_matching_a_gone_photo_is_refused(monkeypatch):
+    from fastapi import HTTPException
+
+    from api.routers import admin_photos
+    monkeypatch.setattr(admin_photos, "verify_admin_secret", lambda secret: None)
+
+    class _Conn:
+        async def fetchrow(self, sql, *a):
+            return {"country": "Zzland", "folder_path": "Zz", "status": "gone"}
+
+    class _Acq:
+        async def __aenter__(self):
+            return _Conn()
+
+        async def __aexit__(self, *a):
+            return False
+
+    class _Pool:
+        def acquire(self):
+            return _Acq()
+
+    class _Req:
+        class app:
+            class state:
+                pool = _Pool()
+    body = admin_photos.AssignRequest(tour_id="11111111-2222-3333-4444-555555555555")
+    with pytest.raises(HTTPException) as e:
+        await admin_photos.assign("11111111-2222-3333-4444-666666666666", body, _Req(), x_admin_secret="zz")
+    assert e.value.status_code == 409
 
 
 def test_preview_suggests_a_kind_from_the_tree():

@@ -45,6 +45,14 @@ Dev first; readiness requires 541.
 - **Who.** Preview, add, change and Sync now are `photos.bulk` (admin, content_lead), like the other bulk photo jobs;
   the list is a read. The content role sees the list without the buttons.
 
+- **Review fixes (S313, resumed lane).** (1) Drive answers a listing of a folder the reader key cannot open with an
+  empty list, not an error: the job now reads the source itself first (`_check_readable`, 403/404 = NonRetryable with
+  a sharing hint on the source row), and a complete walk that saw no photo never marks anything gone
+  (`gone_not_marked: empty_walk`), so a sharing change can never soft-delete a whole country. (2) Sync now and the
+  daily run take the same advisory lock (`photo_sync_job.SCHEDULE_LOCK`), so a source never gets two jobs at once.
+  (3) A gone photo is never put back in the catalogue by hand: the assign route refuses to match it (409; reject
+  still works), the folder-wide tour change and the photo sheet skip gone rows.
+
 ## Changed
 
 - `services/photos/drive.py`: `walk_tree`, `WalkResult` / `WalkedFile`, `skip_reason`, `parse_drive_link`,
@@ -70,6 +78,9 @@ Dev first; readiness requires 541.
 - Tests: `tests/unit/test_aa1413_drive_sources.py`, `tests/integration/test_aa1413_photo_sources_pg.py`; the schedule,
   upsert and credit tests follow the new shapes; snapshots (route policy, role matrix, openapi).
 - `docs/context/data-places-settings.md` (photos paragraph).
+- Review fixes: `services/jobs/photo_sync_job.py` (`_check_readable`, `_gone`, `SCHEDULE_LOCK`),
+  `services/photos/sources.py` (the shared lock), `api/routers/admin_photos.py` (assign / FOLDER_ASSIGN_SQL skip gone),
+  `services/photos/sheet.py` (PHOTOS_SQL / COVERS_SQL skip gone); unit tests for each.
 
 ## Tradeoffs
 
@@ -82,6 +93,9 @@ Dev first; readiness requires 541.
   `unmatched` until the place matcher (AA-1414); sheets are read by AA-1415.
 
 ## Should know
+
+- A shortcut to a folder the reader key cannot open lists as empty (Drive does not refuse it): photos stored
+  through such a shortcut become gone after the next complete walk. Only a shortcut; the source itself is checked.
 
 - Live check after deploy: Sources lists 12 rows (the seven old folders are seven of the twelve CON-44 folders, not 19
   sources); a Laos Preview shows depth 4; Sync now on Pakistan stores 328 rows with about 136 downloads (the rest

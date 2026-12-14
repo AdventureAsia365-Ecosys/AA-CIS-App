@@ -91,23 +91,51 @@ async def _resolve_sources(conn, payload: dict) -> list[str]:
     return out
 
 
+async def _check_readable(client, drive_id: str) -> None:
+    """The reader key can open the source itself. Drive answers a listing of a folder it cannot open with an EMPTY
+    list, not an error: without this check a source whose sharing was turned off would walk as empty and complete,
+    and every photo of it would be marked gone."""
+    from services.photos.drive import DriveError
+    try:
+        await client.get_file(drive_id)
+    except DriveError as e:
+        if e.status in (403, 404):
+            raise NonRetryable("the reader key cannot open this Drive source: set its sharing to "
+                               "\"Anyone with the link: Viewer\"") from None
+        raise
+
+
+async def _gone(conn, source: dict, walked, *, limit, dry_run) -> tuple[int, Optional[str]]:
+    """(rows marked gone, why none were): only after a complete, unlimited, real walk of a photo source that saw at
+    least one photo (an empty walk of a source is never read as "every file was deleted")."""
+    from services.photos.sync import PHOTO_KINDS, mark_gone
+    if limit or dry_run or source["kind"] not in PHOTO_KINDS:
+        return 0, None
+    if not walked.complete:
+        return 0, "incomplete_walk"
+    if not walked.photos:
+        return 0, "empty_walk"
+    return await mark_gone(conn, source_id=source["id"], root_id=source["drive_id"],
+                           seen=[w.file.id for w in walked.photos]), None
+
+
 async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int], dry_run: bool, match_dest: bool,
                           progress=None) -> dict:
     """Walk and sync one source; update its row. Raises on a failed walk (the row gets last_error)."""
     from services.photos.drive import walk_tree
-    from services.photos.sync import PHOTO_KINDS, mark_gone, sync_folder
+    from services.photos.sync import sync_folder
 
     scale = await policy.scale_policy()
     try:
+        await _check_readable(client, source["drive_id"])
         walked = await walk_tree(client, source["drive_id"], max_depth=scale.walk_max_depth)
         res = await sync_folder(conn, client, s3, country=source["country"], root_id=source["drive_id"],
                                 limit=limit, dry_run=dry_run, match_destinations=match_dest, progress=progress,
                                 source_id=source["id"], kind=source["kind"], walked=walked,
                                 max_new=scale.max_new_per_run)
-        res["gone"] = 0
-        if walked.complete and not limit and not dry_run and source["kind"] in PHOTO_KINDS:
-            res["gone"] = await mark_gone(conn, source_id=source["id"], root_id=source["drive_id"],
-                                          seen=[w.file.id for w in walked.photos])
+        res["gone"], held = await _gone(conn, source, walked, limit=limit, dry_run=dry_run)
+        if held:
+            res["gone_not_marked"] = held
         if source["kind"] == "root":
             known = {r["drive_id"] for r in await conn.fetch(
                 "SELECT drive_id FROM shared.drive_source WHERE drive_id = ANY($1::text[])",
@@ -180,6 +208,8 @@ SCHEDULE_CREATED_BY = "scheduler:photo-sync"
 # AA-1200: the principal before it was named by job kind; rows of the last 8 days may still carry it.
 LEGACY_SCHEDULE_CREATED_BY = "scheduler:aa-844"
 SCHEDULE_KEY_PREFIX = "photo_sync:"
+# The one advisory lock of every photo_sync enqueue (the daily run and Sync now), so a source never gets two jobs.
+SCHEDULE_LOCK = f"{KIND}:schedule"
 
 ACTIVE_SOURCES_SQL = """
     SELECT s.id::text AS id, s.label, c.name AS country
@@ -212,7 +242,7 @@ async def enqueue_scheduled(pool, *, day: str, created_by: str = SCHEDULE_CREATE
 
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"{KIND}:schedule")
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", SCHEDULE_LOCK)
             if await conn.fetchval(_LEGACY_BUSY_SQL):
                 return {"enqueued": [], "skipped": f"a {KIND} job of the folder list is still queued or running"}
             busy = {r["source_id"] for r in await conn.fetch(_BUSY_SQL)}

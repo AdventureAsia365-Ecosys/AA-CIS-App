@@ -452,7 +452,7 @@ FOLDER_ASSIGN_SQL = """
            destination_match_source = CASE WHEN tour_id IS DISTINCT FROM $3::uuid
                                                 AND destination_match_source IS DISTINCT FROM 'manual'
                                            THEN NULL ELSE destination_match_source END
-     WHERE country = $1 AND folder_path = $2 AND status <> 'rejected' AND id <> $4::uuid
+     WHERE country = $1 AND folder_path = $2 AND status <> 'rejected' AND status <> 'gone' AND id <> $4::uuid
 """
 
 
@@ -495,9 +495,12 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         photo = await conn.fetchrow(
-            "SELECT country, folder_path FROM shared.place_photo WHERE id = $1::uuid", pid)
+            "SELECT country, folder_path, status FROM shared.place_photo WHERE id = $1::uuid", pid)
         if not photo:
             raise HTTPException(status_code=404, detail="photo not found")
+        if photo["status"] == "gone" and not body.reject:
+            # AA-1413: the file is no longer in its Drive source; matching it would put it back in the catalogue
+            raise HTTPException(status_code=409, detail="This photo is no longer in Google Drive")
         if tour_id and not await conn.fetchval(
                 "SELECT 1 FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid AND country = $2",
                 tour_id, photo["country"]):

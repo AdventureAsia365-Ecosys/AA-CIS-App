@@ -74,10 +74,12 @@ async def suggest_country(conn, name: str) -> Optional[str]:
 async def enqueue_source_sync(pool, source_id: str, payload: dict, actor: Optional[str]) -> tuple[str, bool]:
     """One photo_sync job for one source; the queued or running one when there is already one (a double click, or the
     night run still going)."""
+    from services.jobs.photo_sync_job import SCHEDULE_LOCK
     from shared.jobs.registry import enqueue
     async with pool.acquire() as conn:
         async with conn.transaction():
-            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", f"photo_sync:{source_id}")
+            # the daily run's lock too: it skips a source with a queued job, and Sync now returns the scheduled one
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", SCHEDULE_LOCK)
             active = await conn.fetchrow(ACTIVE_JOB_SQL, source_id)
             if active:
                 return active["id"], False

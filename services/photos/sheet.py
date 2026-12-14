@@ -428,12 +428,13 @@ _PHOTO_COLUMNS = f"""p.id::text AS id, p.country, p.file_name, p.tour_id::text A
 PHOTOS_SQL = f"""
     SELECT {_PHOTO_COLUMNS}
       FROM shared.place_photo p
-     WHERE p.status <> 'rejected' AND ($1::text[] IS NULL OR lower(p.country) = ANY($1::text[]))"""
+     WHERE p.status <> 'rejected' AND p.status <> 'gone'
+       AND ($1::text[] IS NULL OR lower(p.country) = ANY($1::text[]))"""
 # Every current cover (a handful per country): a row may take over a tour cover held in another country.
 COVERS_SQL = f"""
     SELECT {_PHOTO_COLUMNS}
       FROM shared.place_photo p
-     WHERE p.status <> 'rejected' AND p.photo_kind IN ('tour_cover', 'country_cover')"""
+     WHERE p.status <> 'rejected' AND p.status <> 'gone' AND p.photo_kind IN ('tour_cover', 'country_cover')"""
 SKU_SQL = """SELECT rt.tour_id::text AS tour_id, rt.sku FROM silver_aa_internal.raw_tours rt
               WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND btrim(coalesce(rt.sku, '')) <> ''"""
 CLEAR_COVER_SQL = """UPDATE shared.place_photo SET photo_kind = NULL, sort_order = NULL, sheet_imported_at = now(),
