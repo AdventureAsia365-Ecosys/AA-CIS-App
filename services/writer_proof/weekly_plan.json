@@ -4,9 +4,9 @@
   "registered_on": "2026-12-06",
   "pick_rule": "per writer: the GATE sample of its baseline pre-registration, ordered by sha256('aa1281-weekly:' + sample_id), first 10; chosen once from the ids alone, never from results",
   "judge": {
-    "instrument": "aa1048-two-step-v7",
-    "model_key": "gpt-6-luna-openai",
-    "connection": "openai-direct"
+    "instrument": "aa1048-two-step-v7-acc1",
+    "model_key": "gpt-6-luna",
+    "connection": "acc1"
   },
   "stages": [
     {

@@ -38,7 +38,7 @@ def _samples():
 def _inputs(**kw):
     p = wi.pinned(IID)
     out = {"golden_set": "aa729@1.7.0", "samples": _samples(), "skipped": [], "pinned": p,
-           "fire": wi.fire_instrument(), "measured": {p.tags["fire"]: {"calls": 500, "mean_usd": 0.001}},
+           "fire": wi.fire_instrument(wi.pinned(IID)), "measured": {p.tags["fire"]: {"calls": 500, "mean_usd": 0.001}},
            "route": {"model_key": p.model_key, "connection": p.connection, "role": "judge"},
            "spend": dict(SPEND), "blocking": []}
     out.update(kw)

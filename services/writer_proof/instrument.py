@@ -37,6 +37,14 @@ is an error row, never a verdict). The run cap holds per call: before each call 
 output, after the background writes are flushed) + this output's charges + the worst case of every call in flight +
 this call's worst case must fit `cap_usd`, else the output stops (InstrumentBudgetStop, an error row) and R2's next
 reservation ends the run at its cap.
+
+Route sibling (AA-1212, tech lead S313). `aa1048-two-step-v7-acc1` runs the v7 registration (the same registration
+file and sha, step prompts, fire prompt and votes) on GPT-6 Luna on Bedrock acc1 (`gpt-6-luna@acc1`, the model key the
+Model Gateway routes, acc1 first) instead of the OpenAI API twin the registration names (S305 standing policy:
+experiment and judge runs follow the pipeline route; r1.EXPERIMENT_CANDIDATE). It is its own instrument id, so its
+judge_version differs from v7's and no v7 record (registration, W5 proof, stored result) pairs with it or changes. The
+pin still holds (root ADR 0020 D7): the gateway puts acc1 first and walks the model's other deployments after it, but a
+reply from another connection is logged, billed and refused (JudgeIdentityMismatch), never a vote.
 """
 from __future__ import annotations
 
@@ -54,17 +62,24 @@ from services.ground_truth import claims as cl
 
 # The pinned claim instruments a W5 pre-registration may name: id (its AA-1048 registration id) -> the two_step step
 # set that runs it. A new pinned instrument is a reviewed code change here, never a value in a file.
-PINNED = {"aa1048-two-step-v7": "v7"}
+PINNED = {"aa1048-two-step-v7": "v7", "aa1048-two-step-v7-acc1": "v7"}
+# A route sibling: a pinned id that runs another id's registration (same file, sha, prompts and votes) on another
+# candidate than the registration names. id -> (registration id, candidate). The candidate is a literal on purpose:
+# a pinned record, never derived from a default that may move (r1.EXPERIMENT_CANDIDATE is the same value today).
+SIBLINGS = {"aa1048-two-step-v7-acc1": ("aa1048-two-step-v7", "gpt-6-luna@acc1")}
 # Why an instrument is advisory only (its AA-1048 record did not pass every bar): a pre-registration naming it must
 # say `advisory: true`, and the runner's report carries the reason.
-ADVISORY = {"aa1048-two-step-v7": ("AA-1048 v7 gated run 46d645c4 was no_go by one stored violation (false positives "
-                                   "dropped 68 %, stored violations kept 88 % against the 90 % bar; precision 0.73, "
-                                   "recall 0.88); the tech lead allowed it as an advisory W5 judge (S283)")}
+_V7_ADVISORY = ("AA-1048 v7 gated run 46d645c4 was no_go by one stored violation (false positives dropped 68 %, stored "
+                "violations kept 88 % against the 90 % bar; precision 0.73, recall 0.88); the tech lead allowed it as "
+                "an advisory W5 judge (S283)")
+ADVISORY = {"aa1048-two-step-v7": _V7_ADVISORY, "aa1048-two-step-v7-acc1": _V7_ADVISORY}
 # Planning only (price.py): the share of claims the R1 fire fired per writer, measured on the v7 fresh pool fire
 # (run 5b24602e, S282: 62 of 223 t9_blog, 72 of 187 t9_social, 16 of 71 t2 claims; run 6797de2f, S285: a1 400 of 1669
 # claims on the w5-s1 GATE controls). A measurement, not a policy value:
 # it sizes the estimate; the run itself is held by the per-call cap. A writer without a measurement plans every claim.
-FIRE_SHARE = {"aa1048-two-step-v7": {"t9_blog": 0.278, "t9_social": 0.385, "t2": 0.225, "a1": 0.24}}
+_V7_FIRE_SHARE = {"t9_blog": 0.278, "t9_social": 0.385, "t2": 0.225, "a1": 0.24}
+# The route sibling fires the same prompt with the same model (on acc1): its planning share is v7's measurement.
+FIRE_SHARE = {"aa1048-two-step-v7": _V7_FIRE_SHARE, "aa1048-two-step-v7-acc1": _V7_FIRE_SHARE}
 FIRE_SHARE_SOURCE = ("R1 fire 5b24602e on the AA-1048 v7 fresh pool (S282); a1: R1 fire 6797de2f on the w5-s1 GATE "
                      "controls, aa729@1.7.0 (S285)")
 CLAIM_CLASS = "claim.unsupported"
@@ -109,9 +124,10 @@ def _fire_on(model_key: str, connection: str):
 
 
 def fire_instrument(p: Optional["Pinned"] = None):
-    """The R1 extraction instrument (prompt v1) of a pinned chain, on its REGISTERED candidate (the one its fresh pool
-    was fired with): a pinned instrument keeps what it recorded (AA-1212: fresh_pool.FIRE_CANDIDATE, the default of new
-    fires, is acc1 now). Without `p`: the pinned instrument when exactly one is pinned."""
+    """The R1 extraction instrument (prompt v1) of a pinned chain, on the chain's own candidate: the REGISTERED one
+    (the one its fresh pool was fired with) for a registration, the sibling's for a route sibling; a pinned instrument
+    keeps what it recorded (AA-1212: fresh_pool.FIRE_CANDIDATE, the default of new fires, is acc1 now). Without `p`:
+    the pinned instrument when exactly one is pinned (refused otherwise: name it)."""
     if p is None:
         if len(PINNED) != 1:
             raise InstrumentRefused(f"name the pinned instrument ({', '.join(sorted(PINNED))})")
@@ -125,17 +141,20 @@ def instruments(p: "Pinned") -> dict:
     return {"fire": fire_instrument(p), **ts.instruments(p.candidate, p.step_set)}
 
 
-def _problems(instrument_id: str, reg: dict, tags: dict, fire) -> list[str]:
+def _problems(registration_id: str, reg: dict, tags: dict, fire, candidate: Optional[str] = None) -> list[str]:
+    """What is wrong between the registration and the code. `candidate`: what the instrument runs on (a route
+    sibling's own; else the registration's)."""
     from services.ground_truth import two_step as ts
-    out = [f"registration id {reg.get('id')!r}" for _ in [0] if reg.get("id") != instrument_id]
+    out = [f"registration id {reg.get('id')!r}" for _ in [0] if reg.get("id") != registration_id]
     out += [f"{s} tag registered {(reg.get('prompt_versions') or {}).get(s)!r}, code {tags[s]!r}"
             for s in ts.STEPS if (reg.get("prompt_versions") or {}).get(s) != tags[s]]
     votes = reg.get("votes")
     model, _, conn = str(reg.get("candidate") or "").partition("@")
     if not (isinstance(votes, int) and not isinstance(votes, bool) and votes >= 1) or not model or not conn:
         out.append("the registration needs a candidate <model>@<connection> and votes >= 1")
-    if (fire.model_key, fire.connection) != (model, conn):
-        out.append(f"the fire instrument {fire.id} is not on the registered candidate {reg.get('candidate')}")
+    want = candidate or str(reg.get("candidate") or "")
+    if f"{fire.model_key}@{fire.connection}" != want:
+        out.append(f"the fire instrument {fire.id} is not on the instrument's candidate {want}")
     return out
 
 
@@ -143,7 +162,8 @@ def _problems(instrument_id: str, reg: dict, tags: dict, fire) -> list[str]:
 def pinned(instrument_id: str) -> Pinned:
     """The pinned instrument, read from its AA-1048 registration file (whose sha256 two_step_sets pins) and checked
     against the code: an open step set, the registration id, the step prompt tags in force, the fire on the same
-    candidate. InstrumentRefused else."""
+    candidate. A route sibling (SIBLINGS) reads its registration's file and runs on its own candidate.
+    InstrumentRefused else."""
     from services.ground_truth import two_step as ts
     if instrument_id not in PINNED:
         raise InstrumentRefused(f"unknown claim instrument {instrument_id!r} (pinned: {', '.join(sorted(PINNED))})")
@@ -156,18 +176,19 @@ def pinned(instrument_id: str) -> Pinned:
     if ts.file_sha256(sset.preregistration) != sset.prereg_sha256:
         raise InstrumentRefused(f"{instrument_id}: the registration file changed after it was pinned")
     reg = json.loads(sset.preregistration.read_text(encoding="utf-8"))
+    reg_id, own = SIBLINGS.get(instrument_id, (instrument_id, None))
     try:
-        steps = ts.instruments(reg["candidate"], sset.id)
-        model, _, conn = str(reg["candidate"]).partition("@")
+        candidate = str(own or reg["candidate"])
+        steps = ts.instruments(candidate, sset.id)
+        model, _, conn = candidate.partition("@")
         fire = _fire_on(model, conn)
     except Exception as e:  # noqa: BLE001 — an unpriced or malformed candidate: refused, nothing called
         raise InstrumentRefused(f"{instrument_id}: {e}") from e
     tags = {s: steps[s].prompt_version.tag for s in ts.STEPS}
     tags["fire"] = fire.prompt_version.tag
-    problems = _problems(instrument_id, reg, tags, fire)
+    problems = _problems(reg_id, reg, tags, fire, candidate)
     if problems:
         raise InstrumentRefused(f"{instrument_id}: " + "; ".join(problems))
-    model, _, conn = reg["candidate"].partition("@")
     return Pinned(instrument_id, sset.id, model, conn, int(reg["votes"]), tags, sset.prereg_sha256)
 
 
@@ -483,6 +504,6 @@ def judge_fn(conf) -> Callable:
 
 
 __all__ = ["ADVISORY", "CLAIM_CLASS", "FIRE_SHARE", "FIRE_SHARE_SOURCE", "InstrumentBudgetStop", "InstrumentRefused",
-           "InstrumentVerdict", "PINNED", "Pinned", "STEPS", "fire_instrument", "instruments", "judge_fn",
+           "InstrumentVerdict", "PINNED", "Pinned", "SIBLINGS", "STEPS", "fire_instrument", "instruments", "judge_fn",
            "judge_output", "judge_problems", "output_claims", "output_fields", "output_shape", "pinned", "run_spend",
            "verdict_of"]
