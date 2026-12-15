@@ -6,7 +6,8 @@ scripts/aa1415_sheet_backfill_payload.py): the CIS ``tour_id``, the match ``scor
 below. Rules (this module plans; POST /admin/raw-tours/sheet-backfill dry-runs or applies the plan):
 
   - a pair whose score is below cis.content.sheet_backfill.min_match_score (admin setting, CIS 545) is listed as low
-    confidence and nothing is written;
+    confidence and nothing is written; the score is the caller's (the reconcile file's), so this gate is advisory and
+    each written tour's audit row records the score and the threshold in force (the route's module doc);
   - only a field CIS holds EMPTY is filled; a field both hold with different text is listed as ``differs`` for the
     content staff, never overwritten; the same text is ``same``;
   - a field a person edited by hand (the tour's history, services/ingestion/excel_merge.hand_edited_fields) is never

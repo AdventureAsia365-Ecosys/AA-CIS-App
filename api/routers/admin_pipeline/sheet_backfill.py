@@ -10,6 +10,12 @@
                                    skipped tour or field with its reason. ``apply`` true writes the same plan, re-read
                                    under a row lock per tour (master.admin: admin, content_lead).
 
+The match ``score`` is the one the request carries (the reconcile tool computes it; this route does not recompute
+it), so the min_match_score gate is advisory: it stops a body built from the reconcile file from writing its
+low-confidence pairs, not a master.admin caller who edits the scores. Each written tour's audit row records both the
+score the request gave and the min_match_score in force, so a reviewer can compare them with the reconcile file. A
+score outside 0..1 is refused (422).
+
 Per tour written, in one transaction: one UPDATE of the empty fields only, one history row
 (silver_aa_internal.raw_tour_revision, source ``excel_merge``: the values came from the supplier sheet; every field's
 resolution "incoming", ``before`` the empty values) and one audit row ``raw_tour.sheet_backfill``; after the commit the
@@ -52,7 +58,7 @@ _SB_OPEN_DRAFT_SQL = """
 
 class SheetBackfillItem(BaseModel):
     tour_id: str
-    score: float
+    score: float = Field(ge=0, le=1)    # caller-supplied (the reconcile file's), advisory: see the module doc
     sheet_key: Optional[str] = None
     source: Optional[dict] = None       # {file, tab, row} of the sheet row the values came from
     fields: dict[str, Any] = Field(default_factory=dict)
@@ -104,8 +110,11 @@ async def _sb_plan(conn, item: SheetBackfillItem, may_price: bool, *, lock: bool
                                    may_edit_price=may_price), None
 
 
-async def _sb_write(conn, row: dict, plan: sb.TourPlan, item: SheetBackfillItem, actor: str) -> Optional[int]:
-    """Write one tour's fills, its history row and its audit row (the caller's transaction); the revision number."""
+async def _sb_write(conn, row: dict, plan: sb.TourPlan, item: SheetBackfillItem, actor: str, *,
+                    min_score: float) -> Optional[int]:
+    """Write one tour's fills, its history row and its audit row (the caller's transaction); the revision number.
+
+    ``min_score`` is the min_match_score in force for this run: the audit row keeps it next to the caller's score."""
     from api.routers.admin_pipeline.tour_detail import record_raw_revision
     fields = [f for f in sb.BACKFILL_FIELDS if f in plan.fills]
     cols = ", ".join(f"{f} = ${i + 1}::jsonb" if f in sb.LIST_FIELDS else f"{f} = ${i + 1}"
@@ -119,7 +128,8 @@ async def _sb_write(conn, row: dict, plan: sb.TourPlan, item: SheetBackfillItem,
     await write_audit_log(conn, tenant_id=None, actor=actor, action=SB_AUDIT_ACTION, resource_type="raw_tour",
                           resource_id=item.tour_id, details={
                               "fields": fields, "before": before, "after": plan.fills, "score": item.score,
-                              "sheet_key": item.sheet_key, "source": item.source, "revision_num": revision,
+                              "score_from": "request", "min_score": min_score, "sheet_key": item.sheet_key,
+                              "source": item.source, "revision_num": revision,
                               "differs": [d["field"] for d in plan.differs]})
     return revision
 
@@ -152,7 +162,7 @@ async def raw_tours_sheet_backfill(body: SheetBackfillRequest, request: Request,
                 ident = {**ident, "country": row.get("country"), "cis_name": row.get("src_name")}
                 summary.add(row.get("country"), plan, ident)
                 if body.apply and plan.fills:
-                    revision = await _sb_write(conn, row, plan, item, actor)
+                    revision = await _sb_write(conn, row, plan, item, actor, min_score=min_score)
                     changed_at = await conn.fetchval("SELECT now() AS changed_at")
                     summary.written.append({"tour_id": item.tour_id, "fields": sorted(plan.fills),
                                             "revision_num": revision})

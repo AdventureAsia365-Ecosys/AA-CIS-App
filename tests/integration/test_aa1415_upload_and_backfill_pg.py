@@ -107,7 +107,7 @@ async def test_backfill_fills_only_empty_fields_with_history_and_audit(conn):
     assert refusal is None and set(plan.fills) == {"inclusions", "src_highlights", "sku"}
     assert [d["field"] for d in plan.differs] == ["src_summary"]
     with patch.object(route, "write_audit_log", AsyncMock()) as audit:
-        revision = await route._sb_write(conn, row, plan, item, "admin:zz-backfill")
+        revision = await route._sb_write(conn, row, plan, item, "admin:zz-backfill", min_score=0.95)
     got = await conn.fetchrow(
         "SELECT src_summary, inclusions, src_highlights::text AS hl, sku FROM silver_aa_internal.raw_tours "
         "WHERE tour_id = $1::uuid", tour_id)
@@ -120,6 +120,7 @@ async def test_backfill_fills_only_empty_fields_with_history_and_audit(conn):
     assert json.loads(rev["res"]) == {"inclusions": "incoming", "sku": "incoming", "src_highlights": "incoming"}
     assert rev["reason"].startswith("Sheet backfill:")
     assert audit.await_args.kwargs["action"] == "raw_tour.sheet_backfill"
+    assert audit.await_args.kwargs["details"]["min_score"] == 0.95
     # a second run finds nothing left to fill
     _, again, _ = await route._sb_plan(conn, item, True, lock=False)
     assert again.fills == {} and set(again.same) == {"inclusions", "src_highlights", "sku"}

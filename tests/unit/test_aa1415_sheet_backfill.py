@@ -182,8 +182,18 @@ def test_route_apply_writes_empty_fields_with_history_audit_and_fanout():
                                                                    "best_time_to_go": "incoming"}
     assert kw["before"] == {"inclusions": None, "best_time_to_go": None}
     assert audit.await_args.kwargs["action"] == "raw_tour.sheet_backfill"
+    # the score is the caller's (advisory): the audit row keeps it next to the threshold in force
+    details = audit.await_args.kwargs["details"]
+    assert (details["score"], details["score_from"], details["min_score"]) == (1.0, "request", 0.95)
     assert fanout.await_count == 1 and out["written"] == [{"tour_id": T1, "fields": ["best_time_to_go", "inclusions"],
                                                           "revision_num": 4}]
+
+
+@pytest.mark.parametrize("score", [-0.1, 1.5])
+def test_a_score_outside_zero_to_one_is_refused(score):
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        route.SheetBackfillItem(tour_id=T1, score=score)
 
 
 def test_route_refuses_a_bad_tour_id():
