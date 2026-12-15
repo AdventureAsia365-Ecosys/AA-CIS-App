@@ -1,7 +1,7 @@
 # AA-1413 — Drive source registry and full-tree photo walk: the code (sync by source, walk, Sources tab)
 
 S312 lane l10 (Claude Code). The code PR of MIG-4: it needs CIS 541 (`AA-1413.md`, the migration-only PR) applied on
-Dev first; readiness requires 541.
+Dev first; readiness requires 541. It adds CIS 542, the three scale settings with their readers (S313 split, below).
 
 ## Decisions
 
@@ -84,8 +84,15 @@ Dev first; readiness requires 541.
   (the photo block packed to stay under its line baseline); `api/core/readiness.py` requires 541.
 - Code health: `sync_folder` split (`_Run`, `_plan`, `_keep_own_sources`, `_unchanged`, `_count_match`; complexity 9,
   its baseline entry removed), `walk_tree` on a `_Walker`.
-- `services/photos/policy.py`, `shared/settings/compiled_defaults.json`: identical to the migration PR (git merges the
-  same change cleanly).
+- `api/migrations/542_aa1413_photo_sync_settings.sql` (new, S313): the three `cis.photos.sync_*` settings, moved out
+  of 541 because root `tools/github/migration_only.py` (GRD-18) refuses a settings seed in a migration-only PR (a
+  seeded key ships with its reader). Contract, not expand: the Infra expand lint refuses an INSERT into
+  `shared.setting_definition` (a table the file does not create) and a DO post-check, so it follows the CIS 458 / 539 /
+  540 settings pattern: no readiness raise to 542 (the readers serve the compiled defaults until it is applied).
+  `tests/integration/test_aa1413_migration_542.py` (new).
+- `services/photos/policy.py` (the three keys, `ScalePolicy`, `scale_policy()`, `max_parallel_sources()`),
+  `shared/settings/compiled_defaults.json` regenerated (`scripts/settings/gen_compiled_defaults.py`; 542 in the
+  `_generated` line).
 - `requirements.txt`: `pillow-heif==1.9.0` (needs Pillow >= 13, the pin).
 - Frontend: `app/admin/photos/SourcesPanel.tsx` (+ messages), the Sources tab, the gone status, the daily line per
   source.

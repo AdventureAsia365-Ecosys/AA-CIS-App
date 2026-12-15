@@ -8,7 +8,7 @@ env var alone).
     cis.content.photo_import.min_cover_width_px  the narrowest country / tour cover (original width, pixels)
     cis.content.photo_import.min_body_width_px   the narrowest in-article photo (original width, pixels)
 
-AA-1413 (CIS 541), the scale values of the source-by-source sync:
+AA-1413 (CIS 542), the scale values of the source-by-source sync:
 
     cis.photos.sync_max_parallel_sources         photo_sync jobs (one per Drive source) the worker runs at once
     cis.photos.sync_max_new_per_run              new files one source run downloads; the rest waits for the next run
