@@ -48,6 +48,8 @@ UNDO_PART_A = """
     ALTER TABLE shared.destinations DROP COLUMN IF EXISTS country_iso2;
     DROP FUNCTION IF EXISTS shared.set_country_iso2();
     DROP FUNCTION IF EXISTS shared.country_iso2(text);
+    -- CIS 541 (AA-1413): shared.drive_source.country_iso2 references shared.countries (dropped with the transaction)
+    ALTER TABLE IF EXISTS shared.drive_source DROP CONSTRAINT IF EXISTS drive_source_country_fkey;
     DROP TABLE IF EXISTS shared.countries;
 """
 V_DEST_ROWS = """
