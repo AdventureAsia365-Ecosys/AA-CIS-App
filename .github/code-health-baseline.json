@@ -227,7 +227,6 @@
   "services/jobs/s1_rewrite_job.py::run": 12,
   "services/jobs/t2_rewrite_job.py::_rewrite_and_save": 13,
   "services/photos/match.py::_resolve_v1": 15,
-  "services/photos/sync.py::sync_folder": 12,
   "services/places/backfill.py::estimate": 12,
   "services/places/components.py::build_components": 13,
   "services/places/dedupe.py::decide": 15,

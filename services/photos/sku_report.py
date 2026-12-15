@@ -23,7 +23,8 @@ FOLDERS_SQL = """
            min(rt.src_name) AS tour_name, min(rt.sku) AS tour_sku
       FROM shared.place_photo p
       LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
-     WHERE p.status <> 'rejected' AND p.tour_folder IS NOT NULL AND ($1::text IS NULL OR p.country = $1)
+     WHERE p.status <> 'rejected' AND p.status <> 'gone' AND p.tour_folder IS NOT NULL
+       AND ($1::text IS NULL OR p.country = $1)
      GROUP BY p.country, p.folder_path
      ORDER BY p.country, p.folder_path"""
 TOURS_SQL = """SELECT rt.tour_id::text AS tour_id, rt.country, rt.src_name, rt.sku

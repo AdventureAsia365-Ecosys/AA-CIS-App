@@ -143,7 +143,10 @@ REQUIRED_CIS_SCHEMA = 322
 # the sheet facts (photo_kind .. identifiable_person); every photo_sync job and the sheet routes fail without it).
 # 533 (AA-1368 — the Review Queue list, My work and the daily assignment pass read and write review_queue.assigned_to /
 # due_at; the queue page fails without it).
-REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533)  # noqa: E501
+# 541 (AA-1413 — the photo sync reads its sources from shared.drive_source and writes place_photo.drive_source_id / md5
+# / gone_at and status 'gone'; /admin/photos/summary, /admin/photos/sources and the daily schedule read the registry).
+# 542 (its three photo sync scale settings, contract) is not needed: the readers serve the compiled defaults.
+REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541)  # noqa: E501
 # Versions this code needs that were registered after a higher one (reserved numbers): 297 (AA-920 WM-25) was reserved
 # in S255 and applied after 299. max() is already 299 without it, so the version reported is capped below the lowest
 # listed version that is not registered (297 missing -> 296 -> "schema_behind").

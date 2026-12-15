@@ -376,13 +376,13 @@
           },
           "due": "none"
         },
-        "cancellations_aa_loss": {
+        "cancellations_contract_mismatch": {
           "band": "watch",
           "counts_toward_total": false,
-          "label": "Cancellations where AA pays supplier fees",
+          "label": "Cancellations with a contract mismatch",
           "path": "/audit-log",
           "query": {
-            "action": "b2b_cancellation.aa_loss"
+            "action": "b2b_cancellation.contract_mismatch"
           },
           "due": "none"
         }

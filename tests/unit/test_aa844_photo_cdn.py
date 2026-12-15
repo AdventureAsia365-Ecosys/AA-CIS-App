@@ -5,7 +5,8 @@
 - /content/photos/{id} redirects to the CDN with a 1-day cache, or to a presigned URL (50 min).
 - the schedule route is a POLICY write and a MACHINE_ROUTES entry (the ops-probe Lambda calls it
   with the secret and no role).
-- scheduled_status: all_ok only when every country ran that day, succeeded, with 0 errors.
+- scheduled_status: all_ok only when every active source ran that day, succeeded, with 0 errors (AA-1413: one entry
+  per Drive source; a job queued before CIS 541 is mapped to its source by folder id).
 The SQL (enqueue_scheduled, LAST_SCHEDULED_SQL) runs on real Postgres in
 tests/integration/test_aa844_photo_sync_schedule.py.
 """
@@ -117,38 +118,48 @@ def test_schedule_route_is_a_policy_write_and_a_machine_route():
     assert paths.index("/admin/photos/sync/schedule") < paths.index("/admin/photos/{photo_id}/assign")
 
 
-def _row(country, status, errors, created_at, finished=True):
-    return {"country": country, "id": f"job-{country}", "status": status, "errors": errors,
+def _row(source, status, errors, created_at, finished=True, legacy=False):
+    return {"source_id": None if legacy else source, "folder_id": f"drive-{source}" if legacy else None,
+            "id": f"job-{source}", "status": status, "errors": errors,
             "created_at": created_at, "finished_at": created_at + timedelta(minutes=5) if finished else None}
 
 
-def test_scheduled_status_all_ok_only_when_every_country_ran_clean():
+SOURCES = [{"id": "A", "label": "Zz A", "country": "Aland", "drive_id": "drive-A"},
+           {"id": "B", "label": "Zz B", "country": "Aland", "drive_id": "drive-B"}]
+
+
+def test_scheduled_status_all_ok_only_when_every_source_ran_clean():
     day = datetime(2026, 10, 21, 21, 0, tzinfo=timezone.utc)
-    countries = ["A", "B"]
-    assert photo_sync_job.scheduled_status([], countries) is None
+    assert photo_sync_job.scheduled_status([], SOURCES) is None
 
-    ok = photo_sync_job.scheduled_status([_row("A", "succeeded", 0, day), _row("B", "succeeded", 0, day)], countries)
+    ok = photo_sync_job.scheduled_status([_row("A", "succeeded", 0, day), _row("B", "succeeded", 0, day)], SOURCES)
     assert ok["day"] == "2026-10-21" and ok["all_ok"] is True
-    assert [c["country"] for c in ok["countries"]] == countries
+    assert [c["source_id"] for c in ok["countries"]] == ["A", "B"]           # two sources of one country, both listed
+    assert [c["country"] for c in ok["countries"]] == ["Aland", "Aland"]
 
-    errs = photo_sync_job.scheduled_status([_row("A", "succeeded", 0, day), _row("B", "succeeded", 2, day)], countries)
+    errs = photo_sync_job.scheduled_status([_row("A", "succeeded", 0, day), _row("B", "succeeded", 2, day)], SOURCES)
     assert errs["all_ok"] is False
 
     # A failed job has no result -> errors NULL -> not ok.
     failed = photo_sync_job.scheduled_status(
-        [_row("A", "succeeded", 0, day), _row("B", "failed", None, day)], countries)
+        [_row("A", "succeeded", 0, day), _row("B", "failed", None, day)], SOURCES)
     assert failed["all_ok"] is False and failed["countries"][1]["status"] == "failed"
 
     # B's latest scheduled job is from the day before: listed as not run that day.
     stale = photo_sync_job.scheduled_status(
-        [_row("A", "succeeded", 0, day), _row("B", "succeeded", 0, day - timedelta(days=1))], countries)
+        [_row("A", "succeeded", 0, day), _row("B", "succeeded", 0, day - timedelta(days=1))], SOURCES)
     assert stale["all_ok"] is False
-    assert stale["countries"][1] == {"country": "B", "status": None, "errors": None, "job_id": None,
-                                     "finished_at": None}
+    assert stale["countries"][1] == {"source_id": "B", "label": "Zz B", "country": "Aland", "status": None,
+                                     "errors": None, "job_id": None, "finished_at": None}
+
+    # A job queued before CIS 541 (folders payload) counts for the source of its folder.
+    legacy = photo_sync_job.scheduled_status(
+        [_row("A", "succeeded", 0, day, legacy=True), _row("B", "succeeded", 0, day)], SOURCES)
+    assert legacy["all_ok"] is True
 
 
-def test_scheduled_payload_is_one_incremental_country_per_job():
-    # The shape enqueue_scheduled sends: run() reads folders, trigger and match_destinations from it.
+def test_scheduled_payload_is_one_incremental_source_per_job():
+    # The shape enqueue_scheduled sends: run() reads source_id, trigger and match_destinations from it.
     assert photo_sync_job.SCHEDULE_CREATED_BY == "scheduler:photo-sync"
-    assert photo_sync_job.SCHEDULE_KEY_PREFIX == "photo_sync:schedule:"
-    assert len({S.country_slug(f["country"]) for f in S.CON_FOLDERS}) == len(S.CON_FOLDERS)
+    assert photo_sync_job.schedule_key("s-1", "2026-12-12") == "photo_sync:s-1:2026-12-12"
+    assert not hasattr(S, "CON_FOLDERS")                     # AA-1413: no folder list in the code

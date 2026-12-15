@@ -45,6 +45,8 @@ SAMPLES = [
     ("admin_content_quality", "PATCH", "/admin/content-quality/place-cards/{card_id}", {}),
     ("admin_tenant_compliance", "POST", "/admin/tenant-qa/compliance/{flag_id}/release", {"reason": "ok"}),  # AA-1039
     ("admin_photos", "POST", "/admin/photos/{photo_id}/assign", {}),
+    ("admin_photo_sources", "GET", "/admin/photos/sources", None),                         # AA-1413 (a read)
+    ("admin_photo_sources", "POST", "/admin/photos/sources/{source_id}/sync", None),       # AA-1413 photos.bulk
     ("admin_places", "POST", "/admin/places/backfill", {"limit": 999}),
     ("admin_supply_content", "POST", "/admin/supply-content/{entity_id}/versions/{version_id}/publish", None),
     ("admin_segment_research", "POST", "/admin/segment-research/run", {}),

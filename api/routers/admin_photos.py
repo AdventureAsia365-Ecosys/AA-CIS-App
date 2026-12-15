@@ -19,6 +19,7 @@ Admin (`/admin/photos`, behind the admin BFF):
   - GET  /import/template?country= — AA-1367: the photo import sheet (.xlsx, base64) of one country, prefilled.
   - POST /import                  — AA-1367: {file_base64, dry_run: true}: check the sheet (DRY RUN, 0 writes) or
                                      apply it (refused while a row has an error; idempotent).
+  - /sources …                    — AA-1413 (CIS 541): the Drive source registry, in api/routers/admin_photo_sources.py.
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
 the TripPlanner (`cover_image_url`, `og:image`) and the Booking admin use (API Gateway `/content/*`
@@ -59,7 +60,7 @@ router = APIRouter(prefix="/admin/photos", tags=["admin-photos"],
                    dependencies=[Depends(verify_admin_secret), Depends(staff_policy)])
 public_router = APIRouter(prefix="/content/photos", tags=["photos"])
 
-STATUSES = ("matched", "unmatched", "rejected", "error")
+STATUSES = ("matched", "unmatched", "rejected", "error", "gone")   # gone: AA-1413 (CIS 541), no longer in Drive
 _s3 = None
 
 
@@ -156,6 +157,7 @@ async def summary(request: Request):
                    count(*) FILTER (WHERE status = 'unmatched') AS unmatched,
                    count(*) FILTER (WHERE status = 'rejected') AS rejected,
                    count(*) FILTER (WHERE status = 'error') AS errors,
+                   count(*) FILTER (WHERE status = 'gone') AS gone,
                    count(DISTINCT tour_folder) AS tour_folders,
                    count(DISTINCT tour_id) FILTER (WHERE status = 'matched' AND tour_id IN (SELECT tour_id FROM served))
                        AS tours_covered,
@@ -178,23 +180,28 @@ async def summary(request: Request):
         from services.jobs.photo_sync_job import last_scheduled
         scheduled = await last_scheduled(conn)
         coverage = await cover_coverage(conn)
+        # AA-1413: the active Drive sources per country (the registry replaced the hard-coded folder list)
+        sources = {r["country"]: r["n"] for r in await conn.fetch(
+            """SELECT c.name AS country, count(*) AS n FROM shared.drive_source s
+                 JOIN shared.countries c ON c.iso2 = s.country_iso2 WHERE s.active GROUP BY c.name""")}
     # S207 redesign: every country with active tours is listed, with or without photos yet.
     by_country = {r["country"]: dict(r) for r in rows}
-    empty = {"photos": 0, "with_tour": 0, "with_destination": 0, "unmatched": 0, "rejected": 0, "errors": 0,
+    empty = {"photos": 0, "with_tour": 0, "with_destination": 0, "unmatched": 0, "rejected": 0, "errors": 0, "gone": 0,
              "tour_folders": 0, "tours_covered": 0, "with_file": 0, "with_medium": 0, "source_bytes": 0, "manual": 0,
              "last_synced": None}
-    from services.photos.sync import CON_FOLDERS
     countries = []
-    for c in sorted(set(by_country) | set(tours)):
+    for c in sorted(set(by_country) | set(tours) | set(sources)):
         d = by_country.get(c) or {"country": c, **empty}
         d["last_synced"] = d["last_synced"].isoformat() if d["last_synced"] else None
         d["source_bytes"] = int(d["source_bytes"] or 0)
         d["destinations"], d["destinations_with_cover"] = covers.get(c, (0, 0))
         d["active_tours"] = tours.get(c, 0)
-        d["has_drive_folder"] = any(f["country"] == c for f in CON_FOLDERS)
+        d["drive_sources"] = sources.get(c, 0)
+        d["has_drive_folder"] = d["drive_sources"] > 0
         countries.append(d)
-    keys = ("photos", "with_file", "with_medium", "with_tour", "unmatched", "rejected", "errors", "tours_covered",
-            "active_tours", "source_bytes", "destinations", "destinations_with_cover", "manual", "tour_folders")
+    keys = ("photos", "with_file", "with_medium", "with_tour", "unmatched", "rejected", "errors", "gone",
+            "tours_covered", "active_tours", "source_bytes", "destinations", "destinations_with_cover", "manual",
+            "tour_folders")
     totals = {k: sum(int(d[k] or 0) for d in countries) for k in keys}
     # AA-1345: the totals count the cover travellers see (cover_coverage, the My work tile's number): a tour with
     # photos in two country folders counts once, a hand-made tour's picked cover counts, a photo with no rendition not
@@ -315,27 +322,39 @@ async def tours(request: Request, country: str):
 
 
 class SyncRequest(BaseModel):
-    countries: Optional[list[str]] = None   # subset of the CON folders; None = all
-    limit: Optional[int] = None             # images per folder (trial runs)
+    countries: Optional[list[str]] = None   # the active sources of these countries; None = every active source
+    source_ids: Optional[list[str]] = None  # AA-1413: these sources (active or not); wins over countries
+    limit: Optional[int] = None             # images per source (trial runs; never marks a file gone)
     dry_run: bool = False
     match_destinations: bool = False        # True: also re-match the automatic rows that have a destination
 
 
-@router.post("/sync", summary="Enqueue a photo_sync job")
+@router.post("/sync", summary="Enqueue photo_sync jobs (one per Drive source)")
 async def sync(body: SyncRequest, request: Request, x_admin_secret: str = Header(None),
                x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
-    from services.photos.sync import CON_FOLDERS
-    from shared.jobs.registry import enqueue
-    folders = [f for f in CON_FOLDERS if not body.countries or f["country"] in body.countries]
-    if not folders:
-        raise HTTPException(status_code=422, detail="no CON photo folder for those countries")
-    job_id, created = await enqueue(
-        request.app.state.pool, "photo_sync",
-        {"folders": folders, "limit": body.limit, "dry_run": body.dry_run,
-         "match_destinations": body.match_destinations},
-        created_by=f"admin:{x_admin_user_id or 'unknown'}")
-    return {"job_id": job_id, "created": created, "folders": [f["country"] for f in folders]}
+    from services.photos.sources import enqueue_source_sync
+    pool = request.app.state.pool
+    if body.source_ids:
+        ids = [_uuid(i, "source_ids") for i in body.source_ids]
+        rows = await pool.fetch("""SELECT s.id::text AS id, s.label, c.name AS country FROM shared.drive_source s
+                                     JOIN shared.countries c ON c.iso2 = s.country_iso2
+                                    WHERE s.id = ANY($1::uuid[]) ORDER BY c.name, s.label""", ids)
+    else:
+        rows = await pool.fetch("""SELECT s.id::text AS id, s.label, c.name AS country FROM shared.drive_source s
+                                     JOIN shared.countries c ON c.iso2 = s.country_iso2
+                                    WHERE s.active AND ($1::text[] IS NULL OR c.name = ANY($1::text[]))
+                                    ORDER BY c.name, s.label""", body.countries or None)
+    if not rows:
+        raise HTTPException(status_code=422, detail="no Drive source for those countries: add one in Photos > Sources")
+    payload = {"limit": body.limit, "dry_run": body.dry_run, "match_destinations": body.match_destinations}
+    jobs = []
+    for r in rows:
+        job_id, created = await enqueue_source_sync(pool, r["id"], payload, x_admin_user_id)
+        jobs.append({"source_id": r["id"], "label": r["label"], "country": r["country"], "job_id": job_id,
+                     "created": created})
+    return {"job_id": jobs[0]["job_id"], "created": any(j["created"] for j in jobs), "jobs": jobs,
+            "folders": sorted({r["country"] for r in rows})}
 
 
 @router.post("/sync/schedule", summary="Daily: enqueue one photo_sync job per country (scheduler)")
@@ -433,7 +452,7 @@ FOLDER_ASSIGN_SQL = """
            destination_match_source = CASE WHEN tour_id IS DISTINCT FROM $3::uuid
                                                 AND destination_match_source IS DISTINCT FROM 'manual'
                                            THEN NULL ELSE destination_match_source END
-     WHERE country = $1 AND folder_path = $2 AND status <> 'rejected' AND id <> $4::uuid
+     WHERE country = $1 AND folder_path = $2 AND status <> 'rejected' AND status <> 'gone' AND id <> $4::uuid
 """
 
 
@@ -476,9 +495,12 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
     pool = request.app.state.pool
     async with pool.acquire() as conn:
         photo = await conn.fetchrow(
-            "SELECT country, folder_path FROM shared.place_photo WHERE id = $1::uuid", pid)
+            "SELECT country, folder_path, status FROM shared.place_photo WHERE id = $1::uuid", pid)
         if not photo:
             raise HTTPException(status_code=404, detail="photo not found")
+        if photo["status"] == "gone" and not body.reject:
+            # AA-1413: the file is no longer in its Drive source; matching it would put it back in the catalogue
+            raise HTTPException(status_code=409, detail="This photo is no longer in Google Drive")
         if tour_id and not await conn.fetchval(
                 "SELECT 1 FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid AND country = $2",
                 tour_id, photo["country"]):

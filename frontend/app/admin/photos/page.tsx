@@ -15,6 +15,8 @@
 // Tours tab on the live tours without a cover (GET /admin/photos/tour-coverage?cover=missing), with their number, the
 // tile's own (same served set and cover test as its count). Read with useSearchParams, so a client-side click from
 // Today filters as a typed address does.
+// AA-1413 (CIS 541): tab Sources (SourcesPanel): the Google Drive folders the sync reads, added by pasting a link (no
+// deploy); the daily sync is one job per source, so the daily line lists sources; a file deleted in Drive is "gone".
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +29,7 @@ import {
 } from "../../_kit";
 import { PH } from "./messages";
 import { PhotoImportPanel } from "./PhotoImportPanel";
+import { SourcesPanel } from "./SourcesPanel";
 
 type CountryRow = {
   country: string; photos: number; with_file: number; with_tour: number; with_destination: number;
@@ -37,8 +40,11 @@ type CountryRow = {
 type Totals = Record<"photos" | "with_file" | "with_tour" | "unmatched" | "rejected" | "errors" | "tours_covered" |
   "active_tours" | "source_bytes" | "destinations" | "destinations_with_cover" | "manual" | "tour_folders", number>;
 type LastJob = { id: string; status: string; error: string | null; created_at: string | null; finished_at: string | null };
-// AA-844: the daily scheduled sync (one job per country), latest UTC day it ran.
-type ScheduledCountry = { country: string; status: string | null; errors: number | null; job_id: string | null; finished_at: string | null };
+// AA-844: the daily scheduled sync, latest UTC day it ran. AA-1413: one entry per Drive source (label + country).
+type ScheduledCountry = {
+  source_id?: string; label?: string; country: string; status: string | null; errors: number | null;
+  job_id: string | null; finished_at: string | null;
+};
 type LastScheduled = { day: string; countries: ScheduledCountry[]; all_ok: boolean };
 type Photo = {
   id: string; country: string; folder_path: string; tour_folder: string | null; file_name: string;
@@ -54,17 +60,18 @@ type TourCov = { tour_id: string; src_name: string; country: string; duration: s
 type Option = { id: string; name: string };
 
 const STATUS_COLOR: Record<string, Tone> = {
-  matched: "success", unmatched: "warning", rejected: "neutral", error: "danger",
+  matched: "success", unmatched: "warning", rejected: "neutral", error: "danger", gone: "neutral",
 };
 const PAGE = 120;
 // Tab labels and photo status words are message keys (messages.ts); the status filter value stays the API code.
 const TABS = [
   { key: "overview", label: "tabOverview" }, { key: "tours", label: "tabTours" },
   { key: "folders", label: "tabFolders" }, { key: "gallery", label: "tabGallery" },
-  { key: "import", label: "tabImport" },
+  { key: "sources", label: "tabSources" }, { key: "import", label: "tabImport" },
 ] as const;
-const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "statusRejected" | "statusError"> = {
+const STATUS_LABEL: Record<string, "statusMatched" | "statusUnmatched" | "statusRejected" | "statusError" | "statusGone"> = {
   matched: "statusMatched", unmatched: "statusUnmatched", rejected: "statusRejected", error: "statusError",
+  gone: "statusGone",
 };
 
 // AA-1393: the Import sheet tab and the Sync / Match places controls are bulk jobs (photos.bulk).
@@ -209,7 +216,7 @@ function ToursTable({ tours }: { tours: TourCov[] }) {
 }
 
 // The tabs a link may open (?tab=); the Import sheet tab is opened by hand only.
-const LINK_TABS = ["overview", "tours", "folders", "gallery"];
+const LINK_TABS = ["overview", "tours", "folders", "gallery", "sources"];
 
 /** The tab and the cover filter a link asks for (?tab=, ?cover=missing). */
 function usePhotosLink() {
@@ -447,9 +454,9 @@ function PhotosPage() {
                   </div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }}>
                     {lastScheduled.countries.map(c => (
-                      <span key={c.country} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.sm}`,
+                      <span key={c.source_id ?? c.country} style={{ display: "inline-flex", alignItems: "center", gap: SPACE.xs, padding: `${SPACE.xs} ${SPACE.sm}`,
                                                      border: `1px solid ${K.line}`, borderRadius: 8, maxWidth: "100%" }}>
-                        {c.country}
+                        {c.label ?? c.country}
                         <Badge tone={c.status === "succeeded" ? (c.errors ? "warning" : "success") : c.status === "failed" ? "danger" : c.status ? "warning" : "neutral"}>
                           {c.status ?? t("notRun")}
                         </Badge>
@@ -534,6 +541,8 @@ function PhotosPage() {
         )}
 
         {tab === "import" && <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>}
+
+        {tab === "sources" && <SourcesPanel mayBulk={mayBulk} country={country} />}
 
         {tab === "gallery" && (
           <>

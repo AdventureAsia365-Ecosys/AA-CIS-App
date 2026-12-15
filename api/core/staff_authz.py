@@ -576,10 +576,9 @@ POLICY: dict[tuple[str, str], Any] = {
     **{("POST", "/admin/platform/compliance" + p): COMPLIANCE_WRITE for p in ("/refresh", "/exceptions", "/reviews", *(f"/exceptions/{{exception_id}}/{a}" for a in ("approve", "reject", "revoke")))},  # noqa: E501 — AA-1170 refresh, AA-1173 maker-checker
     # ── admin_photos — Drive sync + assignment (Photos page). AA-1393: bulk jobs photos.bulk (admin, content_lead)
     ("POST", "/admin/photos/sync"): PHOTOS_BULK, ("POST", "/admin/photos/sync/schedule"): PHOTOS_BULK,  # AA-844 daily
-    ("POST", "/admin/photos/medium-backfill"): PHOTOS_BULK,   # AA-995, 960 w rendition backfill
-    ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,   # AA-671 S257, photo -> place of its tour
-    ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE,
-    ("POST", "/admin/photos/import"): PHOTOS_BULK,   # AA-1367, photo import sheet (DRY RUN by default)
+    ("POST", "/admin/photos/medium-backfill"): PHOTOS_BULK, ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,
+    ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE, ("POST", "/admin/photos/import"): PHOTOS_BULK,  # AA-1367
+    **{(m, "/admin/photos/sources" + p): PHOTOS_BULK for m, p in (("POST", ""), ("POST", "/preview"), ("PATCH", "/{source_id}"), ("POST", "/{source_id}/sync"))},  # noqa: E501 — AA-1413 (CIS 541) Drive sources: preview, add, change, Sync now (the GET list is a read); AA-995 backfill, AA-671 destination match
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,
     # admin_places — AA-847 content-validity fixes (precision / hide / merge destinations; audit + undo)

@@ -210,7 +210,7 @@ class Worker:
         self._last_hold_seen_db = None
 
     def caps(self) -> dict[str, int]:
-        return {name: k.concurrency for name, k in kinds().items()}
+        return {name: k.cap() for name, k in kinds().items()}   # AA-1413: JobKind.cap() reads a settings-driven cap
 
     def background_reserve(self) -> int:
         return background_reserve_for(self.max_parallel)
