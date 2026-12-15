@@ -44,7 +44,7 @@ import { useContentPublishMode } from "../../_kit/useSessionAccess";
 import { modeRefusal } from "@/lib/publishRefusal";
 import { AssignControls } from "./AssignControls";
 import { PolicyCell, RewordedCopyNote } from "./PolicyPassages";
-import { assignEmpty, assignForStatus, closedForStatus, closedFromSearch, statusFromSearch, wouldPublishFromSearch,
+import { assignForStatus, closedForStatus, closedFromSearch, queueEmpty, statusFromSearch, wouldPublishFromSearch,
 } from "@/lib/reviewPolicy";
 import { ApproveWouldPublish, WouldPublishBadge, WouldPublishFilter } from "./WouldPublish";
 import { A } from "./assign.messages";
@@ -165,6 +165,14 @@ function ApproveButton({ refused, ok, busy, label, onApprove }: {
   return <Button variant={ok ? "primary" : "ghost"} size="sm" disabled={!ok || busy} onClick={onApprove}>{label}</Button>;
 }
 
+/** The queue's empty state in the page's language (lib/reviewPolicy queueEmpty picks the message). */
+function useQueueEmpty(assign: string, f: Parameters<typeof queueEmpty>[1]): { title: string; body: string } {
+  const t = useT(M);
+  const ta = useT(A);
+  const e = queueEmpty(assign, f);
+  return e.from === "assign" ? { title: ta(e.title), body: ta(e.body) } : { title: t(e.title), body: t(e.body) };
+}
+
 function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const bands = useScoreBands();
   const passLine = usePassLine();
@@ -214,11 +222,12 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
   const setPolicy = (v: string) => { setPolicyRaw(v); setPageIndex(0); };
   const setAssign = (v: string) => { setAssignRaw(v); setPageIndex(0); };
   const setWouldPublish = (v: boolean) => { setWouldPublishRaw(v); setPageIndex(0); };
-  const emptyCopy = assignEmpty(filterAssign);
   const [assignTarget, setAssignTarget] = useState<AssignTarget | null>(null);
   const [clearOnAssign, setClearOnAssign] = useState<(() => void) | null>(null);
   // Deep-link ?tour_id= from Master Content ("N failed" badge), from the same link.
   const [tourFilter, setTourFilter] = useState<string | null>(link.tourId);
+  const empty = useQueueEmpty(filterAssign, { wouldPublish: filterWouldPublish, country: filterCountry,
+    score: filterScore, policy: filterPolicy, tourId: tourFilter, closed: filterClosed });
   const router = useRouter();
   const [regenItems, setRegenItems] = useState<ReviewItem[]>([]);
   // AA-916 — the Reject / Dismiss waiting for its reason chip
@@ -631,9 +640,10 @@ function ReviewQueueInner({ link }: { link: ReviewLink }) {
             setPageSize(ps);
           },
         }}
-        // S309 UAT F6: under a reviewer filter the empty state says what that filter found nothing of
-        emptyTitle={emptyCopy ? ta(emptyCopy.title) : t("emptyTitle")}
-        emptyDescription={emptyCopy ? ta(emptyCopy.body) : t("emptyBody")}
+        // S309 UAT F6: under a reviewer filter the empty state says what that filter found nothing of; AA-1406 F4:
+        // then the would-publish filter and any other filter (lib/reviewPolicy queueEmpty)
+        emptyTitle={empty.title}
+        emptyDescription={empty.body}
         // AA-601 — the Tour column is capped (names ellipsize) so the 4-button Actions cell fits a
         // 1440px screen; narrower screens scroll the table inside its wrapper.
         // S248 AA-760 — the filter group wraps: at 400 px the three selects + Refresh (~480 px) ran past

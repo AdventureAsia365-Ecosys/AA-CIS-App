@@ -73,6 +73,10 @@ export interface SettingDefinition {
   enforced: boolean;
   /** null = no guide yet (CI fails on it: CIS here, AA-Partner guides.json for CRM keys; TripPlanner may lack one). */
   guide?: SettingGuide | null;
+  /** AA-1410: a raise of this key needs a second administrator, whatever two-person approval says (the money limits
+   *  of custom-role S1 runs); `loosen_order` = an enum's values from strict to loose. Missing on an older API. */
+  second_person_to_loosen?: boolean;
+  loosen_order?: string[] | null;
 }
 
 /** AA-1096 (S280): an approved tenant value in force of a tenant-scoped key (the list's tenant_overrides). */
@@ -530,9 +534,29 @@ export function tenantProposals(item: Pick<SettingItem, "proposals">): SettingRo
 }
 
 /** May the change dialog approve at once? Not while two-person approval is on, unless the key needs one approval
- *  only (the server checks the second person only for maker_checker keys). */
-export function canApplyAtOnce(item: Pick<SettingDefinition, "approval">, twoPerson: boolean): boolean {
+ *  only (the server checks the second person only for maker_checker keys). AA-1410 (S313 live finding): never for a
+ *  change `loosens` says raises a key whose raise needs a second administrator (the API answers 409
+ *  second_person_required to a self-approval). */
+export function canApplyAtOnce(item: Pick<SettingDefinition, "approval">, twoPerson: boolean,
+  loosening = false): boolean {
+  if (loosening) return false;
   return !twoPerson || item.approval === "single";
+}
+
+/** AA-1410: does changing `item` from `before` (the value in force) to `after` (the form's value) raise a key whose
+ *  raise needs a second administrator (the server's s1_custom_role_settings.loosens: a higher number, an enum value
+ *  later in `loosen_order`)? A value it cannot read counts as a raise, like the server. Pure. */
+export function loosens(item: Pick<SettingDefinition, "second_person_to_loosen" | "loosen_order">,
+  before: unknown, after: unknown): boolean {
+  if (!item.second_person_to_loosen) return false;
+  const order = item.loosen_order;
+  if (order && order.length) {
+    const rank = (v: unknown) => { const i = order.indexOf(String(v)); return i < 0 ? order.length : i; };
+    return rank(after) > rank(before);
+  }
+  const a = Number(after), b = Number(before);
+  if (after === null || after === undefined || after === "" || !Number.isFinite(a) || !Number.isFinite(b)) return true;
+  return a > b;
 }
 
 /** What the last-change cell says beside its row: "rejected" (the CRM still lists rejections), "scheduled" (an

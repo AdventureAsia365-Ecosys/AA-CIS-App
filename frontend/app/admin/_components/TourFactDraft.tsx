@@ -9,22 +9,30 @@
 // Publish is off (the API refuses it too, 409 fact_draft_hand_made); Discard stays. AA-1181 d: the facts draft of a
 // published hand-made tour (``kind`` workspace, saved in the content workspace) is shown and published here too.
 // AA-1217: Discard asks in the kit ConfirmModal, not the browser's confirm().
+// AA-1407 PR 3: a writer whose Publish goes to an approver sends the draft for approval (HandOver: Send while its checks
+// pass, Withdraw); an approver is warned when the draft changed since it was sent.
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  K, Badge, Button, DataTable, useAdminIdentity, useConfirm, useT, useToast, type ColumnDef, type Translator, SPACE, TYPE,
+  K, Badge, Button, DataTable, useAdminIdentity, useCanWrite, useConfirm, useT, useToast, type ColumnDef, type Translator,
+  SPACE, TYPE,
 } from "../../_kit";
 import { FACT_DRAFT_HAND_MADE, refusalText } from "@/lib/factDraftErrors";
 import { factDraftApi, factDraftPublishUrl } from "@/lib/contentWorkspace";
 import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { can } from "@/lib/rbac";
+import type { SendProblem, SentMark } from "@/lib/handOver";
 import { ApprovalNote } from "./ApprovalNote";
+import { mayHandOver } from "./DraftSendControl";
+import { HandOver, SentWarning } from "./HandOver";
 import { D } from "./tourDraft.messages";
 
 interface FactField { field: string; before: unknown; after: unknown; current: unknown; stale: boolean }
 interface FactDraft {
   id: number; author: string; reason: string; stale: string[]; fields: FactField[]; kind?: "sheet" | "workspace";
   version?: string | null;   // a content workspace draft: the version a publish carries (AA-1181 d)
+  sent_for_approval?: SentMark | null;   // AA-1407 PR 3
+  send_problem?: SendProblem | null;
 }
 interface FactState {
   draft: FactDraft | null; two_person_publish: boolean; price_editable: boolean; hand_made?: boolean;
@@ -75,6 +83,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   const { state, reload } = useFactDraft(tourId);
   const [busy, setBusy] = useState(false);
   const { confirm, confirmDialog } = useConfirm();
+  const canEdit = useCanWrite("content.write");
   const draft = state?.draft;
   if (!state || !draft) return null;
 
@@ -104,6 +113,7 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
   // AA-1407: a Publish the API would refuse is replaced by who approves (the server's publish_refusal)
   const holdsPublish = holdsPublishCap(role);
   const refusal = noteRefusal(holdsPublish, state.publish_refusal);
+  const canPublish = showPublish(holdsPublish, state.publish_refusal);
   return (
     <div style={{ border: `1px solid ${K.line}`, borderRadius: 8, padding: `${SPACE.md} ${SPACE.lg}`, marginBottom: SPACE.lg }}>
       {confirmDialog}
@@ -112,8 +122,9 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
       <FactNotes state={state} draft={draft} t={t} />
       <DataTable<FactField> tableId="tour-fact-draft" data={draft.fields} columns={columns} getRowId={f => f.field}
         searchable={false} paginate={false} compact />
+      <SentWarning mark={draft.sent_for_approval} canPublish={canPublish} testId="fact-draft-sent-warning" />
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: SPACE.sm }}>
-        {showPublish(holdsPublish, state.publish_refusal) ? (
+        {canPublish ? (
           <Button variant="primary" disabled={publishOff} onClick={() => act("POST", t("factPublished"))}>
             {t("factPublish")}
           </Button>
@@ -121,6 +132,11 @@ export default function TourFactDraft({ tourId }: { tourId: string }) {
         {can(role, "content.write") ? (
           <Button variant="secondary" disabled={busy} onClick={() => discard()}>{t("factDiscard")}</Button>
         ) : null}
+      </div>
+      <div style={{ marginTop: SPACE.sm }}>
+        <HandOver kind="facts" ids={{ tourId }} mark={draft.sent_for_approval} problem={draft.send_problem}
+          canSend={mayHandOver(canEdit, canPublish, state.publish_refusal)} dirty={false} idle={!busy}
+          onDone={() => reload()} testId="fact-draft-hand-over" />
       </div>
       {refusal && (
         <ApprovalNote code={refusal} serverMessage={state.publish_refusal_message} testId="fact-draft-approval-note" />

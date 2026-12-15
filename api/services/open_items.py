@@ -87,7 +87,11 @@ def queue_fields(group: str, count: Optional[int], oldest_at: Optional[datetime]
 
 
 def due_fields(group: str, due: Optional[datetime], now: datetime) -> dict:
-    """band, severity and due_at of a queue whose earliest due time is ``due``."""
+    """band, severity and due_at of a queue whose earliest due time is ``due``. AA-1406 F3 (S313): a watch queue
+    shows no due time, even when its rows carry their own deadline (the writer's "Review Queue: ready to review"
+    rows are another person's to decide; a date there read as her deadline)."""
+    if BASE_BAND.get(group) == "watch":
+        due = None
     band = band_of(group, due, now)
     return {"band": band, "severity": SEVERITY[band], "due_at": due}
 
@@ -102,8 +106,11 @@ def mixed_due(own_earliest: Optional[datetime], oldest_undated: Optional[datetim
 
 def item_out(group: str, sla_hours: Optional[int], now: datetime, *, ident: str, label: str, href: str,
              entered: Optional[datetime], type_: str, own_due: Optional[datetime] = None) -> dict:
-    """One item; ``own_due`` (the row's own deadline, S309 F2) wins over its entry plus the queue's allowed hours."""
+    """One item; ``own_due`` (the row's own deadline, S309 F2) wins over its entry plus the queue's allowed hours.
+    AA-1406 F3: an item of a watch queue has no due time (it is not the viewer's to act on)."""
     due = own_due if own_due is not None else due_at(entered, sla_hours)
+    if BASE_BAND.get(group) == "watch":
+        due = None
     age = int((now - entered).total_seconds()) if entered is not None else None
     return {"id": ident, "label": label, "type": type_, "href": href, "entered_at": entered,
             "age_s": max(0, age) if age is not None else None, "due_at": due, "band": band_of(group, due, now)}

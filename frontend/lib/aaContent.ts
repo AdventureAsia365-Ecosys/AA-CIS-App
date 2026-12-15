@@ -15,6 +15,7 @@
 // AA-994: labels and sentences here are English; the Vietnamese twins are in lib/aaContent.messages.ts and the page
 // passes them (`AA_WORDS_MESSAGES[lang]`, the UI language for country names) as the optional last argument.
 
+import type { SendProblem, SentMark } from "./handOver";
 export const AA_CONTENT_API = "/api/admin/aa-content";
 
 // ── vocabulary (validate.py KINDS / LOCALES, store.py STATUSES) ─────────────────────────────────────────────────
@@ -139,6 +140,9 @@ export interface AaItem {
   updated_at: string;
   /** Newest first. */
   versions: AaVersion[];
+  /** AA-1407 PR 3: the draft's send mark and why Send would be refused now; missing on an older API. */
+  sent_for_approval?: SentMark | null;
+  send_problem?: SendProblem | null;
 }
 
 export interface AaListRow {

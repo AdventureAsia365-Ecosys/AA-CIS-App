@@ -39,6 +39,9 @@ async def conn():
     try:
         await c.execute(migration_body(275))          # other modules re-create cis_app (its grants go with it)
         await c.execute("GRANT USAGE ON SCHEMA gold_aa_internal TO cis_app")   # 244 on Dev; the replay skips it
+        # AA-1407 PR 3: an item read carries its draft's send mark (acp_shared.audit_log; cis_app reads it on Dev)
+        await c.execute("GRANT USAGE ON SCHEMA acp_shared TO cis_app")
+        await c.execute("GRANT SELECT ON acp_shared.audit_log TO cis_app")
         await c.execute("SET LOCAL ROLE cis_app")
         yield c
     finally:

@@ -225,6 +225,12 @@ def test_content_work_routes_are_the_every_staff_pages():
         "/admin/quality/thresholds",                                      # S279 L2: the score views' bands
         "/admin/my-work/summary",                                         # AA-1156: My work (tiles by capability)
         "/admin/my-work/content-to-publish", "/admin/tours/{tour_id}/draft/send",   # AA-1406: Send for approval
+        # AA-1407 PR 3: Send for approval on the other drafts, and Withdraw (a mark, never a publish)
+        "/admin/tours/{tour_id}/draft/withdraw", "/admin/tours/{tour_id}/fact-draft/send",
+        "/admin/tours/{tour_id}/fact-draft/withdraw", "/admin/aa-content/{content_id}/draft/send",
+        "/admin/aa-content/{content_id}/draft/withdraw",
+        "/admin/supply-content/{entity_id}/versions/{version_id}/send",
+        "/admin/supply-content/{entity_id}/versions/{version_id}/withdraw",
         "/admin/docs/manifest", "/admin/docs/page", "/admin/docs/asset",  # AA-1133 B7: docs.read (every role)
         "/admin/docs/search", "/admin/docs/feedback",                     # (GET feedback is ops.read: POST here)
         "/v1/pipeline/review-queue/{review_id}/approve",

@@ -27,8 +27,9 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
-from api.routers.admin_pipeline import drafts  # noqa: E402
+from api.routers.admin_pipeline import drafts, fact_drafts, tour_detail  # noqa: E402
 from services.content_generation import to_publish  # noqa: E402
+from services.quality import policy_review  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
@@ -59,7 +60,8 @@ async def conn():
     tr = c.transaction()
     await tr.start()
     try:
-        with patch.object(drafts, "verify_admin_secret", MagicMock()):
+        with patch.object(drafts, "verify_admin_secret", MagicMock()), \
+                patch.object(fact_drafts, "verify_admin_secret", MagicMock()):
             yield c
     finally:
         await tr.rollback()
@@ -91,8 +93,23 @@ async def _save(conn, tour_id: str, summary: str, *, user=WRITER) -> dict:
         fields={"aa_summary": summary}, reason="zz a calmer summary"))
 
 
-async def _send(conn, tour_id: str, *, user=WRITER) -> dict:
+async def _send(conn, tour_id: str, *, user=WRITER, checked: bool = True) -> dict:
+    """Send the open wording draft; ``checked``: its Run checks passed first (AA-1407 PR 3: Send needs them)."""
+    if checked:
+        await conn.execute("UPDATE silver_aa_internal.generated_content SET revalidate_passed = true "
+                           "WHERE tour_id = $1::uuid AND status = 'draft' AND origin = 'human'", tour_id)
     return await drafts.send_tour_draft(tour_id, _request(conn, user=user), x_admin_secret="s")
+
+
+async def _fact_draft(conn, tour_id: str) -> int:
+    return await conn.fetchval(
+        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, fields, before, after, resolutions, author, "
+        "reason, status) VALUES ($1::uuid, ARRAY['duration'], '{}'::jsonb, '{\"duration\": \"4 days\"}'::jsonb, "
+        "'{}'::jsonb, $2, 'zz the walk is now four days', 'draft') RETURNING id", tour_id, W_ACTOR)
+
+
+async def _send_facts(conn, tour_id: str, *, user=WRITER) -> dict:
+    return await fact_drafts.send_fact_draft(tour_id, _request(conn, user=user), x_admin_secret="s")
 
 
 async def _count(conn, actor=A_ACTOR, mine=False) -> int:
@@ -178,13 +195,14 @@ async def test_a_workspace_facts_save_marks_the_wording_changed(conn):
 
 
 @pytest.mark.asyncio
-async def test_every_open_fact_draft_counts(conn):
+async def test_a_fact_draft_counts_once_sent_and_a_withdraw_takes_it_back(conn):
     tour_id = await _tour(conn)
     before = await _count(conn)
-    await conn.execute(
-        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, fields, before, after, resolutions, author, "
-        "reason, status) VALUES ($1::uuid, ARRAY['duration'], '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, $2, "
-        "'zz the walk is now four days', 'draft')", tour_id, W_ACTOR)
+    draft_id = await _fact_draft(conn, tour_id)
+    assert await _count(conn) == before, "AA-1407 PR 3: an unsent fact draft waits for its writer's Send"
+    sent = await _send_facts(conn, tour_id)
+    assert sent["already_sent"] is False and sent["sent_for_approval"]["current"] is True
+    assert sent["sent_for_approval"]["by"] == W_ACTOR
     assert await _count(conn) == before + 1
     item = next(r for r in await to_publish.list_items(conn, actor=A_ACTOR, mine=False, limit=200)
                 if r["tour_id"] == tour_id)
@@ -193,6 +211,82 @@ async def test_every_open_fact_draft_counts(conn):
     # the writer's own: in her list, not in her count
     assert tour_id in await _ids(conn, actor=W_ACTOR, mine=True)
     assert tour_id not in await _ids(conn, actor=W_ACTOR, mine=False)
+    assert (await _send_facts(conn, tour_id))["already_sent"] is True
+    # a change of the draft after the send (a workspace save rewrites ``after``) takes it back
+    await conn.execute("UPDATE silver_aa_internal.raw_tour_fact_draft SET after = '{\"duration\": \"5 days\"}' "
+                       "WHERE id = $1", draft_id)
+    assert await _count(conn) == before
+    view = (await fact_drafts.get_fact_draft(tour_id, _request(conn, user=APPROVER), x_admin_secret="s"))["draft"]
+    assert view["sent_for_approval"]["current"] is False and view["send_problem"] is None
+    await _send_facts(conn, tour_id)
+    assert await _count(conn) == before + 1
+    out = await fact_drafts.withdraw_fact_draft(tour_id, _request(conn), x_admin_secret="s")
+    assert out["withdrawn"] is True and await _count(conn) == before
+    rows = await conn.fetch("SELECT action, actor FROM acp_shared.audit_log WHERE resource_type = 'content_draft' "
+                            "AND resource_id = $1 ORDER BY created_at, chain_seq", f"facts:{draft_id}")
+    assert [r["action"] for r in rows] == ["content_draft.sent_for_approval"] * 2 + ["content_draft.send_withdrawn"]
+    with pytest.raises(HTTPException) as e:
+        await fact_drafts.withdraw_fact_draft(tour_id, _request(conn), x_admin_secret="s")
+    assert e.value.status_code == 409 and e.value.detail["code"] == "not_sent"
+
+
+@pytest.mark.asyncio
+async def test_the_publish_of_a_sent_sheet_draft_records_that_it_is_the_sent_text(conn):
+    """AA-1407 PR 3 review: the note is read before the publish ends the draft (a sheet draft never changes)."""
+    tour_id = await _tour(conn)
+    draft_id = await _fact_draft(conn, tour_id)
+    await _send_facts(conn, tour_id)
+    with patch.object(tour_detail, "_source_fanout_raw", AsyncMock()):
+        pub = await fact_drafts.publish_fact_draft(tour_id, _request(conn, user=APPROVER), x_admin_secret="s")
+    assert pub["updated"] == ["duration"]
+    row = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = "
+                              "'raw_tour.sheet_draft_published' AND resource_id = $1", tour_id)
+    details = row["details"] if isinstance(row["details"], dict) else json.loads(row["details"])
+    assert row["actor"] == A_ACTOR and details["fact_draft_id"] == draft_id
+    assert details["sent_for_approval"]["sent_by"] == W_ACTOR
+    assert details["sent_for_approval"]["matches_sent"] is True, "the sent, unchanged sheet draft was published"
+
+
+@pytest.mark.asyncio
+async def test_a_stale_fact_draft_is_not_sent(conn):
+    tour_id = await _tour(conn)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, fields, before, after, resolutions, author, "
+        "reason, status) VALUES ($1::uuid, ARRAY['duration'], '{\"duration\": \"2 days\"}'::jsonb, "
+        "'{\"duration\": \"4 days\"}'::jsonb, '{}'::jsonb, $2, 'zz the walk is now four days', 'draft')",
+        tour_id, W_ACTOR)
+    with pytest.raises(HTTPException) as e:
+        await _send_facts(conn, tour_id)
+    assert e.value.status_code == 409 and e.value.detail["code"] == "checks_not_passed"
+    assert e.value.detail["problems"] == ["duration"]
+
+
+@pytest.mark.asyncio
+async def test_a_wording_draft_whose_checks_did_not_pass_is_not_sent(conn):
+    tour_id = await _tour(conn)
+    await _save(conn, tour_id, "Three calm days in Tarnwick")
+    with pytest.raises(HTTPException) as e:
+        await _send(conn, tour_id, checked=False)
+    assert e.value.status_code == 409 and e.value.detail["code"] == "checks_not_passed"
+
+
+@pytest.mark.asyncio
+async def test_withdraw_of_a_wording_draft_removes_the_mark_with_an_audit_row(conn):
+    tour_id = await _tour(conn)
+    before = await _count(conn)
+    await _save(conn, tour_id, "Three calm days in Tarnwick")
+    sent = await _send(conn, tour_id)
+    assert await _count(conn) == before + 1
+    out = await drafts.withdraw_tour_draft(tour_id, _request(conn), x_admin_secret="s")
+    assert out["withdrawn"] is True and out["draft"]["sent_for_approval"] is None
+    assert await _count(conn) == before
+    row = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = "
+                              "'tour_version.send_withdrawn' AND resource_id = $1", sent["draft"]["id"])
+    details = row["details"] if isinstance(row["details"], dict) else json.loads(row["details"])
+    assert row["actor"] == W_ACTOR and details["sent_by"] == W_ACTOR and details["was_current"] is True
+    with pytest.raises(HTTPException) as e:
+        await drafts.withdraw_tour_draft(tour_id, _request(conn), x_admin_secret="s")
+    assert e.value.status_code == 409 and e.value.detail["code"] == "not_sent"
 
 
 @pytest.mark.asyncio
@@ -237,15 +331,53 @@ async def test_a_draft_from_the_live_version_counts_while_a_newer_version_waits_
     assert tour_id in await _ids(conn, actor=W_ACTOR, mine=True)
 
 
-@pytest.mark.asyncio
-async def test_a_fact_draft_counts_on_a_tour_with_a_pending_review(conn):
-    tour_id = await _tour(conn)
-    await _pending_review(conn, tour_id, 1)
-    before = await _count(conn)
+async def _policy_hold(conn, tour_id: str) -> None:
+    """A pending elephant-riding policy row of the live version (the marker policy_review.row_is_policy_sql reads)."""
+    gc = await conn.fetchval("SELECT generated_content_id FROM gold_aa_internal.published_tours "
+                             "WHERE tour_id = $1::uuid", tour_id)
     await conn.execute(
-        "INSERT INTO silver_aa_internal.raw_tour_fact_draft (tour_id, fields, before, after, resolutions, author, "
-        "reason, status) VALUES ($1::uuid, ARRAY['duration'], '{}'::jsonb, '{}'::jsonb, '{}'::jsonb, $2, "
-        "'zz the walk is now four days', 'draft')", tour_id, W_ACTOR)
+        "INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, failure_summary, "
+        "score_overall, review_status, escalate_detail) VALUES ($1::uuid, $2, $3, $4, 4.0, 'pending', $5::jsonb)",
+        tour_id, gc, MASTER, policy_review.SUMMARY_PREFIX, policy_review.MARKER_JSON)
+
+
+@pytest.mark.asyncio
+async def test_a_fact_draft_of_a_policy_held_tour_is_not_counted(conn):
+    """AA-1406 F1 (S313): the first cut counted it (test_a_fact_draft_counts_on_a_tour_with_a_pending_review)."""
+    tour_id = await _tour(conn)
+    await _fact_draft(conn, tour_id)
+    await _send_facts(conn, tour_id)
+    assert tour_id in await _ids(conn)
+    await _policy_hold(conn, tour_id)
+    assert tour_id not in await _ids(conn), "an elephant-riding hold is the business owner's first"
+    assert tour_id in await _ids(conn, actor=W_ACTOR, mine=True), "the writer still sees what she sent"
+
+
+@pytest.mark.asyncio
+async def test_a_wording_draft_from_another_version_of_a_policy_held_tour_is_not_counted(conn):
+    tour_id = await _tour(conn)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_summary, "
+        "status) VALUES ($1::uuid, $2, 2, 'Tarnwick Valley Walk', 'Three slow days', 'hitl')", tour_id, MASTER)
+    gc2 = await conn.fetchval("SELECT id FROM silver_aa_internal.generated_content WHERE tour_id = $1::uuid "
+                              "AND version_num = 2", tour_id)
+    await conn.execute(
+        "INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, failure_summary, "
+        "score_overall, review_status, escalate_detail) VALUES ($1::uuid, $2, $3, $4, 4.0, 'pending', $5::jsonb)",
+        tour_id, gc2, MASTER, policy_review.SUMMARY_PREFIX, policy_review.MARKER_JSON)
+    await _save(conn, tour_id, "Three calm days in Tarnwick")   # a draft from the live v1
+    await _send(conn, tour_id)
+    assert tour_id not in await _ids(conn)
+    assert tour_id in await _ids(conn, actor=W_ACTOR, mine=True)
+
+
+@pytest.mark.asyncio
+async def test_a_fact_draft_counts_while_a_held_run_not_a_policy_row_waits(conn):
+    tour_id = await _tour(conn)
+    await _pending_review(conn, tour_id, 1, "zz held run")
+    before = await _count(conn)
+    await _fact_draft(conn, tour_id)
+    await _send_facts(conn, tour_id)
     assert await _count(conn) == before + 1 and tour_id in await _ids(conn)
 
 

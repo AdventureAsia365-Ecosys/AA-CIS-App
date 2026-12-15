@@ -93,6 +93,12 @@ export const M = defineMessages(
     searchTours: "Search tours…",
     emptyTitle: "Review queue is empty",
     emptyBody: "Every tour has been reviewed.",
+    // AA-1406 F4: a filter that finds nothing says so, never "every tour has been reviewed"
+    emptyWouldPublishTitle: "No tour would have published",
+    emptyWouldPublishBody: "No pending row passed every check of automatic publishing. Choose All rows to see the "
+      + "rest of the queue.",
+    emptyFilteredTitle: "No tour matches these filters",
+    emptyFilteredBody: "Other rows may still be waiting: clear a filter to see them.",
     allCountries: "All countries",
     allScores: "All scores",
     // AA-1127 C3: accessible names of the three filter selects (S283 UI audit).
@@ -244,6 +250,11 @@ export const M = defineMessages(
     searchTours: "Tìm tour…",
     emptyTitle: "Hàng chờ duyệt trống",
     emptyBody: "Mọi tour đã được duyệt.",
+    emptyWouldPublishTitle: "Không có tour nào lẽ ra đã đăng",
+    emptyWouldPublishBody: "Không dòng chờ nào qua mọi bước kiểm của đăng tự động. Chọn Mọi dòng để xem phần còn lại "
+      + "của hàng chờ.",
+    emptyFilteredTitle: "Không có tour nào khớp các bộ lọc này",
+    emptyFilteredBody: "Có thể vẫn còn dòng đang chờ: bỏ bớt một bộ lọc để xem.",
     allCountries: "Mọi quốc gia",
     allScores: "Mọi mức điểm",
     filterStatusAria: "Trạng thái duyệt",

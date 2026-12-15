@@ -6,7 +6,8 @@
 // the cover and each day's photos), and Publish (POST /api/admin/tours/{id}/fact-draft/publish: the two-person rule,
 // the stale check and the required list are the API's; it carries the draft version shown, so a save since is 409
 // fact_draft_changed) and Discard (DELETE). A stale draft cannot be published. AA-1217: Discard asks in the kit
-// ConfirmModal (useConfirm), not the browser's confirm().
+// ConfirmModal (useConfirm), not the browser's confirm(). AA-1407 PR 3: a writer whose Publish goes to an approver
+// sends it for approval (HandOver: Send while its checks pass, Withdraw); an approver is warned when it changed since.
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,6 +17,8 @@ import {
 } from "../../../_kit";
 import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { ApprovalNote } from "../../_components/ApprovalNote";
+import { mayHandOver } from "../../_components/DraftSendControl";
+import { HandOver, SentWarning } from "../../_components/HandOver";
 import {
   DRAFT_TEXT_FIELDS, draftActions, draftValue, factDraftApi, factDraftPublishUrl, type DraftField, type DraftTextField, type FactsDraft,
 } from "@/lib/contentWorkspace";
@@ -82,6 +85,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
   const refusal = noteRefusal(holdsPublishCap(role), draft.publish_refusal);
   const write = useCanWrite("content.write");
   const { busy, run, confirmDialog } = useDraftAction(tourId, draft.version, t);
+  const qc = useQueryClient();
   const acts = draftActions(draft, { publish, write });
   const columns: ColumnDef<DraftField, unknown>[] = [
     { id: "field", header: t("fdField"), accessorFn: (f) => fieldLabel(f, t),
@@ -100,6 +104,7 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
         {twoPerson && <p style={NOTE}>{t("fdTwoPerson")}</p>}
         <DataTable<DraftField> tableId="cw-facts-draft-diff" data={draft.fields} columns={columns}
           getRowId={(f) => `${f.field}-${f.day ?? 0}`} searchable={false} paginate={false} compact />
+        <SentWarning mark={draft.sent_for_approval} canPublish={acts.publish} testId="cw-facts-sent-warning" />
         <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
           {acts.publish && (
             <Button variant="primary" disabled={busy} onClick={() => void run(true)}>{t("fdPublish")}</Button>
@@ -108,6 +113,10 @@ export function FactsDraftPanel({ tourId, draft, twoPerson }: {
             <Button variant="secondary" disabled={busy} onClick={() => void run(false)}>{t("fdDiscard")}</Button>
           )}
         </div>
+        <HandOver kind="facts" ids={{ tourId }} mark={draft.sent_for_approval} problem={draft.send_problem}
+          canSend={mayHandOver(write, publish, draft.publish_refusal)} dirty={false} idle={!busy}
+          onDone={() => void qc.invalidateQueries({ queryKey: ["content-workspace-tour", tourId] })}
+          testId="cw-facts-hand-over" />
         {refusal && (
           <ApprovalNote code={refusal} serverMessage={draft.publish_refusal_message} testId="cw-facts-approval-note" />
         )}

@@ -300,10 +300,11 @@ async def _publish_checks(pool, conn, row, d, gate: Gate, expected_version: Opti
 
 
 async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate,
-                  expected_version: Optional[str] = None) -> dict:
+                  expected_version: Optional[str] = None, audit_extra: Optional[dict] = None) -> dict:
     """Publish the open workspace draft ``d`` (locked by the caller, in its transaction): the checks, then the write
     of the served columns, the history row, the draft's status and the audit row. The caller runs the source fan-out
-    after the commit with ``changed_at`` and ``fanout``."""
+    after the commit with ``changed_at`` and ``fanout``. ``audit_extra``: more fields of the publish audit row (AA-1407
+    PR 3: the draft's send mark)."""
     from api.routers.admin_pipeline.tour_detail import record_raw_revision
     from services.content_workspace import store
 
@@ -325,7 +326,7 @@ async def publish(pool, conn, tour_id: str, d, *, actor: str, gate: Gate,
     await conn.execute(_DECIDE_SQL, d["id"], "published", actor[:64], revision)
     await _audit(conn, PUBLISHED, actor=actor, tour_id=tour_id, details={
         "fact_draft_id": d["id"], "fields": fields, "author": d["author"], "editors": wrote, "reason": d["reason"],
-        "before": _json(d["before"]), "after": new, "revision_num": revision})
+        "before": _json(d["before"]), "after": new, "revision_num": revision, **(audit_extra or {})})
     logger.info("aa1181_facts_draft_published", tour_id=tour_id, fact_draft_id=d["id"], fields=fields)
     return {"published": True, "tour_id": tour_id, "fact_draft_id": d["id"], "updated": fields,
             "revision_num": revision, "changed_at": changed_at, "fanout": [f for f in fields if f != FORM]}

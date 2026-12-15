@@ -19,7 +19,9 @@ import {
 import { holdsPublishCap, noteRefusal, showPublish } from "@/lib/publishRefusal";
 import { FIELD } from "../review/messages";
 import { ApprovalNote } from "./ApprovalNote";
-import { SendButton, SentNote, mayHandOver, sentMarkOf, type SentMark } from "./DraftSendControl";
+import { mayHandOver, type SentMark } from "./DraftSendControl";
+import { HandOver, SentWarning } from "./HandOver";
+import { HO } from "./handOver.messages";
 import { D } from "./tourDraft.messages";
 
 type FieldKey =
@@ -59,7 +61,7 @@ interface DraftState {
   publish_refusal?: string | null;
   publish_refusal_message?: string | null;
 }
-type Busy = "" | "save" | "checks" | "publish" | "discard" | "unlock" | "send";
+type Busy = "" | "save" | "checks" | "publish" | "discard" | "unlock";
 type T = Translator<typeof D.en>;
 
 function asText(v: unknown, list?: boolean): string {
@@ -151,11 +153,11 @@ function FieldBox({ f, value, readOnly, onChange }: {
 }
 
 interface Actions {
-  save: () => void; checks: () => void; refresh: () => void; publish: () => void; discard: () => void; send: () => void;
+  save: () => void; checks: () => void; refresh: () => void; publish: () => void; discard: () => void;
 }
 
-function DraftActions({ draft, canEdit, canPublish, canSend, dirty, reasonReady, busy, on, t }: {
-  draft: Draft | null; canEdit: boolean; canPublish: boolean; canSend: boolean; dirty: boolean; reasonReady: boolean;
+function DraftActions({ draft, canEdit, canPublish, dirty, reasonReady, busy, on, t }: {
+  draft: Draft | null; canEdit: boolean; canPublish: boolean; dirty: boolean; reasonReady: boolean;
   busy: Busy; on: Actions; t: T;
 }) {
   const idle = busy === "";
@@ -169,8 +171,6 @@ function DraftActions({ draft, canEdit, canPublish, canSend, dirty, reasonReady,
       )}
       {draft && <DraftOnlyActions canEdit={canEdit} canPublish={canPublish} idle={idle} dirty={dirty} passed={passed}
         publishing={busy === "publish"} on={on} t={t} />}
-      <SendButton draft={draft} canSend={canSend} idle={idle} dirty={dirty} sending={busy === "send"} onSend={on.send}
-        t={t} />
     </div>
   );
 }
@@ -302,9 +302,6 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
     checks: () => call("checks", `${url}/generated/${draft?.id}/revalidate`, { method: "POST" },
       () => toast.success(t("checksQueued"), 4000)),
     refresh: reload,
-    send: () => call("send", `${url}/draft/send`, { method: "POST" }, body => {
-      setState(body as DraftState); toast.success(t("sentToast"), 4000);
-    }),
     publish: () => call("publish", `${url}/draft/publish`, { method: "POST" }, body => {
       toast.success(t("published", (body as { version_num: number }).version_num), 5000);
       reload();
@@ -340,14 +337,36 @@ function DraftForm({ tourId, initial, reload, t }: { tourId: string; initial: Dr
             placeholder={t("reasonHint")} />
         </div>
       )}
-      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish} canSend={canSend}
+      <DraftSentWarning draft={draft} canPublish={canPublish} />
+      <DraftActions draft={draft} canEdit={canEdit} canPublish={canPublish}
         dirty={changed.length > 0} reasonReady={reasonOk(reason)} busy={busy} on={on} t={t} />
-      <SentNote mark={sentMarkOf(draft)} t={t} />
+      <DraftHandOver tourId={tourId} draft={draft} canSend={canSend} dirty={changed.length > 0} idle={busy === ""}
+        onState={setState} />
       {draft && refusal && (
         <ApprovalNote code={refusal} serverMessage={state.publish_refusal_message} testId="draft-approval-note" />
       )}
       {draft && <DraftChecks draft={draft} diff={state.diff} t={t} />}
     </div>
+  );
+}
+
+/** The approver's line before Publish: the sent text, or a warning when it changed since it was sent. */
+function DraftSentWarning({ draft, canPublish }: { draft: Draft | null; canPublish: boolean }) {
+  if (!draft) return null;
+  return <SentWarning mark={draft.sent_for_approval} canPublish={canPublish} testId="draft-sent-warning" />;
+}
+
+/** AA-1406 / AA-1407 PR 3: Send for approval only after the checks passed on the saved text; Withdraw takes it back. */
+function DraftHandOver({ tourId, draft, canSend, dirty, idle, onState }: {
+  tourId: string; draft: Draft | null; canSend: boolean; dirty: boolean; idle: boolean;
+  onState: (s: DraftState) => void;
+}) {
+  const ho = useT(HO);
+  if (!draft) return null;
+  const problem = draft.checks_passed === true ? null : ho("wordingChecks");
+  return (
+    <HandOver kind="wording" ids={{ tourId }} mark={draft.sent_for_approval} canSend={canSend} problem={problem}
+      dirty={dirty} idle={idle} onDone={body => onState(body as unknown as DraftState)} testId="draft-hand-over" />
   );
 }
 

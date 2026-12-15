@@ -64,3 +64,23 @@ test("the S1 page reads the limit only while the confirm dialog is open", () => 
   assert.match(line, /\/api\/admin\/s1\/daily-limit\?tours=/);
   assert.match(line, /enabled,/);
 });
+
+test("AA-1406 F4: a filter that finds nothing says so, the unfiltered queue keeps 'Review queue is empty'", async () => {
+  const { filterEmpty } = await import("./reviewPolicy.ts");
+  const none = { wouldPublish: false, country: "all", score: "all", policy: "all", tourId: null, closed: "all" };
+  assert.equal(filterEmpty(none), null);
+  assert.deepEqual(filterEmpty({ ...none, wouldPublish: true }),
+    { title: "emptyWouldPublishTitle", body: "emptyWouldPublishBody" });
+  assert.deepEqual(filterEmpty({ ...none, policy: "none" }), { title: "emptyFilteredTitle", body: "emptyFilteredBody" });
+  assert.deepEqual(filterEmpty({ ...none, tourId: "t-1" }), { title: "emptyFilteredTitle", body: "emptyFilteredBody" });
+  const { queueEmpty } = await import("./reviewPolicy.ts");
+  assert.deepEqual(queueEmpty("me", { ...none, wouldPublish: true }),
+    { from: "assign", title: "emptyMeTitle", body: "emptyMeBody" });   // the reviewer filter's own state first
+  assert.deepEqual(queueEmpty("all", { ...none, wouldPublish: true }),
+    { from: "page", title: "emptyWouldPublishTitle", body: "emptyWouldPublishBody" });
+  assert.deepEqual(queueEmpty("all", none), { from: "page", title: "emptyTitle", body: "emptyBody" });
+  const page = read("../app/admin/review/page.tsx");
+  assert.match(page, /emptyTitle=\{empty\.title\}/);
+  const messages = read("../app/admin/review/messages.ts");
+  assert.match(messages, /emptyWouldPublishTitle: "No tour would have published"/);
+});

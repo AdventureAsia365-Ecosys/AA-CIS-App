@@ -80,7 +80,20 @@ def _definition_out(d: Definition) -> dict:
             "allowed_values": list(d.allowed_values) if d.allowed_values is not None else None,
             "default_value": d.default_value, "scope_kind": d.scope_kind, "impact": d.impact, "approval": d.approval,
             "evidence_required": d.evidence_required, "env_override": d.env_override, "cache_s": d.cache_s,
-            "enforced": d.enforced, "guide": settings.guide(d.key)}
+            "enforced": d.enforced, "guide": settings.guide(d.key), **_loosen_rule(d)}
+
+
+def _loosen_rule(d: Definition) -> dict:
+    """AA-1410 (S313 live finding): ``second_person_to_loosen`` tells the change dialog that its proposer may never
+    approve a raise of this key alone (:func:`_loosens_money_limit`, 409 ``second_person_required``), and
+    ``loosen_order`` the order of an enum's values from strict to loose. The dialog then offers no self-approval for a
+    raise; the API still decides."""
+    from services.content_generation import s1_custom_role_settings as s1_keys
+
+    if d.key not in s1_keys.SECOND_PERSON_TO_LOOSEN:
+        return {"second_person_to_loosen": False, "loosen_order": None}
+    return {"second_person_to_loosen": True,
+            "loosen_order": list(s1_keys.MODES) if d.key == s1_keys.AUTO_PUBLISH else None}
 
 
 def _row_out(r: Any) -> dict:

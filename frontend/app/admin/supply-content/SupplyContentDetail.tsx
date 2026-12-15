@@ -36,6 +36,7 @@ import {
   adminHeaders,
   mono,
   useAdminIdentity,
+  useCanWrite,
   useFormat,
   useT,
   useToast, PageFrame,
@@ -67,6 +68,8 @@ import {
 } from "@/lib/supplyContent";
 import { supplyActions } from "@/lib/publishRefusal";
 import { ApprovalNote } from "../_components/ApprovalNote";
+import { mayHandOver } from "../_components/DraftSendControl";
+import { HandOver, SentWarning } from "../_components/HandOver";
 import { SC } from "./messages";
 import { useSupplyText } from "./useSupplyText";
 
@@ -132,6 +135,7 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
   const role = useAdminIdentity().role;
   const canWrite = can(role, "content.write");
   const canReview = can(role, "review.act");
+  const mayWrite = useCanWrite("content.write");   // AA-1407 PR 3: Send for approval needs a session that may write
   const [pending, setPending] = useState<Pending>(null);
   const [editing, setEditing] = useState<Version | null | "new">(null);
 
@@ -255,6 +259,10 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
                 <DiffView lines={d.diff} />
               </details>
             )}
+            <div style={{ marginTop: SPACE.sm }}>
+              <SentWarning mark={draft.sent_for_approval} canPublish={canReview && acts.publish}
+                testId="supply-sent-warning" />
+            </div>
             {canReview && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm, marginTop: SPACE.md }}>
                 {/* AA-1127 (C1): the same blockers the box above lists disable Publish (review.publish refuses them) */}
@@ -266,6 +274,12 @@ export default function SupplyContentDetail({ entityId }: { entityId: string }) 
                 </span>
               </div>
             )}
+            {/* AA-1407 PR 3: whoever may edit but not publish sends the draft for approval (its checks must pass) */}
+            <div style={{ marginTop: SPACE.sm }}>
+              <HandOver kind="supply" ids={{ entityId, versionId: draft.id }} mark={draft.sent_for_approval}
+                problem={draft.send_problem} canSend={mayHandOver(mayWrite, canReview && acts.publish,
+                  d.publish_refusal)} dirty={false} onDone={refresh} testId="supply-hand-over" />
+            </div>
           </div>
         )}
       </Section>

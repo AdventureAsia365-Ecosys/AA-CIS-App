@@ -16,14 +16,16 @@ publishes another text than the one that was sent. Send again replaces the mark.
 What waits (``TO_PUBLISH_FROM``, parameters ``$1`` the viewer's actor ``admin:<id>`` or NULL, ``$2`` mine):
 
 - a human wording draft (status 'draft', origin 'human') with a current mark, entered when it was sent;
-- every open fact draft (raw_tour_fact_draft status 'draft', from a sheet or the content workspace), entered when it
-  was created: a fact draft needs no send step (it is a change of facts an approver publishes anyway);
+- AA-1407 PR 3 (S313): a fact draft, a supply copy draft and an AA content draft with a current send mark
+  (services/content_generation/send_marks.py: the audit trail is the mark), entered when it was sent. A fact draft no
+  longer counts from its first save: like the wording, it waits for the writer's Send (its checks must pass);
 - never a trashed tour, and never a wording draft whose base version has a pending Review Queue row: that draft is
   published from the review (Publish to Master takes the human draft whose parent is the review's version), so it
-  shows in the Review Queue tiles only and nothing shows twice; an elephant-riding policy row or a held S1 run is a
-  review row of a version, never an item here. A wording draft from another version (say the live one while a newer
-  version waits in review) and every fact draft are not in the Review Queue, so they always count here: nothing
-  that was sent disappears from every queue;
+  shows in the Review Queue tiles only and nothing shows twice;
+- AA-1406 F1 (S313): never a draft of a tour held by a pending elephant-riding policy row, its wording or its facts:
+  the business owner decides the hold first, and the hold shows only in ``review_held_by_policy`` (watch, no due
+  time, never reminded). A wording draft from another version while a held S1 run (not a policy row) waits in review
+  still counts. The writer's own list (``mine``) keeps a held tour's draft, so she still sees what she sent;
 - ``mine`` false: everything except what the viewer sent or wrote (an own draft is not an approval, whatever the
   two-person switch says); ``mine`` true: only that (the writer's "Sent for approval" watch row). A viewer without a
   verified company sign-in (NULL actor) excludes nothing and owns nothing.
@@ -35,7 +37,8 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from services.quality import human_attest
+from services.content_generation import send_marks
+from services.quality import human_attest, policy_review
 
 MARK_KEY = "sent_for_approval"
 # The jsonb expression of a draft's metadata with its mark (if any) taken back: kept, flagged ``changed`` (the save).
@@ -52,6 +55,12 @@ MARK_SQL = f"""
     RETURNING metadata->'{MARK_KEY}' AS mark
 """
 
+# AA-1407 PR 3: the writer's Withdraw removes the mark (the audit row keeps who sent it and when).
+UNMARK_SQL = f"""
+    UPDATE silver_aa_internal.generated_content SET metadata = metadata - '{MARK_KEY}'
+     WHERE id = $1::uuid AND status = 'draft' AND origin = 'human'
+"""
+
 # A facts save of the tour (content workspace): the wording draft's mark no longer covers what would go live.
 CLEAR_TOUR_SQL = f"""
     UPDATE silver_aa_internal.generated_content SET metadata = {WITHDRAW}
@@ -59,40 +68,75 @@ CLEAR_TOUR_SQL = f"""
        AND NOT coalesce((metadata->'{MARK_KEY}'->>'changed')::boolean, false)
 """
 
-WORDING, FACTS = "wording", "facts"
-TYPE_LABEL = {WORDING: "Tour wording", FACTS: "Tour facts"}
+WORDING, FACTS, SUPPLY, AA_CONTENT = "wording", "facts", "supply", "aa_content"
+TYPE_LABEL = {WORDING: "Tour wording", FACTS: "Tour facts", SUPPLY: "Hotel or service copy", AA_CONTENT: "AA content"}
+
+# AA-1407 PR 3: the fact, supply copy and AA content drafts count only with a current send mark (the audit trail,
+# services/content_generation/send_marks.py); each branch names its label and link, a non-tour row has no tour_id.
+_FACTS_BRANCH = f"""
+            SELECT '{FACTS}'::text AS kind, d.id::text AS item_id, d.tour_id, m.actor AS sent_by,
+                   m.created_at AS entered_at, NULL::smallint AS base_num, NULL::text AS label,
+                   NULL::text AS href
+              FROM silver_aa_internal.raw_tour_fact_draft d
+              JOIN {send_marks.latest_sql(send_marks.FACTS, 'd.id')} ON {send_marks.current_sql(send_marks.FACTS)}
+             WHERE d.status = 'draft'"""
+_SUPPLY_BRANCH = f"""
+            SELECT '{SUPPLY}'::text, v.id::text, NULL::uuid, m.actor, m.created_at, NULL::smallint, e.title,
+                   '/admin/supply-content/' || e.id::text
+              FROM shared.supply_content_version v
+              JOIN shared.supply_entity e ON e.id = v.entity_id
+              JOIN {send_marks.latest_sql(send_marks.SUPPLY, 'v.id')} ON {send_marks.current_sql(send_marks.SUPPLY)}
+             WHERE v.status = 'draft'
+               AND NOT EXISTS (SELECT 1 FROM shared.supply_content_version n WHERE n.entity_id = v.entity_id
+                                  AND n.status = 'draft' AND n.content_version > v.content_version)"""
+_AA_BRANCH = f"""
+            SELECT '{AA_CONTENT}'::text, v.content_id::text, NULL::uuid, m.actor, m.created_at, NULL::smallint,
+                   coalesce(nullif(v.title, ''), i.group_key), '/admin/aa-content?status=draft'
+              FROM gold_aa_internal.aa_content_version v
+              JOIN gold_aa_internal.aa_content_item i ON i.content_id = v.content_id
+              JOIN {send_marks.latest_sql(send_marks.AA_CONTENT, 'v.content_id')}
+                ON {send_marks.current_sql(send_marks.AA_CONTENT)}
+             WHERE v.status = 'draft' AND i.retired_at IS NULL"""
+
+# AA-1406 F1 (S313): a tour held by a pending elephant-riding policy row never counts here, whatever the draft (its
+# wording or its facts): the business owner decides the hold in the Review Queue first (review_held_by_policy).
+_POLICY_HELD = (f"EXISTS (SELECT 1 FROM silver_aa_internal.review_queue ph WHERE ph.tour_id = tp.tour_id"
+                f" AND ph.review_status = 'pending' AND {policy_review.row_is_policy_sql('ph')})")
 
 TO_PUBLISH_FROM = f"""
       FROM (
             SELECT '{WORDING}'::text AS kind, gc.id::text AS item_id, gc.tour_id,
                    gc.metadata->'{MARK_KEY}'->>'by' AS sent_by,
-                   (gc.metadata->'{MARK_KEY}'->>'at')::timestamptz AS entered_at, gc.parent_version_num AS base_num
+                   (gc.metadata->'{MARK_KEY}'->>'at')::timestamptz AS entered_at, gc.parent_version_num AS base_num,
+                   NULL::text AS label, NULL::text AS href
               FROM silver_aa_internal.generated_content gc
              WHERE gc.status = 'draft' AND gc.origin = 'human' AND gc.metadata ? '{MARK_KEY}'
                AND NOT coalesce((gc.metadata->'{MARK_KEY}'->>'changed')::boolean, false)
                AND (gc.metadata->'{MARK_KEY}'->>'edited_at')::timestamptz IS NOT DISTINCT FROM gc.edited_at
-            UNION ALL
-            SELECT '{FACTS}'::text, d.id::text, d.tour_id, d.author, d.created_at, NULL::smallint
-              FROM silver_aa_internal.raw_tour_fact_draft d
-             WHERE d.status = 'draft'
+            UNION ALL{_FACTS_BRANCH}
+            UNION ALL{_SUPPLY_BRANCH}
+            UNION ALL{_AA_BRANCH}
            ) tp
-      JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = tp.tour_id
-     WHERE rt.deleted_at IS NULL
+      LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = tp.tour_id
+     WHERE (tp.tour_id IS NULL OR (rt.tour_id IS NOT NULL AND rt.deleted_at IS NULL))
        AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.review_queue rq
                          JOIN silver_aa_internal.generated_content rv ON rv.id = rq.generated_content_id
                         WHERE rq.tour_id = tp.tour_id AND rq.review_status = 'pending'
                           AND rv.version_num = tp.base_num)
+       AND ($2::boolean OR NOT (tp.tour_id IS NOT NULL AND {_POLICY_HELD}))
        AND CASE WHEN $2::boolean THEN tp.sent_by = $1::text
                 ELSE ($1::text IS NULL OR tp.sent_by IS DISTINCT FROM $1::text) END
 """
 ENTERED = "tp.entered_at"
 IDENT = "tp.kind || ':' || tp.item_id"
-LABEL = ("coalesce((SELECT pt.aa_name FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = tp.tour_id), "
-         "rt.src_name)")
-TYPE_SQL = f"CASE tp.kind WHEN '{WORDING}' THEN '{TYPE_LABEL[WORDING]}' ELSE '{TYPE_LABEL[FACTS]}' END"
-# A hand-made tour opens in the content workspace; a sheet tour in Master Content (its tour deep link).
-LINK = ("CASE WHEN rt.entry_origin = 'manual' THEN '/admin/content-workspace/' || tp.tour_id::text "
-        "ELSE '/admin/master-content?tour=' || tp.tour_id::text END")
+LABEL = ("coalesce(tp.label, (SELECT pt.aa_name FROM gold_aa_internal.published_tours pt "
+         "WHERE pt.tour_id = tp.tour_id), rt.src_name)")
+TYPE_SQL = ("CASE tp.kind " + " ".join(f"WHEN '{k}' THEN '{v}'" for k, v in TYPE_LABEL.items())
+            + " ELSE 'Tour content' END")
+# A hand-made tour opens in the content workspace; a sheet tour in Master Content (its tour deep link); a supply copy
+# or AA content draft its own page.
+LINK = ("coalesce(tp.href, CASE WHEN rt.entry_origin = 'manual' THEN '/admin/content-workspace/' || tp.tour_id::text "
+        "ELSE '/admin/master-content?tour=' || tp.tour_id::text END)")
 
 SUMMARY_SQL = f"SELECT count(*) AS n, min({ENTERED}) AS oldest {TO_PUBLISH_FROM}"
 LIST_SQL = f"""

@@ -33,6 +33,7 @@ import {
   mono,
   sans,
   useAdminIdentity,
+  useCanWrite,
   useFormat,
   useT,
   useToast,
@@ -63,6 +64,7 @@ import {
   type AaResult,
   type AaVersion,
 } from "@/lib/aaContent";
+import { HandOver, SentWarning } from "../_components/HandOver";
 import { AC } from "./messages";
 import { useAaText } from "./useAaText";
 
@@ -396,6 +398,8 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
           {canAdmin && !retired && draft && dirty && <span style={noteStyle}>{t("saveBeforePublish")}</span>}
         </div>
       )}
+      <AaHandOver item={item} hasDraft={draft !== null} retired={retired} canAdmin={canAdmin} dirty={dirty}
+        idle={pending === null} onChanged={onChanged} />
 
       <History versions={item.versions} />
 
@@ -419,6 +423,26 @@ function LocalePanel({ item, canWrite, canAdmin, onChanged, onReload, onDirty }:
 }
 
 // ── version history ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** AA-1407 PR 3: a writer who may not publish AA content (master.admin) sends the draft for approval (Send while it
+ *  is publishable, Withdraw); an administrator is warned when it changed since it was sent. Send needs a session
+ *  that may write. */
+function AaHandOver({ item, hasDraft, retired, canAdmin, dirty, idle, onChanged }: {
+  item: AaItem; hasDraft: boolean; retired: boolean; canAdmin: boolean; dirty: boolean; idle: boolean;
+  onChanged: (item: AaItem) => void;
+}) {
+  const mayWrite = useCanWrite("content.write");
+  if (!hasDraft || retired) return null;
+  const id = item.content_id;
+  return (
+    <div style={{ display: "grid", gap: SPACE.xs }}>
+      <SentWarning mark={item.sent_for_approval} canPublish={canAdmin} testId={`aa-sent-warning-${id}`} />
+      <HandOver kind="aa_content" ids={{ contentId: id }} mark={item.sent_for_approval} problem={item.send_problem}
+        canSend={mayWrite && !canAdmin} dirty={dirty} idle={idle}
+        onDone={(body) => onChanged((body as { item: AaItem }).item)} testId={`aa-hand-over-${id}`} />
+    </div>
+  );
+}
 
 function History({ versions }: { versions: AaVersion[] }) {
   const t = useT(AC);

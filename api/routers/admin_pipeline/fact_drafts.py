@@ -16,6 +16,13 @@
                                               its facts are rendered from raw_tours.manual_facts and change only in
                                               the workspace
   DELETE /tours/{tour_id}/fact-draft          discard it (kept as history) (content.write)
+  POST   /tours/{tour_id}/fact-draft/send     AA-1407 PR 3: send it for approval (one audit row, the mark of
+                                              services/content_generation/send_marks.py); only while its checks pass
+                                              (not stale, a sheet draft not on a hand-made key, a workspace draft's
+                                              required list): 409 ``checks_not_passed``. Never publishes
+                                              (content.write)
+  POST   /tours/{tour_id}/fact-draft/withdraw AA-1407 PR 3: take the send back (one audit row; 409 ``not_sent``)
+                                              (content.write)
 
 AA-1181 slice (d): the same routes carry the facts draft of a published hand-made tour (a content workspace save,
 services/content_workspace/facts_draft.py; ``kind`` workspace in the GET). Its publish runs that module's gate (the
@@ -44,6 +51,7 @@ from api.routers.admin_pipeline._publish import (enforce_publish_gate, may_edit_
 from api.routers.admin_pipeline._shared import logger, router
 from api.services import content_publish_gate as gate
 from services.acp_shared.audit_log import write_audit_log
+from services.content_generation import send_marks
 from services.content_workspace import facts_draft as cw_draft
 from services.ingestion import excel_merge as em
 from services.tour_lifecycle import key_is_hand_made
@@ -174,13 +182,93 @@ async def fact_draft_refusal(conn, request: Request, d) -> Optional[str]:
 
 
 async def _fd_draft_out(conn, tour_id: str, d, current: dict) -> Optional[dict]:
-    """The open draft as the GET shows it: a sheet draft's fields, or a workspace draft's diff (AA-1181 d)."""
+    """The open draft as the GET shows it: a sheet draft's fields, or a workspace draft's diff (AA-1181 d). AA-1407
+    PR 3: with its send mark (``sent_for_approval`` {by, at, current}) and ``send_problem`` (why Send is refused now,
+    or None; the required list of a workspace draft is checked by the send itself)."""
     if d is None:
         return None
     if not cw_draft.is_workspace(d):
-        return {**_fd_out(d, current), "kind": "sheet"}
-    from services.content_workspace import store as cw_store
-    return await cw_draft.describe(conn, await conn.fetchrow(cw_store._TOUR_SQL, tour_id), d)
+        out = {**_fd_out(d, current), "kind": "sheet"}
+        hand_made = await key_is_hand_made(conn, tour_id)
+    else:
+        from services.content_workspace import store as cw_store
+        out = await cw_draft.describe(conn, await conn.fetchrow(cw_store._TOUR_SQL, tour_id), d)
+        hand_made = False
+    return {**out, "sent_for_approval": await send_marks.view(conn, send_marks.FACTS, d["id"]),
+            "send_problem": send_problem_of(out.get("stale") or [], hand_made)}
+
+
+def send_problem_of(stale: list, hand_made: bool) -> Optional[dict]:
+    """Why the checks of a fact draft do not pass (the send's 409 body), or None."""
+    if hand_made:
+        return send_marks.checks_refusal(_HAND_MADE_MESSAGES["publish"])
+    if stale:
+        return send_marks.checks_refusal("The tour changed since this draft was made: discard it and make the change "
+                                         "again before you send it", stale)
+    return None
+
+
+async def _fd_send_checks(pool, conn, tour_id: str, d) -> None:
+    """AA-1407 PR 3: the checks a fact draft must pass before it is sent (409 ``checks_not_passed``): the publish's
+    own checks that do not depend on who publishes (stale fields; a sheet draft on a hand-made key; a workspace
+    draft's required list)."""
+    from services.content_workspace import policy, store as cw_store
+    if cw_draft.is_workspace(d):
+        row = await conn.fetchrow(cw_store._TOUR_SQL, tour_id)
+        problem = send_problem_of(cw_draft.stale(row, d), False)
+        if problem is None:
+            target = {**dict(row), **cw_draft._own(d)}
+            try:
+                await cw_store._refuse_incomplete_live(pool, conn, tour_id, cw_draft.facts_of(d), target["country"],
+                                                       target["supplier_id"], await policy.limits())
+            except cw_store.WorkspaceError as e:
+                problem = send_marks.checks_refusal(e.message, e.extra.get("items"))
+    else:
+        current = await _fd_current(conn, tour_id, list(d["fields"])) or {}
+        problem = send_problem_of(em.stale_fields(current, _fd_json(d["before"])),
+                                await key_is_hand_made(conn, tour_id))
+    if problem is not None:
+        raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.CHECKS_NOT_PASSED}, detail=problem)
+
+
+@router.post("/tours/{tour_id}/fact-draft/send")
+async def send_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
+    """AA-1407 PR 3: send the tour's open fact draft for approval (see the module doc). 404 no draft, 409
+    ``checks_not_passed``; a draft already sent and unchanged since answers ``already_sent`` (no second row)."""
+    verify_admin_secret(x_admin_secret)
+    actor = request_actor(request)
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            d = await open_fact_draft(conn, tour_id)
+            if d is None:
+                raise HTTPException(status_code=404, detail="This tour has no draft of its facts")
+            await _fd_send_checks(pool, conn, tour_id, d)
+            out = await send_marks.send(conn, kind=send_marks.FACTS, item_id=d["id"], actor=actor, details={
+                "tour_id": tour_id, "fields": list(d["fields"]),
+                "draft_kind": "workspace" if cw_draft.is_workspace(d) else "sheet"})
+        mark = await send_marks.view(conn, send_marks.FACTS, d["id"])
+    logger.info("fact_draft_sent_for_approval", tour_id=tour_id, fact_draft_id=d["id"],
+                already_sent=out["already_sent"])
+    return {"tour_id": tour_id, "fact_draft_id": d["id"], "already_sent": out["already_sent"],
+            "sent_for_approval": mark}
+
+
+@router.post("/tours/{tour_id}/fact-draft/withdraw")
+async def withdraw_fact_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
+    """AA-1407 PR 3: take the send of the open fact draft back (one audit row). 404 no draft, 409 ``not_sent``."""
+    verify_admin_secret(x_admin_secret)
+    actor = request_actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        async with conn.transaction():
+            d = await open_fact_draft(conn, tour_id)
+            if d is None:
+                raise HTTPException(status_code=404, detail="This tour has no draft of its facts")
+            if not await send_marks.withdraw(conn, kind=send_marks.FACTS, item_id=d["id"], actor=actor,
+                                             details={"tour_id": tour_id}):
+                raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.NOT_SENT}, detail={
+                    "code": send_marks.NOT_SENT, "message": "This draft was not sent for approval"})
+    return {"tour_id": tour_id, "fact_draft_id": d["id"], "withdrawn": True, "sent_for_approval": None}
 
 
 async def _publish_workspace(pool, conn, request: Request, tour_id: str, d, expected_version=None) -> dict:
@@ -192,7 +280,7 @@ async def _publish_workspace(pool, conn, request: Request, tour_id: str, d, expe
         await enforce_publish_gate(c, request, editors=editors)
     try:
         return await cw_draft.publish(pool, conn, tour_id, d, actor=request_actor(request), gate=_gate,
-                                      expected_version=expected_version)
+                                      expected_version=expected_version, audit_extra=await _fact_sent_note(conn, d))
     except cw_store.WorkspaceError as e:
         raise HTTPException(status_code=e.status, detail=e.detail(), headers={"X-Error-Code": e.code})
 
@@ -257,6 +345,7 @@ async def _publish_sheet(pool, conn, request: Request, tour_id: str, d) -> dict:
     from api.routers.admin_pipeline.tour_detail import record_raw_revision
     actor = request_actor(request)
     current = await _fd_publish_checks(conn, request, tour_id, d)
+    sent = await _fact_sent_note(conn, d)   # read while the draft is still open (the decide below ends it)
     after, before = _fd_json(d["after"]), _fd_json(d["before"])
     fields = [f for f in em.MERGE_FIELDS if f in after]
     cols = ", ".join(f"{f} = ${i + 1}::jsonb" if f in em.JSONB_FIELDS else f"{f} = ${i + 1}"
@@ -273,9 +362,17 @@ async def _publish_sheet(pool, conn, request: Request, tour_id: str, d) -> dict:
                           resource_type=FACT_DRAFT_RESOURCE, resource_id=tour_id, details={
                               "fact_draft_id": d["id"], "fields": fields, "author": d["author"],
                               "reason": d["reason"], "before": {f: current.get(f) for f in fields},
-                              "after": after, "revision_num": revision})
+                              "after": after, "revision_num": revision, **sent})
     return {"published": True, "tour_id": tour_id, "fact_draft_id": d["id"], "updated": fields,
             "revision_num": revision, "changed_at": changed_at, "fanout": fields}
+
+
+async def _fact_sent_note(conn, d) -> dict:
+    """AA-1407 PR 3: the publish audit's ``sent_for_approval`` (``matches_sent`` false = a draft changed since it
+    was sent), or nothing when it was never sent. Call it before the publish ends the draft: the stamp is read from
+    the open draft only, so after the decide every note would say ``matches_sent`` false."""
+    note = await send_marks.publish_note(conn, send_marks.FACTS, d["id"])
+    return {"sent_for_approval": note} if note else {}
 
 
 @router.delete("/tours/{tour_id}/fact-draft")

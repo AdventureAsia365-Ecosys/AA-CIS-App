@@ -954,10 +954,15 @@ the same, AA content with `master.admin`. For a viewer who may publish it, `revi
 "Sent for approval: yours" (`sent_for_approval`, watch) lists what she handed over. The approver's
 "Sent for your approval" (`content_to_publish`, approve, `content.publish`) counts tour wording drafts sent with
 `POST /admin/tours/{id}/draft/send` (a `generated_content.metadata.sent_for_approval` mark whose text hash and last
-save still match the draft) and every open fact draft, never the viewer's own and never a wording draft whose base
-version has a pending Review Queue row (it is published from that review; elephant-riding holds stay in
-`review_held_by_policy`). A fact draft, or a wording draft from another version, counts even while the tour has a
-pending review. Its list is `/admin/today/to-publish` (`GET /admin/my-work/content-to-publish`, the same FROM /
+save still match the draft) and, since AA-1407 PR 3 (S313), fact drafts, supply copy drafts and AA content drafts
+sent with their own Send routes (`.../fact-draft/send`, `/admin/supply-content/{id}/versions/{vid}/send`,
+`/admin/aa-content/{id}/draft/send`; the mark is the newest `content_draft.sent_for_approval` /
+`content_draft.send_withdrawn` audit row whose stamp still equals the draft, `services/content_generation/send_marks.py`;
+Send only while the draft's checks pass, 409 `checks_not_passed`; Withdraw on every kind), never the viewer's own and
+never a wording draft whose base version has a pending Review Queue row (it is published from that review). A tour
+held by a pending elephant-riding policy row counts for no approver, whatever the draft (S313 F1: it stays in
+`review_held_by_policy`, watch, no due time); the writer's own list still shows it. A wording draft from another
+version counts while a held S1 run (not a policy row) waits. A watch row never shows a due time (S313 F3). Its list is `/admin/today/to-publish` (`GET /admin/my-work/content-to-publish`, the same FROM /
 WHERE, `services/content_generation/to_publish.py`). Wait time: `cis.today.sla_hours_content_to_publish` (CIS 540,
 default 48 hours). The peer work-queue relay serves a tile only in its registry band.
 

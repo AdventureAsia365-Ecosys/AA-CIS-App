@@ -108,6 +108,30 @@ export function assignEmpty(assign: string): AssignEmpty | null {
   return null;
 }
 
+/** AA-1406 F4 (S313): which empty state a filtered queue shows when the reviewer filter has none of its own (the
+ *  "would have published" filter, then any other filter): "Review queue is empty" only for the unfiltered queue, so
+ *  a filter that finds nothing never reads as "every tour has been reviewed" while rows wait. Message keys of
+ *  app/admin/review/messages.ts. */
+export type FilterEmpty = { title: "emptyWouldPublishTitle" | "emptyFilteredTitle";
+  body: "emptyWouldPublishBody" | "emptyFilteredBody" };
+
+export function filterEmpty(f: { wouldPublish: boolean; country: string; score: string; policy: string;
+  tourId: string | null; closed: string }): FilterEmpty | null {
+  if (f.wouldPublish) return { title: "emptyWouldPublishTitle", body: "emptyWouldPublishBody" };
+  const filtered = f.country !== "all" || f.score !== "all" || f.policy !== "all" || !!f.tourId || f.closed !== "all";
+  return filtered ? { title: "emptyFilteredTitle", body: "emptyFilteredBody" } : null;
+}
+
+/** The Review Queue's empty state, as message keys of the page: the reviewer filter's own (assign.messages.ts,
+ *  `from: "assign"`), then filterEmpty's, then the queue's own "Review queue is empty". */
+export function queueEmpty(assign: string, f: Parameters<typeof filterEmpty>[0]):
+  { from: "assign"; title: AssignEmpty["title"]; body: AssignEmpty["body"] }
+  | { from: "page"; title: FilterEmpty["title"] | "emptyTitle"; body: FilterEmpty["body"] | "emptyBody" } {
+  const own = assignEmpty(assign);
+  if (own) return { from: "assign", ...own };
+  return { from: "page", ...(filterEmpty(f) ?? { title: "emptyTitle", body: "emptyBody" }) };
+}
+
 /** S309 UAT F7: the problem with a picked due day ("YYYY-MM-DD", Vietnam time) for the Assign dialog: "before" a day
  *  earlier than `first` (today), "after" a day later than `last` (a year ahead, the API's limit), null when it fits
  *  or nothing is picked yet. */

@@ -185,7 +185,8 @@ async def link_tours(request: Request, body: LinkBody):
 @router.get("/tours/{tour_id}", summary="A tour in the content workspace")
 async def get_tour(tour_id: str, request: Request):
     """AA-1407: an open facts draft carries ``publish_refusal`` / ``publish_refusal_message``: whether the caller's
-    Publish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal)."""
+    Publish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal); PR 3 adds
+    ``sent_for_approval`` and ``send_problem`` (Send for approval)."""
     _uuid(tour_id)
     try:
         view = await store.read_tour(request.app.state.pool, tour_id)
@@ -195,9 +196,16 @@ async def get_tour(tour_id: str, request: Request):
         from api.routers.admin_pipeline._publish import refusal_fields
         from api.routers.admin_pipeline.fact_drafts import fact_draft_refusal
         from services.content_workspace import facts_draft as fd
+        from api.routers.admin_pipeline.fact_drafts import send_problem_of
+        from services.content_generation import send_marks
         async with request.app.state.pool.acquire() as conn:
-            code = await fact_draft_refusal(conn, request, await fd.open_draft(conn, tour_id))
-        view["facts_draft"] = {**view["facts_draft"], **refusal_fields(code)}
+            d = await fd.open_draft(conn, tour_id)
+            code = await fact_draft_refusal(conn, request, d)
+            # AA-1407 PR 3: its send mark and why Send would be refused now (the send checks the required list too)
+            mark = await send_marks.view(conn, send_marks.FACTS, d["id"]) if d is not None else None
+        problem = send_problem_of(view["facts_draft"].get("stale") or [], False)
+        view["facts_draft"] = {**view["facts_draft"], **refusal_fields(code), "sent_for_approval": mark,
+                               "send_problem": problem}
     return view
 
 

@@ -18175,6 +18175,151 @@
         ]
       }
     },
+    "/admin/aa-content/{content_id}/draft/send": {
+      "post": {
+        "description": "AA-1407 PR 3: an approver (master.admin) finds the sent draft on Today; a save after it takes the send back\n(the stamp no longer matches). Only a publishable draft is sent (409 ``checks_not_passed``).",
+        "operationId": "send_aa_content_draft_admin_aa_content__content_id__draft_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send the draft for approval (never publishes)",
+        "tags": [
+          "admin-aa-content"
+        ]
+      }
+    },
+    "/admin/aa-content/{content_id}/draft/withdraw": {
+      "post": {
+        "operationId": "withdraw_aa_content_draft_admin_aa_content__content_id__draft_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "content_id",
+            "required": true,
+            "schema": {
+              "title": "Content Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take a send for approval back",
+        "tags": [
+          "admin-aa-content"
+        ]
+      }
+    },
     "/admin/aa-content/{content_id}/publish": {
       "post": {
         "operationId": "publish_aa_content_admin_aa_content__content_id__publish_post",
@@ -29189,7 +29334,7 @@
     },
     "/admin/content-workspace/tours/{tour_id}": {
       "get": {
-        "description": "AA-1407: an open facts draft carries ``publish_refusal`` / ``publish_refusal_message``: whether the caller's\nPublish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal).",
+        "description": "AA-1407: an open facts draft carries ``publish_refusal`` / ``publish_refusal_message``: whether the caller's\nPublish of it would be refused (the gate and editors of its publish, fact_drafts.fact_draft_refusal); PR 3 adds\n``sent_for_approval`` and ``send_problem`` (Send for approval).",
         "operationId": "get_tour_admin_content_workspace_tours__tour_id__get",
         "parameters": [
           {
@@ -56001,6 +56146,174 @@
         ]
       }
     },
+    "/admin/supply-content/{entity_id}/versions/{version_id}/send": {
+      "post": {
+        "description": "AA-1407 PR 3: mark the entity's open draft as sent for approval (one audit row, services/content_generation/\nsend_marks.py); an approver finds it on Today. 409 ``checks_not_passed`` (:func:`review.send_problem`); a draft\nalready sent and unchanged answers ``already_sent``.",
+        "operationId": "send_supply_content_admin_supply_content__entity_id__versions__version_id__send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send the open draft for approval (never publishes)",
+        "tags": [
+          "admin-supply-content"
+        ]
+      }
+    },
+    "/admin/supply-content/{entity_id}/versions/{version_id}/withdraw": {
+      "post": {
+        "description": "AA-1407 PR 3: one audit row; 409 ``not_sent`` when the version is not sent.",
+        "operationId": "withdraw_supply_content_admin_supply_content__entity_id__versions__version_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Entity Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Version Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Take a send for approval back",
+        "tags": [
+          "admin-supply-content"
+        ]
+      }
+    },
     "/admin/tenant-assignments": {
       "get": {
         "operationId": "list_tenant_assignments_admin_tenant_assignments_get",
@@ -61776,6 +62089,79 @@
         ]
       }
     },
+    "/admin/tours/{tour_id}/draft/withdraw": {
+      "post": {
+        "description": "AA-1407 PR 3: take a Send for approval back. Removes the draft's mark and writes one audit row\n``tour_version.send_withdrawn`` (who sent it and when); the approver's count drops. 404 no open draft, 409\n``not_sent`` when the draft carries no mark. The draft itself is kept.",
+        "operationId": "withdraw_tour_draft_admin_tours__tour_id__draft_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Tour Draft",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
     "/admin/tours/{tour_id}/fact-draft": {
       "delete": {
         "operationId": "discard_fact_draft_admin_tours__tour_id__fact_draft_delete",
@@ -62002,6 +62388,152 @@
           }
         },
         "summary": "Publish Fact Draft",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/tours/{tour_id}/fact-draft/send": {
+      "post": {
+        "description": "AA-1407 PR 3: send the tour's open fact draft for approval (see the module doc). 404 no draft, 409\n``checks_not_passed``; a draft already sent and unchanged since answers ``already_sent`` (no second row).",
+        "operationId": "send_fact_draft_admin_tours__tour_id__fact_draft_send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Fact Draft",
+        "tags": [
+          "admin-pipeline"
+        ]
+      }
+    },
+    "/admin/tours/{tour_id}/fact-draft/withdraw": {
+      "post": {
+        "description": "AA-1407 PR 3: take the send of the open fact draft back (one audit row). 404 no draft, 409 ``not_sent``.",
+        "operationId": "withdraw_fact_draft_admin_tours__tour_id__fact_draft_withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tour_id",
+            "required": true,
+            "schema": {
+              "title": "Tour Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Withdraw Fact Draft",
         "tags": [
           "admin-pipeline"
         ]
