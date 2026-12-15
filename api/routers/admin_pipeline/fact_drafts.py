@@ -345,6 +345,7 @@ async def _publish_sheet(pool, conn, request: Request, tour_id: str, d) -> dict:
     from api.routers.admin_pipeline.tour_detail import record_raw_revision
     actor = request_actor(request)
     current = await _fd_publish_checks(conn, request, tour_id, d)
+    sent = await _fact_sent_note(conn, d)   # read while the draft is still open (the decide below ends it)
     after, before = _fd_json(d["after"]), _fd_json(d["before"])
     fields = [f for f in em.MERGE_FIELDS if f in after]
     cols = ", ".join(f"{f} = ${i + 1}::jsonb" if f in em.JSONB_FIELDS else f"{f} = ${i + 1}"
@@ -361,15 +362,15 @@ async def _publish_sheet(pool, conn, request: Request, tour_id: str, d) -> dict:
                           resource_type=FACT_DRAFT_RESOURCE, resource_id=tour_id, details={
                               "fact_draft_id": d["id"], "fields": fields, "author": d["author"],
                               "reason": d["reason"], "before": {f: current.get(f) for f in fields},
-                              "after": after, "revision_num": revision,
-                              **await _fact_sent_note(conn, d)})
+                              "after": after, "revision_num": revision, **sent})
     return {"published": True, "tour_id": tour_id, "fact_draft_id": d["id"], "updated": fields,
             "revision_num": revision, "changed_at": changed_at, "fanout": fields}
 
 
 async def _fact_sent_note(conn, d) -> dict:
     """AA-1407 PR 3: the publish audit's ``sent_for_approval`` (``matches_sent`` false = a draft changed since it
-    was sent), or nothing when it was never sent."""
+    was sent), or nothing when it was never sent. Call it before the publish ends the draft: the stamp is read from
+    the open draft only, so after the decide every note would say ``matches_sent`` false."""
     note = await send_marks.publish_note(conn, send_marks.FACTS, d["id"])
     return {"sent_for_approval": note} if note else {}
 

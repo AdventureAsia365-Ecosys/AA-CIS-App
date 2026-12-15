@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(__file__))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
 
-from api.routers.admin_pipeline import drafts, fact_drafts  # noqa: E402
+from api.routers.admin_pipeline import drafts, fact_drafts, tour_detail  # noqa: E402
 from services.content_generation import to_publish  # noqa: E402
 from services.quality import policy_review  # noqa: E402
 
@@ -228,6 +228,23 @@ async def test_a_fact_draft_counts_once_sent_and_a_withdraw_takes_it_back(conn):
     with pytest.raises(HTTPException) as e:
         await fact_drafts.withdraw_fact_draft(tour_id, _request(conn), x_admin_secret="s")
     assert e.value.status_code == 409 and e.value.detail["code"] == "not_sent"
+
+
+@pytest.mark.asyncio
+async def test_the_publish_of_a_sent_sheet_draft_records_that_it_is_the_sent_text(conn):
+    """AA-1407 PR 3 review: the note is read before the publish ends the draft (a sheet draft never changes)."""
+    tour_id = await _tour(conn)
+    draft_id = await _fact_draft(conn, tour_id)
+    await _send_facts(conn, tour_id)
+    with patch.object(tour_detail, "_source_fanout_raw", AsyncMock()):
+        pub = await fact_drafts.publish_fact_draft(tour_id, _request(conn, user=APPROVER), x_admin_secret="s")
+    assert pub["updated"] == ["duration"]
+    row = await conn.fetchrow("SELECT actor, details FROM acp_shared.audit_log WHERE action = "
+                              "'raw_tour.sheet_draft_published' AND resource_id = $1", tour_id)
+    details = row["details"] if isinstance(row["details"], dict) else json.loads(row["details"])
+    assert row["actor"] == A_ACTOR and details["fact_draft_id"] == draft_id
+    assert details["sent_for_approval"]["sent_by"] == W_ACTOR
+    assert details["sent_for_approval"]["matches_sent"] is True, "the sent, unchanged sheet draft was published"
 
 
 @pytest.mark.asyncio

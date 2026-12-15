@@ -163,6 +163,11 @@ def test_every_publish_path_records_whether_it_published_the_sent_text():
     from api.routers.admin_pipeline import drafts, fact_drafts
     assert "**_sent_note(draft)" in open(drafts.__file__).read()
     src = open(fact_drafts.__file__).read()
-    assert "**await _fact_sent_note(conn, d)" in src and "audit_extra=await _fact_sent_note(conn, d)" in src
+    assert "audit_extra=await _fact_sent_note(conn, d)" in src
+    # a sheet draft's note is read while the draft is open: after the decide its stamp is gone (matches_sent false)
+    sheet = src[src.index("async def _publish_sheet"):src.index("async def _fact_sent_note")]
+    assert sheet.index("sent = await _fact_sent_note(conn, d)") < sheet.index("_FD_DECIDE_SQL")
+    assert sheet.index("sent = await _fact_sent_note(conn, d)") < sheet.index("UPDATE silver_aa_internal.raw_tours")
+    assert "**sent}" in sheet
     assert "supply_content.sent_draft_published" in open(admin_supply_content.__file__).read()
     assert "await _sent_note(conn, content_id, actor)" in open(aa_store.__file__).read()
