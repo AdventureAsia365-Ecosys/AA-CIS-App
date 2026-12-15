@@ -408,5 +408,9 @@ async def test_the_list_route_equals_the_tile_count(conn):
     for mine in (False, True):
         out = await admin_my_work.content_to_publish(req, principal=None, mine=mine, limit=200)
         assert out.count == len(out.items) == await _count(conn, actor=None, mine=mine)
+    # a tour row keeps its tour (S313: tour_id is optional only for the supply copy and AA content rows, AA-1407 PR 3)
+    out = await admin_my_work.content_to_publish(req, principal=None, mine=False, limit=200)
+    row = next(i for i in out.items if i.kind == "wording" and i.tour_id == tour_id)
+    assert row.href == f"/admin/master-content?tour={tour_id}" and row.label == "Tarnwick Valley Walk"
     viewer = admin_my_work.Viewer(role="admin", perms=frozenset(), actor=A_ACTOR)
     assert (await admin_my_work._content_to_publish(conn, viewer))["count"] == await _count(conn)

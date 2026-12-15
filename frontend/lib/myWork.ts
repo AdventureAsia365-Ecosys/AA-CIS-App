@@ -34,6 +34,39 @@ export interface MyWorkTileDef {
 /** AA-1406: the list of tour content waiting for an approver (both Today tiles; `?mine=1` = what the caller sent). */
 export const TO_PUBLISH_API = "/api/admin/my-work/content-to-publish";
 
+/** AA-1406 / AA-1407 PR 3: what a row of that list is (the backend's `kind`). */
+export type ToPublishKind = "wording" | "facts" | "supply" | "aa_content";
+export const TO_PUBLISH_KINDS: readonly ToPublishKind[] = ["wording", "facts", "supply", "aa_content"];
+
+/** One row of GET /admin/my-work/content-to-publish (api/routers/admin_my_work.py ToPublishItem). A hotel or service
+ *  copy draft and an AA content draft belong to no tour: their `tour_id` is null and `href` opens their own page. */
+export interface ToPublishItem {
+  id: string;
+  kind: ToPublishKind | string;
+  tour_id: string | null;
+  label: string;
+  type: string;
+  href: string;
+  entered_at: string | null;
+  mine: boolean;
+}
+
+export interface ToPublishAnswer { mine: boolean; count: number; items: ToPublishItem[] }
+
+/** The page a row opens: the backend's link when it stays inside the admin app, else the kind's own page (a tour's
+ *  Master Content view when the row has a tour), else Today. */
+export function toPublishHref(item: Pick<ToPublishItem, "kind" | "tour_id" | "href">): string {
+  const own = item.kind === "supply" ? "/admin/supply-content"
+    : item.kind === "aa_content" ? "/admin/aa-content?status=draft"
+      : item.tour_id ? `/admin/master-content?tour=${encodeURIComponent(item.tour_id)}` : "/admin/today";
+  return adminHref(item.href, own);
+}
+
+/** A known kind, or null (the page then shows the backend's own `type` text). */
+export function toPublishKind(kind: string): ToPublishKind | null {
+  return (TO_PUBLISH_KINDS as readonly string[]).includes(kind) ? (kind as ToPublishKind) : null;
+}
+
 /** Display order = the backend's TILES order. */
 export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   { key: "settings_to_approve", capability: "settings.approve", path: "/admin/platform/settings" },
@@ -42,7 +75,8 @@ export const MY_WORK_TILES: readonly MyWorkTileDef[] = [
   // AA-1368: the caller's own assigned Review Queue rows (not counted: they are in the two Review Queue tiles too)
   { key: "review_assigned_to_me", capability: "review.act", path: "/admin/review" },
   { key: "review_waiting", capability: "review.act", path: "/admin/review" },
-  // AA-1406: tour wording sent for approval and open fact drafts, for whoever may publish them (never their own)
+  // AA-1406 / AA-1407 PR 3: content a writer sent for approval (tour wording and facts, supply copy, AA content), for
+  // whoever may publish it (never their own)
   { key: "content_to_publish", capability: "content.publish", path: "/admin/today/to-publish" },
   { key: "supply_drafts", capability: "content.write", path: "/admin/supply-content" },
   { key: "supply_no_description", capability: "content.write", path: "/admin/supply-content" },

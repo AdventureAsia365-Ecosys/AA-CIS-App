@@ -8,7 +8,8 @@
 //   GET  /api/admin/aa-content?kind=&locale=&status=&country=&limit=&offset=   one server page (filters + paging on the
 //                                                                              server, lesson S218)
 //   POST /api/admin/aa-content                                                 create {kind, locale, group_key, title}
-// A row opens the editor drawer (AaContentEditor.tsx) on the row's group: the EN and VI copies side by side.
+// A row opens the editor drawer (AaContentEditor.tsx) on the row's group: the EN and VI copies side by side; so does a
+// link with ?group=<group_key> (Today's "Sent for your approval" row of an AA content draft).
 //
 // Who sees what: every staff role reads the list (the viewer included); "New content" needs content.write. No
 // polling (S240): load on open + Refresh. AA-994: text in the UI language (messages.ts, useAaText.ts).
@@ -40,6 +41,7 @@ import {
   countryLabel,
   countryOptions,
   filtersFromSearch,
+  groupFromSearch,
   isGroupKey,
   listUrl,
   pendingDraftLabel,
@@ -72,7 +74,9 @@ export default function AaContentConsole() {
   const [filters, setFilters] = useLinkFilters(filtersFromSearch);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // AA-1406 / AA-1407 PR 3: a link may open one group's editor (?group=, a "Sent for your approval" row on Today); the
+  // user's own open / close wins until the URL changes (same rule as the filters).
+  const [openGroup, setOpenGroup] = useLinkFilters(groupFromSearch);
   const [creating, setCreating] = useState(false);
 
   const list = useQuery({

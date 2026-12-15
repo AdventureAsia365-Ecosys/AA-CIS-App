@@ -2,32 +2,18 @@
 // app/admin/today/to-publish/ToPublishList.tsx — AA-1406: tour content waiting for an approver. One read, GET
 // /api/admin/my-work/content-to-publish (?mine=1 for the writer's own), the same FROM / WHERE as the Today tile, so the
 // count here is the tile's count. Each row opens its draft (a hand-made tour in the content workspace, a sheet tour in
-// Master Content). Read only: publishing happens on the draft, through the API's gate.
+// Master Content; AA-1407 PR 3: a hotel or service copy draft its Supply copy page, an AA content draft its group's
+// editor). Those two belong to no tour: their tour_id is null (lib/myWork.ts toPublishHref). Read only: publishing
+// happens on the draft, through the API's gate.
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { Badge, DataTable, DateText, PageFrame, PageHeader, apiGet, useT, type ColumnDef } from "../../../_kit";
-import { TO_PUBLISH_API } from "@/lib/myWork";
+import { TO_PUBLISH_API, toPublishHref, toPublishKind, type ToPublishAnswer, type ToPublishItem } from "@/lib/myWork";
 import { TO_PUBLISH } from "./messages";
 
-interface ToPublishItem {
-  id: string;
-  kind: string;
-  tour_id: string;
-  label: string;
-  type: string;
-  href: string;
-  entered_at: string | null;
-  mine: boolean;
-}
-
-interface ToPublishAnswer { mine: boolean; count: number; items: ToPublishItem[] }
-
-/** A link the API sent, kept only when it stays inside the admin app. */
-function adminHref(href: string): string {
-  return href.startsWith("/admin/") ? href : "/admin/today";
-}
+const TYPE_KEY = { wording: "typeWording", facts: "typeFacts", supply: "typeSupply", aa_content: "typeAaContent" } as const;
 
 export default function ToPublishList() {
   const t = useT(TO_PUBLISH);
@@ -40,13 +26,13 @@ export default function ToPublishList() {
   const columns = useMemo<ColumnDef<ToPublishItem, unknown>[]>(() => [
     {
       id: "label", header: t("colTour"), accessorFn: (r) => r.label,
-      cell: (c) => <Link href={adminHref(c.row.original.href)}>{c.row.original.label}</Link>,
+      cell: (c) => <Link href={toPublishHref(c.row.original)}>{c.row.original.label}</Link>,
     },
     {
       id: "type", header: t("colType"), accessorFn: (r) => r.type,
       cell: (c) => {
-        const kind = c.row.original.kind;
-        return <Badge tone="neutral">{kind === "facts" ? t("typeFacts") : t("typeWording")}</Badge>;
+        const kind = toPublishKind(c.row.original.kind);
+        return <Badge tone="neutral">{kind ? t(TYPE_KEY[kind]) : c.row.original.type}</Badge>;
       },
     },
     {
