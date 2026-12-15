@@ -192,17 +192,18 @@ def test_source_columns_fit_the_545_checks():
 
 def test_policy_seeded_values_equal_the_compiled_defaults():
     """The seeded fallbacks of services/ingestion/policy.py are the migration's defaults (checked once the compiled
-    defaults hold the keys, i.e. with CIS 545 in the checkout)."""
+    defaults hold the keys, i.e. with CIS 545 in the checkout; tests/unit/test_aa1415_upload_policy.py of the migration
+    PR also compares them with the 545 seed rows)."""
     from shared import settings
-    seeded = {policy.HEADER_SCAN_ROWS_KEY: 10, policy.LLM_COLUMN_MAP_MIN_PCT_KEY: 30,
-              policy.BACKFILL_MIN_SCORE_KEY: 0.95}
+    assert set(policy.SEEDED) == set(policy.KEYS)
     known = set(settings.READER.keys())
-    for key, value in seeded.items():
+    for key, value in policy.SEEDED.items():
         if key in known:
             assert settings.definition(key).default_value == value, key
-    assert policy.header_scan_rows() == 10
-    assert policy.llm_column_map_min_ratio() == pytest.approx(0.30)
-    assert policy.backfill_min_score() == pytest.approx(0.95)
+    assert policy.header_scan_rows() == policy.SEEDED[policy.HEADER_SCAN_ROWS_KEY]
+    assert policy.llm_column_map_min_ratio() == pytest.approx(policy.SEEDED[policy.LLM_COLUMN_MAP_MIN_PCT_KEY] / 100)
+    assert policy.backfill_min_score() == pytest.approx(policy.SEEDED[policy.BACKFILL_MIN_SCORE_KEY])
+    assert policy.backfill_max_items() == policy.SEEDED[policy.BACKFILL_MAX_ITEMS_KEY]
 
 
 def test_a_one_tab_file_with_odd_headers_still_asks_the_llm(tmp_path):
