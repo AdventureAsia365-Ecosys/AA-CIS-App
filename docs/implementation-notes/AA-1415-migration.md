@@ -15,7 +15,9 @@ Migration-only PR of AA-1415 phase 2 (S313). The code PR that reads and writes t
 - **Three settings, not literals** (tech lead S279): `cis.content.upload.header_scan_rows` (int 1-50, default 10),
   `cis.content.upload.llm_column_map_min_pct` (pct 0-100, default 30, the 0.3 the column mapper had),
   `cis.content.sheet_backfill.min_match_score` (numeric 0.5-1, default 0.95, the "high" score of the root reconcile
-  tool). Area content, platform scope, single approval, enforced; EN + VI guides.
+  tool). Area content, platform scope, single approval, enforced; EN + VI guides. The min_match_score description
+  says the score comes with the backfill request (the reconcile file's) and is not recomputed, so the gate is advisory
+  and the audit row of each written tour keeps the score and the threshold (review fix pass).
 - **`services/ingestion/policy.py` ships here** (as the CIS 528 migration PR shipped its policy module): it names the
   enforced keys (settings-lint rule 2) and its readers fall back to the seeded value when a checkout's compiled
   defaults lack the key, so the code PR (branched without this file) behaves the same before and after the merge.

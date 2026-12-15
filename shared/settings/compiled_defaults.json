@@ -2857,7 +2857,7 @@
    "app": "cis",
    "area": "content",
    "label": "Sheet backfill: match score needed",
-   "description": "The lowest reconcile score (0.5 to 1) a supplier sheet tour and a CIS tour need before the sheet backfill fills the CIS tour's empty source fields (summary, highlights, inclusions, exclusions, price text, group size, best time to go, activities, links, SKU, duration) from the sheet. Pairs below it are listed as low confidence for the content staff and nothing is written. A field CIS already holds is never overwritten. Read by services/ingestion/sheet_backfill.py through services/ingestion/policy.py.",
+   "description": "The lowest reconcile score (0.5 to 1) a supplier sheet tour and a CIS tour need before the sheet backfill fills the CIS tour's empty source fields (summary, highlights, inclusions, exclusions, price text, group size, best time to go, activities, links, SKU, duration) from the sheet. Pairs below it are listed as low confidence for the content staff and nothing is written. A field CIS already holds is never overwritten. The score comes with the backfill request (the reconcile file's) and is not recomputed, so this setting keeps the file's low-confidence pairs out; each written tour's audit row records the score and this value. Read by services/ingestion/sheet_backfill.py through services/ingestion/policy.py.",
    "value_type": "numeric",
    "unit": "score",
    "min_value": 0.5,
