@@ -22,7 +22,7 @@ from shared import settings
 MON_0300 = datetime(2026, 12, 7, 3, 0, tzinfo=timezone.utc)      # ISO 2026-W50, Monday
 MON_0100 = datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc)
 SUN_2300 = datetime(2026, 12, 13, 23, 0, tzinfo=timezone.utc)
-JV = "aa1048-two-step-v7:abc@gpt-6-luna-openai"
+JV = "aa1048-two-step-v7-acc1:abc@gpt-6-luna"      # the weekly judge (AA-1212: the acc1 route sibling)
 
 
 # ── the plan ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -30,7 +30,7 @@ JV = "aa1048-two-step-v7:abc@gpt-6-luna-openai"
 def test_the_plan_loads_one_stage_per_writer_on_the_pinned_instrument():
     plan = wk.load_plan()
     assert [s.writer for s in plan.stages] == ["a1", "t2", "t9_blog"]
-    assert plan.instrument == "aa1048-two-step-v7" and all(len(s.sample_ids) == 10 for s in plan.stages)
+    assert plan.instrument == "aa1048-two-step-v7-acc1" and all(len(s.sample_ids) == 10 for s in plan.stages)
 
 
 def test_the_plan_samples_follow_the_seeded_rule_on_the_baseline_gate_sample():
@@ -271,8 +271,8 @@ class FakeStore:
         return out
 
 
-def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=(), judge_version="aa1048-two-step-v7:abc",
-          writer_cost=None):
+def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=(),
+          judge_version="aa1048-two-step-v7-acc1:abc", writer_cost=None):
     from shared.llm_client import call_log
 
     def book(usd):
@@ -293,8 +293,8 @@ def _deps(store, *, writer_usd=0.06, judge_usd=0.03, claims=2, fail_writer=(), j
                        for i in range(claims)]
         return SimpleNamespace(verdict="fail" if claims else "pass", score=8.0, failure_codes=[],
                                model="gpt-6-luna", judge_version=judge_version, claims=claims_list,
-                               counts={"claims": 10, "flagged": claims}, model_key="gpt-6-luna-openai",
-                               connection="openai-direct", provider_model=None, evidence_sha=None)
+                               counts={"claims": 10, "flagged": claims}, model_key="gpt-6-luna",
+                               connection="acc1", provider_model=None, evidence_sha=None)
 
     async def flush():
         return None

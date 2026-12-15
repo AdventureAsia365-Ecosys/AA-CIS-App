@@ -326,8 +326,10 @@ only and the `FIRE_SHARE` entry to pin in a reviewed PR.
 from Monday 02:00 UTC while `cis.quality.golden_weekly_enabled` is on) today's tour rewrite (`a1`), agency tour writer
 (`t2`) and blog writer (`t9_blog`) rewrite a few FIXED golden samples each (`services/writer_proof/weekly_plan.json`: 10
 per writer chosen once by a seeded hash of their W5 proof's GATE ids; the run takes the first
-`cis.quality.golden_weekly_items_per_stage`, default 3), the pinned claim instrument judges each output, and the
-flagged claims per sample are compared with the stored baseline (`services/writer_proof/weekly.py`): the candidate rows
+`cis.quality.golden_weekly_items_per_stage`, default 3), the pinned claim instrument judges each output (since AA-1212,
+tech lead S313: `aa1048-two-step-v7-acc1`, the v7 chain on GPT-6 Luna on Bedrock acc1, `instrument.SIBLINGS`; its
+judge version is not the W5 proofs' v7 on the OpenAI API twin, so the proof rows no longer pair and the first week on it
+stores each writer's baseline, verdict `baseline_set`), and the flagged claims per sample are compared with the stored baseline (`services/writer_proof/weekly.py`): the candidate rows
 of the writer's W5 proof B run (`w5-s1`, `w5-t2`, `w5-t9-r8` then `w5-t9`) when its input hash and judge version are
 this week's, else the earliest weekly result of the sample with this week's input hash and judge version (after a judge
 re-pin or a new golden input the first week becomes the new baseline). Verdict `non_inferior` / `inferior` (decision.decide, margin

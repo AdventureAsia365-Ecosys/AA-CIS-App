@@ -94,10 +94,10 @@ async def _seed(c) -> dict:
     return {"set": str(gset), "proof": str(proof), "items": items}
 
 
-JV = "aa1048-two-step-v7:zz1281@gpt-6-luna-openai"
+JV = "aa1048-two-step-v7-acc1:zz1281@gpt-6-luna"     # the plan's judge (AA-1212: acc1 sibling)
 
 
-def _deps(claims: int, judge_version: str = "aa1048-two-step-v7:zz1281") -> wr.Deps:
+def _deps(claims: int, judge_version: str = "aa1048-two-step-v7-acc1:zz1281") -> wr.Deps:
     async def writer_fn(writer, inp, *, view, shared_inputs):
         return {"content_text": "Day 1 starts at the Velin market."}
 
@@ -106,7 +106,7 @@ def _deps(claims: int, judge_version: str = "aa1048-two-step-v7:zz1281") -> wr.D
               for i in range(claims)]
         return SimpleNamespace(verdict="fail" if claims else "pass", score=8.0, failure_codes=[], model="gpt-6-luna",
                                judge_version=judge_version, claims=cl, counts={"flagged": claims},
-                               model_key="gpt-6-luna-openai", connection="openai-direct", provider_model=None,
+                               model_key="gpt-6-luna", connection="acc1", provider_model=None,
                                evidence_sha=None)
 
     async def flush():

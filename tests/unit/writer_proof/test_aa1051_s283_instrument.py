@@ -369,7 +369,7 @@ def test_chain_rates_multiply_the_fire_and_the_two_step_chances():
 
 def test_prereg_power_of_a_claim_instrument_needs_the_two_step_report():
     pre = pr.load("w5-null-t9-blog-v7")
-    fire = {"votes": {wi.fire_instrument().id: _fire_votes()}}
+    fire = {"votes": {wi.fire_instrument(wi.pinned(IID)).id: _fire_votes()}}
     with pytest.raises(power.PowerRefused, match="two-step"):
         power.prereg_power(pre, fire)
     out = power.prereg_power(pre, fire, two_step_report={"votes": _step_votes()})
@@ -443,7 +443,7 @@ def test_plan_of_the_v7_null_run_resolves_the_sample_and_prices_the_instrument(f
     pool = _Pool()
     pool.conn.instrument_rows = MEASURED_ROWS
     fire, ts = tmp_path / "fire.json", tmp_path / "ts.json"
-    fire.write_text(json.dumps({"votes": {wi.fire_instrument().id: _fire_votes()}}))
+    fire.write_text(json.dumps({"votes": {wi.fire_instrument(wi.pinned(IID)).id: _fire_votes()}}))
     ts.write_text(json.dumps({"votes": _step_votes()}))
     out = asyncio.run(runner.plan(pool, pr.load("w5-null-t9-blog-v7"), r1_report=str(fire),
                                   two_step_report=str(ts)))
