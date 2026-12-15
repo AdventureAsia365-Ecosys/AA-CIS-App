@@ -17,20 +17,21 @@ tests/integration/_replay_guard.py; AA-1024 l22 G16).
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
+import pytest
+from _replay_guard import SUPERUSER_HINT, exit_message, first_line, port_refusal, replay_problems
+
+if port_refusal(os.environ):      # AA-1425: never the system Postgres on 5432; before the DB drivers are imported
+    pytest.exit(port_refusal(os.environ), returncode=4)
 import uuid
 import json
-import pytest
 import psycopg2
 import fakeredis
 from unittest.mock import MagicMock, AsyncMock, patch
 from _constants import (  # noqa: F401 — re-exported for test imports
     SAMPLE_TOUR, SAMPLE_SEO, SAMPLE_GENERATED, TENANT_ID, BATCH_ID
 )
-from _replay_guard import SUPERUSER_HINT, exit_message, first_line, port_refusal, replay_problems
 from _replay_parts import replay_part
 
-if port_refusal(os.environ):      # AA-1425: never the system Postgres on 5432
-    pytest.exit(port_refusal(os.environ), returncode=4)
 # ── Connection params ─────────────────────────────────────────────
 DB_HOST = os.environ.get("CIS_TEST_DB_HOST", "127.0.0.1")
 DB_PORT = int(os.environ.get("CIS_TEST_DB_PORT", "5432"))

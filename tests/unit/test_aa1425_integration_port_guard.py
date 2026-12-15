@@ -50,6 +50,8 @@ def test_a_local_run_without_the_port_exits_before_any_connection():
     assert p.returncode == 4 and "CIS_TEST_DB_PORT is not set" in out, out[-2000:]
 
 
+@pytest.mark.skipif(importlib.util.find_spec("fakeredis") is None,
+                    reason="the CI unit job does not install the integration packages")
 def test_a_run_with_the_port_goes_on_to_collect():
     p = _collect({"CIS_TEST_DB_PORT": "55999"})
     out = p.stdout + p.stderr
