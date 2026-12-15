@@ -171,7 +171,10 @@ def test_upsert_keeps_the_rule_of_a_manual_row_and_clears_tour_bound_facts_when_
     flat = " ".join(S.UPSERT_SQL.split())
     assert "tour_match_rule = CASE WHEN $19 THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END" in flat
     assert ("photo_kind = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id "
-            "AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL ELSE place_photo.photo_kind END") in flat
+            "AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL "
+            # AA-1413: a photo moved to another country leaves its country cover role
+            "WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country AND place_photo.photo_kind = 'country_cover' "
+            "THEN NULL ELSE place_photo.photo_kind END") in flat
 
 
 def test_assign_sql_clears_the_rule_and_cover_roles():

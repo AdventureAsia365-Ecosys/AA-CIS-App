@@ -96,6 +96,11 @@ class PlatformAuditAction:
     REFERENCE_PRICE_CLEARED = "reference_price.cleared"
     REFERENCE_PRICE_PARSED = "reference_price.parsed"        # "Parse source texts" (not reviewed)
     REFERENCE_PRICE_IMPORTED = "reference_price.imported"    # Excel import (applied, not the DRY RUN)
+    # AA-1413 (CIS 541) — a Drive source of the photo sync (Content > Photos > Sources) added or changed (country,
+    # label, kind, supplier hint, active). resource_type "drive_source", resource_id the source id; details before /
+    # after of the changed columns (an add: before null, the drive_id).
+    PHOTO_SOURCE_ADDED = "photo_source.added"
+    PHOTO_SOURCE_CHANGED = "photo_source.changed"
     # S279 thresholds L1 (CIS 407) — the settings registry (Platform › Settings): a value proposed, approved (details:
     # before / after, self_approved), rejected. resource_type "setting", resource_id the key (tenant rows: key@tenant).
     SETTING_PROPOSED = "settings.value_proposed"
