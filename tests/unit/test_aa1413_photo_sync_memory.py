@@ -348,7 +348,8 @@ def _walk(*files):
 
 
 @pytest.mark.asyncio
-async def test_a_file_without_a_declared_size_that_streams_past_the_ceiling_is_too_large():
+async def test_a_file_without_a_declared_size_that_streams_past_the_ceiling_is_too_large(monkeypatch):
+    monkeypatch.setenv("PHOTO_BUCKET", "zz-bucket")
     data = _encode(_image(400, 300), "JPEG")
     walked = _walk(DriveFile("u1", "Zz unsized.jpg", "image/jpeg", None, None, None, "d" * 32),
                    DriveFile("u2", "Zz fine.jpg", "image/jpeg", None, len(data), None, "e" * 32))
