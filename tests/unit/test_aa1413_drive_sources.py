@@ -59,9 +59,10 @@ class _Drive:
             raise D.DriveError(404, "notFound", "")
         return self.files[file_id]
 
-    async def download(self, file_id, thumbnail_link=None):
+    async def download_to(self, file_id, dest, *, thumbnail_link=None, max_bytes=None):
         self.downloads.append(file_id)
-        return self.blobs[file_id]
+        dest.write(self.blobs[file_id])
+        return len(self.blobs[file_id])
 
 
 # ── links and skip reasons ─────────────────────────────────────────────────────────────────────────────────────────
@@ -284,13 +285,17 @@ async def test_place_library_has_no_tour_folder_and_sheets_import_nothing():
 
 
 @pytest.mark.asyncio
-async def test_oversize_and_decode_errors_are_counted_by_reason():
-    big = DriveFile("i1", "Zz huge.jpg", "image/jpeg", "2026-09-01T00:00:00Z", S.MAX_BYTES + 1, None, MD5_A)
+async def test_too_large_is_skipped_and_decode_errors_are_counted_by_reason():
+    """AA-1413 follow-up (S313): a file over cis.photos.sync_max_file_mb is never downloaded, gets no row and is not an
+    error (counted as too_large); an undecodable file is an error row (decode_error)."""
+    big = DriveFile("i1", "Zz huge.jpg", "image/jpeg", "2026-09-01T00:00:00Z", 40 * 1024 * 1024 + 1, None, MD5_A)
     drive = _Drive({}, blobs={"i2": b"not an image"})
     conn = _Conn()
     res = await _sync(conn, drive, _walk(big, _img("i2", "Zz broken.jpg", MD5_B)))
-    assert res["errors"] == 2 and res["skipped"]["oversize"] == 1 and res["skipped"]["decode_error"] == 1
-    assert all(w[17] for w in conn.writes)                          # each row says why
+    assert drive.downloads == ["i2"] and res["too_large"] == 1 and res["skipped"]["too_large"] == 1
+    assert res["errors"] == 1 and res["skipped"]["decode_error"] == 1 and "oversize" not in res["skipped"]
+    assert [w[0] for w in conn.writes] == ["i2"] and conn.writes[0][17]       # the error row says why
+    assert res["max_file_mb"] == 40 and res["decode_budget_mb"] == 256        # the compiled defaults (CIS 544)
 
 
 @pytest.mark.asyncio

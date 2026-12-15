@@ -51,7 +51,7 @@
   read-only walk; no deploy); the hard-coded folder list is gone. One job syncs one source: the walk reads the whole
   tree (paged, `LIST_FANOUT` listings at once, down to the setting `cis.photos.sync_walk_max_depth`, a deeper folder
   counted as `depth_limit` and the walk then incomplete), follows shortcuts once (loops counted), and counts every
-  item that is not a photo by reason (video, doc, sheet, desktop_ini, other, oversize, decode_error, …). A file whose
+  item that is not a photo by reason (video, doc, sheet, desktop_ini, other, too_large, decode_error, …). A file whose
   Drive md5 is already stored is not downloaded again (`place_photo.md5`; the row points at the stored renditions);
   a run downloads at most `cis.photos.sync_max_new_per_run` files and leaves the rest (`deferred`) for the next run;
   the worker runs at most `cis.photos.sync_max_parallel_sources` `photo_sync` jobs at once (the kind's
@@ -61,6 +61,16 @@
   `limit`, not a dry run) the files of the source the walk no longer saw become status `gone` with `gone_at` (a
   rejected row keeps `rejected`, a cover role is cleared); a file seen again comes back. A `place_library` source has
   no tour folder (its photos wait for the place matcher of AA-1414); `sheets` and `root` sources import no photo. (Before AA-993 G5 those serial jobs held the deploy gate around 04:00 ICT; they no longer do.)
+  **Memory bounds (AA-1413 follow-up, CIS 544; S313 the worker was OOM-killed twice on a source of 2,070 photos).** A
+  download streams to a temporary file on the task's disk (`DriveClient.download_to`), never into one bytes object.
+  `make_sizes` (`services/photos/render.py`) decodes every JPEG-family file (JPEG and MPO, a camera JPEG with an embedded preview, which Pillow names
+  MPO and the old JPEG-only check decoded at full size, ~600 MB for 8000x6000) at a reduced scale, shrinks any other
+  large decode once by whole steps before the renditions, and closes each image as soon as the next exists; the
+  renditions keep their sizes (and their bytes, without the shrink step). The decodes running at once across every
+  `photo_sync` job of the worker share a memory budget (`cis.photos.sync_decode_budget_mb`, each file's cost read from
+  its header, first come first served; a file whose cost is at least the budget runs alone). A file over
+  `cis.photos.sync_max_file_mb` (declared size, then the bytes received) is not downloaded: counted as `too_large`
+  (no row, not an error, looked at again each run). The original goes to S3 streamed from the file.
   AA-671 S257 — **photo → destination**: a photo is compared only with the places of ITS OWN tour (the `geo.tour_place`
   rows of the tour's source key + the current graph build's stops, non-duplicate destinations;
   `services/photos/destinations.py`), and only an unambiguous answer of a strong rule is written

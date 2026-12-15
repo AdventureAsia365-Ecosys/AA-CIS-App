@@ -17,32 +17,41 @@ a download, a file whose Drive md5 is already stored is not downloaded again: it
 pillow-heif), never from the file name. A file seen again under another folder, source or country follows it (folder
 path, root, source, country). After a complete walk, :func:`mark_gone` sets the files of the source the walk no longer
 saw to status ``gone`` (a soft delete; a rejected row keeps its status and only gets gone_at).
+
+AA-1413 follow-up (S313, CIS 544): the worker (1 GB) was OOM-killed twice on the Laos source. A camera JPEG that carries
+an embedded preview opens in Pillow as format MPO, which the JPEG-only reduced decode skipped: an 8000x6000 file was
+decoded at full size (~600 MB with its copies). Now a download is streamed to a temporary file (never one bytes object),
+every JPEG-family file is decoded at a reduced scale, a large decode is shrunk once before the renditions are cut,
+images are closed as soon as they are used, and the decodes running at once across every photo_sync job of the worker
+share a memory budget (setting cis.photos.sync_decode_budget_mb, each file's cost estimated from its header; a file
+whose cost is at least the budget runs alone). A file over cis.photos.sync_max_file_mb is not downloaded: it is counted
+as ``too_large`` and gets no row.
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
-import io
 import os
 import re
+import tempfile
 from collections import Counter
 from datetime import datetime
-from typing import Awaitable, Callable, Optional
+from typing import Awaitable, BinaryIO, Callable, Optional
 from urllib.parse import quote
 
 import structlog
 
-from services.photos.credit import extract_credit
-from services.photos.drive import DriveClient, WalkResult, walk_tree
+from services.photos.credit import HEADER_BYTES, extract_credit
+from services.photos.drive import DriveClient, FileTooLarge, WalkResult, walk_tree
+from services.photos.policy import MemoryPolicy
+from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_budget, decode_cost,  # noqa: F401
+                                    make_sizes, register_heif, sniff, trim_heap)
 from shared.aws_client.bronze import bronze_bucket
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index, match_folder,
                                    place_label, resolve_destination, sku_key)
 
 logger = structlog.get_logger()
 
-# AA-995: "medium" (960 w) is the phone hero size (a ~850 CSS px hero takes the 1600 w file otherwise). Files stored
-# before it existed get it from services/jobs/photo_medium_backfill_job.py (rendered from the stored original).
-SIZES = {"large": 1600, "medium": 960, "small": 600}
 # GET /content/photos/{id}?size=: the files tried in order. A 960 w request falls back to the 1600 w file until the
 # backfill has rendered it; never to the original (up to 14 MB, not a web image).
 SIZE_FALLBACK = {"small": ("small",), "medium": ("medium", "large"), "large": ("large",), "original": ("original",)}
@@ -51,6 +60,10 @@ MAX_CONSECUTIVE_ERRORS = 10   # Drive quota reached: stop the job, the next sync
 
 class DriveQuotaStop(RuntimeError):
     pass
+
+
+# The stored-original read ceiling of the 960 w backfill (services/jobs/photo_medium_backfill_job.py). The sync itself
+# reads its per-file ceiling from the setting cis.photos.sync_max_file_mb (CIS 544).
 MAX_BYTES = 40 * 1024 * 1024
 # Folders listed by name in one job result; the counts are complete and GET /admin/photos/sku-report lists every
 # folder.
@@ -103,78 +116,6 @@ def s3_key(country: str, file_id: str, size: str, ext: str = "jpg") -> str:
     if size == "original":
         return f"photos/{slug}/{file_id}-orig.{ext}"
     return f"photos/{slug}/{file_id}-{SIZES[size]}.webp"
-
-
-# Pillow format -> (stored extension, Content-Type) of the original. .jfif / .jpe / no extension are JPEG (CON-44).
-_FORMATS = {"JPEG": ("jpg", "image/jpeg"), "MPO": ("jpg", "image/jpeg"), "PNG": ("png", "image/png"),
-            "WEBP": ("webp", "image/webp"), "AVIF": ("avif", "image/avif"), "HEIF": ("heic", "image/heic"),
-            "GIF": ("gif", "image/gif"), "TIFF": ("tif", "image/tiff"), "BMP": ("bmp", "image/bmp")}
-
-
-class DecodeError(ValueError):
-    """The bytes are not an image Pillow can read (counted as decode_error)."""
-
-
-_heif_registered = False
-
-
-def register_heif() -> bool:
-    """Teach Pillow HEIC / HEIF (pillow-heif; Pillow 13 reads AVIF itself). Once per process; False when the package
-    is missing (a HEIC file is then a decode_error, never a crash)."""
-    global _heif_registered
-    if not _heif_registered:
-        try:
-            import pillow_heif
-            pillow_heif.register_heif_opener()
-            _heif_registered = True
-        except ImportError:   # pragma: no cover — the image installs it (requirements.txt)
-            return False
-    return True
-
-
-def sniff(data: bytes) -> tuple[str, str]:
-    """(extension, Content-Type) of an image from its bytes, never from its name. Raises DecodeError."""
-    from PIL import Image, UnidentifiedImageError
-    register_heif()
-    try:
-        with Image.open(io.BytesIO(data)) as im:
-            fmt = (im.format or "").upper()
-    except (UnidentifiedImageError, OSError, ValueError) as e:
-        raise DecodeError(f"not a readable image: {type(e).__name__}") from None
-    if fmt not in _FORMATS:
-        raise DecodeError(f"unsupported image format {fmt or 'unknown'}")
-    return _FORMATS[fmt]
-
-
-def make_sizes(data: bytes, sizes: Optional[dict[str, int]] = None) -> tuple[dict[str, bytes], int, int]:
-    """WebP renditions (``sizes``: name -> width, default SIZES) of one image, EXIF rotation applied. Returns
-    (renditions, w, h) — w/h of the ORIGINAL.
-
-    S207: decoding a full 8256x5504 original (45 MP, ~136 MB RGB, plus copies) inside the 1 GB API
-    task OOM-killed it. JPEGs are decoded at a reduced scale (`draft`, ≥ the largest rendition)
-    so memory stays ~30 MB per image; the original file itself is stored as raw bytes."""
-    from PIL import Image, ImageOps
-    register_heif()
-    widths = sizes or SIZES
-    with Image.open(io.BytesIO(data)) as im:
-        w, h = im.size
-        if im.format == "JPEG":
-            # draft() only scales down while BOTH sides stay ≥ the request — ask in the image's ratio.
-            target = max(widths.values())
-            im.draft("RGB", (target, max(1, target * h // w)) if w >= h else (max(1, target * w // h), target))
-        im = ImageOps.exif_transpose(im).convert("RGB")
-        if (im.size[0] > im.size[1]) != (w > h):   # EXIF rotated: report the displayed orientation
-            w, h = h, w
-        out: dict[str, bytes] = {}
-        for name, width in widths.items():
-            copy = im.copy()
-            copy.thumbnail((width, width * 4))
-            buf = io.BytesIO()
-            copy.save(buf, "WEBP", quality=85, method=4)
-            out[name] = buf.getvalue()
-            copy.close()
-        im.close()
-    return out, w, h
 
 
 async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tuple[str, str]]]]:
@@ -365,33 +306,54 @@ async def _stored_by_md5(conn, md5s: list[str]) -> dict[str, dict]:
             if r.get("md5") and r.get("s3_key_large")}
 
 
-async def _download(client, s3, bucket: str, country: str, f) -> dict:
-    """Download one file, read its format from the bytes, store the original and the WebP renditions."""
-    if f.size and f.size > MAX_BYTES:
-        raise OversizeError(f"file is {f.size} bytes (max {MAX_BYTES})")
-    data = await client.download(f.id, f.thumbnail_link)
-    if len(data) > MAX_BYTES:
-        raise OversizeError(f"file is {len(data)} bytes (max {MAX_BYTES})")
-    ext, content_type = await asyncio.to_thread(sniff, data)
+def _sha256(fp: BinaryIO) -> str:
+    digest = hashlib.sha256()
+    fp.seek(0)
+    for chunk in iter(lambda: fp.read(1 << 20), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _store(s3, bucket: str, country: str, file_id: str, fp: BinaryIO, size: int) -> dict:
+    """Read the format from the bytes, cut and store the WebP renditions and the original (streamed from ``fp``).
+    Runs in a worker thread; ``fp`` holds the whole download."""
     try:
-        sizes, w, h = await asyncio.to_thread(make_sizes, data)
-    except Exception as e:  # noqa: BLE001 — Pillow knows the format but cannot decode these bytes
-        raise DecodeError(f"cannot decode: {type(e).__name__}: {str(e)[:200]}") from None
-    credit = await asyncio.to_thread(extract_credit, data)
-    keys = {name: s3_key(country, f.id, name) for name in SIZES}
-    for name, body in sizes.items():
-        await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=keys[name], Body=body,
-                                ContentType="image/webp", CacheControl="public, max-age=31536000")
-    orig_key = s3_key(country, f.id, "original", ext)
-    await asyncio.to_thread(s3.put_object, Bucket=bucket, Key=orig_key, Body=data, ContentType=content_type,
-                            CacheControl="public, max-age=31536000")
+        ext, content_type = sniff(fp)
+        try:
+            sizes, w, h = make_sizes(fp)
+        except Exception as e:  # noqa: BLE001 — Pillow knows the format but cannot decode these bytes
+            raise DecodeError(f"cannot decode: {type(e).__name__}: {str(e)[:200]}") from None
+        fp.seek(0)
+        # the metadata segments sit before the pixels (services/photos/credit.py, the backfill reads the same)
+        credit = extract_credit(fp.read(HEADER_BYTES))
+        keys = {name: s3_key(country, file_id, name) for name in SIZES}
+        for name, body in sizes.items():
+            s3.put_object(Bucket=bucket, Key=keys[name], Body=body, ContentType="image/webp",
+                          CacheControl="public, max-age=31536000")
+        del sizes
+        sha256 = _sha256(fp)
+        orig_key = s3_key(country, file_id, "original", ext)
+        fp.seek(0)
+        s3.put_object(Bucket=bucket, Key=orig_key, Body=fp, ContentLength=size, ContentType=content_type,
+                      CacheControl="public, max-age=31536000")
+    finally:
+        trim_heap()
     return {"s3_key_original": orig_key, "s3_key_medium": keys["medium"], "s3_key_large": keys["large"],
-            "s3_key_small": keys["small"], "width": w, "height": h, "bytes": len(data),
-            "sha256": hashlib.sha256(data).hexdigest(), "credit": credit}
+            "s3_key_small": keys["small"], "width": w, "height": h, "bytes": size, "sha256": sha256,
+            "credit": credit}
 
 
-class OversizeError(ValueError):
-    """A file over MAX_BYTES (counted as oversize)."""
+async def _download(client, s3, bucket: str, country: str, f, memory: MemoryPolicy) -> dict:
+    """Download one file into a temporary file (the task's disk, never one bytes object), then — within the worker's
+    decode budget — read its format from the bytes and store the original and the WebP renditions. Raises
+    FileTooLarge past the per-file ceiling (declared size, then the bytes actually streamed)."""
+    if f.size and f.size > memory.max_file_bytes:
+        raise FileTooLarge(f.size, memory.max_file_bytes)
+    with tempfile.TemporaryFile(prefix="photo-sync-") as fp:
+        size = await client.download_to(f.id, fp, thumbnail_link=f.thumbnail_link, max_bytes=memory.max_file_bytes)
+        cost = await asyncio.to_thread(decode_cost, fp)
+        async with decode_budget().hold(cost or memory.decode_budget_bytes, memory.decode_budget_bytes):
+            return await asyncio.to_thread(_store, s3, bucket, country, f.id, fp, size)
 
 
 def _keep_own_sources(photos, existing: dict, source_id: Optional[str], skipped: Counter) -> list:
@@ -438,21 +400,24 @@ class _Run:
     """The per-run state of one source's sync: counts, skipped reasons, the md5 index and the download budget."""
 
     def __init__(self, client, s3, country: str, counts: dict, skipped: Counter, stored: dict, max_new: int,
-                 dry_run: bool):
+                 dry_run: bool, memory: MemoryPolicy):
         self.client, self.s3, self.country, self.c, self.skipped = client, s3, country, counts, skipped
-        self.stored, self.max_new, self.dry_run = stored, max_new, dry_run
+        self.stored, self.max_new, self.dry_run, self.memory = stored, max_new, dry_run, memory
         self.bucket = photo_bucket()
         self.attempts = 0
         self.consecutive_errors = 0
 
     async def renditions(self, f, old, modified) -> tuple[Optional[str], dict, Optional[str], Optional[str]]:
-        """(action, renditions, md5 written, error); action None = defer (no row this run)."""
+        """(action, renditions, md5 written, error); action None = no row this run (deferred past the cap, or a file
+        over the per-file ceiling: too_large, never downloaded whole)."""
         if _unchanged(old, f, modified):
             self.c["unchanged"] += 1
             return "unchanged", {}, f.md5, None
         if f.md5 and f.md5 in self.stored:
             self.c["reused"] += 1
             return "reused", dict(self.stored[f.md5]), f.md5, None
+        if f.size and f.size > self.memory.max_file_bytes:
+            return self._too_large(f, FileTooLarge(f.size, self.memory.max_file_bytes))
         if self.attempts >= self.max_new:
             self.c["deferred"] += 1
             self.skipped["deferred_cap"] += 1
@@ -461,7 +426,9 @@ class _Run:
             return "dry_run", {}, None, None
         self.attempts += 1
         try:
-            meta = await _download(self.client, self.s3, self.bucket, self.country, f)
+            meta = await _download(self.client, self.s3, self.bucket, self.country, f, self.memory)
+        except FileTooLarge as e:     # the declared size was missing or wrong: the stream passed the ceiling
+            return self._too_large(f, e)
         except Exception as e:  # one bad file must not stop the source
             return "error", {}, None, self._failed(f, e)
         if f.md5:
@@ -470,12 +437,18 @@ class _Run:
         self.consecutive_errors = 0
         return "downloaded", meta, f.md5, None
 
+    def _too_large(self, f, e: FileTooLarge) -> tuple[None, dict, None, None]:
+        """A file over cis.photos.sync_max_file_mb: counted by reason, no row, not an error (the nightly run stays
+        green); it is looked at again on every run, so raising the setting brings it in."""
+        self.c["too_large"] += 1
+        self.skipped["too_large"] += 1
+        logger.info("photo_sync_file_too_large", file_id=f.id, name=f.name, size=e.size, max_bytes=e.max_bytes)
+        return None, {}, None, None
+
     def _failed(self, f, e: Exception) -> str:
         error = re.sub(r"key=[^&\s'\"]+", "key=***", str(e))[:500]
         self.c["errors"] += 1
-        if isinstance(e, OversizeError):
-            self.skipped["oversize"] += 1
-        elif isinstance(e, DecodeError):
+        if isinstance(e, DecodeError):
             self.skipped["decode_error"] += 1
         else:
             self.consecutive_errors += 1
@@ -488,10 +461,13 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
                       match_destinations: bool = False, name_fallback: Optional[bool] = None,
                       progress: Optional[Callable[..., Awaitable[None]]] = None,
                       source_id: Optional[str] = None, kind: str = "auto", walked: Optional[WalkResult] = None,
-                      max_new: Optional[int] = None, walk_max_depth: Optional[int] = None) -> dict:
+                      max_new: Optional[int] = None, walk_max_depth: Optional[int] = None,
+                      memory: Optional[MemoryPolicy] = None) -> dict:
     """Sync the photos of one Drive source (``root_id``) into ``country``. ``walked``: a walk already made (the job
     walks first so a failed walk never writes); else the tree is walked here to ``walk_max_depth`` (None = the
-    setting). ``max_new``: downloads this run (None = the setting cis.photos.sync_max_new_per_run)."""
+    setting). ``max_new``: downloads this run (None = the setting cis.photos.sync_max_new_per_run). ``memory``: the
+    per-file ceiling and the decode budget (None = the settings cis.photos.sync_max_file_mb /
+    sync_decode_budget_mb)."""
     if walked is None or max_new is None:
         from services.photos.policy import scale_policy
         scale = await scale_policy()
@@ -503,8 +479,11 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     c_walk = {"country": country, "source_id": source_id, "kind": kind, **walked.counts()}
     if kind not in PHOTO_KINDS:
         # a sheets / root source imports no photo: its counts only (the sheets are read by the sheet reconciler)
-        return {**c_walk, "images": 0, "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0, "errors": 0,
-                "matched_tour": 0, "unmatched": 0}
+        return {**c_walk, "images": 0, "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0, "too_large": 0,
+                "errors": 0, "matched_tour": 0, "unmatched": 0}
+    if memory is None:
+        from services.photos.policy import memory_policy
+        memory = await memory_policy()
     existing = {r["drive_file_id"]: dict(r) for r in await conn.fetch(EXISTING_SQL, [w.file.id for w in photos])}
     photos = _keep_own_sources(photos, existing, source_id, skipped)
     plan = _plan(photos, existing, kind, await folder_matcher(conn, country, name_fallback))
@@ -518,18 +497,19 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     candidates_read = await destination_candidates(conn, {p[4] for p in plan if p[4]})
     tour_places = candidates_read or {}
     stored = await _stored_by_md5(conn, sorted({w.file.md5 for w in photos if w.file.md5}))
-    c = {**c_walk, "images": len(photos), "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0,
+    c = {**c_walk, "images": len(photos), "downloaded": 0, "reused": 0, "unchanged": 0, "deferred": 0, "too_large": 0,
          "matched_tour": 0, "matched_destination": 0, "destination_ambiguous": 0, "destination_weak": 0,
          "unmatched": 0, "errors": 0, "tour_folders": len({p[2] for p in plan if p[2]}),
          "destination_candidates_unavailable": candidates_read is None, "max_new_per_run": max_new,
+         **memory.as_dict(),
          **folder_report(plan), "tours_without_sku": await tours_without_sku(conn, country)}
-    run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run)
+    run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run, memory)
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, found_tour) in enumerate(plan, 1):
         modified = _ts(f.modified_time)
         action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
         if action is None:
-            continue                     # past the per-run cap: no row yet, the next run downloads it
+            continue                     # past the per-run cap or too large: no row yet
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
         dest_id = found.destination_id if found else None

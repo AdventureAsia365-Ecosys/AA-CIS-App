@@ -48,7 +48,9 @@ type ReasonKey = "reasonVideo" | "reasonDoc" | "reasonSheet" | "reasonDesktopIni
   "reasonDeferred" | "reasonOtherSource";
 const REASON_LABEL: Record<string, ReasonKey> = {
   video: "reasonVideo", doc: "reasonDoc", sheet: "reasonSheet", desktop_ini: "reasonDesktopIni", other: "reasonOther",
-  oversize: "reasonOversize", decode_error: "reasonDecode", depth_limit: "reasonDepth", shortcut_loop: "reasonLoop",
+  // too_large: over the per-file setting (CIS 544); oversize: the same reason in counts written before it
+  too_large: "reasonOversize", oversize: "reasonOversize", decode_error: "reasonDecode", depth_limit: "reasonDepth",
+  shortcut_loop: "reasonLoop",
   shortcut_unreadable: "reasonShortcut", shortcut_elsewhere: "reasonElsewhere", duplicate_item: "reasonDuplicate",
   deferred_cap: "reasonDeferred", other_source: "reasonOtherSource",
 };

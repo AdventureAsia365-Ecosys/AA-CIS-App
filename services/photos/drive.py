@@ -20,13 +20,14 @@ Drive link; :meth:`DriveClient.get_file` reads one item's metadata (the Preview'
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import re
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import BinaryIO, Optional
 
 import httpx
 
@@ -116,7 +117,7 @@ _DOC_MIMES = frozenset({"application/vnd.google-apps.document", "application/vnd
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                         "application/vnd.ms-powerpoint", "application/vnd.oasis.opendocument.text"})
-SKIP_REASONS = ("video", "doc", "sheet", "desktop_ini", "other", "oversize", "decode_error", "depth_limit",
+SKIP_REASONS = ("video", "doc", "sheet", "desktop_ini", "other", "too_large", "decode_error", "depth_limit",
                 "shortcut_loop", "shortcut_unreadable", "shortcut_elsewhere", "duplicate_item", "deferred_cap")
 
 
@@ -244,11 +245,23 @@ class DriveClient:
         raise AssertionError("unreachable")
 
     async def download(self, file_id: str, thumbnail_link: Optional[str] = None) -> bytes:
-        """The image bytes. S207: Drive blocks `alt=media` from the ECS NAT IP for a while after ~100
-        downloads in a row (403, every file). The listing's thumbnailLink is served by the image host
-        (lh3.googleusercontent.com, not the Drive API quota); "=s0" returns the ORIGINAL file (same
-        size and bytes as alt=media) — use it first, `alt=media` only when there is no link or the
-        image host fails."""
+        """The image bytes in memory (small files and tests; the sync streams with :meth:`download_to`)."""
+        buf = io.BytesIO()
+        await self.download_to(file_id, buf, thumbnail_link=thumbnail_link)
+        return buf.getvalue()
+
+    async def download_to(self, file_id: str, dest: BinaryIO, *, thumbnail_link: Optional[str] = None,
+                          max_bytes: Optional[int] = None) -> int:
+        """Stream the image into ``dest`` (a seekable binary file, written from its start) and return its size.
+
+        S207: Drive blocks `alt=media` from the ECS NAT IP for a while after ~100 downloads in a row (403, every
+        file). The listing's thumbnailLink is served by the image host (lh3.googleusercontent.com, not the Drive API
+        quota); "=s0" returns the ORIGINAL file (same size and bytes as alt=media) — use it first, `alt=media` only
+        when there is no link or the image host fails.
+
+        AA-1413 follow-up (S313): the body goes to ``dest`` chunk by chunk, never into one bytes object (a 33 MB file
+        was held whole, twice over while httpx joined it). ``max_bytes``: a file whose declared length or streamed
+        size passes it raises :class:`FileTooLarge` (the setting cis.photos.sync_max_file_mb)."""
         wait = self._last_download + MIN_DOWNLOAD_INTERVAL - time.monotonic()
         if wait > 0:
             await asyncio.sleep(wait)
@@ -256,14 +269,64 @@ class DriveClient:
         if thumbnail_link:
             url = re.sub(r"=s\d+(-c)?$", "", thumbnail_link) + f"=s{THUMB_SIZE}"
             try:
-                r = await self.http.get(url)
-                if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
-                    return r.content
+                async with self.http.stream("GET", url) as r:
+                    if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+                        return await _write_body(r, dest, max_bytes)
             except httpx.HTTPError:
                 pass
         params, headers = await self._auth()
         params["alt"] = "media"
-        return (await self._get(f"{API}/files/{file_id}", params, headers)).content
+        return await self._stream_to(f"{API}/files/{file_id}", params, headers, dest, max_bytes)
+
+    async def _stream_to(self, url: str, params: dict, headers: dict, dest: BinaryIO,
+                         max_bytes: Optional[int]) -> int:
+        """:meth:`_get` for a body streamed into ``dest``: the same retries (each retry rewrites ``dest`` from its
+        start). Raises DriveError (no URL in it) or FileTooLarge (never retried)."""
+        for delay in (*RETRY_DELAYS, None):
+            try:
+                async with self.http.stream("GET", url, params=params, headers=headers) as r:
+                    if r.status_code < 400:
+                        return await _write_body(r, dest, max_bytes)
+                    await r.aread()
+                    err = _error(r)
+            except httpx.HTTPError as e:   # network, also mid-body: message has no query string, keep it short
+                err = DriveError(0, type(e).__name__, "")
+            else:
+                if not err.retryable:
+                    raise err
+            if delay is None:
+                raise err
+            await asyncio.sleep(delay)
+        raise AssertionError("unreachable")
+
+
+class FileTooLarge(ValueError):
+    """A file larger than the per-file ceiling (the sync counts it as too_large; nothing of it is kept)."""
+
+    def __init__(self, size: int, max_bytes: int):
+        super().__init__(size, max_bytes)
+        self.size, self.max_bytes = size, max_bytes
+
+    def __str__(self) -> str:
+        return f"file is over {self.max_bytes} bytes (at least {self.size})"
+
+
+async def _write_body(r: httpx.Response, dest: BinaryIO, max_bytes: Optional[int]) -> int:
+    """Copy a streamed response body into ``dest`` from its start; refuse it past ``max_bytes`` (declared length
+    first, then the bytes actually read: a missing or wrong Content-Length is never trusted)."""
+    declared = r.headers.get("content-length", "")
+    if max_bytes is not None and declared.isdigit() and int(declared) > max_bytes:
+        raise FileTooLarge(int(declared), max_bytes)
+    dest.seek(0)
+    dest.truncate()
+    size = 0
+    async for chunk in r.aiter_bytes():
+        size += len(chunk)
+        if max_bytes is not None and size > max_bytes:
+            raise FileTooLarge(size, max_bytes)
+        dest.write(chunk)
+    dest.flush()
+    return size
 
 
 @dataclass

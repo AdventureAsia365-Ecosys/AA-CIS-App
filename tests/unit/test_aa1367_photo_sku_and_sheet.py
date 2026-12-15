@@ -105,7 +105,7 @@ class _Drive:
     async def list_children(self, folder_id):
         return self.tree.get(folder_id, [])
 
-    async def download(self, file_id, thumbnail_link=None):
+    async def download_to(self, file_id, dest, *, thumbnail_link=None, max_bytes=None):
         raise AssertionError("dry run never downloads")
 
 

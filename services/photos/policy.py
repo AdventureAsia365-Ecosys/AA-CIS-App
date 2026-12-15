@@ -14,8 +14,15 @@ AA-1413 (CIS 542), the scale values of the source-by-source sync:
     cis.photos.sync_max_new_per_run              new files one source run downloads; the rest waits for the next run
     cis.photos.sync_walk_max_depth               folder levels a walk descends below a source (deeper = counted)
 
-:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy` and :func:`max_parallel_sources` read them (the
-reader's cache; the compiled defaults when the database cannot be read).
+AA-1413 follow-up (CIS 544, S313: the worker was OOM-killed twice on the Laos source), the memory bounds of a download:
+
+    cis.photos.sync_max_file_mb                  a photo file larger than this is not downloaded (skipped, too_large)
+    cis.photos.sync_decode_budget_mb             image memory the worker decodes at once across every photo_sync job
+                                                 (each file's cost estimated from its header); a file whose cost is
+                                                 at least this is processed alone
+
+:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy` and
+:func:`max_parallel_sources` read them (the reader's cache; the compiled defaults when the database cannot be read).
 """
 from __future__ import annotations
 
@@ -28,6 +35,9 @@ MIN_BODY_WIDTH_KEY = "cis.content.photo_import.min_body_width_px"
 MAX_PARALLEL_SOURCES_KEY = "cis.photos.sync_max_parallel_sources"
 MAX_NEW_PER_RUN_KEY = "cis.photos.sync_max_new_per_run"
 WALK_MAX_DEPTH_KEY = "cis.photos.sync_walk_max_depth"
+MAX_FILE_MB_KEY = "cis.photos.sync_max_file_mb"
+DECODE_BUDGET_MB_KEY = "cis.photos.sync_decode_budget_mb"
+MEMORY_KEYS: tuple[str, ...] = (MAX_FILE_MB_KEY, DECODE_BUDGET_MB_KEY)   # CIS 544
 SCALE_KEYS: tuple[str, ...] = (MAX_PARALLEL_SOURCES_KEY, MAX_NEW_PER_RUN_KEY, WALK_MAX_DEPTH_KEY)
 KEYS: tuple[str, ...] = (NAME_FALLBACK_KEY, MAX_ROWS_KEY, MIN_COVER_WIDTH_KEY, MIN_BODY_WIDTH_KEY)   # CIS 528
 
@@ -50,6 +60,18 @@ class ScalePolicy:
 
     def as_dict(self) -> dict:
         return {"max_new_per_run": self.max_new_per_run, "walk_max_depth": self.walk_max_depth}
+
+
+MB = 1024 * 1024
+
+
+@dataclass(frozen=True)
+class MemoryPolicy:
+    max_file_bytes: int
+    decode_budget_bytes: int
+
+    def as_dict(self) -> dict:
+        return {"max_file_mb": self.max_file_bytes // MB, "decode_budget_mb": self.decode_budget_bytes // MB}
 
 
 async def name_fallback() -> bool:
@@ -76,6 +98,14 @@ async def scale_policy() -> ScalePolicy:
 
     return ScalePolicy(max_new_per_run=max(1, int(await settings.aget(MAX_NEW_PER_RUN_KEY))),
                        walk_max_depth=max(1, int(await settings.aget(WALK_MAX_DEPTH_KEY))))
+
+
+async def memory_policy() -> MemoryPolicy:
+    """The per-file ceiling and the worker's decode budget in force (platform scope, AA-1413 follow-up, CIS 544)."""
+    from shared import settings
+
+    return MemoryPolicy(max_file_bytes=max(1, int(await settings.aget(MAX_FILE_MB_KEY))) * MB,
+                        decode_budget_bytes=max(1, int(await settings.aget(DECODE_BUDGET_MB_KEY))) * MB)
 
 
 def max_parallel_sources(seeded: int = 2) -> int:

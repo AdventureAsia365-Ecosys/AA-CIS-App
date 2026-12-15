@@ -187,8 +187,9 @@ class _Drive:
         return [DriveFile(fid, f"{fid}.jpg", "image/jpeg", "2026-09-01T00:00:00Z", 1000) for fid in self.blobs] \
             if folder_id == "root" else []
 
-    async def download(self, file_id, thumbnail_link=None):
-        return self.blobs[file_id]
+    async def download_to(self, file_id, dest, *, thumbnail_link=None, max_bytes=None):
+        dest.write(self.blobs[file_id])
+        return len(self.blobs[file_id])
 
 
 class _S3:

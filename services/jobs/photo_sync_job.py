@@ -63,9 +63,10 @@ SOURCE_DONE_SQL = """
      WHERE id = $1::uuid"""
 SOURCE_FAILED_SQL = """
     UPDATE shared.drive_source SET last_walk_at = now(), last_error = $2, updated_at = now() WHERE id = $1::uuid"""
-TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "gone", "matched_tour", "matched_destination",
-              "destination_ambiguous", "destination_weak", "unmatched", "errors", "matched_by_sku", "matched_by_name",
-              "folders_by_sku", "folders_by_name", "folders_unmatched", "folders_sku_duplicate", "tours_without_sku")
+TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "too_large", "gone", "matched_tour",
+              "matched_destination", "destination_ambiguous", "destination_weak", "unmatched", "errors",
+              "matched_by_sku", "matched_by_name", "folders_by_sku", "folders_by_name", "folders_unmatched",
+              "folders_sku_duplicate", "tours_without_sku")
 
 
 def _parallel_ceiling() -> int:
