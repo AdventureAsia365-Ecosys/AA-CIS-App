@@ -1,4 +1,4 @@
-"""AA-1415 phase 2 (S313) — CIS 545: raw_tours keeps the source cells, tab and rows of each uploaded tour, and three
+"""AA-1415 phase 2 (S313) — CIS 545: raw_tours keeps the source cells, tab and rows of each uploaded tour, and four
 settings of the multi-tab Upload and the sheet backfill (conftest replays every migration). Registered once; the four
 columns are nullable with their shape checks; each setting row has the content-area shape and equals the compiled
 default the reader serves; values within their bounds only; a re-run changes nothing. Runs in a transaction that is
@@ -24,6 +24,7 @@ EXPECTED = {   # key: (default, min, max, unit, value_type)
     P.HEADER_SCAN_ROWS_KEY: (10, 1, 50, "rows", "int"),
     P.LLM_COLUMN_MAP_MIN_PCT_KEY: (30, 0, 100, "%", "pct"),
     P.BACKFILL_MIN_SCORE_KEY: (0.95, 0.5, 1, "score", "numeric"),
+    P.BACKFILL_MAX_ITEMS_KEY: (200, 1, 1000, "tours", "int"),
 }
 COLUMNS = {"raw_data": "jsonb", "source_tab": "text", "source_row_from": "integer", "source_row_to": "integer"}
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
@@ -106,6 +107,8 @@ async def test_a_value_must_stay_within_its_bounds(conn):
     await _refused(conn, P.LLM_COLUMN_MAP_MIN_PCT_KEY, "101")
     await _refused(conn, P.BACKFILL_MIN_SCORE_KEY, "0.4")
     await _refused(conn, P.BACKFILL_MIN_SCORE_KEY, "1.1")
+    await _refused(conn, P.BACKFILL_MAX_ITEMS_KEY, "0")
+    await _refused(conn, P.BACKFILL_MAX_ITEMS_KEY, "1001")
     assert await conn.fetchval(INS, P.BACKFILL_MIN_SCORE_KEY, "0.9") is not None
 
 

@@ -2853,6 +2853,42 @@
    }
   },
   {
+   "key": "cis.content.sheet_backfill.max_items",
+   "app": "cis",
+   "area": "content",
+   "label": "Sheet backfill: tours per request",
+   "description": "The most tours one sheet backfill request may carry (dry run or apply). A larger request is refused before anything is read or written, so one call cannot lock and rewrite the whole catalogue or run past the request time limit; the content staff send one request per country or split the file. Read by api/routers/admin_pipeline/sheet_backfill.py through services/ingestion/policy.py.",
+   "value_type": "int",
+   "unit": "tours",
+   "min_value": 1,
+   "max_value": 1000,
+   "allowed_values": null,
+   "default_value": 200,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How many tours one sheet backfill request may fill or check at a time.",
+     "raise": "Bigger files go through in one request; each request locks and writes more tours and takes longer, and a very long one can time out partway.",
+     "lower": "Each request is short and touches few tours; a big reconcile file has to be sent in more pieces.",
+     "when": "Keep the default unless a single country's file has more tours than this and splitting it is a burden.",
+     "example": "With the default of 200, a request with the 125 matched tours of one country is accepted, and a request with every country's 473 tours is refused until it is split."
+    },
+    "vi": {
+     "what": "Một lượt gửi sheet backfill được điền hoặc kiểm tối đa bao nhiêu tour.",
+     "raise": "File lớn hơn đi qua trong một lượt; mỗi lượt khoá và ghi nhiều tour hơn, chạy lâu hơn, và lượt quá dài có thể hết thời gian giữa chừng.",
+     "lower": "Mỗi lượt ngắn và đụng ít tour; file đối chiếu lớn phải gửi thành nhiều phần hơn.",
+     "when": "Giữ mặc định, trừ khi file của một nước có nhiều tour hơn mức này và việc chia nhỏ gây phiền.",
+     "example": "Với mặc định 200, lượt gửi 125 tour đã khớp của một nước được nhận, còn lượt gửi cả 473 tour của mọi nước bị từ chối tới khi chia nhỏ."
+    }
+   }
+  },
+  {
    "key": "cis.content.sheet_backfill.min_match_score",
    "app": "cis",
    "area": "content",
