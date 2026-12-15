@@ -1827,6 +1827,10 @@
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
+  "POST /admin/photos/sku-backfill": {
+    "capability": "photos.bulk",
+    "module": "api.routers.admin_photos"
+  },
   "POST /admin/photos/sources": {
     "capability": "photos.bulk",
     "module": "api.routers.admin_photo_sources"

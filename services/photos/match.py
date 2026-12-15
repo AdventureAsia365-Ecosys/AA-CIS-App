@@ -10,6 +10,10 @@ AA-671 S258: version 2 of resolve_destination() (the job's {"version": 2}) break
 matches a label that names a place near the tour (nearby_exact); see resolve_destination.
 AA-1367 S308 (business owner D6 / D7): match_folder() matches a folder to a tour by the tour SKU its name starts with
 (exact; a SKU two tours share is refused), and only then, while the folders are renamed, by the name (match_tour).
+AA-1427 S313 (business owner, Jira CON-44): the SKU may also END the folder name ("Druk Path Trek - 8 days BT-PBH-001",
+the form of the business owner's folder sheet), always as one whole token; a name whose start and end name two
+different SKUs is refused (sku_conflict). resolve_tour_name() finds a tour by its catalogue name for the SKU backfill
+(services/photos/sku_backfill.py): exact first, then the similarity rule of match_tour, ties reported.
 """
 from __future__ import annotations
 
@@ -96,9 +100,15 @@ def match_tour(folder: Optional[str], tours: Iterable[tuple[str, ...]]) -> Optio
 # STARTS with the SKU of exactly one active tour belongs to that tour: exact, no fuzzy match. A SKU two active tours
 # share is refused (the folder is reported, never matched). The SKU must end at a separator or at the end of the name,
 # so "BT-1" never matches the folder "BT-12 ...".
+# AA-1427 (S313): the SKU may also END the name ("Druk Path Trek - 8 days BT-PBH-001"); there it must START at a
+# separator or at the start of the name, so "XBT-PBH-001" never matches "BT-PBH-001". Separators around the whole name
+# ("(BT-09)") are ignored. When the start and the end name two different known SKUs the folder is refused
+# (SKU_CONFLICT: reported, never matched, no name fallback).
 SKU_SEPARATORS = frozenset(" -_–—.,:;|/()[]")
+_SEP_CHARS = "".join(SKU_SEPARATORS)
 MIN_SKU_LEN = 3   # technical-constant: a 1-2 character SKU ("1", "A") would match folder names that are not codes
 SKU, SKU_DUPLICATE, NAME, UNMATCHED = "sku", "sku_duplicate", "name", "unmatched"
+SKU_CONFLICT = "sku_conflict"   # AA-1427: the start and the end of the folder name are two different SKUs
 
 
 def sku_key(sku: Optional[str]) -> str:
@@ -111,6 +121,9 @@ def sku_key(sku: Optional[str]) -> str:
 class SkuIndex:
     tours: Mapping[str, str]           # SKU key -> tour id, SKUs of exactly one active tour
     duplicates: Mapping[str, tuple]    # SKU key -> the tour ids that share it (refused)
+
+    def known(self, key: str) -> bool:
+        return key in self.tours or key in self.duplicates
 
 
 def build_sku_index(rows: Iterable[tuple[str, Optional[str]]]) -> SkuIndex:
@@ -126,40 +139,172 @@ def build_sku_index(rows: Iterable[tuple[str, Optional[str]]]) -> SkuIndex:
 
 @dataclass(frozen=True)
 class FolderMatch:
-    rule: str                          # SKU | SKU_DUPLICATE | NAME | UNMATCHED
+    rule: str                          # SKU | SKU_DUPLICATE | SKU_CONFLICT | NAME | UNMATCHED
     tour_id: Optional[str] = None
-    sku: Optional[str] = None          # the SKU key the folder starts with (SKU and SKU_DUPLICATE)
+    sku: Optional[str] = None          # the SKU key found in the folder name (SKU and SKU_DUPLICATE)
+    conflict: tuple = ()               # SKU_CONFLICT: the two SKU keys (start, end)
+
+
+@dataclass(frozen=True)
+class FolderSku:
+    """The SKU a folder name carries. sku None: none known. duplicate: two tours share it. conflict: the start and the
+    end name two different known SKUs (then sku is None)."""
+    sku: Optional[str] = None
+    duplicate: bool = False
+    conflict: tuple = ()
+
+
+def _clean_name(folder: Optional[str]) -> str:
+    """The folder name as compared: spaces collapsed, separators around the whole name dropped, case kept (the SKU
+    keys are compared upper case; the case tells a code segment from a word, see _code_join)."""
+    return " ".join((folder or "").split()).strip(_SEP_CHARS)
+
+
+_CODE_JOINERS = frozenset("-_.")   # inside a code ("BT-PBH-001"), these join segments rather than end a token
+_CODE_SEGMENT = re.compile(r"^(?:[A-Z0-9]+|.*\d.*)$")
+_SEP_SPLIT = re.compile("[" + re.escape(_SEP_CHARS) + "]")
+
+
+def _code_join(segment: str) -> bool:
+    """True when the segment on the other side of a joiner looks like more of the same code (all capitals / digits,
+    or any digit): "XBT" in "XBT-PBH-001", "2" in "BT-09-2". A word ("Best", "Trek") does not."""
+    return bool(segment) and bool(_CODE_SEGMENT.match(segment))
+
+
+def _start_sku(name: str, index: SkuIndex) -> Optional[str]:
+    """The longest known SKU the name starts with, as a whole token: it ends at the end of the name or at a separator
+    that does not join it to more of a code ("BT-09-Best" ends at the hyphen, "BT-09-2" does not)."""
+    best: Optional[str] = None
+    for i in range(MIN_SKU_LEN, len(name) + 1):
+        if i < len(name):
+            if name[i] not in SKU_SEPARATORS:
+                continue
+            if name[i] in _CODE_JOINERS and _code_join(_SEP_SPLIT.split(name[i + 1:])[0]):
+                continue
+        key = name[:i].upper()
+        if key == key.rstrip(_SEP_CHARS) and index.known(key):
+            best = key
+    return best
+
+
+def _end_sku(name: str, index: SkuIndex) -> Optional[str]:
+    """The longest known SKU the name ends with, as a whole token: it starts at the start of the name or after a
+    separator that does not join it to more of a code ("Trek BT-PBH-001" yes, "XBT-PBH-001" never "PBH-001")."""
+    best: Optional[str] = None
+    for j in range(len(name) - MIN_SKU_LEN, -1, -1):
+        if j > 0:
+            if name[j - 1] not in SKU_SEPARATORS:
+                continue
+            if name[j - 1] in _CODE_JOINERS and _code_join(_SEP_SPLIT.split(name[:j - 1])[-1]):
+                continue
+        key = name[j:].upper()
+        if key == key.lstrip(_SEP_CHARS) and index.known(key):
+            best = key
+    return best
+
+
+def find_folder_sku(folder: Optional[str], index: SkuIndex) -> FolderSku:
+    """The known SKU at the start or at the end of a folder name (whole token, longest at each end). Two different
+    SKUs (one at the start, one at the end) are a conflict: refused."""
+    name = _clean_name(folder)
+    if len(name) < MIN_SKU_LEN:
+        return FolderSku()
+    start, end = _start_sku(name, index), _end_sku(name, index)
+    if start and end and start != end:
+        return FolderSku(None, False, (start, end))
+    found = start or end
+    if found is None:
+        return FolderSku()
+    return FolderSku(found, found in index.duplicates)
 
 
 def folder_sku(folder: Optional[str], index: SkuIndex) -> tuple[Optional[str], bool]:
-    """(the longest known SKU the folder name starts with, whether it is a duplicate). (None, False) when none."""
-    name = " ".join((folder or "").split()).upper()
-    best: Optional[str] = None
-    for i in range(MIN_SKU_LEN, len(name) + 1):
-        if i < len(name) and name[i] not in SKU_SEPARATORS:
-            continue
-        key = name[:i].rstrip("".join(SKU_SEPARATORS))
-        if key == name[:i] and (key in index.tours or key in index.duplicates):
-            best = key
-    if best is None:
-        return None, False
-    return best, best in index.duplicates
+    """(the known SKU at the start or the end of the folder name, whether it is a duplicate). (None, False) when none
+    or when the name carries two different SKUs (find_folder_sku tells that case apart)."""
+    found = find_folder_sku(folder, index)
+    return found.sku, found.duplicate
 
 
 def match_folder(folder: Optional[str], index: SkuIndex, tours: Iterable[tuple[str, ...]],
                  name_fallback: bool) -> FolderMatch:
-    """The tour of a Drive folder: by SKU first (D7); a SKU two tours share is refused; otherwise, when
-    `name_fallback` is on, the name match of match_tour (the rule before D7, while the folders are renamed)."""
-    sku, duplicate = folder_sku(folder, index)
-    if sku and duplicate:
-        return FolderMatch(SKU_DUPLICATE, None, sku)
-    if sku:
-        return FolderMatch(SKU, index.tours[sku], sku)
+    """The tour of a Drive folder: by SKU first (D7, at the start or the end of the name); a SKU two tours share or
+    two different SKUs in one name are refused; otherwise, when `name_fallback` is on, the name match of match_tour
+    (the rule before D7, while the folders are renamed)."""
+    found = find_folder_sku(folder, index)
+    if found.conflict:
+        return FolderMatch(SKU_CONFLICT, None, None, found.conflict)
+    if found.sku and found.duplicate:
+        return FolderMatch(SKU_DUPLICATE, None, found.sku)
+    if found.sku:
+        return FolderMatch(SKU, index.tours[found.sku], found.sku)
     if name_fallback:
         tid = match_tour(folder, tours)
         if tid:
             return FolderMatch(NAME, tid)
     return FolderMatch(UNMATCHED)
+
+
+# ── AA-1427 (S313): a tour by its catalogue name, for the SKU backfill ───────────────────────────────────────────────
+TOUR_EXACT, TOUR_SIMILAR, TOUR_AMBIGUOUS, TOUR_NOT_FOUND = "exact", "similar", "ambiguous", "not_found"
+
+
+@dataclass(frozen=True)
+class TourNameMatch:
+    outcome: str                       # TOUR_EXACT | TOUR_SIMILAR | TOUR_AMBIGUOUS | TOUR_NOT_FOUND
+    tour_id: Optional[str] = None
+    candidates: tuple = ()             # TOUR_AMBIGUOUS: the tied tour ids (sorted); TOUR_SIMILAR: the best one
+    score: Optional[float] = None      # TOUR_SIMILAR: the similarity of the best tour
+
+
+def _name_score(f: str, n: str) -> float:
+    """The similarity of two normalised titles: the match_tour ratio, raised to TOUR_RATIO when both have 3+ words
+    and share enough tokens."""
+    score = SequenceMatcher(None, f, n).ratio()
+    if min(len(f.split()), len(n.split())) >= 3 and _token_share(f, n) >= TOKEN_SHARE:
+        score = max(score, TOUR_RATIO)
+    return score
+
+
+def _score_names(f: str, tours: Iterable[tuple[str, ...]]) -> tuple[set, dict]:
+    """The tours whose (normalised) name is exactly ``f``, and the best similarity of every other tour."""
+    exact: set[str] = set()
+    best: dict[str, float] = {}
+    for tid, *names in tours:
+        tid = str(tid)
+        for n in filter(None, (norm(tour_title(other or "")) for other in names)):
+            if n == f:
+                exact.add(tid)
+            else:
+                best[tid] = max(best.get(tid, 0.0), _name_score(f, n))
+    return exact, best
+
+
+def _rank_similar(best: dict) -> TourNameMatch:
+    """One clear best (>= TOUR_RATIO and 0.05 ahead of the next) is SIMILAR, a close tie AMBIGUOUS."""
+    ranked = sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))
+    if not ranked or ranked[0][1] < TOUR_RATIO:
+        return TourNameMatch(TOUR_NOT_FOUND)
+    top = ranked[0][1]
+    close = sorted(t for t, s in ranked if s >= top - 0.05)
+    if len(close) > 1:
+        return TourNameMatch(TOUR_AMBIGUOUS, None, tuple(close))
+    return TourNameMatch(TOUR_SIMILAR, ranked[0][0], (ranked[0][0],), round(top, 3))
+
+
+def resolve_tour_name(name: Optional[str], tours: Iterable[tuple[str, ...]]) -> TourNameMatch:
+    """Which tour a catalogue tour name names. `tours` rows are (tour_id, name, *other names), as for match_tour.
+    Exact (the same normalised title as match_tour compares) wins; two tours with that exact title are ambiguous.
+    Without an exact title, the similarity rule of match_tour: one clear best (>= TOUR_RATIO and 0.05 ahead of the
+    next) is SIMILAR, a close tie is AMBIGUOUS. Pure and order-independent."""
+    f = norm(tour_title(name or ""))
+    if len(f) < 4:
+        return TourNameMatch(TOUR_NOT_FOUND)
+    exact, best = _score_names(f, tours)
+    if len(exact) == 1:
+        return TourNameMatch(TOUR_EXACT, next(iter(exact)))
+    if exact:
+        return TourNameMatch(TOUR_AMBIGUOUS, None, tuple(sorted(exact)))
+    return _rank_similar(best)
 
 
 # ── AA-671 S257: photo -> destination of ITS tour ───────────────────────────────────────────────

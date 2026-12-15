@@ -13492,6 +13492,91 @@
         "title": "ShapeBackfillRequest",
         "type": "object"
       },
+      "SkuBackfillBody": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "include_similar": {
+            "default": false,
+            "title": "Include Similar",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SkuBackfillRow"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Rows",
+            "type": "array"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "SkuBackfillBody",
+        "type": "object"
+      },
+      "SkuBackfillRow": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Country",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "sku": {
+            "default": "",
+            "maxLength": 80,
+            "title": "Sku",
+            "type": "string"
+          },
+          "status": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Status",
+            "type": "string"
+          },
+          "tour_name": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Tour Name",
+            "type": "string"
+          }
+        },
+        "title": "SkuBackfillRow",
+        "type": "object"
+      },
       "SlugBand": {
         "properties": {
           "max": {
@@ -41943,6 +42028,96 @@
           }
         },
         "summary": "Enqueue a photo_medium_backfill job (960 w renditions)",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/sku-backfill": {
+      "post": {
+        "description": "DRY RUN by default: every row gets an outcome (services/photos/sku_backfill.py), nothing written. dry_run false\nwrites, in one transaction, the rows whose outcome is ``set`` (and ``set_similar`` with include_similar): an empty\nSKU is filled, a different SKU is never overwritten, one audit row per tour. The same file again changes\nnothing.",
+        "operationId": "sku_backfill_admin_photos_sku_backfill_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuBackfillBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check (DRY RUN) or apply tour SKUs from a reviewed mapping",
         "tags": [
           "admin-photos"
         ]
