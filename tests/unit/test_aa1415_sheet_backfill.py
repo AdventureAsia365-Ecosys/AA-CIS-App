@@ -137,7 +137,8 @@ def _run(conn, body, refusals=None):
             patch.object(tour_detail, "record_raw_revision", revision), \
             patch.object(tour_detail, "_source_fanout_raw", fanout), \
             patch.object(route.sb_policy, "backfill_min_score", return_value=0.95):
-        out = asyncio.run(route.raw_tours_sheet_backfill(route.SheetBackfillRequest(**body), _request(_Pool(conn)), "s"))
+        req = route.SheetBackfillRequest(**body)
+        out = asyncio.run(route.raw_tours_sheet_backfill(req, _request(_Pool(conn)), "s"))
     return out, revision, audit, fanout
 
 

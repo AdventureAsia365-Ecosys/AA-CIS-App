@@ -103,7 +103,8 @@ class TourPlan:
     fills: dict = field(default_factory=dict)        # field -> value to write
     differs: list = field(default_factory=list)      # [{field, cis, sheet}]
     same: list = field(default_factory=list)         # fields both hold with the same text
-    skipped: list = field(default_factory=list)      # [{field, reason}] hand_edited | price_withheld | too_long | unknown
+    # [{field, reason}]: hand_edited | price_withheld | too_long | unknown
+    skipped: list = field(default_factory=list)
 
 
 def plan_tour(tour_id: str, current: Mapping[str, Any], sheet: Mapping[str, Any], *,
