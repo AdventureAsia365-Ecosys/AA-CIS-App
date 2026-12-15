@@ -8,11 +8,14 @@ env var alone).
     cis.content.sheet_backfill.min_match_score   the reconcile score a sheet tour / CIS tour pair needs before the
                                                  backfill fills the CIS tour's empty source fields (the score is the
                                                  request's, so the gate is advisory; the audit row keeps both)
+    cis.content.sheet_backfill.max_items         the most items one sheet backfill request may carry (a larger body is
+                                                 refused with 422, so one call never row-locks and rewrites the whole
+                                                 catalogue or outlasts the request timeout)
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
-defaults do not hold yet (a checkout without CIS 545) serves the seeded value the migration seeds; the unit test
-tests/unit/test_aa1415_upload_policy.py keeps the two equal.
+defaults do not hold yet (a checkout without CIS 545) serves its ``SEEDED`` value, the default the migration seeds;
+tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the 545 seed rows and to compiled_defaults.json.
 """
 from __future__ import annotations
 
@@ -21,29 +24,42 @@ from typing import Any
 HEADER_SCAN_ROWS_KEY = "cis.content.upload.header_scan_rows"
 LLM_COLUMN_MAP_MIN_PCT_KEY = "cis.content.upload.llm_column_map_min_pct"
 BACKFILL_MIN_SCORE_KEY = "cis.content.sheet_backfill.min_match_score"
-KEYS: tuple[str, ...] = (HEADER_SCAN_ROWS_KEY, LLM_COLUMN_MAP_MIN_PCT_KEY, BACKFILL_MIN_SCORE_KEY)   # CIS 545
+BACKFILL_MAX_ITEMS_KEY = "cis.content.sheet_backfill.max_items"
+# The default_value of each key's CIS 545 seed row (served only before the compiled defaults hold the key).
+SEEDED: dict[str, Any] = {
+    HEADER_SCAN_ROWS_KEY: 10,
+    LLM_COLUMN_MAP_MIN_PCT_KEY: 30,
+    BACKFILL_MIN_SCORE_KEY: 0.95,
+    BACKFILL_MAX_ITEMS_KEY: 200,
+}
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 545
 
 
-def _value(key: str, seeded: Any) -> Any:
-    """The value in force; ``seeded`` (the migration's default) when this checkout's compiled defaults lack the key."""
+def _value(key: str) -> Any:
+    """The value in force; the key's ``SEEDED`` value when this checkout's compiled defaults lack the key."""
     from shared import settings
 
     try:
         return settings.get(key)
     except KeyError:
-        return seeded
+        return SEEDED[key]
 
 
 def header_scan_rows() -> int:
     """Rows at the top of each tab searched for the header row (at least 1)."""
-    return max(1, int(_value(HEADER_SCAN_ROWS_KEY, 10)))
+    return max(1, int(_value(HEADER_SCAN_ROWS_KEY)))
 
 
 def llm_column_map_min_ratio() -> float:
     """The share (0..1) of known column names below which the column mapper asks the LLM."""
-    return min(1.0, max(0.0, float(_value(LLM_COLUMN_MAP_MIN_PCT_KEY, 30)) / 100.0))
+    return min(1.0, max(0.0, float(_value(LLM_COLUMN_MAP_MIN_PCT_KEY)) / 100.0))
 
 
 def backfill_min_score() -> float:
     """The reconcile score a pair needs before the sheet backfill writes (0.5..1)."""
-    return float(_value(BACKFILL_MIN_SCORE_KEY, 0.95))
+    return float(_value(BACKFILL_MIN_SCORE_KEY))
+
+
+def backfill_max_items() -> int:
+    """The most items one sheet backfill request may carry (at least 1)."""
+    return max(1, int(_value(BACKFILL_MAX_ITEMS_KEY)))

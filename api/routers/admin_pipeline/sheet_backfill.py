@@ -8,7 +8,11 @@
                                    (both hold different text: for the content staff, never written), the low-confidence
                                    pairs (score below cis.content.sheet_backfill.min_match_score, CIS 545) and every
                                    skipped tour or field with its reason. ``apply`` true writes the same plan, re-read
-                                   under a row lock per tour (master.admin: admin, content_lead).
+                                   under a row lock per tour (master.admin: admin, content_lead). A body with
+                                   more items than cis.content.sheet_backfill.max_items (CIS 545, default 200) is
+                                   refused with 422 ``too_many_items`` before anything is read: one request never
+                                   locks and rewrites the whole catalogue or outlasts the request timeout (send one
+                                   body per country: scripts/aa1415/sheets_to_cis.py backfill-body --country).
 
 The match ``score`` is the one the request carries (the reconcile tool computes it; this route does not recompute
 it), so the min_match_score gate is advisory: it stops a body built from the reconcile file from writing its
@@ -139,6 +143,10 @@ async def raw_tours_sheet_backfill(body: SheetBackfillRequest, request: Request,
     """Dry-run (default) or apply the sheet backfill (see the module doc)."""
     from api.routers.admin_pipeline.tour_detail import _source_fanout_raw
     verify_admin_secret(x_admin_secret)
+    max_items = sb_policy.backfill_max_items()
+    if len(body.items) > max_items:
+        raise HTTPException(status_code=422, detail={"code": "too_many_items", "items": len(body.items),
+                                                     "max_items": max_items})
     bad = [i.tour_id for i in body.items if not _is_uuid(i.tour_id)]
     if bad:
         raise HTTPException(status_code=422, detail={"code": "bad_tour_id", "tour_ids": bad[:20]})

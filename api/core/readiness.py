@@ -148,7 +148,7 @@ REQUIRED_CIS_SCHEMA = 322
 # 542 (its three photo sync scale settings, contract) and 544 (its two memory settings, contract, AA-1413 follow-up) are
 # not needed: the readers serve the compiled defaults.
 # 545 (AA-1415 — both INSERTs into silver_aa_internal.raw_tours, the Upload commit and a staged decision, name
-# raw_data / source_tab / source_row_from / source_row_to; every Upload commit fails without it. Its three settings are
+# raw_data / source_tab / source_row_from / source_row_to; every Upload commit fails without it. Its four settings are
 # served from the compiled defaults, or the seeded value in services/ingestion/policy.py before them).
 REQUIRED_CIS_ABOVE_GAP = (362, 363, 364, 370, 374, 375, 378, 393, 395, 397, 398, 402, 408, 409, 411, 420, 428, 435, 439, 443, 454, 462, 464, 465, 466, 469, 470, 471, 473, 474, 475, 478, 479, 482, 483, 485, 486, 488, 492, 522, 527, 528, 533, 541, 545)  # noqa: E501
 # Versions this code needs that were registered after a higher one (reserved numbers): 297 (AA-920 WM-25) was reserved

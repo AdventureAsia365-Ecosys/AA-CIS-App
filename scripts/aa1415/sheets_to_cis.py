@@ -18,6 +18,8 @@ Commands:
   backfill-body  the body of POST /admin/raw-tours/sheet-backfill for the matched pairs whose CIS tour is active: per
                  pair the tour id, the score, the sheet key and source, and the sheet's values of the fields the
                  backfill may fill. The route decides what is empty in CIS (item 10); its dry run is the review.
+                 The route refuses a body larger than cis.content.sheet_backfill.max_items (default 200): build
+                 one body per country with --country (the largest country of the reconcile has 125 pairs).
 
     python3 scripts/aa1415/sheets_to_cis.py missing-xlsx --reconcile R.json --sheets S.json --out-dir DIR [--country X]
     python3 scripts/aa1415/sheets_to_cis.py backfill-body --reconcile R.json --sheets S.json --out body.json \

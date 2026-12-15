@@ -123,7 +123,7 @@ def _request(pool):
     return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=pool)), headers={}, scope={"state": {}})
 
 
-def _run(conn, body, refusals=None):
+def _run(conn, body, refusals=None, max_items=200):
     refusals = refusals or {}
 
     async def refusal(_c, tid):
@@ -136,7 +136,8 @@ def _run(conn, body, refusals=None):
             patch.object(route, "write_audit_log", audit), \
             patch.object(tour_detail, "record_raw_revision", revision), \
             patch.object(tour_detail, "_source_fanout_raw", fanout), \
-            patch.object(route.sb_policy, "backfill_min_score", return_value=0.95):
+            patch.object(route.sb_policy, "backfill_min_score", return_value=0.95), \
+            patch.object(route.sb_policy, "backfill_max_items", return_value=max_items):
         req = route.SheetBackfillRequest(**body)
         out = asyncio.run(route.raw_tours_sheet_backfill(req, _request(_Pool(conn)), "s"))
     return out, revision, audit, fanout
@@ -200,3 +201,23 @@ def test_route_refuses_a_bad_tour_id():
     with pytest.raises(Exception) as e:
         _run(_Conn(ROWS), {"items": [{"tour_id": "not-a-uuid", "score": 1.0, "fields": {}}]})
     assert getattr(e.value, "status_code", None) == 422
+
+
+class _NoReadConn(_Conn):
+    """A connection the route must not touch."""
+
+    async def fetchrow(self, sql, tour_id):
+        raise AssertionError("read before the size check")
+
+
+def test_a_body_over_the_item_cap_is_refused_before_any_read():
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as e:
+        _run(_NoReadConn(ROWS), {"items": ITEMS, "apply": True}, max_items=2)
+    assert e.value.status_code == 422
+    assert e.value.detail == {"code": "too_many_items", "items": 3, "max_items": 2}
+
+
+def test_a_body_at_the_item_cap_is_accepted():
+    out, *_ = _run(_Conn(ROWS), {"items": ITEMS}, max_items=3)
+    assert out["dry_run"] is True and out["totals"]["tours_filled"] == 2
