@@ -357,3 +357,32 @@ def test_read_without_the_tables_says_so():
     assert out["health_ready"] is False and out["connections"] == []
     assert out["invariant"] == {"ready": False, "report_only": True}
     assert out["stage_coverage"] == {"ready": False}
+
+
+def test_route_reads_a_catalog_row_added_after_the_last_load(monkeypatch):
+    """AA-1425 (lesson S269): a model added by a catalog migration after this process loaded the catalog is found by
+    the connection test at once, not after the 5-minute cache TTL (it answered 422 "no deployment" before)."""
+    monkeypatch.setattr(catalog, "_models", {m.model_key: m for m in (HAIKU55, EMBED)})   # loaded before the migration
+    monkeypatch.setattr(catalog, "_loaded_at", 10 ** 12)                              # fresh for the TTL
+    monkeypatch.setattr(catalog, "_run_fetch_sync",
+                        lambda: {m.model_key: m for m in (SONNET55, HAIKU55, EMBED)})  # the DB after the migration
+    req = MagicMock()
+    req.app.state.pool = _pool(ConnTestDB(_row(enabled=True), ANTH_DEPS))
+    client = MagicMock()
+    client.probe.return_value = _answer()
+    with patch.object(ops, "verify_admin_secret"), patch("shared.llm_client.client.LLMClient", return_value=client), \
+            patch("shared.llm_client.call_log.record_call_with_pool", AsyncMock()):
+        body = ops.LlmConnectionTest(model_key="sonnet-5-5")
+        out = asyncio.run(ops.test_llm_connection(req, "anthropic-direct", body, "s", "u-1"))
+    catalog.invalidate()
+    assert out["ok"] and out["model_key"] == "sonnet-5-5"
+
+
+def test_without_the_refresh_the_cached_catalog_misses_the_new_model(monkeypatch):
+    """The failure the route's refresh prevents: test_connection alone, on a fresh cache, does not see the new row."""
+    monkeypatch.setattr(catalog, "_models", {m.model_key: m for m in (HAIKU55, EMBED)})
+    monkeypatch.setattr(catalog, "_loaded_at", 10 ** 12)
+    monkeypatch.setattr(catalog, "_run_fetch_sync", lambda: {m.model_key: m for m in (SONNET55, HAIKU55, EMBED)})
+    with pytest.raises(llm_connections.ConnectionToggleRefused, match="no deployment of 'sonnet-5-5'"):
+        _test(ConnTestDB(_row(enabled=True), ANTH_DEPS), MagicMock(), model_key="sonnet-5-5")
+    catalog.invalidate()
