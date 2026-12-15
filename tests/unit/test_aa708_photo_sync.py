@@ -53,8 +53,10 @@ class _FakeDrive:
     async def list_children(self, folder_id):
         return self.tree.get(folder_id, [])
 
-    async def download(self, file_id, thumbnail_link=None):
-        return self.blobs[file_id]
+    async def download_to(self, file_id, dest, *, thumbnail_link=None, max_bytes=None):
+        data = self.blobs[file_id]
+        dest.write(data)
+        return len(data)
 
 
 def _img(fid, name, mod="2026-09-01T00:00:00Z"):
