@@ -9,15 +9,20 @@ integration tests have not passed locally on the pushed code.
 - ``scripts/pre-push.sh --self-test`` (the decision logic, no tool run) passes.
 - S276 lesson guard: before Python tests run, the Python's fastapi / pydantic must match the requirements.txt pins
   (``test_aa899_openapi_export`` was red on main with an old ``.venv``); a mismatch stops with the install line.
+  AA-1425 (S313, lesson "green locally, red in CI: compare installed packages with CI pins"): every ``==`` pin, a
+  missing package included (CI had httpx2, the venv did not).
 
 The stamp tests run the real script in a throwaway git repo with a fake Python (no Postgres, no pytest run).
 """
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
+import sys
+from importlib import metadata
 from pathlib import Path
 
 import pytest
@@ -31,7 +36,10 @@ FAKE_PY = """#!/usr/bin/env bash
 if [[ $1 == -m && $2 == pytest ]]; then echo "pytest ${*:3}" >>"$FAKE_LOG"; exit "${FAKE_PYTEST_RC:-0}"; fi
 if [[ $1 == -c ]]; then
   case $2 in
-    *AA_PINS*) printf 'fastapi %s\npydantic %s\n' "${FAKE_FASTAPI:-0.161.1}" "${FAKE_PYDANTIC:-2.14.1}" ;;
+    *AA_PINS*)  # prints the drifted pins only: "<name> <installed> <pin>"
+      [[ ${FAKE_FASTAPI:-0.161.1} == 0.161.1 ]] || echo "fastapi $FAKE_FASTAPI 0.161.1"
+      [[ ${FAKE_PYDANTIC:-2.14.1} == 2.14.1 ]] || echo "pydantic $FAKE_PYDANTIC 2.14.1"
+      [[ -z ${FAKE_PIN_DRIFT:-} ]] || echo "$FAKE_PIN_DRIFT" ;;
     *socket*) echo 55999 ;;
     *version*) echo 3.12.0 ;;
   esac
@@ -141,8 +149,32 @@ FAKE_PG_TOOL = """#!/usr/bin/env bash
 # Stands in for initdb / pg_ctl / psql: logs the call; initdb makes the data dir.
 echo "$(basename "$0") $*" >>"$FAKE_LOG"
 if [[ $(basename "$0") == initdb ]]; then mkdir -p "$2"; fi
+if [[ $(basename "$0") == psql && $* == *"SHOW timezone"* ]]; then echo "${FAKE_PG_TZ:-UTC}"; fi
 exit 0
 """
+
+
+def _fake_pg(repo: Path) -> Path:
+    bindir = repo.parent / "pgbin"
+    bindir.mkdir()
+    for tool in ("initdb", "pg_ctl", "psql"):
+        (bindir / tool).write_text(FAKE_PG_TOOL)
+        (bindir / tool).chmod(0o755)
+    return bindir
+
+
+def test_throwaway_cluster_runs_in_utc_like_ci(repo: Path):
+    """AA-1425 (S313 lesson): the lane cluster starts with timezone=UTC and the run refuses a cluster in another zone
+    (initdb copies the machine's +07 zone), so date tests behave as in CI."""
+    bindir = _fake_pg(repo)
+    p = _run(repo, "--integration", AA_PREPUSH_INITDB=str(bindir / "initdb"))
+    assert p.returncode == 0, p.stdout + p.stderr
+    start = [line for line in (repo.parent / "fake.log").read_text().splitlines()
+             if line.startswith("pg_ctl") and " start" in line]
+    assert start and "-c timezone=UTC" in start[0], start
+    p = _run(repo, "--integration", AA_PREPUSH_INITDB=str(bindir / "initdb"), FAKE_PG_TZ="Asia/Ho_Chi_Minh")
+    assert p.returncode == 1 and "not UTC like CI" in p.stdout + p.stderr, p.stdout + p.stderr
+    assert not list(repo.parent.glob("pre-push-pg.*")), "the refused cluster was left behind"
 
 
 def test_throwaway_cluster_is_stopped_and_removed(repo: Path):
@@ -363,6 +395,37 @@ def test_pins_match_or_skip_lets_the_run_go_on(repo: Path):
     p = _run(repo, "--only", "unit", FAKE_FASTAPI="0.110.0", AA_PREPUSH_SKIP_PINS="1")
     assert "!! [pins]" not in p.stdout
     assert "WARN" in p.stdout and "pins (" in p.stdout and "AA_PREPUSH_SKIP_PINS=1" in p.stdout
+
+
+def test_pins_cover_every_pin_and_a_missing_package(repo: Path):
+    """AA-1425: not only fastapi / pydantic: any drifted or missing pin stops the run and is named."""
+    (repo / "requirements.txt").write_text(PINS + "httpx2==1.0.0\n")
+    p = _run(repo, "--only", "unit", FAKE_PIN_DRIFT="httpx2 not-installed 1.0.0")
+    assert p.returncode == 1 and "!! [pins]" in p.stdout, p.stdout
+    assert "httpx2 not-installed (requirements.txt pins 1.0.0)" in p.stdout
+    assert "pip install -r requirements.txt" in p.stdout and "'^(httpx2)=='" in p.stdout
+
+
+def _pin_probe() -> str:
+    m = re.search(r"^PIN_PROBE='(.*?)'$", SCRIPT.read_text(), re.S | re.M)
+    assert m, "PIN_PROBE not found in scripts/pre-push.sh"
+    return m.group(1)
+
+
+def test_the_real_pin_probe_names_drifted_and_missing_pins(tmp_path: Path):
+    """The probe itself (real interpreter): a pin at another version and a missing package are printed, a matching
+    pin (also with an extra and a trailing comment) is not."""
+    have = metadata.version("pytest")
+    req = tmp_path / "requirements.txt"
+    req.write_text(f"# comment\npytest[testing]=={have}  # matches\nPytest-not-a-real-pkg-aa1425==1.0\n"
+                   f"pytest==0.0.1\nrequests>=2\n")
+    p = subprocess.run([sys.executable, "-c", _pin_probe(), str(req)], capture_output=True, text=True, timeout=60)
+    assert p.returncode == 0, p.stderr
+    lines = p.stdout.splitlines()
+    assert lines == ["Pytest-not-a-real-pkg-aa1425 not-installed 1.0", f"pytest {have} 0.0.1"], lines
+    req.write_text(f"pytest=={have}\n")
+    p = subprocess.run([sys.executable, "-c", _pin_probe(), str(req)], capture_output=True, text=True, timeout=60)
+    assert p.stdout == "", p.stdout
 
 
 def test_pins_only_when_python_tests_run(repo: Path):
