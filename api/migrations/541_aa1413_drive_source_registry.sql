@@ -1,6 +1,6 @@
 -- Migration 541: AA-1413 (S312; tech lead 12/12/2026: "do it all, fully, with a plan for scale-up and new countries")
--- — the Drive source registry of the photo sync, the columns the full-tree walk needs on shared.place_photo, and the
--- three scale settings of the sync.
+-- — the Drive source registry of the photo sync and the columns the full-tree walk needs on shared.place_photo. The
+-- three scale settings of the sync ship with the code that reads them (CIS 542, the AA-1413 code PR).
 --
 -- Why. The photo sync (AA-708) read seven Drive folders written in the code (services/photos/sync.py CON_FOLDERS):
 -- adding a country was a code change and a deploy, a country could sync one folder a night (the daily idempotency key
@@ -42,20 +42,15 @@
 --      every synced row came from one of the seven folders; one UPDATE), so the first complete walk of each source can
 --      tell gone files from files of another source.
 --      Indexes: (drive_source_id), (md5) where md5 is set.
---   4. Three rows in shared.setting_definition (seed block below, read by scripts/settings/gen_compiled_defaults.py into
---      shared/settings/compiled_defaults.json in this PR), app cis, area content, scope platform, single approval, no
---      evidence, no env override, enforced (services/photos/policy.py names the keys):
---        cis.photos.sync_max_parallel_sources  int 1-6, default 2 (photo_sync jobs, one per source, running at once)
---        cis.photos.sync_max_new_per_run       int 1-20000, default 600 (new downloads one source run may make; the
---                                              rest waits for the next run, so a new country fills over a few nights)
---        cis.photos.sync_walk_max_depth        int 2-32, default 12 (folder levels a walk descends; a deeper folder
---                                              is counted and reported, and the walk is not complete)
---      Each seed row carries its plain label and its EN + VI operator guide (CIS 416 rule).
---   5. Post-checks and register 541.
+--   4. Post-checks and register 541.
+--   Not here: the three photo sync scale settings (cis.photos.sync_max_parallel_sources, sync_max_new_per_run,
+--   sync_walk_max_depth). A settings seed ships with the code that reads it (the Settings Lint reads a seeded key
+--   without its reader as a dead setting; root tools/github/migration_only.py), so they are CIS 542, an expand file in
+--   the AA-1413 code PR.
 --
 -- Behaviour on apply. None for running code until the AA-1413 code PR ships: the code on main reads the seven folders
--- of CON_FOLDERS and never reads shared.drive_source or the new columns; the status CHECK only gains a value; the
--- settings have no value row (the reader serves the compiled defaults). The backfill writes only the new column.
+-- of CON_FOLDERS and never reads shared.drive_source or the new columns; the status CHECK only gains a value. The
+-- backfill writes only the new column.
 --
 -- PII (DM-6.1). None: Drive ids, folder labels, supplier names; created_by is an actor id, never an e-mail.
 -- Public repo (DM-6.10): the seed holds only the seven Drive ids already public in services/photos/sync.py.
@@ -64,14 +59,13 @@
 -- in the root PR of this change (it merges before the Infra copy).
 --
 -- Class: CONTRACT (root ADR 0017 decision 3; no migrate directive line): ALTER TABLE of an existing table (columns, a
--- CHECK and a FK), a backfill UPDATE, a REVOKE and a settings seed (INSERT into an existing table). MIG-4: this
--- migration-only PR, applied on Dev by Infra Migration Apply when every job table is idle (root ADR 0017a), then the
--- AA-1413 code PR (readiness requires 541).
+-- CHECK and a FK), a backfill UPDATE and a REVOKE, next to a new table and its seed. No settings seed (that is 542,
+-- with its reader). MIG-4: this migration-only PR, applied on Dev by Infra Migration Apply when every job table is
+-- idle (root ADR 0017a), then the AA-1413 code PR (542 expand; readiness requires 542).
 --
 -- Number. 541 on 12/12/2026: CIS main max is 540 (AA-1406). If the owner main max + 1 differs at merge, renumber:
--- git grep '541_' and "'541'" (this file, shared/settings/compiled_defaults.json's _generated line,
--- tests/integration/test_aa1413_migration_541.py, tests/integration/test_aa851_migration_279.py,
--- docs/implementation-notes/AA-1413.md, services/photos/policy.py).
+-- git grep '541_' and "'541'" (this file, tests/integration/test_aa1413_migration_541.py,
+-- tests/integration/test_aa851_migration_279.py, docs/implementation-notes/AA-1413.md).
 --
 -- Preflight (read-only; expected: countries 1, place_photo 1, source table 0, rows to backfill about 3,232 on Dev):
 --   SELECT to_regclass('shared.countries') IS NOT NULL AS countries,
@@ -80,7 +74,7 @@
 --          (SELECT count(*) FROM shared.place_photo) AS rows_to_backfill;
 --
 -- Runner. No SET ROLE: Migration Apply runs cis/ files as cis_owner, the owner of schema shared, of
--- shared.place_photo, shared.countries and the settings tables. cis_app holds table-level grants on shared.place_photo,
+-- shared.place_photo and shared.countries. cis_app holds table-level grants on shared.place_photo,
 -- which cover the new columns.
 --
 -- Locks. CREATE TABLE of a new table; ALTER TABLE shared.place_photo ADD COLUMN (nullable, no default: catalog only),
@@ -92,7 +86,7 @@
 --
 -- Rollback (a NEW forward migration, after the code PR is reverted): UPDATE shared.place_photo SET status = 'unmatched'
 -- WHERE status = 'gone' (the next sync re-matches them); restore the four-value status CHECK; DROP the two indexes,
--- the FK and the three columns; DROP TABLE shared.drive_source; DELETE the three keys' value rows, then the keys.
+-- the FK and the three columns; DROP TABLE shared.drive_source.
 
 BEGIN;
 SET LOCAL lock_timeout = '10s';
@@ -108,13 +102,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'place_photo' AND column_name = 'photo_kind') THEN
         RAISE EXCEPTION 'migration 541: shared.place_photo.photo_kind missing (apply 528 first)';
-    END IF;
-    IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration 541: shared.setting_definition missing (apply 407 first)';
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                    WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration 541: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
 END $$;
 
@@ -233,37 +220,9 @@ COMMENT ON COLUMN shared.place_photo.gone_at IS
     'AA-1413 (CIS 541): when a complete walk of the row''s source last missed the file. status gone = soft delete '
     '(a rejected row keeps status rejected); seen again = gone_at NULL and its status back.';
 
--- ── 4. The scale settings ─────────────────────────────────────────────────────────────────────────────────────────
--- settings-seed:begin (scripts/settings/gen_compiled_defaults.py reads the JSON array of the dollar-quoted seed)
-INSERT INTO shared.setting_definition
-    (key, app, area, label, description, value_type, unit, min_value, max_value, allowed_values, default_value,
-     scope_kind, impact, approval, evidence_required, env_override, cache_s, enforced, guide)
-SELECT s.key, s.app, s.area, s.label, s.description, s.value_type, s.unit, s.min_value, s.max_value, s.allowed_values,
-       s.default_value, s.scope_kind, s.impact, s.approval, s.evidence_required, s.env_override, s.cache_s, s.enforced,
-       s.guide
-  FROM jsonb_to_recordset($seed$
-[
-{"key": "cis.photos.sync_max_parallel_sources", "app": "cis", "area": "content", "label": "Photo sync: Drive sources synced at once", "description": "How many photo_sync jobs (one per Drive source of Content > Photos > Sources) the job worker runs at the same time. The daily run queues one job per active source; the worker claims up to this many at once and the rest wait in the queue. Each running source downloads at most one file every half second from Drive, so a higher value finishes the night sooner but sends Drive more downloads at once (Drive slows a busy address down for a while). Read by the job worker when it claims jobs (shared/jobs/worker.py, services/photos/policy.py).", "value_type": "int", "unit": "sources", "min_value": 1, "max_value": 6, "allowed_values": null, "default_value": 2, "scope_kind": "platform", "impact": "low", "approval": "single", "evidence_required": false, "env_override": null, "cache_s": 60, "enforced": true, "guide": {"en": {"what": "How many Drive photo folders are synced at the same time.", "raise": "The nightly photo sync finishes sooner when there are many folders; Drive receives more downloads at once and may slow them down for a while.", "lower": "Folders are synced one after another; the night run takes longer but Drive is asked less at once.", "when": "Raise it when many countries are added and the night run ends after the working day starts; lower it when the sync reports many Drive download errors.", "example": "With the default of 2 and twelve folders, two folders sync at a time and the rest wait their turn."}, "vi": {"what": "Số thư mục ảnh Drive được đồng bộ cùng một lúc.", "raise": "Lượt đồng bộ ảnh ban đêm xong sớm hơn khi có nhiều thư mục; Drive nhận nhiều lượt tải cùng lúc hơn và có thể tạm làm chậm.", "lower": "Các thư mục đồng bộ lần lượt; lượt ban đêm lâu hơn nhưng Drive bị hỏi ít hơn cùng lúc.", "when": "Tăng khi thêm nhiều nước và lượt ban đêm kết thúc sau giờ làm việc; giảm khi lượt đồng bộ báo nhiều lỗi tải từ Drive.", "example": "Với mặc định 2 và mười hai thư mục, mỗi lần hai thư mục được đồng bộ và các thư mục còn lại chờ đến lượt."}}},
-{"key": "cis.photos.sync_max_new_per_run", "app": "cis", "area": "content", "label": "Photo sync: new photos downloaded per source run", "description": "The most new photo files one photo_sync run of one Drive source downloads from Drive. A file whose bytes are already stored (same Drive md5) is not downloaded and does not count. Past this number the remaining new files are left for the next run (counted as deferred in the source's counts), so a new country of thousands of photos fills over a few nights instead of one long job. Read by services/photos/sync.py through services/photos/policy.py.", "value_type": "int", "unit": "photos", "min_value": 1, "max_value": 20000, "allowed_values": null, "default_value": 600, "scope_kind": "platform", "impact": "low", "approval": "single", "evidence_required": false, "env_override": null, "cache_s": 60, "enforced": true, "guide": {"en": {"what": "How many new photos one nightly sync of one Drive folder may download.", "raise": "A newly added country is fully copied in fewer nights; each run takes longer and keeps the job worker busy longer.", "lower": "Each run is short; a large new folder takes more nights to arrive in full.", "when": "Raise it for a one-off catch-up of a big new country; lower it when the night run must finish quickly.", "example": "With the default of 600, a new folder of 2,000 different photos is copied over four nights (600, 600, 600, then 200)."}, "vi": {"what": "Một lượt đồng bộ ban đêm của một thư mục Drive được tải tối đa bao nhiêu ảnh mới.", "raise": "Một nước mới thêm được chép đủ sau ít đêm hơn; mỗi lượt chạy lâu hơn và giữ máy chạy job lâu hơn.", "lower": "Mỗi lượt ngắn; một thư mục mới lớn cần nhiều đêm hơn để vào đủ.", "when": "Tăng khi cần chép một lần một nước mới lớn; giảm khi lượt ban đêm phải xong nhanh.", "example": "Với mặc định 600, một thư mục mới có 2.000 ảnh khác nhau được chép trong bốn đêm (600, 600, 600, rồi 200)."}}},
-{"key": "cis.photos.sync_walk_max_depth", "app": "cis", "area": "content", "label": "Photo sync: folder levels read below a source", "description": "How many folder levels below a Drive source the photo walk (the sync and the Preview of Content > Photos > Sources) descends. A folder deeper than this is not read: it is counted as depth_limit in the source's counts, shown on the Sources page, and the walk is not complete, so no file of the source is marked gone after it. The deepest folders of the content team's sources on 12/12/2026 are 4 levels down. Read by services/photos/drive.py through services/photos/policy.py.", "value_type": "int", "unit": "levels", "min_value": 2, "max_value": 32, "allowed_values": null, "default_value": 12, "scope_kind": "platform", "impact": "low", "approval": "single", "evidence_required": false, "env_override": null, "cache_s": 60, "enforced": true, "guide": {"en": {"what": "How deep inside a Drive folder the photo sync looks for photos.", "raise": "Photos in very deep folders are read too; a tree with a folder loop or a huge archive takes longer to read.", "lower": "Deep folders are skipped and reported on the Sources page; files in them are never marked as deleted.", "when": "Raise it only when the Sources page reports folders skipped by depth that hold real photos.", "example": "With the default of 12, a folder like Country > Products > Type > Group > Tour (4 levels) is read in full."}, "vi": {"what": "Lượt đồng bộ ảnh tìm ảnh sâu đến mấy tầng bên trong một thư mục Drive.", "raise": "Ảnh trong thư mục rất sâu cũng được đọc; một cây có vòng lặp thư mục hay kho lưu trữ lớn mất nhiều thời gian đọc hơn.", "lower": "Thư mục sâu bị bỏ qua và được báo trên trang Sources; file trong đó không bao giờ bị đánh dấu là đã xoá.", "when": "Chỉ tăng khi trang Sources báo có thư mục bị bỏ vì quá sâu mà trong đó có ảnh thật.", "example": "Với mặc định 12, một thư mục như Nước > Sản phẩm > Loại > Nhóm > Tour (4 tầng) được đọc đủ."}}}
-]
-$seed$::jsonb) AS s (key text, app text, area text, label text, description text, value_type text, unit text,
-                      min_value numeric, max_value numeric, allowed_values jsonb, default_value jsonb, scope_kind text,
-                      impact text, approval text, evidence_required boolean, env_override text, cache_s integer,
-                      enforced boolean, guide jsonb)
-ON CONFLICT (key) DO NOTHING;
--- settings-seed:end
-
--- ── 5. Post-checks ────────────────────────────────────────────────────────────────────────────────────────────────
+-- ── 4. Post-checks ────────────────────────────────────────────────────────────────────────────────────────────────
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM shared.setting_definition
-         WHERE key IN ('cis.photos.sync_max_parallel_sources', 'cis.photos.sync_max_new_per_run',
-                       'cis.photos.sync_walk_max_depth')
-           AND app = 'cis' AND area = 'content' AND value_type = 'int' AND approval = 'single' AND enforced
-           AND shared.setting_guide_complete(guide)) <> 3 THEN
-        RAISE EXCEPTION 'migration 541: the three photo sync settings are not the rows of this file';
-    END IF;
     IF (SELECT count(*) FROM shared.drive_source WHERE created_by = 'migration:541') < 7 THEN
         RAISE EXCEPTION 'migration 541: the seven seeded Drive sources are missing';
     END IF;
@@ -276,7 +235,7 @@ END $$;
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
 VALUES ('541', now(), 'AA-1413: shared.drive_source (Drive source registry, seven sources seeded), '
-                      'place_photo.drive_source_id / md5 / gone_at and status gone, three photo sync settings')
+                      'place_photo.drive_source_id / md5 / gone_at and status gone')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

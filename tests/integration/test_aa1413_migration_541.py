@@ -1,16 +1,15 @@
-"""AA-1413 (S312) — CIS 541: the Drive source registry, the place_photo columns of the full-tree walk and the three
-scale settings (conftest replays every migration). Each test runs in one transaction that is rolled back; invented
-Drive ids ('zz1413…') and file names only.
+"""AA-1413 (S312) — CIS 541: the Drive source registry and the place_photo columns of the full-tree walk (conftest
+replays every migration; the three scale settings are CIS 542, in the code PR, tested in test_aa1413_migration_542.py).
+Each test runs in one transaction that is rolled back; invented Drive ids ('zz1413…') and file names only.
 
   * registered; seven seeded sources (the old CON_FOLDERS list, one per country), every drive_id unique; no new
     Drive id is written in the public repo;
   * the table's CHECKs (kind, drive_id shape, label, counts) and the country FK refuse bad rows;
   * cis_app may SELECT, INSERT, UPDATE a source, never DELETE it;
   * place_photo: status 'gone' needs gone_at, md5 is 32 lower-case hex, the source FK is SET NULL on delete;
-  * each setting equals the compiled default the reader serves, within its bounds;
+  * 541 seeds no setting (a settings seed ships with its reader, in 542);
   * a re-run of the file body changes nothing and backfills drive_source_id of a row whose root is a source.
 """
-import json
 import os
 import pathlib
 import sys
@@ -22,17 +21,10 @@ import pytest_asyncio
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from conftest import DB_HOST, DB_NAME, DB_PASS, DB_PORT, DB_USER  # noqa: E402
-from services.photos import policy as P  # noqa: E402
-from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 M541 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
                     "541_aa1413_drive_source_registry.sql")
-EXPECTED = {
-    P.MAX_PARALLEL_SOURCES_KEY: (2, 1, 6, "sources"),
-    P.MAX_NEW_PER_RUN_KEY: (600, 1, 20000, "photos"),
-    P.WALK_MAX_DEPTH_KEY: (12, 2, 32, "levels"),
-}
 INSERT_SOURCE = """INSERT INTO shared.drive_source (country_iso2, drive_id, label, kind, created_by)
                    VALUES ($1, $2, $3, $4, 'admin:zz') RETURNING id::text"""
 
@@ -130,15 +122,11 @@ async def test_place_photo_gone_md5_and_source_fk(conn):
     assert await conn.fetchval("SELECT drive_source_id FROM shared.place_photo WHERE id = $1::uuid", pid) is None
 
 
-@pytest.mark.asyncio
-async def test_settings_equal_the_compiled_defaults(conn):
-    for key, (default, lo, hi, unit) in EXPECTED.items():
-        row = await conn.fetchrow("SELECT default_value, min_value, max_value, unit, enforced, approval "
-                                  "FROM shared.setting_definition WHERE key = $1", key)
-        assert row is not None, key
-        assert json.loads(row["default_value"]) == default == settings.definition(key).default_value
-        assert (float(row["min_value"]), float(row["max_value"]), row["unit"]) == (lo, hi, unit)
-        assert row["enforced"] and row["approval"] == "single"
+def test_541_seeds_no_setting():
+    """A settings seed ships with the code that reads it (root tools/github/migration_only.py refuses one in a
+    migration-only PR): the photo sync scale settings are CIS 542."""
+    body = pathlib.Path(M541).read_text(encoding="utf-8").lower()
+    assert "setting_definition" not in body and "settings-seed" not in body
 
 
 @pytest.mark.asyncio
@@ -148,12 +136,8 @@ async def test_rerun_changes_nothing_and_backfills_the_source(conn):
     pid = await _photo(conn, None, root)
     sql = pathlib.Path(M541).read_text(encoding="utf-8").replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
     n_sources = await conn.fetchval("SELECT count(*) FROM shared.drive_source")
-    n_keys = await conn.fetchval("SELECT count(*) FROM shared.setting_definition WHERE key = ANY($1::text[])",
-                                 list(P.SCALE_KEYS))
     await conn.execute(sql)
     assert await conn.fetchval("SELECT count(*) FROM shared.drive_source") == n_sources
-    assert await conn.fetchval("SELECT count(*) FROM shared.setting_definition WHERE key = ANY($1::text[])",
-                               list(P.SCALE_KEYS)) == n_keys == 3
     got = await conn.fetchval("SELECT s.drive_id FROM shared.place_photo p JOIN shared.drive_source s "
                               "ON s.id = p.drive_source_id WHERE p.id = $1::uuid", pid)
     assert got == root
