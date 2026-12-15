@@ -579,6 +579,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/photos/sync"): PHOTOS_BULK, ("POST", "/admin/photos/sync/schedule"): PHOTOS_BULK,  # AA-844 daily
     ("POST", "/admin/photos/medium-backfill"): PHOTOS_BULK, ("POST", "/admin/photos/destination-match"): PHOTOS_BULK,
     ("POST", "/admin/photos/{photo_id}/assign"): PHOTOS_WRITE, ("POST", "/admin/photos/import"): PHOTOS_BULK,  # AA-1367
+    ("POST", "/admin/photos/sku-backfill"): PHOTOS_BULK,  # AA-1427: tour SKUs from a reviewed mapping (DRY RUN first)
     **{(m, "/admin/photos/sources" + p): PHOTOS_BULK for m, p in (("POST", ""), ("POST", "/preview"), ("PATCH", "/{source_id}"), ("POST", "/{source_id}/sync"))},  # noqa: E501 — AA-1413 (CIS 541) Drive sources: preview, add, change, Sync now (the GET list is a read); AA-995 backfill, AA-671 destination match
     # ── admin_places — place_extract backfill (paid geocoder jobs)
     ("POST", "/admin/places/backfill"): OPS_WRITE,

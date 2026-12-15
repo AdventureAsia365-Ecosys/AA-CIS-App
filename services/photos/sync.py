@@ -8,6 +8,7 @@ AA-1367 (S308, business owner D6 / D7): a folder is matched to its tour by the t
 (match.match_folder; exact, a SKU two tours share is refused), then — while the setting
 cis.content.photo_sync.name_fallback is on — by its name. place_photo.tour_match_rule (CIS 528) records which rule
 matched, and the result reports the folders per rule (folder_report: the ones still to rename).
+AA-1427 (S313): the SKU may also end the folder name; a name with two different SKUs is refused (folders_sku_conflict).
 
 AA-1413 (CIS 541): one call syncs one Drive source (shared.drive_source; the hard-coded folder list is gone). The walk
 reads the whole tree (services/photos/drive.walk_tree) and every item that is not a photo is counted by reason. Before
@@ -47,7 +48,8 @@ from services.photos.policy import MemoryPolicy
 from services.photos.render import (SIZES, DecodeBudget, DecodeError, decode_budget, decode_cost,  # noqa: F401
                                     make_sizes, register_heif, sniff, trim_heap)
 from shared.aws_client.bronze import bronze_bucket
-from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index, match_folder,
+from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index,
+                                   match_folder,
                                    place_label, resolve_destination, sku_key)
 
 logger = structlog.get_logger()
@@ -265,11 +267,14 @@ def folder_report(plan) -> dict:
         key = " › ".join(path)
         entry = folders.setdefault(key, {"folder": tour_folder, "path": key, "rule": found.rule, "sku": found.sku,
                                          "tour_id": found.tour_id, "photos": 0})
+        if found.conflict:
+            entry["conflict"] = list(found.conflict)
         entry["photos"] += 1
     rules = [e["rule"] for e in folders.values()]
     todo = sorted((e for e in folders.values() if e["rule"] != SKU), key=lambda e: (e["rule"], e["path"]))
     return {"folders_by_sku": rules.count(SKU), "folders_by_name": rules.count(NAME),
             "folders_unmatched": rules.count(UNMATCHED), "folders_sku_duplicate": rules.count(SKU_DUPLICATE),
+            "folders_sku_conflict": rules.count(SKU_CONFLICT),
             "matched_by_sku": sum(e["photos"] for e in folders.values() if e["rule"] == SKU),
             "matched_by_name": sum(e["photos"] for e in folders.values() if e["rule"] == NAME),
             "folder_report": todo[:FOLDER_REPORT_MAX], "folder_report_truncated": len(todo) > FOLDER_REPORT_MAX}

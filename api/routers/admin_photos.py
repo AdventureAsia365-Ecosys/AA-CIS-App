@@ -19,6 +19,9 @@ Admin (`/admin/photos`, behind the admin BFF):
   - GET  /import/template?country= — AA-1367: the photo import sheet (.xlsx, base64) of one country, prefilled.
   - POST /import                  — AA-1367: {file_base64, dry_run: true}: check the sheet (DRY RUN, 0 writes) or
                                      apply it (refused while a row has an error; idempotent).
+  - POST /sku-backfill            — AA-1427: {rows: [{country, tour_name, sku, status}], dry_run: true}: set the SKU
+                                     of existing tours from a reviewed mapping (only Match rows; DRY RUN by default;
+                                     never overwrites a different SKU; one audit row per tour written).
   - /sources …                    — AA-1413 (CIS 541): the Drive source registry, in api/routers/admin_photo_sources.py.
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
@@ -604,6 +607,50 @@ async def import_sheet(body: PhotoImportBody, request: Request, x_admin_user_id:
                 errors=summary["errors"], applied=applied, actor=x_admin_user_id or "unknown")
     return {"dry_run": body.dry_run, "applied": applied, "summary": summary, "policy": policy.as_dict(),
             "rows": [r.as_dict() for r in plan.rows]}
+
+
+# ── AA-1427: tour SKUs from the business owner's folder sheet ────────────────────────────────────────────────────
+
+_SKU_BACKFILL_ROWS_MAX = 5000   # technical-constant: request size bound (the sheet has a few hundred rows)
+
+
+class SkuBackfillRow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    line: Optional[int] = Field(None, ge=1, le=1_000_000)
+    country: str = Field("", max_length=80)
+    tour_name: str = Field("", max_length=500)
+    sku: str = Field("", max_length=80)
+    status: str = Field("", max_length=40)
+
+
+class SkuBackfillBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rows: list[SkuBackfillRow] = Field(min_length=1, max_length=_SKU_BACKFILL_ROWS_MAX)
+    dry_run: bool = True
+    include_similar: bool = False   # also write the tours found by a similar (not exact) name
+    source: Optional[str] = Field(None, max_length=120)   # what the rows come from, kept in each audit row
+
+
+@router.post("/sku-backfill", summary="Check (DRY RUN) or apply tour SKUs from a reviewed mapping")
+async def sku_backfill(body: SkuBackfillBody, request: Request, x_admin_user_id: Optional[str] = Header(None)):
+    """DRY RUN by default: every row gets an outcome (services/photos/sku_backfill.py), nothing written. dry_run false
+    writes, in one transaction, the rows whose outcome is ``set`` (and ``set_similar`` with include_similar): an empty
+    SKU is filled, a different SKU is never overwritten, one audit row per tour. The same file again changes
+    nothing."""
+    from services.photos import sku_backfill as SB
+    rows = [r.model_dump() for r in body.rows]
+    applied = 0
+    async with request.app.state.pool.acquire() as conn, conn.transaction():
+        plan = SB.plan_rows(rows, await SB.load_tours(conn))
+        if not body.dry_run:
+            applied = await SB.apply_plan(conn, plan, include_similar=body.include_similar,
+                                          actor=x_admin_user_id or "admin", source=body.source)
+    summary = plan.summary(body.include_similar)
+    logger.info("admin_photo_sku_backfill", dry_run=body.dry_run, include_similar=body.include_similar,
+                rows=summary["rows"], to_write=summary["to_write"], applied=applied,
+                actor=x_admin_user_id or "unknown")
+    return {"dry_run": body.dry_run, "include_similar": body.include_similar, "applied": applied,
+            "summary": summary, "rows": [r.as_dict() for r in plan.rows]}
 
 
 @public_router.get("/{photo_id}", summary="Photo image (redirect to S3)", include_in_schema=False)

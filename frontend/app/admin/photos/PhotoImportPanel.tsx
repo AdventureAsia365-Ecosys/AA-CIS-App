@@ -18,10 +18,11 @@ import { PI } from "./PhotoImportPanel.messages";
 type CountryReport = {
   country: string; tours: number; tours_with_sku: number; tours_without_sku: number; folders_sku: number;
   folders_name: number; folders_manual: number; folders_unmatched: number; folders_sku_duplicate: number;
+  folders_sku_conflict?: number;
 };
 type RenameFolder = {
   country: string; folder_path: string; folder: string | null; photos: number; rule: string; tour_name: string | null;
-  tour_sku: string | null; folder_sku: string | null;
+  tour_sku: string | null; folder_sku: string | null; folder_skus?: string[];
 };
 type NoSkuTour = { tour_id: string; name: string; country: string };
 type Report = {
@@ -37,10 +38,10 @@ type ImportResult = { dry_run: boolean; applied: number; summary: ImportSummary;
 
 const BASE = "/api/admin/photos";
 const MAX_FILE = 5 * 1024 * 1024;
-const RULE_TONE: Record<string, Tone> = { name: "warning", unmatched: "neutral", sku_duplicate: "danger" };
+const RULE_TONE: Record<string, Tone> = { name: "warning", unmatched: "neutral", sku_duplicate: "danger", sku_conflict: "danger" };
 const ACTION_TONE: Record<string, Tone> = { update: "info", unchanged: "neutral", skipped: "neutral", error: "danger" };
-const RULE_LABEL: Record<string, "ruleName" | "ruleUnmatched" | "ruleDuplicate"> = {
-  name: "ruleName", unmatched: "ruleUnmatched", sku_duplicate: "ruleDuplicate",
+const RULE_LABEL: Record<string, "ruleName" | "ruleUnmatched" | "ruleDuplicate" | "ruleConflict"> = {
+  name: "ruleName", unmatched: "ruleUnmatched", sku_duplicate: "ruleDuplicate", sku_conflict: "ruleConflict",
 };
 const ACTION_LABEL: Record<string, "actUpdate" | "actUnchanged" | "actSkipped" | "actError"> = {
   update: "actUpdate", unchanged: "actUnchanged", skipped: "actSkipped", error: "actError",
@@ -84,13 +85,22 @@ function RenameReport({ country }: { country: string }) {
     { id: "none", header: t("colNotMatched"), accessorKey: "folders_unmatched" },
     { id: "dup", header: t("colDuplicate"), accessorKey: "folders_sku_duplicate",
       cell: ({ row }) => <span style={{ color: row.original.folders_sku_duplicate ? K.danger : undefined }}>{row.original.folders_sku_duplicate}</span> },
+    { id: "conflict", header: t("colConflict"), accessorKey: "folders_sku_conflict",
+      cell: ({ row }) => <span style={{ color: row.original.folders_sku_conflict ? K.danger : undefined }}>{row.original.folders_sku_conflict ?? 0}</span> },
   ], [t]);
   const folderColumns = useMemo<ColumnDef<RenameFolder, unknown>[]>(() => [
     { id: "folder", header: t("colFolder"), accessorKey: "folder_path",
       cell: ({ row }) => <span style={{ overflowWrap: "anywhere" }}>{row.original.folder_path}</span> },
     { id: "country", header: t("colCountry"), accessorKey: "country" },
     { id: "rule", header: t("colMatch"), accessorKey: "rule",
-      cell: ({ row }) => <Badge tone={RULE_TONE[row.original.rule] ?? "neutral"}>{RULE_LABEL[row.original.rule] ? t(RULE_LABEL[row.original.rule]) : row.original.rule}</Badge> },
+      cell: ({ row }) => (
+        <span>
+          <Badge tone={RULE_TONE[row.original.rule] ?? "neutral"}>{RULE_LABEL[row.original.rule] ? t(RULE_LABEL[row.original.rule]) : row.original.rule}</Badge>
+          {row.original.folder_skus && row.original.folder_skus.length > 0 && (
+            <span style={{ fontFamily: mono, marginLeft: SPACE.xs }}>{row.original.folder_skus.join(" / ")}</span>
+          )}
+        </span>
+      ) },
     { id: "tour", header: t("colTourNow"), enableSorting: false,
       cell: ({ row }) => row.original.tour_name ?? "—" },
     { id: "newName", header: t("colRenameTo"), enableSorting: false,

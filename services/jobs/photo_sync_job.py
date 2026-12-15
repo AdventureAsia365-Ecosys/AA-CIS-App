@@ -66,7 +66,7 @@ SOURCE_FAILED_SQL = """
 TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "too_large", "gone", "matched_tour",
               "matched_destination", "destination_ambiguous", "destination_weak", "unmatched", "errors",
               "matched_by_sku", "matched_by_name", "folders_by_sku", "folders_by_name", "folders_unmatched",
-              "folders_sku_duplicate", "tours_without_sku")
+              "folders_sku_duplicate", "folders_sku_conflict", "tours_without_sku")
 
 
 def _parallel_ceiling() -> int:
@@ -204,7 +204,7 @@ async def run(ctx: JobContext) -> dict:
     finally:
         await conn.close()
         await client.aclose()
-    # AA-1367: the folder rules (sku / name / unmatched / duplicate SKU) and the photos matched by each rule too
+    # AA-1367: the folder rules (sku / name / unmatched / duplicate SKU; AA-1427 two SKUs) and the photos per rule
     totals = {k: sum(int(r.get(k) or 0) for r in summary["folders"]) for k in TOTAL_KEYS}
     summary["totals"] = totals
     ctx.set_result(summary)
