@@ -6,7 +6,8 @@ env var alone).
     cis.content.upload.llm_column_map_min_pct    below this share (percent) of a tour tab's columns matching the known
                                                  names, the column mapper asks the LLM to guess them
     cis.content.sheet_backfill.min_match_score   the reconcile score a sheet tour / CIS tour pair needs before the
-                                                 backfill fills the CIS tour's empty source fields
+                                                 backfill fills the CIS tour's empty source fields (the score is the
+                                                 request's, so the gate is advisory; the audit row keeps both)
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
