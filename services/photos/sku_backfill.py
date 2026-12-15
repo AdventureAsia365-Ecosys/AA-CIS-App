@@ -103,61 +103,76 @@ class Plan:
                 "countries": sorted(per.values(), key=lambda c: c["country"])}
 
 
-def plan_rows(rows: Iterable[Mapping], tours: Iterable[Mapping]) -> Plan:
-    """Pure: the outcome of every mapping row against the active tours (TOURS_SQL rows). The SKU index is global (a
-    SKU is one tour's code whatever its country), the name match is per country."""
-    tours = [dict(t) for t in tours]
-    index = build_sku_index((t["tour_id"], t["sku"]) for t in tours)
-    by_id = {t["tour_id"]: t for t in tours}
+def _country_index(tours: list) -> dict[str, list]:
+    """Country (name or ISO2, lower case) -> the (tour_id, src_name, aa_name) rows resolve_tour_name reads."""
     by_country: dict[str, list] = {}
     for t in tours:
-        for key in {_country_key(t.get("country")), _country_key(t.get("country_iso2"))}:
-            if key:
-                by_country.setdefault(key, []).append((t["tour_id"], t["src_name"], t.get("aa_name")))
+        for key in {_country_key(t.get("country")), _country_key(t.get("country_iso2"))} - {""}:
+            by_country.setdefault(key, []).append((t["tour_id"], t["src_name"], t.get("aa_name")))
+    return by_country
 
-    out: list[RowPlan] = []
-    for n, raw in enumerate(rows, 1):
-        r = RowPlan(line=int(raw.get("line") or n), country=_text(raw.get("country")),
-                    tour_name=_text(raw.get("tour_name")), sku=_text(raw.get("sku")), status=_text(raw.get("status")),
-                    outcome=NOT_FOUND)
-        out.append(r)
-        if r.status.lower() != MATCH_STATUS:
-            r.outcome = SKIPPED_STATUS
-            continue
-        key = sku_key(r.sku)
-        if not key:
-            r.outcome = INVALID_SKU
-            continue
-        found = resolve_tour_name(r.tour_name, by_country.get(_country_key(r.country), []))
-        if found.outcome == TOUR_AMBIGUOUS:
-            r.outcome, r.candidates = AMBIGUOUS, list(found.candidates)
-            continue
-        if found.outcome not in (TOUR_EXACT, TOUR_SIMILAR):
-            r.outcome = NOT_FOUND
-            continue
-        tour = by_id[found.tour_id]
-        r.tour_id, r.tour_src_name, r.score = found.tour_id, tour["src_name"], found.score
-        current = sku_key(tour["sku"])
-        r.current_sku = _text(tour["sku"]) or None
-        holders = [t for t in index.duplicates.get(key, ()) or ([index.tours[key]] if key in index.tours else [])
-                   if t != found.tour_id]
-        if current == key:
-            r.outcome = UNCHANGED
-        elif current:
-            r.outcome = TOUR_HAS_OTHER_SKU
-        elif holders:
-            r.outcome, r.other_tours = SKU_ON_OTHER_TOUR, sorted(holders)
-        else:
-            r.outcome = SET if found.outcome == TOUR_EXACT else SET_SIMILAR
 
-    # Inside the file: one SKU for two tours, or two SKUs for one tour, refuses those rows; the same pair twice is
-    # written once (the later rows are duplicate_row).
-    live = [r for r in out if r.outcome in (SET, SET_SIMILAR, UNCHANGED)]
+def _new_row(n: int, raw: Mapping) -> RowPlan:
+    return RowPlan(line=int(raw.get("line") or n), country=_text(raw.get("country")),
+                   tour_name=_text(raw.get("tour_name")), sku=_text(raw.get("sku")), status=_text(raw.get("status")),
+                   outcome=NOT_FOUND)
+
+
+def _sku_holders(index, key: str, tour_id: str) -> list:
+    """The active tours other than ``tour_id`` that already carry SKU ``key``."""
+    held = index.duplicates.get(key, ()) or ([index.tours[key]] if key in index.tours else [])
+    return sorted(t for t in held if t != tour_id)
+
+
+def _place_sku(r: RowPlan, key: str, found, tour: Mapping, index) -> None:
+    """The outcome of a row whose tour was found: unchanged, refused (the tour or the SKU is taken) or a write."""
+    r.tour_id, r.tour_src_name, r.score = found.tour_id, tour["src_name"], found.score
+    current = sku_key(tour["sku"])
+    r.current_sku = _text(tour["sku"]) or None
+    holders = _sku_holders(index, key, found.tour_id)
+    if current == key:
+        r.outcome = UNCHANGED
+    elif current:
+        r.outcome = TOUR_HAS_OTHER_SKU
+    elif holders:
+        r.outcome, r.other_tours = SKU_ON_OTHER_TOUR, holders
+    else:
+        r.outcome = SET if found.outcome == TOUR_EXACT else SET_SIMILAR
+
+
+def _row_outcome(r: RowPlan, index, by_id: dict, by_country: dict) -> None:
+    """The outcome of one mapping row against the active tours (before the in-file repeat pass)."""
+    if r.status.lower() != MATCH_STATUS:
+        r.outcome = SKIPPED_STATUS
+        return
+    key = sku_key(r.sku)
+    if not key:
+        r.outcome = INVALID_SKU
+        return
+    found = resolve_tour_name(r.tour_name, by_country.get(_country_key(r.country), []))
+    if found.outcome == TOUR_AMBIGUOUS:
+        r.outcome, r.candidates = AMBIGUOUS, list(found.candidates)
+    elif found.outcome not in (TOUR_EXACT, TOUR_SIMILAR):
+        r.outcome = NOT_FOUND
+    else:
+        _place_sku(r, key, found, by_id[found.tour_id], index)
+
+
+def _repeat_maps(live: list) -> tuple[dict, dict]:
+    """SKU -> the tours the file gives it, and tour -> the SKUs the file gives it."""
     tours_of_sku: dict[str, set] = {}
     skus_of_tour: dict[str, set] = {}
     for r in live:
         tours_of_sku.setdefault(sku_key(r.sku), set()).add(r.tour_id)
         skus_of_tour.setdefault(r.tour_id, set()).add(sku_key(r.sku))
+    return tours_of_sku, skus_of_tour
+
+
+def _refuse_in_file_repeats(out: list) -> None:
+    """Inside the file: one SKU for two tours, or two SKUs for one tour, refuses those rows; the same pair twice is
+    written once (the later rows are duplicate_row)."""
+    live = [r for r in out if r.outcome in (SET, SET_SIMILAR, UNCHANGED)]
+    tours_of_sku, skus_of_tour = _repeat_maps(live)
     seen: set = set()
     for r in live:
         k = sku_key(r.sku)
@@ -168,6 +183,19 @@ def plan_rows(rows: Iterable[Mapping], tours: Iterable[Mapping]) -> Plan:
         elif (r.tour_id, k) in seen:
             r.outcome = DUPLICATE_ROW
         seen.add((r.tour_id, k))
+
+
+def plan_rows(rows: Iterable[Mapping], tours: Iterable[Mapping]) -> Plan:
+    """Pure: the outcome of every mapping row against the active tours (TOURS_SQL rows). The SKU index is global (a
+    SKU is one tour's code whatever its country), the name match is per country."""
+    tours = [dict(t) for t in tours]
+    index = build_sku_index((t["tour_id"], t["sku"]) for t in tours)
+    by_id = {t["tour_id"]: t for t in tours}
+    by_country = _country_index(tours)
+    out = [_new_row(n, raw) for n, raw in enumerate(rows, 1)]
+    for r in out:
+        _row_outcome(r, index, by_id, by_country)
+    _refuse_in_file_repeats(out)
     return Plan(out)
 
 

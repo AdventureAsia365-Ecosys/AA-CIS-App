@@ -256,33 +256,31 @@ class TourNameMatch:
     score: Optional[float] = None      # TOUR_SIMILAR: the similarity of the best tour
 
 
-def resolve_tour_name(name: Optional[str], tours: Iterable[tuple[str, ...]]) -> TourNameMatch:
-    """Which tour a catalogue tour name names. `tours` rows are (tour_id, name, *other names), as for match_tour.
-    Exact (the same normalised title as match_tour compares) wins; two tours with that exact title are ambiguous.
-    Without an exact title, the similarity rule of match_tour: one clear best (>= TOUR_RATIO and 0.05 ahead of the
-    next) is SIMILAR, a close tie is AMBIGUOUS. Pure and order-independent."""
-    f = norm(tour_title(name or ""))
-    if len(f) < 4:
-        return TourNameMatch(TOUR_NOT_FOUND)
+def _name_score(f: str, n: str) -> float:
+    """The similarity of two normalised titles: the match_tour ratio, raised to TOUR_RATIO when both have 3+ words
+    and share enough tokens."""
+    score = SequenceMatcher(None, f, n).ratio()
+    if min(len(f.split()), len(n.split())) >= 3 and _token_share(f, n) >= TOKEN_SHARE:
+        score = max(score, TOUR_RATIO)
+    return score
+
+
+def _score_names(f: str, tours: Iterable[tuple[str, ...]]) -> tuple[set, dict]:
+    """The tours whose (normalised) name is exactly ``f``, and the best similarity of every other tour."""
     exact: set[str] = set()
     best: dict[str, float] = {}
     for tid, *names in tours:
         tid = str(tid)
-        for other in names:
-            n = norm(tour_title(other or ""))
-            if not n:
-                continue
+        for n in filter(None, (norm(tour_title(other or "")) for other in names)):
             if n == f:
                 exact.add(tid)
-                continue
-            score = SequenceMatcher(None, f, n).ratio()
-            if min(len(f.split()), len(n.split())) >= 3 and _token_share(f, n) >= TOKEN_SHARE:
-                score = max(score, TOUR_RATIO)
-            best[tid] = max(best.get(tid, 0.0), score)
-    if len(exact) == 1:
-        return TourNameMatch(TOUR_EXACT, next(iter(exact)))
-    if exact:
-        return TourNameMatch(TOUR_AMBIGUOUS, None, tuple(sorted(exact)))
+            else:
+                best[tid] = max(best.get(tid, 0.0), _name_score(f, n))
+    return exact, best
+
+
+def _rank_similar(best: dict) -> TourNameMatch:
+    """One clear best (>= TOUR_RATIO and 0.05 ahead of the next) is SIMILAR, a close tie AMBIGUOUS."""
     ranked = sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))
     if not ranked or ranked[0][1] < TOUR_RATIO:
         return TourNameMatch(TOUR_NOT_FOUND)
@@ -291,6 +289,22 @@ def resolve_tour_name(name: Optional[str], tours: Iterable[tuple[str, ...]]) -> 
     if len(close) > 1:
         return TourNameMatch(TOUR_AMBIGUOUS, None, tuple(close))
     return TourNameMatch(TOUR_SIMILAR, ranked[0][0], (ranked[0][0],), round(top, 3))
+
+
+def resolve_tour_name(name: Optional[str], tours: Iterable[tuple[str, ...]]) -> TourNameMatch:
+    """Which tour a catalogue tour name names. `tours` rows are (tour_id, name, *other names), as for match_tour.
+    Exact (the same normalised title as match_tour compares) wins; two tours with that exact title are ambiguous.
+    Without an exact title, the similarity rule of match_tour: one clear best (>= TOUR_RATIO and 0.05 ahead of the
+    next) is SIMILAR, a close tie is AMBIGUOUS. Pure and order-independent."""
+    f = norm(tour_title(name or ""))
+    if len(f) < 4:
+        return TourNameMatch(TOUR_NOT_FOUND)
+    exact, best = _score_names(f, tours)
+    if len(exact) == 1:
+        return TourNameMatch(TOUR_EXACT, next(iter(exact)))
+    if exact:
+        return TourNameMatch(TOUR_AMBIGUOUS, None, tuple(sorted(exact)))
+    return _rank_similar(best)
 
 
 # ── AA-671 S257: photo -> destination of ITS tour ───────────────────────────────────────────────
