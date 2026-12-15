@@ -39,7 +39,7 @@ AA-CIS-App. This change implements them. Line numbers are those of the lessons l
 | 229 | the throwaway Postgres of `pre-push.sh --integration` runs in UTC and is refused otherwise |
 | 361 | `panel.missing_rows`: a panel batch without every lens per claim is refused |
 | 374 | `tests/unit/test_aa737_worker_sizing.py` |
-| 375 | `_SingleConnAsPool` refuses use by a second task |
+| 375 | `_SingleConnAsPool` (moved to `services/export/single_conn.py`) refuses use by a second task |
 | 378 | already guarded (see Decisions) |
 | 436 | `tests/unit/test_grd12_route_stage_call_sites.py` |
 | 458 | `tests/unit/test_aa1425_playwright_wait_lint.py` |
