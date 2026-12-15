@@ -12,7 +12,7 @@ so the split is a pure function of (files on disk, durations file, N): no shard 
     python3 .github/scripts/ci_shards.py durations --out new.json junit-1.xml junit-2.xml ...    # refresh weights
     python3 .github/scripts/ci_shards.py durations --prefix tests/integration/ --out new.json ...  # suite's own rootdir
     python3 .github/scripts/ci_shards.py files --shards 1 --index 1 --shuffle 1234 tests/integration  # nightly order
-    python3 .github/scripts/ci_shards.py failures --title "unit failure" --summary "$GITHUB_STEP_SUMMARY" junit-unit-1.xml
+    python3 .github/scripts/ci_shards.py failures --title "unit failure" --summary summary.md junit-unit-1.xml
 
 Rules:
 - Files are those pytest collects by default (``test_*.py`` / ``*_test.py``) under the given roots, minus

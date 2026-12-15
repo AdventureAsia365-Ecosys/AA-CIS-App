@@ -20,6 +20,13 @@ Tells the author of a PR that adds a migration whether the file will be auto-app
   6. an added line (any file) naming a migration by an old number after a renumber, or a migration file the PR
      removes (``migration_refs.py``, AA-1024 l22; a history note carries ``old-mig-ok``).
 
+AA-1425 (S313 lessons guards) sharpens two refusals so the author is not sent to re-run a job that cannot pass:
+  - a number refusal (2.) also compares the base this run tested on with the remote ``main`` tip (``git ls-remote``):
+    when ``main`` moved, it says so, since a re-run of a pull_request job reuses the old merge ref (lesson S202);
+  - an added file with ``CREATE SCHEMA`` that the pinned AA-CIS-Infra ownership lint refuses, while the lint of
+    AA-CIS-Infra ``main`` (``--infra-main-tools``) accepts it, is refused with "bump INFRA_TOOLS_SHA to the Infra
+    commit that adds <schema>" instead of the generic ownership error (lesson S280, AA-1105 #1508).
+
   python3 .github/scripts/migration_preflight.py --app booking --migrations-dir migrations \\
       --readiness-file backend/app/db.py --base "$BASE_SHA" [--infra-tools infra] [--infra-copies DIR] \\
       [--classify-json classify.json --classify-status 0] [--allow-out-of-order]
@@ -258,11 +265,55 @@ def summary_markdown(r: Result) -> str:
     return "\n".join(out) + "\n"
 
 
+CREATE_SCHEMA_RE = re.compile(r"\bCREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?\"?([A-Za-z_][A-Za-z0-9_]*)",
+                              re.IGNORECASE)
+
+
+def created_schemas(sql: str) -> list:
+    """Schema names a migration creates (``CREATE SCHEMA [IF NOT EXISTS] x``), SQL comments left out."""
+    body = "\n".join(line.split("--", 1)[0] for line in sql.splitlines())
+    return sorted({m.group(1).lower() for m in CREATE_SCHEMA_RE.finditer(body)})
+
+
+def pin_bump_errors(name: str, sql: str, pinned_errors: list, main_errors: list | None) -> list | None:
+    """The replacement for the pinned tools' ownership errors of ``name`` when only the pin is behind: the file creates
+    a schema, the pinned ownership lint refuses it and the lint of AA-CIS-Infra main does not (``main_errors`` is its
+    ownership errors; None = main tools not available). None = keep the pinned errors as they are."""
+    schemas = created_schemas(sql)
+    own = [e for e in pinned_errors if e.startswith("ownership:")]
+    if not schemas or not own or main_errors is None or any(e.startswith("ownership:") for e in main_errors):
+        return None
+    rest = [e for e in pinned_errors if not e.startswith("ownership:")]
+    return rest + [f"creates schema {', '.join(schemas)}, which the pinned AA-CIS-Infra tools (INFRA_TOOLS_SHA in "
+                   ".github/workflows/ci.yml) do not know but AA-CIS-Infra main does: bump INFRA_TOOLS_SHA to the "
+                   f"Infra commit that adds {', '.join(schemas)} to db/owners.yaml, in this PR (a re-run changes "
+                   "nothing)"]
+
+
+def main_moved_hint(base: str, tip: str | None) -> str:
+    """The hint added to a number refusal when the remote main tip is not the base this run tested on."""
+    if not tip or not base or tip.startswith(base) or base.startswith(tip):
+        return ""
+    return (f" main moved since this merge ref (tested on {base[:12]}, main is now {tip[:12]}): push or update the "
+            "branch, a re-run reuses the old merge ref")
+
+
 # ── I/O ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def remote_main_tip() -> str | None:
+    """The SHA of origin's main (``git ls-remote``); None when it cannot be read (no remote, no network)."""
+    try:
+        out = subprocess.run(["git", "ls-remote", "origin", "refs/heads/main"], capture_output=True, text=True,
+                             timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    first = out.stdout.split()
+    return first[0] if out.returncode == 0 and first else None
 
 
 def inspect_with_infra(app: str, name: str, sql: str, tools: Path) -> tuple:
@@ -335,6 +386,8 @@ def main(argv: list | None = None) -> int:
     p.add_argument("--readiness-file", required=True)
     p.add_argument("--base", required=True, help="base commit (PR base or merge-group base)")
     p.add_argument("--infra-tools", default="", help="AA-CIS-Infra checkout at the pinned SHA")
+    p.add_argument("--infra-main-tools", default="",
+                   help="AA-CIS-Infra main db/ tools (a new schema the pin does not know: the bump hint)")
     p.add_argument("--infra-copies", default="", help="AA-CIS-Infra main db/migrations/<owner>/ (a directory)")
     p.add_argument("--classify-json", default="")
     p.add_argument("--classify-status", type=int, default=None)
@@ -358,6 +411,8 @@ def main(argv: list | None = None) -> int:
         copies = {f.name for f in Path(a.infra_copies).glob("*.sql")}
     tools = Path(a.infra_tools) if a.infra_tools and (Path(a.infra_tools) / "db" / "run_migration.py").is_file() \
         else None
+    main_tools = Path(a.infra_main_tools) if a.infra_main_tools and \
+        (Path(a.infra_main_tools) / "db" / "check_migration_ownership.py").is_file() else None
     verdicts, classify_note = classify_entries(a.classify_json, a.classify_status, a.app)
 
     reports = {}
@@ -366,6 +421,9 @@ def main(argv: list | None = None) -> int:
         rep = FileReport(name, sg.norm_key(a.app, FILE_RE.match(name).group(1)))
         if tools is not None:
             rep.header, rep.lint_errors, rep.lint_warnings = inspect_with_infra(a.app, name, sql, tools)
+            if main_tools is not None and created_schemas(sql) and rep.lint_errors:
+                main_errors = inspect_with_infra(a.app, name, sql, main_tools)[1]
+                rep.lint_errors = pin_bump_errors(name, sql, rep.lint_errors, main_errors) or rep.lint_errors
         else:
             rep.header = header_of(sql)
         if name in verdicts:
@@ -379,6 +437,9 @@ def main(argv: list | None = None) -> int:
                a.allow_out_of_order, dev_keys=dev_keys, headers=headers, floor=floor)
     if dev_note:
         r.notes.append(dev_note)
+    if any("is not the next one" in e for e in r.errors):
+        hint = main_moved_hint(a.base, remote_main_tip())
+        r.errors = [e + hint if "is not the next one" in e else e for e in r.errors]
     r.errors += [f"dangling migration reference: {e}" for e in mr.check(mig, a.base)]
     if changes.get("A"):
         if tools is None:

@@ -660,8 +660,11 @@ jobs:
             echo "::warning::AA-CIS-Infra $INFRA_TOOLS_SHA not readable (private?): header only, no runner lint"
           fi
           mkdir -p infra-main
-          if git -C infra fetch -q --depth 1 origin main && git -C infra archive FETCH_HEAD db/migrations | tar -x -C infra-main; then
+          # The whole db/ of main: the copy list, and (AA-1425) main's ownership lint, so a new schema the pin does not
+          # know yet is refused with "bump INFRA_TOOLS_SHA" instead of a generic ownership error (lesson S280).
+          if git -C infra fetch -q --depth 1 origin main && git -C infra archive FETCH_HEAD db | tar -x -C infra-main; then
             echo "copies=infra-main/db/migrations/$OWNER" >> "$GITHUB_OUTPUT"
+            echo "main_tools=infra-main" >> "$GITHUB_OUTPUT"
             echo "AA-CIS-Infra main: $(git -C infra rev-parse --short FETCH_HEAD)"
           else
             echo "::warning::AA-CIS-Infra main not readable: every migration on main counts as copied"
@@ -706,10 +709,12 @@ jobs:
           PW="$(openssl rand -hex 16)"
           docker run -d --name classify-db -e POSTGRES_PASSWORD="$PW" -p 127.0.0.1:55432:5432 "$REPLAY_IMAGE" >/dev/null
           for _ in $(seq 1 60); do docker exec classify-db pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 2; done
+          # AA-1425 (WL7, lesson S281): the Actions shell is bash -e, so "cmd; STATUS=$?" would end the step before the
+          # log is printed; keep the code with "|| STATUS=$?".
+          STATUS=0
           python3 infra/db/expand_check.py --classify "${ARGS[@]}" \
             --admin-dsn "postgresql://postgres:${PW}@127.0.0.1:55432/postgres" \
-            --out classify.json --summary "$GITHUB_STEP_SUMMARY" > classify.log 2>&1
-          STATUS=$?
+            --out classify.json --summary "$GITHUB_STEP_SUMMARY" > classify.log 2>&1 || STATUS=$?
           grep -v '^REPLAY ok' classify.log || true
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           docker rm -f classify-db >/dev/null 2>&1 || true
@@ -719,12 +724,14 @@ jobs:
           BASE: ${{ steps.scope.outputs.base }}
           TOOLS: ${{ steps.infra.outputs.tools }}
           COPIES: ${{ steps.infra.outputs.copies }}
+          MAIN_TOOLS: ${{ steps.infra.outputs.main_tools }}
           CLASSIFY_STATUS: ${{ steps.classify.outputs.status }}
           OOO: ${{ steps.scope.outputs.ooo }}
         run: |
           ARGS=(--app "$OWNER" --migrations-dir "$MIG_DIR" --readiness-file "$READINESS_FILE" --base "$BASE")
           [ -n "$TOOLS" ] && ARGS+=(--infra-tools "$TOOLS")
           [ -n "$COPIES" ] && ARGS+=(--infra-copies "$COPIES")
+          [ -n "$MAIN_TOOLS" ] && ARGS+=(--infra-main-tools "$MAIN_TOOLS")
           [ -s classify.json ] && ARGS+=(--classify-json classify.json)
           [ -n "$CLASSIFY_STATUS" ] && ARGS+=(--classify-status "$CLASSIFY_STATUS")
           [ "$OOO" = "true" ] && ARGS+=(--allow-out-of-order)
