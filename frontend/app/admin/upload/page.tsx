@@ -17,6 +17,7 @@ import { phoneCardColumns } from "@/lib/tableSort";
 import { UP } from "./messages";
 import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
+import { WorkbookTabsPanel, type WorkbookTab } from "./WorkbookTabsPanel";
 import { canConfirm, decisionBody, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
 const TENANT_ID = "00000000-0000-0000-0000-000000000001";
@@ -89,6 +90,7 @@ interface DryRunResponse {
   tours?: TourPreview[];
   blocked_tours?: BlockedTour[];
   message?: string;
+  tabs?: WorkbookTab[];   // AA-1415: every tab of the workbook, its kind and the columns it will not import
 }
 
 interface CommitResponse {
@@ -110,6 +112,8 @@ interface FileState {
   commitResult?: CommitResponse;
   commitError?: string;
   expanded: boolean;
+  tabs?: string[];        // AA-1415: the tabs chosen in the preview (undefined = the tour tabs the API finds)
+  reparsing?: boolean;
 }
 
 interface UploadHistoryItem {
@@ -1124,6 +1128,28 @@ function TourContentTab() {
     setStep(3);
   }
 
+  // AA-1415: read the uploaded file again with exactly these tabs (the preview's tab choice); Commit sends the same.
+  async function reparseTabs(fs: FileState, tabs: string[]) {
+    updateFile(fs.id, { reparsing: true });
+    try {
+      const res = await fetch("/api/admin/ingest-s3", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ s3_key: fs.s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: true, tabs }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.detail || t("parseFailed", res.status));
+      }
+      const data: DryRunResponse = await res.json();
+      updateFile(fs.id, { parseResult: data, tabs, reparsing: false,
+        status: data.status === "blocked" ? "blocked-file" : "parsed" });
+    } catch (err) {
+      updateFile(fs.id, { reparsing: false, status: "error",
+        parseError: err instanceof Error ? err.message : t("uploadFailed") });
+    }
+  }
+
   async function doCommit() {
     const toCommit = fileStates.filter(f => f.status === "parsed");
     if (toCommit.length === 0) return;
@@ -1149,7 +1175,8 @@ function TourContentTab() {
         const res = await fetch("/api/admin/ingest-s3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ s3_key: fs.s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: false }),
+          body: JSON.stringify({ s3_key: fs.s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: false,
+            tabs: fs.tabs }),
         });
         if (!res.ok) {
           const e = await res.json().catch(() => ({}));
@@ -1405,6 +1432,16 @@ function TourContentTab() {
                     <div style={{ padding: `${SPACE.lg} ${space(5)}`, color: K.danger, fontSize: TYPE.small }}>
                       {fs.parseError || fs.parseResult?.message || t("uploadFailed")}
                     </div>
+                  )}
+
+                  {/* AA-1415: the workbook's tabs, the columns not imported and the tours without an itinerary */}
+                  {fs.status === "parsed" && (fs.parseResult?.tabs?.length ?? 0) > 0 && (
+                    <WorkbookTabsPanel
+                      key={(fs.tabs ?? []).join("\n")}
+                      tabs={fs.parseResult?.tabs ?? []}
+                      busy={!!fs.reparsing}
+                      onApply={(tabs) => reparseTabs(fs, tabs)}
+                    />
                   )}
 
                   {/* Ready tours table */}
