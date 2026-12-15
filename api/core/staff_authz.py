@@ -474,6 +474,9 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/upload-url"): CONTENT_WRITE, ("POST", "/admin/ingest-s3"): CONTENT_WRITE,
     ("POST", "/admin/upload-staging/{staging_id}/decide"): CONTENT_WRITE,
     ("POST", "/admin/raw-tours/{tour_id}/set-active"): CONTENT_WRITE,
+    # AA-1415: the bulk sheet backfill writes source facts of many tours (empty fields only; the price text needs
+    # reference_price.write inside the route): master lifecycle roles (admin, content_lead).
+    ("POST", "/admin/raw-tours/sheet-backfill"): MASTER_ADMIN,
     ("DELETE", "/admin/raw-tours/{tour_id}"): CONTENT_WRITE,
     # admin_pipeline — S1 rewrite, every staff role
     ("POST", "/admin/run-tour"): CONTENT_WRITE, ("POST", "/admin/run-tour-async"): CONTENT_WRITE,

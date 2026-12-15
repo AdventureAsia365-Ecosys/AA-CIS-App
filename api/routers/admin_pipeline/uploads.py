@@ -91,8 +91,11 @@ async def ingest_s3(
                         "message": "This file was already uploaded before — content and filename are an exact match.",
                     }
 
-            parser = _ExcelParser(tmp_path, source_file=req.s3_key)
-            records = parser.parse()
+            parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
+            try:
+                records, tab_reports = parser.parse_workbook()
+            except ValueError as e:   # an unknown tab name, or an exported/reviewed file
+                raise HTTPException(status_code=422, detail=str(e))
 
             # AA-1187: which existing tour a row is comes from the same function Commit calls
             # (services/ingestion/tour_match.py: same Name + Provider, else same Name + country). The old preview
@@ -138,7 +141,7 @@ async def ingest_s3(
                 nname, nprov = _normalize_group_key(src_name, r.get("provider"))
                 if (nname, nprov) in seen_keys:
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": "duplicate_in_file",
                         "message": "Another row earlier in this file has the same name + "
                                    "provider — this row will be skipped on Commit.",
@@ -154,7 +157,7 @@ async def ingest_s3(
                     # existing tour, so a re-upload that left Itineraries empty is told so, not "already exists".
                     match = await _match_existing(conn, _tenant, r)
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": "empty_itinerary",
                         "message": ("Itineraries is empty — this row matches an existing tour but will be skipped "
                                     "on Commit; copy the tour's Itineraries into the row to update it."
@@ -166,7 +169,7 @@ async def ingest_s3(
                 elif (match := await _match_existing(conn, _tenant, r)) is not None:
                     deleted_on = match["key_deleted_at"] if not match["live"] else None
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": "duplicate_tour",
                         "message": _match_message(match, r),
                         "deleted_at": deleted_on.isoformat() if deleted_on else None,
@@ -176,19 +179,19 @@ async def ingest_s3(
                 elif (r.get("src_itineraries") or "").strip() and \
                         (near := await near_dups.check(r)).duplicate is not None:
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": "duplicate_of_existing", "message": near.message(),
                     })
                 elif missing:
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": "missing_fields", "missing_fields": missing,
                         "message": f"Missing fields: {', '.join(missing)}",
                         "jev_notes": list(jev.notes) if jev is not None else [],
                     })
                 elif jev is not None and jev.drop_reason:
                     blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"),
+                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
                         "reason": jev.drop_reason,
                         "message": _JEV_DROP[jev.drop_reason].format(
                             kind=(jev.kind or "").replace("_", " ")),
@@ -222,6 +225,9 @@ async def ingest_s3(
                         "links":           r.get("links"),
                         "feature":         r.get("feature"),
                         "best_time_to_go": r.get("best_time_to_go"),
+                        "source_tab":      r.get("source_tab"),
+                        "source_row_from": r.get("source_row_from"),
+                        "source_row_to":   r.get("source_row_to"),
                     })
 
             sources = await conn.fetch("""
@@ -231,6 +237,8 @@ async def ingest_s3(
                 ORDER BY parsed_at DESC LIMIT 20
             """, UUID("00000000-0000-0000-0000-000000000001"))
 
+            # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
+            tabs_out = [t.as_dict() for t in tab_reports]
             return {
                 "status":         "parsed",
                 "dry_run":        True,
@@ -240,11 +248,19 @@ async def ingest_s3(
                 "tours":          ready_tours,
                 "blocked_tours":  blocked_tours,
                 "upload_history": [dict(s) for s in sources],
+                "tabs":           tabs_out,
+                "dropped_columns": [{"tab": t["name"], "column": c} for t in tabs_out if t["selected"]
+                                    for c in t["unmatched"]],
+                "no_itinerary":   [{"tab": t["name"], **n} for t in tabs_out if t["selected"]
+                                   for n in t["no_itinerary"]],
             }
 
     # ── dry_run=False: insert raw_sources + raw_tours, no pipeline trigger ────
     from services.ingestion.handler import process_file
-    result = await process_file(_bucket, req.s3_key, seo_mode=req.seo_mode)
+    try:
+        result = await process_file(_bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
+    except ValueError as e:   # AA-1415: an unknown tab name, or an exported/reviewed file
+        raise HTTPException(status_code=422, detail=str(e))
     if result.get("status") == "skipped_duplicate":
         return {"status": "duplicate", "batch_id": None, "tour_count": 0}
 

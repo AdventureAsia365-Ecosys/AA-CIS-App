@@ -42,6 +42,7 @@ import structlog
 
 from services.notifications import EventType, NotificationService
 from shared.tour_liveness import SourceState, source_not_live_message
+from shared.repository.raw_tour_repository import source_columns
 
 from . import derivatives as _d, hand_made as _hand_made
 from . import policy as _policy
@@ -432,7 +433,8 @@ _INSERT_VERSION_SQL = """
         activities, feature, best_time_to_go,
         pipeline_status,
         source_group_id, source_version, source_status,
-        country_raw_unresolved
+        country_raw_unresolved,
+        raw_data, source_tab, source_row_from, source_row_to
     ) VALUES (
         $1::uuid, $2::uuid, $3::uuid,
         $4, $5, $6,
@@ -443,7 +445,8 @@ _INSERT_VERSION_SQL = """
         $21::jsonb, $22, $23,
         'ingested',
         $24::uuid, $25, $26,
-        $27
+        $27,
+        $28::jsonb, $29, $30, $31
     )
     RETURNING tour_id::text
 """
@@ -474,7 +477,8 @@ async def _insert_version(conn, *, tenant_id: str, batch_id: str, payload: dict,
         payload.get("src_itineraries"), country, payload.get("duration"), payload.get("group_size"),
         payload.get("period"), payload.get("price_raw"), payload.get("inclusions"), payload.get("exclusions"),
         json.dumps(payload.get("links") or []), json.dumps(payload.get("activities") or []), payload.get("feature"),
-        payload.get("best_time_to_go"), group_id, version, status, country_raw_unresolved)
+        payload.get("best_time_to_go"), group_id, version, status, country_raw_unresolved,
+        *source_columns(payload))   # AA-1415 (CIS 545): the source cells, tab and rows of the staged row
 
 
 async def supersede(conn, *, decision: str, tenant_id: str, batch_id: str, payload: dict,
