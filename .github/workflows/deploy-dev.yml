@@ -24,6 +24,10 @@ on:
         description: "AA-725 — reason to deploy anyway while a rerun wave is open or a deploy-blocking job runs (AA-993 G5; Nghiệp only). Leave empty to respect the guard."
         required: false
         type: string
+      override_dropped_env:
+        description: "AA-1425 — reason to deploy although the latest task definition revision lacks an env var or secret the running one has (removed on purpose in Terraform). Leave empty to respect the guard."
+        required: false
+        type: string
       drill_force_smoke_fail:
         description: "AA-1193 drill — deploy normally, then force the post-deploy verify red so the automatic rollback runs. Needs main ahead of what Dev runs (merge a commit that does not deploy first)."
         required: false
@@ -243,6 +247,15 @@ jobs:
           }
           record api_rev "$ECS_SERVICE" api
           record worker_rev "$ECS_WORKER_SERVICE" worker
+      # AA-1425 (lesson S250): a Terraform apply registers a latest revision from its template, without the flags set
+      # by hand on the running one (worker :379 had no S1_WRITER_V2), and the next roll copies it. Compare the env /
+      # secret names of both, for api and worker, before either moves; stop unless overridden with a reason.
+      - name: No runtime env name is dropped by this roll
+        env:
+          OVERRIDE: ${{ inputs.override_dropped_env }}
+        run: |
+          python3 .github/scripts/ecs_env_guard.py --cluster "$ECS_CLUSTER" --override "$OVERRIDE" \
+            "$ECS_SERVICE" "$ECS_WORKER_SERVICE"
       # AA-1024 G3 (c), S272 review: the preflight ran in parallel with the image build, minutes before this roll.
       # Ask the gate again right before update-service: an ECS exec script (ecsx heartbeat) or a deploy-blocking job
       # started during the build would be killed by the roll (lesson S234). Same script, same override.
