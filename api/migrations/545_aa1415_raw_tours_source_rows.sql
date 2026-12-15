@@ -109,7 +109,8 @@ BEGIN
                       AND conrelid = 'silver_aa_internal.raw_tours'::regclass) THEN
         ALTER TABLE silver_aa_internal.raw_tours ADD CONSTRAINT raw_tours_source_rows_chk
             CHECK ((source_row_from IS NULL AND source_row_to IS NULL)
-                   OR (source_row_from >= 1 AND source_row_to >= source_row_from));
+                   OR (source_row_from IS NOT NULL AND source_row_to IS NOT NULL
+                       AND source_row_from >= 1 AND source_row_to >= source_row_from));
     END IF;
 END $$;
 
