@@ -33,6 +33,7 @@ import pytest
 
 from services.photos import drive as D
 from services.photos import policy as P
+from services.photos import render as R
 from services.photos import sync as S
 from services.photos.drive import DriveFile, WalkedFile, WalkResult
 
@@ -153,7 +154,7 @@ def test_fit_is_pillows_thumbnail_rule(w, h, box):
     from PIL import Image
     im = Image.new("L", (w, h))
     im.thumbnail(box)
-    assert S._fit(w, h, box) == im.size
+    assert R._fit(w, h, box) == im.size
 
 
 _PEAK = """
@@ -200,14 +201,14 @@ def test_an_8000x6000_photo_is_cut_under_a_measured_memory_bound(tmp_path, fmt):
 def test_decode_cost_is_read_from_the_header():
     jpeg = _encode(_image(3200, 2400), "JPEG")
     png = _encode(_image(2000, 1000), "PNG")
-    assert S.decode_cost(jpeg) == 1600 * 1200 * 8           # the reduced JPEG decode
-    assert S.decode_cost(png) == 2000 * 1000 * 8             # a PNG is decoded at full size
-    assert S.decode_cost(b"not an image") is None
+    assert R.decode_cost(jpeg) == 1600 * 1200 * 8           # the reduced JPEG decode
+    assert R.decode_cost(png) == 2000 * 1000 * 8             # a PNG is decoded at full size
+    assert R.decode_cost(b"not an image") is None
 
 
 def test_trim_heap_never_raises():
-    S.trim_heap()
-    S.trim_heap()
+    R.trim_heap()
+    R.trim_heap()
 
 
 # ── the download ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -376,7 +377,7 @@ def test_store_streams_the_original_and_hashes_it_in_chunks():
 
 @pytest.mark.asyncio
 async def test_the_budget_runs_what_fits_and_a_large_file_alone_in_order():
-    budget, log = S.DecodeBudget(), []
+    budget, log = R.DecodeBudget(), []
     gates = {name: asyncio.Event() for name in ("a", "b", "big", "c")}
 
     async def job(name, cost):
@@ -411,7 +412,7 @@ async def test_the_budget_runs_what_fits_and_a_large_file_alone_in_order():
 
 @pytest.mark.asyncio
 async def test_a_cancelled_waiter_leaves_nothing_held():
-    budget = S.DecodeBudget()
+    budget = R.DecodeBudget()
     release = asyncio.Event()
 
     async def hold(cost):
@@ -433,7 +434,7 @@ async def test_a_cancelled_waiter_leaves_nothing_held():
 
 @pytest.mark.asyncio
 async def test_one_budget_per_event_loop():
-    assert S.decode_budget() is S.decode_budget()
+    assert R.decode_budget() is R.decode_budget()
 
 
 # ── the settings ───────────────────────────────────────────────────────────────────────────────────────────────────

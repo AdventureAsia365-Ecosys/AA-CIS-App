@@ -63,7 +63,7 @@
   no tour folder (its photos wait for the place matcher of AA-1414); `sheets` and `root` sources import no photo. (Before AA-993 G5 those serial jobs held the deploy gate around 04:00 ICT; they no longer do.)
   **Memory bounds (AA-1413 follow-up, CIS 544; S313 the worker was OOM-killed twice on a source of 2,070 photos).** A
   download streams to a temporary file on the task's disk (`DriveClient.download_to`), never into one bytes object.
-  `make_sizes` decodes every JPEG-family file (JPEG and MPO, a camera JPEG with an embedded preview, which Pillow names
+  `make_sizes` (`services/photos/render.py`) decodes every JPEG-family file (JPEG and MPO, a camera JPEG with an embedded preview, which Pillow names
   MPO and the old JPEG-only check decoded at full size, ~600 MB for 8000x6000) at a reduced scale, shrinks any other
   large decode once by whole steps before the renditions, and closes each image as soon as the next exists; the
   renditions keep their sizes (and their bytes, without the shrink step). The decodes running at once across every

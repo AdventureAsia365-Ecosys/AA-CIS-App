@@ -50,10 +50,13 @@ the Sri Lanka, Vietnam and Pakistan sources synced fine. One code PR with its se
 
 ## Changed
 
-- `services/photos/sync.py`: `make_sizes` (draft for JPEG + MPO, shrink step, explicit close, accepts bytes / path /
-  file), `sniff` (bytes / path / file), `decode_cost`, `DecodeBudget` + `decode_budget()`, `trim_heap`, `_store`
-  (thread: sniff, renditions, credit, sha256, S3 puts from the file), `_download` (temp file + budget), `_Run`
-  (`too_large`), `sync_folder(memory=)`; `OversizeError` removed; `MAX_BYTES` kept only for the 960 w backfill.
+- `services/photos/render.py` (new, split out of `sync.py` for the 800-line file limit; `sync` re-exports `SIZES`,
+  `sniff`, `make_sizes`, `register_heif`, `DecodeError`): `make_sizes` (draft for JPEG + MPO, shrink step, explicit
+  close, accepts bytes / path / file), `sniff` (bytes / path / file), `decode_cost`, `DecodeBudget` +
+  `decode_budget()`, `trim_heap`.
+- `services/photos/sync.py`: `_store` (thread: sniff, renditions, credit, sha256, S3 puts from the file), `_download`
+  (temp file + budget), `_Run` (`too_large`), `sync_folder(memory=)`; `OversizeError` removed; `MAX_BYTES` kept only
+  for the 960 w backfill.
 - `services/photos/drive.py`: `download_to`, `_stream_to`, `_write_body`, `FileTooLarge`; `download()` built on
   `download_to`; `SKIP_REASONS` names `too_large`.
 - `services/photos/policy.py`: `MAX_FILE_MB_KEY`, `DECODE_BUDGET_MB_KEY`, `MEMORY_KEYS`, `MemoryPolicy`,
