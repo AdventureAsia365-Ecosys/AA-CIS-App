@@ -1,4 +1,4 @@
-"""AA-1415 (S313, CIS 545) — the policy values of the multi-tab Upload and of the sheet backfill, read from the platform
+"""AA-1415 (S313, CIS 546) — the policy values of the multi-tab Upload and of the sheet backfill, read from the platform
 settings registry (Platform › Settings; tech lead S279: a threshold or limit is a setting, never a code literal or an
 env var alone).
 
@@ -14,8 +14,8 @@ env var alone).
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
-defaults do not hold yet (a checkout without CIS 545) serves its ``SEEDED`` value, the default the migration seeds;
-tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the 545 seed rows and to compiled_defaults.json.
+defaults do not hold yet (a checkout without CIS 546) serves its ``SEEDED`` value, the default the migration seeds;
+tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the 546 seed rows and to compiled_defaults.json.
 """
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ HEADER_SCAN_ROWS_KEY = "cis.content.upload.header_scan_rows"
 LLM_COLUMN_MAP_MIN_PCT_KEY = "cis.content.upload.llm_column_map_min_pct"
 BACKFILL_MIN_SCORE_KEY = "cis.content.sheet_backfill.min_match_score"
 BACKFILL_MAX_ITEMS_KEY = "cis.content.sheet_backfill.max_items"
-# The default_value of each key's CIS 545 seed row (served only before the compiled defaults hold the key).
+# The default_value of each key's CIS 546 seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
     LLM_COLUMN_MAP_MIN_PCT_KEY: 30,
     BACKFILL_MIN_SCORE_KEY: 0.95,
     BACKFILL_MAX_ITEMS_KEY: 200,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 545
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546
 
 
 def _value(key: str) -> Any:

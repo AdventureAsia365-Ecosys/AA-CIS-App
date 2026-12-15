@@ -5,7 +5,7 @@ Input: one item per reconciled pair (root tool tools/content/sheets_reconcile.py
 scripts/aa1415_sheet_backfill_payload.py): the CIS ``tour_id``, the match ``score`` and the sheet's values of the fields
 below. Rules (this module plans; POST /admin/raw-tours/sheet-backfill dry-runs or applies the plan):
 
-  - a pair whose score is below cis.content.sheet_backfill.min_match_score (admin setting, CIS 545) is listed as low
+  - a pair whose score is below cis.content.sheet_backfill.min_match_score (admin setting, CIS 546) is listed as low
     confidence and nothing is written; the score is the caller's (the reconcile file's), so this gate is advisory and
     each written tour's audit row records the score and the threshold in force (the route's module doc);
   - only a field CIS holds EMPTY is filled; a field both hold with different text is listed as ``differs`` for the

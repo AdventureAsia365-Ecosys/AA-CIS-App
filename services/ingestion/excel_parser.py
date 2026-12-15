@@ -12,7 +12,7 @@ not only the first one. Each tab is classified by its header row and content (``
     reference   anything else (flights, halal places, statistics, no header)     never imported as tours
 
 The header row is the row with the most known column names in the first rows of the tab (admin setting
-cis.content.upload.header_scan_rows, CIS 545). A column the mapping leaves out is listed in ``TabReport.unmatched`` (the
+cis.content.upload.header_scan_rows, CIS 546). A column the mapping leaves out is listed in ``TabReport.unmatched`` (the
 Upload preview shows it) and its cells are kept in the tour's ``raw_data``; nothing is dropped silently. A block tour's
 continuation rows add every column (text columns are appended, a single-value column fills only when still empty),
 and each tour records its tab and rows (``source_tab``, ``source_row_from``, ``source_row_to``).

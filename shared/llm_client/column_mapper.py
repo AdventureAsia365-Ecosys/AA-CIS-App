@@ -152,7 +152,7 @@ def map_columns(
 ) -> ColumnMap:
     """Static COLUMN_MAP first (on the normalised header). When fewer than ``min_ratio`` of the columns match and
     ``allow_llm``, ask the LLM. ``min_ratio`` None reads the admin setting cis.content.upload.llm_column_map_min_pct
-    (services/ingestion/policy.py; CIS 545, the 0.3 this code had). Blank headers ('' or pandas' 'Unnamed: n') are
+    (services/ingestion/policy.py; CIS 546, the 0.3 this code had). Blank headers ('' or pandas' 'Unnamed: n') are
     never listed as unmatched."""
     if min_ratio is None:
         from services.ingestion import policy
@@ -192,7 +192,7 @@ def build_dynamic_column_map(
     min_ratio: Optional[float] = None,
 ) -> tuple[dict[str, str], bool]:
     """
-    Try static COLUMN_MAP first. If the hit rate is below the admin setting (CIS 545), use LLM.
+    Try static COLUMN_MAP first. If the hit rate is below the admin setting (CIS 546), use LLM.
     Returns (final_map, llm_used).
     final_map: {excel_col_lower: db_field}
     """

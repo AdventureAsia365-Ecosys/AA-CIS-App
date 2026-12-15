@@ -192,8 +192,8 @@ def test_source_columns_fit_the_545_checks():
 
 def test_policy_seeded_values_equal_the_compiled_defaults():
     """The seeded fallbacks of services/ingestion/policy.py are the migration's defaults (checked once the compiled
-    defaults hold the keys, i.e. with CIS 545 in the checkout; tests/unit/test_aa1415_upload_policy.py of the migration
-    PR also compares them with the 545 seed rows)."""
+    defaults hold the keys, i.e. with CIS 546 in the checkout; tests/unit/test_aa1415_upload_policy.py also compares
+    them with the 546 seed rows)."""
     from shared import settings
     assert set(policy.SEEDED) == set(policy.KEYS)
     known = set(settings.READER.keys())

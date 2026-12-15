@@ -6,10 +6,10 @@
                                    DRY RUN by default (``apply`` false): nothing is written; the answer counts, per
                                    country and per field, what an apply would fill, and lists the ``differs`` pairs
                                    (both hold different text: for the content staff, never written), the low-confidence
-                                   pairs (score below cis.content.sheet_backfill.min_match_score, CIS 545) and every
+                                   pairs (score below cis.content.sheet_backfill.min_match_score, CIS 546) and every
                                    skipped tour or field with its reason. ``apply`` true writes the same plan, re-read
                                    under a row lock per tour (master.admin: admin, content_lead). A body with
-                                   more items than cis.content.sheet_backfill.max_items (CIS 545, default 200) is
+                                   more items than cis.content.sheet_backfill.max_items (CIS 546, default 200) is
                                    refused with 422 ``too_many_items`` before anything is read: one request never
                                    locks and rewrites the whole catalogue or outlasts the request timeout (send one
                                    body per country: scripts/aa1415/sheets_to_cis.py backfill-body --country).
