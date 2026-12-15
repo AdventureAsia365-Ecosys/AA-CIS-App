@@ -3,6 +3,10 @@ Integration test fixtures for AA-CIS pipeline.
 NO Docker required — connects to local PostgreSQL 16 + fakeredis.
 Test DB: cis_integration_test / cistest
 
+Local runs (AA-1425): set CIS_TEST_DB_PORT to a throwaway cluster, or use scripts/pre-push.sh --integration, which
+starts one; without the port the session stops before any connection (the default 5432 is the system Postgres, and
+these tests drop and re-create the CIS schemas). CI (CI=true) keeps its 5432 service.
+
 Setup (one-time):
     su -c "psql -c \"CREATE USER cistest WITH PASSWORD 'cistest' SUPERUSER;\"" postgres
     su -c "psql -c \"CREATE DATABASE cis_integration_test OWNER cistest;\"" postgres
@@ -25,8 +29,13 @@ from unittest.mock import MagicMock, AsyncMock, patch
 from _constants import (  # noqa: F401 — re-exported for test imports
     SAMPLE_TOUR, SAMPLE_SEO, SAMPLE_GENERATED, TENANT_ID, BATCH_ID
 )
-from _replay_guard import SUPERUSER_HINT, exit_message, first_line, replay_problems
+from _replay_guard import SUPERUSER_HINT, exit_message, first_line, port_refusal, replay_problems
 from _replay_parts import replay_part
+
+# AA-1425 (lesson S248): stop before any connection when the port would fall back to the system Postgres (5432).
+_PORT_REFUSAL = port_refusal(os.environ)
+if _PORT_REFUSAL:
+    pytest.exit(_PORT_REFUSAL, returncode=4)
 
 # ── Connection params ─────────────────────────────────────────────
 DB_HOST = os.environ.get("CIS_TEST_DB_HOST", "127.0.0.1")

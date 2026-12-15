@@ -68,6 +68,18 @@ SUPERUSER_HINT = (
 )
 
 
+def port_refusal(env: dict) -> str:
+    """AA-1425 (lesson S248): why this session must not connect, or "". The conftest drops and re-creates the CIS
+    schemas, and its port defaults to 5432, the developer's system Postgres; a lane fixer who forgot the port wiped a
+    local DB there (a superuser 5432 passed the superuser check). Locally the port must be explicit; CI sets CI=true
+    and runs its own service on 5432."""
+    if env.get("CI") == "true" or env.get("CIS_TEST_DB_PORT"):
+        return ""
+    return ("CIS_TEST_DB_PORT is not set: these tests DROP and re-create the CIS schemas and would use port 5432, your "
+            "system Postgres. Run scripts/pre-push.sh --integration (its own throwaway Postgres), or start a throwaway "
+            "cluster and set CIS_TEST_DB_PORT=<its port>")
+
+
 def first_line(err: BaseException) -> str:
     """The first line of an error (psycopg2 appends LINE / HINT lines), or its type when it has no text."""
     text = str(err).strip()

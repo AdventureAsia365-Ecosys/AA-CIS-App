@@ -56,9 +56,12 @@ cd frontend && npm ci && npm run dev    # http://localhost:3000
 ENVIRONMENT=test DATABASE_URL=postgresql://test:test@localhost:5432/test JWT_SECRET=x \
   pytest tests/unit/ -q
 
-# integration — real Postgres; conftest applies every api/migrations file to an empty DB
-DATABASE_URL=postgresql://cistest:cistest@localhost:5432/cis_integration_test \
-  pytest tests/integration/ -q
+# integration — real Postgres; conftest drops and re-creates the CIS schemas from every api/migrations file, so it
+# refuses to start without CIS_TEST_DB_PORT (never the system Postgres on 5432). The changed files on a throwaway
+# cluster, in UTC like CI:
+scripts/pre-push.sh --integration
+# or your own throwaway cluster (superuser cistest, database cis_integration_test), DATABASE_URL pointing at it:
+CIS_TEST_DB_PORT=55432 pytest tests/integration/ -q
 
 flake8 .                         # max line length 120 (.flake8)
 cd frontend && npm run lint

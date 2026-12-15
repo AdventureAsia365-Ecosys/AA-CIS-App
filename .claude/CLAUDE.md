@@ -76,6 +76,6 @@ git, Linear and the session logs (`AA-Ecosys/docs/sessions/`), not here. Rewritt
 ## Tests
 ```bash
 pytest tests/unit/ -q          # no DB; CI env: ENVIRONMENT=test, dummy DATABASE_URL / JWT_SECRET
-pytest tests/integration/ -q   # real Postgres; conftest applies every migration to an empty DB
+scripts/pre-push.sh --integration   # changed files on a throwaway Postgres (UTC); a bare pytest run needs CIS_TEST_DB_PORT
 flake8 .                       # max line 120
 ```
