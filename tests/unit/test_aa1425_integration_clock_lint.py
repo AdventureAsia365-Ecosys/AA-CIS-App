@@ -1,9 +1,9 @@
 """AA-1425 (S313 lessons guard; lesson S283, #1551): an integration test reads one clock, so no module-level ``now()``.
 
 A ``NOW = datetime.now(timezone.utc)`` at the top of an integration module is taken when pytest imports the file,
-minutes before its tests run on a loaded shard, while the rows and the code under test use the database's ``now()``: a
-window or a day boundary then falls between the two clocks (the nightly run across 00:00 UTC went red). Read the time inside
-the test, best from the database (``SELECT now()``), or use a fixed date.
+minutes before its tests run on a loaded shard, while the rows and the code under test use the database's ``now()``:
+a window or a day boundary then falls between the two clocks (the nightly run across 00:00 UTC went red). Read the
+time inside the test, best from the database (``SELECT now()``), or use a fixed date.
 
 This parses ``tests/integration/*.py`` (AST only) and refuses a module- or class-level assignment whose value calls
 ``datetime.now()``, ``datetime.utcnow()``, ``datetime.today()`` or ``date.today()``. ``GRANDFATHERED`` holds the
