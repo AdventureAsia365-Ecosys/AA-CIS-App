@@ -70,8 +70,8 @@ the Sri Lanka, Vietnam and Pakistan sources synced fine. One code PR with its se
 ## Tradeoffs
 
 - A non-JPEG decode is still full size (Pillow has no reduced decode for PNG / TIFF / HEIC); the budget makes a large
-  one run alone instead of next to others. A 179 MP+ image is refused by Pillow's own decompression-bomb guard
-  (`decode_error`). A pixel ceiling as a setting was not added (no live case; the budget covers the OOM).
+  one run alone instead of next to others. An image over ~179 MP is refused at open by Pillow's own
+  decompression-bomb guard (an error row, as before). A pixel ceiling as a setting was not added (no live case; the budget covers the OOM).
 - The cost estimate is conservative (x8 per pixel; measured peaks are below it), so large non-JPEG files serialise a
   little more than strictly needed. A night of camera JPEGs is not slowed.
 - The credit is read from the first 1 MiB only (as the backfill always did); a PNG whose XMP chunk sits after its pixel
@@ -86,7 +86,7 @@ the Sri Lanka, Vietnam and Pakistan sources synced fine. One code PR with its se
 - tracemalloc does not see Pillow's pixel memory (allocated in C outside Python's allocator): the decode bound is
   measured with `ru_maxrss` of a child process (`test_an_8000x6000_photo_is_cut_under_a_measured_memory_bound`, bound
   120 MB, measured ~35 MB); tracemalloc measures the streaming download (peak < 8 MiB for a 32 MiB body).
-- Local check of the numbers above: `/tmp` scratch script on Pillow 12.2 (the main checkout venv; CI pins Pillow
+- Local check of the numbers above: a scratch script on Pillow 12.2 (the main checkout venv; CI pins Pillow
   13.0.0). The parity tests compare against the previous algorithm in the same Pillow, so they hold on either.
 - If the worker still dies on a source, lower `cis.photos.sync_decode_budget_mb` or `cis.photos.sync_max_parallel_sources`
   (Platform › Settings) before touching the task size; the job's counts report `max_file_mb` / `decode_budget_mb` in force.
