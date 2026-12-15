@@ -237,6 +237,12 @@ async def enqueue(pool, kind: str, payload: dict, **kw) -> tuple[str, bool]:
     none, so the job keeps the cap it was queued with."""
     k = _KINDS.get(kind)
     if k is None:
+        # AA-1425 (lesson S255): a bare script (ECS exec) that enqueues without importing the handlers had an empty
+        # registry and got "unknown job kind" for a real one. Load the kinds once, then look again.
+        from shared.jobs.worker import load_kinds   # lazy: worker imports this module
+        load_kinds()
+        k = _KINDS.get(kind)
+    if k is None:
         raise ValueError(f"unknown job kind {kind!r}")
     kw.setdefault("max_attempts", k.max_attempts)
     from shared.llm_client import run_cap   # lazy: the registry stays import-light
