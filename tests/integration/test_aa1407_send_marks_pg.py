@@ -5,7 +5,10 @@ Supply copy: a draft written against older facts is not sent (409 checks_not_pas
 (one audit row), counts for the approver and not for the sender, a newer draft takes it back, Withdraw writes one row
 and the count drops; the publish of a sent draft writes ``supply_content.sent_draft_published`` with ``matches_sent``.
 AA content: an empty body is not sent; a sent draft counts, a save after it takes it back ("changed since sent"), a
-publish of the changed text records ``matches_sent`` false. Each test runs in one transaction that is rolled back.
+publish of the changed text records ``matches_sent`` false. S313 live fix: the list route GET
+/admin/my-work/content-to-publish answers both kinds (no tour: ``tour_id`` null, each row links its own page) for the
+approver and for the writer's own list; before, ToPublishItem required a tour_id and the route answered 500. Each test
+runs in one transaction that is rolled back.
 Invented names and places only.
 """
 import json
@@ -180,3 +183,44 @@ async def test_a_withdrawn_aa_content_draft_leaves_the_count(conn):
     with pytest.raises(store.ContentConflict):
         await store.withdraw(conn, cid, actor=W_ACTOR)
     assert send_marks.NOT_SENT == "not_sent"
+
+
+def _staff_request(conn, user: str):
+    """A request of the Today list route with a verified company sign-in of ``user`` (admin_my_work._actor)."""
+    identity = SimpleNamespace(auth="cognito", admin_id=user)
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_OneConnPool(conn))),
+                           scope={"state": {"staff_identity": identity}}, state=SimpleNamespace(), headers={})
+
+
+@pytest.mark.asyncio
+async def test_the_list_route_answers_a_sent_aa_content_and_supply_copy_draft(conn):
+    """S313 live 500 (Sentry AA-CIS-API-1X): ToPublishItem(tour_id=None) failed validation for every non-tour row."""
+    from api.routers import admin_my_work
+
+    entity = await _entity(conn)
+    v2 = await conn.fetchval(_VERSION_SQL, uuid.UUID(entity), 1, 2, "A quiet lodge by the Lantern river.")
+    await supply_routes.send_supply_content(uuid.UUID(entity), uuid.UUID(v2), _request(conn))
+    cid = await _aa_item(conn)
+    await _aa_save(conn, cid, "A short walk along an invented river.")
+    await store.send(conn, cid, actor=W_ACTOR)
+    group = await conn.fetchval("SELECT group_key FROM gold_aa_internal.aa_content_item WHERE content_id = $1", cid)
+
+    out = await admin_my_work.content_to_publish(_staff_request(conn, APPROVER), principal=None, mine=False, limit=200)
+    assert out.count == len(out.items)
+    rows = {i.id: i for i in out.items}
+    supply, aa = rows[f"supply:{v2}"], rows[f"aa_content:{cid}"]
+    assert supply.tour_id is None and supply.kind == "supply" and supply.mine is False
+    assert supply.href == f"/admin/supply-content/{entity}" and supply.label == "Lantern River Lodge"
+    assert aa.tour_id is None and aa.kind == "aa_content" and aa.type == "AA content" and aa.mine is False
+    assert aa.href == f"/admin/aa-content?status=draft&group={group}" and aa.label == "Walk the Brannoch trail"
+    assert aa.entered_at is not None and supply.entered_at is not None
+    # the JSON the page reads: tour_id null, never left out
+    assert out.model_dump(mode="json")["items"][0].keys() >= {"tour_id", "href", "kind"}
+
+    mine = await admin_my_work.content_to_publish(_staff_request(conn, WRITER), principal=None, mine=True, limit=200)
+    own = {i.id: i for i in mine.items}
+    assert own[f"supply:{v2}"].mine is True and own[f"aa_content:{cid}"].mine is True
+    assert mine.count == len(mine.items)
+    theirs = await admin_my_work.content_to_publish(_staff_request(conn, WRITER), principal=None, mine=False,
+                                                    limit=200)
+    assert not {f"supply:{v2}", f"aa_content:{cid}"} & {i.id for i in theirs.items}, "never the sender's own"

@@ -15136,7 +15136,7 @@
         "type": "object"
       },
       "ToPublishItem": {
-        "description": "AA-1406: one row of /admin/today/to-publish.",
+        "description": "AA-1406: one row of /admin/today/to-publish. ``tour_id`` is null for a hotel or service copy draft and an AA\ncontent draft (AA-1407 PR 3: they belong to no tour; ``href`` opens their own page).",
         "properties": {
           "entered_at": {
             "anyOf": [
@@ -15172,8 +15172,15 @@
             "type": "boolean"
           },
           "tour_id": {
-            "title": "Tour Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Id"
           },
           "type": {
             "title": "Type",
@@ -15183,7 +15190,6 @@
         "required": [
           "id",
           "kind",
-          "tour_id",
           "label",
           "type",
           "href"

@@ -544,10 +544,11 @@ async def my_work_summary(
 
 
 class ToPublishItem(BaseModel):
-    """AA-1406: one row of /admin/today/to-publish."""
+    """AA-1406: one row of /admin/today/to-publish. ``tour_id`` is null for a hotel or service copy draft and an AA
+    content draft (AA-1407 PR 3: they belong to no tour; ``href`` opens their own page)."""
     id: str
     kind: str
-    tour_id: str
+    tour_id: Optional[str] = None
     label: str
     type: str
     href: str

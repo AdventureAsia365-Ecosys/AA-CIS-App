@@ -18,8 +18,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  MY_WORK_TILES, closedAutomaticallyLine, knownTiles, policyRewordLine, splitBands, tileDef, tileHref, totalWaiting,
+  MY_WORK_TILES, closedAutomaticallyLine, knownTiles, policyRewordLine, splitBands, tileDef, tileHref, toPublishHref,
+  toPublishKind, totalWaiting,
 } from "./myWork.ts";
+import { groupFromSearch } from "./aaContent.ts";
 import { STAFF_ROLES, can, canSeePage, landingPage } from "./rbac.ts";
 import { filtersFromSearch, listUrl } from "./supplyContent.ts";
 import { openProposalCount, withOpenProposal } from "./settingsRegistry.ts";
@@ -211,4 +213,24 @@ test("AA-1404: the writer's reword line, its late count (never for the business 
     { count: 1, late: 0, href });
   assert.match(read("app/admin/today/page.tsx"), /<PolicyRewordLine data=\{data\} \/>/);
   assert.match(read("app/admin/today/messages.ts"), /Tours to reword \(animal interaction\)/);
+});
+
+test("AA-1406 / AA-1407 PR 3: a to-publish row without a tour opens its own page; the AA content editor reads ?group=", () => {
+  const aa = { kind: "aa_content", tour_id: null, href: "/admin/aa-content?status=draft&group=walk-the-trail" };
+  assert.equal(toPublishHref(aa), "/admin/aa-content?status=draft&group=walk-the-trail");
+  assert.equal(toPublishHref({ ...aa, href: "https://elsewhere.test/" }), "/admin/aa-content?status=draft");
+  assert.equal(toPublishHref({ kind: "supply", tour_id: null, href: "/admin/supply-content/e1" }), "/admin/supply-content/e1");
+  assert.equal(toPublishHref({ kind: "supply", tour_id: null, href: "" }), "/admin/supply-content");
+  assert.equal(toPublishHref({ kind: "wording", tour_id: "t 1", href: null }), "/admin/master-content?tour=t%201");
+  assert.equal(toPublishHref({ kind: "other", tour_id: null, href: null }), "/admin/today");
+  assert.equal(toPublishKind("aa_content"), "aa_content");
+  assert.equal(toPublishKind("supply"), "supply");
+  assert.equal(toPublishKind("something_new"), null);
+  assert.equal(groupFromSearch("status=draft&group=walk-the-trail"), "walk-the-trail");
+  assert.equal(groupFromSearch("group=Not%20A%20Key"), null);
+  assert.equal(groupFromSearch("status=draft"), null);
+  const page = read("app/admin/today/to-publish/ToPublishList.tsx");
+  assert.match(page, /toPublishHref\(c\.row\.original\)/);
+  assert.match(read("app/admin/today/to-publish/messages.ts"), /typeAaContent: "AA content"/);
+  assert.match(read("app/admin/aa-content/AaContentConsole.tsx"), /useLinkFilters\(groupFromSearch\)/);
 });

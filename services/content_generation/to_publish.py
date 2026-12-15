@@ -72,7 +72,9 @@ WORDING, FACTS, SUPPLY, AA_CONTENT = "wording", "facts", "supply", "aa_content"
 TYPE_LABEL = {WORDING: "Tour wording", FACTS: "Tour facts", SUPPLY: "Hotel or service copy", AA_CONTENT: "AA content"}
 
 # AA-1407 PR 3: the fact, supply copy and AA content drafts count only with a current send mark (the audit trail,
-# services/content_generation/send_marks.py); each branch names its label and link, a non-tour row has no tour_id.
+# services/content_generation/send_marks.py); each branch names its label and link, a non-tour row has no tour_id
+# (null in the list: ToPublishItem.tour_id is optional). An AA content draft opens its group's editor on the AA content
+# page (``group``: the CIS 275 CHECK keeps group_key to [a-z0-9-], so it needs no URL escaping).
 _FACTS_BRANCH = f"""
             SELECT '{FACTS}'::text AS kind, d.id::text AS item_id, d.tour_id, m.actor AS sent_by,
                    m.created_at AS entered_at, NULL::smallint AS base_num, NULL::text AS label,
@@ -91,7 +93,8 @@ _SUPPLY_BRANCH = f"""
                                   AND n.status = 'draft' AND n.content_version > v.content_version)"""
 _AA_BRANCH = f"""
             SELECT '{AA_CONTENT}'::text, v.content_id::text, NULL::uuid, m.actor, m.created_at, NULL::smallint,
-                   coalesce(nullif(v.title, ''), i.group_key), '/admin/aa-content?status=draft'
+                   coalesce(nullif(v.title, ''), i.group_key),
+                   '/admin/aa-content?status=draft&group=' || i.group_key
               FROM gold_aa_internal.aa_content_version v
               JOIN gold_aa_internal.aa_content_item i ON i.content_id = v.content_id
               JOIN {send_marks.latest_sql(send_marks.AA_CONTENT, 'v.content_id')}

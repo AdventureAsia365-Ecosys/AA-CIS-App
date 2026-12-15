@@ -350,6 +350,13 @@ export function isGroupKey(value: string): boolean {
   return GROUP_KEY_RE.test(value);
 }
 
+/** AA-1406 / AA-1407 PR 3: the group a link opens in the editor (`?group=`, Today's "Sent for your approval" row of an
+ *  AA content draft), or null when the link names none or not a valid group_key. */
+export function groupFromSearch(search: string): string | null {
+  const value = new URLSearchParams(search).get("group") ?? "";
+  return isGroupKey(value) ? value : null;
+}
+
 /** A group_key suggestion from a title: lower case ASCII, '-' between words, at most 80 characters. */
 export function suggestGroupKey(title: string): string {
   const slug = title
