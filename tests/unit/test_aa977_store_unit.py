@@ -71,6 +71,8 @@ class ScriptedConn:
             return self._draft()
         if sql == store.ONE_VERSION_SQL:
             return next((v for v in self.versions if v["version"] == args[1]), None)
+        if "acp_shared.audit_log" in sql:   # AA-1407 PR 3: the draft's send mark (never sent here)
+            return None
         raise AssertionError(sql)
 
     async def fetch(self, sql: str, *args: Any) -> list[dict]:

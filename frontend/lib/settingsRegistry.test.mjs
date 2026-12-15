@@ -15,7 +15,7 @@ import {
   scheduledOf, openProposal, tenantProposals, nextScheduleDelay,
   canApplyAtOnce, lastChangeState, isScheduled, loadProblem, effectiveInPast, localMinute, PROBLEM_IDS, agencyScoped,
   agencyNames, effectiveShown, agencyFeatureSwitch, hasScopeChoice, initialScope, platformSwitchWarning, agencyOptions,
-  agenciesPath, allAgencies, AGENCIES_API,
+  agenciesPath, allAgencies, AGENCIES_API, loosens,
 } from "./settingsRegistry.ts";
 import { canReadAdminPath, canWriteAdminPath } from "./rbac.ts";
 import { ADMIN_IA } from "./adminIa.ts";
@@ -560,4 +560,19 @@ test("every agency page is read, and a repeated cursor never loops", async () =>
 
 test("the BFF lets the settings page read the CRM agency list (the Agencies console's relay)", () => {
   assert.equal(canReadAdminPath("admin", "platform/crm/agencies"), true);
+});
+
+test("AA-1410: a raise of a second-person key is never offered as Save and approve; lowering is", () => {
+  const sw = { approval: "maker_checker", second_person_to_loosen: true, loosen_order: ["off", "shadow", "on"] };
+  const cap = { approval: "maker_checker", second_person_to_loosen: true, loosen_order: null };
+  assert.equal(loosens(sw, "shadow", "on"), true);
+  assert.equal(loosens(sw, "shadow", "off"), false);
+  assert.equal(loosens(sw, "shadow", "shadow"), false);
+  assert.equal(loosens(sw, "shadow", "unknown"), true);          // unknown counts as the loosest, like the server
+  assert.equal(loosens(cap, 10, 12), true);
+  assert.equal(loosens(cap, 10, 5), false);
+  assert.equal(loosens(cap, 10, undefined), true);               // unreadable value: a raise (fail closed)
+  assert.equal(loosens({ approval: "maker_checker" }, 10, 12), false);   // other keys, or an older API
+  assert.equal(canApplyAtOnce(cap, false, true), false);
+  assert.equal(canApplyAtOnce(cap, false, false), true);
 });

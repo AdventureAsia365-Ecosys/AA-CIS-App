@@ -303,6 +303,39 @@ async def _photo_problems(conn, entity_id: str, photos: list) -> list[str]:
     return [i for i in ids if i not in ok]
 
 
+_SEND_VERSION_SQL = """
+    SELECT v.id::text AS id, v.status, v.supply_version, v.photos::text AS photos, e.active,
+           e.applied_supply_version,
+           NOT EXISTS (SELECT 1 FROM shared.supply_content_version n WHERE n.entity_id = v.entity_id
+                          AND n.status = 'draft' AND n.content_version > v.content_version) AS newest
+      FROM shared.supply_content_version v
+      JOIN shared.supply_entity e ON e.id = v.entity_id
+     WHERE v.id = $1::uuid AND v.entity_id = $2::uuid
+"""
+
+
+async def send_problem(conn, entity_id: str, version_id: str) -> Optional[dict]:
+    """AA-1407 PR 3: why the version may not be sent for approval now, or None. The publish's own checks that do not
+    depend on who publishes: the entity's newest open draft, an active entity, written against the current facts
+    (``outdated``), every photo cleared and copied (``photo_rights``). 404 :class:`ReviewError` when the version is
+    not one of the entity's."""
+    from services.content_generation import send_marks
+
+    v = await conn.fetchrow(_SEND_VERSION_SQL, version_id, entity_id)
+    if v is None:
+        raise ReviewError(404, "not_found", "no version with this id for this entity")
+    if v["status"] != "draft" or not v["newest"]:
+        return send_marks.checks_refusal("Only the newest open draft can be sent for approval")
+    if not v["active"]:
+        return send_marks.checks_refusal("The hotel or service is inactive in Booking")
+    if int(v["supply_version"]) != int(v["applied_supply_version"]):
+        return send_marks.checks_refusal("The facts changed after this draft was written: write an edit first")
+    bad = await _photo_problems(conn, entity_id, json.loads(v["photos"] or "[]"))
+    if bad:
+        return send_marks.checks_refusal("A photo has no usage rights in Booking or is not copied yet", bad)
+    return None
+
+
 def editor_key(created_by: Optional[str]) -> Optional[str]:
     """The publish gate's actor form (``admin:<admin_users.id>``) of a version's ``created_by`` (``staff:<id>``, the
     supply routes' actor); None for a writer run or an actor without a person."""

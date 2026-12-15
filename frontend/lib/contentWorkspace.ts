@@ -9,6 +9,7 @@
 // routes of AA-1146 (app/admin/_components/TourDraftEditor.tsx). A published tour's facts save is a facts draft
 // (AA-1181 d), published or discarded through the fact-draft routes of the tour (factDraftApi).
 
+import type { SendProblem, SentMark } from "./handOver";
 export const CW_API = "/api/admin/content-workspace";
 export const CW_PAGE = "/admin/content-workspace";
 /** The fact-draft routes of a tour (api/routers/admin_pipeline/fact_drafts.py): GET, POST …/publish, DELETE. */
@@ -103,6 +104,9 @@ export interface FactsDraft {
   /** AA-1407: the publish gate's answer for this caller (null: Publish passes the gate); missing from an older API. */
   publish_refusal?: string | null;
   publish_refusal_message?: string | null;
+  /** AA-1407 PR 3: its send mark and why Send would be refused now (null: it may be sent); missing on an older API. */
+  sent_for_approval?: SentMark | null;
+  send_problem?: SendProblem | null;
 }
 export interface TourView {
   tour_id: string;

@@ -15,7 +15,8 @@ import { test } from "node:test";
 import { needsTotal } from "../app/_kit/core/needsYouNow.ts";
 import { TODAY_API, totalWaiting } from "./myWork.ts";
 import {
-  bandFor, deployChip, hidesEngineering, platformRows, showsItems, STATUS_PAGE, STATUS_REPLACES_TILE, todayRows,
+  bandFor, deployChip, hidesEngineering, platformRows, rowDue, showsItems, STATUS_PAGE, STATUS_REPLACES_TILE,
+  todayRows,
 } from "./openItems.ts";
 import { verdictWithoutDrills } from "./opsStatus.ts";
 import { notifLink, notifTitle, notificationsApi } from "./notifications.ts";
@@ -148,4 +149,10 @@ test("6b. with the status page as source the backend platform tile is left off T
   const without = todayRows(SUMMARY, TEXT, { statusSource: true });
   assert.ok(!without.some((r) => r.id === STATUS_REPLACES_TILE || r.id.startsWith(`${STATUS_REPLACES_TILE}:`)));
   assert.equal(withTile.length - without.length, 1);
+});
+
+test("AA-1406 F3: a watch row never shows a due date, another band keeps it", () => {
+  assert.equal(rowDue("watch", AT), null);
+  assert.equal(rowDue("decide", AT), AT);
+  assert.equal(rowDue("late", undefined), null);
 });

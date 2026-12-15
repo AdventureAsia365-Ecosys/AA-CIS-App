@@ -7,6 +7,7 @@ are never deleted (the CIS 275 trigger enforces it; this module never tries). Li
   create_item     item + draft v1
   save_draft      edits the draft, or starts draft n+1 (with the fields sent) after version n was published
   discard_draft   deletes the draft (a published version stays); refused when the draft is the only version
+  send/withdraw   AA-1407 PR 3: mark the draft sent for approval (an audit row; only while publishable) / take it back
   publish         draft -> published: content_hash over the served AaContent body (reader.served_body), published_at
                   / published_by, in one transaction; the prep-pack visa rule (validate.publishable) runs first
   retire/restore  hides / shows the item in the served list; its published versions stay fetchable by version
@@ -123,6 +124,14 @@ class ContentConflict(Exception):  # noqa: N818 - reads as an outcome
 
 # ── shapes ────────────────────────────────────────────────────────────────────
 
+class SendRefused(Exception):
+    """AA-1407 PR 3: the draft's checks do not pass (409 ``checks_not_passed``, ``body`` the refusal)."""
+
+    def __init__(self, body: dict) -> None:
+        super().__init__(body.get("message"))
+        self.body = body
+
+
 def _iso(value: Optional[datetime]) -> Optional[str]:
     return reader.iso_utc(value) if value is not None else None
 
@@ -175,17 +184,80 @@ def _list_row(row: Any) -> dict:
 
 # ── reads ─────────────────────────────────────────────────────────────────────
 
+def send_problem(kind: str, draft: Optional[dict]) -> Optional[dict]:
+    """AA-1407 PR 3: why the draft may not be sent for approval now (the publish's :func:`validate.publishable`
+    rule), or None. Pure."""
+    from services.content_generation import send_marks
+
+    if draft is None:
+        return send_marks.checks_refusal("Nothing to send: save a draft first")
+    try:
+        validate.publishable(kind, draft["title"], draft["body_markdown"])
+    except ContentInvalid as exc:
+        return send_marks.checks_refusal(exc.detail, [exc.code])
+    return None
+
+
+async def _with_send(conn: Any, item: dict) -> dict:
+    """AA-1407 PR 3: the item with its draft's send mark (``sent_for_approval`` {by, at, current}) and
+    ``send_problem`` (None without a draft)."""
+    from services.content_generation import send_marks
+
+    draft = next((v for v in item["versions"] if v["status"] == "draft"), None)
+    if draft is None:
+        return {**item, "sent_for_approval": None, "send_problem": None}
+    return {**item, "sent_for_approval": await send_marks.view(conn, send_marks.AA_CONTENT, item["content_id"]),
+            "send_problem": send_problem(item["kind"], draft)}
+
+
 async def get_item(conn: Any, content_id: uuid.UUID) -> dict:
     row = await conn.fetchrow(ITEM_SQL, content_id)
     if row is None:
         raise ContentNotFound("item")
-    return _item(row, [_version(v) for v in await conn.fetch(VERSIONS_SQL, content_id)])
+    return await _with_send(conn, _item(row, [_version(v) for v in await conn.fetch(VERSIONS_SQL, content_id)]))
 
 
 async def get_group(conn: Any, group_key: str) -> list[dict]:
     """Every locale of one group (EN and VI side by side), oldest locale first; [] when the group is unknown."""
     rows = await conn.fetch(GROUP_SQL, group_key)
-    return [_item(r, [_version(v) for v in await conn.fetch(VERSIONS_SQL, r["content_id"])]) for r in rows]
+    return [await _with_send(conn, _item(r, [_version(v) for v in await conn.fetch(VERSIONS_SQL, r["content_id"])]))
+            for r in rows]
+
+
+async def send(conn: Any, content_id: uuid.UUID, *, actor: str) -> dict:
+    """AA-1407 PR 3: send the item's draft for approval (one audit row, services/content_generation/send_marks.py).
+    409 ``retired`` / ``no_draft`` (:class:`ContentConflict`), 409 ``checks_not_passed`` (:class:`SendRefused`).
+    Returns the item and ``already_sent``."""
+    from services.content_generation import send_marks
+
+    async with conn.transaction():
+        item = await conn.fetchrow(LOCK_ITEM_SQL, content_id)
+        if item is None:
+            raise ContentNotFound("item")
+        _not_retired(item)
+        draft = await conn.fetchrow(DRAFT_SQL, content_id)
+        if draft is None:
+            raise ContentConflict("no_draft", "Nothing to send: save a draft first")
+        problem = send_problem(item["kind"], dict(draft))
+        if problem is not None:
+            raise SendRefused(problem)
+        out = await send_marks.send(conn, kind=send_marks.AA_CONTENT, item_id=str(content_id), actor=actor,
+                                    details={"version": int(draft["version"]), "group_key": item["group_key"],
+                                             "locale": item["locale"]})
+    return {"item": await get_item(conn, content_id), "already_sent": out["already_sent"]}
+
+
+async def withdraw(conn: Any, content_id: uuid.UUID, *, actor: str) -> dict:
+    """AA-1407 PR 3: take the send back (one audit row); 409 ``not_sent`` (:class:`ContentConflict`)."""
+    from services.content_generation import send_marks
+
+    async with conn.transaction():
+        if await conn.fetchrow(LOCK_ITEM_SQL, content_id) is None:
+            raise ContentNotFound("item")
+        if not await send_marks.withdraw(conn, kind=send_marks.AA_CONTENT, item_id=str(content_id), actor=actor,
+                                         details={}):
+            raise ContentConflict(send_marks.NOT_SENT, "This draft was not sent for approval")
+    return {"item": await get_item(conn, content_id), "withdrawn": True}
 
 
 async def get_version(conn: Any, content_id: uuid.UUID, version: int) -> dict:
@@ -302,6 +374,7 @@ async def publish(conn: Any, content_id: uuid.UUID, *, expected_updated_at: date
         if draft is None:
             raise ContentConflict("no_draft", "Nothing to publish: save a draft first")
         validate.publishable(item["kind"], draft["title"], draft["body_markdown"])
+        await _sent_note(conn, content_id, actor)
         published_at = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
         body = reader.served_body({
             "content_id": content_id, "kind": item["kind"], "version": draft["version"], "locale": item["locale"],
@@ -312,6 +385,20 @@ async def publish(conn: Any, content_id: uuid.UUID, *, expected_updated_at: date
         await conn.execute(PUBLISH_SQL, content_id, draft["version"], body["content_hash"], published_at, actor)
         await conn.execute(TOUCH_SQL, content_id)
     return {"item": await get_item(conn, content_id), "published": body}
+
+
+async def _sent_note(conn: Any, content_id: uuid.UUID, actor: str) -> Optional[dict]:
+    """AA-1407 PR 3: before a publish of a sent draft, one audit row saying whether it is the text that was sent
+    (``matches_sent``); None (no row) for a draft never sent."""
+    from services.acp_shared.audit_log import write_audit_log
+    from services.content_generation import send_marks
+
+    note = await send_marks.publish_note(conn, send_marks.AA_CONTENT, str(content_id))
+    if note is not None:
+        await write_audit_log(conn, tenant_id=None, actor=actor, action="aa_content.sent_draft_published",
+                              resource_type=send_marks.RESOURCE,
+                              resource_id=send_marks.resource_id(send_marks.AA_CONTENT, content_id), details=note)
+    return note
 
 
 async def retire(conn: Any, content_id: uuid.UUID, *, expected_updated_at: datetime, actor: str) -> dict:

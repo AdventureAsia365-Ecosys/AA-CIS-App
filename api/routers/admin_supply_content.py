@@ -13,6 +13,11 @@
                                                                       (AA-1393: never a custom role without
                                                                       content.publish, 403 approval_required)
   POST /admin/supply-content/{entity_id}/draft                        queue a new LLM draft (paid)   content.write
+  POST /admin/supply-content/{entity_id}/versions/{vid}/send          AA-1407 PR 3: send the open    content.write
+                                                                      draft for approval (an audit
+                                                                      row; 409 checks_not_passed)
+  POST /admin/supply-content/{entity_id}/versions/{vid}/withdraw      take the send back (409        content.write
+                                                                      not_sent)
 
 Publishing also passes the two-person gate of tour content (AA-1151; ``cis.content.publish_two_person``, Platform ›
 Settings, off on Dev by default): with the switch on, a caller without ``content.publish`` gets 403
@@ -32,9 +37,11 @@ from pydantic import BaseModel, Field
 
 from api.core.staff_authz import staff_policy
 from api.routers.admin_pipeline._publish import (enforce_publish_gate, hold_for_approval_of, publish_refusal_of,
-                                                 refusal_fields)
+                                                 refusal_fields, request_actor)
 from api.services import content_publish_gate as publish_gate
 from api.routers.admin import verify_admin_secret
+from services.acp_shared.audit_log import write_audit_log
+from services.content_generation import send_marks
 from services.supply_content import review
 
 router = APIRouter(prefix="/admin/supply-content", tags=["admin-supply-content"],
@@ -103,6 +110,10 @@ async def get_supply_content(entity_id: UUID, request: Request):
         draft, published = detail.get("current_draft"), detail.get("published")
         republish = await _version_refusal(conn, request, str(entity_id), published)
         unpublish = publish_gate.APPROVAL_REQUIRED if hold_for_approval_of(request) else None
+        if draft:
+            # AA-1407 PR 3: the open draft's send mark and why Send would be refused now
+            draft["sent_for_approval"] = await send_marks.view(conn, send_marks.SUPPLY, draft["id"])
+            draft["send_problem"] = await review.send_problem(conn, str(entity_id), str(draft["id"]))
         return {**detail, **refusal_fields(await _version_refusal(conn, request, str(entity_id), draft)),
                 "republish_refusal": republish, "unpublish_refusal": unpublish,
                 "unpublish_refusal_message": UNPUBLISH_APPROVAL_MESSAGE if unpublish else None}
@@ -143,11 +154,54 @@ async def publish_supply_content(entity_id: UUID, version_id: UUID, request: Req
         editors = (await review.version_editors(conn, str(entity_id), str(version_id))
                    if await publish_gate.switch_on(conn) else [])
         await enforce_publish_gate(conn, request, editors=editors)
+        sent = await send_marks.publish_note(conn, send_marks.SUPPLY, str(version_id))
         try:
-            return await review.publish(conn, str(entity_id), str(version_id),
-                                        actor=_actor(x_admin_user_id, x_admin_role), note=body.note if body else None)
+            out = await review.publish(conn, str(entity_id), str(version_id),
+                                       actor=_actor(x_admin_user_id, x_admin_role), note=body.note if body else None)
         except review.ReviewError as e:
             _raise(e)
+        if sent is not None:
+            # AA-1407 PR 3: the publish of a sent draft says whether it is the text that was sent
+            await write_audit_log(conn, tenant_id=None, actor=request_actor(request),
+                                  action="supply_content.sent_draft_published", resource_type=send_marks.RESOURCE,
+                                  resource_id=send_marks.resource_id(send_marks.SUPPLY, version_id),
+                                  details={"entity_id": str(entity_id), "version_id": str(version_id), **sent})
+        return out
+
+
+@router.post("/{entity_id}/versions/{version_id}/send", summary="Send the open draft for approval (never publishes)")
+async def send_supply_content(entity_id: UUID, version_id: UUID, request: Request):
+    """AA-1407 PR 3: mark the entity's open draft as sent for approval (one audit row, services/content_generation/
+    send_marks.py); an approver finds it on Today. 409 ``checks_not_passed`` (:func:`review.send_problem`); a draft
+    already sent and unchanged answers ``already_sent``."""
+    actor = request_actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        async with conn.transaction():
+            try:
+                problem = await review.send_problem(conn, str(entity_id), str(version_id))
+            except review.ReviewError as e:
+                _raise(e)
+            if problem is not None:
+                raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.CHECKS_NOT_PASSED},
+                                    detail=problem)
+            out = await send_marks.send(conn, kind=send_marks.SUPPLY, item_id=str(version_id), actor=actor,
+                                        details={"entity_id": str(entity_id)})
+        mark = await send_marks.view(conn, send_marks.SUPPLY, str(version_id))
+    return {"entity_id": str(entity_id), "version_id": str(version_id), "already_sent": out["already_sent"],
+            "sent_for_approval": mark}
+
+
+@router.post("/{entity_id}/versions/{version_id}/withdraw", summary="Take a send for approval back")
+async def withdraw_supply_content(entity_id: UUID, version_id: UUID, request: Request):
+    """AA-1407 PR 3: one audit row; 409 ``not_sent`` when the version is not sent."""
+    actor = request_actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        async with conn.transaction():
+            if not await send_marks.withdraw(conn, kind=send_marks.SUPPLY, item_id=str(version_id), actor=actor,
+                                             details={"entity_id": str(entity_id)}):
+                raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.NOT_SENT}, detail={
+                    "code": send_marks.NOT_SENT, "message": "This draft was not sent for approval"})
+    return {"entity_id": str(entity_id), "version_id": str(version_id), "withdrawn": True, "sent_for_approval": None}
 
 
 @router.post("/{entity_id}/versions/{version_id}/reject", summary="Reject a draft")

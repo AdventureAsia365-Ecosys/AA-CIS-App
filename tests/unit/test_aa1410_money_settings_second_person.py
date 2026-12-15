@@ -151,3 +151,14 @@ def test_my_work_hides_own_loosening_proposal():
             _open(keys.MAX_TOURS, OTHER, 15, 3)]       # someone else's raise: counted
     got = asyncio.run(reg.open_proposals_summary(_Rows(rows), viewer=ME))
     assert got["count"] == 2
+
+
+def test_the_registry_tells_the_dialog_which_keys_need_a_second_person_to_raise():
+    """S313 live finding: the change dialog offered Save and approve on a raise the API refuses (409
+    second_person_required). The definition now says so, with the enum order the server's loosens() uses."""
+    for key in keys.ALL:
+        out = reg._definition_out(settings.definition(key))
+        assert out["second_person_to_loosen"] is True
+        assert out["loosen_order"] == (list(keys.MODES) if key == keys.AUTO_PUBLISH else None)
+    other = reg._definition_out(settings.definition("cis.today.sla_hours_content_to_publish"))
+    assert other["second_person_to_loosen"] is False and other["loosen_order"] is None

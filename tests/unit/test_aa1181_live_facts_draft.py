@@ -213,22 +213,28 @@ def test_a_complete_fresh_draft_passes_to_the_required_list_of_its_own_facts():
 
 def test_the_routes_send_a_workspace_draft_to_the_workspace_and_a_sheet_draft_to_the_sheet_path():
     d = _draft()
-    with patch.object(fdr.cw_draft, "describe", AsyncMock(return_value={"kind": "workspace"})) as desc:
+    # AA-1407 PR 3: the draft also carries its send mark and send problem (read on their own, not the subject here)
+    with patch.object(fdr.cw_draft, "describe", AsyncMock(return_value={"kind": "workspace"})) as desc, \
+            patch.object(fdr.send_marks, "view", AsyncMock(return_value=None)), \
+            patch.object(fdr, "key_is_hand_made", AsyncMock(return_value=False)):
         conn = SimpleNamespace(fetchrow=AsyncMock(return_value=_row()))
-        assert _run(fdr._fd_draft_out(conn, TOUR, d, {})) == {"kind": "workspace"}
-    assert desc.await_count == 1
-    sheet = {**d, "after": json.dumps({"exclusions": "Drinks, tips"}), "before": json.dumps({"exclusions": "Drinks"}),
-             "fields": ["exclusions"], "resolutions": "{}", "staging_id": "st-1"}
-    out = _run(fdr._fd_draft_out(None, TOUR, sheet, {"exclusions": "Drinks"}))
-    assert out["kind"] == "sheet" and out["fields"][0]["after"] == "Drinks, tips"
-    assert _run(fdr._fd_draft_out(None, TOUR, None, {})) is None
+        assert _run(fdr._fd_draft_out(conn, TOUR, d, {})) == {"kind": "workspace", "sent_for_approval": None,
+                                                             "send_problem": None}
+        assert desc.await_count == 1
+        sheet = {**d, "after": json.dumps({"exclusions": "Drinks, tips"}),
+                 "before": json.dumps({"exclusions": "Drinks"}), "fields": ["exclusions"], "resolutions": "{}",
+                 "staging_id": "st-1"}
+        out = _run(fdr._fd_draft_out(None, TOUR, sheet, {"exclusions": "Drinks"}))
+        assert out["kind"] == "sheet" and out["fields"][0]["after"] == "Drinks, tips"
+        assert _run(fdr._fd_draft_out(None, TOUR, None, {})) is None
 
 
 def test_a_workspace_refusal_keeps_its_code_on_the_http_answer():
     async def _refuse(*_a, **_k):
         raise store.WorkspaceError(409, "fact_draft_stale", "zz", {"fields": ["exclusions"]})
     req = SimpleNamespace(headers={}, scope={})
-    with patch.object(fdr.cw_draft, "publish", _refuse):
+    with patch.object(fdr.cw_draft, "publish", _refuse), \
+            patch.object(fdr.send_marks, "publish_note", AsyncMock(return_value=None)):
         with pytest.raises(HTTPException) as e:
             _run(fdr._publish_workspace(None, None, req, TOUR, _draft()))
     assert e.value.status_code == 409 and e.value.headers["X-Error-Code"] == "fact_draft_stale"

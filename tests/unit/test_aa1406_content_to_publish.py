@@ -190,12 +190,12 @@ def test_peer_relay_skips_a_tile_outside_its_registry_band():
 # ── the mark ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _draft(metadata=None, *, edited_at=SAVED, name="Invented Ridge Walk"):
+def _draft(metadata=None, *, edited_at=SAVED, name="Invented Ridge Walk", checked=None):
     from services.content_generation import tour_draft as td
     row = {f: None for f in (*human_attest.HASHED_FIELDS, *td.DRAFT_FIELDS)}
     row.update({"id": DRAFT_ID, "version_num": 3, "parent_version_num": 2, "aa_name": name,
                 "metadata": metadata or {}, "edited_at": edited_at, "created_at": SAVED, "edit_reason": "Invented",
-                "author_id": None, "edit_diff": None, "reviewed_by": None, "revalidate_passed": None})
+                "author_id": None, "edit_diff": None, "reviewed_by": None, "revalidate_passed": checked})
     return row
 
 
@@ -239,8 +239,15 @@ def test_the_counter_excludes_drafts_of_a_pending_review_version_trashed_tours_a
     assert "rq.review_status = 'pending'" in sql and "NOT EXISTS" in sql
     # only the review's own version: a draft from another version and every fact draft (base_num NULL) still count
     assert "rv.id = rq.generated_content_id" in sql and "rv.version_num = tp.base_num" in sql
-    assert "gc.parent_version_num AS base_num" in sql and "d.created_at, NULL::smallint" in sql
+    assert "gc.parent_version_num AS base_num" in sql and "NULL::smallint AS base_num" in sql
     assert "rt.deleted_at IS NULL" in sql
+    # AA-1406 F1 (S313): a tour with a pending elephant-riding policy row never counts for the approver (any kind)
+    from services.quality import policy_review
+    assert policy_review.row_is_policy_sql("ph") in sql and "$2::boolean OR NOT (tp.tour_id IS NOT NULL AND" in sql
+    # AA-1407 PR 3: fact, supply copy and AA content drafts count only with a current send mark
+    from services.content_generation import send_marks
+    for kind in send_marks.KINDS:
+        assert send_marks.current_sql(kind) in sql, kind
     assert "tp.sent_by IS DISTINCT FROM $1::text" in sql and "tp.sent_by = $1::text" in sql
     assert "IS NOT DISTINCT FROM gc.edited_at" in sql
     assert to_publish.params("admin:a", True) == ["admin:a", True]
@@ -318,10 +325,10 @@ def send(monkeypatch):
 
 
 def test_send_writes_one_mark_and_one_audit_row(send):
-    out, conn = send(_draft())
+    out, conn = send(_draft(checked=True))
     assert out["already_sent"] is False
     assert len(conn.marks) == 1 and conn.marks[0][1] == "admin:writer-1"
-    assert conn.marks[0][2] == human_attest.text_sha(_draft())
+    assert conn.marks[0][2] == human_attest.text_sha(_draft(checked=True))
     assert [a["action"] for a in conn.audits] == ["tour_version.sent_for_approval"]
     assert conn.audits[0]["details"]["text_sha"] == conn.marks[0][2]
     assert out["draft"]["sent_for_approval"]["current"] is True
@@ -335,10 +342,19 @@ def test_send_twice_is_idempotent(send):
 
 
 def test_send_again_after_a_save_writes_a_new_mark(send):
-    d = _draft()
+    d = _draft(checked=True)
     d["metadata"] = {to_publish.MARK_KEY: _mark(d, changed=True)}
     out, conn = send(d)
     assert out["already_sent"] is False and len(conn.marks) == 1 and len(conn.audits) == 1
+
+
+@pytest.mark.parametrize("checked", [None, False])
+def test_send_refuses_a_draft_whose_checks_did_not_pass(send, checked):
+    """AA-1407 PR 3: Send only after Run checks passed on the text saved now (a save resets them)."""
+    with pytest.raises(HTTPException) as exc:
+        send(_draft(checked=checked))
+    assert exc.value.status_code == 409 and exc.value.detail["code"] == "checks_not_passed"
+    assert exc.value.headers["X-Error-Code"] == "checks_not_passed"
 
 
 def test_send_without_a_draft_is_404(send):

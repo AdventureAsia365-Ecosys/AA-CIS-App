@@ -63,6 +63,8 @@ export const SETTINGS = defineMessages(
     applyNow: "Approve it now",
     applySelf: "Approve it now (recorded as a self-approval with your reason)",
     applyTwoPerson: "Two-person approval is on: a second staff member approves it.",
+    applySecondPerson: "This raises a daily AI limit or the automatic publishing switch: it is sent as a proposal, "
+      + "and a second administrator approves it.",
     cancel: "Cancel",
     propose: "Propose",
     proposeApply: "Save and approve",
@@ -264,6 +266,8 @@ export const SETTINGS = defineMessages(
     applyNow: "Duyệt ngay",
     applySelf: "Duyệt ngay (ghi nhận là tự duyệt kèm lý do của bạn)",
     applyTwoPerson: "Duyệt hai người đang bật: một nhân viên khác sẽ duyệt.",
+    applySecondPerson: "Thay đổi này nới trần AI hằng ngày hoặc công tắc đăng tự động: nó được gửi thành đề xuất, "
+      + "và một quản trị viên thứ hai sẽ duyệt.",
     cancel: "Huỷ",
     propose: "Đề xuất",
     proposeApply: "Lưu và duyệt",

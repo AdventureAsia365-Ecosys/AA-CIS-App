@@ -32,6 +32,8 @@ class _Conn:
         self.reads = 0
 
     async def fetchrow(self, sql, *args):
+        if "acp_shared.audit_log" in sql:   # AA-1407 PR 3: the draft's send mark (never sent here)
+            return None
         assert "shared.supply_content_version" in sql and args == (VERSION, ENTITY)
         self.reads += 1
         return self.row

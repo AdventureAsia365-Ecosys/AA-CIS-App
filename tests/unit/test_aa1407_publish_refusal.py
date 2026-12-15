@@ -179,8 +179,12 @@ def test_the_supply_detail_flags_publish_republish_and_unpublish(setup, monkeypa
     detail = {"entity": {}, "versions": [], "current_draft": {"id": "dv"}, "published": {"id": "pv"}}
     monkeypatch.setattr(admin_supply_content.review, "get_detail", AsyncMock(return_value=detail))
     monkeypatch.setattr(admin_supply_content.review, "version_editors", AsyncMock(return_value=[f"admin:{ME}"]))
+    # PR 3: the open draft's send mark and send problem (read on their own; not the subject here)
+    monkeypatch.setattr(admin_supply_content.send_marks, "view", AsyncMock(return_value=None))
+    monkeypatch.setattr(admin_supply_content.review, "send_problem", AsyncMock(return_value=None))
     setup.set(WRITER)
     out = asyncio.run(admin_supply_content.get_supply_content(TOUR, _request()))
+    assert out["current_draft"]["sent_for_approval"] is None and out["current_draft"]["send_problem"] is None
     assert out["publish_refusal"] == gate.APPROVAL_REQUIRED and out["republish_refusal"] == gate.APPROVAL_REQUIRED
     assert out["unpublish_refusal"] == gate.APPROVAL_REQUIRED
     assert out["unpublish_refusal_message"] == admin_supply_content.UNPUBLISH_APPROVAL_MESSAGE
@@ -256,6 +260,8 @@ def test_the_content_workspace_facts_draft_carries_the_flag(setup, monkeypatch):
     monkeypatch.setattr(fd, "open_draft", AsyncMock(return_value={"id": 7, "author": f"admin:{ME}"}))
     monkeypatch.setattr(fd, "is_workspace", lambda d: d is not None)
     monkeypatch.setattr(fd, "editors", AsyncMock(return_value=[f"admin:{ME}"]))
+    from services.content_generation import send_marks
+    monkeypatch.setattr(send_marks, "view", AsyncMock(return_value=None))   # PR 3: the send mark, read on its own
     assert fact_drafts.cw_draft is fd
     setup.set(WRITER)
     out = asyncio.run(cw_router.get_tour(TOUR, _request()))

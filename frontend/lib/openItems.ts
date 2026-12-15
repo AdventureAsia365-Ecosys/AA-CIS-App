@@ -55,19 +55,27 @@ export function showsItems(tile: MyWorkTile): boolean {
   return tile.available && items.length > 0 && tile.count !== null && tile.count <= items.length;
 }
 
+/** AA-1406 F3: a watch row ("Keep an eye on") shows no due date: it is not the viewer's to act on (an older API may
+ *  still send one). */
+export function rowDue(band: NeedsBand, due: string | null | undefined): string | null {
+  return band === "watch" ? null : (due ?? null);
+}
+
 function itemRow(tile: MyWorkTile, item: OpenItem, text: TodayText): NeedsRow {
+  const band = bandFor(item.band, tile.group);
   return {
-    kind: "item", id: `${tile.key}:${item.id}`, source: "cis", band: bandFor(item.band, tile.group),
+    kind: "item", id: `${tile.key}:${item.id}`, source: "cis", band,
     type: item.type, title: item.label, reason: text.queueLabel(tile.key), since: item.entered_at ?? null,
-    dueAt: item.due_at ?? null, action: { label: text.open, href: item.href },
+    dueAt: rowDue(band, item.due_at), action: { label: text.open, href: item.href },
   };
 }
 
 function queueRow(tile: MyWorkTile, path: string, text: TodayText): NeedsRow {
+  const band = bandFor(tile.band, tile.group);
   return {
-    kind: "queue", id: tile.key, source: "cis", band: bandFor(tile.band, tile.group), label: text.queueLabel(tile.key),
+    kind: "queue", id: tile.key, source: "cis", band, label: text.queueLabel(tile.key),
     count: tile.available ? (tile.count ?? 0) : null, available: tile.available, oldestAt: tile.oldest_at,
-    dueAt: tile.due_at ?? null, countsTowardTotal: tile.counts_toward_total !== false,
+    dueAt: rowDue(band, tile.due_at), countsTowardTotal: tile.counts_toward_total !== false,
     href: tile.href || tileHref({ path }, tile.filter), actionLabel: text.open,
   };
 }

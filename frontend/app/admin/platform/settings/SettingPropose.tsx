@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { Button, Checkbox, Field, Input, K, Modal, Select, Textarea, mono, useT, useToast, SPACE, TYPE } from "../../../_kit";
 import {
-  boundsText, canApplyAtOnce, draftProblem, draftText, effectiveInPast, localMinute, openProposal,
+  boundsText, canApplyAtOnce, draftProblem, draftText, effectiveInPast, localMinute, loosens, openProposal, parseDraft,
   initialScope, proposalBody, proposalPath, scheduledOf, scopeReady, scopeTarget, scopeTenant, type ProposalDraft, type ScopeChoice,
   type SettingItem, type ValueOf,
 } from "@/lib/settingsRegistry";
@@ -81,10 +81,12 @@ function ScopeNotes({ item, tenant, effectiveFrom }: { item: SettingItem; tenant
   );
 }
 
-function ApplyChoice({ item, twoPerson, apply, onApply }: {
-  item: SettingItem; twoPerson: boolean; apply: boolean; onApply: (apply: boolean) => void;
+function ApplyChoice({ item, twoPerson, loosening, apply, onApply }: {
+  item: SettingItem; twoPerson: boolean; loosening: boolean; apply: boolean; onApply: (apply: boolean) => void;
 }) {
   const t = useT(SETTINGS);
+  // AA-1410: a raise of a money limit always goes to a second administrator (the API refuses a self-approval)
+  if (loosening) return <div style={small} data-testid="settings-propose-second-person">{t("applySecondPerson")}</div>;
   if (!canApplyAtOnce(item, twoPerson)) return <div style={small}>{t("applyTwoPerson")}</div>;
   return (
     <Checkbox checked={apply} onChange={(e) => onApply(e.target.checked)}
@@ -106,13 +108,16 @@ function useProposeForm(item: SettingItem, twoPerson: boolean, canWrite: boolean
   const target = scopeTarget(item, tenant);
   const blocked = !!problem || busy || !canWrite || !scopeReady(scope) || !!openProposal(item, tenant);
   const touched = !!draft.reason || !!draft.effectiveFrom || draft.text !== draftText(item, target.value);
+  // AA-1410: a raise of a key whose raise needs a second person is sent as a proposal, never approved here
+  const loosening = loosens(item, target.value, parseDraft(item, draft.text).value);
+  const sent = loosening ? { ...draft, apply: false } : draft;
   const set = (patch: Partial<ProposalDraft>) => setDraft((d) => ({ ...d, ...patch }));
   // AA-1096 (S280): the form starts from the value in force at the picked scope.
   const pickScope = (c: ScopeChoice) => {
     setScope(c);
     set({ text: draftText(item, scopeTarget(item, scopeTenant(c)).value) });
   };
-  return { draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched };
+  return { draft: sent, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening };
 }
 
 export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDone }: {
@@ -121,7 +126,7 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
   const t = useT(SETTINGS);
   const toast = useToast();
   const { problem: problemText } = useSettingWords();
-  const { draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched } =
+  const { draft, set, scope, pickScope, busy, setBusy, problem, tenant, target, blocked, touched, loosening } =
     useProposeForm(item, twoPerson, canWrite);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -167,7 +172,8 @@ export function ProposeModal({ item, twoPerson, canWrite, valueOf, onClose, onDo
           <Input type="datetime-local" min={localMinute()} value={draft.effectiveFrom}
             onChange={(e) => set({ effectiveFrom: e.target.value })} data-testid="settings-propose-effective" />
         </Field>
-        <ApplyChoice item={item} twoPerson={twoPerson} apply={draft.apply} onApply={(apply) => set({ apply })} />
+        <ApplyChoice item={item} twoPerson={twoPerson} loosening={loosening} apply={draft.apply}
+          onApply={(apply) => set({ apply })} />
         {problem && touched && <div role="alert" style={{ ...small, color: K.danger }}>{problemText(problem)}</div>}
         {error && <div role="alert" style={{ ...small, color: K.danger }}>{error}</div>}
       </div>

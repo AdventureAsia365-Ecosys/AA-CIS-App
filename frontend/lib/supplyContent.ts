@@ -15,6 +15,7 @@
 // AA-994: the labels and sentences here are English; the Vietnamese twins are in lib/supplyContent.messages.ts and
 // the page passes them (`SUPPLY_WORDS_MESSAGES[lang]`) as the optional last argument of the helpers.
 
+import type { SendProblem, SentMark } from "./handOver";
 export const SUPPLY_API = "/api/admin/supply-content";
 
 // ── vocabulary (admin_supply_content.STATUSES, CIS 278 CHECKs) ──────────────────────────────────────────────────
@@ -104,6 +105,8 @@ export interface Version {
   highlights: string[]; good_to_know: string[]; photos: VersionPhoto[]; status: VersionStatus;
   based_on_version_id: string | null; llm_job_id: string | null; created_by: string | null; created_at: string | null;
   reviewed_by: string | null; reviewed_at: string | null; review_note: string | null;
+  /** AA-1407 PR 3 (the open draft only): its send mark and why Send would be refused now; missing on an older API. */
+  sent_for_approval?: SentMark | null; send_problem?: SendProblem | null;
 }
 
 export interface Media {

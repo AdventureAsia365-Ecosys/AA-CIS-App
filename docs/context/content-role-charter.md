@@ -126,12 +126,19 @@ otherwise. Neither preset ever sets the owner flag.
   content workspace; `POST /admin/tours/{id}/draft/send`: a mark on the draft and one audit row
   `tour_version.sent_for_approval`, never a publish). It then waits on the approver's Today as "Sent for your
   approval" (`content_to_publish`, approve band, `content.publish` holders, never their own draft); her own Today
-  shows "Sent for approval: yours" (watch). A later save of the draft takes it back until she sends it again. Fact
-  drafts wait there as soon as they are saved (no send step); supply copy and AA content drafts are the approvers'
-  own queues (watch on her Today, never counted, never late). Pull only: no bell, e-mail or reminder. Since AA-1407 she
-  no longer sees Publish, Approve, Promote, Make current or Unpublish buttons the API refuses: each page shows who
-  approves instead (the API's `publish_refusal` on each item, `content_publish` on the session hint). Supply copy and
-  AA content have no Send step yet (follow-up if the business owner wants one).
+  shows "Sent for approval: yours" (watch). A later save of the draft takes it back until she sends it again. Since
+  AA-1407 PR 3 (S313) the same Send for approval is on her fact drafts (tour drawer, content workspace), a hotel or
+  service's supply copy draft and an AA content draft (the mark is the audit trail, `content_draft.sent_for_approval`;
+  `services/content_generation/send_marks.py`), and on every kind Send is offered only when the draft's checks pass
+  (wording: Run checks passed on the saved text; facts: not stale, not a sheet draft of a hand-made tour, the required
+  list; supply: newest draft, current facts, cleared photos; AA content: publishable), else 409 `checks_not_passed`
+  with the reason shown on the button. **Withdraw** takes a send back (one audit row). An approver who opens a draft
+  that changed since it was sent sees a warning before Publish, and each publish audit records `matches_sent`. A tour
+  held by a pending elephant-riding policy row counts on no approver's Today (S313 F1). Supply copy and AA content
+  drafts also stay in the approvers' own queues (watch on her Today, never counted, never late). Pull only: no bell,
+  e-mail or reminder. Since AA-1407 she no longer sees Publish, Approve, Promote, Make current or Unpublish buttons
+  the API refuses: each page shows who approves instead (the API's `publish_refusal` on each item, `content_publish`
+  on the session hint).
 - The Restore and Set active controls of the Upload page still show for the Content writer; on a published tour a
   click answers 403 "this tour was published, so an administrator or a content lead restores it".
 - The wave / scheduled rerun of a tour whose source she edited (see "AI-gated auto-publish is not approval").

@@ -11,7 +11,10 @@
   DELETE /tours/{tour_id}/draft          discard the open draft (status rejected, kept for history) (content.write)
   POST   /tours/{tour_id}/draft/send     AA-1406: send the open draft for approval: mark it (metadata
                                          sent_for_approval, its text hash and last save) and audit it; never
-                                         publishes. The next save clears the mark (content.write)
+                                         publishes. The next save clears the mark. AA-1407 PR 3: only a draft
+                                         whose checks passed (409 ``checks_not_passed``) (content.write)
+  POST   /tours/{tour_id}/draft/withdraw AA-1407 PR 3: take the send back (the mark removed, one audit row
+                                         ``tour_version.send_withdrawn``; 409 ``not_sent``) (content.write)
   POST   /tours/{tour_id}/draft/publish  publish it: the re-check gate (a passing re-validation, or AA-1377 the
                                          human-attest structural checks while cis.content.human_attest_publish is
                                          on), the two-person rule, then process_export (exit human_publish), which
@@ -40,7 +43,7 @@ from api.routers.admin_pipeline.uploads import _lifecycle_http
 from api.services import content_publish_gate as gate
 from services.acp_shared.audit_log import write_audit_log
 from services.content_generation import human_lock
-from services.content_generation import to_publish
+from services.content_generation import send_marks, to_publish
 from services.content_generation import tour_draft as td
 from services.quality import final_contract_store as _fc_store
 from services.quality import human_attest
@@ -331,6 +334,12 @@ async def send_tour_draft(tour_id: str, request: Request, x_admin_secret: str = 
                 raise HTTPException(status_code=409, headers={"X-Error-Code": "no_changes"}, detail={
                     "code": "no_changes", "message": "This draft has no change from the live version yet"})
             already = to_publish.is_current(draft)
+            if not already and draft["revalidate_passed"] is not True:
+                # AA-1407 PR 3: the approver gets a draft whose checks passed on the text saved now (a save resets
+                # them); the button says so before the call
+                raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.CHECKS_NOT_PASSED},
+                                    detail=send_marks.checks_refusal(
+                                        "Run the checks on this draft and let them pass before you send it"))
             if not already:
                 sha = human_attest.text_sha(draft)
                 await conn.fetchval(to_publish.MARK_SQL, draft["id"], actor, sha)
@@ -341,6 +350,35 @@ async def send_tour_draft(tour_id: str, request: Request, x_admin_secret: str = 
         state = await _state(conn, tour_id, request)
     logger.info("tour_draft_sent_for_approval", tour_id=tour_id, version_id=draft["id"], already_sent=already)
     return {**state, "already_sent": already}
+
+
+@router.post("/tours/{tour_id}/draft/withdraw")
+async def withdraw_tour_draft(tour_id: str, request: Request, x_admin_secret: str = Header(None)):
+    """AA-1407 PR 3: take a Send for approval back. Removes the draft's mark and writes one audit row
+    ``tour_version.send_withdrawn`` (who sent it and when); the approver's count drops. 404 no open draft, 409
+    ``not_sent`` when the draft carries no mark. The draft itself is kept."""
+    verify_admin_secret(x_admin_secret)
+    actor = request_actor(request)
+    async with request.app.state.pool.acquire() as conn:
+        await _tour_exists(conn, tour_id)
+        async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1146))", tour_id)
+            draft, _live = await _read(conn, tour_id)
+            if draft is None:
+                raise HTTPException(status_code=404, detail="This tour has no open draft")
+            mark = to_publish.mark_of(draft["metadata"])
+            if mark is None:
+                raise HTTPException(status_code=409, headers={"X-Error-Code": send_marks.NOT_SENT}, detail={
+                    "code": send_marks.NOT_SENT, "message": "This draft was not sent for approval"})
+            await conn.execute(to_publish.UNMARK_SQL, draft["id"])
+            await write_audit_log(
+                conn, tenant_id=None, actor=actor, action="tour_version.send_withdrawn", resource_type=RESOURCE,
+                resource_id=draft["id"], details={
+                    "tour_id": tour_id, "version_num": draft["version_num"], "sent_by": mark.get("by"),
+                    "sent_at": mark.get("at"), "was_current": to_publish.is_current(draft)})
+        state = await _state(conn, tour_id, request)
+    logger.info("tour_draft_send_withdrawn", tour_id=tour_id, version_id=draft["id"])
+    return {**state, "withdrawn": True}
 
 
 @router.delete("/tours/{tour_id}/draft")
@@ -480,7 +518,19 @@ async def _audit_publish(conn, actor: str, tour_id: str, draft, live, stamp, rev
             "fields": [d["field"] for d in diff],
             "before": {d["field"]: d["before"] for d in diff}, "after": {d["field"]: d["after"] for d in diff},
             # AA-1377: published on the person's attestation (structural checks only), from a Review Queue row
-            "human_attest": stamp, "review_id": getattr(review, "review_id", None)})
+            "human_attest": stamp, "review_id": getattr(review, "review_id", None),
+            # AA-1407 PR 3: the published text's hash and, when it was sent, whether it is the text that was sent
+            "text_sha": human_attest.text_sha(draft), **_sent_note(draft)})
+
+
+def _sent_note(draft) -> dict:
+    """The publish audit's ``sent_for_approval`` (who sent the draft, when, its hash then, and ``matches_sent``), or
+    nothing when it was never sent."""
+    mark = to_publish.mark_of(draft["metadata"])
+    if mark is None:
+        return {}
+    return {"sent_for_approval": {"sent_by": mark.get("by"), "sent_at": mark.get("at"),
+                                  "text_sha": mark.get("text_sha"), "matches_sent": to_publish.is_current(draft)}}
 
 
 async def _export_draft(pool, draft, actor: str, review, *, contract_exit: str) -> dict:

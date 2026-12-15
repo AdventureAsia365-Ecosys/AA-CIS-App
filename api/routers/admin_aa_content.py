@@ -11,6 +11,9 @@ campaign blocks) that the partner CRM reads over catalog.http.v1 ``/catalog/v1/a
                                                             expected_updated_at}, all required (full replace);
                                                             starts draft n+1 after a publish
   DELETE /admin/aa-content/{content_id}/draft?expected_updated_at=   discard the draft
+  POST   /admin/aa-content/{content_id}/draft/send          AA-1407 PR 3: send the draft for approval (an audit row;
+                                                            409 checks_not_passed while it is not publishable)
+  POST   /admin/aa-content/{content_id}/draft/withdraw      take the send back (409 not_sent)
   POST   /admin/aa-content/{content_id}/publish             {expected_updated_at}: draft -> published
   POST   /admin/aa-content/{content_id}/retire              {expected_updated_at}: hidden from the served list
   POST   /admin/aa-content/{content_id}/restore             {expected_updated_at}: shown again
@@ -224,6 +227,31 @@ async def discard_aa_content_draft(content_id: str, expected_updated_at: str, re
     try:
         async with request.app.state.pool.acquire() as conn:
             return await store.discard_draft(conn, key, expected_updated_at=expected)
+    except _REFUSALS as exc:
+        return _refused(exc)
+
+
+@router.post("/{content_id}/draft/send", summary="Send the draft for approval (never publishes)")
+async def send_aa_content_draft(content_id: str, request: Request):
+    """AA-1407 PR 3: an approver (master.admin) finds the sent draft on Today; a save after it takes the send back
+    (the stamp no longer matches). Only a publishable draft is sent (409 ``checks_not_passed``)."""
+    key = _content_id(content_id)
+    try:
+        async with request.app.state.pool.acquire() as conn:
+            return await store.send(conn, key, actor=_actor(request))
+    except store.SendRefused as exc:
+        return JSONResponse({"detail": exc.body["message"], **exc.body}, status_code=409,
+                            headers={"X-Error-Code": exc.body["code"]})
+    except _REFUSALS as exc:
+        return _refused(exc)
+
+
+@router.post("/{content_id}/draft/withdraw", summary="Take a send for approval back")
+async def withdraw_aa_content_draft(content_id: str, request: Request):
+    key = _content_id(content_id)
+    try:
+        async with request.app.state.pool.acquire() as conn:
+            return await store.withdraw(conn, key, actor=_actor(request))
     except _REFUSALS as exc:
         return _refused(exc)
 

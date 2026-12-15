@@ -492,7 +492,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/tours/{tour_id}/draft"): CONTENT_WRITE, ("DELETE", "/admin/tours/{tour_id}/draft"): CONTENT_WRITE,
     ("DELETE", "/admin/tours/{tour_id}/fact-draft"): CONTENT_WRITE,
     ("POST", "/admin/tours/{tour_id}/draft/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
-    ("POST", "/admin/tours/{tour_id}/draft/send"): CONTENT_WRITE,  # AA-1406: a mark + an audit row, never a publish
+    **{("POST", "/admin/tours/{tour_id}/" + p): CONTENT_WRITE  # AA-1406, AA-1407 PR 3: a mark, never a publish
+       for p in ("draft/send", "draft/withdraw", "fact-draft/send", "fact-draft/withdraw")},
     ("POST", "/admin/tours/{tour_id}/fact-draft/publish"): any_of(CONTENT_PUBLISH, REVIEW_ACT),
     ("POST", "/admin/tours/{tour_id}/unlock"): MASTER_ADMIN,
     # admin_pipeline — brand rules + AA brand identity (Settings › Brand; §5.1 content.settings.write).
@@ -703,9 +704,8 @@ POLICY: dict[tuple[str, str], Any] = {
     # ── admin_aa_content (AA-977, CRM-B5) — AA-authored content for the partner CRM. Reads open (content.read, the
     # viewer reads); drafts are content work (content.write: the content team); publish / retire / restore change
     # what agencies receive over catalog.http.v1, so admin only (master.admin, the Master Content lifecycle tier).
-    ("POST", "/admin/aa-content"): CONTENT_WRITE,
-    ("PUT", "/admin/aa-content/{content_id}/draft"): CONTENT_WRITE,
-    ("DELETE", "/admin/aa-content/{content_id}/draft"): CONTENT_WRITE,
+    ("POST", "/admin/aa-content"): CONTENT_WRITE, **{(m, "/admin/aa-content/{content_id}/draft" + s): CONTENT_WRITE
+       for m, s in (("PUT", ""), ("DELETE", ""), ("POST", "/send"), ("POST", "/withdraw"))},  # send: AA-1407 PR 3
     ("POST", "/admin/aa-content/{content_id}/publish"): MASTER_ADMIN,
     ("POST", "/admin/aa-content/{content_id}/retire"): MASTER_ADMIN,
     ("POST", "/admin/aa-content/{content_id}/restore"): MASTER_ADMIN,
@@ -794,8 +794,8 @@ POLICY: dict[tuple[str, str], Any] = {
     ("POST", "/admin/docs/feedback"): DOCS_READ, ("GET", "/admin/docs/feedback"): OPS_READ,   # AA-1133 page feedback
     # ── admin_supply_content (AA-835) — the review of the customer content of Booking hotels / services. An edit or
     # a (paid) regenerate is content work; publish, reject and unpublish are review actions. Reads: every staff role.
-    ("POST", "/admin/supply-content/{entity_id}/versions"): CONTENT_WRITE,
-    ("POST", "/admin/supply-content/{entity_id}/draft"): CONTENT_WRITE,
+    **{("POST", "/admin/supply-content/{entity_id}/" + p): CONTENT_WRITE  # send / withdraw: AA-1407 PR 3
+       for p in ("versions", "draft", "versions/{version_id}/send", "versions/{version_id}/withdraw")},
     ("POST", "/admin/supply-content/{entity_id}/versions/{version_id}/publish"): REVIEW_ACT,
     ("POST", "/admin/supply-content/{entity_id}/versions/{version_id}/reject"): REVIEW_ACT,
     ("POST", "/admin/supply-content/{entity_id}/unpublish"): REVIEW_ACT,
