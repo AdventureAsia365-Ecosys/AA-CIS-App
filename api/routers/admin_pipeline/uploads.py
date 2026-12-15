@@ -41,6 +41,22 @@ async def get_upload_url(body: UploadUrlRequest, x_admin_secret: str = Header(No
 
 # ── POST /admin/ingest-s3 ─────────────────────────────────────────────────────
 
+def _unprocessable_on_value_error(parse):
+    """AA-1415: the parser's refusals (an unknown tab name, an exported/reviewed file) are a 422, not a 500."""
+    try:
+        return parse()
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
+async def _commit_upload(process_file, bucket: str, req: IngestS3Request) -> dict:
+    """The Commit of an upload with the preview's tab choice; the parser's refusals are a 422 (AA-1415)."""
+    try:
+        return await process_file(bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 @router.post("/ingest-s3")
 async def ingest_s3(
     req: IngestS3Request,
@@ -92,11 +108,7 @@ async def ingest_s3(
                     }
 
             parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
-            try:
-                records = parser.parse()
-                tab_reports = list(parser.tabs or [])
-            except ValueError as e:   # an unknown tab name, or an exported/reviewed file
-                raise HTTPException(status_code=422, detail=str(e))
+            records = _unprocessable_on_value_error(parser.parse)
 
             # AA-1187: which existing tour a row is comes from the same function Commit calls
             # (services/ingestion/tour_match.py: same Name + Provider, else same Name + country). The old preview
@@ -238,8 +250,7 @@ async def ingest_s3(
                 ORDER BY parsed_at DESC LIMIT 20
             """, UUID("00000000-0000-0000-0000-000000000001"))
 
-            # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
-            tabs_out = [t.as_dict() for t in tab_reports]
+            from services.ingestion.excel_parser import preview_tabs as _preview_tabs
             return {
                 "status":         "parsed",
                 "dry_run":        True,
@@ -249,19 +260,13 @@ async def ingest_s3(
                 "tours":          ready_tours,
                 "blocked_tours":  blocked_tours,
                 "upload_history": [dict(s) for s in sources],
-                "tabs":           tabs_out,
-                "dropped_columns": [{"tab": t["name"], "column": c} for t in tabs_out if t["selected"]
-                                    for c in t["unmatched"]],
-                "no_itinerary":   [{"tab": t["name"], **n} for t in tabs_out if t["selected"]
-                                   for n in t["no_itinerary"]],
+                # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
+                **_preview_tabs(parser.tabs),
             }
 
     # ── dry_run=False: insert raw_sources + raw_tours, no pipeline trigger ────
     from services.ingestion.handler import process_file
-    try:
-        result = await process_file(_bucket, req.s3_key, seo_mode=req.seo_mode, tabs=req.tabs)
-    except ValueError as e:   # AA-1415: an unknown tab name, or an exported/reviewed file
-        raise HTTPException(status_code=422, detail=str(e))
+    result = await _commit_upload(process_file, _bucket, req)
     if result.get("status") == "skipped_duplicate":
         return {"status": "duplicate", "batch_id": None, "tour_count": 0}
 

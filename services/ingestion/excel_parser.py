@@ -212,6 +212,16 @@ class TabReport:
                 "llm_used": self.llm_used, "note": self.note}
 
 
+def preview_tabs(tabs) -> dict:
+    """The Upload preview's tab part: every tab (``TabReport.as_dict``), the columns the selected tabs leave out and
+    their tours without an itinerary."""
+    out = [t.as_dict() for t in list(tabs or []) if isinstance(t, TabReport)]
+    chosen = [t for t in out if t["selected"]]
+    return {"tabs": out,
+            "dropped_columns": [{"tab": t["name"], "column": c} for t in chosen for c in t["unmatched"]],
+            "no_itinerary": [{"tab": t["name"], **n} for t in chosen for n in t["no_itinerary"]]}
+
+
 @dataclass
 class _Sheet:
     name: str
@@ -415,27 +425,31 @@ class ExcelParser:
                 _close()
                 current, raw = self._start(row, row_no, cols)
                 continue
-            if current is None:
-                continue
-            raw["cells"].append(self._cells(row, row_no, sheet))
-            current["source_row_to"] = row_no
-            for idx, h, db_field in cols:
-                if db_field is None or h.strip().lower() in _AA_ALIAS_COLUMNS:
-                    continue
-                extra = _cell_text(self._at(row, idx))
-                if not extra:
-                    continue
-                if db_field == "src_itineraries" or (block and db_field in _APPEND_FIELDS):
-                    existing = current.get(db_field)
-                    current[db_field] = (existing + "\n" + extra).strip() if existing else extra
-                elif block and current.get(db_field) is None:
-                    current[db_field] = extra
-                elif block and current.get(db_field) != extra:
-                    raw.setdefault("conflicts", []).append({"field": db_field, "row": row_no, "value": extra})
+            if current is not None:
+                raw["cells"].append(self._cells(row, row_no, sheet))
+                current["source_row_to"] = row_no
+                self._continue(current, raw, row, row_no, cols, block)
         _close()
         rep.no_itinerary = [{"src_name": r["src_name"], "row": r["source_row_from"]} for r in records
                             if not (r.get("src_itineraries") or "").strip()]
         return records
+
+    def _continue(self, current: dict, raw: dict, row: tuple, row_no: int, cols: list, block: bool) -> None:
+        """A continuation row (no NAME) of the tour above: the itinerary always continues; in a block tab every text
+        field appends, a single-value field fills when still empty and a different value is kept as a conflict."""
+        for idx, h, db_field in cols:
+            if db_field is None or h.strip().lower() in _AA_ALIAS_COLUMNS:
+                continue
+            extra = _cell_text(self._at(row, idx))
+            if not extra:
+                continue
+            if db_field == "src_itineraries" or (block and db_field in _APPEND_FIELDS):
+                existing = current.get(db_field)
+                current[db_field] = (existing + "\n" + extra).strip() if existing else extra
+            elif block and current.get(db_field) is None:
+                current[db_field] = extra
+            elif block and current.get(db_field) != extra:
+                raw.setdefault("conflicts", []).append({"field": db_field, "row": row_no, "value": extra})
 
     def _cells(self, row: tuple, row_no: int, sheet: _Sheet) -> dict:
         out = {"row": row_no}

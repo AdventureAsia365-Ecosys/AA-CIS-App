@@ -36,12 +36,52 @@ function Heading({ children, tone }: { children: React.ReactNode; tone?: string 
   );
 }
 
-export function WorkbookTabsPanel({ tabs, busy, onApply }: {
+/** The parts of an Upload file row this panel reads and writes (page.tsx FileState). */
+interface PanelFile<R> {
+  id: string;
+  status: string;
+  s3Key?: string;
+  tabs?: string[];
+  parseResult?: R;
+}
+type PanelUpdate<R> = { parseResult?: R; tabs?: string[]; status?: "parsed" | "blocked-file" | "error"; parseError?: string };
+
+/** Every tab of a parsed file (nothing for a file that is not parsed or a response without tabs). Ticking tour tabs and
+ * "Preview with these tabs" reads the uploaded file again with exactly those tabs; Commit sends the same list. */
+export function WorkbookTabsPanel<R extends { status: string; tabs?: WorkbookTab[] }>({ file, maxTours, tenantId, onUpdate }: {
+  file: PanelFile<R>;
+  maxTours: number;
+  tenantId: string;
+  onUpdate: (id: string, update: PanelUpdate<R>) => void;
+}) {
+  const tabs = file.status === "parsed" ? file.parseResult?.tabs ?? [] : [];
+  return tabs.length === 0 ? null : (
+    <TabsBody key={(file.tabs ?? []).join("\n")} tabs={tabs} onApply={async (chosen, setBusy) => {
+      setBusy(true);
+      try {
+        const res = await fetch("/api/admin/ingest-s3", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ s3_key: file.s3Key, tenant_id: tenantId, max_tours: maxTours, dry_run: true, tabs: chosen }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+        onUpdate(file.id, { parseResult: data as R, tabs: chosen, status: data.status === "blocked" ? "blocked-file" : "parsed" });
+      } catch (err) {
+        onUpdate(file.id, { status: "error", parseError: err instanceof Error ? err.message : String(err) });
+      } finally {
+        setBusy(false);
+      }
+    }} />
+  );
+}
+
+function TabsBody({ tabs, onApply }: {
   tabs: WorkbookTab[];
-  busy: boolean;
-  onApply: (tabs: string[]) => void;
+  onApply: (tabs: string[], setBusy: (b: boolean) => void) => void;
 }) {
   const t = useT(WT);
+  const [busy, setBusy] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(tabs.filter(x => x.selected).map(x => x.name)));
   const original = tabs.filter(x => x.selected).map(x => x.name).sort().join("\n");
   const changed = [...chosen].sort().join("\n") !== original;
@@ -52,7 +92,6 @@ export function WorkbookTabsPanel({ tabs, busy, onApply }: {
   });
   const dropped = tabs.filter(x => x.selected).flatMap(x => x.unmatched.map(c => ({ tab: x.name, column: c })));
   const noItin = tabs.filter(x => x.selected).flatMap(x => x.no_itinerary.map(n => ({ tab: x.name, ...n })));
-  if (tabs.length === 0) return null;
   return (
     <div>
       <Heading>{t("title")}</Heading>
@@ -87,7 +126,7 @@ export function WorkbookTabsPanel({ tabs, busy, onApply }: {
         />
       </div>
       <div style={{ padding: `${SPACE.sm} ${space(5)}`, display: "flex", gap: SPACE.sm, alignItems: "center" }}>
-        <Button size="sm" disabled={!changed || busy || chosen.size === 0} onClick={() => onApply([...chosen])}>
+        <Button size="sm" disabled={!changed || busy || chosen.size === 0} onClick={() => onApply([...chosen], setBusy)}>
           {busy ? t("applying") : t("applyTabs")}
         </Button>
         {chosen.size === 0 && <span style={{ fontSize: TYPE.caption, color: K.danger }}>{t("selectAtLeastOne")}</span>}
