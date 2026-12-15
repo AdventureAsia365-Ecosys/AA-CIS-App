@@ -208,7 +208,6 @@
   "services/ground_truth/prefilter.py::run": 22,
   "services/ground_truth/r1.py::run": 19,
   "services/ground_truth/review.py::resolve_sources": 21,
-  "services/ingestion/excel_parser.py::ExcelParser.parse": 20,
   "services/ingestion/handler.py::process_file": 16,
   "services/jobs/embedding_reembed_job.py::check_payload": 11,
   "services/jobs/erasure_job.py::apply_refusals": 12,

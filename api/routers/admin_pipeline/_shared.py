@@ -531,6 +531,8 @@ class IngestS3Request(BaseModel):
     dry_run: bool = False
     tenant_id: str = "00000000-0000-0000-0000-000000000001"
     max_tours: int = 500
+    # AA-1415: the workbook tabs to import (names as the preview lists them); None = the tour tabs it finds.
+    tabs: Optional[list[str]] = None
 
     @model_validator(mode="before")
     @classmethod

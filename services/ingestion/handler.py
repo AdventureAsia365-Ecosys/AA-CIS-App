@@ -77,8 +77,11 @@ async def _write_ingest_details(conn, batch_id: str, rows_parsed: int, rows_land
     """, batch_id, json.dumps(details, default=str))
 
 
-async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard") -> dict:
-    """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours."""
+async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard", tabs: list[str] | None = None) -> dict:
+    """Download Excel từ S3, parse, insert bronze.raw_sources → bronze.raw_tours.
+
+    AA-1415: ``tabs`` names the tabs to import (the Upload preview's choice); None = the tour tabs (template and
+    block) the parser finds. Price, supplier, duplicate and reference tabs never become tours."""
 
     # Download về /tmp
     filename = s3_key.split("/")[-1]
@@ -115,7 +118,7 @@ async def process_file(s3_bucket: str, s3_key: str, seo_mode: str = "standard") 
         await conn_check.close()
 
     # Parse Excel
-    parser = ExcelParser(tmp_path, source_file=s3_key)
+    parser = ExcelParser(tmp_path, source_file=s3_key, tabs=tabs)
     records = parser.parse()
     logger.info("excel_parsed", total_rows=len(records))
 

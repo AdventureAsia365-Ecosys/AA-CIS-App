@@ -6672,6 +6672,20 @@
             "title": "Subtitle Focus",
             "type": "string"
           },
+          "tabs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tabs"
+          },
           "tenant_id": {
             "default": "00000000-0000-0000-0000-000000000001",
             "title": "Tenant Id",
@@ -13490,6 +13504,75 @@
           }
         },
         "title": "ShapeBackfillRequest",
+        "type": "object"
+      },
+      "SheetBackfillItem": {
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "sheet_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet Key"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "tour_id": {
+            "title": "Tour Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tour_id",
+          "score"
+        ],
+        "title": "SheetBackfillItem",
+        "type": "object"
+      },
+      "SheetBackfillRequest": {
+        "properties": {
+          "apply": {
+            "default": false,
+            "title": "Apply",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SheetBackfillItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SheetBackfillRequest",
         "type": "object"
       },
       "SkuBackfillBody": {
@@ -51172,6 +51255,80 @@
         "summary": "Quality pass line, score bands and SEO bands in force (settings registry)",
         "tags": [
           "admin-quality"
+        ]
+      }
+    },
+    "/admin/raw-tours/sheet-backfill": {
+      "post": {
+        "description": "Dry-run (default) or apply the sheet backfill (see the module doc).",
+        "operationId": "raw_tours_sheet_backfill_admin_raw_tours_sheet_backfill_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SheetBackfillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Raw Tours Sheet Backfill",
+        "tags": [
+          "admin-pipeline"
         ]
       }
     },

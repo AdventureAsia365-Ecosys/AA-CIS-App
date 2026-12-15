@@ -5,6 +5,38 @@ import structlog
 logger = structlog.get_logger()
 
 
+def raw_data_json(value) -> str | None:
+    """AA-1415 (CIS 545): raw_tours.raw_data as JSON text of an object (the parser's dict, or the JSON text a staged
+    payload carries); None for anything else."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return None
+    if isinstance(value, dict):
+        return json.dumps(value, default=str)
+    return None
+
+
+def _row_number(value) -> int | None:
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n >= 1 else None
+
+
+def source_columns(data: dict) -> tuple:
+    """(raw_data, source_tab, source_row_from, source_row_to) of a parsed tour, shaped for the CIS 545 checks: a tab
+    name of 1..100 characters, a row range only when both ends are known and in order."""
+    tab = data.get("source_tab")
+    tab = tab.strip()[:100] if isinstance(tab, str) and tab.strip() else None
+    lo, hi = _row_number(data.get("source_row_from")), _row_number(data.get("source_row_to"))
+    if lo is None or hi is None or hi < lo:
+        lo = hi = None
+    return raw_data_json(data.get("raw_data")), tab, lo, hi
+
+
 class RawTourRepository:
     """
     Repository for silver_{tenant}.raw_tours table.
@@ -39,13 +71,15 @@ class RawTourRepository:
                 activities, feature, best_time_to_go,
                 pipeline_status,
                 source_group_id, source_version, source_status,
-                country_raw_unresolved
+                country_raw_unresolved,
+                raw_data, source_tab, source_row_from, source_row_to
             ) VALUES (
                 $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
                 $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
                 $21, $22, $23, $24,
                 $25, $26, $27,
-                $28
+                $28,
+                $29::jsonb, $30, $31, $32
             )
             RETURNING tour_id::text
         """,
@@ -80,6 +114,7 @@ class RawTourRepository:
             data.get("source_version", 1),
             data.get("source_status", "active"),
             data.get("country_raw_unresolved"),
+            *source_columns(data),
         )
         return row["tour_id"]
 

@@ -17,6 +17,7 @@ import { phoneCardColumns } from "@/lib/tableSort";
 import { UP } from "./messages";
 import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
+import { WorkbookTabsPanel, type WorkbookTab } from "./WorkbookTabsPanel";
 import { canConfirm, decisionBody, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
 const TENANT_ID = "00000000-0000-0000-0000-000000000001";
@@ -89,6 +90,7 @@ interface DryRunResponse {
   tours?: TourPreview[];
   blocked_tours?: BlockedTour[];
   message?: string;
+  tabs?: WorkbookTab[];   // AA-1415: every tab of the workbook, its kind and the columns it will not import
 }
 
 interface CommitResponse {
@@ -110,6 +112,7 @@ interface FileState {
   commitResult?: CommitResponse;
   commitError?: string;
   expanded: boolean;
+  tabs?: string[];        // AA-1415: the tabs chosen in the preview (undefined = the tour tabs the API finds)
 }
 
 interface UploadHistoryItem {
@@ -1149,7 +1152,7 @@ function TourContentTab() {
         const res = await fetch("/api/admin/ingest-s3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ s3_key: fs.s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: false }),
+          body: JSON.stringify({ s3_key: fs.s3Key, tenant_id: TENANT_ID, max_tours: maxTours, dry_run: false, tabs: fs.tabs }),
         });
         if (!res.ok) {
           const e = await res.json().catch(() => ({}));
@@ -1407,6 +1410,7 @@ function TourContentTab() {
                     </div>
                   )}
 
+                  <WorkbookTabsPanel file={fs} maxTours={maxTours} tenantId={TENANT_ID} onUpdate={updateFile} />
                   {/* Ready tours table */}
                   {fs.status === "parsed" && (fs.parseResult?.ready_count ?? 0) > 0 && (
                     <div>
@@ -1442,11 +1446,7 @@ function TourContentTab() {
                           columns={[
                             { id: "name", header: t("colTourName"), enableSorting: false, cell: ({ row: { original: bt } }) => <span style={{ fontWeight: 600 }}>{bt.src_name}</span> },
                             { id: "country", header: t("colCountry"), enableSorting: false, cell: ({ row: { original: bt } }) => bt.country || "—" },
-                            { id: "reason", header: t("colReason"), enableSorting: false, cell: ({ row: { original: bt } }) => <>{/* AA-490: duplicate_in_file (two rows in THIS upload sharing
-                                      name+provider, mirrors the real Commit-time drop from
-                                      AA-488 Gap 1) is now distinguished from duplicate_tour
-                                      (already in the DB catalog) — was silently absent from
-                                      preview before this fix. */}
+                            { id: "reason", header: t("colReason"), enableSorting: false, cell: ({ row: { original: bt } }) => <>{/* AA-490: duplicate_in_file (same name + provider in THIS upload) vs duplicate_tour (in the catalog) */}
                                   <Badge tone={
                                     bt.reason === "duplicate_tour"    ? "info"  :
                                     bt.reason === "duplicate_of_existing" ? "info" :
