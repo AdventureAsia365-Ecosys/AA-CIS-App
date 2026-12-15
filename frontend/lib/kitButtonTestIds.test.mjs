@@ -8,7 +8,12 @@
 // AA-Partner web guard: it parses every runtime .tsx file of the admin with the TypeScript compiler and refuses a
 // `data-testid` JSX attribute on any kit component whose body calls `domProps(`. The canonical core is scanned too
 // (a core component passing `data-testid` to a kit button would ship the same mistake to every consumer), except
-// Buttons.tsx itself. Run: npm run test:unit.
+// Buttons.tsx itself.
+// AA-1425 (S313 lessons guard; lesson S252, AA-949): the same for every other core component. Badge and most of the
+// core read named props only, TypeScript does not check a hyphenated attribute, so `<Badge data-testid="x">` compiles,
+// nothing reaches the DOM and Playwright waits forever. A core component that does not spread its rest props onto an
+// element takes no `data-testid`: use its `testId` prop when it has one, else put the id on a wrapper
+// (`<span data-testid="x"><Badge/></span>`). Run: npm run test:unit.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -26,6 +31,8 @@ const SKIP_DIRS = new Set(["node_modules", ".next"]);
 const BUTTONS = join(FRONTEND, "app", "_kit", "core", "Buttons.tsx");
 // A kit import: the barrel or any file under `_kit/`, and inside core the sibling `./Buttons` / `./primitives`.
 const KIT_IMPORT = /(^|\/)(_kit|Buttons|primitives)(\/|$)/;
+
+const CORE = join(FRONTEND, "app", "_kit", "core");
 
 function sourceFiles(rel) {
   const abs = join(FRONTEND, rel);
@@ -59,14 +66,70 @@ export function domPropsComponents(code = readFileSync(BUTTONS, "utf8")) {
   return names;
 }
 
-/** `data-testid` attributes on kit button elements in one file, as "file:line <Tag>". */
+/** A component function that hands its rest props (`...rest`, or the whole props object) to an element. */
+function spreadsRest(fn, sf) {
+  const names = new Set();
+  const param = fn.parameters[0];
+  if (param && ts.isIdentifier(param.name)) names.add(param.name.text);
+  if (param && ts.isObjectBindingPattern(param.name)) {
+    for (const el of param.name.elements) if (el.dotDotDotToken) names.add(el.name.getText(sf));
+  }
+  let found = false;
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name)) {
+      for (const el of node.name.elements) if (el.dotDotDotToken) names.add(el.name.getText(sf));
+    }
+    const handed = ts.isJsxSpreadAttribute(node)
+      ? node.expression // <x {...rest} />
+      : ts.isCallExpression(node) && /(^|\.)createElement$/.test(node.expression.getText(sf))
+        ? node.arguments[1] // createElement(x, rest)
+        : undefined;
+    if (handed && [...names].some((n) => new RegExp(`\\b${n}\\b`).test(handed.getText(sf)))) found = true;
+    ts.forEachChild(node, visit);
+  };
+  if (fn.body) visit(fn.body);
+  return found;
+}
+
+/** The exported components of one core file -> true when a `data-testid` reaches the DOM through the rest props. */
+export function coreComponents(file, code = readFileSync(join(CORE, file), "utf8")) {
+  const sf = parse(file, code);
+  const out = new Map();
+  const isExported = (n) => n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  for (const s of sf.statements) {
+    if (!isExported(s)) continue;
+    if (ts.isFunctionDeclaration(s) && s.name && /^[A-Z]/.test(s.name.text)) out.set(s.name.text, spreadsRest(s, sf));
+    if (!ts.isVariableStatement(s)) continue;
+    for (const d of s.declarationList.declarations) {
+      let init = d.initializer; // const X = forwardRef(fn) / memo(fn) / an arrow function
+      while (init && ts.isCallExpression(init)) init = init.arguments[0];
+      if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && /^[A-Z]/.test(d.name.getText(sf))) {
+        out.set(d.name.getText(sf), spreadsRest(init, sf));
+      }
+    }
+  }
+  return out;
+}
+
+/** The core components that drop a `data-testid` (the button family keeps its own rule above). */
+export function droppingComponents(files = readdirSync(CORE).filter((f) => f.endsWith(".tsx") && !/\.test\.tsx$/.test(f))) {
+  const buttons = domPropsComponents();
+  const names = new Set();
+  for (const file of files) {
+    for (const [name, forwards] of coreComponents(file)) if (!forwards && !buttons.has(name)) names.add(name);
+  }
+  return names;
+}
+
+/** `data-testid` attributes on kit elements in one file, as "file:line <Tag>". */
 export function plainTestIds(rel, kit, code) {
   const sf = parse(rel, code ?? readFileSync(join(FRONTEND, rel), "utf8"));
+  const inCore = join(FRONTEND, rel).startsWith(CORE + sep);
   const local = new Map(); // local name -> kit name
   for (const s of sf.statements) {
-    if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier) || !KIT_IMPORT.test(s.moduleSpecifier.text)) {
-      continue;
-    }
+    if (!ts.isImportDeclaration(s) || !ts.isStringLiteral(s.moduleSpecifier)) continue;
+    const from = s.moduleSpecifier.text;
+    if (!KIT_IMPORT.test(from) && !(inCore && from.startsWith("./"))) continue;
     const bindings = s.importClause?.namedBindings;
     if (!bindings || !ts.isNamedImports(bindings)) continue;
     for (const el of bindings.elements) {
@@ -128,5 +191,36 @@ test("no kit button in the admin (or the canonical core) takes a data-testid att
   const files = SCAN.flatMap(sourceFiles);
   assert.ok(files.length > 50, `scanned ${files.length} files`);
   const offenders = files.flatMap((rel) => plainTestIds(rel, kit));
+  assert.deepEqual(offenders, []);
+});
+
+test("AA-1425: the core components that drop a data-testid are found (Badge), the forwarding ones are not", () => {
+  const dropping = droppingComponents();
+  assert.ok(dropping.has("Badge"), "Badge reads named props only");
+  for (const name of ["KitLink", "Button"]) assert.ok(!dropping.has(name), `${name} hands it on`);
+  const code = [
+    "export function Named({ tone, children }: P) { return <span data-tone={tone}>{children}</span>; }",
+    "export function Rest({ tone, ...rest }: P) { return <span {...rest} />; }",
+    "export const Fwd = forwardRef(function Fwd(props: P, ref) { const { a, ...more } = props; return <i ref={ref} {...more} />; });",
+    "export const Arrow = ({ label }: P) => <b>{label}</b>;",
+  ].join("\n");
+  assert.deepEqual([...coreComponents("x.tsx", code)], [["Named", false], ["Rest", true], ["Fwd", true], ["Arrow", false]]);
+});
+
+test("AA-1425: the scanner catches a data-testid on a core component that drops it", () => {
+  const code = [
+    'import { Badge, KitLink } from "../_kit";',
+    "export const X = () => (<>",
+    '  <Badge tone="info" data-testid="state">Ready</Badge>',
+    '  <span data-testid="state"><Badge tone="info">Ready</Badge></span>',
+    '  <KitLink href="/" data-testid="home">Home</KitLink>',
+    "</>);",
+  ].join("\n");
+  assert.deepEqual(plainTestIds(join("components", "x.tsx"), droppingComponents(), code), ["components/x.tsx:3 <Badge>"]);
+});
+
+test("AA-1425: no core component that drops it takes a data-testid (use testId, or a wrapper element)", () => {
+  const kit = droppingComponents();
+  const offenders = SCAN.flatMap(sourceFiles).flatMap((rel) => plainTestIds(rel, kit));
   assert.deepEqual(offenders, []);
 });
