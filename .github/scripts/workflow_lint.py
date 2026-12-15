@@ -373,6 +373,18 @@ def _apt_findings(where: str, steps: list) -> list[str]:
     return findings
 
 
+def _step_findings(where: str, job: dict, defaults, default_dir: str, repo_root: str, skip: frozenset) -> list[str]:
+    """WL8-WL11 for one job."""
+    steps = job.get("steps")
+    by_rule = {
+        "WL8": lambda: _exit_code_findings(where, steps, job.get("defaults"), defaults),
+        "WL9": lambda: _install_gate_findings(where, steps),
+        "WL10": lambda: _npm_exact_findings(where, steps, default_dir, repo_root),
+        "WL11": lambda: _apt_findings(where, steps),
+    }
+    return [f for rule, check in by_rule.items() if rule not in skip for f in check()]
+
+
 # the rules `--skip` accepts; WL6 always runs
 RULES = ("WL1", "WL2", "WL3", "WL4", "WL5", "WL8", "WL9", "WL10", "WL11")
 UNCHECKED: list[str] = []   # npm ci steps whose working-directory is an expression (printed in the summary)
@@ -396,15 +408,7 @@ def lint_workflow(name: str, text: str, repo_root: str = REPO_ROOT, skip: frozen
         if "WL5" not in skip:
             findings += _download_findings(f"{name}:{job_id}", job.get("steps"), wf.get("env"), job.get("env"))
         default_dir = ((job.get("defaults") or {}).get("run") or {}).get("working-directory") or "."
-        where, steps = f"{name}:{job_id}", job.get("steps")
-        if "WL8" not in skip:
-            findings += _exit_code_findings(where, steps, job.get("defaults"), wf.get("defaults"))
-        if "WL9" not in skip:
-            findings += _install_gate_findings(where, steps)
-        if "WL10" not in skip:
-            findings += _npm_exact_findings(where, steps, default_dir, repo_root)
-        if "WL11" not in skip:
-            findings += _apt_findings(where, steps)
+        findings += _step_findings(f"{name}:{job_id}", job, wf.get("defaults"), default_dir, repo_root, skip)
         for step in job.get("steps") or []:
             run = _strip_comments(str(step.get("run") or ""))
             if "WL3" in skip or not NPM_CI.search(run):

@@ -241,6 +241,36 @@ def _annotation(text: str) -> str:
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
+def _cmd_failures(args: argparse.Namespace) -> int:
+    reports = [r for r in args.reports if Path(r).is_file()]
+    if not reports:
+        print(f"::warning title={args.title}::no junit report ({', '.join(args.reports)}): pytest stopped before "
+              "writing one; read the step log")
+        return 0
+    failed = junit_failures(reports)
+    for test_id, kind, msg in failed:
+        print(f"::error title={args.title}::{_annotation(f'{test_id} ({kind}): {msg}')}")
+    if failed and args.summary:
+        with open(args.summary, "a", encoding="utf-8") as fh:
+            fh.write(f"### {args.title}: {len(failed)} test(s)\n\n")
+            fh.writelines(f"- `{t}` ({k}): {m}\n" for t, k, m in failed)
+    return 0
+
+
+def _cmd_durations(args: argparse.Namespace) -> int:
+    reports = [r for r in args.reports if Path(r).is_file()]
+    if not reports:
+        print("no junit report found (a shard failed before writing one)")
+        return 0
+    for report in reports:
+        per_file = junit_durations([report], args.prefix)
+        print(f"- {Path(report).name}: {len(per_file)} files, {sum(per_file.values()):.0f}s of tests")
+    merged = junit_durations(reports, args.prefix)
+    Path(args.out).write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"- all: {len(merged)} files, {sum(merged.values()):.0f}s -> {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -271,33 +301,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("reports", nargs="+")
     args = ap.parse_args(argv)
 
-    if args.cmd == "failures":
-        reports = [r for r in args.reports if Path(r).is_file()]
-        if not reports:
-            print(f"::warning title={args.title}::no junit report ({', '.join(args.reports)}): pytest stopped before "
-                  "writing one; read the step log")
-            return 0
-        failed = junit_failures(reports)
-        for test_id, kind, msg in failed:
-            print(f"::error title={args.title}::{_annotation(f'{test_id} ({kind}): {msg}')}")
-        if failed and args.summary:
-            with open(args.summary, "a", encoding="utf-8") as fh:
-                fh.write(f"### {args.title}: {len(failed)} test(s)\n\n")
-                fh.writelines(f"- `{t}` ({k}): {m}\n" for t, k, m in failed)
-        return 0
-
-    if args.cmd == "durations":
-        reports = [r for r in args.reports if Path(r).is_file()]
-        if not reports:
-            print("no junit report found (a shard failed before writing one)")
-            return 0
-        for report in reports:
-            per_file = junit_durations([report], args.prefix)
-            print(f"- {Path(report).name}: {len(per_file)} files, {sum(per_file.values()):.0f}s of tests")
-        merged = junit_durations(reports, args.prefix)
-        Path(args.out).write_text(json.dumps(merged, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"- all: {len(merged)} files, {sum(merged.values()):.0f}s -> {args.out}")
-        return 0
+    if args.cmd in ("failures", "durations"):
+        return (_cmd_failures if args.cmd == "failures" else _cmd_durations)(args)
 
     files = discover(args.roots, args.exclude)
     if not files:

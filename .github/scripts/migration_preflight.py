@@ -340,6 +340,30 @@ def inspect_with_infra(app: str, name: str, sql: str, tools: Path) -> tuple:
     return header, errors, warnings
 
 
+def tools_dir(path: str, script: str) -> Path | None:
+    """The AA-CIS-Infra checkout at ``path`` when its ``db/<script>`` is there."""
+    return Path(path) if path and (Path(path) / "db" / script).is_file() else None
+
+
+def inspect_file(app: str, rep: FileReport, sql: str, tools: Path | None, main_tools: Path | None) -> None:
+    """Header and lint of one added file into ``rep`` (the header alone without the pinned tools)."""
+    if tools is None:
+        rep.header = header_of(sql)
+        return
+    rep.header, rep.lint_errors, rep.lint_warnings = inspect_with_infra(app, rep.name, sql, tools)
+    if main_tools is not None and created_schemas(sql) and rep.lint_errors:
+        main_errors = inspect_with_infra(app, rep.name, sql, main_tools)[1]
+        rep.lint_errors = pin_bump_errors(rep.name, sql, rep.lint_errors, main_errors) or rep.lint_errors
+
+
+def with_main_moved_hint(errors: list, base: str) -> list:
+    """``errors`` with the "main moved" hint on each number refusal (the remote is read only when there is one)."""
+    if not any("is not the next one" in e for e in errors):
+        return errors
+    hint = main_moved_hint(base, remote_main_tip())
+    return [e + hint if "is not the next one" in e else e for e in errors]
+
+
 def classify_entries(path: str, status: int | None, app: str) -> tuple:
     """({file name: (verdict, findings)}, note) from db/expand_check.py --out JSON."""
     if not path or not Path(path).is_file():
@@ -409,23 +433,15 @@ def main(argv: list | None = None) -> int:
     copies = None
     if a.infra_copies and Path(a.infra_copies).is_dir():
         copies = {f.name for f in Path(a.infra_copies).glob("*.sql")}
-    tools = Path(a.infra_tools) if a.infra_tools and (Path(a.infra_tools) / "db" / "run_migration.py").is_file() \
-        else None
-    main_tools = Path(a.infra_main_tools) if a.infra_main_tools and \
-        (Path(a.infra_main_tools) / "db" / "check_migration_ownership.py").is_file() else None
+    tools = tools_dir(a.infra_tools, "run_migration.py")
+    main_tools = tools_dir(a.infra_main_tools, "check_migration_ownership.py")
     verdicts, classify_note = classify_entries(a.classify_json, a.classify_status, a.app)
 
     reports = {}
     for name in changes.get("A", []):
         sql = (Path(mig) / name).read_text(encoding="utf-8")
         rep = FileReport(name, sg.norm_key(a.app, FILE_RE.match(name).group(1)))
-        if tools is not None:
-            rep.header, rep.lint_errors, rep.lint_warnings = inspect_with_infra(a.app, name, sql, tools)
-            if main_tools is not None and created_schemas(sql) and rep.lint_errors:
-                main_errors = inspect_with_infra(a.app, name, sql, main_tools)[1]
-                rep.lint_errors = pin_bump_errors(name, sql, rep.lint_errors, main_errors) or rep.lint_errors
-        else:
-            rep.header = header_of(sql)
+        inspect_file(a.app, rep, sql, tools, main_tools)
         if name in verdicts:
             rep.classify, rep.findings = verdicts[name]
         reports[name] = rep
@@ -437,9 +453,7 @@ def main(argv: list | None = None) -> int:
                a.allow_out_of_order, dev_keys=dev_keys, headers=headers, floor=floor)
     if dev_note:
         r.notes.append(dev_note)
-    if any("is not the next one" in e for e in r.errors):
-        hint = main_moved_hint(a.base, remote_main_tip())
-        r.errors = [e + hint if "is not the next one" in e else e for e in r.errors]
+    r.errors = with_main_moved_hint(r.errors, a.base)
     r.errors += [f"dangling migration reference: {e}" for e in mr.check(mig, a.base)]
     if changes.get("A"):
         if tools is None:

@@ -1670,9 +1670,8 @@ async def test_llm_connection(
 
     verify_admin_secret(x_admin_secret)
     admin_actor = x_admin_user_id or "unknown"
-    # AA-1425 (lesson S269, AA-1042): the catalog and deployment registries cache for 5 minutes in each process, so a
-    # test right after a catalog migration answered 422 "no deployment ... the gateway can call" for the new model. An
-    # admin test is rare: read both fresh.
+    # AA-1425 (lesson S269): both registries cache for 5 minutes per process, so a test right after a catalog migration
+    # answered 422 "no deployment" for the new model. An admin test is rare: read both fresh.
     catalog.invalidate()
     deployments.invalidate()
     try:

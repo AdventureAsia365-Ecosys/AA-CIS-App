@@ -178,6 +178,12 @@ def missing_rows(claim_hashes: Iterable[str], judgements: list[Judgement]) -> li
             if lens not in lenses.get(h, ()) and not (h in lead and h not in lenses)]
 
 
+def _refuse_gaps(gaps: list[str]) -> None:
+    if gaps:
+        more = f" (+{len(gaps) - 20} more)" if len(gaps) > 20 else ""
+        raise PanelError(f"missing rows: {'; '.join(gaps[:20])}{more}")
+
+
 def _audit_drawn(claim_hashes: list[str], pct: float = AUDIT_PCT) -> set[str]:
     """A random, reproducible AUDIT_PCT of the agreed claims (ordered by a seeded hash; rounded half up, >= 1)."""
     if not claim_hashes:
@@ -207,10 +213,7 @@ def consolidate(export_lines: list[dict], judgements: list[Judgement], *, set_id
     for j in judgements:
         if j.labeller_kind == "agent_panel":
             panel[j.claim_hash].append(j)
-    gaps = missing_rows(by_hash, judgements)
-    if gaps:
-        more = f" (+{len(gaps) - 20} more)" if len(gaps) > 20 else ""
-        raise PanelError(f"missing rows: {'; '.join(gaps[:20])}{more}")
+    _refuse_gaps(missing_rows(by_hash, judgements))
     states: dict[str, str] = {}
     majority: dict[str, Optional[str]] = {}
     for h, js in panel.items():
