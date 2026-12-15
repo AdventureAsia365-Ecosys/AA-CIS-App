@@ -160,6 +160,24 @@ def parse_judgements(rows: list[dict], *, export_by_hash: dict[str, dict]) -> li
     return out
 
 
+def missing_rows(claim_hashes: Iterable[str], judgements: list[Judgement]) -> list[str]:
+    """AA-1425 (GRD-11, lesson S272: a panel agent left placeholders and mis-copied hashes, so some claims had fewer
+    than three lenses and were filed as "disputed"): the judgements a panel batch lacks, "<hash12> lens X". Every
+    exported claim has exactly one row per lens (`parse_judgements` refuses a second one); a claim the tech lead
+    judged needs no panel row. A batch without any panel row (the tech lead's own import) is complete as it is."""
+    lenses: dict[str, set] = defaultdict(set)
+    lead: set[str] = set()
+    for j in judgements:
+        if j.labeller_kind == "agent_panel":
+            lenses[j.claim_hash].add(j.lens)
+        else:
+            lead.add(j.claim_hash)
+    if not lenses:
+        return []
+    return [f"{h[:12]} lens {lens}" for h in claim_hashes for lens in LENSES
+            if lens not in lenses.get(h, ()) and not (h in lead and h not in lenses)]
+
+
 def _audit_drawn(claim_hashes: list[str], pct: float = AUDIT_PCT) -> set[str]:
     """A random, reproducible AUDIT_PCT of the agreed claims (ordered by a seeded hash; rounded half up, >= 1)."""
     if not claim_hashes:
@@ -180,8 +198,8 @@ class Consolidated:
 def consolidate(export_lines: list[dict], judgements: list[Judgement], *, set_id: str, set_version: str,
                 policy_sha: Optional[str] = None, audit_pct: float = AUDIT_PCT) -> Consolidated:
     """The rows of one label set version. Panel state per claim: agreed (every lens gave the same class and label and
-    none is unsure), disputed (anything else, or fewer than 3 lenses), audit (an agreed claim in the random draw).
-    A tech-lead judgement is stored as 'final'."""
+    none is unsure), disputed (anything else), audit (an agreed claim in the random draw). A tech-lead judgement is
+    stored as 'final'. A panel batch that lacks a lens for an exported claim is refused (`missing_rows`)."""
     if not cl.valid_set(set_id, set_version):
         raise PanelError(f"bad set {set_id!r} / version {set_version!r}")
     by_hash = {e["claim_hash"]: e for e in export_lines}
@@ -189,6 +207,10 @@ def consolidate(export_lines: list[dict], judgements: list[Judgement], *, set_id
     for j in judgements:
         if j.labeller_kind == "agent_panel":
             panel[j.claim_hash].append(j)
+    gaps = missing_rows(by_hash, judgements)
+    if gaps:
+        more = f" (+{len(gaps) - 20} more)" if len(gaps) > 20 else ""
+        raise PanelError(f"missing rows: {'; '.join(gaps[:20])}{more}")
     states: dict[str, str] = {}
     majority: dict[str, Optional[str]] = {}
     for h, js in panel.items():
