@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 from collections import Counter
+from types import SimpleNamespace
 
 import pytest
 
@@ -143,7 +144,26 @@ async def test_shortcuts_are_followed_once_and_loops_counted():
     by_id = {w.file.id: w for w in res.photos}
     assert set(by_id) == {"i1", "i2", "far"}
     assert by_id["i2"].path == ["to shared"] and by_id["far"].via_shortcut and not by_id["i1"].via_shortcut
+    assert by_id["i2"].via_shortcut      # below a folder shortcut: never taken from the source that holds it
     assert res.skipped == Counter({"shortcut_loop": 1, "shortcut_unreadable": 1, "duplicate_item": 1})
+
+
+@pytest.mark.asyncio
+async def test_a_folder_that_is_another_source_is_not_entered():
+    """A registered source inside this one (a place library inside a country folder) keeps its files: the walk does
+    not enter it, counts it, lists it with its path and stays complete; a folder shortcut into it is not followed."""
+    tree = {"root": [_folder("t", "Zz tours"), _folder("lib", "Photos of Zz"),
+                     DriveFile("s1", "to lib", SHORTCUT_MIME, None, None, shortcut_target="lib2",
+                               shortcut_target_mime=FOLDER_MIME)],
+            "t": [_img("i1", "Zz a.jpg", MD5_A), _folder("deep", "Zz deep")],
+            "deep": [_folder("lib2", "Zz other library")],
+            "lib": [_img("l1", "Zz temple.jpg", MD5_B)], "lib2": [_img("l2", "Zz falls.jpg", MD5_C)]}
+    res = await D.walk_tree(_Drive(tree), "root", max_depth=12, other_sources={"lib", "lib2", "root"})
+    assert {w.file.id for w in res.photos} == {"i1"}
+    assert res.complete and res.skipped["other_source"] == 3
+    assert res.nested_sources == [{"id": "lib", "path": "Photos of Zz"}, {"id": "lib2", "path": "to lib"}]
+    assert sorted(c["id"] for c in res.children) == ["lib", "t"]          # a root still lists the child source
+    assert res.counts()["nested_sources"] == 2
 
 
 # ── the sync ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -347,7 +367,7 @@ async def test_sync_one_source_marks_gone_only_after_a_complete_real_walk(monkey
     from services.jobs import photo_sync_job as J
     seen = {}
 
-    async def fake_walk(client, root_id, *, max_depth, result=None):
+    async def fake_walk(client, root_id, *, max_depth, result=None, other_sources=()):
         res = WalkResult()
         res.photos = [WalkedFile([], _img("i1", "Zz.jpg", MD5_A))]
         res.complete = seen.get("complete", True)
@@ -374,10 +394,44 @@ async def test_sync_one_source_marks_gone_only_after_a_complete_real_walk(monkey
 
 
 @pytest.mark.asyncio
+async def test_the_walk_skips_other_sources_and_the_gone_sweep_spares_their_folders(monkeypatch):
+    """Overlap: the job hands every other source's Drive id to the walk, and a row of this source stored under a
+    folder that is now another source is not marked gone (it moves to that source on its next sync)."""
+    from services.jobs import photo_sync_job as J
+    walked_with = {}
+
+    async def fake_walk(client, root_id, *, max_depth, result=None, other_sources=()):
+        walked_with["others"] = list(other_sources)
+        res = WalkResult()
+        res.photos = [WalkedFile([], _img("i1", "Zz.jpg", MD5_A))]
+        res.nested_sources = [{"id": "inner", "path": "Zz country › Photos of Zz"}]
+        return res
+
+    async def fake_sync(conn, client, s3, **kw):
+        return {"images": 1}
+
+    class _Conn(_JobConn):
+        async def fetch(self, sql, *a):
+            self.calls.append((" ".join(sql.split())[:40], a))
+            return [{"drive_id": "inner"}] if sql == J.OTHER_SOURCES_SQL else []
+    monkeypatch.setattr(D, "walk_tree", fake_walk)
+    monkeypatch.setattr(S, "sync_folder", fake_sync)
+    conn = _Conn()
+    source = {"id": "11111111-2222-3333-4444-555555555555", "drive_id": "root", "label": "Zz", "kind": "auto",
+              "country": "Zzland"}
+    await J.sync_one_source(conn, _Drive({}, files={"root": _folder("root", "Zz")}), None, source, limit=None,
+                            dry_run=False, match_dest=False)
+    assert walked_with["others"] == ["inner"]
+    assert ("SELECT drive_id FROM shared.drive_source", (source["id"],)) in conn.calls
+    gone = next(args for sql, args in conn.calls if sql.startswith("UPDATE shared.place_photo"))
+    assert gone[2] == ["i1"] and gone[3] == ["Zz country › Photos of Zz"]
+
+
+@pytest.mark.asyncio
 async def test_an_empty_walk_never_marks_the_source_gone(monkeypatch):
     from services.jobs import photo_sync_job as J
 
-    async def empty_walk(client, root_id, *, max_depth, result=None):
+    async def empty_walk(client, root_id, *, max_depth, result=None, other_sources=()):
         return WalkResult()
 
     async def fake_sync(conn, client, s3, **kw):
@@ -398,7 +452,7 @@ async def test_a_source_the_reader_key_cannot_open_fails_before_the_walk(monkeyp
     from shared.jobs.registry import NonRetryable
     walks = []
 
-    async def walk(client, root_id, *, max_depth, result=None):
+    async def walk(client, root_id, *, max_depth, result=None, other_sources=()):
         walks.append(root_id)
         return WalkResult()
     monkeypatch.setattr(D, "walk_tree", walk)
@@ -415,7 +469,7 @@ async def test_a_source_the_reader_key_cannot_open_fails_before_the_walk(monkeyp
 async def test_a_failed_walk_records_the_error_on_the_source(monkeypatch):
     from services.jobs import photo_sync_job as J
 
-    async def broken_walk(client, root_id, *, max_depth, result=None):
+    async def broken_walk(client, root_id, *, max_depth, result=None, other_sources=()):
         raise D.DriveError(500, "backendError", "Zz down key=SECRET9")
     monkeypatch.setattr(D, "walk_tree", broken_walk)
     conn = _JobConn()
@@ -436,10 +490,12 @@ def test_source_routes_are_bulk_photo_writes():
     assert {"/admin/photos/sources", "/admin/photos/sources/preview", "/admin/photos/sources/{source_id}",
             "/admin/photos/sources/{source_id}/sync"} <= paths
     assert "gone" in admin_photos.STATUSES
-    # a gone photo is never put back in the catalogue by a folder-wide tour change or the photo sheet
+    # a gone photo is never put back in the catalogue by a folder-wide tour change or the photo sheet, and the
+    # prefilled template never names one (its row would fail the import: PHOTOS_SQL skips gone rows)
     assert "status <> 'gone'" in " ".join(admin_photos.FOLDER_ASSIGN_SQL.split())
-    from services.photos import sheet
+    from services.photos import sheet, sku_report
     assert "p.status <> 'gone'" in sheet.PHOTOS_SQL and "p.status <> 'gone'" in sheet.COVERS_SQL
+    assert "p.status <> 'gone'" in sheet.TEMPLATE_SQL and "p.status <> 'gone'" in sku_report.FOLDERS_SQL
 
 
 @pytest.mark.asyncio
@@ -499,3 +555,104 @@ async def test_preview_suggests_one_country_from_the_folder_name():
     assert await _suggest_country(_C(), "ZZLAND - Zz Trail Travel") == "ZA"
     assert await _suggest_country(_C(), "zz-republic photos") == "ZA"
     assert await _suggest_country(_C(), "Unknown folder") is None
+
+
+# ── the registry is audited ──────────────────────────────────────────────────────────────────────────────────────
+
+class _AuditConn:
+    """One connection of the source routes: the row before the change, the write and the audit insert."""
+
+    def __init__(self, before):
+        self.before, self.executed = before, []
+
+    def transaction(self):
+        return _Tx()
+
+    async def fetchrow(self, sql, *a):
+        return self.before
+
+    async def fetchval(self, sql, *a):
+        self.executed.append((sql, a))
+        return "11111111-2222-3333-4444-777777777777"
+
+    async def execute(self, sql, *a):
+        self.executed.append((sql, a))
+        return "UPDATE 1"
+
+
+class _AuditPool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        conn = self.conn
+
+        class _Acq:
+            async def __aenter__(self):
+                return conn
+
+            async def __aexit__(self, *a):
+                return False
+        return _Acq()
+
+    async def fetchval(self, sql, *a):
+        return 1                                   # the country exists
+
+    async def fetchrow(self, sql, *a):
+        return {"id": a[0] if a else None}         # SOURCES_SQL after the write
+
+
+def _audit_rows(conn):
+    import json
+    return [(a[2], a[4], json.loads(a[5])) for sql, a in conn.executed if "acp_shared.audit_log" in sql]
+
+
+@pytest.mark.asyncio
+async def test_a_source_change_writes_one_audit_row_with_before_and_after(monkeypatch):
+    from api.routers import admin_photo_sources as APS
+    monkeypatch.setattr(APS, "source_row", lambda row: dict(row))
+    before = {"country_iso2": "ZA", "label": "Zz", "kind": "auto", "supplier_hint": None, "active": True}
+    conn = _AuditConn(before)
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_AuditPool(conn))))
+    sid = "11111111-2222-3333-4444-777777777777"
+    await APS.update_source(sid, APS.SourceUpdateRequest(country_iso2="zb", active=False, label="Zz"), req,
+                            x_admin_user_id="zz7")
+    (action, resource_id, details), = _audit_rows(conn)
+    assert action == "photo_source.changed" and resource_id == sid
+    assert details == {"before": {"country_iso2": "ZA", "active": True}, "after": {"country_iso2": "ZB",
+                                                                                     "active": False}}
+    actor = next(a[1] for sql, a in conn.executed if "acp_shared.audit_log" in sql)
+    assert actor == "admin:zz7"
+    assert "audit_log" in conn.executed[-1][0]          # the audit row is the last write of the transaction
+    # a PATCH that changes nothing writes no audit row
+    conn2 = _AuditConn(before)
+    req2 = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_AuditPool(conn2))))
+    await APS.update_source(sid, APS.SourceUpdateRequest(label="Zz"), req2, x_admin_user_id="zz7")
+    assert _audit_rows(conn2) == []
+
+
+@pytest.mark.asyncio
+async def test_adding_a_source_writes_an_audit_row(monkeypatch):
+    from api.routers import admin_photo_sources as APS
+    monkeypatch.setattr(APS, "source_row", lambda row: dict(row))
+    conn = _AuditConn(None)
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_AuditPool(conn))))
+    await APS.create_source(APS.SourceCreateRequest(link="1ZzAbCdEfGhIjKlMnOp_qr", country_iso2="za",
+                                                    label=" Zz library ", kind="place_library"),
+                            req, x_admin_user_id="zz7")
+    (action, resource_id, details), = _audit_rows(conn)
+    assert action == "photo_source.added" and resource_id == "11111111-2222-3333-4444-777777777777"
+    assert details["before"] is None and details["drive_id"] == "1ZzAbCdEfGhIjKlMnOp_qr"
+    assert details["after"]["country_iso2"] == "ZA" and details["after"]["label"] == "Zz library"
+
+
+@pytest.mark.asyncio
+async def test_a_change_of_an_unknown_source_is_404_and_writes_nothing():
+    from fastapi import HTTPException
+
+    from api.routers import admin_photo_sources as APS
+    conn = _AuditConn(None)
+    req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=_AuditPool(conn))))
+    with pytest.raises(HTTPException) as e:
+        await APS.update_source("11111111-2222-3333-4444-777777777777", APS.SourceUpdateRequest(active=True), req)
+    assert e.value.status_code == 404 and conn.executed == []

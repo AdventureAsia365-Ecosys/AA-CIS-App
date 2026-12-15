@@ -34,6 +34,7 @@ type Preview = {
   suggested_kind?: string | null; folders?: number; photos?: number; distinct_md5?: number; sheets?: number;
   max_depth?: number; complete?: boolean; skipped?: Record<string, number>; children?: Child[];
   children_total?: number;
+  nested_sources?: { drive_id: string; path: string; source_id: string; label: string }[];
 };
 
 const BASE = "/api/admin/photos";
@@ -44,12 +45,12 @@ const KIND_LABEL: Record<string, "kindAuto" | "kindTourFolders" | "kindPlaceLibr
 };
 type ReasonKey = "reasonVideo" | "reasonDoc" | "reasonSheet" | "reasonDesktopIni" | "reasonOther" | "reasonOversize" |
   "reasonDecode" | "reasonDepth" | "reasonLoop" | "reasonShortcut" | "reasonElsewhere" | "reasonDuplicate" |
-  "reasonDeferred";
+  "reasonDeferred" | "reasonOtherSource";
 const REASON_LABEL: Record<string, ReasonKey> = {
   video: "reasonVideo", doc: "reasonDoc", sheet: "reasonSheet", desktop_ini: "reasonDesktopIni", other: "reasonOther",
   oversize: "reasonOversize", decode_error: "reasonDecode", depth_limit: "reasonDepth", shortcut_loop: "reasonLoop",
   shortcut_unreadable: "reasonShortcut", shortcut_elsewhere: "reasonElsewhere", duplicate_item: "reasonDuplicate",
-  deferred_cap: "reasonDeferred",
+  deferred_cap: "reasonDeferred", other_source: "reasonOtherSource",
 };
 const JOB_TONE: Record<string, Tone> = { succeeded: "success", failed: "danger", queued: "warning", running: "info" };
 
@@ -230,6 +231,14 @@ function PreviewResult({ preview, onUseChild }: { preview: Preview; onUseChild: 
         <div style={{ fontWeight: 600, color: K.ink }}>{t("readable", preview.name ?? preview.drive_id)}</div>
         {preview.existing && <Callout tone="warning">{t("alreadySource", preview.existing.label)}</Callout>}
         {preview.message && <Callout tone="warning">{preview.message}</Callout>}
+        {!!preview.nested_sources?.length && (
+          <Callout tone="warning" testId="sources-preview-nested">
+            {t("nestedSources")}
+            <ul style={{ margin: `${SPACE.xs} 0 0`, paddingLeft: SPACE.lg }}>
+              {preview.nested_sources.map((n) => <li key={n.drive_id}>{n.path} ({n.label})</li>)}
+            </ul>
+          </Callout>
+        )}
         {preview.is_folder && <FolderCounts preview={preview} onUseChild={onUseChild} />}
       </div>
     </Section>

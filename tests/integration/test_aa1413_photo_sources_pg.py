@@ -4,12 +4,17 @@ SQL needs an integration test). Invented Drive ids ('zz1413…'), countries' tes
   * the sync upsert: a file seen under another source / root / country follows it; a gone row comes back (a
     hand-matched one as matched); the md5 is kept when a download fails;
   * mark_gone: the rows of the source the walk did not see become gone (a rejected row keeps its status and gets
-    gone_at), their cover role is cleared, rows of other sources are untouched;
+    gone_at), their cover role is cleared, rows of other sources are untouched, and a row stored under a folder that
+    is now another source (a path the walk skipped) is not gone;
+  * the photo sheet template never names a gone photo (the prefilled file imports as is: every template row is a
+    row PHOTOS_SQL finds);
   * MD5_STORED_SQL and EXISTING_SQL answer what the sync reads;
   * the routes' SQL: list (SOURCES_SQL with stored / gone counts and the latest job), add (409 on a second add of the
     same folder, 422 on an unknown country), change, deactivate, Sync now (one job per source, a second click returns
-    it), POST /sync by country (both sources of one country).
+    it), POST /sync by country (both sources of one country); every add and change writes one audit row with the
+    values before and after.
 """
+import json
 import os
 import sys
 import uuid
@@ -129,6 +134,37 @@ async def test_mark_gone_and_the_way_back(conn):
 
 
 @pytest.mark.asyncio
+async def test_mark_gone_spares_the_folder_of_another_source(conn):
+    a, root_a = await _source(conn)
+    under, beside, deeper = _did(), _did(), _did()
+    await _upsert(conn, under, root=root_a, source=a, folder="Zz country › Photos of Zz")
+    await _upsert(conn, deeper, root=root_a, source=a, folder="Zz country › Photos of Zz › Zz falls")
+    await _upsert(conn, beside, root=root_a, source=a, folder="Zz country › Photos of Zz old")
+    assert await S.mark_gone(conn, source_id=a, root_id=root_a, seen=[],
+                             skip_paths=("Zz country › Photos of Zz",)) == 1
+    rows = {r["drive_file_id"]: r["gone_at"] for r in await conn.fetch(
+        "SELECT drive_file_id, gone_at FROM shared.place_photo WHERE drive_file_id = ANY($1)", [under, beside, deeper])}
+    assert rows[under] is None and rows[deeper] is None and rows[beside] is not None
+
+
+@pytest.mark.asyncio
+async def test_the_sheet_template_never_names_a_gone_photo(conn):
+    from services.photos import sheet
+    a, root_a = await _source(conn, "LK")
+    kept, gone = _did(), _did()
+    for fid in (kept, gone):
+        await _upsert(conn, fid, root=root_a, source=a, country="Sri Lanka", large="photos/zz/l.webp")
+    await conn.execute("UPDATE shared.place_photo SET file_name = drive_file_id || '.jpg', photo_kind = 'body' "
+                       "WHERE drive_file_id = ANY($1)", [kept, gone])
+    await S.mark_gone(conn, source_id=a, root_id=root_a, seen=[kept])
+    names = {r["file_name"] for r in await conn.fetch(sheet.TEMPLATE_SQL, "Sri Lanka")}
+    assert f"{kept}.jpg" in names and f"{gone}.jpg" not in names
+    # every template row is a photo the import finds (PHOTOS_SQL skips gone rows): the prefilled file imports as is
+    found = {r["file_name"] for r in await conn.fetch(sheet.PHOTOS_SQL, ["sri lanka"])}
+    assert names <= found
+
+
+@pytest.mark.asyncio
 async def test_the_sync_reads(conn):
     a, root_a = await _source(conn)
     fid = _did()
@@ -180,14 +216,21 @@ async def test_add_change_and_sync_a_source(pool, monkeypatch):
     mine = next(s for s in listed["sources"] if s["id"] == got["id"])
     assert mine["job_id"] == first["job_id"] and mine["job_status"] == "queued"
 
-    # POST /sync by country: one job per active source of Sri Lanka (the two seeded ones and this one)
+    # POST /sync by country: one job per active source of Sri Lanka (the seeded tour folders and this one)
     out = await AP.sync(AP.SyncRequest(countries=["Sri Lanka"]), _req(p), x_admin_secret=None,
                         x_admin_user_id="zz1413")
-    assert len(out["jobs"]) >= 3 and out["folders"] == ["Sri Lanka"]
+    assert len(out["jobs"]) >= 2 and out["folders"] == ["Sri Lanka"]
     assert next(j for j in out["jobs"] if j["source_id"] == got["id"])["job_id"] == first["job_id"]
 
-    off = await APS.update_source(got["id"], APS.SourceUpdateRequest(active=False), _req(p))
-    assert off["active"] is False
+    off = await APS.update_source(got["id"], APS.SourceUpdateRequest(active=False, country_iso2="VN"), _req(p),
+                                  x_admin_user_id="zz1413")
+    assert off["active"] is False and off["country"] == "Vietnam"
+    audit = await p.fetch("SELECT actor, action, details FROM acp_shared.audit_log "
+                          "WHERE resource_type = 'drive_source' AND resource_id = $1 ORDER BY id", got["id"])
+    assert [r["action"] for r in audit] == ["photo_source.added", "photo_source.changed", "photo_source.changed"]
+    assert all(r["actor"] == "admin:zz1413" for r in (audit[0], audit[2]))
+    last = json.loads(audit[2]["details"])
+    assert last == {"before": {"country_iso2": "LK", "active": True}, "after": {"country_iso2": "VN", "active": False}}
     with pytest.raises(HTTPException) as none:
         await APS.update_source(str(uuid.uuid4()), APS.SourceUpdateRequest(active=True), _req(p))
     assert none.value.status_code == 404

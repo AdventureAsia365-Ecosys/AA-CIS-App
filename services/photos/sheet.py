@@ -491,7 +491,7 @@ TEMPLATE_SQL = """
            p.valid_until, p.identifiable_person
       FROM shared.place_photo p
       LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
-     WHERE p.country = $1 AND p.status <> 'rejected' AND p.s3_key_small IS NOT NULL
+     WHERE p.country = $1 AND p.status <> 'rejected' AND p.status <> 'gone' AND p.s3_key_small IS NOT NULL
      ORDER BY p.tour_folder NULLS FIRST, p.photo_kind NULLS LAST, p.sort_order NULLS LAST, p.file_name"""
 
 

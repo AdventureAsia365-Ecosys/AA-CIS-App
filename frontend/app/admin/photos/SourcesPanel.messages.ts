@@ -52,6 +52,8 @@ export const SP = defineMessages(
     notReadable: "The system cannot open this link.",
     readable: (name: string) => `Readable: ${name}`,
     alreadySource: (label: string) => `This folder is already a source: ${label}`,
+    nestedSources:
+      "These folders inside it are already sources. This source will not read them: their photos stay with their own source.",
     depth: (n: number) => `Photos up to ${n} folder levels down`,
     counts: (folders: number, photos: number, distinct: number, sheets: number) =>
       `${folders} folders, ${photos} photos (${distinct} different), ${sheets} spreadsheets`,
@@ -87,6 +89,7 @@ export const SP = defineMessages(
     reasonElsewhere: "in another source",
     reasonDuplicate: "listed twice",
     reasonDeferred: "next run",
+    reasonOtherSource: "another source's folder",
   },
   {
     intro:
@@ -135,6 +138,8 @@ export const SP = defineMessages(
     notReadable: "Hệ thống không mở được link này.",
     readable: (name: string) => `Đọc được: ${name}`,
     alreadySource: (label: string) => `Thư mục này đã là một nguồn: ${label}`,
+    nestedSources:
+      "Các thư mục bên trong này đã là nguồn. Nguồn này sẽ không đọc chúng: ảnh của chúng vẫn thuộc nguồn riêng của chúng.",
     depth: (n: number) => `Ảnh nằm sâu tới ${n} tầng thư mục`,
     counts: (folders: number, photos: number, distinct: number, sheets: number) =>
       `${folders} thư mục, ${photos} ảnh (${distinct} ảnh khác nhau), ${sheets} bảng tính`,
@@ -170,5 +175,6 @@ export const SP = defineMessages(
     reasonElsewhere: "thuộc nguồn khác",
     reasonDuplicate: "trùng trong danh sách",
     reasonDeferred: "lượt sau",
+    reasonOtherSource: "thư mục của nguồn khác",
   },
 );

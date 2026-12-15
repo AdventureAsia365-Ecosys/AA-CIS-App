@@ -9,8 +9,12 @@ or the env var `GDRIVE_API_KEY` for local runs. The secret holds either:
 AA-1413 (CIS 541): :func:`walk_tree` reads the whole tree below a source (paged listings, a few folders listed at
 once), down to the setting ``cis.photos.sync_walk_max_depth`` (a deeper folder is counted as ``depth_limit`` and the
 walk is not complete). Shortcuts are followed to their target, each folder read once (a loop is counted as
-``shortcut_loop``). Nothing is skipped silently: every item that is not a photo is counted by reason
-(:func:`skip_reason`: video, doc, sheet, desktop_ini, other). :func:`parse_drive_link` reads the id out of a pasted
+``shortcut_loop``). A folder that is itself another registered source (``other_sources``) is not entered: its files
+belong to that source (counted as ``other_source``, listed in ``nested_sources``; the walk stays complete), so a file is
+never synced by two sources. A photo reached through any shortcut (a file shortcut, or anywhere below a folder
+shortcut) is marked ``via_shortcut``: the sync never takes such a file from the source that holds it. Nothing is
+skipped silently: every item that is not a photo is counted by reason (:func:`skip_reason`: video, doc, sheet,
+desktop_ini, other). :func:`parse_drive_link` reads the id out of a pasted
 Drive link; :meth:`DriveClient.get_file` reads one item's metadata (the Preview's "can the reader key see it").
 """
 from __future__ import annotations
@@ -266,7 +270,7 @@ class DriveClient:
 class WalkedFile:
     path: list[str]          # folder names from the source (excluded) down to the photo's folder
     file: DriveFile
-    via_shortcut: bool = False
+    via_shortcut: bool = False   # reached through a shortcut (to the file, or to a folder above it)
 
 
 @dataclass
@@ -277,6 +281,8 @@ class WalkResult:
     folders: int = 0
     sheets: list[dict] = field(default_factory=list)
     children: list[dict] = field(default_factory=list)   # the source's own child folders (a root source lists them)
+    # folders below this source that are other registered sources: {id, path}; not entered (their own walk reads them)
+    nested_sources: list[dict] = field(default_factory=list)
     skipped: Counter = field(default_factory=Counter)
     max_depth: int = 0                                   # folder levels below the source of the deepest photo
     complete: bool = True
@@ -286,7 +292,7 @@ class WalkResult:
         return {"folders": self.folders, "photos": len(self.photos), "distinct_md5": len(md5s),
                 "photos_without_md5": sum(1 for w in self.photos if not w.file.md5),
                 "sheets": len(self.sheets), "max_depth": self.max_depth, "complete": self.complete,
-                "skipped": dict(sorted(self.skipped.items()))}
+                "nested_sources": len(self.nested_sources), "skipped": dict(sorted(self.skipped.items()))}
 
 
 # technical-constant: Drive listings in flight at once per walk (a source of ~120 folders lists in seconds; well
@@ -297,8 +303,9 @@ LIST_FANOUT = 4
 class _Walker:
     """One walk: the folders and files already seen (loop and duplicate protection) and the result being filled."""
 
-    def __init__(self, client, root_id: str, max_depth: int, res: WalkResult):
+    def __init__(self, client, root_id: str, max_depth: int, res: WalkResult, others: frozenset = frozenset()):
         self.client, self.root_id, self.max_depth, self.res = client, root_id, max_depth, res
+        self.others = others - {root_id}
         self.seen_folders = {root_id}
         self.seen_files: set[str] = set()
         self.complete = True
@@ -316,7 +323,13 @@ class _Walker:
         self.res.photos.append(WalkedFile(path, f, via_shortcut))
         self.res.max_depth = max(self.res.max_depth, len(path))
 
-    def add_folder(self, folder_id: str, path: list[str], nxt: list) -> bool:
+    def add_folder(self, folder_id: str, path: list[str], nxt: list, via_shortcut: bool = False) -> bool:
+        if folder_id in self.others:
+            # another source's folder: its own walk reads it (and its gone sweep); this walk stays complete
+            self.res.skipped["other_source"] += 1
+            if folder_id not in {n["id"] for n in self.res.nested_sources}:
+                self.res.nested_sources.append({"id": folder_id, "path": " › ".join(path)})
+            return False
         if folder_id in self.seen_folders:
             self.res.skipped["shortcut_loop"] += 1
             return False
@@ -326,13 +339,14 @@ class _Walker:
             return False
         self.seen_folders.add(folder_id)
         self.res.folders += 1
-        nxt.append((folder_id, path))
+        nxt.append((folder_id, path, via_shortcut))
         return True
 
-    async def visit(self, parent_id: str, path: list[str], f: DriveFile, nxt: list) -> None:
+    async def visit(self, parent_id: str, path: list[str], f: DriveFile, nxt: list, via_shortcut: bool) -> None:
         name = f.name.strip()
         if f.is_folder:
-            if self.add_folder(f.id, path + [name], nxt) and parent_id == self.root_id:
+            added = self.add_folder(f.id, path + [name], nxt, via_shortcut)
+            if parent_id == self.root_id and (added or f.id in self.others):
                 self.res.children.append({"id": f.id, "name": name})
             return
         if f.is_shortcut:
@@ -340,28 +354,30 @@ class _Walker:
             return
         reason = skip_reason(f)
         if reason is None:
-            self.add_photo(path, f, False)
+            self.add_photo(path, f, via_shortcut)
             return
         self.res.skipped[reason] += 1
         if reason == "sheet":
             self.res.sheets.append({"id": f.id, "name": f.name, "mime_type": f.mime_type, "path": " › ".join(path)})
 
 
-async def walk_tree(client, root_id: str, *, max_depth: int, result: Optional[WalkResult] = None) -> WalkResult:
+async def walk_tree(client, root_id: str, *, max_depth: int, result: Optional[WalkResult] = None,
+                    other_sources=()) -> WalkResult:
     """Every photo below ``root_id`` with its folder path, folder level by level (``LIST_FANOUT`` listings at once).
 
-    ``result`` may be passed in so a caller that stops the walk on a time budget still reads what was seen (it is
-    filled in place; ``complete`` is set false first and back to true only at the end)."""
+    ``other_sources``: the Drive ids of the other registered sources; a folder among them is not entered (listed in
+    ``nested_sources``). ``result`` may be passed in so a caller that stops the walk on a time budget still reads what
+    was seen (it is filled in place; ``complete`` is set false first and back to true only at the end)."""
     res = result if result is not None else WalkResult()
     res.complete = False
-    walker = _Walker(client, root_id, max_depth, res)
-    level: list[tuple[str, list[str]]] = [(root_id, [])]
+    walker = _Walker(client, root_id, max_depth, res, frozenset(other_sources))
+    level: list[tuple[str, list[str], bool]] = [(root_id, [], False)]
     while level:
-        listed = await asyncio.gather(*(walker.listing(fid) for fid, _ in level))
-        nxt: list[tuple[str, list[str]]] = []
-        for (folder_id, path), children in zip(level, listed):
+        listed = await asyncio.gather(*(walker.listing(fid) for fid, _, _ in level))
+        nxt: list[tuple[str, list[str], bool]] = []
+        for (folder_id, path, via), children in zip(level, listed):
             for f in sorted(children, key=lambda x: (x.name, x.id)):
-                await walker.visit(folder_id, path, f, nxt)
+                await walker.visit(folder_id, path, f, nxt, via)
         level = nxt
     res.complete = walker.complete
     return res
@@ -373,7 +389,7 @@ async def _follow_shortcut(client, f: DriveFile, path, res: WalkResult, add_phot
         res.skipped["shortcut_unreadable"] += 1
         return
     if f.shortcut_target_mime == FOLDER_MIME:
-        add_folder(target, path + [f.name.strip()], nxt)
+        add_folder(target, path + [f.name.strip()], nxt, True)
         return
     try:
         real = await client.get_file(target)
@@ -381,7 +397,7 @@ async def _follow_shortcut(client, f: DriveFile, path, res: WalkResult, add_phot
         res.skipped["shortcut_unreadable"] += 1
         return
     if real.is_folder:
-        add_folder(real.id, path + [f.name.strip()], nxt)
+        add_folder(real.id, path + [f.name.strip()], nxt, True)
     elif real.is_shortcut:
         res.skipped["shortcut_loop"] += 1         # a shortcut to a shortcut is not followed twice
     elif skip_reason(real) is None:

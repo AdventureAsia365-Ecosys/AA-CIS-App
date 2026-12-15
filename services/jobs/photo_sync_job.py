@@ -15,9 +15,10 @@ Drive id (the seed holds the seven old folders).
 The run: read the source (and its country's name), walk the whole tree (drive.walk_tree, depth = setting
 cis.photos.sync_walk_max_depth), sync the photos (per-run download cap = setting cis.photos.sync_max_new_per_run),
 then — only after a COMPLETE walk, not a trial (limit) and not a dry run — mark the source's files the walk no longer
-saw as gone. The source row gets last_walk_at / last_ok_at / last_error and the run's counts (the Sources page). A
-failed walk writes nothing but last_walk_at and last_error. Jobs of this kind run up to
-cis.photos.sync_max_parallel_sources at once (the worker reads the cap on every claim: JobKind.concurrency_cap).
+saw as gone. The walk does not enter a folder that is another registered source (its rows below that folder are not
+gone: they move to that source on its next sync). The source row gets last_walk_at / last_ok_at / last_error and the
+run's counts (the Sources page). A failed walk writes nothing but last_walk_at and last_error. Jobs of this kind run
+up to cis.photos.sync_max_parallel_sources at once (the worker reads the cap on every claim: JobKind.concurrency_cap).
 
 AA-844: a daily schedule (AA-CIS-Infra ops-probe Lambda, 21:00 UTC = 04:00 ICT) calls POST /admin/photos/sync/schedule
 -> enqueue_scheduled(): one incremental job per active source, idempotency key photo_sync:<source_id>:<day> (two
@@ -53,6 +54,9 @@ SOURCE_SQL = """
       FROM shared.drive_source s JOIN shared.countries c ON c.iso2 = s.country_iso2
      WHERE s.id = $1::uuid"""
 SOURCE_BY_DRIVE_SQL = "SELECT id::text AS id FROM shared.drive_source WHERE drive_id = $1"
+# The Drive ids of every other source (active or not): a walk never enters another source's folder (one file, one
+# source).
+OTHER_SOURCES_SQL = "SELECT drive_id FROM shared.drive_source WHERE id <> $1::uuid"
 SOURCE_DONE_SQL = """
     UPDATE shared.drive_source SET last_walk_at = now(), last_ok_at = now(), last_error = NULL, counts = $2::jsonb,
            updated_at = now()
@@ -116,7 +120,8 @@ async def _gone(conn, source: dict, walked, *, limit, dry_run) -> tuple[int, Opt
     if not walked.photos:
         return 0, "empty_walk"
     return await mark_gone(conn, source_id=source["id"], root_id=source["drive_id"],
-                           seen=[w.file.id for w in walked.photos]), None
+                           seen=[w.file.id for w in walked.photos],
+                           skip_paths=tuple(n["path"] for n in walked.nested_sources)), None
 
 
 async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int], dry_run: bool, match_dest: bool,
@@ -128,7 +133,9 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
     scale = await policy.scale_policy()
     try:
         await _check_readable(client, source["drive_id"])
-        walked = await walk_tree(client, source["drive_id"], max_depth=scale.walk_max_depth)
+        # every other registered source (active or not) owns its own folder: this walk does not enter it
+        others = [r["drive_id"] for r in await conn.fetch(OTHER_SOURCES_SQL, source["id"])]
+        walked = await walk_tree(client, source["drive_id"], max_depth=scale.walk_max_depth, other_sources=others)
         res = await sync_folder(conn, client, s3, country=source["country"], root_id=source["drive_id"],
                                 limit=limit, dry_run=dry_run, match_destinations=match_dest, progress=progress,
                                 source_id=source["id"], kind=source["kind"], walked=walked,

@@ -52,6 +52,20 @@ Dev first; readiness requires 541.
   daily run take the same advisory lock (`photo_sync_job.SCHEDULE_LOCK`), so a source never gets two jobs at once.
   (3) A gone photo is never put back in the catalogue by hand: the assign route refuses to match it (409; reject
   still works), the folder-wide tour change and the photo sheet skip gone rows.
+- **Second review fixes (S313).** (1) **Overlapping sources.** The unique `drive_id` guards only a source's own
+  folder, so a source inside another one (a place library inside a country folder) would be walked by both and its
+  rows would flip source, country and sheet facts every night. Now the job hands every other registered source's
+  Drive id (active or not) to `walk_tree(other_sources=...)`: such a folder is not entered (counted `other_source`,
+  listed in `WalkResult.nested_sources` with its path; the walk stays complete), and `mark_gone(skip_paths=...)` spares
+  this source's rows stored under that path (they move to the inner source on its next sync). Every photo reached
+  through a folder shortcut is now `via_shortcut` too (only file shortcuts were), so `_keep_own_sources` covers it.
+  The Preview lists the folders inside the link that are already sources (warning callout). (2) **The registry is
+  audited.** POST and PATCH `/sources` write one `acp_shared.audit_log` row in the same transaction
+  (`photo_source.added` / `photo_source.changed`, resource `drive_source`, actor `admin:<id>`, details before / after
+  of the changed columns; a PATCH that changes nothing writes none). No `updated_by` column: the audit row is the
+  record. (3) The photo sheet template and the folder report (`sku_report.FOLDERS_SQL`) skip gone rows, so the
+  prefilled template imports as is. (4) The seed holds only the seven old folders (public repo); the five other
+  CON-44 folders are added on the Sources page after deploy (live step).
 
 ## Changed
 
@@ -78,6 +92,12 @@ Dev first; readiness requires 541.
 - Tests: `tests/unit/test_aa1413_drive_sources.py`, `tests/integration/test_aa1413_photo_sources_pg.py`; the schedule,
   upsert and credit tests follow the new shapes; snapshots (route policy, role matrix, openapi).
 - `docs/context/data-places-settings.md` (photos paragraph).
+- Second review fixes: `services/photos/drive.py` (`other_sources`, `nested_sources`, shortcut flag carried down a
+  folder shortcut), `services/photos/sync.py` (`mark_gone` `skip_paths`, `MARK_GONE_SQL` $4),
+  `services/jobs/photo_sync_job.py` (`OTHER_SOURCES_SQL`), `api/routers/admin_photo_sources.py` (audit rows, Preview
+  `nested_sources`), `services/acp_shared/audit_log.py` (`PlatformAuditAction.PHOTO_SOURCE_ADDED` / `_CHANGED`),
+  `services/photos/sheet.py` (`TEMPLATE_SQL`), `services/photos/sku_report.py`, `SourcesPanel.tsx` (+ messages); unit
+  and integration tests for each.
 - Review fixes: `services/jobs/photo_sync_job.py` (`_check_readable`, `_gone`, `SCHEDULE_LOCK`),
   `services/photos/sources.py` (the shared lock), `api/routers/admin_photos.py` (assign / FOLDER_ASSIGN_SQL skip gone),
   `services/photos/sheet.py` (PHOTOS_SQL / COVERS_SQL skip gone); unit tests for each.
@@ -97,9 +117,13 @@ Dev first; readiness requires 541.
 - A shortcut to a folder the reader key cannot open lists as empty (Drive does not refuse it): photos stored
   through such a shortcut become gone after the next complete walk. Only a shortcut; the source itself is checked.
 
-- Live check after deploy: Sources lists 12 rows (the seven old folders are seven of the twelve CON-44 folders, not 19
-  sources); a Laos Preview shows depth 4; Sync now on Pakistan stores 328 rows with about 136 downloads (the rest
-  reused by md5), Thailand 92 rows.
+- Live check after deploy: Sources lists the 7 seeded rows; staff add the five other CON-44 folders (Laos, Pakistan,
+  the place libraries of Sri Lanka, Thailand and Vietnam) by pasting their links from the board (never in the repo:
+  a link-shared folder opens with its id), giving 12; a Laos Preview shows depth 4; Sync now on Pakistan stores 328
+  rows with about 136 downloads (the rest reused by md5), Thailand 92 rows.
+- A row of an outer source stored under a folder that later became its own source stays with the outer source until
+  the inner source's sync sees it (then it moves); a file deleted from that folder before then keeps its row (not
+  marked gone by either source). Rare and harmless (the photo was already in the catalogue).
 - The first run of each old source writes the md5 of its unchanged rows (no download) and backfilled sources; files
   already deleted in Drive since their sync become gone then.
 - `docs/ops/job-kinds.md` (root) lists photo_sync concurrency 1: now 6 at most, the setting in force (default 2).

@@ -573,13 +573,17 @@ MARK_GONE_SQL = """
            photo_kind = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE photo_kind END,
            sort_order = CASE WHEN photo_kind IN ('tour_cover', 'country_cover') THEN NULL ELSE sort_order END
      WHERE (drive_source_id = $1::uuid OR (drive_source_id IS NULL AND drive_root_id = $2))
-       AND NOT (drive_file_id = ANY($3::text[])) AND gone_at IS NULL"""
+       AND NOT (drive_file_id = ANY($3::text[])) AND gone_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM unnest($4::text[]) AS x(prefix)
+                        WHERE folder_path = x.prefix OR starts_with(folder_path, x.prefix || ' › '))"""
 
 
-async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str]) -> int:
+async def mark_gone(conn, *, source_id: str, root_id: str, seen: list[str], skip_paths: tuple = ()) -> int:
     """Soft-delete the files of a source a COMPLETE walk no longer saw (caller's duty: never after an incomplete walk,
-    a limited trial run or a dry run). Returns the rows changed."""
-    res = await conn.execute(MARK_GONE_SQL, source_id, root_id, seen)
+    a limited trial run or a dry run). ``skip_paths``: folder paths the walk did not enter because they are other
+    registered sources (WalkResult.nested_sources); a row of this source stored under one of them is not gone, it
+    moves to that source on that source's next sync. Returns the rows changed."""
+    res = await conn.execute(MARK_GONE_SQL, source_id, root_id, seen, list(skip_paths))
     return int(res.split()[-1])
 
 
