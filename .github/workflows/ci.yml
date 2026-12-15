@@ -275,6 +275,13 @@ jobs:
             --cov-report= \
             --junitxml="junit-unit-$SHARD.xml" -o junit_family=xunit1
 
+      # AA-1425 (lessons S311 / S313): GitHub may cut a long shard log (it stopped at "0%" in #1877) and the shard
+      # was rerun as "runner died" while the failure sat in the junit report. On a red shard, name every failed test
+      # as an annotation + in the step summary, which survive any log truncation.
+      - name: Name the failed tests from the junit report
+        if: failure()
+        run: python3 .github/scripts/ci_shards.py failures --title "unit failure" --summary "$GITHUB_STEP_SUMMARY" "junit-unit-$SHARD.xml"
+
       - name: Upload the shard's coverage data and junit report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -510,6 +517,10 @@ jobs:
           echo "Integration shard $SHARD/$INTEGRATION_SHARDS: ${#FILES[@]} test files"
           pytest "${FILES[@]}" -v --tb=short -p no:cacheprovider \
             --junitxml="junit-integration-$SHARD.xml" -o junit_family=xunit1
+
+      - name: Name the failed tests from the junit report
+        if: failure()
+        run: python3 .github/scripts/ci_shards.py failures --title "integration failure" --summary "$GITHUB_STEP_SUMMARY" "junit-integration-$SHARD.xml"
 
       - name: Upload the shard's junit report
         if: ${{ !cancelled() }}

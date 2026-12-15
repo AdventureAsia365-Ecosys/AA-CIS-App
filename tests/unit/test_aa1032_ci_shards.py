@@ -356,3 +356,54 @@ def test_unit_shards_run_longest_first_in_that_order_on_four_shards():
     assert "--no-loadscope-reorder" in run
     assert int(shard["env"]["UNIT_SHARDS"]) == 4
     assert int(_ci()["jobs"]["test-unit"]["env"]["UNIT_SHARDS"]) == 4
+
+
+# ── AA-1425 (lessons S311 / S313): a red shard names its failed tests from the junit report ───────────────────────
+
+JUNIT_RED = """<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="pytest" tests="3">
+<testcase classname="tests.unit.test_widget" name="test_ok" file="tests/unit/test_widget.py" time="0.1"/>
+<testcase classname="tests.unit.test_widget" name="test_order" file="tests/unit/test_widget.py" time="0.2">
+<failure message="AssertionError: assert ['b', 'a'] == ['a', 'b']&#10;second line">trace</failure></testcase>
+<testcase classname="tests.unit.test_gadget" name="test_setup" file="tests/unit/test_gadget.py" time="0.0">
+<error message="fixture 'db' not found">trace</error></testcase>
+</testsuite></testsuites>"""
+
+
+def test_failures_names_each_failed_test_as_an_annotation_and_in_the_summary(tmp_path):
+    report = tmp_path / "junit-unit-1.xml"
+    report.write_text(JUNIT_RED)
+    summary = tmp_path / "summary.md"
+    p = _cli("failures", "--title", "unit failure", "--summary", str(summary), str(report))
+    assert p.returncode == 0, p.stderr
+    lines = p.stdout.splitlines()
+    assert lines == [
+        "::error title=unit failure::tests.unit.test_widget::test_order (failure): "
+        "AssertionError: assert ['b', 'a'] == ['a', 'b']",
+        "::error title=unit failure::tests.unit.test_gadget::test_setup (error): fixture 'db' not found",
+    ]
+    text = summary.read_text()
+    assert "unit failure: 2 test(s)" in text and "`tests.unit.test_widget::test_order` (failure)" in text
+
+
+def test_failures_is_silent_on_a_green_report_and_warns_without_one(tmp_path):
+    report = tmp_path / "junit-unit-2.xml"
+    report.write_text(JUNIT_RED.split("<testcase classname=\"tests.unit.test_widget\" name=\"test_order\"")[0]
+                      + "</testsuite></testsuites>")
+    summary = tmp_path / "summary.md"
+    p = _cli("failures", "--summary", str(summary), str(report))
+    assert p.returncode == 0 and p.stdout == "" and not summary.exists()
+    p = _cli("failures", str(tmp_path / "missing.xml"))
+    assert p.returncode == 0 and p.stdout.startswith("::warning") and "no junit report" in p.stdout
+
+
+def test_ci_names_failed_tests_on_a_red_unit_and_integration_shard():
+    jobs = yaml.safe_load(CI.read_text())["jobs"]
+    for job, report in (("test-unit-shard", "junit-unit-$SHARD.xml"),
+                        ("test-integration-shard", "junit-integration-$SHARD.xml")):
+        steps = jobs[job]["steps"]
+        names = [s.get("name", "") for s in steps]
+        i = names.index("Name the failed tests from the junit report")
+        step = steps[i]
+        assert step["if"] == "failure()" and "ci_shards.py failures" in step["run"] and report in step["run"]
+        assert "GITHUB_STEP_SUMMARY" in step["run"]
+        assert i > next(k for k, s in enumerate(steps) if "--junitxml" in (s.get("run") or ""))

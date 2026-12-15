@@ -12,6 +12,7 @@ so the split is a pure function of (files on disk, durations file, N): no shard 
     python3 .github/scripts/ci_shards.py durations --out new.json junit-1.xml junit-2.xml ...    # refresh weights
     python3 .github/scripts/ci_shards.py durations --prefix tests/integration/ --out new.json ...  # suite's own rootdir
     python3 .github/scripts/ci_shards.py files --shards 1 --index 1 --shuffle 1234 tests/integration  # nightly order
+    python3 .github/scripts/ci_shards.py failures --title "unit failure" --summary "$GITHUB_STEP_SUMMARY" junit-unit-1.xml
 
 Rules:
 - Files are those pytest collects by default (``test_*.py`` / ``*_test.py``) under the given roots, minus
@@ -39,6 +40,12 @@ Rules:
 - junit paths are relative to pytest's rootdir, which is the nearest ini file above the test files: a suite with its
   own ``pytest.ini`` (CIS ``tests/integration``) writes ``file="test_x.py"``. ``durations --prefix tests/integration/``
   puts such paths back under the cwd-relative names ``discover`` returns (a path that already has it is kept).
+
+- ``failures`` (AA-1425, lessons S311 / S313: a red shard whose log GitHub cut at "0%" was rerun as "runner died"
+  while the real failure sat in its junit artifact) prints one ``::error`` annotation per failed / errored test case
+  of the junit reports (``<classname>::<name>: <first line of the message>``) and appends the same list to the step
+  summary; annotations and the summary survive any log truncation (``gh run view`` shows them). A green report prints
+  nothing; a missing report says so.
 
 Standard library only (runs before any install).
 """
@@ -214,6 +221,26 @@ def junit_durations(reports: list[str], prefix: str = "") -> dict[str, float]:
     return dict(sorted(out.items()))
 
 
+def junit_failures(reports: list[str]) -> list[tuple[str, str, str]]:
+    """(test id, kind "failure" | "error", first line of the message) per failed or errored junit test case."""
+    out = []
+    for report in reports:
+        for case in ET.parse(report).getroot().iter("testcase"):
+            for kind in ("failure", "error"):
+                el = case.find(kind)
+                if el is None:
+                    continue
+                msg = (el.get("message") or el.text or "").strip().splitlines()
+                test_id = "::".join(x for x in (case.get("classname"), case.get("name")) if x)
+                out.append((test_id or "?", kind, (msg[0] if msg else "")[:300]))
+    return out
+
+
+def _annotation(text: str) -> str:
+    """GitHub workflow-command escaping of an annotation message."""
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -238,7 +265,26 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--prefix", default="",
                    help="folder prepended to junit paths that lack it (the suite's pytest rootdir, e.g. tests/integration/)")
     d.add_argument("reports", nargs="+")
+    f = sub.add_parser("failures")
+    f.add_argument("--title", default="test failure", help="annotation title")
+    f.add_argument("--summary", default="", help="file to append the markdown list to ($GITHUB_STEP_SUMMARY)")
+    f.add_argument("reports", nargs="+")
     args = ap.parse_args(argv)
+
+    if args.cmd == "failures":
+        reports = [r for r in args.reports if Path(r).is_file()]
+        if not reports:
+            print(f"::warning title={args.title}::no junit report ({', '.join(args.reports)}): pytest stopped before "
+                  "writing one; read the step log")
+            return 0
+        failed = junit_failures(reports)
+        for test_id, kind, msg in failed:
+            print(f"::error title={args.title}::{_annotation(f'{test_id} ({kind}): {msg}')}")
+        if failed and args.summary:
+            with open(args.summary, "a", encoding="utf-8") as fh:
+                fh.write(f"### {args.title}: {len(failed)} test(s)\n\n")
+                fh.writelines(f"- `{t}` ({k}): {m}\n" for t, k, m in failed)
+        return 0
 
     if args.cmd == "durations":
         reports = [r for r in args.reports if Path(r).is_file()]
