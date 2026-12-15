@@ -37,7 +37,7 @@ AA-CIS-App. This change implements them. Line numbers are those of the lessons l
 | 182, 296, 317, 438 | `workflow_lint.py` WL9, WL10, WL11, WL8 |
 | 211 | `tests/unit/test_aa1425_integration_clock_lint.py` (nine grandfathered modules) |
 | 229 | the throwaway Postgres of `pre-push.sh --integration` runs in UTC and is refused otherwise |
-| 361 | `panel.missing_rows`: a panel batch without every lens per claim is refused |
+| 361 | `panel.missing_rows`: a panel batch without every lens per claim is refused; `importer.build_payload` keeps every export line of a panel file, so a claim no lens judged is refused too |
 | 374 | `tests/unit/test_aa737_worker_sizing.py` |
 | 375 | `_SingleConnAsPool` (moved to `services/export/single_conn.py`) refuses use by a second task |
 | 378 | already guarded (see Decisions) |
@@ -59,5 +59,6 @@ AA-CIS-App. This change implements them. Line numbers are those of the lessons l
   AA-Booking, AA-Partner, AA-TripPlanner-Web and AA-CIS-Infra still have to follow. Booking and Partner have the same
   WL8 hit in "Classify" and in their rollback steps.
 - `frontend/lib/noUuidInputs.test.mjs` keeps one open input: Places > Cards asks for a tour UUID; it needs a tour picker.
-- A claim label import with panel rows must carry all three lenses of every exported claim; a tech-lead-only import is
-  unchanged.
+- A claim label import with panel rows must carry all three lenses of every exported claim, through `cli import`,
+  `cli payload` and the API; a tech-lead-only import is unchanged. The API can only check the export lines it receives:
+  `cli payload` sends the whole export of a panel file, a payload built another way must do the same.

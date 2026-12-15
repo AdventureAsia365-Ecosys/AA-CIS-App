@@ -123,15 +123,17 @@ def check_line(line: dict) -> Optional[str]:
 
 def build_payload(export_lines: Iterable[dict], judgements: Iterable[dict], *, set_id: str, set_version: str,
                   dry_run: bool = True) -> dict:
-    """The import payload: the judgement lines as given and the slim export lines of the claims they judge (an export
-    line nobody judged is left out: the consolidation only reads judged claims, and their audit draw is the same)."""
+    """The import payload: the judgement lines as given and the slim export lines they need. A tech-lead import carries
+    only the claims it judges. A file with panel rows carries every export line, so a claim that all three lenses
+    skipped reaches `consolidate_payload` and is refused there (AA-1425, GRD-11) instead of leaving the set unseen."""
     if not cl.valid_set(set_id, set_version):
         raise pn.PanelError(f"bad set {set_id!r} / version {set_version!r}")
     js = [dict(j) for j in judgements]
     judged = {str(j.get("claim_hash") or "") for j in js}
+    panel_batch = any((j.get("labeller_kind") or "agent_panel") == "agent_panel" for j in js)
     export, dropped = [], 0
     for e in export_lines:
-        if e.get("claim_hash") in judged:
+        if panel_batch or e.get("claim_hash") in judged:
             line, gone = clean_refs(slim_line(e))
             export.append(line)
             dropped += bool(gone)

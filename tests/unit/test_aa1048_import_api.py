@@ -46,16 +46,55 @@ def _payload(dry_run=True, **kw):
 # ── payload and line checks ─────────────────────────────────────────────────────────────────────────────────────────
 
 
-def test_payload_keeps_only_judged_claims_and_slim_keys():
+def _lead(line):
+    return {"claim_hash": line["claim_hash"], "labeller_kind": "tech_lead", "class": "fact.number", "label": "ok",
+            "reason": "invented"}
+
+
+def test_payload_has_slim_keys_and_a_tech_lead_import_keeps_only_its_claims():
     lines = _export()
-    js = [j for j in _panel(lines) if j["claim_hash"] != lines[-1]["claim_hash"]]
-    body = importer.build_payload(lines, js, set_id=SET, set_version="1.0.0")
+    body = importer.build_payload(lines, _panel(lines), set_id=SET, set_version="1.0.0")
     assert body["dry_run"] is True and body["schema"] == importer.PAYLOAD_SCHEMA
-    assert len(body["export"]) == len(lines) - 1
+    assert len(body["export"]) == len(lines)
     for e in body["export"]:
         assert set(e) <= set(importer.EXPORT_KEYS)
         assert "source_text" not in e and "field_text" not in e and "context" not in e
         assert importer.check_line(e) is None
+    lead = importer.build_payload(lines, [_lead(lines[1])], set_id=SET, set_version="1.0.0")
+    assert [e["claim_hash"] for e in lead["export"]] == [lines[1]["claim_hash"]]
+    cons = importer.consolidate_payload(lead["export"], lead["judgements"], set_id=SET, set_version="1.0.0")
+    assert len(cons.rows) == 1 and cons.problems == []
+
+
+def test_a_claim_all_three_lenses_skipped_refuses_the_payload():
+    """AA-1425 (GRD-11): the claim stays in the payload of a panel file, so the consolidation (the CLI and the API run
+    the same one) refuses it; it was dropped from the export before and left the set unseen."""
+    lines = _export()
+    gone = lines[1]["claim_hash"]
+    js = [j for j in _panel(lines) if j["claim_hash"] != gone]
+    body = importer.build_payload(lines, js, set_id=SET, set_version="1.0.0")
+    with pytest.raises(pn.PanelError, match=f"missing rows: {gone[:12]} lens source; .*promise; .*skeptic$"):
+        importer.consolidate_payload(body["export"], body["judgements"], set_id=SET, set_version="1.0.0")
+    # the tech lead judged that claim in the same file: nothing is missing
+    body = importer.build_payload(lines, js + [_lead(lines[1])], set_id=SET, set_version="1.0.0")
+    cons = importer.consolidate_payload(body["export"], body["judgements"], set_id=SET, set_version="1.0.0")
+    assert len({r["claim_hash"] for r in cons.rows}) == len(lines) and cons.problems == []
+
+
+def test_cli_payload_writes_no_file_for_an_incomplete_panel(tmp_path):
+    import argparse
+
+    from scripts.aa1048 import cli
+
+    lines = _export()
+    js = [j for j in _panel(lines) if j["claim_hash"] != lines[0]["claim_hash"]]
+    (tmp_path / "x.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
+    (tmp_path / "p.jsonl").write_text("".join(json.dumps(x) + "\n" for x in js))
+    ns = argparse.Namespace(export=str(tmp_path / "x.jsonl"), panel=str(tmp_path / "p.jsonl"), set=SET,
+                            version="1.0.0", apply=False, out=str(tmp_path / "out.json"))
+    with pytest.raises(pn.PanelError, match="missing rows"):
+        cli.cmd_payload(ns)
+    assert not (tmp_path / "out.json").exists()
 
 
 def test_payload_refuses_a_bad_set_and_too_many_lines(monkeypatch):
