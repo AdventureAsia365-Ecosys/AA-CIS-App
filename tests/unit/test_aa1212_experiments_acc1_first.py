@@ -111,5 +111,5 @@ def test_the_w5_pinned_chain_fires_on_its_registered_candidate_not_the_new_defau
     p = wi.pinned("aa1048-two-step-v7")
     fire = wi.fire_instrument(p)
     assert (fire.model_key, fire.connection) == (p.model_key, p.connection) and fire.mode == "extraction"
-    assert wi.fire_instrument().id == fire.id == wi.instruments(p)["fire"].id
+    assert wi.fire_instrument(p).id == fire.id == wi.instruments(p)["fire"].id
     assert fire.id != fp.FIRE_INSTRUMENT                                           # new fires run on acc1

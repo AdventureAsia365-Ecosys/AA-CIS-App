@@ -58,6 +58,10 @@ connection, app and model; there is no extra alert for experiments.
 - A run that was registered or recorded keeps the instrument it recorded: the AA-1048 two-step registrations v5 to v7
   and the W5 pinned chain (`aa1048-two-step-v7`) stay on the OpenAI API twin, and a votes file or fire report of an
   older run is read without a flag (the reader falls back to the instrument those runs used).
+- A new run on a registered chain uses its route sibling (`services/writer_proof/instrument.py` `SIBLINGS`): the same
+  registration file, prompts and votes on `gpt-6-luna@acc1`, under its own instrument id and judge version. The weekly
+  golden eval (`services/writer_proof/weekly_plan.json`) judges with `aa1048-two-step-v7-acc1` since AA-1212 (tech lead
+  S313); its first week on the sibling stores a new baseline per writer (verdict `baseline_set`).
 - Naming the twin for a new paid run (`--candidate gpt-6-luna-openai@openai-direct`, `--judge-model
   gpt-6-luna-openai`, or `CLAIM_SHADOW_INSTRUMENT`) needs the tech lead's yes first.
 - Check after a run (read only): its `shared.llm_call_log` rows on the run's stage show `account` `acc1` (a Bedrock

@@ -6,8 +6,12 @@ services/jobs/golden_weekly_job.py.
 Why. The W5 writer proofs (services/writer_proof, AA-1051) measured each writer once on a fixed GATE sample. Nothing
 measured the current writers again, so a writer that starts to invent facts was only seen in production. Once per ISO
 week the job regenerates a few FIXED golden samples per writer (the tour rewrite `a1`, the agency tour writer `t2`,
-the blog writer `t9_blog`) with today's writers, judges each output with the pinned claim instrument the proofs used
-(instrument.py, aa1048-two-step-v7), and compares the flagged claims per sample with the stored baseline.
+the blog writer `t9_blog`) with today's writers, judges each output with the pinned claim instrument the proofs used,
+run on GPT-6 Luna on Bedrock acc1 (instrument.py, the route sibling aa1048-two-step-v7-acc1 of the proofs'
+aa1048-two-step-v7: same registration, prompts and votes; AA-1212, tech lead S313), and compares the flagged claims per
+sample with the stored baseline. The sibling's judge_version is not v7's, so the W5 proof rows (judged by v7 on the
+OpenAI API twin) never pair with a weekly row: since the switch every writer's baseline is a weekly one, and the first
+week on the sibling stores it (verdict `baseline_set`).
 
 Plan (weekly_plan.json, reviewed in a PR, never edited by a run): per writer 10 sample ids, chosen once by a seeded
 hash of the ids of its baseline pre-registration's GATE sample; the run takes the first
