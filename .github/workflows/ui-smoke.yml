@@ -101,7 +101,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Playwright browser (chromium)
-        run: npx playwright install --with-deps chromium
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
+          npx playwright install --with-deps chromium
 
       # AA-816 S2 path: no session here (the @staff specs run in job smoke-staff).
       - name: Run the public UI smoke project (no session)
@@ -237,7 +239,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Playwright browser (chromium)
-        run: npx playwright install --with-deps chromium
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
+          npx playwright install --with-deps chromium
 
       # `smoke` pulls in `smoke-setup` (the Cognito sign-in); `smoke-public` runs on the same host without a session.
       - name: Run the signed-in UI smoke (+ the public specs)

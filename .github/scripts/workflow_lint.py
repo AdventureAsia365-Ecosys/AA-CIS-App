@@ -37,9 +37,29 @@ Each rule comes from a CI incident written in the root lessons log:
                        composite actions; `--skip` does not turn it off (the org setting refuses a tag pin whatever
                        this script says).
 
+  WL8 exit-code        In a `run:` of the default shell (`bash -e`) or `shell: bash`, without `set +e`, no `X=$?` after
+                       a command (`cmd > log` then `STATUS=$?`, or `cmd; STATUS=$?`): a failing command ends the step
+                       before the line runs, so the log it was kept for is never printed (Migration preflight
+                       "Classify" showed only "exit code 14", S281). Write `STATUS=0` and `cmd > log || STATUS=$?`.
+  WL9 install-gate     In a job with an npm install step, a step that runs an installed tool (npm run / npx / eslint /
+                       vitest / tsc) under `if:` with `!cancelled()` or `always()` also names a step
+                       (`steps.install.outcome == 'success'`): otherwise it runs after a failed or skipped install and
+                       "eslint: not found" hides the step that really failed (Kit consumers, S257).
+  WL10 npm-exact       A step that runs a bare `npm install` where git tracks no package-lock.json needs exact versions
+                       in that directory's package.json (no ^, ~, *, x or range): an unpinned @playwright/test would
+                       change on its own between two runs.
+  WL11 apt-retries     A job that runs `apt-get install/update` or `playwright install --with-deps` (it runs apt)
+                       sets apt retries first: `-o Acquire::Retries=3` on the apt-get call, or an earlier step writing
+                       `Acquire::Retries "3";` under /etc/apt/apt.conf.d/ (a mirror hiccup is apt exit 100, not a
+                       finding about the PR).
+
+WL7 is gh-api-content (no file body in a `gh api` argument), so far only in the AA-CIS-Infra copy; WL8-WL11 (AA-1425,
+S313) start in AA-CIS-App. The number stays reserved until the copies are merged.
+
 The workflow `Workflow Lint` runs this next to a pinned actionlint. Stdlib + PyYAML.
 Run: python3 -B .github/scripts/workflow_lint.py [--skip WL1[,WL2]] [WORKFLOW.yml ...]
-     (default: every .github/workflows file, then every .github/actions/*/action.yml for WL5 and WL6)
+     (default: every .github/workflows file, then every .github/actions/*/action.yml for WL5, WL6,
+     WL8 and WL11)
 Exit 0 = clean, 1 = findings (one line each: file:job:rule message), 2 = a workflow does not parse.
 
 One file, the same in every repo (AA-CIS-Infra first, vendored into the root, AA-CIS-App, AA-Booking, AA-Partner and
@@ -50,6 +70,7 @@ step for the tech lead); a shell comment inside a `run:` is never a use; a `work
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -87,6 +108,16 @@ SHA_PINNED = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_./-]+)?
 DOCKER_DIGEST = re.compile(r"^docker://[^@\s]+@sha256:[0-9a-f]{64}$")
 USES_LINE = re.compile(r"^\s*(?:-\s*)?uses:\s*['\"]?([^'\"\s#]+)['\"]?(.*)$")
 TAG_COMMENT = re.compile(r"^\s+#\s*(v?\d+(?:\.\d+)*)\b")
+EXIT_LINE = re.compile(r"^\s*(?:local\s+|export\s+)?(\w+)=\$\?\s*(?:[;#].*)?$")      # X=$? on its own line
+EXIT_INLINE = re.compile(r"(?<![;|&{(])\s*;\s*(\w+)=\$\?")                         # cmd; X=$?
+BLOCK_OPEN = re.compile(r"(?:\bthen|\belse|\bdo|[{(]|\|\||&&)\s*$")                # X=$? here reads a tested command
+NPM_INSTALL = re.compile(r"(?:^|[;&|(]|\s)npm\s+(?:install|i)((?:\s+-[\w=./:-]+)*)\s*(?=$|[;&|)\n])", re.M)
+NPM_TOOL = re.compile(r"(?:^|[;&|(]|\s)(?:npm\s+(?:run|test)|npx|eslint|vitest|tsc)\b", re.M)
+NOT_GATED = re.compile(r"!\s*cancelled\(\)|\balways\(\)")
+EXACT_VERSION = re.compile(r"^(?:npm:(?:@[\w.-]+/)?[\w.-]+@)?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$|^(?:file|link):")
+APT_CALL = re.compile(r"(?:^|[;&|(]|\s)apt(?:-get)?\s+[^\n;&|]*\b(?:install|update|upgrade)\b[^\n;&|]*", re.M)
+PLAYWRIGHT_DEPS = re.compile(r"\bplaywright\s+install(?:-deps\b|[^\n;&|]*\s--with-deps\b)")
+APT_RETRIES = re.compile(r"Acquire::Retries")
 
 
 def _strip_comments(text: str) -> str:
@@ -256,7 +287,94 @@ def _cache_findings(where: str, steps: list, tags: dict | None = None) -> list[s
     return findings
 
 
-RULES = ("WL1", "WL2", "WL3", "WL4", "WL5")   # the rules `--skip` accepts; WL6 always runs
+def _label(step: dict) -> str:
+    return repr(step.get("name") or step.get("id") or str(step.get("run") or "?").strip().splitlines()[0][:60])
+
+
+def exit_code_lines(run: str) -> list[str]:
+    """WL8 (pure): the variables of `X=$?` that a `bash -e` script never reaches after a failing command."""
+    if re.search(r"\bset\s+\+e", run):
+        return []
+    found, previous = [], ""
+    for line in re.sub(r"\\\n", " ", _strip_comments(run)).splitlines():
+        line = re.sub(r"\s#\s.*$", "", line)
+        if not line.strip():
+            continue
+        m = EXIT_LINE.match(line)
+        if m and previous and not BLOCK_OPEN.search(previous):
+            found.append(m.group(1))
+        elif not m and "||" not in line and not re.search(r"\btrap\b", line):
+            found += [x.group(1) for x in EXIT_INLINE.finditer(line)]
+        previous = line
+    return found
+
+
+def _exit_code_findings(where: str, steps: list, *defaults) -> list[str]:
+    """WL8 for one job's (or composite action's) steps; `defaults` = the `defaults:` blocks, job first."""
+    shell = next((sh for d in defaults if (sh := ((d or {}).get("run") or {}).get("shell"))), "bash")
+    return [f"{where}:WL8 step {_label(step)}: `{var}=$?` is never reached when the command fails (the step shell is "
+            f"bash -e): write `{var}=0` and `cmd > log 2>&1 || {var}=$?`"
+            for step in steps or [] if str(step.get("shell") or shell) == "bash"
+            for var in exit_code_lines(str(step.get("run") or ""))]
+
+
+def _install_gate_findings(where: str, steps: list) -> list[str]:
+    """WL9 for one job's steps."""
+    findings, installed = [], False
+    for step in steps or []:
+        run, cond = _strip_comments(str(step.get("run") or "")), str(step.get("if") or "")
+        if installed and NPM_TOOL.search(run) and NOT_GATED.search(cond) and "steps." not in cond:
+            findings.append(f"{where}:WL9 step {_label(step)} runs an installed tool under `if: {cond}`: it also runs "
+                            "after a failed install; drop the if (success() is the default) or add "
+                            "steps.<install id>.outcome == 'success'")
+        installed = installed or bool(NPM_CI.search(run) or NPM_INSTALL.search(run))
+    return findings
+
+
+def loose_versions(package_json: str) -> list[str]:
+    """WL10 (pure): the dependencies of a package.json that are not one exact version."""
+    data = json.loads(package_json)
+    return [f"{name}@{version}" for key in ("dependencies", "devDependencies", "optionalDependencies")
+            for name, version in (data.get(key) or {}).items() if not EXACT_VERSION.match(str(version))]
+
+
+def _npm_exact_findings(where: str, steps: list, default_dir: str, repo_root: str) -> list[str]:
+    """WL10 for one job's steps."""
+    findings = []
+    for step in steps or []:
+        wd = str(step.get("working-directory") or default_dir)
+        if "${{" in wd or not NPM_INSTALL.search(_strip_comments(str(step.get("run") or ""))):
+            continue
+        base = os.path.normpath(wd).replace(os.sep, "/")
+        manifest = os.path.join(repo_root, base, "package.json")
+        if tracked(os.path.normpath(os.path.join(base, "package-lock.json")).replace(os.sep, "/"), repo_root) \
+                or not os.path.isfile(manifest):
+            continue
+        with open(manifest, encoding="utf-8") as fh:
+            loose = loose_versions(fh.read())
+        if loose:
+            findings.append(f"{where}:WL10 step {_label(step)}: npm install without a git-tracked lockfile needs exact "
+                            f"versions in {os.path.normpath(os.path.join(base, 'package.json'))} "
+                            f"(got {', '.join(loose)})")
+    return findings
+
+
+def _apt_findings(where: str, steps: list) -> list[str]:
+    """WL11 for one job's (or composite action's) steps."""
+    findings, retries = [], False
+    for step in steps or []:
+        run = re.sub(r"\\\n", " ", _strip_comments(str(step.get("run") or "")))
+        retries = retries or ("apt.conf.d" in run and bool(APT_RETRIES.search(run)))
+        bad = [m.group(0).strip() for m in APT_CALL.finditer(run) if not APT_RETRIES.search(m.group(0))]
+        bad += [m.group(0) for m in PLAYWRIGHT_DEPS.finditer(run)]
+        if bad and not retries:
+            findings.append(f"{where}:WL11 step {_label(step)} runs apt without retries ({bad[0][:60]}): first run "
+                            "echo 'Acquire::Retries \"3\";' | sudo tee /etc/apt/apt.conf.d/80-retries")
+    return findings
+
+
+# the rules `--skip` accepts; WL6 always runs
+RULES = ("WL1", "WL2", "WL3", "WL4", "WL5", "WL8", "WL9", "WL10", "WL11")
 UNCHECKED: list[str] = []   # npm ci steps whose working-directory is an expression (printed in the summary)
 
 
@@ -278,6 +396,15 @@ def lint_workflow(name: str, text: str, repo_root: str = REPO_ROOT, skip: frozen
         if "WL5" not in skip:
             findings += _download_findings(f"{name}:{job_id}", job.get("steps"), wf.get("env"), job.get("env"))
         default_dir = ((job.get("defaults") or {}).get("run") or {}).get("working-directory") or "."
+        where, steps = f"{name}:{job_id}", job.get("steps")
+        if "WL8" not in skip:
+            findings += _exit_code_findings(where, steps, job.get("defaults"), wf.get("defaults"))
+        if "WL9" not in skip:
+            findings += _install_gate_findings(where, steps)
+        if "WL10" not in skip:
+            findings += _npm_exact_findings(where, steps, default_dir, repo_root)
+        if "WL11" not in skip:
+            findings += _apt_findings(where, steps)
         for step in job.get("steps") or []:
             run = _strip_comments(str(step.get("run") or ""))
             if "WL3" in skip or not NPM_CI.search(run):
@@ -293,13 +420,15 @@ def lint_workflow(name: str, text: str, repo_root: str = REPO_ROOT, skip: frozen
 
 
 def lint_action(name: str, text: str, skip: frozenset = frozenset()) -> list[str]:
-    """WL5 and WL6 for a composite action (.github/actions/<name>/action.yml)."""
+    """WL5, WL6, WL8 and WL11 for a composite action (.github/actions/<name>/action.yml)."""
     action = yaml.safe_load(text) or {}
     runs = action.get("runs") or {}
     if runs.get("using") != "composite":
         return []
     findings = pin_findings(name, action, text)
-    return findings + ([] if "WL5" in skip else _download_findings(f"{name}:-", runs.get("steps")))
+    findings += [] if "WL5" in skip else _download_findings(f"{name}:-", runs.get("steps"))
+    findings += [] if "WL8" in skip else _exit_code_findings(f"{name}:-", runs.get("steps"))
+    return findings + ([] if "WL11" in skip else _apt_findings(f"{name}:-", runs.get("steps")))
 
 
 def _action_files() -> list[str]:

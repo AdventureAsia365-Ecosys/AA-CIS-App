@@ -876,6 +876,7 @@ jobs:
           restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install frontend dependencies
+        id: install
         run: npm ci
 
       - name: Kit lint rules (RuleTester)
@@ -973,7 +974,7 @@ jobs:
 
       # S271: the fast part of "Frontend Build" (same commands), on pull requests only: the queue runs that job whole.
       - name: Kit core self-check and kit render tests (pull request)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
         run: |
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
@@ -982,7 +983,7 @@ jobs:
           node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit, pull request)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
         run: npx tsc --noEmit -p .
 
   # AA-879 — type-check and production build of the admin app (frontend/). NEW job, meant to become a

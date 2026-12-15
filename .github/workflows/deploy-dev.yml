@@ -193,7 +193,7 @@ jobs:
         run: |
           echo "DEPLOY_IMAGE=${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG:?tag not set}" >> "$GITHUB_ENV"
       - name: Install jq
-        run: sudo apt-get install -y jq
+        run: sudo apt-get -o Acquire::Retries=3 install -y jq
       # AA-651 — register a fresh task definition for one family with the new image, then point
       # its service at it. Reused for both api and worker. Both families are created by Terraform
       # (modules/ecs); this only ever bumps the image on the latest revision, preserving every
@@ -358,12 +358,12 @@ jobs:
             outcome="not rolled back (held by the deploy gate: ${reason:-blocked}); roll back by hand once idle (root runbook rollback-cis.md)"
             status=3
           else
+            status=0    # WL8: the step shell is bash -e, "cmd; status=$?" would stop before the log and the outcome
             python3 .github/scripts/ecs_api_rollback.py rollback --cluster "$ECS_CLUSTER" --repository "$ECR_REPOSITORY" \
               --deployed-tag "dev-${GITHUB_SHA}" \
               --target "${ECS_SERVICE},api,${API_REV:+${ECS_SERVICE}:${API_REV}}" \
               --target "${WORKER},worker,${WORKER_REV:+${WORKER}:${WORKER_REV}}" \
-              --health-url https://api-cis.lumiguides.it.com/health --apply > /tmp/rollback.out 2> /tmp/rollback.log
-            status=$?
+              --health-url https://api-cis.lumiguides.it.com/health --apply > /tmp/rollback.out 2> /tmp/rollback.log || status=$?
             cat /tmp/rollback.log
             outcome=$(sed -n 's/^outcome=//p' /tmp/rollback.out)
             outcome="${outcome:-rollback FAILED (exit $status)}"
@@ -390,10 +390,10 @@ jobs:
           outcome=$(cat /tmp/outcome.txt 2>/dev/null || echo "the rollback step did not finish (read the run)")
           extra=()
           [ "$DRILL" = "true" ] && extra+=(--drill)
+          status=0
           python3 .github/scripts/ecs_api_rollback.py alert --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
             --container api --app "CIS api + worker" --commit "$GITHUB_SHA" --failed-checks "$FAILED_CHECKS" \
-            --outcome "$outcome" --run-url "$RUN_URL" "${extra[@]}" --apply
-          status=$?
+            --outcome "$outcome" --run-url "$RUN_URL" "${extra[@]}" --apply || status=$?
           [ "$status" != 4 ] || echo "::warning::the ops alert was not sent (see the log above); the deploy-smoke-red issue still opens"
           [ "$status" = 0 ] || [ "$status" = 4 ]
 

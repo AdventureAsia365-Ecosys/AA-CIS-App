@@ -327,10 +327,10 @@ jobs:
           PREVIOUS_TD: ${{ needs.deploy.outputs.previous_td }}
         run: |
           set -uo pipefail
+          status=0    # WL8: the step shell is bash -e, "cmd; status=$?" would stop before the log and the outcome
           python3 .github/scripts/ecs_smoke_rollback.py rollback --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
             --container "$CONTAINER" --repository "$ECR_REPOSITORY" --previous "$PREVIOUS_TD" \
-            --deployed-tag "dev-${GITHUB_SHA}" --apply 2> /tmp/rollback.log
-          status=$?
+            --deployed-tag "dev-${GITHUB_SHA}" --apply 2> /tmp/rollback.log || status=$?
           cat /tmp/rollback.log
           case "$status" in
             0) outcome="rolled back to ${PREVIOUS_TD}" ;;
