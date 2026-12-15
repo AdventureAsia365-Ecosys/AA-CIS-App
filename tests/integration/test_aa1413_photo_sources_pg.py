@@ -206,7 +206,7 @@ async def test_add_change_and_sync_a_source(pool, monkeypatch):
     assert bad.value.status_code == 422
 
     changed = await APS.update_source(got["id"], APS.SourceUpdateRequest(label="Zz renamed", supplier_hint="Zz Co"),
-                                     _req(p))
+                                     _req(p), x_admin_user_id="zz1413")
     assert changed["label"] == "Zz renamed" and changed["supplier_hint"] == "Zz Co"
 
     first = await APS.sync_source(got["id"], _req(p), APS.SourceSyncRequest(), x_admin_user_id="zz1413")
@@ -226,9 +226,10 @@ async def test_add_change_and_sync_a_source(pool, monkeypatch):
                                   x_admin_user_id="zz1413")
     assert off["active"] is False and off["country"] == "Vietnam"
     audit = await p.fetch("SELECT actor, action, details FROM acp_shared.audit_log "
-                          "WHERE resource_type = 'drive_source' AND resource_id = $1 ORDER BY id", got["id"])
+                          "WHERE resource_type = 'drive_source' AND resource_id = $1 ORDER BY created_at, chain_seq",
+                          got["id"])
     assert [r["action"] for r in audit] == ["photo_source.added", "photo_source.changed", "photo_source.changed"]
-    assert all(r["actor"] == "admin:zz1413" for r in (audit[0], audit[2]))
+    assert {r["actor"] for r in audit} == {"admin:zz1413"}
     last = json.loads(audit[2]["details"])
     assert last == {"before": {"country_iso2": "LK", "active": True}, "after": {"country_iso2": "VN", "active": False}}
     with pytest.raises(HTTPException) as none:

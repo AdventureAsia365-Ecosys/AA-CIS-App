@@ -1,8 +1,8 @@
 """AA-844 — the daily photo_sync schedule against real Postgres (lesson S229/S231: new SQL needs a
 real-DB test).
 
-- enqueue_scheduled creates one job per ACTIVE Drive source (AA-1413, CIS 541: shared.drive_source, the twelve seeded
-  sources; both Sri Lanka sources run the same day) with key photo_sync:<source_id>:<day>, in one transaction; a
+- enqueue_scheduled creates one job per ACTIVE Drive source (AA-1413, CIS 541: shared.drive_source, the seven seeded
+  sources plus an invented second Sri Lanka source; both Sri Lanka sources run the same day) with key photo_sync:<source_id>:<day>, in one transaction; a
   second call the same day skips the sources whose job is still queued, or creates nothing (created=False) once they
   finished; a queued manual job of one source skips that source only; a job of the old folder-list payload skips
   the whole run.
@@ -25,6 +25,7 @@ from services.jobs import photo_sync_job  # noqa: E402  (registers the kind)
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 DAY = "2026-10-21"
+ZZ_SOURCE = "zz844secondlibrary01"   # invented Drive id
 
 
 async def _sources(p):
@@ -35,8 +36,13 @@ async def _sources(p):
 async def pool():
     p = await asyncpg.create_pool(DSN, min_size=1, max_size=4)
     await p.execute("DELETE FROM shared.job WHERE kind = 'photo_sync'")
+    # a second source of one country (the seed has one per country): both must run the same night
+    await p.execute("""INSERT INTO shared.drive_source (country_iso2, drive_id, label, kind, created_by)
+                       VALUES ('LK', $1, 'Zz Sri Lanka library', 'place_library', 'admin:zz844')
+                       ON CONFLICT (drive_id) DO NOTHING""", ZZ_SOURCE)
     yield p
     await p.execute("DELETE FROM shared.job WHERE kind = 'photo_sync'")
+    await p.execute("DELETE FROM shared.drive_source WHERE drive_id = $1", ZZ_SOURCE)
     await p.close()
 
 
@@ -57,7 +63,7 @@ async def _finish_all(pool, *, errors=0, fail_source=None):
 @pytest.mark.asyncio
 async def test_first_call_enqueues_one_job_per_active_source(pool):
     sources = await _sources(pool)
-    assert len(sources) >= 12 and sum(1 for s in sources if s["country"] == "Sri Lanka") == 2
+    assert len(sources) >= 8 and sum(1 for s in sources if s["country"] == "Sri Lanka") == 2
     out = await photo_sync_job.enqueue_scheduled(pool, day=DAY)
     assert out["skipped"] is None
     assert [e["source_id"] for e in out["enqueued"]] == [s["id"] for s in sources]
