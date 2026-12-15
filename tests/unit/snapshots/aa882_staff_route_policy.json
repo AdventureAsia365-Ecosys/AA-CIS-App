@@ -991,6 +991,10 @@
     "capability": "ops.read",
     "module": "api.routers.admin_settings_registry"
   },
+  "GET /admin/sheet-reconcile": {
+    "capability": null,
+    "module": "api.routers.admin_sheet_reconcile"
+  },
   "GET /admin/spend/daily": {
     "capability": "spend.read",
     "module": "api.routers.admin_llm_ops"

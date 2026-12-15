@@ -1,5 +1,5 @@
 """AA-1415 (S313) — services/ingestion/policy.py serves its SEEDED value only while the compiled defaults lack a key, so
-SEEDED must equal the CIS 546 seed rows and shared/settings/compiled_defaults.json: a drift would make a checkout
+SEEDED must equal the seed rows (CIS 546, 548) and shared/settings/compiled_defaults.json: a drift would make a checkout
 without the key (or a reader that falls back) use another sheet backfill gate or request cap than the registry shows."""
 import glob
 import json
@@ -15,11 +15,14 @@ SEED_RE = re.compile(r"--\s*settings-seed:begin.*?\$seed\$(.*?)\$seed\$.*?--\s*s
 
 
 def _seed_rows() -> dict:
-    files = glob.glob(os.path.join(ROOT, "api", "migrations", "*_aa1415_upload_backfill_settings.sql"))
-    assert len(files) == 1, files
-    body = SEED_RE.search(open(files[0], encoding="utf-8").read())
-    assert body is not None
-    return {r["key"]: r for r in json.loads(body.group(1))}
+    rows = {}
+    for name in ("upload_backfill_settings", "sheet_reconcile_setting"):
+        files = glob.glob(os.path.join(ROOT, "api", "migrations", f"*_aa1415_{name}.sql"))
+        assert len(files) == 1, files
+        body = SEED_RE.search(open(files[0], encoding="utf-8").read())
+        assert body is not None
+        rows.update({r["key"]: r for r in json.loads(body.group(1))})
+    return rows
 
 
 def _compiled() -> dict:
@@ -27,7 +30,7 @@ def _compiled() -> dict:
         return {d["key"]: d for d in json.load(fh)["definitions"]}
 
 
-def test_seeded_values_equal_the_546_seed_rows():
+def test_seeded_values_equal_the_seed_rows():
     seed = _seed_rows()
     assert set(seed) == set(P.KEYS) == set(P.SEEDED)
     for key, value in P.SEEDED.items():
@@ -47,6 +50,7 @@ def test_seeded_values_equal_the_compiled_defaults():
     ("llm_column_map_min_ratio", P.LLM_COLUMN_MAP_MIN_PCT_KEY),
     ("backfill_min_score", P.BACKFILL_MIN_SCORE_KEY),
     ("backfill_max_items", P.BACKFILL_MAX_ITEMS_KEY),
+    ("reconcile_min_score", P.RECONCILE_MIN_SCORE_KEY),
 ])
 def test_a_reader_serves_the_seeded_value_when_the_key_is_unknown(monkeypatch, reader, key):
     from shared import settings

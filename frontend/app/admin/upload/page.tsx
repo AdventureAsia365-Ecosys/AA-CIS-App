@@ -17,6 +17,8 @@ import { phoneCardColumns } from "@/lib/tableSort";
 import { UP } from "./messages";
 import { MatchNote } from "./MatchNote";
 import { MergeSlot, type MergeChoice } from "./MergePanel";
+import { PreviewBadges, PreviewCards, PreviewOutcome } from "./PreviewOutcome";
+import type { PreviewResult } from "./uploadOutcome";
 import { WorkbookTabsPanel, type WorkbookTab } from "./WorkbookTabsPanel";
 import { canConfirm, decisionBody, decisionLabels, type Decision, type StagingItem } from "./stagingDecisions";
 
@@ -70,25 +72,13 @@ interface TourPreview {
   best_time_to_go: string | null;
 }
 
-interface BlockedTour {
-  src_name: string;
-  country: string | null;
-  // AA-490, AA-604; AA-690 adds the Jev gates (only when their questions are enforced)
-  reason: "duplicate_tour" | "missing_fields" | "duplicate_in_file" | "empty_itinerary" | "not_a_tour" | "thin_itinerary"
-    | "duplicate_of_existing";
-  missing_fields?: string[];
-  message: string;
-}
-
-interface DryRunResponse {
+// AA-1415: the counts and the rows that need a look (saved with an empty field, held, skipped) are PreviewResult.
+interface DryRunResponse extends PreviewResult {
   status: "parsed" | "blocked";
   reason?: string;
   dry_run: boolean;
   batch_id?: string | null;
-  ready_count?: number;
-  blocked_count?: number;
   tours?: TourPreview[];
-  blocked_tours?: BlockedTour[];
   message?: string;
   tabs?: WorkbookTab[];   // AA-1415: every tab of the workbook, its kind and the columns it will not import
 }
@@ -1188,8 +1178,6 @@ function TourContentTab() {
     }
   }
 
-  const totalReady   = fileStates.reduce((n, f) => n + (f.parseResult?.ready_count ?? 0), 0);
-  const totalBlocked = fileStates.reduce((n, f) => n + (f.parseResult?.blocked_count ?? 0), 0);
   // Files eligible for a real commit call — independent of ready_count, since doCommit()
   // now sends every "parsed" file to the backend and lets it decide (see AA-312).
   const commitFileCount  = fileStates.filter(f => f.status === "parsed").length;
@@ -1352,19 +1340,7 @@ function TourContentTab() {
       {step === 3 && (
         <div style={{ display: "flex", flexDirection: "column", gap: space(5) }}>
           {/* Summary cards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: SPACE.md }}>
-            {[
-              { label: t("toursReadyCard"),   value: totalReady,   color: K.success },
-              { label: t("toursBlockedCard"), value: totalBlocked, color: totalBlocked > 0 ? K.danger : K.muted2 },
-              { label: t("filesCard"),         value: fileStates.length, color: K.accentDeep },
-            ].map(c => (
-              <Section key={c.label}>
-                <Eyebrow>{c.label}</Eyebrow>
-                <div style={{ fontFamily: sans, fontVariantNumeric: "tabular-nums", fontSize: TYPE.metric, fontWeight: 600,
-                  color: c.color, letterSpacing: "-0.02em" }}>{c.value}</div>
-              </Section>
-            ))}
-          </div>
+          <PreviewCards results={fileStates.map(f => f.parseResult)} files={fileStates.length} />
 
           {/* Per-file results */}
           {fileStates.map(fs => (
@@ -1384,14 +1360,7 @@ function TourContentTab() {
                 <span style={{ flex: 1, fontWeight: 600, fontSize: TYPE.body, color: K.ink }}>
                   {fs.file.name}
                 </span>
-                {fs.status === "parsed" && (
-                  <>
-                    <Badge tone="success">{t("readyN", fs.parseResult?.ready_count ?? 0)}</Badge>
-                    {(fs.parseResult?.blocked_count ?? 0) > 0 && (
-                      <Badge tone="danger">{t("blockedN", fs.parseResult?.blocked_count ?? 0)}</Badge>
-                    )}
-                  </>
-                )}
+                {fs.status === "parsed" && <PreviewBadges result={fs.parseResult} />}
                 {fs.status === "blocked-file" && (
                   <Badge tone="danger">{t("fileBlocked")}</Badge>
                 )}
@@ -1428,49 +1397,7 @@ function TourContentTab() {
                     </div>
                   )}
 
-                  {/* Blocked tours table */}
-                  {fs.status === "parsed" && (fs.parseResult?.blocked_count ?? 0) > 0 && (
-                    <div>
-                      <div style={{ padding: `${SPACE.sm} ${space(5)} ${SPACE.xs}`, fontSize: TYPE.caption, fontWeight: 700,
-                        textTransform: "uppercase", letterSpacing: "0.12em", color: K.danger }}>
-                        {t("blockedTours")}
-                      </div>
-                      <TableInset>
-                        <DataTable<BlockedTour & { rowId: string }>
-                          tableId="upload-parsed-blocked"
-                          data={(fs.parseResult?.blocked_tours ?? []).map((bt, i) => ({ ...bt, rowId: String(i) }))}
-                          getRowId={(bt) => bt.rowId}
-                          searchable={false}
-                          paginate={false}
-                          compact
-                          columns={[
-                            { id: "name", header: t("colTourName"), enableSorting: false, cell: ({ row: { original: bt } }) => <span style={{ fontWeight: 600 }}>{bt.src_name}</span> },
-                            { id: "country", header: t("colCountry"), enableSorting: false, cell: ({ row: { original: bt } }) => bt.country || "—" },
-                            { id: "reason", header: t("colReason"), enableSorting: false, cell: ({ row: { original: bt } }) => <>{/* AA-490: duplicate_in_file (same name + provider in THIS upload) vs duplicate_tour (in the catalog) */}
-                                  <Badge tone={
-                                    bt.reason === "duplicate_tour"    ? "info"  :
-                                    bt.reason === "duplicate_of_existing" ? "info" :
-                                    bt.reason === "empty_itinerary"   ? "danger"   :
-                                    bt.reason === "duplicate_in_file" ? "warning" : "warning"
-                                  }>
-                                    {bt.reason === "duplicate_tour"    ? t("rDuplicate") :
-                                     bt.reason === "duplicate_in_file" ? t("rDuplicateInFile") :
-                                     /* AA-604: no itinerary body → cannot be rewritten (POI/activity
-                                        or source file lacking itinerary content) */
-                                     bt.reason === "empty_itinerary"   ? t("rNoItinerary") :
-                                     bt.reason === "duplicate_of_existing" ? t("rNearDuplicate") :
-                                     bt.reason === "not_a_tour"        ? t("rNotATour") :
-                                     bt.reason === "thin_itinerary"    ? t("rThinItinerary") :
-                                                                         t("rMissingFields")}
-                                  </Badge></> },
-                            { id: "details", header: t("colDetails"), enableSorting: false, cell: ({ row: { original: bt } }) => <span style={{ fontSize: TYPE.caption, color: K.muted }}>{bt.reason === "missing_fields"
-                                    ? (bt.missing_fields ?? []).join(", ")
-                                    : bt.message || t("alreadyInCatalog")}</span> },
-                          ]}
-                        />
-                      </TableInset>
-                    </div>
-                  )}
+                  {fs.status === "parsed" && <PreviewOutcome result={fs.parseResult} />}
                 </div>
               )}
             </Section>

@@ -51,6 +51,7 @@ from api.routers.admin_tenant_addon_requests import router as admin_tenant_addon
 from api.routers.admin_plans import router as admin_plans_router  # AA-1028 R1 slice 3
 from api.routers.admin_api_docs import router as admin_api_docs_router  # AA-577 — /admin/openapi.json
 from api.routers.admin_data_model import router as admin_data_model_router  # AA-894 — /admin/data-model
+from api.routers.admin_sheet_reconcile import router as admin_sheet_reconcile_router  # AA-1415 — /admin/sheet-reconcile
 from api.routers.admin_docs import router as admin_docs_router  # AA-898 — /admin/docs/*
 from api.routers.auth_staff_security import router as auth_staff_security_router  # AA-1366 — Security page
 from api.routers.admin_product_catalogue import router as admin_product_catalogue_router  # AA-1106 — Product map
@@ -359,6 +360,8 @@ async def get_redoc_docs(_: None = Depends(require_admin_secret_for_docs)):
 app.include_router(admin_api_docs_router)
 # AA-894 scope 2 — GET /admin/data-model (admin page /admin/data-model), early for the same reason.
 app.include_router(admin_data_model_router)
+# AA-1415 — GET /admin/sheet-reconcile (admin page AA Catalogue › Sheet reconcile), early for the same reason.
+app.include_router(admin_sheet_reconcile_router)
 # AA-898 — GET /admin/docs/{manifest,page} (admin page /admin/docs), early for the same reason.
 app.include_router(admin_docs_router)
 # AA-1106 — GET /admin/platform/catalogue (admin page Platform › Product map), same S3 bundle source as the docs.

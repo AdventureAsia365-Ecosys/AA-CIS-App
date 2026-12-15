@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""AA-1415 items 7 and 10 (S313) — turn the reconcile of the content team's sheets with CIS into what CIS takes in.
-Runs on a laptop on local files only: no database, no AWS, no model call, nothing written to CIS.
+"""AA-1415 items 7, 8 and 10 (S313, S314) — turn the reconcile of the content team's sheets with CIS into what CIS
+takes in. Runs on a laptop on local files only: no database, no AWS, no model call, nothing written to CIS.
 
 Inputs (root repo, not committed: the sheets hold supplier data):
-  --reconcile  the JSON of tools/content/sheets_reconcile.py (schema aa1415.reconcile.v1: ``matched``,
+  --reconcile  the JSON of scripts/aa1415/sheets_reconcile.py (schema aa1415.reconcile.v1: ``matched``,
                ``missing_in_cis``)
   --sheets     the normalised sheet tours (schema aa1415.sheets.v1, ``tours`` keyed by ``key``), with the content
                fields when the extract has them: summary / overview, highlights, inclusions, exclusions, price_text,
@@ -20,16 +20,23 @@ Commands:
                  backfill may fill. The route decides what is empty in CIS (item 10); its dry run is the review.
                  The route refuses a body larger than cis.content.sheet_backfill.max_items (default 200): build
                  one body per country with --country (the largest country of the reconcile has 125 pairs).
+  snapshot       the sheet tours as the admin page Sheet reconcile reads them (bronze bucket,
+                 content-sheets/latest.json): titles, countries, day counts, which fields have text, the
+                 removal flag, file name / tab / row. File ids, suppliers and source text are left out, a web
+                 address in a file name too; the command refuses to write when an e-mail address, a phone number or a file id is left anywhere.
 
     python3 scripts/aa1415/sheets_to_cis.py missing-xlsx --reconcile R.json --sheets S.json --out-dir DIR [--country X]
     python3 scripts/aa1415/sheets_to_cis.py backfill-body --reconcile R.json --sheets S.json --out body.json \
         [--country X]
+    python3 scripts/aa1415/sheets_to_cis.py snapshot --sheets S.json --read-at 2026-12-12 --out latest.json
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any, Optional
 
@@ -145,6 +152,49 @@ def write_xlsx(rows_by_country: dict[str, list[list]], out_dir: str) -> list[Pat
     return written
 
 
+SNAPSHOT_FIELDS = ("highlights", "inclusions", "exclusions", "best_time_to_go", "price_text")
+_WEB_ADDRESS = re.compile(
+    r"(?:https?://)?(?:[\w-]+\.)+(?:com|net|org|info|travel|asia|[a-z]{2})(?:/\S*)?(?![\w.])", re.I)
+_NOT_ALLOWED = {
+    "an e-mail address": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
+    "a phone number": re.compile(r"(?<![\w-])\+?\d[\d\s().-]{8,}\d(?![\w-])"),
+    "a file id": re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])(?=[\w-]*[a-z])[\w-]{25,}(?![\w-])"),
+}
+
+
+def _file_name(name: Any) -> str:
+    """The file's name without a web address in it (a supplier's site is contact data)."""
+    return " ".join(_WEB_ADDRESS.sub("supplier website", str(name or "")).split())
+
+
+def snapshot(sheets: dict, read_at: str) -> dict:
+    """The sheet tours with the keys the Sheet reconcile page needs, and nothing else; ValueError when a contact detail
+    or a file id would be left in."""
+    tours = []
+    for t in sheets.get("tours", []):
+        src = t.get("source") or {}
+        flags = t.get("fields") or {}
+        tours.append({
+            "key": t["key"], "country": t["country"], "countries": t.get("countries") or [t["country"]],
+            "title": t["title"], "aliases": t.get("aliases") or [], "days": t.get("days"),
+            "itinerary_day_count": t.get("itinerary_day_count"), "removal": bool(t.get("removal")),
+            "fields": {f: bool(flags.get(f) or text(t.get(f))) for f in SNAPSHOT_FIELDS},
+            "source": {"file": _file_name(src.get("file")), "tab": src.get("tab"), "row": src.get("row")}})
+    for t in tours:
+        words = [t["key"], t["title"], *t["aliases"], t["source"]["file"], str(t["source"]["tab"] or "")]
+        for what, pattern in _NOT_ALLOWED.items():
+            if any(pattern.search(w) for w in words):
+                raise ValueError(f"tour {t['key']}: its title, file or tab name holds {what}; clean the record first")
+    return {"schema": "aa1415.sheets.v1", "read_at": date.fromisoformat(read_at).isoformat(), "tours": tours}
+
+
+def write_snapshot(args: argparse.Namespace) -> int:
+    doc = snapshot(load(args.sheets), args.read_at)
+    Path(args.out).write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"wrote {args.out}: {len(doc['tours'])} tours, read {doc['read_at']}")
+    return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -157,7 +207,13 @@ def main(argv: Optional[list[str]] = None) -> int:
             p.add_argument("--out-dir", required=True)
         else:
             p.add_argument("--out", required=True)
+    p = sub.add_parser("snapshot")
+    p.add_argument("--sheets", required=True)
+    p.add_argument("--read-at", required=True, help="the day the sheets were read (YYYY-MM-DD)")
+    p.add_argument("--out", required=True)
     args = ap.parse_args(argv)
+    if args.cmd == "snapshot":
+        return write_snapshot(args)
     reconcile, sheets = load(args.reconcile), load(args.sheets)
     if args.cmd == "missing-xlsx":
         rows = missing_rows(reconcile, sheets, args.country)

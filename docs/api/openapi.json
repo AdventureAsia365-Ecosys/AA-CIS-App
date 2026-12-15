@@ -55591,6 +55591,69 @@
         ]
       }
     },
+    "/admin/sheet-reconcile": {
+      "get": {
+        "operationId": "get_sheet_reconcile_admin_sheet_reconcile_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "The content team's sheet tours reconciled with the tours in CIS",
+        "tags": [
+          "admin-sheet-reconcile"
+        ]
+      }
+    },
     "/admin/spend/daily": {
       "get": {
         "operationId": "get_spend_daily_admin_spend_daily_get",

@@ -131,6 +131,7 @@ export const PAGES: VisualPage[] = [
   { slug: "tenants-plans", route: "/admin/tenants/plans", path: "/admin/tenants/plans", auth: "staff" },
   { slug: "tenants-view-as", route: "/admin/tenants/view-as", path: "/admin/tenants/view-as", auth: "staff" },
   { slug: "upload", route: "/admin/upload", path: "/admin/upload", auth: "staff" },
+  { slug: "upload-reconcile", route: "/admin/upload/reconcile", path: "/admin/upload/reconcile", auth: "staff" },   // AA-1415
   { slug: "usage", route: "/admin/usage", path: "/admin/usage", auth: "staff" },
 ];
 

@@ -1,7 +1,7 @@
 """AA-1415 item 10 (S313, tech lead 15/12/2026: the data is in the content team's sheets, CIS has not loaded it yet) —
 the sheet backfill: fill the EMPTY source fields of tours already in CIS from their matched supplier sheet rows.
 
-Input: one item per reconciled pair (root tool tools/content/sheets_reconcile.py ``matched``; the body builder is
+Input: one item per reconciled pair (root tool scripts/aa1415/sheets_reconcile.py ``matched``; the body builder is
 scripts/aa1415_sheet_backfill_payload.py): the CIS ``tour_id``, the match ``score`` and the sheet's values of the fields
 below. Rules (this module plans; POST /admin/raw-tours/sheet-backfill dry-runs or applies the plan):
 

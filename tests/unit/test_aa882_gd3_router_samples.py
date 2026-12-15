@@ -109,6 +109,7 @@ SAMPLES = [
     ("admin_crm_console", "GET", "/admin/platform/crm/agencies", None),      # AA-941
     ("admin_crm_console", "POST", "/admin/platform/crm/agencies/{tenant_id}/lock", {"ticket_ref": "AA-941"}),
     ("admin_data_model", "GET", "/admin/data-model", None),      # AA-894
+    ("admin_sheet_reconcile", "GET", "/admin/sheet-reconcile", None),      # AA-1415
     ("admin_docs", "GET", "/admin/docs/manifest", None),         # AA-898
     ("admin_product_catalogue", "GET", "/admin/platform/catalogue", None),   # AA-1106
     ("admin_platform_delivery", "GET", "/admin/platform/delivery", None),   # AA-1108

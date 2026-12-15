@@ -85,7 +85,10 @@ test("F2: every DataTable on the Upload page sits in the card inset (TableInset)
     }
     if (tag) prev = tag;
   }
-  assert.ok(checked >= 5, `expected the five Upload tables, checked ${checked}`);
+  assert.ok(checked >= 4, `expected the four Upload tables of the page, checked ${checked}`);
+  // AA-1415: the outcome tables of the preview (empty fields, Duplicate Review, skipped) share one wrapper with that inset.
+  const outcome = code("upload/PreviewOutcome.tsx");
+  assert.match(outcome, /<div data-testid="upload-table-inset" style=\{\{ padding: `\$\{SPACE\.sm\} \$\{space\(5\)\} \$\{SPACE\.lg\}`, minWidth: 0 \}\}>\s*<DataTable/);
 });
 
 // ── F3 ───────────────────────────────────────────────────────────────────────────────────────────────────────────

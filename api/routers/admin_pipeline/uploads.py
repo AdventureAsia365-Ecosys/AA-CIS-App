@@ -72,7 +72,6 @@ async def ingest_s3(
         import tempfile as _tempfile
         import hashlib as _hashlib
         from services.ingestion.excel_parser import ExcelParser as _ExcelParser
-        import uuid as _uuid
 
         s3_client = _boto3.client("s3", region_name=os.environ.get("AWS_REGION", "us-west-1"))
         with _tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
@@ -110,138 +109,20 @@ async def ingest_s3(
             parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
             records = _unprocessable_on_value_error(parser.parse)
 
-            # AA-1187: which existing tour a row is comes from the same function Commit calls
-            # (services/ingestion/tour_match.py: same Name + Provider, else same Name + country). The old preview
-            # matched the Name alone, so a row with another Provider read "already exists" here and then made a new
-            # tour on Commit.
-            from services.ingestion.tour_match import match_existing as _match_existing
-            from services.ingestion.tour_match import preview_message as _match_message
+            # AA-1415: one function decides the outcome of every row, in the order of Commit (AA-490, AA-604, AA-1187).
+            from services.ingestion.upload_preview import preview_rows as _preview_rows
             _tenant = "00000000-0000-0000-0000-000000000001"
-
-            # AA-490 (follow-up AA-488 Gap 1): the real Commit path (process_file() ->
-            # services/ingestion/handler.py) already drops in-file duplicates (two rows in the
-            # SAME uploaded file sharing normalize_group_key(src_name, provider), neither yet
-            # in the DB) via a seen_keys set -- correct behavior, but this preview branch never
-            # ran that check, so the preview showed BOTH rows as "ready" and the admin only
-            # discovered the drop after clicking Commit, with no explanation at preview time.
-            # Mirrors handler.py's exact check order (in-file dedup BEFORE the DB-existence
-            # check) so preview and commit report the identical outcome for the identical file.
-            from services.ingestion.handler import normalize_group_key as _normalize_group_key
 
             # AA-690 — Jev ingest gates (same function the Commit path uses). Asked only for rows
             # with itinerary text; in shadow mode they only add notes, nothing is dropped.
-            from services.ingestion.jev_gates import DROP_MESSAGES as _JEV_DROP, assess_rows as _jev_assess
+            from services.ingestion.jev_gates import assess_rows as _jev_assess
             candidates = records[:req.max_tours]
             jev_idx = [i for i, r in enumerate(candidates) if (r.get("src_itineraries") or "").strip()]
             jev_list = await _jev_assess([candidates[i] for i in jev_idx], pool, _clean_filename(req.s3_key))
-            jev_by_row = dict(zip(jev_idx, jev_list))
             # AA-690 A0-2 — the same near-duplicate rule the Commit path applies.
             from services.ingestion.near_duplicate import Checker as _NearDupChecker
-            near_dups = _NearDupChecker(conn, "00000000-0000-0000-0000-000000000001")
-
-            ready_tours = []
-            blocked_tours = []
-            seen_keys: set = set()
-            for idx, r in enumerate(candidates):
-                src_name = r.get("src_name") or "(no name)"
-                jev = jev_by_row.get(idx)
-                if jev is not None and jev.country and not r.get("country"):
-                    # AA-990 (AA-490 parity): Commit never writes Jev's guess (services/ingestion/handler.py), so the
-                    # preview does not either; the row reports its missing country as Commit would store it.
-                    jev.notes.append(f"Jev suggests {jev.country}; not written: the source row and file name state "
-                                     "no country")
-                missing = [f for f in ["src_name", "country", "duration", "price_raw"] if not r.get(f)]
-                nname, nprov = _normalize_group_key(src_name, r.get("provider"))
-                if (nname, nprov) in seen_keys:
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": "duplicate_in_file",
-                        "message": "Another row earlier in this file has the same name + "
-                                   "provider — this row will be skipped on Commit.",
-                    })
-                elif not (r.get("src_itineraries") or "").strip():
-                    # AA-604: a row with no itinerary body cannot be rewritten by S1
-                    # (S1 get_all_tours + acp_contract.v_trip_registry require a non-empty
-                    # itinerary). Surface it here at preview time instead of silently
-                    # committing it as "ingested" and having it vanish between S0 and S1.
-                    # Covers POI/attraction rows (museums, rentals, single activities) and
-                    # source files that simply lack itinerary content.
-                    # AA-1187: checked before the match, in Commit's order: Commit skips the row even when it is an
-                    # existing tour, so a re-upload that left Itineraries empty is told so, not "already exists".
-                    match = await _match_existing(conn, _tenant, r)
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": "empty_itinerary",
-                        "message": ("Itineraries is empty — this row matches an existing tour but will be skipped "
-                                    "on Commit; copy the tour's Itineraries into the row to update it."
-                                    if match is not None else
-                                    "No itinerary content — this looks like a point of interest "
-                                    "or activity, not a multi-day tour. It cannot be rewritten and "
-                                    "will be skipped on Commit."),
-                    })
-                elif (match := await _match_existing(conn, _tenant, r)) is not None:
-                    deleted_on = match["key_deleted_at"] if not match["live"] else None
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": "duplicate_tour",
-                        "message": _match_message(match, r),
-                        "deleted_at": deleted_on.isoformat() if deleted_on else None,
-                        "matched_tour_id": str(match["tour_id"]),
-                        "matched_provider": match["provider"],
-                    })
-                elif (r.get("src_itineraries") or "").strip() and \
-                        (near := await near_dups.check(r)).duplicate is not None:
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": "duplicate_of_existing", "message": near.message(),
-                    })
-                elif missing:
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": "missing_fields", "missing_fields": missing,
-                        "message": f"Missing fields: {', '.join(missing)}",
-                        "jev_notes": list(jev.notes) if jev is not None else [],
-                    })
-                elif jev is not None and jev.drop_reason:
-                    blocked_tours.append({
-                        "src_name": src_name, "country": r.get("country"), "source_tab": r.get("source_tab"),
-                        "reason": jev.drop_reason,
-                        "message": _JEV_DROP[jev.drop_reason].format(
-                            kind=(jev.kind or "").replace("_", " ")),
-                    })
-                else:
-                    seen_keys.add((nname, nprov))
-                    near = await near_dups.check(r)
-                    near_dups.accept(r)
-                    notes = (jev.notes if jev is not None else []) + ([near.note()] if near.note() else [])
-                    ready_tours.append({
-                        "jev_notes":       notes,
-                        "tour_id":         str(_uuid.uuid4()),
-                        "src_name":        src_name,
-                        "country":         r.get("country"),
-                        "duration":        r.get("duration"),
-                        "price_raw":       r.get("price_raw"),
-                        "group_size":      r.get("group_size"),
-                        "period":          r.get("period"),
-                        "pipeline_status": "preview",
-                        "ingest_at":       "",
-                        "src_subtitle":    r.get("src_subtitle"),
-                        "src_summary":     r.get("src_summary"),
-                        "src_highlights":  r.get("src_highlights"),
-                        "src_itineraries": r.get("src_itineraries"),
-                        "provider":        r.get("provider"),
-                        "activities":      r.get("activities"),
-                        "inclusions":      r.get("inclusions"),
-                        "exclusions":      r.get("exclusions"),
-                        "sku":             r.get("sku"),
-                        "src_description": r.get("src_description"),
-                        "links":           r.get("links"),
-                        "feature":         r.get("feature"),
-                        "best_time_to_go": r.get("best_time_to_go"),
-                        "source_tab":      r.get("source_tab"),
-                        "source_row_from": r.get("source_row_from"),
-                        "source_row_to":   r.get("source_row_to"),
-                    })
+            rows = await _preview_rows(conn, _tenant, candidates, dict(zip(jev_idx, jev_list)),
+                                       _NearDupChecker(conn, _tenant))
 
             sources = await conn.fetch("""
                 SELECT filename, s3_path, row_count, parsed_at, parse_errors, file_hash
@@ -255,10 +136,8 @@ async def ingest_s3(
                 "status":         "parsed",
                 "dry_run":        True,
                 "batch_id":       None,
-                "ready_count":    len(ready_tours),
-                "blocked_count":  len(blocked_tours),
-                "tours":          ready_tours,
-                "blocked_tours":  blocked_tours,
+                # ready (written), review (held in Duplicate Review), blocked (skipped), warnings (written, empty field)
+                **rows.as_dict(),
                 "upload_history": [dict(s) for s in sources],
                 # AA-1415: every tab of the workbook, its kind and what the import leaves out (never silently).
                 **_preview_tabs(parser.tabs),

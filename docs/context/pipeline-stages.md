@@ -18,6 +18,17 @@
   Review also offers Create a new tour (another operator's tour of the same name) and a Merge asks before it changes
   the Provider (a conflict, default keep). A row with an empty Itineraries is skipped even when it matches; the
   preview says so for that row.
+- **A0 preview** (AA-1415, `services/ingestion/upload_preview.py`): the dry run of `POST /admin/ingest-s3` decides each
+  row in the order of Commit and answers four lists with their counts: `tours` / `ready_count` (saved), `warning_tours` /
+  `warning_count` (saved with an empty price, duration or country), `review_tours` / `review_count` (held in Duplicate
+  Review) and `blocked_tours` / `blocked_count` (skipped: not saved and not held).
+- **A0 sheet reconcile** (AA-1415): AA Catalogue › Sheet reconcile (`/admin/upload/reconcile`, `GET
+  /admin/sheet-reconcile`, read only) compares the content team's sheet tours with the AA tenant's raw tours per country:
+  matched, off sale, missing, only in CIS, removal list still active, with a reason per row and a CSV. Matcher
+  `services/ingestion/sheet_reconcile.py` (also the offline command `scripts/aa1415/sheets_reconcile.py`); sheet side = the
+  stored records `content-sheets/latest.json` in the bronze bucket (`scripts/aa1415/sheets_to_cis.py snapshot`; no file
+  ids, suppliers or source text); score limits = `cis.content.sheet_reconcile.min_score` (CIS 548) and
+  `cis.content.sheet_backfill.min_match_score`.
 - **A1 — Generic Rewrite (S1)**: the admin S1 pipeline rewrites A0's raw content into
   `generated_content` with a neutral, brand-agnostic voice (see AA-535) — the shared base every
   tenant later re-voices for their own brand. Flow: generate → validate → judge →

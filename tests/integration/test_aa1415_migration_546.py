@@ -50,7 +50,7 @@ async def _refused(c, *args):
 
 @pytest.mark.asyncio
 async def test_546_setting_rows_are_the_compiled_defaults(conn):
-    assert set(EXPECTED) == set(P.KEYS)
+    assert set(EXPECTED) == set(P.KEYS) - {P.RECONCILE_MIN_SCORE_KEY}   # CIS 548
     for key, (default, lo, hi, unit, vtype) in EXPECTED.items():
         row = await conn.fetchrow(
             "SELECT default_value::text AS d, min_value::float AS lo, max_value::float AS hi, unit, app, area, "

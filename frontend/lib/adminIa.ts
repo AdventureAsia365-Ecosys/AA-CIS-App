@@ -27,7 +27,7 @@ import type { Capability } from "./rbac";
 export type NavIcon =
   | "overview" | "myWork" | "appHealth" | "reports" | "dataCoverage"
   | "tenants" | "agencies" | "erasure" | "plans" | "assignments"
-  | "upload" | "rewrite" | "review" | "master" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
+  | "upload" | "sheetReconcile" | "rewrite" | "review" | "master" | "atoms" | "places" | "placeCards" | "photos" | "facts" | "supply"
   | "aaContent" | "referencePrices" | "contentWorkspace"
   | "seo" | "settings"
   | "quality" | "trace" | "reviewLog" | "slate" | "compliance"
@@ -91,6 +91,8 @@ export const ADMIN_IA: IaGroup[] = [
   ] },
   { label: "AA Catalogue", items: [
     { href: "/admin/upload", label: "Upload (S0)", icon: "upload" },
+    // AA-1415: the content team's sheet tours next to the tours in CIS (read only; PAGE_RULES of /admin/upload)
+    { href: "/admin/upload/reconcile", label: "Sheet reconcile", icon: "sheetReconcile" },
     // AA-1148: hand-made tours tied to an AA supplier, and the supplier links of the old tours
     { href: "/admin/content-workspace", label: "Content workspace", icon: "contentWorkspace" },
     { href: "/admin/s1-rewrite", label: "Rewrite (S1)", icon: "rewrite" },

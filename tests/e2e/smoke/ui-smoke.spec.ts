@@ -150,6 +150,7 @@ const ADMIN_PAGES: PageSpec[] = [
   { id: 'tenant-qa-trace', label: 'Content Trace', path: '/admin/tenant-qa/trace', readySelector: '[data-testid="admin-content-ready"]', viewerRefused: true },
   { id: 'tenants', label: 'Tenants', path: '/admin/tenants', viewerRefused: true },
   { id: 'upload', label: 'Upload', path: '/admin/upload', viewerRefused: true },
+  { id: 'upload-reconcile', label: 'Sheet reconcile', path: '/admin/upload/reconcile', readySelector: '[data-testid="sheet-reconcile-ready"]', viewerRefused: true },   // AA-1415
 ];
 
 // AA-878 — viewer mode: an admin-only page must not render for the viewer. The proxy answers with a redirect

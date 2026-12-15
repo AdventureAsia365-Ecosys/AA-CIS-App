@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from services.ingestion.excel_parser import TEMPLATE, ExcelParser
 
 _PATH = Path(__file__).resolve().parents[2] / "scripts" / "aa1415" / "sheets_to_cis.py"
@@ -77,3 +79,42 @@ def test_cli_writes_the_body(tmp_path):
     out = tmp_path / "body.json"
     assert s2c.main(["backfill-body", "--reconcile", str(r), "--sheets", str(s), "--out", str(out)]) == 0
     assert json.loads(out.read_text())["items"][0]["tour_id"] == T1
+
+
+# ── snapshot: the records the Sheet reconcile page reads ───────────────────────────────────────────────────────────
+
+def _with(**over):
+    return {"schema": "aa1415.sheets.v1", "tours": [{**SHEETS["tours"][0], "removal": True, **over}]}
+
+
+def test_snapshot_keeps_the_known_keys_and_no_supplier_text_or_id():
+    doc = s2c.snapshot(_with(source={"file": "KAVORA kavora-trails.com list", "file_id": "zz-id", "tab": "Tour Data",
+                                     "row": 2}), "2026-12-12")
+    (tour,) = doc["tours"]
+    assert (doc["schema"], doc["read_at"]) == ("aa1415.sheets.v1", "2026-12-12")
+    assert tour == {"key": "KV-01", "country": "Laos", "countries": ["Laos"], "title": "Zephyr Ridge Trek", "aliases": [],
+                    "days": None, "itinerary_day_count": None, "removal": True,
+                    "fields": {"highlights": True, "inclusions": True, "exclusions": False, "best_time_to_go": False,
+                               "price_text": True},
+                    "source": {"file": "KAVORA supplier website list", "tab": "Tour Data", "row": 2}}
+
+
+@pytest.mark.parametrize("over,what", [
+    ({"title": "Zephyr Trek desk@kavora.invalid"}, "e-mail"),
+    ({"aliases": ["Zephyr Trek +00 000 000 0000"]}, "phone"),
+    ({"source": {"file": "KAVORA", "tab": "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z", "row": 2}}, "file id"),
+], ids=["email", "phone", "file-id"])
+def test_snapshot_refuses_a_contact_detail_or_a_file_id(over, what):
+    with pytest.raises(ValueError, match=what):
+        s2c.snapshot(_with(**over), "2026-12-12")
+
+
+def test_snapshot_command_writes_what_the_page_reads(tmp_path, capsys):
+    from api.services import sheet_reconcile_view as view
+
+    (tmp_path / "S.json").write_text(json.dumps(SHEETS))
+    out = tmp_path / "latest.json"
+    assert s2c.main(["snapshot", "--sheets", str(tmp_path / "S.json"), "--read-at", "2026-12-12", "--out", str(out)]) == 0
+    assert "3 tours" in capsys.readouterr().out
+    read = view.parse_sheets(out.read_bytes())
+    assert [t["key"] for t in read["tours"]] == ["KV-01", "KV-02", "BT-09"] and read["read_at"] == "2026-12-12"

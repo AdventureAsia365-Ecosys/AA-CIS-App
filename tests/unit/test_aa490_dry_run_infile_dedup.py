@@ -14,6 +14,9 @@ Covers:
      provider -> both ready (not a dedup key match)
   4. test_dry_run_db_duplicate_still_takes_correct_branch — a row matching an existing DB
      tour is still reason=duplicate_tour, not swallowed by the in-file check
+
+AA-1415 (S314): a row of an existing tour is held for Duplicate Review (review_tours) and a row with an empty field is
+saved with a warning (warning_tours); blocked_tours holds skipped rows only. More in test_aa1415_upload_preview.py.
 """
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -149,9 +152,9 @@ class TestAA490DryRunInFileDedup:
         result = await self._run(monkeypatch, records, matches=found)
 
         assert result["ready_count"] == 0
-        assert result["blocked_count"] == 1
-        assert result["blocked_tours"][0]["reason"] == "duplicate_tour"
-        assert result["blocked_tours"][0]["message"] == "This tour already exists in the system."
+        assert (result["review_count"], result["blocked_count"]) == (1, 0)
+        assert result["review_tours"][0]["reason"] == "duplicate_tour"
+        assert result["review_tours"][0]["message"] == "This tour already exists in the system."
 
     async def test_dry_run_duplicate_of_a_deleted_tour_says_when_it_was_deleted(self, monkeypatch):
         """AA-986 L2 (Q6): the re-upload of a tour deleted at S0/A0 is announced with its date; Duplicate Review
@@ -164,7 +167,7 @@ class TestAA490DryRunInFileDedup:
         found = {"halong bay cruise": _match(live=False,
                                              key_deleted_at=datetime(2026, 10, 20, 8, 0, tzinfo=timezone.utc))}
         result = await self._run(monkeypatch, records, matches=found)
-        blocked = result["blocked_tours"][0]
+        blocked = result["review_tours"][0]
         assert blocked["reason"] == "duplicate_tour"
         assert blocked["message"].startswith("This tour was deleted on 2026-10-20")
         assert "Restore" in blocked["message"] and blocked["deleted_at"].startswith("2026-10-20")
@@ -183,11 +186,11 @@ async def test_dry_run_never_writes_jevs_country_guess(monkeypatch):
     with patch.object(jev_gates, "assess_rows", new=guess):
         result = await TestAA490DryRunInFileDedup()._run(monkeypatch, records)
 
-    assert result["ready_count"] == 0 and result["blocked_count"] == 1
-    blocked = result["blocked_tours"][0]
-    assert blocked["country"] is None
-    assert blocked["reason"] == "missing_fields" and "country" in blocked["missing_fields"]
-    assert any("Jev suggests India" in n and "not written" in n for n in blocked["jev_notes"])
+    assert (result["ready_count"], result["warning_count"], result["blocked_count"]) == (1, 1, 0)
+    warning = result["warning_tours"][0]
+    assert warning["country"] is None
+    assert warning["reason"] == "missing_fields" and "country" in warning["missing_fields"]
+    assert any("Jev suggests India" in n and "not written" in n for n in warning["jev_notes"])
     assert records[0]["country"] is None
 
 
@@ -202,7 +205,7 @@ class TestAA1187PreviewMatchesLikeCommit:
                     "duration": "3 days", "price_raw": "500", "src_itineraries": "Day 1 — Arrive"}]
         found = {"zorvane ridge walk": _match(provider="Quillon Treks", same_provider=False, country="Laos")}
         result = await TestAA490DryRunInFileDedup()._run(monkeypatch, records, matches=found)
-        (blocked,) = result["blocked_tours"]
+        (blocked,) = result["review_tours"]
         assert blocked["reason"] == "duplicate_tour" and result["ready_count"] == 0
         assert "another provider (Quillon Treks; this row: Quillon Trek Co)" in blocked["message"]
         assert "Duplicate Review will offer Merge (the provider changes only if you choose it) or Create a new tour" \
