@@ -93,7 +93,8 @@ async def ingest_s3(
 
             parser = _ExcelParser(tmp_path, source_file=req.s3_key, tabs=req.tabs)
             try:
-                records, tab_reports = parser.parse_workbook()
+                records = parser.parse()
+                tab_reports = list(parser.tabs or [])
             except ValueError as e:   # an unknown tab name, or an exported/reviewed file
                 raise HTTPException(status_code=422, detail=str(e))
 

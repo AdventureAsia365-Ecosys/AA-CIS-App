@@ -125,7 +125,7 @@ async def _sb_write(conn, row: dict, plan: sb.TourPlan, item: SheetBackfillItem,
 
 
 @router.post("/raw-tours/sheet-backfill")
-async def sheet_backfill(body: SheetBackfillRequest, request: Request, x_admin_secret: str = Header(None)):
+async def raw_tours_sheet_backfill(body: SheetBackfillRequest, request: Request, x_admin_secret: str = Header(None)):
     """Dry-run (default) or apply the sheet backfill (see the module doc)."""
     from api.routers.admin_pipeline.tour_detail import _source_fanout_raw
     verify_admin_secret(x_admin_secret)

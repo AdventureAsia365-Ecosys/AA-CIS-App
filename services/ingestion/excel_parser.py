@@ -287,6 +287,10 @@ class ExcelParser:
             return rep
         rep.header_row = sheet.header_row
         named = [h for _, h in sheet.headers if h]
+        norm = [normalize_header(h) for h in named]
+        if allow_llm and any(_has_word(h, _DUPLICATE_WORDS + _SUPPLIER_WORDS + _PRICE_WORDS) for h in norm):
+            # A tab whose headers already say supplier / price / overlap list never costs a model call.
+            allow_llm = False
         cm = map_columns(named, COLUMN_MAP, allow_llm=allow_llm)
         sheet.columns = cm
         rep.llm_used = cm.llm_used
@@ -297,7 +301,6 @@ class ExcelParser:
             if not h and any(_cell_text(r[idx]) for r in sheet.rows[sheet.header_row:] if idx < len(r)):
                 rep.unmatched.append(self._blank_header(idx))
         fields = set(rep.mapped.values())
-        norm = [normalize_header(h) for h in named]
         data = list(self._data_rows(sheet))
         rep.rows = len(data)
         name_idx = self._first_col(sheet, rep.mapped, "src_name")

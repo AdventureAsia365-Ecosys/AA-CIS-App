@@ -55,7 +55,7 @@ def _blank(value: Any) -> bool:
 def as_list(value: Any, field_name: str) -> list[str]:
     """A sheet value as the jsonb list CIS stores: highlights one per line (bullets dropped), activities split on commas
     and lines, links on whitespace."""
-    if value is None:
+    if value is None or isinstance(value, (dict, bool)):
         return []
     if isinstance(value, str) and value.strip()[:1] == "[":
         try:
