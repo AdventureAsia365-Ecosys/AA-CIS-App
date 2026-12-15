@@ -562,7 +562,9 @@
     - Registry fields: `release_delay_seconds` (a released job is due that much later; for kinds whose thread
       outlives the cancelled handler, set to the stopTimeout; `a3_atomize` = 120 since G3) and
       `deploy_blocking` (a kind a deploy must not interrupt: the deploy gate is unsafe while one of its rows runs or
-      is queued due within 15 min, G5; today `data_erasure` and `s1_batch_ingest`; it cannot be combined with `deploy_gate_exempt`). `GET
+      is queued due within 15 min, G5; today `data_erasure`, `s1_batch_ingest`, `writing_memory_r2` / `_shadow`,
+      `golden_weekly_eval` and, since AA-1425, `photo_sync`; it cannot be combined with `deploy_gate_exempt`; every kind
+      with `expected_seconds` >= 900 is blocking or listed with its reason in `tests/unit/test_aa1425_long_jobs_deploy_blocking.py`). `GET
       /summary` lists both per kind.
     - **Deploy gate (AA-993 G5, design D1.4).** `GET /admin/job-runner/deploy-gate` (`worker.deploy_gate_status`,
       also the Platform Apps card) answers `safe_to_deploy = false` only while a rerun wave is open (`open_waves`,

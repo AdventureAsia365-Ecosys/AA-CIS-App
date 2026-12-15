@@ -105,7 +105,9 @@ class JobKind:
     # AA-993 G1/G5: a kind that a deploy must not interrupt (not safe to re-run after a release). The deploy gate
     # (worker.deploy_gate_status) is unsafe while a row of such a kind is RUNNING or QUEUED and due within 15 min (the
     # old task would claim it before its SIGTERM); a queued row due later does not block.
-    # Today: data_erasure, s1_batch_ingest, writing_memory_r2, writing_memory_shadow (AA-919).
+    # Today: data_erasure, s1_batch_ingest, writing_memory_r2, writing_memory_shadow (AA-919), golden_weekly_eval,
+    # photo_sync (AA-1425). A kind with expected_seconds >= 900 is blocking or listed with a reason in
+    # tests/unit/test_aa1425_long_jobs_deploy_blocking.py.
     deploy_blocking: bool = False
     # AA-1178: a short periodic monitoring kind (status sampler, route / quality watchers, usage rollup, connection
     # probe, ...). It is also background (never takes the worker's last BACKGROUND_RESERVE free slots), but it runs in
