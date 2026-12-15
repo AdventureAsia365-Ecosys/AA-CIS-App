@@ -164,7 +164,9 @@ pretty-printed / YAML claim file.
    with the headers above. Run the dry payload first; a second identical write answers `unchanged`, a changed label
    in the same version is refused (409). Local test DB: `cli import ... [--apply]`.
    The import consolidates: `agreed` (3 lenses, one class, one label, none unsure), `disputed` (anything else), and a
-   reproducible random 20% of the agreed claims drawn as `audit` (critic F14).
+   reproducible random 20% of the agreed claims drawn as `audit` (critic F14). A panel file that lacks a lens for any
+   exported claim, or skips a claim, is refused (`missing rows: <hash> lens <lens>`): ask that lens for the missing
+   lines and run the step again.
 4. Queue: `curl -X POST $A/CL-1/1.0.0/enqueue -d '{"dry_run": false}'` (or `cli enqueue ... --apply`) puts every disputed and audit claim into the disagreement
    queue (source `golden_claim`, admin Writing memory page). The tech lead resolves each: `judge_right` (the panel's
    common label stands), `human_right` (it flips), `unclear` (stays unsure); or imports a tech-lead file (step 3 format).

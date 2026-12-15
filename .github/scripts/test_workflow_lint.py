@@ -68,7 +68,7 @@ class WorkflowLintRules(unittest.TestCase):
               e2e:
                 runs-on: ubuntu-latest
                 steps:
-                  - run: npx playwright install --with-deps chromium
+                  - run: npx playwright install chromium
               notes:
                 runs-on: ubuntu-latest
                 steps:
@@ -374,7 +374,7 @@ class WorkflowLintRules(unittest.TestCase):
             self.assertEqual(wl.main([good]), 0)
             self.assertEqual(wl.main([good, bad]), 1)
             self.assertEqual(wl.main(["--skip", "WL1", good, bad]), 0)
-            self.assertEqual(wl.main(["--skip", "WL9", good]), 2)
+            self.assertEqual(wl.main(["--skip", "WL99", good]), 2)
             self.assertEqual(wl.main([broken]), 2)
 
 
@@ -418,6 +418,77 @@ class ThisRepo(unittest.TestCase):
             self.assertIn(needle, rules)
         self.assertIs(steps["Checkout"]["with"]["persist-credentials"], False)
         self.assertNotIn("secrets.", text)
+
+    def test_wl8_exit_code_after_a_command(self):
+        def job(run: str, extra: str = "") -> str:
+            return yaml.safe_dump({"on": "push", "jobs": {"a": {"runs-on": "ubuntu-24.04", "steps": [
+                {"name": "Classify", "run": run, **({"shell": extra} if extra else {})}]}}})
+        for run in ("set -uo pipefail\npython3 x.py > log 2>&1\nSTATUS=$?\ncat log\n",
+                    "python3 x.py --a \\\n  --b > log\nSTATUS=$?\n",
+                    "python3 x.py > log; STATUS=$?\n"):
+            with self.subTest(run=run):
+                bad = _lint(job(run))
+                self.assertEqual(len(bad), 1, bad)
+                self.assertIn("WL8", bad[0])
+                self.assertIn("|| STATUS=$?", bad[0])
+                self.assertEqual(_lint(job(run), skip=frozenset({"WL8"})), [])
+        for run in ("STATUS=0\npython3 x.py > log 2>&1 || STATUS=$?\n",
+                    "set +e\npython3 x.py\nSTATUS=$?\n",
+                    "if ! python3 x.py; then\n  STATUS=$?\nfi\n",
+                    "# python3 x.py; STATUS=$?\necho ok\n",
+                    "cleanup() {\n  rc=$?\n}\ntrap 'rc=$?; rm -f x; exit $rc' EXIT\n"):
+            with self.subTest(run=run):
+                self.assertEqual(_lint(job(run)), [])
+        self.assertEqual(_lint(job("import x\nS=$?\n", "python3 {0}")), [])   # not a bash step
+
+    def test_wl9_installed_tool_after_a_failed_install(self):
+        def job(cond: str, run: str = "npx eslint .") -> str:
+            return yaml.safe_dump({"on": "push", "jobs": {"a": {"runs-on": "ubuntu-24.04", "steps": [
+                {"id": "install", "run": "npm ci", "working-directory": "frontend"},
+                {"name": "Lint", "if": cond, "run": run}]}}})
+        for cond in ("${{ !cancelled() }}", "always()"):
+            bad = [f for f in _lint(job(cond)) if ":WL9 " in f]
+            self.assertEqual(len(bad), 1, cond)
+        for ok in (job("success()"), job("${{ !cancelled() && steps.install.outcome == 'success' }}"),
+                   job("always()", "cat report.txt")):
+            self.assertEqual([f for f in _lint(ok) if ":WL9 " in f], [])
+
+    def test_wl10_npm_install_without_a_lockfile_needs_exact_versions(self):
+        body = """
+            on: push
+            jobs:
+              a:
+                runs-on: ubuntu-24.04
+                steps:
+                  - run: npm install --no-audit --no-fund
+            """
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = os.path.join(tmp, "package.json")
+            for version, clean in (("^1.64.1", False), ("~1.64.1", False), ("*", False), (">=1.0.0", False),
+                                   ("1.x", False), ("1.64.1", True), ("1.64.1-beta.2", True)):
+                with open(manifest, "w", encoding="utf-8") as fh:
+                    fh.write('{"devDependencies": {"@playwright/test": "%s"}}' % version)
+                bad = [f for f in _lint(body, tmp) if ":WL10 " in f]
+                self.assertEqual(bad == [], clean, (version, bad))
+            with open(manifest, "w", encoding="utf-8") as fh:
+                fh.write('{"devDependencies": {"@playwright/test": "^1.64.1"}}')
+            with open(os.path.join(tmp, "package-lock.json"), "w", encoding="utf-8") as fh:
+                fh.write("{}")                                             # outside git: "exists" counts as tracked
+            self.assertEqual([f for f in _lint(body, tmp) if ":WL10 " in f], [])
+
+    def test_wl11_apt_needs_retries(self):
+        def job(*runs: str) -> str:
+            return yaml.safe_dump({"on": "push", "jobs": {"a": {"runs-on": "ubuntu-24.04",
+                                                                  "steps": [{"run": r} for r in runs]}}})
+        conf = "echo 'Acquire::Retries \"3\";' | sudo tee /etc/apt/apt.conf.d/80-retries"
+        for runs in (("npx playwright install --with-deps chromium",), ("sudo apt-get install -y -q postgresql-15",),
+                     ("npx playwright install --with-deps chromium", conf)):     # the retries come too late
+            bad = [f for f in _lint(job(*runs)) if ":WL11 " in f]
+            self.assertEqual(len(bad), 1, runs)
+        for runs in ((conf, "npx playwright install --with-deps chromium"),
+                     (conf + "\nnpx playwright install --with-deps chromium",),
+                     ("sudo apt-get -o Acquire::Retries=3 install -y jq",), ("npx playwright install chromium",)):
+            self.assertEqual([f for f in _lint(job(*runs)) if ":WL11 " in f], [], runs)
 
     def test_dependabot_bumps_the_pinned_actions_weekly_in_one_group(self):
         with open(os.path.join(REPO_ROOT, ".github", "dependabot.yml"), encoding="utf-8") as fh:

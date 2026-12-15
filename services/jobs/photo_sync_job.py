@@ -162,8 +162,10 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
     return res
 
 
+# AA-1425 (lesson S313): deploy_blocking. A deploy released two running syncs (Laos, Sri Lanka) mid-walk at 02:26Z;
+# the deploy gate now waits for a running sync, or one due within 15 min, before the roll.
 @job_kind(KIND, concurrency=_parallel_ceiling(), concurrency_cap=policy.max_parallel_sources, max_attempts=2,
-          expected_seconds=1800)
+          expected_seconds=1800, deploy_blocking=True)
 async def run(ctx: JobContext) -> dict:
     from services.photos.drive import DriveClient, load_credentials
     from services.photos.sync import fill_destination_covers

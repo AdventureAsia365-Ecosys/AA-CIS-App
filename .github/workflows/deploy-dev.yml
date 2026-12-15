@@ -24,6 +24,10 @@ on:
         description: "AA-725 — reason to deploy anyway while a rerun wave is open or a deploy-blocking job runs (AA-993 G5; Nghiệp only). Leave empty to respect the guard."
         required: false
         type: string
+      override_dropped_env:
+        description: "AA-1425 — reason to deploy although the latest task definition revision lacks an env var or secret the running one has (removed on purpose in Terraform). Leave empty to respect the guard."
+        required: false
+        type: string
       drill_force_smoke_fail:
         description: "AA-1193 drill — deploy normally, then force the post-deploy verify red so the automatic rollback runs. Needs main ahead of what Dev runs (merge a commit that does not deploy first)."
         required: false
@@ -189,7 +193,7 @@ jobs:
         run: |
           echo "DEPLOY_IMAGE=${ECR_REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG:?tag not set}" >> "$GITHUB_ENV"
       - name: Install jq
-        run: sudo apt-get install -y jq
+        run: sudo apt-get -o Acquire::Retries=3 install -y jq
       # AA-651 — register a fresh task definition for one family with the new image, then point
       # its service at it. Reused for both api and worker. Both families are created by Terraform
       # (modules/ecs); this only ever bumps the image on the latest revision, preserving every
@@ -243,6 +247,15 @@ jobs:
           }
           record api_rev "$ECS_SERVICE" api
           record worker_rev "$ECS_WORKER_SERVICE" worker
+      # AA-1425 (lesson S250): a Terraform apply registers a latest revision from its template, without the flags set
+      # by hand on the running one (worker :379 had no S1_WRITER_V2), and the next roll copies it. Compare the env /
+      # secret names of both, for api and worker, before either moves; stop unless overridden with a reason.
+      - name: No runtime env name is dropped by this roll
+        env:
+          OVERRIDE: ${{ inputs.override_dropped_env }}
+        run: |
+          python3 .github/scripts/ecs_env_guard.py --cluster "$ECS_CLUSTER" --override "$OVERRIDE" \
+            "$ECS_SERVICE" "$ECS_WORKER_SERVICE"
       # AA-1024 G3 (c), S272 review: the preflight ran in parallel with the image build, minutes before this roll.
       # Ask the gate again right before update-service: an ECS exec script (ecsx heartbeat) or a deploy-blocking job
       # started during the build would be killed by the roll (lesson S234). Same script, same override.
@@ -345,12 +358,12 @@ jobs:
             outcome="not rolled back (held by the deploy gate: ${reason:-blocked}); roll back by hand once idle (root runbook rollback-cis.md)"
             status=3
           else
+            status=0    # WL8: the step shell is bash -e, "cmd; status=$?" would stop before the log and the outcome
             python3 .github/scripts/ecs_api_rollback.py rollback --cluster "$ECS_CLUSTER" --repository "$ECR_REPOSITORY" \
               --deployed-tag "dev-${GITHUB_SHA}" \
               --target "${ECS_SERVICE},api,${API_REV:+${ECS_SERVICE}:${API_REV}}" \
               --target "${WORKER},worker,${WORKER_REV:+${WORKER}:${WORKER_REV}}" \
-              --health-url https://api-cis.lumiguides.it.com/health --apply > /tmp/rollback.out 2> /tmp/rollback.log
-            status=$?
+              --health-url https://api-cis.lumiguides.it.com/health --apply > /tmp/rollback.out 2> /tmp/rollback.log || status=$?
             cat /tmp/rollback.log
             outcome=$(sed -n 's/^outcome=//p' /tmp/rollback.out)
             outcome="${outcome:-rollback FAILED (exit $status)}"
@@ -377,10 +390,10 @@ jobs:
           outcome=$(cat /tmp/outcome.txt 2>/dev/null || echo "the rollback step did not finish (read the run)")
           extra=()
           [ "$DRILL" = "true" ] && extra+=(--drill)
+          status=0
           python3 .github/scripts/ecs_api_rollback.py alert --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
             --container api --app "CIS api + worker" --commit "$GITHUB_SHA" --failed-checks "$FAILED_CHECKS" \
-            --outcome "$outcome" --run-url "$RUN_URL" "${extra[@]}" --apply
-          status=$?
+            --outcome "$outcome" --run-url "$RUN_URL" "${extra[@]}" --apply || status=$?
           [ "$status" != 4 ] || echo "::warning::the ops alert was not sent (see the log above); the deploy-smoke-red issue still opens"
           [ "$status" = 0 ] || [ "$status" = 4 ]
 

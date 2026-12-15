@@ -147,6 +147,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           npm install --no-audit --no-fund
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
           npx playwright install --with-deps chromium
 
       - name: Render every admin page as the administrator

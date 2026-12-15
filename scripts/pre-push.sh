@@ -564,39 +564,60 @@ check_versions() {
   return 0
 }
 
-# check_pins: the Python that runs the tests has the versions requirements.txt pins for PINNED_PKGS (CI installs those
-# pins; S274 + S276: the main checkout's .venv kept fastapi 0.110 / pydantic 2.13 against pins 0.161.1 / 2.14.1, so
-# test_aa899_openapi_export failed locally on main and blocked every push). Returns 1 with the install line on a
-# mismatch; AA_PREPUSH_SKIP_PINS=1 turns that into a warning in the summary.
-PINNED_PKGS=(fastapi pydantic)
+# check_pins: the Python that runs the tests has every version requirements.txt pins with `==` (CI installs exactly
+# those pins). S274 + S276: the main checkout's .venv kept fastapi 0.110 / pydantic 2.13 against pins 0.161.1 / 2.14.1,
+# so test_aa899_openapi_export failed locally on main and blocked every push; S247: CI had httpx2 and the venv did not,
+# so a log test was green here and red in CI. AA-1425 (S313) extends the check from fastapi / pydantic to every pin,
+# the way AA-TripPlanner-Web's pin_mismatches does. Returns 1 with the install line on a mismatch or a missing
+# package; AA_PREPUSH_SKIP_PINS=1 turns that into a warning in the summary.
+# PIN_PROBE (an AA_PINS probe, one interpreter start) prints "<name> <installed|not-installed> <pin>" for each pin of
+# the file in argv[1] the Python does not satisfy.
+PIN_PROBE='import re, sys  # AA_PINS probe
+from importlib import metadata
+try:
+    from packaging.version import InvalidVersion, Version
+except ImportError:  # no packaging: compare the strings
+    Version = None
+for line in open(sys.argv[1], encoding="utf-8"):
+    m = re.match(r"\s*([A-Za-z0-9_.-]+)(\[[^\]]*\])?==([^\s;#]+)", line.split("#", 1)[0])
+    if not m:
+        continue
+    name, want = m.group(1), m.group(3)
+    try:
+        have = metadata.version(name)
+    except metadata.PackageNotFoundError:
+        print(name, "not-installed", want)
+        continue
+    same = have == want
+    if not same and Version is not None:
+        try:
+            same = Version(have) == Version(want)
+        except InvalidVersion:
+            pass
+    if not same:
+        print(name, have, want)'
 check_pins() {
   [[ -f requirements.txt ]] || return 0
-  local probe pkg pin have bad=() pattern msg
-  probe=$("$PY" -c 'import sys
-from importlib import metadata  # AA_PINS probe: one interpreter start for every package
-for n in sys.argv[1:]:
-    try:
-        print(n, metadata.version(n))
-    except metadata.PackageNotFoundError:
-        print(n, "not-installed")' "${PINNED_PKGS[@]}" 2>/dev/null)
-  for pkg in "${PINNED_PKGS[@]}"; do
-    pin=$(sed -n "s/^$pkg==\([^ #;]*\).*/\1/p" requirements.txt | head -n 1)
-    [[ -n $pin ]] || continue
-    have=$(awk -v n="$pkg" '$1 == n { print $2 }' <<<"$probe")
-    [[ $have == "$pin" ]] || bad+=("$pkg ${have:-unknown} (requirements.txt pins $pin)")
-  done
+  local probe name have pin bad=() names=() pattern msg
+  probe=$("$PY" -c "$PIN_PROBE" requirements.txt 2>/dev/null)
+  while read -r name have pin; do
+    [[ -n $name ]] || continue
+    names+=("$name")
+    bad+=("$name ${have:-unknown} (requirements.txt pins $pin)")
+  done <<<"$probe"
   (( ${#bad[@]} == 0 )) && return 0
-  pattern=$(IFS='|'; echo "${PINNED_PKGS[*]}")
+  pattern=$(IFS='|'; echo "${names[*]}")
   msg="$PY has $(printf '%s, ' "${bad[@]}" | sed 's/, $//')"
   if [[ ${AA_PREPUSH_SKIP_PINS:-0} == 1 ]]; then
     warn_result pins "$msg; skipped by AA_PREPUSH_SKIP_PINS=1 (say so in the PR body)"
     return 0
   fi
   echo "!! [pins] $msg."
-  echo "   CI installs the requirements.txt pins: with other versions tests such as test_aa899_openapi_export (the"
-  echo "   openapi.json snapshot) fail here and pass in CI, or the other way round. Install the pins, then retry:"
-  echo "   \"$PY\" -m pip install \$(grep -E '^($pattern)==' requirements.txt)"
-  echo "   (a uv venv without pip: uv pip install --python \"$PY\" \$(grep -E '^($pattern)==' requirements.txt))"
+  echo "   CI installs every requirements.txt pin: with another version, or a package missing, tests such as"
+  echo "   test_aa899_openapi_export (the openapi.json snapshot) fail here and pass in CI, or the other way round."
+  echo "   Install the pins, then retry:  \"$PY\" -m pip install -r requirements.txt"
+  echo "   (only the drifted ones: \"$PY\" -m pip install \$(grep -E '^($pattern)==' requirements.txt);"
+  echo "    a uv venv without pip: uv pip install --python \"$PY\" -r requirements.txt)"
   echo "   Skip once, visibly: AA_PREPUSH_SKIP_PINS=1 git push"
   return 1
 }
@@ -718,8 +739,14 @@ start_scratch_pg() {
   port=$(free_port) || return 1
   "$initdb" -D "$PG_TMP/data" -U postgres -A trust >"$PG_TMP/initdb.log" 2>&1 || { cat "$PG_TMP/initdb.log" >&2; return 1; }
   "$PG_BIN/pg_ctl" -D "$PG_TMP/data" -l "$PG_TMP/pg.log" -w \
-    -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off" start >/dev/null || {
-      cat "$PG_TMP/pg.log" >&2; return 1; }
+    -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c fsync=off -c timezone=UTC" \
+    start >/dev/null || { cat "$PG_TMP/pg.log" >&2; return 1; }
+  # AA-1425 (lesson S313 "local lane Postgres runs in UTC like CI"): initdb copies the machine's zone (+07 here) into
+  # postgresql.conf, so date / now() tests that pass in CI (UTC) failed or passed by luck locally. Refuse otherwise.
+  local tz; tz=$("$PG_BIN/psql" -h 127.0.0.1 -p "$port" -U postgres -d postgres -tAc "SHOW timezone" 2>/dev/null)
+  if [[ $tz != UTC && $tz != Etc/UTC ]]; then
+    echo "!! [integration] the throwaway Postgres runs in timezone '${tz:-unknown}', not UTC like CI" >&2; return 1
+  fi
   "$PG_BIN/psql" -q -h 127.0.0.1 -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 \
     -c "CREATE USER cistest WITH PASSWORD 'cistest' SUPERUSER" \
     -c "CREATE DATABASE cis_integration_test OWNER cistest" \

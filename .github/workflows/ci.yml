@@ -275,6 +275,13 @@ jobs:
             --cov-report= \
             --junitxml="junit-unit-$SHARD.xml" -o junit_family=xunit1
 
+      # AA-1425 (lessons S311 / S313): GitHub may cut a long shard log (it stopped at "0%" in #1877) and the shard
+      # was rerun as "runner died" while the failure sat in the junit report. On a red shard, name every failed test
+      # as an annotation + in the step summary, which survive any log truncation.
+      - name: Name the failed tests from the junit report
+        if: failure()
+        run: python3 .github/scripts/ci_shards.py failures --title "unit failure" --summary "$GITHUB_STEP_SUMMARY" "junit-unit-$SHARD.xml"
+
       - name: Upload the shard's coverage data and junit report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -511,6 +518,10 @@ jobs:
           pytest "${FILES[@]}" -v --tb=short -p no:cacheprovider \
             --junitxml="junit-integration-$SHARD.xml" -o junit_family=xunit1
 
+      - name: Name the failed tests from the junit report
+        if: failure()
+        run: python3 .github/scripts/ci_shards.py failures --title "integration failure" --summary "$GITHUB_STEP_SUMMARY" "junit-integration-$SHARD.xml"
+
       - name: Upload the shard's junit report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -649,8 +660,11 @@ jobs:
             echo "::warning::AA-CIS-Infra $INFRA_TOOLS_SHA not readable (private?): header only, no runner lint"
           fi
           mkdir -p infra-main
-          if git -C infra fetch -q --depth 1 origin main && git -C infra archive FETCH_HEAD db/migrations | tar -x -C infra-main; then
+          # The whole db/ of main: the copy list, and (AA-1425) main's ownership lint, so a new schema the pin does not
+          # know yet is refused with "bump INFRA_TOOLS_SHA" instead of a generic ownership error (lesson S280).
+          if git -C infra fetch -q --depth 1 origin main && git -C infra archive FETCH_HEAD db | tar -x -C infra-main; then
             echo "copies=infra-main/db/migrations/$OWNER" >> "$GITHUB_OUTPUT"
+            echo "main_tools=infra-main" >> "$GITHUB_OUTPUT"
             echo "AA-CIS-Infra main: $(git -C infra rev-parse --short FETCH_HEAD)"
           else
             echo "::warning::AA-CIS-Infra main not readable: every migration on main counts as copied"
@@ -695,10 +709,12 @@ jobs:
           PW="$(openssl rand -hex 16)"
           docker run -d --name classify-db -e POSTGRES_PASSWORD="$PW" -p 127.0.0.1:55432:5432 "$REPLAY_IMAGE" >/dev/null
           for _ in $(seq 1 60); do docker exec classify-db pg_isready -h 127.0.0.1 -U postgres -q && break; sleep 2; done
+          # AA-1425 (WL7, lesson S281): the Actions shell is bash -e, so "cmd; STATUS=$?" would end the step before the
+          # log is printed; keep the code with "|| STATUS=$?".
+          STATUS=0
           python3 infra/db/expand_check.py --classify "${ARGS[@]}" \
             --admin-dsn "postgresql://postgres:${PW}@127.0.0.1:55432/postgres" \
-            --out classify.json --summary "$GITHUB_STEP_SUMMARY" > classify.log 2>&1
-          STATUS=$?
+            --out classify.json --summary "$GITHUB_STEP_SUMMARY" > classify.log 2>&1 || STATUS=$?
           grep -v '^REPLAY ok' classify.log || true
           echo "status=$STATUS" >> "$GITHUB_OUTPUT"
           docker rm -f classify-db >/dev/null 2>&1 || true
@@ -708,12 +724,14 @@ jobs:
           BASE: ${{ steps.scope.outputs.base }}
           TOOLS: ${{ steps.infra.outputs.tools }}
           COPIES: ${{ steps.infra.outputs.copies }}
+          MAIN_TOOLS: ${{ steps.infra.outputs.main_tools }}
           CLASSIFY_STATUS: ${{ steps.classify.outputs.status }}
           OOO: ${{ steps.scope.outputs.ooo }}
         run: |
           ARGS=(--app "$OWNER" --migrations-dir "$MIG_DIR" --readiness-file "$READINESS_FILE" --base "$BASE")
           [ -n "$TOOLS" ] && ARGS+=(--infra-tools "$TOOLS")
           [ -n "$COPIES" ] && ARGS+=(--infra-copies "$COPIES")
+          [ -n "$MAIN_TOOLS" ] && ARGS+=(--infra-main-tools "$MAIN_TOOLS")
           [ -s classify.json ] && ARGS+=(--classify-json classify.json)
           [ -n "$CLASSIFY_STATUS" ] && ARGS+=(--classify-status "$CLASSIFY_STATUS")
           [ "$OOO" = "true" ] && ARGS+=(--allow-out-of-order)
@@ -858,6 +876,7 @@ jobs:
           restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install frontend dependencies
+        id: install
         run: npm ci
 
       - name: Kit lint rules (RuleTester)
@@ -955,16 +974,16 @@ jobs:
 
       # S271: the fast part of "Frontend Build" (same commands), on pull requests only: the queue runs that job whole.
       - name: Kit core self-check and kit render tests (pull request)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
         run: |
           node app/_kit/core/check-kit-copy.mjs --self
           node app/_kit/core/check-kit-copy.mjs --css .
           node app/_kit/core/check-kit-copy.mjs --copy-text .
           node --test --experimental-strip-types --no-warnings lib/kitCore.test.mjs lib/tokensContrast.test.mjs lib/axeGate.test.mjs
-          node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
+          node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/noUuidInputs.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit, pull request)
-        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && github.event_name == 'pull_request' }}
         run: npx tsc --noEmit -p .
 
   # AA-879 — type-check and production build of the admin app (frontend/). NEW job, meant to become a
@@ -1023,7 +1042,7 @@ jobs:
       # AA-1201: kit type / spacing / radius scale (tokens.ts equals tokens.css, no raw font size in core, core raw
       # spacing only shrinks). Needs typescript + eslint + @typescript-eslint/parser, so after npm ci.
       - name: Kit button render tests
-        run: node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
+        run: node --test --experimental-strip-types --no-warnings lib/kitButtons.test.mjs lib/kitButtonTestIds.test.mjs lib/noUuidInputs.test.mjs lib/kitShellFrame.test.mjs lib/kitModal.test.mjs lib/kitDataTableRows.test.mjs lib/kitScale.test.mjs lib/kitScaleCodemod.test.mjs lib/visualPages.test.mjs lib/factDraftErrors.test.mjs lib/contentWorkspaceImpact.test.mjs lib/contentWorkspaceImages.test.mjs lib/contentWorkspace.test.mjs lib/contentWorkspacePreview.test.mjs
 
       - name: Type-check (tsc --noEmit)
         run: npx tsc --noEmit -p .

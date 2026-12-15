@@ -188,6 +188,28 @@ def _panel_rows(lines, n_disputed=1):
     return rows
 
 
+def test_a_panel_batch_with_a_claim_missing_a_lens_is_refused():
+    """AA-1425 (GRD-11, lesson S272): a lens the panel agent skipped (a placeholder, a mis-copied hash) refuses the
+    batch instead of filing the claim as "disputed"; the full batch passes."""
+    lines = _export()
+    by = {e["claim_hash"]: e for e in lines}
+    js = pn.parse_judgements(_panel_rows(lines), export_by_hash=by)
+    assert pn.missing_rows(by, js) == []
+    h = lines[1]["claim_hash"]
+    gap = [j for j in js if not (j.claim_hash == h and j.lens == "promise")]
+    with pytest.raises(pn.PanelError, match=f"missing rows: {h[:12]} lens promise$"):
+        pn.consolidate(lines, gap, set_id="CL-1", set_version="1.0.0")
+    with pytest.raises(pn.PanelError, match="lens source; .* lens promise; .* lens skeptic"):   # a whole claim
+        pn.consolidate(lines, [j for j in js if j.claim_hash != h], set_id="CL-1", set_version="1.0.0")
+    # a claim only the tech lead judged needs no panel row; a tech-lead import alone is not a panel batch, and the
+    # claims it does not touch are reported, not refused
+    lead = pn.parse_judgements([_judge(h, None, "ok", kind="tech_lead")], export_by_hash=by)
+    assert not pn.consolidate(lines, [j for j in js if j.claim_hash != h] + lead, set_id="CL-1",
+                              set_version="1.0.0").problems
+    alone = pn.consolidate(lines, lead, set_id="CL-1", set_version="1.0.0")
+    assert "no judgement" in alone.problems[0] and len(alone.rows) == 1
+
+
 def test_consolidate_states_audit_draw_and_rows():
     lines = _export()
     by = {e["claim_hash"]: e for e in lines}
@@ -204,9 +226,6 @@ def test_consolidate_states_audit_draw_and_rows():
     # reproducible draw
     again = pn.consolidate(lines, js, set_id="CL-1", set_version="1.0.0")
     assert again.states == cons.states
-    # a claim with no judgement is reported, not silently dropped
-    part = pn.consolidate(lines, js[:3], set_id="CL-1", set_version="1.0.0")
-    assert part.problems and "no judgement" in part.problems[0]
     with pytest.raises(pn.PanelError, match="bad set"):
         pn.consolidate(lines, js, set_id="CL 1", set_version="1.0.0")
     # the split is recomputed from the group key: an export line that says otherwise refuses the import

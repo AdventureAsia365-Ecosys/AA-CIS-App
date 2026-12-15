@@ -1666,9 +1666,14 @@ async def test_llm_connection(
     x_admin_user_id: Optional[str] = Header(None),
 ):
     from api.services import llm_connections
+    from shared.llm_client import catalog, deployments
 
     verify_admin_secret(x_admin_secret)
     admin_actor = x_admin_user_id or "unknown"
+    # AA-1425 (lesson S269): both registries cache for 5 minutes per process, so a test right after a catalog migration
+    # answered 422 "no deployment" for the new model. An admin test is rare: read both fresh.
+    catalog.invalidate()
+    deployments.invalidate()
     try:
         result = await llm_connections.test_connection(
             request.app.state.pool, connection_key, model_key=body.model_key if body else None,

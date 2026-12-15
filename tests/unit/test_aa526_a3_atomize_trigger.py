@@ -23,6 +23,7 @@ docs/implementation-notes/AA-545.md. `TestSegmentMatchingReadsSharedAtoms`/
 `TestRunRankingPipelineRunsSegmentMatchingFirst` (AA-526's own tests for the old per-tenant
 trigger) are replaced accordingly.
 """
+import asyncio
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -178,6 +179,34 @@ class TestSingleConnAsPool:
             assert c1 is conn
         async with pool.acquire() as c2:
             assert c2 is conn
+
+    async def test_overlapping_use_by_two_tasks_is_refused(self):
+        """AA-1425 (lesson S219): concurrent work on the one connection collided and failed open."""
+        pool = export_handler._SingleConnAsPool(object())
+
+        async def hold():
+            async with pool.acquire():
+                await asyncio.sleep(0.01)
+        results = await asyncio.gather(hold(), hold(), return_exceptions=True)
+        assert [type(r) for r in results] == [type(None), RuntimeError]
+        assert str(results[1]) == "single connection in use: use open_job_pool"
+        await hold()                                      # released: the next user gets it
+
+    async def test_overlapping_pool_level_calls_are_refused_sequential_and_nested_ones_pass(self):
+        class Conn:
+            closed = False
+
+            async def fetchval(self, sql):
+                await asyncio.sleep(0.01)
+                return sql
+
+        pool = export_handler._SingleConnAsPool(Conn())
+        results = await asyncio.gather(pool.fetchval("a"), pool.fetchval("b"), return_exceptions=True)
+        assert results[0] == "a" and isinstance(results[1], RuntimeError)
+        assert [await pool.fetchval("c"), await pool.fetchval("d")] == ["c", "d"]
+        async with pool.acquire() as conn:                # one task: nested use is sequential
+            assert await pool.fetchval("e") == "e" and await conn.fetchval("f") == "f"
+        assert pool.closed is False                       # plain attributes pass through
 
 
 @pytest.mark.asyncio

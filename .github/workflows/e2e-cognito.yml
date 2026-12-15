@@ -67,7 +67,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Install Playwright browser (chromium)
-        run: npx playwright install --with-deps chromium
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
+          npx playwright install --with-deps chromium
 
       - name: Run the cognito project
         run: npx playwright test --project=cognito -c playwright.config.ts

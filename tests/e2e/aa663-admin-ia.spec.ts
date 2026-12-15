@@ -98,7 +98,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 400, height: 860 }]) {
       await openNav(page, phone);
       await sidebar.getByRole('link', { name: item.label, exact: true }).click();
       await page.waitForURL(u => u.pathname === item.path, { timeout: 15000 });
-      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
       await openNav(page, phone);
       await expect(sidebar.getByRole('link', { name: item.label, exact: true }))
         .toHaveAttribute('aria-current', 'page');

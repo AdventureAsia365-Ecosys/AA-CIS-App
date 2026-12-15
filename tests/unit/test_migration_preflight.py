@@ -332,3 +332,79 @@ def test_main_uses_the_pinned_infra_tools(repo: Path, tmp_path_factory: pytest.T
     code, md = _main(repo, "--infra-tools", str(tools), "--infra-copies", str(copies))
     assert code == 1
     assert "lint says no" in md and "ownership: writes crm.x" in md and "header only" not in md
+
+
+# ── AA-1425 (S313 lessons guards): a refusal says what fixes it, not "re-run" ─────────────────────────────────────
+
+
+def test_created_schemas_reads_create_schema_outside_comments() -> None:
+    sql = "-- CREATE SCHEMA ignored\nBEGIN;\nCREATE SCHEMA IF NOT EXISTS Learn;\ncreate schema \"zeta\";\nCOMMIT;\n"
+    assert mp.created_schemas(sql) == ["learn", "zeta"]
+    assert mp.created_schemas(EXPAND) == []
+
+
+def test_pin_bump_replaces_the_ownership_error_only_when_main_knows_the_schema() -> None:
+    sql = "BEGIN;\nCREATE SCHEMA foo;\nCOMMIT;\n"
+    pinned = ["line 2: other lint", "ownership: touches foo, no owner in db/owners.yaml"]
+    out = mp.pin_bump_errors("003_x.sql", sql, pinned, main_errors=[])
+    assert out[0] == "line 2: other lint" and len(out) == 2
+    assert "bump INFRA_TOOLS_SHA to the Infra commit that adds foo" in out[1]
+    # main does not know it either, main tools missing, no CREATE SCHEMA, no ownership error: unchanged
+    assert mp.pin_bump_errors("003_x.sql", sql, pinned, main_errors=["ownership: touches foo"]) is None
+    assert mp.pin_bump_errors("003_x.sql", sql, pinned, main_errors=None) is None
+    assert mp.pin_bump_errors("003_x.sql", EXPAND, pinned, main_errors=[]) is None
+    assert mp.pin_bump_errors("003_x.sql", sql, ["line 2: other lint"], main_errors=[]) is None
+
+
+def _owner_tools(root: Path, known: str) -> Path:
+    """Stand-ins of run_migration.py --inspect and check_migration_ownership.py; the lint knows schema ``known``."""
+    (root / "db").mkdir(parents=True)
+    (root / "db" / "run_migration.py").write_text(
+        "import json, sys\nprint(json.dumps({'expand': False, 'destructive': False, 'errors': [], 'warnings': []}))\n",
+        encoding="utf-8")
+    (root / "db" / "check_migration_ownership.py").write_text(
+        "import re, sys\nsql = open(sys.argv[1]).read().lower()\n"
+        f"bad = [s for s in re.findall(r'create schema (\\w+)', sql) if s != {known!r}]\n"
+        "[print('FAIL  ' + sys.argv[1] + ': schema ' + s + ' has no owner in db/owners.yaml') for s in bad]\n"
+        "sys.exit(1 if bad else 0)\n", encoding="utf-8")
+    return root
+
+
+def test_main_new_schema_with_an_old_pin_says_bump_infra_tools_sha(
+        repo: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    pinned = _owner_tools(tmp_path_factory.mktemp("pin"), known="none")
+    main_tools = _owner_tools(tmp_path_factory.mktemp("main"), known="foo")
+    (repo / "migrations" / "003_x.sql").write_text("BEGIN;\nCREATE SCHEMA foo;\nCOMMIT;\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "pr")
+    code, md = _main(repo, "--infra-tools", str(pinned), "--infra-main-tools", str(main_tools))
+    assert code == 1 and "bump INFRA_TOOLS_SHA to the Infra commit that adds foo" in md
+    assert "has no owner" not in md
+    # the pin bumped (the pinned tools now know foo): passes
+    (repo / "summary.md").unlink()
+    code, md = _main(repo, "--infra-tools", str(main_tools), "--infra-main-tools", str(main_tools))
+    assert code == 0 and "INFRA_TOOLS_SHA" not in md
+    # without main tools: the generic ownership error stays
+    (repo / "summary.md").unlink()
+    code, md = _main(repo, "--infra-tools", str(pinned))
+    assert code == 1 and "has no owner" in md and "INFRA_TOOLS_SHA" not in md
+
+
+def test_main_moved_hint() -> None:
+    assert "main moved since this merge ref" in mp.main_moved_hint("a" * 40, "b" * 40)
+    assert mp.main_moved_hint("a" * 40, "a" * 40) == ""
+    assert mp.main_moved_hint("a" * 40, None) == ""
+
+
+def test_main_number_refusal_says_main_moved(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (repo / "migrations" / "004_x.sql").write_text(EXPAND, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "pr")
+    monkeypatch.setattr(mp, "remote_main_tip", lambda: "f" * 40)
+    code, md = _main(repo)
+    assert code == 1 and "is not the next one" in md and "main moved since this merge ref" in md
+    base = _git(repo, "rev-list", "--max-parents=0", "HEAD")
+    monkeypatch.setattr(mp, "remote_main_tip", lambda: base)     # a fresh merge ref: the plain refusal
+    (repo / "summary.md").unlink()
+    code, md = _main(repo)
+    assert code == 1 and "is not the next one" in md and "main moved" not in md

@@ -196,6 +196,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           npm install --no-audit --no-fund
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
           npx playwright install --with-deps chromium
 
       # The planted overflow (document and frame) must be caught: the Playwright run must fail and every planted
@@ -340,6 +341,7 @@ jobs:
         if: steps.pages.outputs.slugs != ''
         run: |
           npm install --no-audit --no-fund
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries   # WL11: an apt mirror hiccup retries
           npx playwright install --with-deps chromium
 
       - name: Capture the public pages

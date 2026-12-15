@@ -11,37 +11,9 @@ from shared.secrets import get_database_url
 from shared.tour_liveness import SOURCE_NOT_LIVE, SourceNotLiveError, SourceState, source_state
 from services.content_generation import human_lock as _human_lock   # AA-1146: the hand-edit lock of a Master
 from services.content_workspace.store import export_guard as _required_list_guard   # AA-1148: hand-made tours
+from services.export.single_conn import _SingleConnAsPool
 
 logger = structlog.get_logger()
-
-
-class _SingleConnAsPool:
-    """AA-526 — process_export() (and this class's other user, _run_a3_atomize_background()
-    below) each own exactly ONE asyncpg.Connection, Lambda-handler style — no asyncpg.Pool in
-    scope the way other callers (e.g. a FastAPI request with request.app.state.pool) have.
-    services.acp_contract.a3_atomize.run_a3_atomize()/atom_extraction.py are reused UNCHANGED
-    rather than reworked to accept a bare Connection — this thin adapter exposes the one
-    `.acquire()` async-context-manager shape they call, yielding the SAME connection every time.
-    Safe here specifically because every real call path into run_a3_atomize()
-    (_atomize_whole_tour_legacy/_atomize_per_day) acquires-and-releases sequentially, never
-    concurrently (that module's own docstring: "Days are read SEQUENTIALLY, not concurrently") —
-    a real pool with >1 physical connection is never required."""
-
-    def __init__(self, conn):
-        self._conn = conn
-
-    def acquire(self):
-        return self
-
-    async def __aenter__(self):
-        return self._conn
-
-    async def __aexit__(self, *exc):
-        return False
-
-    def __getattr__(self, name):
-        # AA-1049: the pool-level helpers (fetchval / execute) the recompute enqueue calls run on the same connection.
-        return getattr(self._conn, name)
 
 
 _TOUR_SEGMENTS_SQL = """

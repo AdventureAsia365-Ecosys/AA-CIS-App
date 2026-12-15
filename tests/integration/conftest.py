@@ -3,6 +3,7 @@ Integration test fixtures for AA-CIS pipeline.
 NO Docker required — connects to local PostgreSQL 16 + fakeredis.
 Test DB: cis_integration_test / cistest
 
+Local runs need CIS_TEST_DB_PORT (AA-1425), or scripts/pre-push.sh --integration.
 Setup (one-time):
     su -c "psql -c \"CREATE USER cistest WITH PASSWORD 'cistest' SUPERUSER;\"" postgres
     su -c "psql -c \"CREATE DATABASE cis_integration_test OWNER cistest;\"" postgres
@@ -16,16 +17,19 @@ tests/integration/_replay_guard.py; AA-1024 l22 G16).
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 
+import pytest
+from _replay_guard import SUPERUSER_HINT, exit_message, first_line, port_refusal, replay_problems
+
+if port_refusal(os.environ):      # AA-1425: never the system Postgres on 5432; before the DB drivers are imported
+    pytest.exit(port_refusal(os.environ), returncode=4)
 import uuid
 import json
-import pytest
 import psycopg2
 import fakeredis
 from unittest.mock import MagicMock, AsyncMock, patch
 from _constants import (  # noqa: F401 — re-exported for test imports
     SAMPLE_TOUR, SAMPLE_SEO, SAMPLE_GENERATED, TENANT_ID, BATCH_ID
 )
-from _replay_guard import SUPERUSER_HINT, exit_message, first_line, replay_problems
 from _replay_parts import replay_part
 
 # ── Connection params ─────────────────────────────────────────────
