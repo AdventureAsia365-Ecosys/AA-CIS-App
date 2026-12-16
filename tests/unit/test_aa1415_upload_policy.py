@@ -1,5 +1,5 @@
 """AA-1415 (S313) — services/ingestion/policy.py serves its SEEDED value only while the compiled defaults lack a key, so
-SEEDED must equal the seed rows (CIS 546, 548) and shared/settings/compiled_defaults.json: a drift would make a checkout
+SEEDED must equal the seed rows (CIS 546, CIS 547) and shared/settings/compiled_defaults.json: a drift would make a checkout
 without the key (or a reader that falls back) use another sheet backfill gate or request cap than the registry shows."""
 import glob
 import json

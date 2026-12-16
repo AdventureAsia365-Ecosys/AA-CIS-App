@@ -22,8 +22,8 @@
 -- WITH its reader (CIS 542 / 546 pattern of a settings seed: the Settings Lint reads a seeded key without its reader as
 -- a dead setting), so no readiness raise to 547.
 --
--- Number. 547 on 16/12/2026: CIS main max is 546, 547 is taken by another lane of this session. If the owner main max +
--- 1 differs at merge, renumber with tools/github/mig_number.py (this file, compiled_defaults.json's _generated line,
+-- Number. 547 on 16/12/2026: CIS main max is 546. If the owner main max + 1 differs at
+-- merge, renumber with tools/github/mig_number.py (this file, compiled_defaults.json's _generated line,
 -- services/ingestion/policy.py, docs/implementation-notes/AA-1415.md, tests/integration/test_aa1415_migration_547.py).
 --
 -- Locks. One INSERT ... ON CONFLICT of one row (the definition guard trigger allows the file's role, cis_owner).

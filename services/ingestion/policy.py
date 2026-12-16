@@ -17,7 +17,7 @@ a setting, never a code literal or an env var alone).
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
-defaults do not hold yet (a checkout without CIS 546 or 548) serves its ``SEEDED`` value, the default the migration
+defaults do not hold yet (a checkout without CIS 546 or CIS 547) serves its ``SEEDED`` value, the default the migration
 seeds; tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the seed rows and to compiled_defaults.json.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ SEEDED: dict[str, Any] = {
     BACKFILL_MAX_ITEMS_KEY: 200,
     RECONCILE_MIN_SCORE_KEY: 0.75,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, 548
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547
 
 
 def _value(key: str) -> Any:
