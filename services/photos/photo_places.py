@@ -77,7 +77,8 @@ ROUTES_SQL = """
 PHOTOS_SQL = """
     SELECT p.id::text AS id, p.drive_source_id::text AS source_id, s.country_iso2 AS iso2, p.drive_folder_id,
            p.folder_path, p.file_name, p.tour_id::text AS tour_id, p.destination_id::text AS destination_id, p.status,
-           l.state AS folder_state, l.reason AS folder_reason, r.kind AS review_kind, r.state AS review_state,
+           p.match_source, l.state AS folder_state, l.reason AS folder_reason, l.tour_id::text AS folder_tour,
+           r.kind AS review_kind, r.state AS review_state,
            r.label_key AS review_label, r.decided_by AS review_by, r.reason AS review_reason,
            r.suggested_destination_id::text AS review_place, r.found_country_iso2 AS review_found
       FROM shared.place_photo p
@@ -179,8 +180,9 @@ class World:
 @dataclass
 class PhotoPlan:
     """What one photo gets. ``note`` says why nothing is done: has_place, decided, asked (the question is open
-    already), on_route (the tour goes to that country), waiting (the folder's tour or the tour's places are not known
-    yet), abroad / other_part (for the part that does not run now), nothing (a tour photo that names no place)."""
+    already), on_route (the tour goes to that country), by_hand (a person gave this photo its tour), waiting (the
+    folder's tour or the tour's places are not known yet), abroad / other_part (for the part that does not run now),
+    nothing (a tour photo that names no place)."""
     photo: Mapping[str, Any]
     action: str
     note: Optional[str] = None
@@ -241,11 +243,15 @@ def is_library(photo: Mapping) -> bool:
 
 
 def _judge_abroad(photo: Mapping, found: pm.Foreign, world: World) -> Optional[str]:
-    """None: flag it. Else why not: its tour goes there, or it is not known yet where the photo belongs."""
+    """None: flag it. Else why not: its tour goes there, a person gave this photo its tour, or it is not known yet where
+    the photo belongs."""
     if photo["folder_state"] == fs.REVIEW:
         return "waiting"                           # a person is asked for the folder's tour first
     if not photo["tour_id"]:
         return None
+    if photo["match_source"] == "manual" and (photo["folder_state"], photo["folder_tour"]) != (
+            fs.HAND, photo["tour_id"]):
+        return "by_hand"                           # set alone, not with its folder: that person saw the photo
     route = world.routes.get(photo["tour_id"])
     if route is None:
         return "waiting"

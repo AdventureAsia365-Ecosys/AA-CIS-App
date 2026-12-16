@@ -96,7 +96,7 @@ def _world(**kw):
 def _photo(name, **kw):
     base = {"id": "p1", "source_id": "s1", "iso2": HOME, "drive_folder_id": "f1", "folder_path": "A tour - 4 days",
             "file_name": name, "tour_id": "t1", "destination_id": None, "status": "matched", "folder_state": fs.AUTO,
-            "folder_reason": None, "review_kind": None, "review_state": None, "review_label": None, "review_by": None,
+            "folder_reason": None, "folder_tour": "t1", "match_source": "auto", "review_kind": None, "review_state": None, "review_label": None, "review_by": None,
             "review_reason": None, "review_place": None, "review_found": None}
     return {**base, **kw}
 
@@ -135,6 +135,14 @@ def test_a_photo_is_not_judged_before_its_tour_and_route_are_known():
     asked = _photo("phon pelh.jpg", tour_id=None, folder_state=fs.REVIEW, review_kind=PP.WRONG_COUNTRY,
                    review_state=PP.OPEN, review_label="phon pelh")
     assert _plan(asked) == (PP.KEEP, "waiting", None)                                # an open flag is not dropped
+
+
+def test_a_photo_a_person_gave_its_tour_is_not_hidden():
+    by_hand = {"match_source": "manual"}
+    assert _plan(_photo("phon pelh.jpg", **by_hand)) == (PP.KEEP, "by_hand", None)
+    with_its_folder = {**by_hand, "folder_state": fs.HAND}                           # nobody looked at each photo
+    assert _plan(_photo("phon pelh.jpg", **with_its_folder)) == (PP.ASK, PP.WRONG_COUNTRY, "phon")
+    assert _plan(_photo("phon pelh.jpg", **with_its_folder, **{"folder_tour": "t2"})) == (PP.KEEP, "by_hand", None)
 
 
 def test_each_part_leaves_the_other_one_alone():
