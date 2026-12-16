@@ -687,6 +687,10 @@
     "capability": null,
     "module": "api.routers.admin_photos"
   },
+  "GET /admin/photos/coverage": {
+    "capability": null,
+    "module": "api.routers.admin_photo_folders"
+  },
   "GET /admin/photos/destinations": {
     "capability": null,
     "module": "api.routers.admin_photos"

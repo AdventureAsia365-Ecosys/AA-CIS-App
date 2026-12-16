@@ -13,8 +13,9 @@ import {
   Button, Checkbox, Field, IconButton, Input, K, Pressable, Section, apiGet, useT, type Translator, SPACE, TYPE,
 } from "../../../_kit";
 import {
-  addPhoto, photoCaption, photoDistanceKm, photosUrl, type ImageOptions, type PhotoInfo,
+  addPhoto, libraryNone, photoCaption, photoDistanceKm, photosUrl, type ImageOptions, type PhotoInfo,
 } from "@/lib/contentWorkspace";
+import { NoPhotosYet } from "../../photos/NoPhotosYet";
 import { CW } from "../messages";
 import { stack } from "./stack";
 
@@ -93,7 +94,9 @@ function useLibrary(ctx: PhotoCtx, places: readonly string[]) {
   const { remember } = ctx;
   useEffect(() => { if (lib.data?.items.length) remember(lib.data.items); }, [lib.data, remember]);
   const down = lib.isError || lib.data?.available === false;
-  return { q, setQ, onlyCountry, setOnlyCountry, items: lib.data?.items ?? [], down, loading: lib.isFetching };
+  const items = lib.data?.items ?? [];
+  const none = libraryNone({ known: !down && !lib.isFetching, items: items.length, country, query: dq });
+  return { q, setQ, onlyCountry, setOnlyCountry, items, down, none };
 }
 
 /** The grid of library photos; a photo already picked is dimmed and cannot be picked again. */
@@ -145,7 +148,8 @@ function Library({ ctx, places, picked, onPick, onClose, t }: {
       </div>
       <p style={note}>{t("libNote")}</p>
       {lib.down && <p style={note}>{t("libDown")}</p>}
-      {!lib.down && !lib.loading && lib.items.length === 0 && <p style={note}>{t("libNone")}</p>}
+      {lib.none === "country" && <NoPhotosYet country={ctx.countryName || ctx.country} />}
+      {lib.none === "search" && <p style={note}>{t("libNone")}</p>}
       {!lib.down && lib.items.length > 0 && <LibraryGrid items={lib.items} picked={picked} onPick={onPick} t={t} />}
     </div>
   );

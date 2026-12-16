@@ -144,6 +144,9 @@
   folder. `services/photos/photo_places.py` is the one writer; a place merge moves the suggestion (`merges.REPOINT`,
   `validity_fix.REPOINT`). The nightly `photo_sync` does the same once `cis.photos.place_match_on_sync` is on (seeded
   off: on after the reviewed first apply of every source). People answer all three lists on Content › Photos › Review.
+  Coverage (`services/photos/coverage.py`, `GET /admin/photos/coverage`, Content › Photos › Overview): each live tour under
+  the cover level the pool serves it (tour, place, nearby, country, none) per country, and the folders and photos of each
+  Drive source; a country without any photo says so on the Tours tab and in the photo picker.
   **Photo import sheet** (`services/photos/sheet.py`, `GET /admin/photos/import/template`, `POST /admin/photos/import`,
   DRY RUN by default): an .xlsx naming synced photos by country + file name (narrowed by the Drive folder column and
   the tour SKU when given; a tour row without a SKU keeps the photo's current tour, since most tours have none) and

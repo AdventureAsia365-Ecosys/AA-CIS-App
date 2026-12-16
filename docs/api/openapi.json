@@ -41767,6 +41767,86 @@
         ]
       }
     },
+    "/admin/photos/coverage": {
+      "get": {
+        "operationId": "coverage_admin_photos_coverage_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Photo coverage per country (tour covers) and per Drive source",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
     "/admin/photos/destination-match": {
       "post": {
         "description": "AA-671 S257: gives every tour-matched photo without a destination the place of its own tour that its label\nnames, when exactly one matches (services/jobs/photo_destination_match_job.py). DRY RUN unless dry_run is false.\nOne queued or running job at a time: a second call returns that job.",
