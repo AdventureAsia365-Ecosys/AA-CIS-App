@@ -20,6 +20,7 @@ from typing import Optional
 
 from services.photos import photo_places as PP
 from services.photos.place_match import CatalogPlace
+from shared import tour_liveness as _tl
 
 ACTIONS = ("accept", "set", "dismiss", "reject")
 STATE_OF = {"accept": PP.ACCEPTED, "set": PP.SET, "dismiss": PP.DISMISSED, "reject": PP.DISMISSED}
@@ -30,6 +31,9 @@ _OPEN_FROM = """
       JOIN shared.place_photo p ON p.id = r.photo_id AND p.status NOT IN ('rejected', 'gone')
       JOIN shared.countries c ON c.iso2 = r.source_country_iso2
      WHERE r.state = 'open'"""
+# The photo is shown on a tour travellers can see: some answers take it off, so the page asks first.
+_ON_LIVE_TOUR = f"""p.status = 'matched' AND EXISTS (SELECT 1 FROM gold_aa_internal.published_tours pt
+                    WHERE pt.tour_id = p.tour_id AND {_tl.live_master_sql("pt")})"""
 # $1 the kinds, $2 the country's name or NULL. The suggestion of a group is the one most of its photos have.
 GROUPS_SQL = f"""
     WITH groups AS (
@@ -40,13 +44,18 @@ GROUPS_SQL = f"""
                max(r.score)::float AS score, (array_agg(r.candidates::text ORDER BY r.photo_id))[1] AS candidates,
                (array_agg(p.id::text ORDER BY p.file_name) FILTER (WHERE p.s3_key_small IS NOT NULL))[1:4] AS sample,
                (array_agg(DISTINCT p.folder_path))[1:3] AS folders, count(DISTINCT p.folder_path) AS folder_count,
-               (array_agg(DISTINCT p.tour_id::text) FILTER (WHERE p.tour_id IS NOT NULL))[1:3] AS tour_ids
+               (array_agg(DISTINCT p.tour_id::text) FILTER (WHERE p.tour_id IS NOT NULL))[1:3] AS tour_ids,
+               count(*) FILTER (WHERE {_ON_LIVE_TOUR}) AS live_photos,
+               array_agg(DISTINCT p.tour_id::text) FILTER (WHERE {_ON_LIVE_TOUR}) AS live_ids
           {_OPEN_FROM} AND r.kind = ANY($1::text[]) AND ($2::text IS NULL OR c.name = $2)
          GROUP BY c.name, r.source_country_iso2, r.kind, r.label_key
     )
     SELECT g.*, f.name AS found_country, d.name AS suggested_name, dc.name AS suggested_country,
+           d.country_iso2 AS suggested_iso2,
            ARRAY(SELECT rt.src_name::text FROM silver_aa_internal.raw_tours rt
                   WHERE rt.tour_id::text = ANY(g.tour_ids) ORDER BY rt.src_name) AS tours,
+           (ARRAY(SELECT rt.src_name::text FROM silver_aa_internal.raw_tours rt
+                   WHERE rt.tour_id::text = ANY(g.live_ids) ORDER BY rt.src_name))[1:3] AS live_tours,
            count(*) OVER () AS total
       FROM groups g
       LEFT JOIN shared.destinations d ON d.id = g.suggested
@@ -95,12 +104,15 @@ def _group(row) -> dict:
     suggestion = None
     if row["suggested"]:
         suggestion = {"destination_id": str(row["suggested"]), "name": row["suggested_name"],
-                      "country": row["suggested_country"]}
-    return {"country": row["country"], "kind": row["kind"], "label_key": row["label_key"], "label": row["label"],
-            "photos": row["photos"], "suggestion": suggestion, "found_country": row["found_country"],
-            "reason": row["reason"], "score": row["score"], "candidates": json.loads(row["candidates"] or "[]"),
+                      "country": row["suggested_country"], "country_iso2": row["suggested_iso2"]}
+    return {"country": row["country"], "country_iso2": row["iso2"], "kind": row["kind"], "label_key": row["label_key"],
+            "label": row["label"], "photos": row["photos"], "suggestion": suggestion,
+            "found_country": row["found_country"], "reason": row["reason"], "score": row["score"],
+            "candidates": json.loads(row["candidates"] or "[]"),
             "sample": list(row["sample"] or []), "folders": list(row["folders"] or []),
-            "folder_count": row["folder_count"], "tours": list(row["tours"] or [])}
+            "folder_count": row["folder_count"], "tours": list(row["tours"] or []),
+            "live": {"photos": row["live_photos"], "tours": list(row["live_tours"] or []),
+                     "tour_count": len(row["live_ids"] or [])}}
 
 
 async def label_groups(conn, kinds, country: Optional[str], limit: int, offset: int) -> tuple[list[dict], int]:

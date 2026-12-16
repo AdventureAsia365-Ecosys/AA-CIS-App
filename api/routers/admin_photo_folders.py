@@ -9,7 +9,8 @@ Admin (`/admin/photos`, behind the admin BFF; split from admin_photos.py, same p
                                                    ``state=`` lists the folders of one state instead.
   - GET  /review?kind=place | country            — the photo labels a person must look at: an unsure place or a library
                                                    photo without one (place), a photo that seems to show another country
-                                                   (country; hidden until somebody answers). One row per label.
+                                                   (country; hidden until somebody answers). One row per label, with
+                                                   its photos that are shown on a live tour now (``live``).
                                                    ``counts`` has every kind, whatever is listed.
   - POST /folders/{drive_folder_id}/decision     — {action, tour_id, version}: link (any active tour, any country),
                                                    library (a folder of places), no_tour, reject_candidate (never offer
@@ -40,6 +41,7 @@ from services.photos import folder_links as FL
 from services.photos import photo_places as PP
 from services.photos import place_decisions as PD
 from shared import countries
+from shared import tour_liveness as _tl
 
 logger = structlog.get_logger()
 
@@ -61,8 +63,10 @@ REVIEW_SQL = f"""
     SELECT l.drive_folder_id, l.folder_path, l.folder_name, l.photos, l.state, l.rule, l.score::float AS score,
            l.reason,
            l.candidates::text AS candidates, l.version, l.decided_by, l.decided_at, l.updated_at,
-           c.name AS country, s.label AS source, l.tour_id::text AS tour_id, rt.src_name AS tour_name,
+           c.name AS country, s.country_iso2, s.label AS source, l.tour_id::text AS tour_id, rt.src_name AS tour_name,
            rt.duration AS tour_duration, count(*) OVER () AS total,
+           EXISTS (SELECT 1 FROM gold_aa_internal.published_tours pt WHERE pt.tour_id = l.tour_id
+                    AND {_tl.live_master_sql("pt")}) AS tour_published,
            (SELECT (array_agg(p.id::text ORDER BY p.file_name))[1:4] FROM shared.place_photo p
              WHERE p.drive_folder_id = l.drive_folder_id AND p.s3_key_small IS NOT NULL
                AND p.status NOT IN ('rejected', 'gone')) AS sample
@@ -84,7 +88,7 @@ def _item(row) -> dict:
     d["url"] = f"https://drive.google.com/drive/folders/{d['drive_folder_id']}"
     for k in ("decided_at", "updated_at"):
         d[k] = d[k].isoformat() if d.get(k) else None
-    tour = {k: d.pop(f"tour_{k}") for k in ("id", "name", "duration")}
+    tour = {k: d.pop(f"tour_{k}") for k in ("id", "name", "duration", "published")}
     d["tour"] = tour if tour["id"] else None
     return d
 
