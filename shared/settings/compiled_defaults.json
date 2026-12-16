@@ -2893,7 +2893,7 @@
    "app": "cis",
    "area": "content",
    "label": "Sheet backfill: match score needed",
-   "description": "The lowest reconcile score (0.5 to 1) a supplier sheet tour and a CIS tour need before the sheet backfill fills the CIS tour's empty source fields (summary, highlights, inclusions, exclusions, price text, group size, best time to go, activities, links, SKU, duration) from the sheet. Pairs below it are listed as low confidence for the content staff and nothing is written. A field CIS already holds is never overwritten. The score comes with the backfill request (the reconcile file's) and is not recomputed, so this setting keeps the file's low-confidence pairs out; each written tour's audit row records the score and this value. Read by services/ingestion/sheet_backfill.py through services/ingestion/policy.py.",
+   "description": "The lowest reconcile score (0.5 to 1) a supplier sheet tour and a CIS tour need before the sheet backfill fills the CIS tour's empty source fields (summary, highlights, inclusions, exclusions, price text, group size, best time to go, activities, links, SKU, duration) from the sheet. Pairs below it are listed as low confidence for the content staff and nothing is written. A field CIS already holds is never overwritten. The score comes with the backfill request (the reconcile file's) and is not recomputed, so this setting keeps the file's low-confidence pairs out; each written tour's audit row records the score and this value. The Sheet reconcile page uses the same value: from it a pair counts as sure, below it the pair is listed as a low-confidence match, and a missing sheet tour reads as a likely duplicate only from it. Read by services/ingestion/sheet_backfill.py and api/services/sheet_reconcile_view.py through services/ingestion/policy.py.",
    "value_type": "numeric",
    "unit": "score",
    "min_value": 0.5,
@@ -2909,16 +2909,16 @@
    "enforced": true,
    "guide": {
     "en": {
-     "what": "How sure the match between a sheet tour and a CIS tour must be before empty CIS fields are filled from the sheet.",
-     "raise": "Only near-identical pairs are filled; more pairs are left for the content staff to check by hand.",
-     "lower": "Pairs with a looser match (a shortened title, a different day count) are filled too; a wrong pair would get another tour's text in its empty fields.",
+     "what": "How sure the match between a sheet tour and a CIS tour must be before empty CIS fields are filled from the sheet. The Sheet reconcile page calls a pair sure from the same score.",
+     "raise": "Only near-identical pairs are filled; more pairs are left for the content staff to check by hand. On the Sheet reconcile page more pairs are listed as low confidence.",
+     "lower": "Pairs with a looser match (a shortened title, a different day count) are filled too; a wrong pair would get another tour's text in its empty fields. On the Sheet reconcile page fewer pairs are listed as low confidence, and more missing sheet tours read as duplicates.",
      "when": "Keep the default unless the backfill dry run lists many correct pairs as low confidence.",
      "example": "With the default of 0.95, a pair whose titles match exactly is filled, while a pair matched only on the first words of the title is listed for review."
     },
     "vi": {
-     "what": "Cặp tour sheet và tour CIS phải khớp chắc chắn đến mức nào thì trường trống của CIS mới được điền từ sheet.",
-     "raise": "Chỉ cặp gần như giống hệt mới được điền; nhiều cặp hơn để nhân viên content kiểm tay.",
-     "lower": "Cặp khớp lỏng hơn (tên bị cắt, số ngày khác) cũng được điền; cặp sai sẽ nhận chữ của tour khác vào trường trống.",
+     "what": "Cặp tour sheet và tour CIS phải khớp chắc chắn đến mức nào thì trường trống của CIS mới được điền từ sheet. Trang Đối chiếu sheet cũng coi một cặp là chắc chắn từ điểm này.",
+     "raise": "Chỉ cặp gần như giống hệt mới được điền; nhiều cặp hơn để nhân viên content kiểm tay. Trên trang Đối chiếu sheet, nhiều cặp hơn hiện là tin cậy thấp.",
+     "lower": "Cặp khớp lỏng hơn (tên bị cắt, số ngày khác) cũng được điền; cặp sai sẽ nhận chữ của tour khác vào trường trống. Trên trang Đối chiếu sheet, ít cặp hiện là tin cậy thấp hơn, và nhiều tour sheet còn thiếu bị coi là dòng trùng hơn.",
      "when": "Giữ mặc định, trừ khi bản chạy thử của backfill liệt kê nhiều cặp đúng là tin cậy thấp.",
      "example": "Với mặc định 0,95, cặp có tên khớp hệt được điền, còn cặp chỉ khớp mấy chữ đầu của tên được đưa ra để xem lại."
     }

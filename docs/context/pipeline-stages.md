@@ -28,7 +28,8 @@
   `services/ingestion/sheet_reconcile.py` (also the offline command `scripts/aa1415/sheets_reconcile.py`); sheet side = the
   stored records `content-sheets/latest.json` in the bronze bucket (`scripts/aa1415/sheets_to_cis.py snapshot`; no file
   ids, suppliers or source text); score limits = `cis.content.sheet_reconcile.min_score` (CIS 547) and
-  `cis.content.sheet_backfill.min_match_score`.
+  `cis.content.sheet_backfill.min_match_score` (sure pair; a missing row whose closest CIS tour is taken reads as a
+  likely duplicate only from it, below it as a similar tour to compare).
 - **A1 — Generic Rewrite (S1)**: the admin S1 pipeline rewrites A0's raw content into
   `generated_content` with a neutral, brand-agnostic voice (see AA-535) — the shared base every
   tenant later re-voices for their own brand. Flow: generate → validate → judge →

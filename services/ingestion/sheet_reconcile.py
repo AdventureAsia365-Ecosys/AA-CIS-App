@@ -443,14 +443,16 @@ def _matched_reason(m: dict) -> str:
     return "fields_differ" if m["diffs"] else "match"
 
 
-def _missing_reason(m: dict, min_score: float) -> str:
-    """Why a sheet tour has no CIS tour."""
+def _missing_reason(m: dict, min_score: float, high_score: float) -> str:
+    """Why a sheet tour has no CIS tour. A taken CIS tour explains a duplicate row only when the score makes the pair
+    sure; below that the sheet row can be another tour with a similar name, so a person checks it."""
     if not m["has_itinerary"]:
         return "no_itinerary"
     if m["closest"] is None:
         return "no_tour_in_country"
-    taken = m["closest"]["matched"] and m["closest"]["score"] >= min_score
-    return "closest_taken" if taken else "no_similar_tour"
+    if not m["closest"]["matched"] or m["closest"]["score"] < min_score:
+        return "no_similar_tour"
+    return "closest_taken" if m["closest"]["score"] >= high_score else "similar_taken"
 
 
 def _source(src: Optional[dict]) -> dict:
@@ -484,7 +486,7 @@ def report(res: dict) -> dict:
             "sheet_title": m["sheet_title"], "days": m["days"], "cis_tour_id": m["cis_tour_id"],
             "cis_title": m["cis_title"], "score": m["score"], "diffs": m["diff_items"], **_source(m["source"])})
     for m in res["missing_in_cis"]:
-        reason = _missing_reason(m, res["min_score"])
+        reason = _missing_reason(m, res["min_score"], res["high_score"])
         near = {} if reason == "no_itinerary" else (m["closest"] or {})   # the closest tour explains the other reasons
         rows.append({
             "id": m["sheet_key"], "status": "missing", "reason": reason,

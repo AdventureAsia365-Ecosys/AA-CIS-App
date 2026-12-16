@@ -418,6 +418,27 @@ def test_every_row_has_its_reason():
     assert rows["BT-8"]["cis_tour_id"] is None, "the closest tour explains nothing when the sheet has no itinerary"
 
 
+def test_a_similar_tour_matched_to_another_row_is_not_called_a_duplicate():
+    """Only a sure pair (the high score) reads as a duplicate row; between the two limits it may be a different tour."""
+    sheet = [s_tour("BT-1", "Amber Lake Day Tour By Private Helicopter", days=1, itin=1),
+             s_tour("BT-2", "Cedar Lake Day Tour By Private Helicopter", days=1, itin=1),
+             s_tour("BT-3", "Amber Lake Day Tour By Private Helicopter", days=1, itin=1)]
+    cis = [c_tour("c1", "Amber Lake Day Tour By Private Helicopter", days=1, itin=1)]
+    rows = {r["id"]: r for r in _report(sheet, cis)["rows"]}
+    assert 0.85 < rows["BT-2"]["score"] < 0.95, rows["BT-2"]["score"]
+    assert {k: (r["status"], r["reason"], r["cis_tour_id"]) for k, r in rows.items()} == {
+        "BT-1": ("matched", "match", "c1"), "BT-2": ("missing", "similar_taken", "c1"),
+        "BT-3": ("missing", "closest_taken", "c1")}
+
+
+@pytest.mark.parametrize("score,reason", [
+    (0.7499, "no_similar_tour"), (0.75, "similar_taken"), (0.8856, "similar_taken"), (0.9499, "similar_taken"),
+    (0.95, "closest_taken"), (1.0, "closest_taken")])
+def test_missing_reason_follows_the_two_limits(score, reason):
+    row = {"has_itinerary": True, "closest": {"matched": True, "score": score}}
+    assert sr._missing_reason(row, 0.75, 0.95) == reason
+
+
 def test_report_rows_never_carry_the_file_id():
     rep = _report([s_tour("BT-1", "Misty Ridge Walk"), s_tour("BT-2", "Cloud Pass Trek")], [c_tour("c1", "Misty Ridge Walk")])
     assert "f1" not in json.dumps(rep)

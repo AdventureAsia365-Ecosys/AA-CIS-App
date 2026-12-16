@@ -14,7 +14,8 @@ export type ReconcileFilter = (typeof FILTERS)[number];
 
 export const REASONS = [
   "match", "fields_differ", "low_confidence", "removal_still_active", "removal_phasing_out", "cis_retired", "cis_trashed",
-  "no_itinerary", "no_tour_in_country", "closest_taken", "no_similar_tour", "no_sheet_row",
+  "no_itinerary", "no_tour_in_country", "closest_taken", "similar_taken", "no_similar_tour",
+  "no_sheet_row",
 ] as const;
 export type ReconcileReason = (typeof REASONS)[number];
 
