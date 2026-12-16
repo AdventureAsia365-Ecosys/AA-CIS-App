@@ -7,8 +7,8 @@ Admin (`/admin/photos`, behind the admin BFF):
   - GET  /folders?country=        — Drive folders with photo / unmatched counts and matched tour.
   - GET  /tour-coverage           — photos per active tour; AA-1254 ``?cover=missing``: the live tours without a
                                      cover (the Today tile's list, same set as its count).
-  - GET  /destinations?country=   — destination names for the manual assign picker.
-  - GET  /tours?country=          — active tours for the manual assign picker.
+  - GET  /destinations?country=&q= — places for the pickers: of a country, or (AA-1414) searched by name in every one.
+  - GET  /tours?country=&q=       — active tours for the pickers, with country and length: same two ways.
   - POST /sync                    — enqueue a `photo_sync` job (admin secret).
   - POST /sync/schedule           — AA-844, the daily schedule (ops-probe Lambda, machine caller):
                                      one incremental photo_sync job per country, idempotent per day.
@@ -22,8 +22,8 @@ Admin (`/admin/photos`, behind the admin BFF):
   - POST /sku-backfill            — AA-1427: {rows: [{country, tour_name, sku, status}], dry_run: true}: set the SKU
                                      of existing tours from a reviewed mapping (only Match rows; DRY RUN by default;
                                      never overwrites a different SKU; one audit row per tour written).
-  - /review, /folders/…/decision, /match — AA-1414 (CIS 548): which tour each Drive folder belongs to, in
-                                     api/routers/admin_photo_folders.py.
+  - /review, /folders/…/decision, /review/places/decision, /match — AA-1414 (CIS 548): which tour each Drive folder
+                                     belongs to and which place a photo shows, in api/routers/admin_photo_folders.py.
   - /sources …                    — AA-1413 (CIS 541): the Drive source registry, in api/routers/admin_photo_sources.py.
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
@@ -52,6 +52,8 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.routers.admin import verify_admin_secret
+from services.photos.folder_links import open_flag
+from services.places.names import name_norm
 from services.places.store import MASTER_TENANT_ID
 from shared import tour_liveness as _tl
 
@@ -309,21 +311,47 @@ async def tour_coverage(request: Request, country: Optional[str] = None, only_mi
     return {"tours": out, "with_photos": sum(1 for d in out if d["photos"]), "total": len(out)}
 
 
-@router.get("/destinations", summary="Destinations of a country (assign picker)")
-async def destinations(request: Request, country: str):
-    pool = request.app.state.pool
-    rows = await pool.fetch("SELECT id, name FROM shared.destinations WHERE country = $1 ORDER BY name", country)
-    return {"destinations": [{"id": str(r["id"]), "name": r["name"]} for r in rows]}
+PICKER_LIMIT = 50   # technical-constant: the rows a picker shows for a search; the person types more letters
+# $1 the country's name (NULL: every country), $2 the words searched (NULL: all of the country), $3 the limit or NULL.
+PICK_PLACES_SQL = """
+    SELECT d.id::text AS id, d.name, d.country FROM shared.destinations d
+     WHERE d.duplicate_of IS NULL AND ($1::text IS NULL OR d.country = $1)
+       AND ($2::text IS NULL OR d.name_norm LIKE '%' || $2 || '%' OR lower(d.name) LIKE '%' || $2 || '%')
+     ORDER BY (d.name_norm = $2) DESC NULLS LAST, starts_with(d.name_norm, $2) DESC NULLS LAST, d.name LIMIT $3"""
+PICK_TOURS_SQL = """
+    SELECT rt.tour_id::text AS id, rt.src_name AS name, rt.country, rt.duration, rt.provider AS supplier
+      FROM silver_aa_internal.raw_tours rt
+     WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND ($1::text IS NULL OR rt.country = $1)
+       AND ($2::text[] IS NULL OR NOT EXISTS (
+             SELECT 1 FROM unnest($2::text[]) AS w(word)
+              WHERE strpos(lower(concat_ws(' ', rt.src_name, rt.duration, rt.sku)), w.word) = 0))
+     ORDER BY rt.src_name, rt.country, rt.tour_id LIMIT $3"""
 
 
-@router.get("/tours", summary="Active tours of a country (assign picker)")
-async def tours(request: Request, country: str):
-    pool = request.app.state.pool
-    rows = await pool.fetch(
-        """SELECT tour_id, src_name FROM silver_aa_internal.raw_tours
-            WHERE country = $1 AND source_status = 'active' AND deleted_at IS NULL ORDER BY src_name""",
-        country)
-    return {"tours": [{"id": str(r["tour_id"]), "name": r["src_name"]} for r in rows]}
+def _picker_scope(country: Optional[str], q: Optional[str]) -> tuple[Optional[str], str]:
+    words = " ".join((q or "").lower().split())
+    if not country and len(words) < 2:
+        raise HTTPException(status_code=422, detail="give a country, or at least 2 letters to search every country")
+    return country or None, words
+
+
+@router.get("/destinations", summary="Places of a country, or searched by name in every country (picker)")
+async def destinations(request: Request, country: Optional[str] = Query(None, max_length=80),
+                       q: Optional[str] = Query(None, max_length=80)):
+    where, words = _picker_scope(country, q)
+    rows = await request.app.state.pool.fetch(PICK_PLACES_SQL, where, name_norm(words) or None,
+                                              PICKER_LIMIT if words else None)
+    return {"destinations": [dict(r) for r in rows]}
+
+
+@router.get("/tours", summary="Active tours of a country, or searched by name in every country (picker)")
+async def tours(request: Request, country: Optional[str] = Query(None, max_length=80),
+                q: Optional[str] = Query(None, max_length=80)):
+    """``q``: every word must be in the tour's name, length or SKU."""
+    where, words = _picker_scope(country, q)
+    rows = await request.app.state.pool.fetch(PICK_TOURS_SQL, where, words.split() or None,
+                                              PICKER_LIMIT if words else None)
+    return {"tours": [dict(r) for r in rows]}
 
 
 class SyncRequest(BaseModel):
@@ -443,10 +471,12 @@ async def destination_match(body: DestinationMatchRequest, request: Request, x_a
     return {"job_id": job_id, "created": created, "status": "queued", "dry_run": body.dry_run}
 
 
-# A folder without a link row yet (AA-1414 _assign_folder): every photo of the folder, by its path.
-FOLDER_ASSIGN_SQL = """
+# A folder without a link row yet (AA-1414 _assign_folder): every photo of the folder, by its path. A photo flagged as
+# another country's stays hidden.
+FOLDER_ASSIGN_SQL = f"""
     UPDATE shared.place_photo
-       SET tour_id = $3::uuid, status = 'matched', match_source = 'manual', updated_at = now(),
+       SET tour_id = $3::uuid, status = CASE WHEN {open_flag("place_photo")} THEN 'unmatched' ELSE 'matched' END,
+           match_source = 'manual', updated_at = now(),
            tour_match_rule = NULL,
            photo_kind = CASE WHEN tour_id IS DISTINCT FROM $3::uuid AND photo_kind IN ('tour_cover', 'body')
                              THEN NULL ELSE photo_kind END,
@@ -488,6 +518,7 @@ class AssignRequest(BaseModel):
     destination_id: Optional[str] = None
     reject: bool = False
     whole_folder: bool = True   # a tour assignment applies to every photo in the same Drive folder
+    allow_other_country: bool = False   # AA-1414: a tour or place of another country the tour does not visit
 
 
 async def _assign_folder(conn, photo: dict, tour_id: str, photo_id: str, actor: str) -> tuple[int, Optional[dict]]:
@@ -507,10 +538,38 @@ async def _assign_folder(conn, photo: dict, tour_id: str, photo_id: str, actor: 
     return int(res.split()[-1]), None
 
 
+async def _check_country(conn, country: str, tour_id: Optional[str], dest_id: Optional[str], allow: bool) -> None:
+    """The tour and the place must exist and be of the photo's country, or of a country the tour goes to (a Laos photo
+    on a Vietnam - Laos tour, a Vietnam place on it), unless the person says so (AA-1414)."""
+    from services.photos import place_decisions, photo_places, place_match
+    from shared import countries
+
+    iso2 = getattr(countries.resolve(country), "iso2", "")
+    tour = await conn.fetchrow("SELECT country FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid",
+                               tour_id) if tour_id else None
+    if tour_id and tour is None:
+        raise HTTPException(status_code=422, detail="tour not found")
+    place = await conn.fetchrow(place_decisions.PLACE_SQL, dest_id) if dest_id else None
+    if dest_id and place is None:
+        raise HTTPException(status_code=422, detail="destination not found")
+    tour_abroad, place_abroad = tour and tour["country"] != country, place and place["country_iso2"] != iso2
+    if allow or not (tour_abroad or place_abroad):
+        return
+    route = (await photo_places.load_routes(conn, [tour_id])).get(tour_id) if tour_id else None
+    if tour_abroad and not (route and route.covers(place_match.Foreign(iso2, ""))):
+        raise HTTPException(status_code=422, detail="tour not found in this photo's country")
+    if place_abroad:
+        found = place_match.CatalogPlace(place["id"], place["name"], (place["country_iso2"] or "").strip())
+        if not (route and route.covers(place_match.Foreign(found.country_iso2, "", found))):
+            raise HTTPException(status_code=422, detail="destination not found in this photo's country")
+
+
 @router.post("/{photo_id}/assign", summary="Manual tour/destination assignment or reject")
 async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_secret: str = Header(None),
                  x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
+    from services.photos.folder_links import lock_folder
+    from services.photos.place_decisions import answer_for_photo
     pid = _uuid(photo_id, "photo_id")
     tour_id = _uuid(body.tour_id, "tour_id")
     dest_id = _uuid(body.destination_id, "destination_id")
@@ -525,19 +584,16 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
         if photo["status"] == "gone" and not body.reject:
             # AA-1413: the file is no longer in its Drive source; matching it would put it back in the catalogue
             raise HTTPException(status_code=409, detail="This photo is no longer in Google Drive")
-        if tour_id and not await conn.fetchval(
-                "SELECT 1 FROM silver_aa_internal.raw_tours WHERE tour_id = $1::uuid AND country = $2",
-                tour_id, photo["country"]):
-            raise HTTPException(status_code=422, detail="tour not found in this photo's country")
-        if dest_id and not await conn.fetchval(
-                "SELECT 1 FROM shared.destinations WHERE id = $1::uuid AND country = $2", dest_id, photo["country"]):
-            raise HTTPException(status_code=422, detail="destination not found in this photo's country")
+        await _check_country(conn, photo["country"], tour_id, dest_id, body.allow_other_country)
         status = "rejected" if body.reject else "matched"
+        actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
+        if tour_id and not body.reject and body.whole_folder:
+            await lock_folder(conn, photo["drive_folder_id"])     # the link, the question, then the photos: one order
+        await answer_for_photo(conn, pid, actor=actor, tour_id=tour_id, destination_id=dest_id, reject=body.reject)
         # A destination given here is a person's choice ('manual', CIS 303): the sync and the destination job never
         # change it. Without one the photo's destination is emptied, and the sync fills it from the (new) tour.
         await conn.execute(ASSIGN_SQL, pid, None if body.reject else tour_id, None if body.reject else dest_id, status)
         folder_count, decision = 1, None
-        actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
         if tour_id and not body.reject and body.whole_folder:
             # Same tour for the rest of the folder; rejections and hand-set destinations are kept. An automatic
             # destination was matched against the OLD tour: where the tour changes it is emptied, and the next sync

@@ -31,8 +31,16 @@ AA-1414 (CIS 549), how a photo folder is linked to a tour on its own (services/p
     cis.photos.match_weights                     what the name, the length, the supplier and the places count (sum 1)
     cis.photos.match_places_full_share           the share of photo labels among the tour's places that counts in full
 
-:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy`, :func:`match_policy` and
-:func:`max_parallel_sources` read them (the reader's cache; the compiled defaults when the database cannot be read).
+AA-1414 (CIS 551), when a photo gets a place of its country on its own (services/photos/place_match.py):
+
+    cis.photos.match_place_auto_min              how near a spelling must be to a place name to be accepted
+    cis.photos.match_place_review_min            how near it must be to be suggested to a person
+    cis.photos.match_place_min_chars             the shortest place name accepted inside a longer file name
+    cis.photos.place_match_on_sync               whether the photo_sync does it too (off until the first reviewed apply)
+
+:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy`, :func:`match_policy`,
+:func:`place_policy`, :func:`place_match_on_sync` and :func:`max_parallel_sources` read them (the
+reader's cache; the compiled defaults when the database cannot be read).
 """
 from __future__ import annotations
 
@@ -42,6 +50,7 @@ from typing import Any, Optional
 import structlog
 
 from services.photos.folder_score import MatchPolicy
+from services.photos.place_match import PlacePolicy
 
 logger = structlog.get_logger()
 
@@ -62,6 +71,12 @@ MATCH_WEIGHTS_KEY = "cis.photos.match_weights"
 MATCH_PLACES_FULL_SHARE_KEY = "cis.photos.match_places_full_share"
 MATCH_KEYS: tuple[str, ...] = (MATCH_AUTO_MIN_KEY, MATCH_REVIEW_MIN_KEY, MATCH_MARGIN_MIN_KEY,
                                MATCH_CODE_NAME_MIN_KEY, MATCH_WEIGHTS_KEY, MATCH_PLACES_FULL_SHARE_KEY)   # CIS 549
+PLACE_AUTO_MIN_KEY = "cis.photos.match_place_auto_min"
+PLACE_REVIEW_MIN_KEY = "cis.photos.match_place_review_min"
+PLACE_MIN_CHARS_KEY = "cis.photos.match_place_min_chars"
+PLACE_MATCH_ON_SYNC_KEY = "cis.photos.place_match_on_sync"
+PLACE_KEYS: tuple[str, ...] = (PLACE_AUTO_MIN_KEY, PLACE_REVIEW_MIN_KEY, PLACE_MIN_CHARS_KEY,
+                               PLACE_MATCH_ON_SYNC_KEY)   # CIS 551
 WEIGHT_NAMES = ("name", "days", "supplier", "places")
 MEMORY_KEYS: tuple[str, ...] = (MAX_FILE_MB_KEY, DECODE_BUDGET_MB_KEY)   # CIS 544
 SCALE_KEYS: tuple[str, ...] = (MAX_PARALLEL_SOURCES_KEY, MAX_NEW_PER_RUN_KEY, WALK_MAX_DEPTH_KEY)
@@ -145,9 +160,18 @@ def weights_problem(value: Any) -> Optional[str]:
     return None if total == 1 else f"the weights must add up to 1 (they add up to {total:g})"
 
 
+def _review_at_most(review_min: float, auto_min: float, what: str) -> float:
+    """The review limit, at most the automatic one: the two are separate settings, and a higher review limit would leave
+    what lies between them without a tour or a place and without a question. Logged."""
+    if review_min > auto_min:
+        logger.warning("photo_match_review_min_clamped", what=what, review_min=review_min, auto_min=auto_min)
+    return min(review_min, auto_min)
+
+
 async def match_policy() -> MatchPolicy:
     """The thresholds and weights of the folder match in force (platform scope, AA-1414). A stored set of weights that
-    breaks the shape is not used: the seeded weights are, and it is logged."""
+    breaks the shape is not used: the seeded weights are, and it is logged. A review limit above the automatic one
+    counts as the automatic one."""
     from shared import settings
 
     weights = await settings.aget(MATCH_WEIGHTS_KEY)
@@ -155,13 +179,31 @@ async def match_policy() -> MatchPolicy:
     if problem:
         logger.warning("photo_match_weights_ignored", problem=problem)
         weights = settings.definition(MATCH_WEIGHTS_KEY).default_value
-    return MatchPolicy(auto_min=float(await settings.aget(MATCH_AUTO_MIN_KEY)),
-                       review_min=float(await settings.aget(MATCH_REVIEW_MIN_KEY)),
+    auto_min = float(await settings.aget(MATCH_AUTO_MIN_KEY))
+    return MatchPolicy(auto_min=auto_min,
+                       review_min=_review_at_most(float(await settings.aget(MATCH_REVIEW_MIN_KEY)), auto_min, "folder"),
                        margin_min=float(await settings.aget(MATCH_MARGIN_MIN_KEY)),
                        code_name_min=float(await settings.aget(MATCH_CODE_NAME_MIN_KEY)),
                        w_name=float(weights["name"]), w_days=float(weights["days"]),
                        w_supplier=float(weights["supplier"]), w_places=float(weights["places"]),
                        places_full_share=float(await settings.aget(MATCH_PLACES_FULL_SHARE_KEY)))
+
+
+async def place_policy() -> PlacePolicy:
+    """The thresholds of the country-wide place match in force (platform scope, AA-1414, CIS 551)."""
+    from shared import settings
+
+    auto_min = float(await settings.aget(PLACE_AUTO_MIN_KEY))
+    return PlacePolicy(auto_min=auto_min,
+                       review_min=_review_at_most(float(await settings.aget(PLACE_REVIEW_MIN_KEY)), auto_min, "place"),
+                       min_chars=int(await settings.aget(PLACE_MIN_CHARS_KEY)))
+
+
+async def place_match_on_sync() -> bool:
+    """Whether a photo_sync also matches places in the whole country and flags other countries (AA-1414, CIS 551)."""
+    from shared import settings
+
+    return bool(await settings.aget(PLACE_MATCH_ON_SYNC_KEY))
 
 
 def max_parallel_sources(seeded: int = 2) -> int:

@@ -1,5 +1,5 @@
 {
- "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql; do not edit by hand",
+ "_generated": "scripts/settings/gen_compiled_defaults.py from the settings seed and guides of 407_platform_settings_registry.sql, 411_tenant_erasure_saga_settings.sql, 412_quality_settings_registry.sql, 414_tripplanner_settings_registry.sql, 416_setting_definition_guides.sql, 417_aa1048_instrument_eval_settings.sql, 418_t9_blog_length_extend_setting.sql, 419_aa1051_w5_proof_settings.sql, 420_aa1105_learn_schema.sql, 422_t9_blog_extend_material_settings.sql, 423_aa1048_two_step_settings.sql, 424_aa1096_retire_settings_env_overrides.sql, 425_aa1105_learn_verify_visitor_setting.sql, 426_aa1048_claim_fire_sample_setting.sql, 427_aa1051_settings_enforced_keys.sql, 428_aa1090_tenant_tripplanner_domain.sql, 430_aa1003_r6_partner_report_settings.sql, 433_aa1108_delivery_metric_settings.sql, 434_aa1120_research_cache_settings.sql, 436_aa1116_billing_policy_settings.sql, 442_aa1122_research_auto_settings.sql, 445_aa1125_delivery_queue_settings.sql, 446_aa1126_gateway_spend_controls.sql, 447_aa1126_spend_environment_and_quota_notices.sql, 449_aa1127_gateway_idle_setting.sql, 450_aa1135_delivery_range_settings.sql, 453_aa1113_connection_provider_budget_setting.sql, 456_aa1143_connection_budget_seed_and_cap_v2.sql, 458_aa1146_content_publish_settings.sql, 459_aa1111_admin_mfa_setting.sql, 460_aa1051_t2_proof_cap.sql, 461_aa1127_cost_explorer_daily_settings.sql, 463_aa1168_ai_disclosure_setting.sql, 466_aa1170_compliance_schema.sql, 467_aa1167_prompt_data_fence.sql, 468_aa788_f12_scope_evidence_text.sql, 469_aa1171_ops_thresholds_and_recipient_topic.sql, 471_aa1174_compliance_obligations.sql, 472_aa1172_fact_instruction_guard.sql, 474_aa1160_tenant_crm_agency_marker.sql, 475_aa1140_ops_status_samples_and_thresholds.sql, 476_aa1152_tp_agency_price_stale_hours.sql, 477_aa1140_rds_free_storage_pct.sql, 478_aa1148_manual_tours_supplier_link.sql, 479_aa1173_compliance_exceptions_reviews.sql, 481_aa1154_ops_assist_settings.sql, 483_aa1141_ops_status_p1_settings.sql, 484_aa1169_blog_claim_rule.sql, 486_aa1142_ops_status_p2_settings.sql, 487_aa1154_ops_assist_stage_and_budget.sql, 488_aa1141_ops_role_connections_samples.sql, 489_aa1178_job_lane_settings.sql, 491_aa1154_ops_assist_a2_settings.sql, 493_aa1142_external_check_worker_settings.sql, 495_aa1054_pilot_fence_setting.sql, 497_aa1191_enabled_currencies_setting.sql, 499_s298_descriptions_without_issue_ids.sql, 500_aa1186_llm_cassette_retention_setting.sql, 501_aa1181_place_picker_settings.sql, 502_aa1197_aws_bill_month.sql, 503_aa1197_aws_bill_pdf.sql, 504_s299_jev_spend_index_ops_sample_retention.sql, 505_aa1181_hand_made_tour_images.sql, 506_aa1197_aws_budget_credit_settings.sql, 507_s299_ops_retention_statement_cover.sql, 508_aa1181_tripplanner_preview_ttl_setting.sql, 509_aa1198_status_push_and_actions_cache.sql, 510_aa921_preference_summary_settings.sql, 511_aa1200_tp_search_min_similarity.sql, 512_aa1169_blog_trip_fact_checks.sql, 513_aa1169_pipeline_words_check.sql, 515_aa1169_wildlife_geography_checks.sql, 516_aa1223_catalog_synthetic_tours_and_planner_days.sql, 518_aa921_judge_calibration_bar_settings.sql, 520_aa1370_plan_fees_mode.sql, 521_aa1372_agency_approval_tenant_text.sql, 522_aa1201_web_vital_samples.sql, 523_aa1377_human_attest_publish_setting.sql, 524_aa1279_llm_reconcile_settings.sql, 525_aa1281_golden_weekly_eval_settings.sql, 526_aa1280_tripplanner_connection_shares.sql, 528_aa1367_photo_sku_match_and_import_sheet.sql, 529_aa1384_mail_role_mailboxes_setting.sql, 531_aa1254_today_queue_sla_settings.sql, 533_aa1368_review_assignment.sql, 534_aa1389_workqueue_serve_settings.sql, 535_aa842_llm_tracing_settings.sql, 536_aa1409_review_expire_live_setting.sql, 537_aa1404_policy_reword_assignee.sql, 538_aa1410_s1_custom_role_settings.sql, 539_aa1273_delivery_non_code_red_target.sql, 540_aa1406_today_content_to_publish_sla.sql, 542_aa1413_photo_sync_settings.sql, 543_aa1410_auto_publish_guide_direction.sql, 544_aa1413_photo_sync_memory_settings.sql, 546_aa1415_upload_backfill_settings.sql, 547_aa1415_sheet_reconcile_setting.sql, 549_aa1414_photo_match_settings.sql, 550_aa1428_s1_copy_guards.sql, 551_aa1414_photo_place_settings.sql; do not edit by hand",
  "definitions": [
   {
    "key": "cis.a1.attempts_before_review",
@@ -8636,6 +8636,114 @@
    }
   },
   {
+   "key": "cis.photos.match_place_auto_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo places: how near a spelling must be",
+   "description": "The lowest likeness (0 to 1) between a photo's file name and a place name at which the photo gets that place automatically although the spelling differs. Under it, the photo goes to the photo review list. An exact name needs no likeness, and a near spelling inside a longer file name always goes to a person. Read by services/photos/place_match.py through services/photos/policy.py.",
+   "value_type": "numeric",
+   "unit": "score",
+   "min_value": 0.75,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.9,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How close the spelling of a photo's name must be to a place name before the photo gets that place without asking.",
+     "raise": "Fewer misspelled names are accepted and more photos wait in the photo review list.",
+     "lower": "More spellings are accepted automatically, and a photo may get a place with a similar name.",
+     "when": "Raise it if photos carry a place whose name only looks similar; lower it in small steps when the review list is full of plain typing mistakes, and start a check run (dry run) right after saving.",
+     "example": "With the default of 0.90, a photo named Velmorra gets the place Velmora, while a photo named Velmore waits for a person."
+    },
+    "vi": {
+     "what": "Cách viết tên ảnh phải gần tên địa danh đến mức nào thì ảnh mới được gắn địa danh đó mà không hỏi.",
+     "raise": "Ít tên viết sai được chấp nhận hơn và nhiều ảnh chờ trong danh sách duyệt ảnh hơn.",
+     "lower": "Nhiều cách viết được chấp nhận tự động hơn, và ảnh có thể nhận một địa danh có tên na ná.",
+     "when": "Tăng nếu ảnh mang địa danh chỉ giống tên; giảm từng bước nhỏ khi danh sách duyệt toàn lỗi gõ, và chạy thử (dry run) ngay sau khi lưu.",
+     "example": "Với mặc định 0,90, ảnh tên Velmorra nhận địa danh Velmora, còn ảnh tên Velmore thì chờ người xem."
+    }
+   }
+  },
+  {
+   "key": "cis.photos.match_place_min_chars",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo places: shortest place name found inside a file name",
+   "description": "How many letters a place name must have before it is accepted automatically when it stands inside a longer file name. A shorter name is only suggested in the photo review list. A file name that is exactly the place name is accepted whatever its length. Read by services/photos/place_match.py through services/photos/policy.py.",
+   "value_type": "int",
+   "unit": "letters",
+   "min_value": 4,
+   "max_value": 12,
+   "allowed_values": null,
+   "default_value": 5,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How long a place name must be before it is trusted when it is only a part of a photo's file name.",
+     "raise": "Short place names inside longer file names wait for a person.",
+     "lower": "Short names are accepted automatically, and a short word may be taken for a place.",
+     "when": "Raise it if photos get a place because of a short word in their name; lower it if many right short names wait in the review list.",
+     "example": "With the default of 5, a photo named Sunset over Zarna gets the place Zarna, while Sunset over Zarn waits for a person."
+    },
+    "vi": {
+     "what": "Tên địa danh phải dài bao nhiêu chữ cái thì mới được tin khi nó chỉ là một phần của tên tệp ảnh.",
+     "raise": "Các tên địa danh ngắn nằm trong tên tệp dài hơn phải chờ người xem.",
+     "lower": "Tên ngắn được chấp nhận tự động, và một từ ngắn có thể bị hiểu nhầm là địa danh.",
+     "when": "Tăng nếu ảnh bị gắn địa danh vì một từ ngắn trong tên; giảm nếu nhiều tên ngắn đúng phải chờ trong danh sách duyệt.",
+     "example": "Với mặc định 5, ảnh tên Sunset over Zarna nhận địa danh Zarna, còn Sunset over Zarn thì chờ người xem."
+    }
+   }
+  },
+  {
+   "key": "cis.photos.match_place_review_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo places: lowest likeness shown for review",
+   "description": "The lowest likeness (0 to 1) between a photo's file name and a place name at which the place is suggested to a person in the photo review list. Under it, no place is suggested. A value above the automatic limit (Photo places: how near a spelling must be) counts as that limit. Read by services/photos/place_match.py through services/photos/policy.py.",
+   "value_type": "numeric",
+   "unit": "score",
+   "min_value": 0.75,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.8,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How close a place name must be before it is suggested for a photo in the review list.",
+     "raise": "Fewer suggestions are shown, and photos with a badly misspelled name stay without a place.",
+     "lower": "More suggestions are shown, and more of them are wrong.",
+     "when": "Lower it if the right place is often missing from the suggestions; raise it if most suggestions are wrong.",
+     "example": "With the default of 0.80, a photo named Velmore is suggested the place Velmora, and a photo named Velder is not."
+    },
+    "vi": {
+     "what": "Tên địa danh phải gần đến mức nào thì mới được gợi ý cho một ảnh trong danh sách duyệt.",
+     "raise": "Ít gợi ý hơn, và ảnh có tên viết sai nhiều sẽ không có địa danh.",
+     "lower": "Nhiều gợi ý hơn, trong đó có nhiều gợi ý sai hơn.",
+     "when": "Giảm nếu gợi ý thường thiếu địa danh đúng; tăng nếu phần lớn gợi ý là sai.",
+     "example": "Với mặc định 0,80, ảnh tên Velmore được gợi ý địa danh Velmora, còn ảnh tên Velder thì không."
+    }
+   }
+  },
+  {
    "key": "cis.photos.match_places_full_share",
    "app": "cis",
    "area": "content",
@@ -8745,6 +8853,42 @@
      "lower": "Số nhỏ hơn thì phần đó ít ảnh hưởng hơn: 0 là bỏ hẳn.",
      "when": "Đổi khi danh sách duyệt lặp đi lặp lại cùng một kiểu sai, và chạy thử (dry run) trước khi có thư mục nào được gắn theo số mới.",
      "example": "Với mặc định, tên quyết định 60 phần trăm điểm, số ngày 20, địa danh 12 và nhà cung cấp 8."
+    }
+   }
+  },
+  {
+   "key": "cis.photos.place_match_on_sync",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo places: find places for new photos at each sync",
+   "description": "Whether the photo sync (job photo_sync) looks up the place of each photo among all places of its country and flags photos that seem to show another country. Off, only the places of the photo's own tour are used at a sync, and the country-wide search runs only when a person starts the folder match job for places. Turn it on after the first check run (dry run) of every Drive source was read and applied. A source whose folders were never matched by that job is left alone either way. Read by services/photos/policy.py.",
+   "value_type": "bool",
+   "unit": null,
+   "min_value": null,
+   "max_value": null,
+   "allowed_values": null,
+   "default_value": false,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "Whether the nightly photo sync also finds the place of photos by their file name in the whole country, and holds back photos that seem to show another country.",
+     "raise": "On: new photos get a place or appear in the photo review list the next morning; a photo that names another country is hidden until a person looks at it.",
+     "lower": "Off: new photos only get a place of their own tour, and nothing is held back; decisions already made stay.",
+     "when": "Turn it on when the first run of every photo source was checked and applied; turn it off if a night run gives photos wrong places.",
+     "example": "With the default (off), a photo of a place library added today has no place until someone starts the match for places."
+    },
+    "vi": {
+     "what": "Lượt đồng bộ ảnh ban đêm có tìm địa danh của ảnh theo tên tệp trong cả nước và giữ lại ảnh có vẻ thuộc nước khác hay không.",
+     "raise": "Bật: ảnh mới có địa danh hoặc nằm trong danh sách duyệt ảnh vào sáng hôm sau; ảnh ghi tên nước khác bị ẩn cho tới khi có người xem.",
+     "lower": "Tắt: ảnh mới chỉ nhận địa danh của chính tour của nó và không ảnh nào bị giữ lại; các quyết định đã có vẫn giữ nguyên.",
+     "when": "Bật khi lượt chạy đầu tiên của mọi nguồn ảnh đã được kiểm tra và áp dụng; tắt nếu một lượt ban đêm gắn sai địa danh.",
+     "example": "Với mặc định (tắt), ảnh thư viện địa danh thêm hôm nay chưa có địa danh cho tới khi có người chạy việc tìm địa danh."
     }
    }
   },

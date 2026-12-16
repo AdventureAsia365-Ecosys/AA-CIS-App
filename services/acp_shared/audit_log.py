@@ -105,6 +105,9 @@ class PlatformAuditAction:
     # tour, not this candidate, back to the matcher). resource_type "photo_folder", resource_id the Drive folder id;
     # details: the decision, the link before / after, photos moved and photos kept on their own tour.
     PHOTO_FOLDER_DECIDED = "photo_folder.decided"
+    # AA-1414 — a person answered a photo label (its place, another country). resource_type "photo_label", resource_id
+    # "<iso2>:<kind>:<label>"; details: the decision, the photos changed, the ones that left their tour, the place.
+    PHOTO_PLACE_DECIDED = "photo_place.decided"
     # S279 thresholds L1 (CIS 407) — the settings registry (Platform › Settings): a value proposed, approved (details:
     # before / after, self_approved), rejected. resource_type "setting", resource_id the key (tenant rows: key@tenant).
     SETTING_PROPOSED = "settings.value_proposed"

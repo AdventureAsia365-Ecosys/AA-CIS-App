@@ -33,7 +33,7 @@ from typing import Iterable, Mapping, Optional, Sequence
 
 from services.acp_shared.place_cards import core_key, is_generic_name
 from services.photos.match import SkuIndex, find_folder_sku
-from services.photos.tour_length import NUMBER_WORDS, name_days, split_length
+from services.photos.tour_length import MAX_DAYS_OFF, NUMBER_WORDS, name_days, split_length
 from services.places.names import name_norm
 
 SCORER_VERSION = 1
@@ -370,7 +370,7 @@ def _length_value(folder_length: Optional[int], tour_length: Optional[int]) -> t
     off = abs(folder_length - tour_length)
     if off == 0:
         return 0, 1.0
-    return off, 0.5 if off == 1 and folder_length > 2 else 0.0
+    return off, 0.5 if off <= MAX_DAYS_OFF and folder_length > 2 else 0.0
 
 
 def rank(folder: Folder, index: TourIndex, policy: MatchPolicy) -> list[Candidate]:
@@ -426,7 +426,7 @@ def _no_length_band(folder: Folder, best: Candidate, rivals: list) -> tuple[Opti
 
 
 def _veto(best: Candidate, rivals: list, policy: MatchPolicy) -> Optional[str]:
-    if best.days_off and (best.days_off > 1 or best.tier != EXACT):
+    if best.days_off and (best.days_off > MAX_DAYS_OFF or best.tier != EXACT):
         return R_LENGTH
     if best.supplier == 0.0:
         return R_SUPPLIER
@@ -529,7 +529,7 @@ def _still_plausible(answer: Answer, policy: MatchPolicy) -> Optional[Candidate]
     if answer.band != REVIEW or not answer.winner:
         return None
     now = next((c for c in answer.ranked if c.tour.tour_id == answer.folder.current), None)
-    if (now is None or (now.days_off or 0) > 1 or now.supplier == 0.0
+    if (now is None or (now.days_off or 0) > MAX_DAYS_OFF or now.supplier == 0.0
             or now.score < answer.winner.score - policy.margin_min):
         return None
     return now

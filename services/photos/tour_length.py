@@ -9,6 +9,11 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+# How far a folder's length may be from its tour's: staff count a travel day differently; two days apart is another
+# tour.
+# The one value of the name match (services/photos/match.py) and of the score (services/photos/folder_score.py).
+MAX_DAYS_OFF = 1   # technical-constant: what a length in a folder name means, not a threshold to tune
+
 NUMBER_WORDS = {w: i for i, w in enumerate(
     "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
     "eighteen nineteen twenty".split(), 1)}

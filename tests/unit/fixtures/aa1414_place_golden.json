@@ -1,0 +1,54 @@
+{
+ "_doc": "AA-1414: invented places and photo file names that mirror the real shapes of the Drive sources. Home country UZ. labels: [file name, folder of places or null, band, place, rule, reason].",
+ "home": [
+  ["velmora", "Velmora", ["Velmora Old Quarter"]], ["zarn-falls", "Zarn Falls", []], ["zarn", "Zarn", []],
+  ["brass", "Brass Gate Temple", []], ["stone", "Stone Garden", ["Garden of Quelm"]], ["lake-othril", "Lake Othril", []],
+  ["misk", "Misk", []], ["khelavash", "Khelavash", []], ["night", "Night Market", []], ["tolvina", "Tolvina Caves", []],
+  ["that-orrim", "That Orrim Luang", []], ["orrimdale", "Orrimdale Province", []]
+ ],
+ "abroad": [
+  ["phon", "Phon Pelh", "KH", []], ["chaul", "Chaul Dok", "VN", []], ["river", "Yarrow River", "CN", []],
+  ["kesh", "Keshgarr", "CN", []], ["quay", "Harbour Quay of Tarn", "HK", []], ["market", "Night Market", "TH", []]
+ ],
+ "labels": [
+  ["Velmora (2).jpg", null, "auto", "velmora", "exact", null],
+  ["VELMORA_1024x768-scaled.jpeg", null, "auto", "velmora", "exact", null],
+  ["velmora-old-quarter.jpg", null, "auto", "velmora", "exact", null],
+  ["Othril Lake 12.jpg", null, "auto", "lake-othril", "core", null],
+  ["brassgate temple.jpg", null, "auto", "brass", "compact", null],
+  ["khelavash-uzbekistan-unsplash.jpg", null, "auto", "khelavash", "exact", null],
+  ["Children playing in Khelavash.JPG", null, "auto", "khelavash", "name_in_label", null],
+  ["sunrise at zarn falls IMG_2231.jpg", null, "auto", "zarn-falls", "name_in_label", null],
+  ["Khellavash.jpg", null, "auto", "khelavash", "near_spelling", null],
+  ["Khelavesh.jpg", null, "review", "khelavash", "near_spelling", "near_spelling"],
+  ["boats near khellavash pier.jpg", null, "review", "khelavash", "near_spelling", "near_spelling"],
+  ["Velmora to Khelavash.jpg", null, "review", "khelavash", "name_in_label", "several_places"],
+  ["Road to Velmora.jpg", null, "review", "velmora", "name_in_label", "route"],
+  ["sunset over Misk.jpg", null, "review", "misk", "name_in_label", "short_name"],
+  ["Misk.jpg", null, "auto", "misk", "exact", null],
+  ["Stone Garden - Velmora.jpg", null, "review", "stone", "name_in_label", "several_places"],
+  ["Tolvina.jpg", null, "review", "tolvina", null, "part_of_name"],
+  ["Night Market.jpg", null, "none", null, null, "generic_label"],
+  ["Temple 3.jpg", null, "none", null, null, "generic_label"],
+  ["IMG_20190412.jpg", null, "none", null, null, "no_label"],
+  ["Happy guests with their guide.jpg", null, "none", null, null, "no_place_of_country"],
+  ["Stone Garden - Velmora.jpg", "Velmora", "auto", "stone", "name_in_label", null],
+  ["Happy guests with their guide.jpg", "Velmora", "auto", "velmora", "folder_place", null],
+  ["DSC_0042.jpg", "Velmora - best of", "auto", "velmora", "folder_place", null],
+  ["Zarn Falls and Khelavash.jpg", "Velmora", "review", "zarn-falls", "name_in_label", "several_places"],
+  ["Velmora Zarn Falls Khelavash.jpg", "Velmora", "auto", "velmora", "folder_place", null],
+  ["Happy guests with their guide.jpg", "vans and boats", "none", null, null, "no_place_of_country"]
+ ],
+ "foreign": [
+  ["phon pelh 3.jpg", "KH", "phon", "place_abroad"],
+  ["Sunset Maldives 2.jpg", "MV", null, "country_name"],
+  ["Phon Pelh, Cambodia.jpg", "KH", "phon", "country_name"],
+  ["bridge over the yarrow river at dawn.jpg", "CN", "river", "place_abroad"],
+  ["view of keshgarr hills.jpg", null, null, null],
+  ["chaul dok uzbekistan.jpg", null, null, null],
+  ["Night Market.jpg", null, null, null],
+  ["Khmer style gate.jpg", null, null, null],
+  ["turkey dinner.jpg", null, null, null],
+  ["Harbour Quay of Tarn.jpg", "CN", "quay", "place_abroad"]
+ ]
+}

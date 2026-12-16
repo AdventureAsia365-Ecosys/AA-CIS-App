@@ -34,6 +34,7 @@ REPOINT = (
     ("geo.place_name", ("name_norm", "country_norm", "locality_norm"), "destination_id"),
     ("acp_shared.place_card", ("card_id",), "destination_id"),
     ("shared.place_photo", ("id",), "destination_id"),
+    ("shared.photo_place_review", ("photo_id",), "suggested_destination_id"),      # AA-1414 (CIS 548)
 )
 PIN = "*"
 
