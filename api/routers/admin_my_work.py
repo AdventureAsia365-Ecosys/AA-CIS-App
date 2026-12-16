@@ -81,8 +81,9 @@ they are ``watch`` (shown, never counted, never late) and ``review_assigned_to_m
 
 AA-1428 (S314): with ``?items`` the answer of an administrator who is not the business owner adds ``tour_sync`` when the
 newest tour sync check failed (how many checks differ and since when) or when no check has proved anything for longer
-than cis.ops.tour_sync_unproven_alert_hours, linked to the section on Data coverage. The page shows it as a Do row. Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in
-the cross-app registry): the items are checks of the platform, not work of an app's queue.
+than cis.ops.tour_sync_unproven_alert_hours, linked to the section on Data coverage. The page shows it as a Do row.
+Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in the cross-app
+registry): the items are checks of the platform, not work of an app's queue.
 
 AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
 (``cis.content.review.policy_assignee``). ``review_assigned_to_me`` leaves them out (the business owner gets no late

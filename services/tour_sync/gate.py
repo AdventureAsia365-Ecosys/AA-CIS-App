@@ -3,8 +3,8 @@
 The proof is the newest run of the tour sync check: it passed, no tour job is at work, and the run started after the
 last tour job ended, the wave's own or any other (a batch that came back, a recompute somebody retried: either may have
 moved what the run looked at). Without it the close answers 409 ``tour_sync_not_clean`` with the failing checks and the
-jobs in the way. An administrator may close anyway with a written reason; the reason and what differed are stored with the wave
-(shared.rerun_wave_close) and shown on it."""
+jobs in the way. An administrator may close anyway with a written reason; the reason and what differed are stored with
+the wave (shared.rerun_wave_close) and shown on it."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
