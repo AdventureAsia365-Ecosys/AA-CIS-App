@@ -511,6 +511,9 @@ async def test_matching_a_gone_photo_is_refused(monkeypatch):
     monkeypatch.setattr(admin_photos, "verify_admin_secret", lambda secret: None)
 
     class _Conn:
+        def transaction(self):          # AA-1414: the photo, its folder and the folder's link in one transaction
+            return _Tx()
+
         async def fetchrow(self, sql, *a):
             return {"country": "Zzland", "folder_path": "Zz", "status": "gone"}
 

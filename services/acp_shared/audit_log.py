@@ -101,6 +101,10 @@ class PlatformAuditAction:
     # after of the changed columns (an add: before null, the drive_id).
     PHOTO_SOURCE_ADDED = "photo_source.added"
     PHOTO_SOURCE_CHANGED = "photo_source.changed"
+    # AA-1414 (CIS 548) — a person decided which tour a Drive photo folder belongs to (a tour, a folder of places, no
+    # tour, not this candidate, back to the matcher). resource_type "photo_folder", resource_id the Drive folder id;
+    # details: the decision, the link before / after, photos moved and photos kept on their own tour.
+    PHOTO_FOLDER_DECIDED = "photo_folder.decided"
     # S279 thresholds L1 (CIS 407) — the settings registry (Platform › Settings): a value proposed, approved (details:
     # before / after, self_approved), rejected. resource_type "setting", resource_id the key (tenant rows: key@tenant).
     SETTING_PROPOSED = "settings.value_proposed"

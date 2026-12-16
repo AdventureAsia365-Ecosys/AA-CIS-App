@@ -78,6 +78,8 @@ def test_background_kind_never_claimed_with_two_or_fewer_free_slots(free):
                           "photo_medium_backfill",
                           # AA-671 S257 photo -> destination of its tour ($0, manual, DRY RUN by default)
                           "photo_destination_match",
+                          # AA-1414 photo folder -> tour by score ($0, manual, DRY RUN by default)
+                          "photo_match",
                           # AA-917 writing memory: backfill, fact filter, mining (cap 1 each); AA-918 the R0 replay
                           "writing_signal_backfill", "writing_signal_fact_filter", "writing_memory_mine",
                           "writing_memory_r0",

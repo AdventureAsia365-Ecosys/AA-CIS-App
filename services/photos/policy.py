@@ -21,12 +21,29 @@ AA-1413 follow-up (CIS 544, S313: the worker was OOM-killed twice on the Laos so
                                                  (each file's cost estimated from its header); a file whose cost is
                                                  at least this is processed alone
 
-:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy` and
+AA-1414 (CIS 549), how a photo folder is linked to a tour on its own (services/photos/folder_score.py):
+
+    cis.photos.match_auto_min                    the lowest score the matcher links a folder at without a person
+    cis.photos.match_review_min                  the lowest score that still offers candidates to a person
+    cis.photos.match_margin_min                  how far behind the second tour must be
+    cis.photos.match_code_name_min               the lowest name value of a folder that starts with a supplier's product
+                                                 code (below it: not in the catalogue, nobody is asked)
+    cis.photos.match_weights                     what the name, the length, the supplier and the places count (sum 1)
+    cis.photos.match_places_full_share           the share of photo labels among the tour's places that counts in full
+
+:func:`name_fallback`, :func:`import_policy`, :func:`scale_policy`, :func:`memory_policy`, :func:`match_policy` and
 :func:`max_parallel_sources` read them (the reader's cache; the compiled defaults when the database cannot be read).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any, Optional
+
+import structlog
+
+from services.photos.folder_score import MatchPolicy
+
+logger = structlog.get_logger()
 
 NAME_FALLBACK_KEY = "cis.content.photo_sync.name_fallback"
 MAX_ROWS_KEY = "cis.content.photo_import.max_rows"
@@ -37,6 +54,15 @@ MAX_NEW_PER_RUN_KEY = "cis.photos.sync_max_new_per_run"
 WALK_MAX_DEPTH_KEY = "cis.photos.sync_walk_max_depth"
 MAX_FILE_MB_KEY = "cis.photos.sync_max_file_mb"
 DECODE_BUDGET_MB_KEY = "cis.photos.sync_decode_budget_mb"
+MATCH_AUTO_MIN_KEY = "cis.photos.match_auto_min"
+MATCH_REVIEW_MIN_KEY = "cis.photos.match_review_min"
+MATCH_MARGIN_MIN_KEY = "cis.photos.match_margin_min"
+MATCH_CODE_NAME_MIN_KEY = "cis.photos.match_code_name_min"
+MATCH_WEIGHTS_KEY = "cis.photos.match_weights"
+MATCH_PLACES_FULL_SHARE_KEY = "cis.photos.match_places_full_share"
+MATCH_KEYS: tuple[str, ...] = (MATCH_AUTO_MIN_KEY, MATCH_REVIEW_MIN_KEY, MATCH_MARGIN_MIN_KEY,
+                               MATCH_CODE_NAME_MIN_KEY, MATCH_WEIGHTS_KEY, MATCH_PLACES_FULL_SHARE_KEY)   # CIS 549
+WEIGHT_NAMES = ("name", "days", "supplier", "places")
 MEMORY_KEYS: tuple[str, ...] = (MAX_FILE_MB_KEY, DECODE_BUDGET_MB_KEY)   # CIS 544
 SCALE_KEYS: tuple[str, ...] = (MAX_PARALLEL_SOURCES_KEY, MAX_NEW_PER_RUN_KEY, WALK_MAX_DEPTH_KEY)
 KEYS: tuple[str, ...] = (NAME_FALLBACK_KEY, MAX_ROWS_KEY, MIN_COVER_WIDTH_KEY, MIN_BODY_WIDTH_KEY)   # CIS 528
@@ -106,6 +132,36 @@ async def memory_policy() -> MemoryPolicy:
 
     return MemoryPolicy(max_file_bytes=max(1, int(await settings.aget(MAX_FILE_MB_KEY))) * MB,
                         decode_budget_bytes=max(1, int(await settings.aget(DECODE_BUDGET_MB_KEY))) * MB)
+
+
+def weights_problem(value: Any) -> Optional[str]:
+    """Why ``value`` is not a set of match weights (None when it is): exactly the four parts, each 0 to 1, sum 1. The
+    Settings page refuses the others (api/services/settings_registry.py shape_problem)."""
+    if not isinstance(value, dict) or set(value) != set(WEIGHT_NAMES):
+        return "the weights must be exactly: " + ", ".join(WEIGHT_NAMES)
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in value.values()):
+        return "every weight must be a number from 0 to 1"
+    total = round(sum(value.values()), 6)
+    return None if total == 1 else f"the weights must add up to 1 (they add up to {total:g})"
+
+
+async def match_policy() -> MatchPolicy:
+    """The thresholds and weights of the folder match in force (platform scope, AA-1414). A stored set of weights that
+    breaks the shape is not used: the seeded weights are, and it is logged."""
+    from shared import settings
+
+    weights = await settings.aget(MATCH_WEIGHTS_KEY)
+    problem = weights_problem(weights)
+    if problem:
+        logger.warning("photo_match_weights_ignored", problem=problem)
+        weights = settings.definition(MATCH_WEIGHTS_KEY).default_value
+    return MatchPolicy(auto_min=float(await settings.aget(MATCH_AUTO_MIN_KEY)),
+                       review_min=float(await settings.aget(MATCH_REVIEW_MIN_KEY)),
+                       margin_min=float(await settings.aget(MATCH_MARGIN_MIN_KEY)),
+                       code_name_min=float(await settings.aget(MATCH_CODE_NAME_MIN_KEY)),
+                       w_name=float(weights["name"]), w_days=float(weights["days"]),
+                       w_supplier=float(weights["supplier"]), w_places=float(weights["places"]),
+                       places_full_share=float(await settings.aget(MATCH_PLACES_FULL_SHARE_KEY)))
 
 
 def max_parallel_sources(seeded: int = 2) -> int:

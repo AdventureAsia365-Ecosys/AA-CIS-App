@@ -334,6 +334,7 @@ class WalkedFile:
     path: list[str]          # folder names from the source (excluded) down to the photo's folder
     file: DriveFile
     via_shortcut: bool = False   # reached through a shortcut (to the file, or to a folder above it)
+    folder_id: Optional[str] = None   # the Drive folder listed when the file was seen (the real one behind a shortcut)
 
 
 @dataclass
@@ -378,12 +379,12 @@ class _Walker:
         async with self.sem:
             return await self.client.list_children(folder_id)
 
-    def add_photo(self, path: list[str], f: DriveFile, via_shortcut: bool) -> None:
+    def add_photo(self, path: list[str], f: DriveFile, via_shortcut: bool, folder_id: Optional[str] = None) -> None:
         if f.id in self.seen_files:
             self.res.skipped["duplicate_item"] += 1
             return
         self.seen_files.add(f.id)
-        self.res.photos.append(WalkedFile(path, f, via_shortcut))
+        self.res.photos.append(WalkedFile(path, f, via_shortcut, folder_id))
         self.res.max_depth = max(self.res.max_depth, len(path))
 
     def add_folder(self, folder_id: str, path: list[str], nxt: list, via_shortcut: bool = False) -> bool:
@@ -413,11 +414,11 @@ class _Walker:
                 self.res.children.append({"id": f.id, "name": name})
             return
         if f.is_shortcut:
-            await _follow_shortcut(self.client, f, path, self.res, self.add_photo, self.add_folder, nxt)
+            await _follow_shortcut(self.client, f, path, self.res, self.add_photo, self.add_folder, nxt, parent_id)
             return
         reason = skip_reason(f)
         if reason is None:
-            self.add_photo(path, f, via_shortcut)
+            self.add_photo(path, f, via_shortcut, parent_id)
             return
         self.res.skipped[reason] += 1
         if reason == "sheet":
@@ -446,7 +447,7 @@ async def walk_tree(client, root_id: str, *, max_depth: int, result: Optional[Wa
     return res
 
 
-async def _follow_shortcut(client, f: DriveFile, path, res: WalkResult, add_photo, add_folder, nxt) -> None:
+async def _follow_shortcut(client, f: DriveFile, path, res: WalkResult, add_photo, add_folder, nxt, parent_id) -> None:
     target = f.shortcut_target
     if not target:
         res.skipped["shortcut_unreadable"] += 1
@@ -464,6 +465,6 @@ async def _follow_shortcut(client, f: DriveFile, path, res: WalkResult, add_phot
     elif real.is_shortcut:
         res.skipped["shortcut_loop"] += 1         # a shortcut to a shortcut is not followed twice
     elif skip_reason(real) is None:
-        add_photo(path, real, True)
+        add_photo(path, real, True, parent_id)
     else:
         res.skipped[skip_reason(real)] += 1

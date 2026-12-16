@@ -101,11 +101,32 @@
   with the SKU of exactly one active tour (`raw_tours.sku`, compared trimmed and upper case; the SKU must end at a
   separator, so `BT-1` never matches `BT-12 …`) belongs to that tour, exactly; a SKU two active tours share is refused
   (reported as `sku_duplicate`, never matched). Only then, while the setting `cis.content.photo_sync.name_fallback` is
-  on (default, during the rename), the old name match (`match.match_folder` → `match_tour`). `place_photo.tour_match_rule`
+  on (default, during the rename), the old name match (`match.match_folder` → `match_tour`; AA-1414: never to
+  a same-named tour of another length, `services/photos/tour_length.py`). `place_photo.tour_match_rule`
   records `sku` / `name` (NULL = unmatched or set by hand); each `photo_sync` folder result carries the counts per rule,
   the active tours of the country without a SKU and `folder_report` (the folders still to rename), and
   `GET /admin/photos/sku-report` serves the same per country (Content › Photos › Import sheet). Most live tours have no
   SKU yet (S306: 839 of 845), so their folders keep matching by name until the SKU is added in the source sheet.
+  **AA-1414 (CIS 548): one link per Drive folder.** `shared.photo_folder_link` (key: the Drive folder id) holds the
+  tour of each photo folder or why it has none: `state` `auto | hand | confirm | review | unlinked | library`, the score,
+  the reason, up to three candidates and the hand decision. `services/photos/folder_score.py` (pure) scores every tour of
+  the source's country: name, length, supplier, the places named by the photo files. It links a folder on its own only
+  from `cis.photos.match_auto_min`, with `match_margin_min` to the next tour and no veto (another length or supplier, two
+  equal tours, two folders for one tour); from `match_review_min` a person picks, below it nobody is asked; a
+  folder that starts with a supplier's product code also needs a name value of `match_code_name_min` (settings of
+  CIS 549). `services/photos/folder_links.py` is the one writer of the links and of the photos that follow them: a hand
+  decision first (kept through a rename and a new version of the tour; later photos get it as `match_source = manual`),
+  then the SKU, then the score, always against the link the folder has (an unsure answer, also a SKU that two tours
+  share, keeps a plausible link and its photos as `confirm`). A photo set by hand alone to another tour stays. A
+  decision on a folder or a photo made while a sync runs
+  wins over the sync, and a rejected tour stays rejected when it is uploaded again. **Bootstrap gate:** a source uses the
+  links once it has rows, and the first rows are written by a reviewed apply (refused as `folders_missing` while a photo
+  of the source has no Drive folder: sync it fully first) of the `photo_match` job (`POST /admin/photos/match`, DRY RUN
+  by default, database only, $0); until then its sync keeps the name match. `GET /admin/photos/review?kind=folder` lists
+  what a person must look at; `POST /admin/photos/folders/{id}/decision` (link, library, no_tour, reject_candidate,
+  reopen; 409 on a stale `version`; one audit row) decides it; a whole-folder `assign` goes the same way. A sync reports
+  `folder_links` and every changed folder (`link_changes`). `cis.content.photo_sync.name_fallback = false` leaves the SKU
+  and hand links only. `shared.photo_place_review` (CIS 548) is empty until the place matching of the same issue.
   **Photo import sheet** (`services/photos/sheet.py`, `GET /admin/photos/import/template`, `POST /admin/photos/import`,
   DRY RUN by default): an .xlsx naming synced photos by country + file name (narrowed by the Drive folder column and
   the tour SKU when given; a tour row without a SKU keeps the photo's current tour, since most tours have none) and
