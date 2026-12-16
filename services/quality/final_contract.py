@@ -367,6 +367,15 @@ def _forbidden(doc: dict, words: Iterable[str]) -> list[dict]:
 
 # ── S1 ────────────────────────────────────────────────────────────────────────────────────────────
 
+def _source_wording(content: dict) -> list[dict]:
+    """AA-1428: sentences that name the text the page was written from, under the code validate fires for them."""
+    from services.quality import source_wording
+
+    hits = source_wording.find(content)
+    return [finding("FORBIDDEN_WORD", BLOCK, class_id="lexicon.forbidden", field_name=hits[0]["field"],
+                    detail=f"names its source: {hits[0]['sentence']}"[:300], count=len(hits))] if hits else []
+
+
 # The day-oracle codes the contract counts as blocking (the source-vs-output count and order); the departure title
 # is a warn, a source contradiction is a source hold, a skipped check is degraded-count only.
 _DAY_BLOCK = frozenset({"DAY_COUNT_VS_DURATION", "DAY_OUTPUT_GAP", "DAY_OUTPUT_DUPLICATE", "DAY_OUTPUT_ORDER",
@@ -521,7 +530,7 @@ def check_s1(inp: S1Input, *, exit: str, actual: Optional[str] = None) -> Contra
         found.append(finding("SOURCE_EMPTY_ITINERARY", BLOCK, class_id="source.empty"))
     found += _missing(content, ("name", "summary", "itineraries"))
     found += _s1_day_findings(content, source)
-    found += _forbidden(content, all_forbidden(inp.brand_forbidden_words))
+    found += _forbidden(content, all_forbidden(inp.brand_forbidden_words)) + _source_wording(content)
 
     # the current gates' surviving hard codes (validate, the day guard, the degraded hold)
     from services.content_generation.graph import hard_block_codes

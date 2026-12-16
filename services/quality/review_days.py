@@ -257,6 +257,8 @@ def _policy_severity(code: str, confirmable: frozenset) -> str:
 
 
 def _forbidden_findings(content, days, preamble: str, words: list[str], confirmable: frozenset) -> list[dict]:
+    """The forbidden words, and (AA-1428) the words that name the text the page was written from."""
+    from services.quality import source_wording
     out = []
     sev = _policy_severity(FORBIDDEN_WORD, confirmable)
     for field, d, item, text, part in _scanned(content, days, preamble):
@@ -264,6 +266,10 @@ def _forbidden_findings(content, days, preamble: str, words: list[str], confirma
             for m in _word_re(w).finditer(text):
                 out.append(_finding(FORBIDDEN_WORD, sev, f"Forbidden word: '{m.group(0)}'", field=field, day=d,
                                     item=item, start=m.start(), end=m.end(), part=part))
+        for start, end in source_wording.spans(text):
+            out.append(_finding(FORBIDDEN_WORD, sev,
+                                f"Names the source text: '{text[start:end]}'. State the fact itself", field=field,
+                                day=d, item=item, start=start, end=end, part=part))
     return out
 
 

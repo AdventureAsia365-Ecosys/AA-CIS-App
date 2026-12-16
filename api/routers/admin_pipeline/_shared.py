@@ -481,7 +481,6 @@ class TourRunRequest(BaseModel):
     batch_id: str
     tenant_id: str
     retry_count: int = 0
-    validation_feedback: list = []
     seo_mode: str = "standard"
     rewrite_language: str = "en-US"
     # AA-1024 A2 (ADR 0009 decision 5): no model_tier. The run uses the s1_generate stage route; a body that sends a
@@ -660,6 +659,7 @@ def _derive_field_failures(gc: dict, codes: list, extra_forbidden=None) -> list:
     from services.content_generation.seo_meta_utils import (
         SEO_META_MIN, SEO_META_MAX, SEO_META_FORBIDDEN, SEO_TITLE_MAX, meta_complete_sentence,
     )
+    from services.quality import source_wording
 
     seen = set(codes or [])
     meta = (gc.get("seo_meta") or "")
@@ -725,6 +725,8 @@ def _derive_field_failures(gc: dict, codes: list, extra_forbidden=None) -> list:
             hit = next((w for w in _words if has_word(txt, w)), None)
             if hit:
                 add(col, "FORBIDDEN_WORD", f"contains a forbidden word: '{hit}'")
+            for s in source_wording.sentences(hl if col == "aa_highlights" else val)[:1]:   # AA-1428
+                add(col, "FORBIDDEN_WORD", f"names its source text: '{s}'")
 
     # static-label codes (no live numeric re-measure available)
     _static = {

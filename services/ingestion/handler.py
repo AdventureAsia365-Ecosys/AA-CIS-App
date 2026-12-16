@@ -344,7 +344,7 @@ def _start_pipeline(
     Start Step Functions execution with per-tour input.
 
     Step Functions Map state expects $.tours = list of tour objects.
-    Each tour object: {tour_id, batch_id, tenant_id, retry_count, validation_feedback}
+    Each tour object: {tour_id, batch_id, tenant_id, retry_count}
     """
     tours_input = [
         {
@@ -352,7 +352,6 @@ def _start_pipeline(
             "batch_id":            batch_id,
             "tenant_id":           tenant_id,
             "retry_count":         0,
-            "validation_feedback": [],
             "seo_mode":            seo_mode,
         }
         for tid in tour_ids

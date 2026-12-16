@@ -406,7 +406,6 @@ class TourRunRequest(BaseModel):
     batch_id: str
     tenant_id: str
     retry_count: int = 0
-    validation_feedback: list = []
     seo_mode: str = "dataforseo"
     rewrite_language: str = "en-US"
     subtitle_focus: str = "standard"

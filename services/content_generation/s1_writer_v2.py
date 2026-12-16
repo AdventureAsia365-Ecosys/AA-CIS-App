@@ -238,9 +238,18 @@ def w_system_prompt(forbidden: list[str], background: str = "allow", house_rules
         " \"Distance: 42 km. Overnight: Phakding. Meals: breakfast, lunch.\" Leave out what the source does not state;"
         " leave the line out when it states none.",
         "8. Included and not included: keep the source's meaning; never upgrade (\"meals as per itinerary\" is not"
-        " \"all meals\").",
+        " \"all meals\"). A meal NOT INCLUDED leaves out, and that day's source does not give, is never"
+        " promised: not \"with lunch\", \"plus lunch\", \"lunch included\" or \"Meals: lunch\"; write \"lunch stop (not"
+        " included)\".",
         "9. Voice: calm, factual, third person, present tense. No hype, no superlative the source does not make, no"
         " abstract filler (\"unhurried\", \"rewards attention\", \"a different register\"), no second person.",
+        "10. Write in the page's own voice. The reader never sees the fact sheet: never mention the source, the"
+        " supplier, the operator, the sheet, the overview or any text the facts come from, and never say that a fact"
+        " is missing or not stated: leave it out (a day with no details gets one plain sentence from its title)."
+        " State the fact itself: \"Best from April to June.\", not \"The source gives April to June as the best time"
+        " to go.\"; \"The walk is moderate.\", not \"The source rates the day as moderate.\" A claim about a place"
+        " (oldest, largest, highest) is stated as the sheet words it or left out, never \"described in the source"
+        " as\".",
         _forbidden_line(forbidden),
         house_rules,
         _pf.system_rule(fence, sep=""),
@@ -641,6 +650,7 @@ def meta_retry_prompt(previous: Optional[dict], problems: list[str]) -> str:
 
 def meta_problems(meta_json: Optional[dict], tour: dict, facts: dict, forbidden: list[str]) -> list[str]:
     """Code checks on the meta call's answer (the step-1 checks + the validate limits). [] = accept."""
+    from services.content_generation import copy_guards
     from services.content_generation.forbidden_words import has_word
     from services.content_generation.seo_meta_utils import (SEO_META_FORBIDDEN, SEO_META_MAX, SEO_META_MIN,
                                                             SEO_TITLE_MAX, meta_has_forbidden)
@@ -672,7 +682,7 @@ def meta_problems(meta_json: Optional[dict], tour: dict, facts: dict, forbidden:
         out.append("names the operator, a brand or a contact (white-label page): " + ", ".join(names))
     for f in check_numbers(tour, {"seo_title": title, "seo_meta": meta}, facts):
         out.append(f"a number not in the source: {f['detail']}")
-    return out
+    return out + copy_guards.meta_problems(tour, {"seo_title": title, "seo_meta": meta})   # AA-1428
 
 
 def finalize_meta(page: dict, meta_json: Optional[dict]) -> dict:
