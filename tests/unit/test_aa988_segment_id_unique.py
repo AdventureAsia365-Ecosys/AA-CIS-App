@@ -325,7 +325,7 @@ async def _run(conn):
         return await sm.run_segment_matching(TOUR, _Pool(conn))
 
 
-MEMBER_INSERT = "INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) VALUES"
+MEMBER_INSERT = "INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) SELECT"
 SEGMENT_UPSERT = "INSERT INTO acp_contract.atom_segment ("
 
 

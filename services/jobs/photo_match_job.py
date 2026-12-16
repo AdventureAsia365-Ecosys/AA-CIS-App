@@ -26,8 +26,8 @@ questions and flags, to read before the apply.
 ``recheck`` (AA-1428) looks again at the automatic places of every tour photo after the tours' places were built again,
 and brings the stored place covers in line (services/photos/place_recheck.py). It always reads every linked source, and
 is the one part the system queues by itself (trigger ``after_places``: after tour_graph_build and after a photo_sync
-that wrote); that run waits for a photo_sync instead of stopping, and queues the trip pages' purge when it changed
-something.
+that wrote); that run waits for a photo_sync instead of stopping, gives a place of the whole country only while
+``cis.photos.place_match_on_sync`` is on, and queues the trip pages' purge when it changed something.
 
 The run stops (``stopped: photo_sync_running``) while a photo_sync is running. An apply is one transaction: the rows
 and the photos change together; a folder decided by a person meanwhile is skipped (``decided_meanwhile``).
@@ -220,9 +220,11 @@ async def _recheck(ctx: JobContext, conn, dry_run: bool) -> dict:
     """The ``recheck`` part; an apply that changed a photo or a cover drops the trip pages' cache."""
     from services.jobs.tripplanner_purge_job import enqueue_catalog_text
     from services.photos.place_recheck import recheck
+    from services.photos.policy import place_match_on_sync
 
     await ctx.progress(phase="recheck")
-    res = await recheck(conn, dry_run=dry_run)
+    asked = not (ctx.payload or {}).get("trigger")               # an administrator's run: the whole country too
+    res = await recheck(conn, dry_run=dry_run, country_wide=asked or await place_match_on_sync())
     if not dry_run and (any(res["written"].values()) or res["covers_changed"]):
         res["purge_job"] = await enqueue_catalog_text(conn, reason="photos_changed", created_by=KIND)
     return res

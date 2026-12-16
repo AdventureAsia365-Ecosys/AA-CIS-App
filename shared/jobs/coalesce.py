@@ -14,7 +14,7 @@ from typing import Optional
 from shared.jobs import queue
 
 DEBOUNCE_S = 180    # technical-constant: = recompute WAVE_DEBOUNCE_S; a burst of one wave folds into one job
-MAX_WAIT_S = 1200   # technical-constant: = recompute MAX_WAIT_S and the deploy gate horizon (DEPLOY_GATE_HORIZON_S)
+MAX_WAIT_S = 1200   # technical-constant: = recompute MAX_WAIT_S, below the deploy gate horizon (3600 s)
 
 COALESCE_SQL = """
     UPDATE shared.job j SET

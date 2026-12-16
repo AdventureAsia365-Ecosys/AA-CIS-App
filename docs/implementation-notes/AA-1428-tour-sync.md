@@ -19,6 +19,13 @@ photos, caches and marks must follow. PR 1 closes the gaps found in code; PR 2 a
 - **One membership per atom.** The segment stage removes the row of the Segment an atom left in the same transaction as
   the new one. Old rows heal when their tour is read again; `scripts/aa1428/double_segment_atoms.py` cleans the rest
   (counts and DRY RUN first, pin, restore file). No migration deletes anything.
+- **A segment run writes only on what it planned on.** It reads, asks Jev for seconds or more, then writes, and two runs
+  can work on one tour (an atomize and the recompute of a staff delete). The write transactions now go one after another
+  (one advisory lock, held for the write only) and each reads the tour's atoms and memberships again first; changed ones
+  mean a new plan, at most 4, then a retryable error. No row locks: whoever changes an atom after that read runs a
+  segment stage afterwards. The catalogue-wide lock also covers a merge that moves the members of another tour.
+- **The tour recompute and the catch-up clear the brand-fit scores of the Segments they changed**, in the same
+  transaction. Only the atomize job did, after its segment stage.
 - **A failed later step fails the attempt.** Segments, brand-fit cache, card links and the place job were best effort
   and hidden in a succeeded job. The next attempt skips the days already read and repeats the steps for the same
   Segments; after the last attempt the job is failed on the Jobs page with the steps named and the atoms kept.
@@ -29,6 +36,8 @@ photos, caches and marks must follow. PR 1 closes the gaps found in code; PR 2 a
 - **Photo places are re-checked by the rules that gave them.** A new part `recheck` of `photo_match`. A photo keeps a
   place that its own file name still shows, even when the tour no longer stops there: the place is a fact about the
   photo. Only a place nothing confirms is cleared. Questions stay with the `places` part.
+- **The run the system starts by itself respects `cis.photos.place_match_on_sync`.** Off, it gives a photo only a place of
+  its own tour; a place the search of the country gives is counted as `wait` and left to a run a person starts.
 - **A place cover whose photo left is emptied** in `fill_destination_covers`, so every caller does both halves.
 
 ## Changed
@@ -36,7 +45,8 @@ photos, caches and marks must follow. PR 1 closes the gaps found in code; PR 2 a
 - `services/acp_contract/served_version.py` (new), `a3_atomize.py`: the served version, the staff marks, `_write_day`.
 - `services/export/a3_follow_steps.py` (new), `handler.py`, `services/jobs/a3_atomize_job.py`: failed steps, repeat,
   superseded; the publish closes only review rows that name a version of the AA tour; the purge after a publish.
-- `services/acp_contract/segment_members.py` (new), `segment_matching.py`: one membership.
+- `services/acp_contract/segment_members.py` (new), `segment_matching.py`: one membership, written on unchanged inputs;
+  `services/recompute/stages.py`, `segment_catchup.py`: the brand-fit scores.
 - `services/jobs/tripplanner_purge_job.py`, `shared/jobs/coalesce.py` (new): `catalog_text`.
 - `services/photos/place_recheck.py` (new), `photo_match_job.py`, `sync.py`, `tour_graph_job.py`, `photo_sync_job.py`,
   `admin_photo_folders.py` (part `recheck`; the admin run is never mistaken for the automatic one).
@@ -47,7 +57,7 @@ photos, caches and marks must follow. PR 1 closes the gaps found in code; PR 2 a
 ## Tradeoffs
 
 - The debounce and the wait of the shared jobs are technical constants equal to the ones of the recompute and place jobs
-  (3 and 20 minutes), not settings: 20 minutes is also what the deploy gate assumes of every scheduled job.
+  (3 and 20 minutes), not settings: 20 minutes stays below the hour the deploy gate looks ahead for a scheduled job.
 - The TripPlanner browse Lambda keeps the places of a country up to 30 minutes of its own, so a page opened right after a
   purge can still show an old stop until then. A purge 30 minutes later would hold every deploy for 30 minutes.
 - The legacy whole-tour atomize (an itinerary without day headings) writes random atom ids, so a staff delete there

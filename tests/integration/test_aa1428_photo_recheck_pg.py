@@ -135,3 +135,23 @@ async def test_the_automatic_run_waits_for_a_sync_and_is_one_job(x, monkeypatch)
             await _recheck(x, dry_run=False, trigger=R.TRIGGER)
     finally:
         await pool.execute(clear, kinds)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("on_sync,trigger,moved", [(False, R.TRIGGER, False), (True, R.TRIGGER, True), (False, None, True)])
+async def test_the_automatic_run_searches_the_country_only_when_the_setting_is_on(  # noqa: F811
+        x, names, monkeypatch, on_sync, trigger, moved):
+    """The photo is named after a place of the country its tour does not visit."""
+    velmora, ridge, caves, mill = names
+    tour = await _world(x, names)
+    await x.w.pool.execute("UPDATE shared.place_photo SET file_name = $2 WHERE file_name = $1", "view from the road.jpg",
+                           f"{ridge} 7.jpg")                       # its place is the mill, an automatic one
+    await _built(x, tour, velmora, caves)                          # the tour left the mill; the ridge is not on it either
+
+    async def setting():
+        return on_sync
+    monkeypatch.setattr("services.photos.policy.place_match_on_sync", setting)
+    kw = {"trigger": trigger} if trigger else {}
+    done = (await _recheck(x, dry_run=False, **kw))["recheck"]
+    assert (done["move"], done["wait"], done["country_wide"]) == ((1, 0, True) if moved else (0, 1, False)), done
+    assert (await x.photo(f"{ridge} 7.jpg"))["place"] == (ridge if moved else mill)

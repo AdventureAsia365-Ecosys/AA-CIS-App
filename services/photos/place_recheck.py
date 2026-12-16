@@ -10,6 +10,12 @@ Drive, no S3, no model):
     move    the rules now give another place (the old one was merged, or the tour names another)
     clear   nothing confirms the old place any more: the photo stays on its tour, without a place
     place   a tour photo without a place whose file name is now one of its tour's places
+    wait    the new place would come from the search of the whole country, and this run may not use it: the photo stays as
+            it is and is counted
+
+The run the system queues by itself gives a photo a place of the whole country only while the setting
+``cis.photos.place_match_on_sync`` is on, like the photo_sync; off, it moves a photo only to a place of its own tour. The
+run an administrator starts uses both.
 
 Never touched: a place a person set, a rejected or hidden photo, a photo without a tour, and a tour whose places are not
 known (a build that is still to come). Only sources whose folders are linked are read, as in the photo_match job; a
@@ -35,7 +41,7 @@ logger = structlog.get_logger()
 
 PART = "recheck"
 TRIGGER = "after_places"                # payload.trigger of the automatic run
-KEEP, MOVE, CLEAR, PLACE = "keep", "move", "clear", "place"
+KEEP, MOVE, CLEAR, PLACE, WAIT = "keep", "move", "clear", "place", "wait"
 CHANGES_MAX = 200                       # technical-constant: keeps shared.job.result readable; the counts are complete
 
 SOURCES_SQL = """
@@ -95,8 +101,9 @@ def _near(label: Optional[str], nearby: Mapping[str, list]) -> list:
     return [n for k in sorted(label_keys(label)) for n in nearby.get(k, [])] if label else []
 
 
-def answer_left(photo: Mapping, known: Known) -> Answer:
-    """Keep, move or clear an automatic place that left the tour. Pure."""
+def answer_left(photo: Mapping, known: Known, country_wide: bool = True) -> Answer:
+    """Keep, move or clear an automatic place that left the tour. ``country_wide`` False: a place that only the search of
+    the whole country gives waits. Pure."""
     tour, label = photo["tour_id"], place_label(photo["file_name"])
     hit = resolve_destination(label, known.world.tour_places.get(tour, ()), known.places.get(tour, {}),
                               _near(label, known.nearby))
@@ -106,6 +113,8 @@ def answer_left(photo: Mapping, known: Known) -> Answer:
     place = plan.place.destination_id if plan.action == PP.AUTO and plan.place else None
     if place == photo["destination_id"]:
         return Answer(photo, KEEP)
+    if place and not country_wide and plan.rule != PP.R_TOUR_PLACE:
+        return Answer(photo, WAIT, place)
     return Answer(photo, MOVE if place else CLEAR, place)
 
 
@@ -117,8 +126,8 @@ def answer_unplaced(photo: Mapping, known: Known) -> Optional[Answer]:
     return None
 
 
-def answers(photos: list[dict], known: Known) -> list[Answer]:
-    found = [answer_left(p, known) if p["destination_id"] else answer_unplaced(p, known) for p in photos]
+def answers(photos: list[dict], known: Known, country_wide: bool = True) -> list[Answer]:
+    found = [answer_left(p, known, country_wide) if p["destination_id"] else answer_unplaced(p, known) for p in photos]
     return [a for a in found if a is not None]
 
 
@@ -149,21 +158,23 @@ async def _write(conn, found: list[Answer], world: PP.World) -> dict:
     return {"changed": len(done), "placed": written}
 
 
-async def recheck(conn, *, dry_run: bool) -> dict:
-    """One run over every tour photo. Returns counts, the changes (a sample) and, when applied, what was written."""
+async def recheck(conn, *, dry_run: bool, country_wide: bool = True) -> dict:
+    """One run over every tour photo (``country_wide``: answer_left). Returns counts, the changes (a sample) and, when applied, what was written."""
     from services.photos.sync import fill_destination_covers
 
     photos, known = await _load(conn)
-    found = await asyncio.to_thread(answers, photos, known) if known else []     # CPU work: off the event loop
+    found = await asyncio.to_thread(answers, photos, known, country_wide) if known else []     # CPU work: off the event loop
     counts = Counter(a.action for a in found)
     changes = [a for a in found if a.action != KEEP]
     out: dict[str, Any] = {
-        "checked": len(photos), **{k: counts.get(k, 0) for k in (KEEP, MOVE, CLEAR, PLACE)},
+        "checked": len(photos), "country_wide": country_wide,
+        **{k: counts.get(k, 0) for k in (KEEP, MOVE, CLEAR, PLACE, WAIT)},
         "changes": [{"photo_id": a.photo["id"], "tour_id": a.photo["tour_id"], "file": a.photo["file_name"],
                      "action": a.action, "from": a.photo["destination_id"], "to": a.place}
                     for a in changes[:CHANGES_MAX]]}
     if not dry_run:
-        out["written"] = await _write(conn, changes, known.world) if known and changes else {"changed": 0, "placed": 0}
+        writes = [a for a in changes if a.action != WAIT]
+        out["written"] = await _write(conn, writes, known.world) if known and writes else {"changed": 0, "placed": 0}
         out["covers_changed"] = await fill_destination_covers(conn)
     return out
 
