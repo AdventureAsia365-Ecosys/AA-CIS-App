@@ -202,6 +202,8 @@ async def _plant(conn, world, check_id: str) -> None:  # noqa: C901 (one branch 
         await run("UPDATE acp_contract.route SET ordered_segment_ids = '[\"gone\"]' WHERE tour_id = $1::uuid", tour)
     elif check_id == "places_of_served_text":
         await run("UPDATE geo.tour_build SET days_hash = 'old' WHERE source_id = $1", tour)
+    elif check_id == "tour_without_places":
+        await run("DELETE FROM geo.tour_build WHERE source_id = $1", tour)
     elif check_id == "place_on_removed_fact":
         await run("UPDATE acp_contract.tour_atoms SET deleted = true WHERE atom_id = $1", atom)
     elif check_id == "pointer_to_merged_place":
@@ -247,3 +249,75 @@ async def test_a_planted_fault_is_found(conn, world, check_id):  # noqa: F811
     await _plant(conn, world, check_id)
     row = await _run(conn, check_id)
     assert row["n"] >= 1 and row["examples"], check_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status,wrong,partly", [("partial", 0, 1), ("failed", 1, 0), ("retired", 1, 0)])
+async def test_a_partly_done_place_build_is_a_list_and_an_unusable_one_is_wrong(conn, world, status, wrong, partly):  # noqa: F811
+    await conn.execute("UPDATE geo.tour_build SET status = $2 WHERE source_id = $1", world["tours"][0][0], status)
+    assert (await _run(conn, "tour_without_places"))["n"] == wrong
+    assert (await _run(conn, "places_not_complete"))["n"] == partly
+
+
+# ── the two repair scripts read the rows of their check ─────────────────────────────────────────────────────────
+
+async def _script(module, conn, **env):  # noqa: F811
+    out: list[str] = []
+    code = await module.run(OnePool(conn), env, out=out.append)
+    return code, out
+
+
+@pytest.mark.asyncio
+async def test_the_reopen_script_lists_then_reopens_and_keeps_what_a_person_closed(conn, world):  # noqa: F811
+    from scripts.aa1428 import reopen_agency_reviews as S
+    for _ in range(2):
+        await _plant(conn, world, "agency_review_closed_by_publish")
+    rows = sorted(str(r["id"]) for r in await conn.fetch("SELECT id FROM silver_aa_internal.review_queue WHERE "
+                                                         "review_status = 'dismissed'"))
+    code, out = await _script(S, conn)
+    pin = out[-1].split("PIN=")[1]
+    assert code == 0 and out[-2] == "reviews_closed_without_an_answer=2" and rows[0] in out[0]
+    assert (await _script(S, conn, APPLY="1"))[0] == 2 and (await _script(S, conn, APPLY="1", PIN="2:x"))[0] == 3
+    assert (await _script(S, conn, APPLY="1", PIN=pin, KEEP_CLOSED=str(uuid.uuid4())))[0] == 2
+    assert (await _run(conn, "agency_review_closed_by_publish"))["n"] == 2                    # nothing written so far
+    code, out = await _script(S, conn, APPLY="1", PIN=pin, KEEP_CLOSED=rows[1])
+    assert code == 0 and out[-1] == "applied: {'reopened': 1, 'kept_closed': 1}"
+    state = {str(r["id"]): (r["s"], r["reviewed_by"]) for r in await conn.fetch(
+        "SELECT id, review_status::text AS s, reviewed_by FROM silver_aa_internal.review_queue")}
+    assert state == {rows[0]: ("pending", None), rows[1]: ("dismissed", S.ACTOR)}
+    audit = {(r["action"], r["resource_id"]) for r in await conn.fetch(
+        "SELECT action, resource_id FROM acp_shared.audit_log WHERE actor = $1", S.ACTOR)}
+    assert audit == {("review.reopened", rows[0]), ("review.kept_closed", rows[1])}
+    assert (await _run(conn, "agency_review_closed_by_publish"))["n"] == 0
+
+
+@pytest.mark.asyncio
+async def test_a_review_a_person_dismisses_is_answered(conn, world, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+    from api.routers.admin_pipeline import review as route
+    monkeypatch.setattr(route, "verify_admin_secret", lambda _s: None)
+    monkeypatch.setattr(route, "refuse_closing_held", AsyncMock())
+    monkeypatch.setattr(route, "staff_id_of", lambda _r: "zz-admin")
+    await _plant(conn, world, "agency_review_closed_by_publish")
+    row = await conn.fetchval("UPDATE silver_aa_internal.review_queue SET review_status = 'pending' RETURNING id::text")
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=OnePool(conn))))
+    await route.admin_dismiss_review(row, request, None, x_admin_secret="x")
+    assert await conn.fetchval("SELECT reviewed_by FROM silver_aa_internal.review_queue") == "admin:zz-admin"
+    assert (await _run(conn, "agency_review_closed_by_publish"))["n"] == 0
+
+
+@pytest.mark.asyncio
+async def test_the_brand_score_script_clears_only_what_is_old(conn, world):  # noqa: F811
+    from scripts.aa1428 import clear_old_brand_scores as S
+    await _plant(conn, world, "brand_fit_older_than_moment")
+    fresh = await conn.fetchval("SELECT m.segment_id FROM acp_contract.atom_segment_member m JOIN acp_contract.tour_atoms "
+                                "a ON a.atom_id = m.atom_id WHERE a.place = 'Corran Ridge' LIMIT 1")
+    await conn.execute("INSERT INTO acp_shared.debate_brand_fit_cache (tenant_id, segment_id, brand_version, judge_score, "
+                       "brand_fit_score, cross_brand_distinct, mission_present, computed_at) SELECT tenant_id, $1, 1, 1, "
+                       "1, 1, true, now() + interval '1 minute' FROM shared.tenants LIMIT 1", fresh)
+    code, out = await _script(S, conn)
+    assert code == 0 and out[-2] == "segments_with_old_scores=1"
+    code, out = await _script(S, conn, APPLY="1", PIN=out[-1].split("PIN=")[1])
+    assert code == 0 and out[-1] == "applied: scores_cleared=1"
+    assert (await _run(conn, "brand_fit_older_than_moment"))["n"] == 0
+    assert await conn.fetchval("SELECT count(*) FROM acp_shared.debate_brand_fit_cache WHERE segment_id = $1", fresh) == 1

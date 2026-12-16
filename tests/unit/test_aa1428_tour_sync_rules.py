@@ -7,14 +7,16 @@ import pytest
 
 from services.tour_sync import gate, registry, runner, schedule
 from services.tour_sync.defs import DATASETS, INFO, MUST, Check, Repair
-from services.tour_sync.policy import KEYS, Policy
+from services.tour_sync.policy import KEYS, REASON_KEY, Policy
 from services.waves.report import WAVE_JOB_KINDS
 from shared import settings
 from shared.jobs.registry import kinds
+from shared.llm_client import capacity
 from shared.jobs.worker import load_kinds
 
 NOW = datetime(2026, 12, 17, 5, 0, tzinfo=timezone.utc)
-RULES = Policy(timeout_s=60, quiet_minutes=10, nightly_hour_utc=2, keep_days=90)
+RULES = Policy(timeout_s=60, quiet_minutes=10, nightly_hour_utc=2, keep_days=90, max_gap_hours=24,
+               unproven_alert_hours=48, close_reason_min_chars=20)
 WRITES = re.compile(r"\b(INSERT|UPDATE|DELETE|TRUNCATE|ALTER|DROP|CREATE|GRANT|LOCK|COPY)\b")
 
 
@@ -46,11 +48,22 @@ def test_every_dataset_has_a_check_and_every_pipeline_kind_exists():
     assert k.monitor and k.deploy_gate_exempt and k.concurrency == 1 and schedule.KIND not in registry.PIPELINE_KINDS
 
 
+def test_only_a_job_that_waits_for_hours_or_for_a_person_leaves_the_proof_alone():
+    assert set(registry.PARKED_KINDS) == {"place_geocode", "place_relocate"}             # they call next_credit_reset
+    assert set(registry.PAUSED_KINDS) == {k for k in registry.PIPELINE_KINDS if capacity.KIND_LINES[k] == capacity.BULK}
+    assert {"s1_rewrite", "a3_atomize", "place_extract"} <= set(registry.PAUSED_KINDS)
+    assert "recompute" not in registry.PAUSED_KINDS
+
+
 def test_the_settings_are_seeded_with_a_guide():
     for key in KEYS:
         d = settings.definition(key)
-        assert (d.app, d.area, d.value_type, d.approval, d.enforced) == ("cis", "ops", "int", "single", True), key
-    assert [settings.definition(k).default_value for k in KEYS] == [60, 10, 2, 90]
+        approval = "maker_checker" if key == REASON_KEY else "single"
+        assert (d.app, d.area, d.value_type, d.approval, d.enforced) == ("cis", "ops", "int", approval, True), key
+    defaults = [settings.definition(k).default_value for k in KEYS]
+    assert Policy(*defaults) == RULES
+    shortest = settings.definition(REASON_KEY)
+    assert shortest.min_value >= 10 and shortest.max_value <= gate.REASON_MAX            # the CHECK of CIS 552
 
 
 # ── what a run may claim ────────────────────────────────────────────────────────────────────────────────────────
@@ -85,7 +98,8 @@ def test_work_that_started_meanwhile_takes_back_only_the_checks_that_need_a_quie
 # ── when one is due ─────────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("work,run,trigger", [
-    (_ago(minutes=5), None, None),                        # the pipeline just stopped
+    (_ago(minutes=5), _ago(minutes=40), None),            # the pipeline just stopped
+    (_ago(minutes=5), None, "schedule"),                  # nothing was ever checked: do not wait
     (_ago(minutes=11), None, "after_change"),             # never ran
     (_ago(minutes=11), _ago(minutes=40), "after_change"),
     (_ago(hours=9), _ago(hours=4), "schedule"),           # nothing changed, the night run is due
@@ -95,6 +109,21 @@ def test_work_that_started_meanwhile_takes_back_only_the_checks_that_need_a_quie
 ])
 def test_when_a_run_is_due(work, run, trigger):
     assert schedule.due(NOW, last_work=work, last_run=run, rules=RULES) == trigger
+
+
+@pytest.mark.parametrize("work,run,now,trigger", [
+    (_ago(minutes=1), _ago(hours=23), NOW, None),                    # working, but a run started within the day
+    (_ago(minutes=1), _ago(hours=24), NOW, "schedule"),              # nothing was checked for a day: run anyway
+    (_ago(hours=90), _ago(hours=90), NOW, "schedule"),               # a batch is out: no job ended for days
+    (None, None, NOW, "schedule"),
+    (_ago(minutes=1), _ago(hours=40), NOW.replace(hour=1), None),    # not before the nightly hour
+])
+def test_a_working_pipeline_puts_the_run_off_for_a_day_at_most(work, run, now, trigger):
+    assert schedule.due(now, last_work=work, last_run=run, rules=RULES, working=True) == trigger
+
+
+def test_jobs_that_end_all_day_do_not_put_the_run_off_either():
+    assert schedule.due(NOW, last_work=_ago(minutes=2), last_run=_ago(hours=30), rules=RULES) == "schedule"
 
 
 def test_before_the_hour_there_is_no_nightly_run():

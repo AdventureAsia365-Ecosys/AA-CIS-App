@@ -16449,6 +16449,18 @@
               }
             ],
             "title": "Oldest At"
+          },
+          "unproven_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unproven Since"
           }
         },
         "required": [
@@ -17286,7 +17298,6 @@
             "anyOf": [
               {
                 "maxLength": 1000,
-                "minLength": 10,
                 "type": "string"
               },
               {
@@ -54504,7 +54515,7 @@
     },
     "/admin/review-queue/{review_id}/dismiss": {
       "post": {
-        "description": "AA-626: drop a stale failed version from the review queue WITHOUT editing content or\npublishing. Used when a tour already has an approved version in the Master Content pool and\nits older HITL version(s) are just noise the reviewer does not want to fix.\n\nDistinct from 'rejected' (reviewer judged content bad → mark_tour_rejected) and 'superseded'\n(auto-replaced by a newer regenerated version, AA-242). Same shape as admin_supersede_review:\na pure review_status flip, no touch to generated_content, no process_export. Option A\n(AA-626): only hides THIS row — the _enqueue_review guard is scoped to 'pending', so a future\nrerun that fails the same tour can still enqueue a fresh pending row (a real new signal).",
+        "description": "AA-626: drop a stale failed version from the review queue WITHOUT editing content or\npublishing. Used when a tour already has an approved version in the Master Content pool and\nits older HITL version(s) are just noise the reviewer does not want to fix.\n\nDistinct from 'rejected' (reviewer judged content bad → mark_tour_rejected) and 'superseded'\n(auto-replaced by a newer regenerated version, AA-242). Same shape as admin_supersede_review:\na pure review_status flip, no touch to generated_content, no process_export. Option A\n(AA-626): only hides THIS row — the _enqueue_review guard is scoped to 'pending', so a future\nrerun that fails the same tour can still enqueue a fresh pending row (a real new signal).\nAA-1428: stores who closed it (``reviewed_by``), so a person's answer never reads as a row nobody answered.",
         "operationId": "admin_dismiss_review_admin_review_queue__review_id__dismiss_post",
         "parameters": [
           {

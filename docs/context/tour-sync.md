@@ -44,19 +44,34 @@ The job kind `tour_sync_check` runs them one by one, each with its own time limi
 | `failed` | at least one is not zero |
 | `not_ready` | nothing failed, but the pipeline was working or a check could not run: it proves nothing |
 
+**Working** means a tour job is queued or running. Two kinds of job do not count, because they change nothing while they
+wait: a place job that put itself off until the free daily credits return (`place_geocode`, `place_relocate`), and a
+queued bulk job while an open wave is paused.
+
 It runs by itself after the pipeline has been quiet for a while (after a change) and once a night, and on demand:
-`POST /admin/tour-sync/run`. `GET /admin/tour-sync` answers the newest run with the tours by name. The times are
-settings: `cis.ops.tour_sync_check_timeout_s`, `tour_sync_quiet_minutes`, `tour_sync_nightly_hour_utc`,
-`tour_sync_keep_days`. A failed run is a row on Today for the tech lead; where staff read the result is in
-[staff roles](staff-roles.md), Data coverage.
+`POST /admin/tour-sync/run`. When the pipeline never gets quiet, a run still starts once no run has started for
+`tour_sync_max_gap_hours` (24): it ends `not_ready` at best, but it is stored and the checks that need no quiet pipeline
+run. `GET /admin/tour-sync` answers the newest run with the tours by name. The numbers are settings under `cis.ops.`:
+`tour_sync_check_timeout_s`, `tour_sync_quiet_minutes`, `tour_sync_nightly_hour_utc`, `tour_sync_keep_days`,
+`tour_sync_max_gap_hours`, `tour_sync_unproven_alert_hours` and `tour_sync_close_reason_min_chars`.
+
+The tech lead sees a row on Today when the newest run that proved something failed, and when no run has proved anything
+for `tour_sync_unproven_alert_hours` (48). Where staff read the result is in [staff roles](staff-roles.md), Data coverage.
+
+Every must-be-zero check has a repair somebody can run: an admin route, a job that retries, or a script in
+`scripts/aa1428/` (it lists first, then needs the pin of that list).
 
 ## A wave cannot close while data lags
 
-`POST /admin/waves/{id}/close` needs the newest run to have passed and to have started after the wave's last job ended.
+`POST /admin/waves/{id}/close` needs three things: no tour job at work, the newest run passed, and that run started after
+the last tour job ended. Any tour job counts, not only the wave's own: a batch that comes back or a recompute somebody
+retries moves what the run looked at. The wave's own jobs count also while the wave is paused.
+
 Otherwise it answers 409 `tour_sync_not_clean` with the reason (`jobs_running`, `no_run_after_the_wave`,
-`checks_failed`, `not_ready`) and the failing checks. An administrator may close with a written reason
-(`{"reason": "..."}`, at least 10 characters); the reason and what differed stay with the wave
-(`shared.rerun_wave_close`, field `close` of the wave).
+`checks_failed`, `not_ready`), the failing checks and `jobs`: each unfinished kind with its number, the ids of the oldest
+five and its state (`open`, `parked`, `paused`). An administrator may close with a written reason (`{"reason": "..."}`,
+at least `tour_sync_close_reason_min_chars` characters, 20 by default; 422 `reason_too_short` names the number). The
+reason and what differed stay with the wave (`shared.rerun_wave_close`, field `close` of the wave).
 
 ## Adding something that reads tours
 

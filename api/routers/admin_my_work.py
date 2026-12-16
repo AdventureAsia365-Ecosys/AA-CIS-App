@@ -80,8 +80,8 @@ they are ``watch`` (shown, never counted, never late) and ``review_assigned_to_m
 ``group`` is the viewer's. Pull only: no bell, e-mail or reminder.
 
 AA-1428 (S314): with ``?items`` the answer of an administrator who is not the business owner adds ``tour_sync`` when the
-newest tour sync check failed: how many checks differ and since when, linked to the section on Data coverage. The page
-shows it as a Do row. Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in
+newest tour sync check failed (how many checks differ and since when) or when no check has proved anything for longer
+than cis.ops.tour_sync_unproven_alert_hours, linked to the section on Data coverage. The page shows it as a Do row. Like ``closed_automatically`` it is a summary field, not a tile (no queue, no allowed time, not in
 the cross-app registry): the items are checks of the platform, not work of an app's queue.
 
 AA-1404 (S311, tech lead scope change): the elephant-riding policy rows are rewording work for the content writer
@@ -426,8 +426,9 @@ TOUR_SYNC_HREF = "/admin/data-coverage#tour-sync"
 
 
 class TourSyncOpen(BaseModel):
-    count: int
+    count: int                                  # failing checks; 0 when the row is only about unproven_since
     oldest_at: Optional[datetime] = None
+    unproven_since: Optional[datetime] = None   # the last check that proved something, when that is too long ago
     href: str = TOUR_SYNC_HREF
 
 
@@ -444,7 +445,7 @@ class MyWorkSummary(BaseModel):
     closed_automatically: Optional[ClosedAutomatically] = None
     # AA-1404: "Tours to reword (animal interaction)": the caller's own pending elephant-riding policy rows (Today only)
     policy_reword: Optional[PolicyReword] = None
-    # AA-1428: the failing checks of the newest tour sync check (administrators who are not the business owner)
+    # AA-1428: the tour sync check fails, or proves nothing for too long (administrators who are not the business owner)
     tour_sync: Optional[TourSyncOpen] = None
 
 
@@ -627,14 +628,16 @@ async def policy_reword(conn, viewer: Viewer) -> Optional[dict]:
 
 
 async def tour_sync_open(conn, viewer: Viewer) -> Optional[dict]:
-    """AA-1428: what the newest tour sync check found wrong, for an administrator who is not the business owner; None
-    when it passed or never ran. A read error is logged and leaves the row out."""
+    """AA-1428: what the newest tour sync check found wrong, or since when none has proved anything, for an
+    administrator who is not the business owner; None when it passed lately or never ran. A read error is logged and
+    leaves the row out."""
     from services.tour_sync import store
+    from services.tour_sync.policy import policy
 
     if viewer.role != "admin" or viewer.is_business_owner:
         return None
     try:
-        return await store.open_summary(conn)
+        return await store.open_summary(conn, (await policy()).unproven_alert_hours)
     except Exception as exc:  # noqa: BLE001 — one row never fails the Today page
         logger.warning("my_work_tour_sync_unavailable", error=type(exc).__name__)
         return None

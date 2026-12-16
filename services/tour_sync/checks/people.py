@@ -28,6 +28,25 @@ COPIES = """copy AS (
 ALIVE = """alive AS (SELECT DISTINCT m.segment_id FROM acp_contract.atom_segment_member m
                        JOIN act a ON a.atom_id = m.atom_id)"""
 
+# The reviews of an agency's newest copy that were closed without an answer (a person's dismissal names who did it), and
+# the brand scores made before their moment got new facts. Also read by the two repair scripts in scripts/aa1428/.
+UNANSWERED_CTE = """newest AS (
+                SELECT DISTINCT ON (v.tenant_id, v.published_tour_id) v.id, v.status, v.qa_status
+                  FROM gold_aa_internal.tenant_tour_versions v
+                 ORDER BY v.tenant_id, v.published_tour_id, v.version_number DESC)"""
+UNANSWERED_FROM = """FROM silver_aa_internal.review_queue rq
+                JOIN newest ON newest.id = rq.tenant_tour_version_id
+               WHERE rq.review_status = 'dismissed' AND rq.reviewed_by IS NULL AND rq.reviewer_notes IS NULL
+                 AND (newest.status = 'needs_review' OR newest.qa_status = 'escalated')
+                 AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.review_queue p
+                                  WHERE p.tenant_tour_version_id = rq.tenant_tour_version_id
+                                    AND p.review_status = 'pending')"""
+OLD_SCORE_CTE = f"""{ACTIVE}, newest AS (
+                SELECT m.segment_id, max(a.created_at) AS at FROM act a
+                  JOIN acp_contract.atom_segment_member m ON m.atom_id = a.atom_id GROUP BY m.segment_id)"""
+OLD_SCORE_FROM = f"""FROM acp_shared.debate_brand_fit_cache b JOIN newest n ON n.segment_id = b.segment_id
+               WHERE n.at >= {BASELINE} AND b.computed_at < n.at"""
+
 CHECKS: tuple[Check, ...] = (
     Check("agency_copy_not_marked", "agency_copies", MUST,
           "An agency's copy of a tour is older than the tour's text and nobody was told.",
@@ -48,19 +67,12 @@ CHECKS: tuple[Check, ...] = (
     Check("agency_review_closed_by_publish", "reviews", MUST,
           "A review an agency waits for was closed although nobody answered it.",
           "Một lượt duyệt mà đại lý đang chờ đã bị đóng dù chưa ai trả lời.",
-          f"""WITH newest AS (
-                SELECT DISTINCT ON (v.tenant_id, v.published_tour_id) v.id, v.status, v.qa_status
-                  FROM gold_aa_internal.tenant_tour_versions v
-                 ORDER BY v.tenant_id, v.published_tour_id, v.version_number DESC)
-              SELECT count(*)::int AS n, {examples("rq.id")} FROM silver_aa_internal.review_queue rq
-                JOIN newest ON newest.id = rq.tenant_tour_version_id
-               WHERE rq.review_status = 'dismissed' AND rq.reviewed_by IS NULL AND rq.reviewer_notes IS NULL
-                 AND (newest.status = 'needs_review' OR newest.qa_status = 'escalated')
-                 AND NOT EXISTS (SELECT 1 FROM silver_aa_internal.review_queue p
-                                  WHERE p.tenant_tour_version_id = rq.tenant_tour_version_id
-                                    AND p.review_status = 'pending')""",
-          Repair("script", "reopen script", "No route reopens it: report the rows, they are reopened by a reviewed "
-                 "script ($0).", "Chưa có nút mở lại: báo các dòng này, chúng được mở lại bằng script có duyệt ($0)."),
+          f"""WITH {UNANSWERED_CTE}
+              SELECT count(*)::int AS n, {examples("rq.id")} {UNANSWERED_FROM}""",
+          Repair("script", "scripts/aa1428/reopen_agency_reviews.py", "Run the reopen script (it lists the rows first, "
+                 "$0). A row a person closed on purpose is kept closed there.",
+                 "Chạy script mở lại (liệt kê trước, $0). Dòng mà một người đã chủ ý đóng thì giữ đóng ngay trong "
+                 "script đó."),
           needs_empty_queue=False, example=REVIEW),
     Check("review_of_replaced_version", "reviews", MUST,
           "A review waits for a version older than the one on sale; approving it would bring the old text back.",
@@ -105,16 +117,12 @@ CHECKS: tuple[Check, ...] = (
     Check("brand_fit_older_than_moment", "agency_topics", MUST,
           "An agency's brand score of a moment was made before the moment got new facts.",
           "Điểm phù hợp thương hiệu của đại lý cho một khoảnh khắc được chấm trước khi khoảnh khắc có dữ kiện mới.",
-          f"""WITH {ACTIVE}, newest AS (
-                SELECT m.segment_id, max(a.created_at) AS at FROM act a
-                  JOIN acp_contract.atom_segment_member m ON m.atom_id = a.atom_id GROUP BY m.segment_id)
-              SELECT count(DISTINCT b.segment_id)::int AS n, {examples("b.segment_id")}
-                FROM acp_shared.debate_brand_fit_cache b JOIN newest n ON n.segment_id = b.segment_id
-               WHERE n.at >= {BASELINE} AND b.computed_at < n.at""",
-          Repair("script", "services.export.handler.clear_brand_fit_cache", "Clear the stored scores of these moments "
-                 "with a reviewed script: the agency's next plan makes them again (cents).",
-                 "Xoá điểm đã lưu của các khoảnh khắc này bằng script có duyệt: kế hoạch kế tiếp của đại lý sẽ chấm "
-                 "lại (vài cent)."), example=SEGMENT),
+          f"""WITH {OLD_SCORE_CTE}
+              SELECT count(DISTINCT b.segment_id)::int AS n, {examples("b.segment_id")} {OLD_SCORE_FROM}""",
+          Repair("script", "scripts/aa1428/clear_old_brand_scores.py", "Run the script that clears these stored scores "
+                 "(it lists them first). The agency's next plan makes them again (cents).",
+                 "Chạy script xoá các điểm đã lưu này (liệt kê trước). Kế hoạch kế tiếp của đại lý sẽ chấm lại (vài "
+                 "cent)."), example=SEGMENT),
     Check("topic_without_moment", "agency_topics", INFO,
           "A topic or an article request of an agency stands on a moment, a fact or a journey that is gone.",
           "Chủ đề hoặc yêu cầu bài viết của đại lý dựa trên khoảnh khắc, dữ kiện hoặc hành trình không còn.",

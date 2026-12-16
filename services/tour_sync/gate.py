@@ -1,11 +1,13 @@
 """AA-1428 — a rerun wave closes only when the tour data is proved to be in step.
 
-The proof is the newest run of the tour sync check: it passed, and it started after the wave's last job ended. Without
-it the close answers 409 ``tour_sync_not_clean`` with the failing checks. An administrator may close anyway with a
-written reason; the reason and what differed are stored with the wave (shared.rerun_wave_close) and shown on it."""
+The proof is the newest run of the tour sync check: it passed, no tour job is at work, and the run started after the
+last tour job ended, the wave's own or any other (a batch that came back, a recompute somebody retried: either may have
+moved what the run looked at). Without it the close answers 409 ``tour_sync_not_clean`` with the failing checks and the
+jobs in the way. An administrator may close anyway with a written reason; the reason and what differed are stored with the wave
+(shared.rerun_wave_close) and shown on it."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Optional
 
@@ -14,18 +16,17 @@ from services.tour_sync.runner import DIFFERS, FAILED, PASSED
 from services.waves import report as waves
 
 ERROR_CODE = "tour_sync_not_clean"
-REASON_MIN, REASON_MAX = 10, 1000       # the bounds of shared.rerun_wave_close (CIS 552)
+REASON_MAX = 1000  # technical-constant: the CHECK of CIS 552; the shortest reason is a setting (policy.REASON_KEY)
 JOBS_RUNNING, NO_RUN, RUN_FAILED, RUN_NOT_READY = "jobs_running", "no_run_after_the_wave", "checks_failed", "not_ready"
 WHY = {
-    JOBS_RUNNING: "The wave still has jobs queued or running.",
-    NO_RUN: "The tour sync check has not run since the wave's last job ended.",
+    JOBS_RUNNING: "Tour jobs are queued or running.",
+    NO_RUN: "The tour sync check has not run since the last tour job ended.",
     RUN_FAILED: "The tour sync check found data that is not in step with the tours.",
     RUN_NOT_READY: "The last tour sync check could not prove anything: jobs were running, or a check did not run.",
 }
-LAST_JOB_SQL = f"""
-    WITH {waves._JOBS_CTE}
-    SELECT count(*) FILTER (WHERE j.status IN ('queued', 'running'))::int AS active, max(s.finished_at) AS ended
-      FROM jobs j JOIN shared.job s ON s.id = j.id"""
+# The wave's own unfinished jobs: they count also while a pause holds them.
+WAVE_ACTIVE_SQL = f"""
+    WITH {waves._JOBS_CTE} SELECT count(*)::int FROM jobs j WHERE j.status IN ('queued', 'running')"""
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,7 @@ class Verdict:
     why: Optional[str] = None            # None: the wave may close
     failing: list[dict] = field(default_factory=list)
     run: Optional[dict] = None
+    jobs: list[dict] = field(default_factory=list)      # what is in the way, or waits (parked, paused)
 
 
 def describe(result: dict) -> dict:
@@ -57,8 +59,12 @@ def judge(run: Optional[dict], active: int, ended: Optional[datetime], opened: d
 
 
 async def verdict(conn, wave: dict) -> Verdict:
-    job = await conn.fetchrow(LAST_JOB_SQL, str(wave["id"]), list(waves.WAVE_JOB_KINDS))
-    return judge(await store.latest(conn), job["active"], job["ended"], wave["created_at"])
+    """``jobs`` of the answer: every pipeline job that is not finished, so a person sees what to wait for or release."""
+    jobs = await registry.pipeline_jobs(conn)
+    own = await conn.fetchval(WAVE_ACTIVE_SQL, str(wave["id"]), list(waves.WAVE_JOB_KINDS))
+    active = own + sum(j["n"] for j in jobs if j["state"] == registry.OPEN)
+    found = judge(await store.latest(conn), active, await registry.last_work(conn), wave["created_at"])
+    return replace(found, jobs=jobs)
 
 
 def refusal(v: Verdict) -> dict:
@@ -66,7 +72,8 @@ def refusal(v: Verdict) -> dict:
     run = v.run or {}
     started = run.get("started_at")
     return {"error": ERROR_CODE, "reason": v.why, "message": WHY[v.why or NO_RUN], "failing": v.failing,
+            "jobs": v.jobs,
             "run_id": run.get("run_id"), "run_started_at": started.isoformat() if started else None}
 
 
-__all__ = ["ERROR_CODE", "REASON_MAX", "REASON_MIN", "Verdict", "describe", "judge", "refusal", "verdict"]
+__all__ = ["ERROR_CODE", "REASON_MAX", "Verdict", "describe", "judge", "refusal", "verdict"]

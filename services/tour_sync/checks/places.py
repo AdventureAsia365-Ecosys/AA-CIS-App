@@ -27,6 +27,13 @@ CHECKS: tuple[Check, ...] = (
                              || COALESCE(l.aa_itineraries, ''), 'UTF8')), 'hex')""",
               tour="l.tour_id", text_at="l.text_at"),
           BACKFILL),
+    Check("tour_without_places", "places", MUST,
+          "The places of a tour on sale were never built, so it has no stops, no route and no map.",
+          "Địa danh của tour đang bán chưa từng được dựng, nên tour không có điểm dừng, tuyến hay bản đồ.",
+          f"""WITH {LIVE} """ + since_baseline(
+              """FROM live l LEFT JOIN geo.tour_build b ON b.source_id = l.source_id AND b.status IN ('ok', 'partial')
+                   WHERE b.source_id IS NULL""", tour="l.tour_id", text_at="l.text_at"),
+          BACKFILL),
     Check("place_on_removed_fact", "places", MUST,
           "A place of a tour rests on a fact the tour no longer has.",
           "Một địa danh của tour dựa trên dữ kiện mà tour không còn.",
@@ -38,11 +45,10 @@ CHECKS: tuple[Check, ...] = (
               """ + since_baseline("FROM gone g", tour="g.tour_id", text_at="g.text_at"),
           BACKFILL),
     Check("places_not_complete", "places", INFO,
-          "A tour has no places yet, or their last build was only partly done.",
-          "Tour chưa có địa danh, hoặc lần dựng gần nhất chỉ xong một phần.",
+          "The last build of a tour's places was only partly done. The next build of the tour tries the rest again.",
+          "Lần dựng địa danh gần nhất của tour chỉ xong một phần. Lần dựng kế tiếp của tour sẽ thử lại phần còn lại.",
           f"""WITH {LIVE} SELECT count(*)::int AS n, {examples("l.tour_id")}
-                FROM live l LEFT JOIN geo.tour_build b ON b.source_id = l.source_id
-               WHERE b.source_id IS NULL OR b.status NOT IN ('ok')""",
+                FROM live l JOIN geo.tour_build b ON b.source_id = l.source_id AND b.status = 'partial'""",
           BACKFILL),
     Check("pointer_to_merged_place", "places", MUST,
           "A tour, a photo or a place card still points at a place that was merged into another one.",

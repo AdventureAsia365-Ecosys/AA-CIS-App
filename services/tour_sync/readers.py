@@ -45,8 +45,8 @@ CHECKED: dict[str, tuple[str, ...]] = {
     "services/tour_lifecycle/derivatives.py": ("scores_of_todays_moments", "routes_of_todays_moments"),
     # places and the graph
     "services/places/store.py": ("places_of_served_text", "place_on_removed_fact", "graph_of_todays_places"),
-    "services/places/enqueue.py": ("places_of_served_text", "graph_of_todays_places"),
-    "services/places/backfill.py": ("places_of_served_text",),
+    "services/places/enqueue.py": ("tour_without_places", "places_of_served_text", "graph_of_todays_places"),
+    "services/places/backfill.py": ("tour_without_places", "places_of_served_text"),
     "services/places/embed_fill.py": ("places_of_served_text",),
     "services/places/merges.py": ("pointer_to_merged_place",),
     "services/places/relocate.py": ("graph_of_todays_places",),

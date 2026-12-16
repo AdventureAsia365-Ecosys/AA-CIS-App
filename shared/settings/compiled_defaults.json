@@ -8528,6 +8528,42 @@
    }
   },
   {
+   "key": "cis.ops.tour_sync_close_reason_min_chars",
+   "app": "cis",
+   "area": "ops",
+   "label": "Tour sync check: shortest reason to close a wave without it",
+   "description": "An administrator who closes a rerun wave although no tour sync check has passed (POST /admin/waves/{id}/close) must write a reason of at least this many characters; the reason is kept with the wave. The database accepts 10 to 1000. Read by api/routers/admin_waves.py. Default 20, like the other written reasons of Platform.",
+   "value_type": "int",
+   "unit": "characters",
+   "min_value": 10,
+   "max_value": 500,
+   "allowed_values": null,
+   "default_value": 20,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "maker_checker",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "The shortest written reason the system accepts when a wave is closed without a passing check.",
+     "raise": "Longer reasons and better records of why a wave was closed early.",
+     "lower": "Faster to close, with thinner records of what was left open.",
+     "when": "Keep 20 unless reviews of closed waves show reasons that say too little.",
+     "example": "With the default 20, \"two test uploads left\" (21 characters) is accepted."
+    },
+    "vi": {
+     "what": "Độ dài tối thiểu của lý do mà hệ thống chấp nhận khi đóng một đợt chạy dù phép kiểm chưa đạt.",
+     "raise": "Lý do dài hơn, hồ sơ rõ hơn về việc vì sao đóng sớm.",
+     "lower": "Đóng nhanh hơn, hồ sơ về phần còn dang dở sơ sài hơn.",
+     "when": "Giữ 20 trừ khi rà soát các đợt đã đóng thấy lý do quá sơ sài.",
+     "example": "Với mặc định 20, \"two test uploads left\" (21 ký tự) được chấp nhận."
+    }
+   }
+  },
+  {
    "key": "cis.ops.tour_sync_keep_days",
    "app": "cis",
    "area": "ops",
@@ -8560,6 +8596,42 @@
      "lower": "Ít lịch sử hơn; lượt đã cho phép đóng một đợt có thể mất sớm hơn, nhưng đợt đó vẫn giữ ghi chú riêng.",
      "when": "Tăng để so sánh nhiều tháng; chỉ giảm nếu bảng phình quá nhanh.",
      "example": "Với mặc định 90, lượt ngày 1 tháng 3 bị xoá ở lượt chạy đầu tiên sau ngày 30 tháng 5."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.tour_sync_max_gap_hours",
+   "app": "cis",
+   "area": "ops",
+   "label": "Tour sync check: longest time without a run",
+   "description": "How many hours may pass without any run of the tour sync check. After that, from the nightly hour on, a run starts even while tour jobs work: it proves nothing for the checks that need a quiet pipeline, but it is stored and the others still run. Read by services/tour_sync/schedule.py.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 12,
+   "max_value": 168,
+   "allowed_values": null,
+   "default_value": 24,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "After how many hours without a run the check starts even if tour jobs are still working.",
+     "raise": "Fewer runs that cannot prove anything during long work; a check that stopped running is noticed later.",
+     "lower": "More runs during long work, most of them without a verdict.",
+     "when": "Raise it if long waves fill the history with runs that prove nothing.",
+     "example": "With the default of 24, a wave that works for three days gets one run a day, each marked as not ready."
+    },
+    "vi": {
+     "what": "Sau bao nhiêu giờ không có lượt nào thì phép kiểm vẫn chạy dù các job tour còn đang làm việc.",
+     "raise": "Ít lượt không chứng minh được gì hơn khi có việc kéo dài; phép kiểm ngừng chạy sẽ được nhận ra muộn hơn.",
+     "lower": "Nhiều lượt hơn trong lúc có việc kéo dài, phần lớn không có kết luận.",
+     "when": "Tăng nếu các đợt chạy dài làm lịch sử đầy những lượt không chứng minh được gì.",
+     "example": "Với mặc định 24, một đợt chạy kéo dài ba ngày có mỗi ngày một lượt, đều ghi là chưa sẵn sàng."
     }
    }
   },
@@ -8632,6 +8704,42 @@
      "lower": "Phép kiểm chạy sớm hơn sau mỗi thay đổi, và có thể bắt đầu khi bước kế tiếp sắp vào hàng đợi.",
      "when": "Tăng nếu nhiều lượt kết thúc là chưa sẵn sàng vì việc lại bắt đầu; giảm nếu một đợt chạy phải chờ phép kiểm quá lâu.",
      "example": "Với mặc định 10, một đợt có job cuối xong lúc 14:00 được kiểm vào khoảng 14:10."
+    }
+   }
+  },
+  {
+   "key": "cis.ops.tour_sync_unproven_alert_hours",
+   "app": "cis",
+   "area": "ops",
+   "label": "Tour sync check: Today warns after (hours without a verdict)",
+   "description": "After how many hours without a run that passed or failed the Today page of the tech lead says that the tour data has not been checked. Runs that proved nothing do not count. Read by api/routers/admin_my_work.py through services/tour_sync/store.py.",
+   "value_type": "int",
+   "unit": "hours",
+   "min_value": 24,
+   "max_value": 336,
+   "allowed_values": null,
+   "default_value": 48,
+   "scope_kind": "platform",
+   "impact": "medium",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How long the tour data may go without a verdict before Today shows a row about it.",
+     "raise": "Fewer rows during long work, and a check that no longer proves anything stays unseen for longer.",
+     "lower": "The row comes sooner, also while a wave is simply still working.",
+     "when": "Raise it if waves often work for more than two days; keep it above the longest time without a run.",
+     "example": "With the default of 48, a check that last passed on Monday at 9 shows a row on Wednesday after 9."
+    },
+    "vi": {
+     "what": "Dữ liệu tour được phép không có kết luận bao lâu trước khi trang Hôm nay hiện một dòng nhắc.",
+     "raise": "Ít dòng nhắc hơn khi có việc kéo dài, nhưng phép kiểm không còn chứng minh được gì sẽ bị bỏ sót lâu hơn.",
+     "lower": "Dòng nhắc hiện sớm hơn, kể cả khi một đợt chạy chỉ đơn giản là chưa xong.",
+     "when": "Tăng nếu các đợt chạy thường kéo dài hơn hai ngày; luôn để cao hơn thời gian dài nhất không có lượt chạy.",
+     "example": "Với mặc định 48, phép kiểm đạt lần cuối lúc 9 giờ thứ Hai sẽ hiện dòng nhắc sau 9 giờ thứ Tư."
     }
    }
   },

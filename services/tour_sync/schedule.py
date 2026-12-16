@@ -1,34 +1,36 @@
 """AA-1428 — when an automatic run is due. Asked by the api's ops sampler every five minutes ($0, two small reads).
 
 - after a change: the pipeline finished something after the last run started, and has been quiet for the set minutes;
-- nightly: from the set UTC hour, once the pipeline is quiet, when no run started since that hour.
+- nightly: from the set UTC hour, once the pipeline is quiet, when no run started since that hour;
+- overdue: from that hour, also while the pipeline works, when no run started for the set number of hours. Such a run
+  ends ``not_ready`` at best, but it is stored, the checks that need no quiet pipeline still run, and Today then shows
+  how long nothing has been proved (store.open_summary).
 
-Nothing is queued while the pipeline works (the run would prove nothing) or while a check is queued or running."""
+Nothing is queued while a check is queued or running."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from services.tour_sync.policy import Policy, policy
-from services.tour_sync.registry import PIPELINE_KINDS, queue_open
+from services.tour_sync.registry import last_work, queue_open
 
 KIND = "tour_sync_check"
 SCHEDULE, AFTER_CHANGE, MANUAL = "schedule", "after_change", "manual"
 SCHEDULER = "scheduler:tour-sync-check"
-LAST_WORK_SQL = """
-    SELECT j.finished_at FROM shared.job j WHERE j.finished_at IS NOT NULL AND j.kind = ANY($1::text[])
-     ORDER BY j.finished_at DESC LIMIT 1"""
 LAST_RUN_SQL = "SELECT max(started_at) FROM shared.tour_sync_run"
 ACTIVE_SQL = "SELECT id::text FROM shared.job WHERE kind = $1 AND status IN ('queued', 'running') LIMIT 1"
 
 
-def due(now: datetime, *, last_work: Optional[datetime], last_run: Optional[datetime], rules: Policy) -> Optional[str]:
-    """The trigger of the run that is due, or None. Pure (the queue is empty and no check is active)."""
-    if last_work is not None and now - last_work < timedelta(minutes=rules.quiet_minutes):
-        return None
+def due(now: datetime, *, last_work: Optional[datetime], last_run: Optional[datetime], rules: Policy,
+        working: bool = False) -> Optional[str]:
+    """The trigger of the run that is due, or None. Pure (no check is active). ``working``: tour jobs are at work."""
+    tonight = now.replace(hour=rules.nightly_hour_utc, minute=0, second=0, microsecond=0)
+    if working or (last_work is not None and now - last_work < timedelta(minutes=rules.quiet_minutes)):
+        overdue = last_run is None or now - last_run >= timedelta(hours=rules.max_gap_hours)
+        return SCHEDULE if overdue and now >= tonight else None
     if last_work is not None and (last_run is None or last_work > last_run):
         return AFTER_CHANGE
-    tonight = now.replace(hour=rules.nightly_hour_utc, minute=0, second=0, microsecond=0)
     return SCHEDULE if now >= tonight and (last_run is None or last_run < tonight) else None
 
 
@@ -43,10 +45,10 @@ async def tick_part(pool, kinds: dict, now: datetime, out: dict) -> None:
     if KIND not in kinds:
         return
     async with pool.acquire() as conn:
-        if await active_job(conn) or await queue_open(conn):
+        if await active_job(conn):
             return
-        trigger = due(now, last_work=await conn.fetchval(LAST_WORK_SQL, list(PIPELINE_KINDS)),
-                      last_run=await conn.fetchval(LAST_RUN_SQL), rules=await policy())
+        trigger = due(now, last_work=await last_work(conn), last_run=await conn.fetchval(LAST_RUN_SQL),
+                      rules=await policy(), working=bool(await queue_open(conn)))
         if trigger is None:
             return
         # two api tasks tick during a deploy: one run per ten minutes and trigger at most

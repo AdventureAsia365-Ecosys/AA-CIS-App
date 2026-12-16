@@ -20,6 +20,21 @@ proves it, and the close of a rerun wave that needs it. How it works for a reade
 - **`not_ready` is not a pass.** A check that needs an idle pipeline is skipped while jobs run, and its finding is taken
   back when work started during the run. A timeout is an error, never a zero.
 - **The close of a wave takes the newest run, not the newest passing one.** A failing run after a passing one blocks.
+- **The close looks at every tour job, not only the wave's.** The first version compared the run with the wave's own
+  `s1_rewrite`, `a3_atomize`, `revalidate` and `llm_batch` jobs, so a batch result being read in, or a recompute queued
+  after the pass, did not count. Now no tour job may be at work and the run must be newer than the last one that ended.
+- **Parked and paused jobs do not count as work.** A place job that waits for tomorrow's credits, or a bulk job a paused
+  wave holds, can sit for days and would keep every wave open. It changes nothing while it waits, so a check can trust
+  what it sees: when it differs, it differs. The 409 lists these jobs with their state and ids.
+- **A run starts at least once a day, also while the pipeline works**, and Today says when nothing has been proved for two
+  days. Before, a long batch or a paused wave would have stopped the nightly run without a trace.
+- **A live tour whose places were never built is wrong, a partly done build is a list.** Both were information, so a tour
+  without stops, route or map could pass.
+- **Every must-be-zero check has a repair that exists.** Two small scripts (`reopen_agency_reviews.py`,
+  `clear_old_brand_scores.py`) read the rows with the SQL of their check, list first and need the pin. Dismiss in the
+  Review Queue now stores who pressed it, so a person's answer is no longer counted as "nobody answered".
+- **The shortest reason is a setting** (20, like the status page and the assistant); CIS 552 keeps 10 to 1000 as the
+  storage bound.
 - **Today's row is a summary field, not a tile.** A tile would add a key to the cross-app registry that three repos keep
   byte copies of; the checks are the platform's, not work another app should count.
 - **The readers list is a decision record.** 128 modules read tour data; each names its check or its reason.
@@ -28,7 +43,8 @@ proves it, and the close of a rerun wave that needs it. How it works for a reade
 
 - `services/tour_sync/` (new), `services/jobs/tour_sync_check_job.py`, `api/routers/admin_tour_sync.py`,
   `api/schemas/tour_sync.py`, `api/routers/admin_waves.py` (close), `admin_my_work.py` (`tour_sync`), the ops sampler.
-- `api/migrations/553_aa1428_tour_sync_settings.sql` (four settings, with their readers), readiness 552 (its tables come
+- `scripts/aa1428/` (two repair scripts, `pins.py`), `api/routers/admin_pipeline/review.py` (dismiss stores who).
+- `api/migrations/553_aa1428_tour_sync_settings.sql` (seven settings, with their readers), readiness 552 (its tables come
   in the migration-only PR before this one).
 
 ## Tradeoffs
@@ -41,4 +57,8 @@ proves it, and the close of a rerun wave that needs it. How it works for a reade
 
 - **Before the first wave closes:** run `scripts/aa1428/double_segment_atoms.py` (224 atoms on Dev) and the source mark
   re-check of the 31 repaired tours, or `atom_in_two_segments` and `source_mark_on_repaired_text` fail every run.
+- Dismissals from before this change did not store who made them. The DRY RUN of `reopen_agency_reviews.py` lists them
+  with the rows a publish closed; name a person's own in `KEEP_CLOSED`.
+- Where `PLACE_PIPELINE_AUTO` is off, places are not built by themselves and `tour_without_places` fails for every tour
+  published since 15/12/2026 until the backfill ran. It is on in Dev.
 - Whoever closes waves by script (root skill aa-wave-rerun) now gets a 409 without a passing run.

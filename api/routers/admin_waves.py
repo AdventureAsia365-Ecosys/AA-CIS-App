@@ -4,10 +4,11 @@
                                     (explicit tour_ids, or every active raw tour of a country)
   GET  /admin/waves                 list (newest first), optional ?status=
   GET  /admin/waves/{id}/report     4-column report + states + failure class + Jev coverage + cost
-  POST /admin/waves/{id}/close      close it (ends the job window). AA-1428: only when the newest tour sync check passed
-                                    and started after the wave's last job, else 409 ``tour_sync_not_clean`` with the
-                                    failing checks; an administrator may close with a written reason (``close`` on the
-                                    wave says how it was closed, services/tour_sync/gate.py)
+  POST /admin/waves/{id}/close      close it (ends the job window). AA-1428: only when no tour job is at work and the
+                                    newest tour sync check passed and started after the last one ended, else 409
+                                    ``tour_sync_not_clean`` with the failing checks and the jobs; an administrator may
+                                    close with a written reason (``close`` on the wave says how it was closed,
+                                    services/tour_sync/gate.py), at least cis.ops.tour_sync_close_reason_min_chars long
   POST /admin/waves/{id}/pause      AA-1025 H2: pause it (paused_by the staff actor, migration 349): the bulk job
                                     kinds wait in the queue until a person resumes it
   POST /admin/waves/{id}/resume     AA-1025 H2: resume it; the worker pauses it again while a prod guard circuit
@@ -27,11 +28,12 @@ import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from api.core.error_ref import log_exception_ref, public_error
 from api.core.staff_authz import OPS_WRITE, StaffPrincipal, staff_policy
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from api.routers.admin import verify_admin_secret
 from shared import settings as platform_settings
 from services.tour_sync import gate, store as tour_sync_store
+from services.tour_sync.policy import policy as tour_sync_policy
 from services.waves import report as wave_report
 
 logger = structlog.get_logger()
@@ -147,14 +149,19 @@ async def wave_report_endpoint(wave_id: str, request: Request, x_admin_secret: s
 
 
 class WaveClose(BaseModel):
-    reason: Optional[str] = Field(None, min_length=gate.REASON_MIN, max_length=gate.REASON_MAX)
+    reason: Optional[str] = Field(None, max_length=gate.REASON_MAX)
 
-    @field_validator("reason")
-    @classmethod
-    def _written(cls, value: Optional[str]) -> Optional[str]:
-        if value is not None and len(value.strip()) < gate.REASON_MIN:
-            raise ValueError(f"write at least {gate.REASON_MIN} characters")
-        return value.strip() if value else None
+
+async def _written_reason(body: Optional[WaveClose]) -> Optional[str]:
+    """The reason of the close, or None; 422 when it is shorter than the setting in force."""
+    reason = ((body.reason if body else None) or "").strip()
+    if not reason:
+        return None
+    shortest = (await tour_sync_policy()).close_reason_min_chars
+    if len(reason) < shortest:
+        raise HTTPException(status_code=422, detail={"error": "reason_too_short", "min_chars": shortest,
+                                                     "message": f"Write at least {shortest} characters."})
+    return reason
 
 
 _CLOSE_SQL = """
@@ -186,6 +193,7 @@ async def close_wave(wave_id: str, request: Request, body: Optional[WaveClose] =
                      principal: StaffPrincipal = Depends(staff_policy)):
     verify_admin_secret(x_admin_secret)
     actor = f"admin:{x_admin_user_id}" if x_admin_user_id else "admin"
+    reason = await _written_reason(body)
     async with request.app.state.pool.acquire() as conn, conn.transaction():
         row = await conn.fetchrow("SELECT * FROM shared.rerun_wave WHERE id = $1::uuid FOR UPDATE", _uuid(wave_id))
         if row is None:
@@ -194,7 +202,7 @@ async def close_wave(wave_id: str, request: Request, body: Optional[WaveClose] =
             out = wave_report._wave_dict(row)
         else:
             try:
-                out = await _close(conn, dict(row), body.reason if body else None, actor, OPS_WRITE in principal.perms)
+                out = await _close(conn, dict(row), reason, actor, OPS_WRITE in principal.perms)
             except asyncpg.exceptions.UndefinedTableError:
                 raise HTTPException(status_code=503, detail="closing a wave needs migration 552") from None
         return (await _with_close(conn, [out]))[0]

@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import uuid
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -70,14 +71,29 @@ async def test_a_run_is_stored_with_what_it_found(conn):  # noqa: F811
 
 
 @pytest.mark.asyncio
-async def test_a_working_pipeline_proves_nothing_and_a_parked_geocode_does_not_count(conn):  # noqa: F811
+async def test_a_working_pipeline_proves_nothing_and_a_parked_place_job_does_not_count(conn):  # noqa: F811
     await _clear(conn)
-    await _queue(conn, "place_geocode", minutes=400)
+    for kind in registry.PARKED_KINDS:
+        await _queue(conn, kind, minutes=400)
     assert (await _checked(conn))["status"] == "passed"
     await _queue(conn)
     out = await _checked(conn)
     assert out["status"] == "not_ready" and out["queue_open"] == 1
     assert out["not_run"] == ["tour_without_atoms", "tour_without_search_data"]      # the third needs no quiet queue
+
+
+@pytest.mark.asyncio
+async def test_a_job_that_a_paused_wave_holds_does_not_keep_the_run_from_proving(conn):  # noqa: F811
+    await _clear(conn)
+    await _queue(conn, "s1_rewrite")
+    assert (await _checked(conn))["status"] == "not_ready"
+    await conn.execute("INSERT INTO shared.rerun_wave (name, expected_tour_ids, paused_at, paused_by) VALUES "
+                       "('zz1428 paused', ARRAY[gen_random_uuid()], now(), 'admin:zz')")
+    assert (await _checked(conn))["status"] == "passed"
+    await _queue(conn, "recompute")                              # not a bulk kind: the pause does not hold it
+    assert (await _checked(conn))["status"] == "not_ready"
+    jobs = {j["kind"]: (j["state"], j["n"], len(j["job_ids"])) for j in await registry.pipeline_jobs(conn)}
+    assert jobs == {"s1_rewrite": ("paused", 1, 1), "recompute": ("open", 1, 1)}
 
 
 @pytest.mark.asyncio
@@ -131,6 +147,8 @@ async def test_the_sampler_queues_one_run_once_the_pipeline_is_quiet(conn):  # n
     pool, kinds = OnePool(conn), {schedule.KIND: object()}
     await conn.execute("INSERT INTO shared.job (kind, status, finished_at) VALUES ('a3_atomize', 'succeeded', $1)",
                        now - timedelta(minutes=30))
+    await conn.execute("INSERT INTO shared.tour_sync_run (trigger, started_at, finished_at, status) VALUES ('schedule', "
+                       "$1, $1, 'passed')", now - timedelta(hours=2))
     await _queue(conn)
     out: dict = {}
     await schedule.tick_part(pool, kinds, now, out)
@@ -143,6 +161,21 @@ async def test_the_sampler_queues_one_run_once_the_pipeline_is_quiet(conn):  # n
     again: dict = {}
     await schedule.tick_part(pool, kinds, now, again)
     assert again == {} and await conn.fetchval("SELECT count(*) FROM shared.job WHERE kind = $1", schedule.KIND) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_queue_that_never_empties_still_gets_one_run_a_day(conn):  # noqa: F811
+    await _clear(conn)
+    await conn.execute("DELETE FROM shared.tour_sync_run")
+    now = datetime.now(timezone.utc).replace(hour=12)
+    await _queue(conn, "llm_batch")                              # out at the provider
+    await _checked(conn)
+    pool, kinds = OnePool(conn), {schedule.KIND: object()}
+    for age, queued in ((23, False), (25, True)):
+        await conn.execute("UPDATE shared.tour_sync_run SET started_at = $1", now - timedelta(hours=age))
+        out: dict = {}
+        await schedule.tick_part(pool, kinds, now, out)
+        assert (out.get(schedule.KIND, {}).get("trigger") == "schedule") is queued, age
 
 
 # ── the routes and Today ────────────────────────────────────────────────────────────────────────────────────────
@@ -177,12 +210,29 @@ async def test_today_shows_the_failing_checks_to_the_tech_lead_only(conn):  # no
     await _checked(conn)
     await _queue(conn)
     await _checked(conn)                                        # proves nothing: the failure before it still stands
-    assert await admin_my_work.tour_sync_open(conn, lead) == {"count": 1, "oldest_at": first}
+    assert await admin_my_work.tour_sync_open(conn, lead) == {"count": 1, "oldest_at": first, "unproven_since": None}
     for other in (admin_my_work.Viewer(role="admin", perms=frozenset(), is_business_owner=True),
                   admin_my_work.Viewer(role="content_lead", perms=frozenset())):
         assert await admin_my_work.tour_sync_open(conn, other) is None
     await _clear(conn)
     await _checked(conn)
+    assert await admin_my_work.tour_sync_open(conn, lead) is None
+
+
+@pytest.mark.asyncio
+async def test_today_says_when_nothing_was_proved_for_two_days(conn):  # noqa: F811
+    await _clear(conn)
+    await conn.execute("DELETE FROM shared.tour_sync_run")
+    lead = admin_my_work.Viewer(role="admin", perms=frozenset())
+    insert = ("INSERT INTO shared.tour_sync_run (trigger, started_at, finished_at, status) VALUES ('schedule', "
+              "now() - make_interval(hours => $1), now() - make_interval(hours => $1), $2) RETURNING started_at")
+    first = await conn.fetchval(insert, 60, "not_ready")
+    await conn.fetchval(insert, 1, "not_ready")
+    assert await admin_my_work.tour_sync_open(conn, lead) == {"count": 0, "oldest_at": None, "unproven_since": first}
+    passed = await conn.fetchval(insert, 50, "passed")
+    assert (await admin_my_work.tour_sync_open(conn, lead))["unproven_since"] == passed
+    admin_my_work.TourSyncOpen(**await admin_my_work.tour_sync_open(conn, lead))
+    await conn.fetchval(insert, 47, "passed")
     assert await admin_my_work.tour_sync_open(conn, lead) is None
 
 
@@ -231,6 +281,59 @@ async def test_a_wave_closes_only_on_a_run_that_passed_after_its_last_job(conn):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("kind,payload", [("s1_batch_ingest", "tour_ids"), ("recompute", None), ("place_extract", None)])
+async def test_a_pass_does_not_cover_tour_work_that_came_after_it(conn, kind, payload):  # noqa: F811
+    """A batch of the wave that is still out, a derived job queued after the pass, and either once it has ended."""
+    await _clear(conn)
+    tour, _version = await _tour(conn)
+    await conn.execute("INSERT INTO acp_contract.tour_atoms (atom_id, tour_id, text, itinerary_day) "
+                       "VALUES ($1, $2::uuid, 'x', 1)", f"zz{tour}", tour)
+    wave = await _wave(conn, tour)
+    assert (await _checked(conn))["status"] == "passed"
+    job = await conn.fetchval("INSERT INTO shared.job (kind, payload, status, locked_by, locked_until) VALUES ($1, "
+                              "$2::jsonb, 'running', 'w', now()) RETURNING id", kind,
+                              json.dumps({payload: [tour]} if payload else {"scope": "platform"}))
+    refused = await _refused(conn, wave)
+    assert refused["reason"] == "jobs_running"
+    assert refused["jobs"] == [{"state": "open", "kind": kind, "n": 1, "job_ids": [str(job)]}]
+    await conn.execute("UPDATE shared.job SET status = 'succeeded', finished_at = clock_timestamp() WHERE id = $1", job)
+    assert (await _refused(conn, wave))["reason"] == "no_run_after_the_wave"
+    assert (await _checked(conn))["status"] == "passed"
+    assert (await _close(conn, wave))["status"] == "closed"
+
+
+@pytest.mark.asyncio
+async def test_the_held_jobs_of_a_paused_wave_keep_only_that_wave_open(conn):  # noqa: F811
+    await _clear(conn)
+    tour, _version = await _tour(conn)
+    await conn.execute("INSERT INTO acp_contract.tour_atoms (atom_id, tour_id, text, itinerary_day) "
+                       "VALUES ($1, $2::uuid, 'x', 1)", f"zz{tour}", tour)
+    paused, other = await _wave(conn, tour), await _wave(conn, str(uuid.uuid4()))
+    await conn.execute("UPDATE shared.rerun_wave SET paused_at = now(), paused_by = 'admin:zz' WHERE id = $1::uuid", paused)
+    await conn.execute("INSERT INTO shared.job (kind, payload) VALUES ('s1_rewrite', $1::jsonb)",
+                       json.dumps({"tour_id": tour}))
+    assert (await _checked(conn))["status"] == "passed"
+    refused = await _refused(conn, paused)
+    assert refused["reason"] == "jobs_running" and [(j["kind"], j["state"]) for j in refused["jobs"]] == [
+        ("s1_rewrite", "paused")]
+    assert (await _close(conn, other))["status"] == "closed"
+
+
+@pytest.mark.asyncio
+async def test_the_shortest_reason_is_the_setting(conn):  # noqa: F811
+    await _clear(conn)
+    tour, _version = await _tour(conn)
+    wave = await _wave(conn, tour)
+    with pytest.raises(HTTPException) as e:
+        await _close(conn, wave, reason="  nineteen letters.  ")
+    assert e.value.status_code == 422 and e.value.detail["error"] == "reason_too_short"
+    assert e.value.detail["min_chars"] == 20
+    rules = await admin_waves.tour_sync_policy()
+    with patch.object(admin_waves, "tour_sync_policy", AsyncMock(return_value=replace(rules, close_reason_min_chars=10))):
+        assert (await _close(conn, wave, reason="  nineteen letters.  "))["close"]["override_reason"] == "nineteen letters."
+
+
+@pytest.mark.asyncio
 async def test_an_administrator_may_close_with_a_written_reason(conn):  # noqa: F811
     await _clear(conn)
     tour, _version = await _tour(conn)
@@ -240,7 +343,7 @@ async def test_an_administrator_may_close_with_a_written_reason(conn):  # noqa: 
     refused = await _refused(conn, wave, reason=why, who=LEAD)
     assert refused["may_close_with_reason"] is False and "administrator" in refused["reason_refused"]
     with pytest.raises(ValidationError):
-        admin_waves.WaveClose(reason="   no   ok   "[:11])
+        admin_waves.WaveClose(reason="x" * 1001)
     out = await _close(conn, wave, reason=why)
     assert out["close"]["override_reason"] == why and out["close"]["run_id"] is None
     assert out["close"]["failing"] == [{"id": "tour_without_atoms", "n": 1}] and out["close"]["closed_by"] == "admin:zz"
