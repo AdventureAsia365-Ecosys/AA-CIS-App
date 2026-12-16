@@ -1,4 +1,4 @@
--- Migration NEXT_cis: AA-1428 slice 2 (S314) — the S1 writer prompt version that writes in the page's own
+-- Migration 550: AA-1428 slice 2 (S314) — the S1 writer prompt version that writes in the page's own
 -- voice, and the modes of the two copy checks behind it.
 --
 -- Why. 261 of the 929 live tours name the text they were written from ("The source gives April to June as the best time
@@ -20,13 +20,13 @@
 --      They decide whether a check holds or redrafts a tour, so they are quality keys (services/quality/settings_keys
 --      .ALL_KEYS: in quality_settings.settings_fp and the change-control 'gates' lock), like the CIS 512 / 515 modes.
 --   2. One shared.prompt_version row (sha256 of the hashed symbols' source text, never the text; created_by
---      'migration-NEXT_cis'), the output of `python3 scripts/prompt_registry_check.py --sql --unregistered --created-by
---      migration-NEXT_cis` on the code PR's tree:
+--      'migration-550'), the output of `python3 scripts/prompt_registry_check.py --sql --unregistered --created-by
+--      migration-550` on the code PR's tree:
 --        s1_generate  v5  (w_system_prompt, w_user_prompt, VERSION)
 --      Without this row every s1_generate call after the code deploy would carry prompt_version NULL
 --      (shared/llm_client/prompt_registry).
 --   3. Guards: both settings are the rows of this file; the prompt row exists with exactly this hash and path.
---   4. Register NEXT_cis.
+--   4. Register 550.
 --
 -- Behaviour on apply. None for running code: no value row is seeded; the checks that read the keys and the prompt v5
 -- arrive with the code PR. The reader (services/quality/copy_guard_modes.py) ships with this file and nothing calls it
@@ -46,7 +46,7 @@
 -- The SQL that is applied to Dev is the copy in AA-CIS-Infra db/migrations/cis/; keep the two byte-identical.
 --
 -- Rollback (a NEW forward migration, after the code PR is reverted): remove the two keys' value rows, then the keys,
--- then the prompt_version row created by 'migration-NEXT_cis'. To switch a check off, use the setting instead.
+-- then the prompt_version row created by 'migration-550'. To switch a check off, use the setting instead.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -54,17 +54,17 @@ SET LOCAL lock_timeout = '5s';
 DO $$
 BEGIN
     IF to_regclass('shared.setting_definition') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition missing (apply 407 first)';
+        RAISE EXCEPTION 'migration 550: shared.setting_definition missing (apply 407 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'shared' AND table_name = 'setting_definition' AND column_name = 'guide') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.setting_definition.guide missing (apply 416 first)';
+        RAISE EXCEPTION 'migration 550: shared.setting_definition.guide missing (apply 416 first)';
     END IF;
     IF to_regclass('shared.prompt_version') IS NULL THEN
-        RAISE EXCEPTION 'migration NEXT_cis: shared.prompt_version is missing (apply 321 first)';
+        RAISE EXCEPTION 'migration 550: shared.prompt_version is missing (apply 321 first)';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM shared.prompt_version WHERE stage = 's1_generate' AND version = 'v4') THEN
-        RAISE EXCEPTION 'migration NEXT_cis: s1_generate v4 is missing (apply 467 first)';
+        RAISE EXCEPTION 'migration 550: s1_generate v4 is missing (apply 467 first)';
     END IF;
 END $$;
 
@@ -92,7 +92,7 @@ ON CONFLICT (key) DO NOTHING;
 -- ── 2. the prompt version row ────────────────────────────────────────────────────────────────────────────────────────
 
 INSERT INTO shared.prompt_version (stage, version, prompt_sha256, source_path, created_by) VALUES
-    ('s1_generate', 'v5', '32aada3460c420ed8db65e3af2e5b84c430574737e9647ca80bb6eb60fce309b', 'services/content_generation/s1_writer_v2.py', 'migration-NEXT_cis')
+    ('s1_generate', 'v5', '32aada3460c420ed8db65e3af2e5b84c430574737e9647ca80bb6eb60fce309b', 'services/content_generation/s1_writer_v2.py', 'migration-550')
 ON CONFLICT (stage, version) DO NOTHING;
 
 -- ── 3. guards: the settings and the prompt row ───────────────────────────────────────────────────────────────────────
@@ -106,7 +106,7 @@ BEGIN
                  AND allowed_values = '["enforce", "shadow", "off"]'::jsonb)
              OR (key = 'cis.quality_modes.a1_meal_promise' AND default_value = '"redraft"'::jsonb
                  AND allowed_values = '["redraft", "shadow", "off"]'::jsonb))) <> 2 THEN
-        RAISE EXCEPTION 'migration NEXT_cis: the two copy check settings are not the rows of this file';
+        RAISE EXCEPTION 'migration 550: the two copy check settings are not the rows of this file';
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM shared.prompt_version
@@ -114,7 +114,7 @@ BEGIN
            AND prompt_sha256 = '32aada3460c420ed8db65e3af2e5b84c430574737e9647ca80bb6eb60fce309b'
            AND source_path = 'services/content_generation/s1_writer_v2.py'
     ) THEN
-        RAISE EXCEPTION 'migration NEXT_cis: s1_generate v5 is registered with another hash or path, or missing (a '
+        RAISE EXCEPTION 'migration 550: s1_generate v5 is registered with another hash or path, or missing (a '
                         'version is never edited: bump the manifest instead)';
     END IF;
 END $$;
@@ -122,7 +122,7 @@ END $$;
 -- ── 4. register ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 INSERT INTO shared.schema_versions (version, applied_at, description)
-VALUES ('NEXT_cis', now(), 'AA-1428 S314: prompt s1_generate v5 and the modes of the two S1 copy checks')
+VALUES ('550', now(), 'AA-1428 S314: prompt s1_generate v5 and the modes of the two S1 copy checks')
 ON CONFLICT (version) DO NOTHING;
 
 COMMIT;

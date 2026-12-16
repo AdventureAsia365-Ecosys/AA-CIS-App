@@ -1,4 +1,4 @@
-# AA-1428 — CIS NEXT_cis: the copy check modes and prompt version s1_generate v5 (migration only, slice 2, S314)
+# AA-1428 — CIS 550: the copy check modes and prompt version s1_generate v5 (migration only, slice 2, S314)
 
 ## Decisions
 
@@ -14,11 +14,11 @@
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1428_s1_copy_guards.sql`, `shared/settings/compiled_defaults.json` (generated),
+- `api/migrations/550_aa1428_s1_copy_guards.sql`, `shared/settings/compiled_defaults.json` (generated),
   `services/quality/settings_keys.py` (`A1_COPY_CHECKS` in `ALL_KEYS`), `services/quality/copy_guard_modes.py` (new).
 - `scripts/settings/gen_compiled_defaults.py` also reads a file with a placeholder number, so such a branch passes
   the seed parity test before its number is assigned.
-- Tests: `tests/integration/test_aa1428_migration_NEXT_cis.py`, `tests/unit/quality/test_aa1428_copy_guard_modes.py`.
+- Tests: `tests/integration/test_aa1428_migration_550.py`, `tests/unit/quality/test_aa1428_copy_guard_modes.py`.
 
 ## Tradeoffs
 

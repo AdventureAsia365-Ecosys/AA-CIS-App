@@ -1,4 +1,4 @@
-"""AA-1428 slice 2 (S314) — CIS NEXT_cis: the modes of the two copy checks of a catalogue tour and the prompt version
+"""AA-1428 slice 2 (S314) — CIS 550: the modes of the two copy checks of a catalogue tour and the prompt version
 s1_generate v5 (conftest replays every migration). Registered; the setting rows equal the compiled defaults the reader
 serves; the prompt row equals the manifest entry when the code PR's manifest is in the tree; a re-run changes nothing.
 Runs in a transaction that is rolled back. Rows are read by column name (S247)."""
@@ -19,8 +19,8 @@ from shared.llm_client import prompt_registry  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MIGRATION = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                         "NEXT_cis_aa1428_s1_copy_guards.sql")
-VERSION = "NEXT_cis"
+                         "550_aa1428_s1_copy_guards.sql")
+VERSION = "550"
 ROW = ("s1_generate", "v5", "32aada3460c420ed8db65e3af2e5b84c430574737e9647ca80bb6eb60fce309b",
        "services/content_generation/s1_writer_v2.py")
 
