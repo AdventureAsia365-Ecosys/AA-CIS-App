@@ -18,7 +18,8 @@
 // AA-1413 (CIS 541): tab Sources (SourcesPanel): the Google Drive folders the sync reads, added by pasting a link (no
 // deploy); the daily sync is one job per source, so the daily line lists sources; a file deleted in Drive is "gone".
 // AA-1414: tab Review (ReviewPanel): the folders, places and countries the photo match is not sure about, with the number
-// that waits in the tab label; ?tab=review&list=folder|place|country opens one list.
+// that waits in the tab label; ?tab=review&list=folder|place|country opens one list. On Overview, CoveragePanel: where each
+// live tour gets its cover, and how far each Drive source is matched; a country without photos says so (NoPhotosYet).
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +32,8 @@ import {
 } from "../../_kit";
 import { PH } from "./messages";
 import { openItems } from "@/lib/photoReview";
+import { CoveragePanel } from "./CoveragePanel";
+import { NoPhotosYet } from "./NoPhotosYet";
 import { PhotoImportPanel } from "./PhotoImportPanel";
 import { Thumbs } from "./PhotoThumbs";
 import { ReviewPanel } from "./ReviewPanel";
@@ -85,6 +88,9 @@ const tabsFor = (bulk: boolean) => TABS.filter((x) => bulk || x.key !== "import"
 function BulkOnly({ show, children }: { show: boolean; children: React.ReactNode }) {
   return show ? <>{children}</> : null;
 }
+/** The picked country has no photo at all (the list below is then not a filter that found nothing). */
+const hasNoPhotos = (countries: CountryRow[], country: string) =>
+  !!country && !countries.find((c) => c.country === country)?.photos;
 const isRunning = (job: LastJob | null) => !!job && ["queued", "running"].includes(job.status);
 const fmtMB = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`;
 const pct = (a: number, b: number) => b ? Math.round((a / b) * 100) : 0;
@@ -490,6 +496,7 @@ function PhotosPage() {
             </Section>
 
             <CountriesTable countries={countries} onPick={(c) => { setCountry(c); setTab("tours"); }} />
+            <div style={{ marginTop: SPACE.lg }}><CoveragePanel country={country} refreshKey={refreshKey} /></div>
           </>
         )}
 
@@ -498,6 +505,7 @@ function PhotosPage() {
             <ToursBar coverMissing={coverMissing} total={toursTotal} tours={tours} country={country}
               onlyMissing={onlyMissing} setOnlyMissing={setOnlyMissing}
               onShowAll={() => router.replace(`${pathname}?tab=tours`, { scroll: false })} />
+            {hasNoPhotos(countries, country) && <div style={{ marginBottom: SPACE.md }}><NoPhotosYet country={country} /></div>}
             <ToursTable tours={tours} />
           </>
         )}

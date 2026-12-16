@@ -12,6 +12,9 @@ Admin (`/admin/photos`, behind the admin BFF; split from admin_photos.py, same p
                                                    (country; hidden until somebody answers). One row per label, with
                                                    its photos that are shown on a live tour now (``live``).
                                                    ``counts`` has every kind, whatever is listed.
+  - GET  /coverage?country=                      — the live tours of each country by where their cover comes from, and
+                                                   the folders and photos of each Drive source
+                                                   (services/photos/coverage.py).
   - POST /folders/{drive_folder_id}/decision     — {action, tour_id, version}: link (any active tour, any country),
                                                    library (a folder of places), no_tour, reject_candidate (never offer
                                                    this tour again) or reopen (back to the matcher). The link and the
@@ -37,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_photos import _url, _uuid
+from services.photos import coverage as photo_coverage
 from services.photos import folder_links as FL
 from services.photos import photo_places as PP
 from services.photos import place_decisions as PD
@@ -121,6 +125,12 @@ async def _folders(conn, state: Optional[str], country: Optional[str], limit: in
     total = rows[0]["total"] if rows else (
         (await conn.fetchrow(COUNTS_SQL, state, country))["folders"] if offset else 0)
     return [_item(r) for r in rows], total
+
+
+@router.get("/coverage", summary="Photo coverage per country (tour covers) and per Drive source")
+async def coverage(request: Request, country: Optional[str] = Query(None, max_length=80)):
+    async with request.app.state.pool.acquire() as conn:
+        return await photo_coverage.report(conn, country or None)
 
 
 class FolderDecisionRequest(BaseModel):

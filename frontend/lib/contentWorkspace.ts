@@ -387,6 +387,13 @@ export function photosUrl(q: string, country: string, places: readonly string[],
   return `${CW_API}/photos?${s.toString()}`;
 }
 
+/** Why the open library shows no photo: the country has none at all (nothing was searched), or the search found none.
+ *  null: there are photos, or it is not known yet. */
+export function libraryNone(s: { known: boolean; items: number; country: string; query: string }): "country" | "search" | null {
+  if (!s.known || s.items > 0) return null;
+  return s.country && !s.query ? "country" : "search";
+}
+
 /** Whole km from the tour's places worth showing under a library photo: none for an unknown distance or under 1 km
  *  (a photo of the place itself). */
 export function photoDistanceKm(p: PhotoInfo | undefined): number | null {

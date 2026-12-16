@@ -7,13 +7,14 @@
 //   4. a photo is added once, at the end, only while the day has room;
 //   5. what the editor knows about photo ids merges the API picks with the library results;
 //   6. the caption names the place (or label) and the credit;
-//   7. S300 (O8): the tour's country rides along as near_country; a library distance shows from 1 km, rounded.
+//   7. S300 (O8): the tour's country rides along as near_country; a library distance shows from 1 km, rounded;
+//   8. AA-1414: an empty library says whether the country has no photo or the search found none.
 // Run: node --test --experimental-strip-types lib/contentWorkspaceImages.test.mjs (CI: Frontend Lint / Build lists).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addPhoto, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, mergePhotoInfo, photoCaption, photoDistanceKm,
+  addPhoto, bodyOf, duplicateDay, emptyDay, emptyForm, formKey, formOf, libraryNone, mergePhotoInfo, photoCaption, photoDistanceKm,
   photosUrl,
 } from "./contentWorkspace.ts";
 
@@ -92,4 +93,13 @@ test("7. the tour's country rides along as near_country; a distance shows from 1
   assert.equal(photoDistanceKm(photo(P1, { distance_km: null })), null);
   assert.equal(photoDistanceKm(photo(P1)), null);                          // describe() rows carry none
   assert.equal(photoDistanceKm(undefined), null);
+});
+
+test("8. why the library is empty", () => {
+  const none = (over) => libraryNone({ known: true, items: 0, country: "NP", query: "", ...over });
+  assert.equal(none({}), "country");
+  assert.equal(none({ query: "lake" }), "search");
+  assert.equal(none({ country: "" }), "search");                 // every country is shown
+  assert.equal(none({ items: 3 }), null);
+  assert.equal(none({ known: false }), null);                    // still reading, or the library is down
 });

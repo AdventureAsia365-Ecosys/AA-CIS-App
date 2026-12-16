@@ -51,11 +51,26 @@ if (AUTH === 'staff') test.use({ storageState: ADMIN_STATE });
 // requests in 5 minutes on the staff web (rule StaffWebRateLimit). The whole-site run grew past it on 16/12: its last
 // four captures answered 403 and the deploy went red although every page was fine. The run counts its own same-origin
 // requests over a sliding 5-minute window and waits before the next page when the window is near the limit; the WAF rule
-// stays as it is. A run against the in-runner server (localhost) has no budget. workers: 1, so one counter is the run.
+// stays as it is. A run against the in-runner server (localhost) has no budget. The request times live in a file, not only
+// in memory: Playwright starts a new worker process for the next project (1440, then 390) and after a failed test, so a
+// counter in memory went back to 0 halfway and never reached the budget (the deploy of PR 1914 went red on that). The
+// file also carries the requests of the public run that the workflow starts just before this one on the same runner.
 const DEPLOYED = !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(baseOrigin());
 const WINDOW_MS = 300_000;
 const BUDGET = Number(process.env.VISUAL_REQUEST_BUDGET ?? 4000); // 80 % of the WAF limit
-const sent: number[] = [];
+const SENT_FILE = path.join('tests/e2e/results', 'visual-request-times.log');
+const sent: number[] = DEPLOYED ? readSent(SENT_FILE, Date.now()) : [];
+
+/** The request times earlier worker processes of this runner wrote, those of the last window only (no file = none). */
+function readSent(file: string, now: number, windowMs = WINDOW_MS): number[] {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8').split('\n').map(Number).filter((t) => t > now - windowMs && t <= now);
+}
+
+function recordSent(now: number): void {
+  sent.push(now);
+  fs.appendFileSync(SENT_FILE, `${now}\n`);
+}
 
 /** Milliseconds to wait before the next page so the last 5 minutes stay under the budget (0 = go now). */
 function budgetWait(times: number[], now: number, budget = BUDGET, windowMs = WINDOW_MS): number {
@@ -176,8 +191,9 @@ for (const p of selectPages(PAGES, { auth: AUTH, slugs: SLUGS, gallery: GALLERY,
       });
 
       if (DEPLOYED) {
+        fs.mkdirSync(path.dirname(SENT_FILE), { recursive: true });
         page.on('request', (r) => {
-          if (r.url().startsWith(origin)) sent.push(Date.now());
+          if (r.url().startsWith(origin)) recordSent(Date.now());
         });
         const wait = budgetWait(sent, Date.now());
         if (wait > 0) {
