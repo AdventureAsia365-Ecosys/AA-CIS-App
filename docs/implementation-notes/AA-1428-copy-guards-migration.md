@@ -1,14 +1,24 @@
-# AA-1428 — CIS NEXT_cis: prompt version s1_generate v5 (migration only, slice 2, S314)
+# AA-1428 — CIS NEXT_cis: the copy check modes and prompt version s1_generate v5 (migration only, slice 2, S314)
 
 ## Decisions
 
+- **The two copy checks are a policy switch, so each has a setting** (review of the code PR): `cis.quality_modes.
+  a1_source_wording` (enforce, shadow, off; default enforce) and `cis.quality_modes.a1_meal_promise` (redraft, shadow,
+  off; default redraft). Platform scope, maker-checker, evidence required. An administrator can turn a check that
+  misfires to report-only without a deploy.
+- The reader `services/quality/copy_guard_modes.py` ships here with the seed: the settings lint refuses a seeded key no
+  code names. Nothing calls it until the code PR deploys.
 - One `shared.prompt_version` row for the S1 writer prompt of the code PR (rule 10: the page's own voice; rule 8: an
   excluded meal is a "lunch stop (not included)"). Without it every `s1_generate` call would log `prompt_version` NULL.
-- The row goes in before the code (MIG-4). Nothing reads it until the code PR deploys.
+- The rows go in before the code (MIG-4).
 
 ## Changed
 
-- `api/migrations/NEXT_cis_aa1428_s1_generate_v5.sql`, `tests/integration/test_aa1428_migration_NEXT_cis.py`.
+- `api/migrations/NEXT_cis_aa1428_s1_copy_guards.sql`, `shared/settings/compiled_defaults.json` (generated),
+  `services/quality/settings_keys.py` (`A1_COPY_CHECKS` in `ALL_KEYS`), `services/quality/copy_guard_modes.py` (new).
+- `scripts/settings/gen_compiled_defaults.py` also reads a file with a placeholder number, so such a branch passes
+  the seed parity test before its number is assigned.
+- Tests: `tests/integration/test_aa1428_migration_NEXT_cis.py`, `tests/unit/quality/test_aa1428_copy_guard_modes.py`.
 
 ## Tradeoffs
 
@@ -17,5 +27,8 @@
 
 ## Should know
 
-- The number is a placeholder (`tools/github/mig_number.py` sets it at ship).
+- The two keys move the change-control `gates` sha: the lock is accepted by the orchestrator, not by this lane.
+- The number is a placeholder (`tools/github/mig_number.py` sets it at ship and regenerates `compiled_defaults.json`).
+- `copy_guard_modes.py` is in the code PR too, byte for byte the same, so that its branch runs on its own. After this PR
+  merges, taking main into that branch leaves the file out of its diff.
 - The code PR and its decisions: `docs/implementation-notes/AA-1428-copy-guards.md`.
