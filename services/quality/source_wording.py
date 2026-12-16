@@ -43,7 +43,7 @@ _WRITES = (r"(?:says?|said|states?|stated|describes?|described|mentions?|mention
            r"highlighted|refers?|referred|regards?|considers?|claims?|claimed|is\s+(?:silent|unclear|vague))\b")
 # What a spring or a river head does too ("the source gives the village its water", "the source has been sacred").
 _GIVES = (r"(?:gives?|gave|provides?|provided|includes?|included|shows?|showed|puts?|places?|placed|offers?|offered|"
-          r"contains?|contained|counts?|counted|marks?|marked|assigns?|assigned|separates?|separated|allows?|allowed|"
+          r"contains?|contained|counts?|counted|marks?|marked|assigns?|assigned|separates?|separated|"
           r"has|had|have)\b(?!\s+(?:been|rise|life|birth|way|off|(?:the\s+|its\s+|an?\s+|\w+\s+){0,2}(?:name|river|"
           r"stream|lake|water|pool|town|village|valley|fields?|springs?(?!\s+(?:and|or|to)\s+(?:summer|fall|autumn)))"
           r"\b))")
