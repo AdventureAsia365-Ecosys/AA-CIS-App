@@ -1349,14 +1349,14 @@ function TourContentTab() {
               <div
                 style={{
                   padding: `${SPACE.md} ${space(5)}`, borderBottom: `1px solid ${K.line}`,
-                  display: "flex", alignItems: "center", gap: SPACE.sm,
+                  display: "flex", alignItems: "center", gap: SPACE.sm, flexWrap: "wrap",
                   cursor: "pointer",
                 }}
                 onClick={() => updateFile(fs.id, { expanded: !fs.expanded })}
               >
                 {fs.status === "error" || fs.status === "blocked-file"
-                  ? <XCircle size={14} style={{ color: K.danger }} />
-                  : <CheckCircle size={14} style={{ color: K.success }} />}
+                  ? <XCircle size={14} style={{ color: K.danger, flexShrink: 0 }} />
+                  : <CheckCircle size={14} style={{ color: K.success, flexShrink: 0 }} />}
                 <span style={{ flex: 1, fontWeight: 600, fontSize: TYPE.body, color: K.ink }}>
                   {fs.file.name}
                 </span>
@@ -1367,7 +1367,7 @@ function TourContentTab() {
                 {fs.status === "error" && (
                   <Badge tone="danger">{t("error")}</Badge>
                 )}
-                {fs.expanded ? <ChevronUp size={14} style={{ color: K.muted2 }} /> : <ChevronDown size={14} style={{ color: K.muted2 }} />}
+                {fs.expanded ? <ChevronUp size={14} style={{ color: K.muted2, flexShrink: 0 }} /> : <ChevronDown size={14} style={{ color: K.muted2, flexShrink: 0 }} />}
               </div>
 
               {fs.expanded && (
