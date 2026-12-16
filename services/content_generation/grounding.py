@@ -174,25 +174,11 @@ def _tour_header(tour: dict) -> str:
 
 
 def _source_days(tour: dict) -> tuple[dict[int, str], bool]:
-    """Source itinerary split by day, reusing prompts.parse_source_day_word_counts (the one day
-    splitter — never a second one). Returns ({day_num: text}, used_fallback).
+    """Source itinerary split by day (day_gap.source_day_texts: the one day splitter, every block of a repeated
+    day). Returns ({day_num: text}, used_fallback)."""
+    from .day_gap import source_day_texts
 
-    AA-1428: the splitter keeps the LAST block of a repeated day, the writer v2 reads every block
-    (day_parse.source_days), so a correct sentence from another block was judged unsupported. A day whose
-    words differ between the two takes the writer's text; every other day keeps the splitter's exact
-    string, which is in the subject_key of the verdicts and reviewer labels already logged."""
-    from .day_parse import source_days
-    from .prompts import parse_source_day_word_counts
-
-    itineraries = _as_text(tour.get("itineraries"))
-    parsed = parse_source_day_word_counts(itineraries, tour.get("duration") or "")
-    day_text = dict(parsed["day_text"])
-    if not parsed["used_fallback"]:
-        for d in source_days(itineraries):
-            words = d.text.split()
-            if d.day in day_text and [w.casefold() for w in words] != day_text[d.day].casefold().split():
-                day_text[d.day] = " ".join(words)
-    return day_text, parsed["used_fallback"]
+    return source_day_texts(_as_text(tour.get("itineraries")), tour.get("duration") or "")
 
 
 def unit_source(tour: dict, unit: dict, days: Optional[tuple[dict[int, str], bool]] = None) -> str:

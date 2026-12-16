@@ -52,7 +52,8 @@ _SOURCE = (rf"(?:(?:\b(?:the|this|our|its)\s+|(?:^|(?<=[.;:(\n—–])|(?<=[.;:]
            rf"supplier{_S}|operator{_S})\s+){{0,2}}{_WHO}(?:{_S})?(?:\s+(?:text|itinerary|programme|program|entry|"
            r"section|page|notes?|document|sheet|description|schedule|plan|data|provided|supplied|itself|also|only|"
            rf"simply|here)\b){{0,3}}(?:\s+for\s+(?:this|the)\s+(?:tour|trip))?(?:\s+(?:for|of|on)\s+{_DAYS})?)")
-_WHAT = r"(?:details?|information|info|descriptions?|schedule|itinerary|programme|program|plan|text|specifics|content)\b"
+_WHAT = (r"(?:details?|information|info|descriptions?|schedule|itinerary|programme|program|plan|text|specifics|"
+         r"content)\b")
 # the words that may stand before _WHAT and still mean the whole day ("no daily schedule", "any route details"). A
 # word outside the list names one item ("no meal details") or more of what is there ("no further details").
 _HOURS = r"(?:hourly|timed|detailed|specific|full|exact)"
