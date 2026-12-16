@@ -161,8 +161,8 @@ async def _versions(conn, tour: str) -> list:
 
 async def _served(conn, tour: str):
     return await conn.fetchrow("SELECT generated_content_id::text AS id, aa_summary, aa_itineraries, "
-                               "master_status::text AS master_status FROM gold_aa_internal.published_tours WHERE tour_id = $1",
-                               uuid.UUID(tour))
+                               "master_status::text AS master_status FROM gold_aa_internal.published_tours "
+                               "WHERE tour_id = $1", uuid.UUID(tour))
 
 
 async def _jobs_done(conn, tour: str) -> None:

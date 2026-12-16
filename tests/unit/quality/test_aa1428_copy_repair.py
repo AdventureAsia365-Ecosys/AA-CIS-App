@@ -127,7 +127,8 @@ def test_a_sentence_in_a_day_heading_leaves_the_heading_out():
 
 
 def test_the_same_sentence_on_two_days_is_two_flags():
-    itin = "Day 1 — Walk\nWalk. The source rates the day as easy.\n\nDay 2 — Walk\nWalk. The source rates the day as easy."
+    itin = ("Day 1 — Walk\nWalk. The source rates the day as easy.\n\nDay 2 — Back\n"
+            "Walk back. The source rates the day as easy.")
     assert [f.day for f in cr.plan_page({"itineraries": itin}, {}).flags] == [1, 2]
 
 
@@ -255,8 +256,8 @@ def test_highlights_keep_their_minimum_and_an_item_goes_whole():
 
 
 def test_the_meta_stays_in_its_band():
-    meta = ("A two-day walking break in Velmora, Testland, with a canal walk to the inn and a climb up the green ridge, "
-            "which the source rates as moderate.")
+    meta = ("A two-day walking break in Velmora, Testland, with a canal walk to the inn and a climb up the ridge "
+            "road, which the source rates as moderate.")
     assert 140 <= len(meta) <= 155
     p = page(itineraries="", seo_meta=meta)
     plan = cr.plan_page(p, tour())
