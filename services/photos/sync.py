@@ -51,6 +51,7 @@ from shared.aws_client.bronze import bronze_bucket
 from services.photos.match import (AMBIGUOUS, NAME, SKU, SKU_CONFLICT, SKU_DUPLICATE, UNMATCHED, WEAK, build_sku_index,
                                    match_folder,
                                    place_label, resolve_destination, sku_key)
+from services.photos.tour_length import tour_days
 
 logger = structlog.get_logger()
 
@@ -232,7 +233,7 @@ def _ts(value: Optional[str]) -> Optional[datetime]:
 # fallback reads the tours of the folder's country, as before.
 SKU_TOURS_SQL = """SELECT rt.tour_id::text AS tour_id, rt.sku FROM silver_aa_internal.raw_tours rt
                     WHERE rt.source_status = 'active' AND rt.deleted_at IS NULL AND btrim(coalesce(rt.sku, '')) <> ''"""
-NAME_TOURS_SQL = """SELECT rt.tour_id, rt.src_name,
+NAME_TOURS_SQL = """SELECT rt.tour_id, rt.src_name, rt.duration,
                            (SELECT gc.aa_name FROM silver_aa_internal.generated_content gc
                              WHERE gc.tour_id = rt.tour_id ORDER BY gc.created_at DESC LIMIT 1) AS aa_name
                       FROM silver_aa_internal.raw_tours rt
@@ -248,13 +249,14 @@ async def folder_matcher(conn, country: str, name_fallback: Optional[bool] = Non
         name_fallback = await read_name_fallback()
     index = build_sku_index((r["tour_id"], r["sku"]) for r in await conn.fetch(SKU_TOURS_SQL))
     # Folder names are often the rewritten (aa_name) title, so the latest written name counts too.
-    tours = ([(str(r["tour_id"]), r["src_name"], r["aa_name"]) for r in await conn.fetch(NAME_TOURS_SQL, country)]
-             if name_fallback else [])
+    rows = await conn.fetch(NAME_TOURS_SQL, country) if name_fallback else []
+    tours = [(str(r["tour_id"]), r["src_name"], r["aa_name"]) for r in rows]
+    days = {str(r["tour_id"]): tour_days(r.get("duration"), r["src_name"]) for r in rows}   # AA-1414
     cache: dict = {}
 
     def match(folder: Optional[str]):
         if folder not in cache:
-            cache[folder] = match_folder(folder, index, tours, bool(name_fallback))
+            cache[folder] = match_folder(folder, index, tours, bool(name_fallback), days)
         return cache[folder]
     return match
 

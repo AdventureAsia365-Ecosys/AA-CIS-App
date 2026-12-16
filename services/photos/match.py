@@ -14,6 +14,8 @@ AA-1427 S313 (business owner, Jira CON-44): the SKU may also END the folder name
 the form of the business owner's folder sheet), always as one whole token; a name whose start and end name two
 different SKUs is refused (sku_conflict). resolve_tour_name() finds a tour by its catalogue name for the SKU backfill
 (services/photos/sku_backfill.py): exact first, then the similarity rule of match_tour, ties reported.
+AA-1414 S314: match_tour() reads the length in the folder name (services/photos/tour_length.py): a folder is never
+linked to a same-named tour of another length.
 """
 from __future__ import annotations
 
@@ -22,6 +24,8 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Iterable, Mapping, Optional
+
+from services.photos.tour_length import name_days
 
 _EXT = re.compile(r"\.[a-z0-9]{2,5}$", re.IGNORECASE)
 # A trailing run of copy markers (" (2)", "copy", "_3", "-12"), matched REVERSED at the start of the reversed
@@ -70,29 +74,48 @@ def _token_share(a: str, b: str) -> float:
     return len(ta & tb) / max(1, min(len(ta), len(tb)))
 
 
-def match_tour(folder: Optional[str], tours: Iterable[tuple[str, ...]]) -> Optional[str]:
+MAX_DAYS_OFF = 1   # technical-constant: staff count a travel day differently; two days apart is another tour
+
+
+def _days_off(folder_days: Optional[int], tour_days: Optional[int]) -> int:
+    """How many days the two lengths differ; 0 when either is not known."""
+    return abs(folder_days - tour_days) if folder_days and tour_days else 0
+
+
+def _exact_by_length(exact: Iterable[str], folder_days: Optional[int],
+                     days: Mapping[str, Optional[int]]) -> Optional[str]:
+    """The one tour the folder means among the tours with exactly its title: the only one of the folder's length, or
+    the only one there is when its length is not MORE than one day off. Otherwise none (a person picks)."""
+    ids = sorted(exact)
+    same = [t for t in ids if folder_days and days.get(t) == folder_days]
+    if len(same) == 1:
+        return same[0]
+    if len(ids) == 1 and _days_off(folder_days, days.get(ids[0])) <= MAX_DAYS_OFF:
+        return ids[0]
+    return None
+
+
+def match_tour(folder: Optional[str], tours: Iterable[tuple[str, ...]],
+               days: Optional[Mapping[str, Optional[int]]] = None) -> Optional[str]:
     """tour_id named by the folder. `tours` rows are (tour_id, name, *other names) — the raw name and,
     once written, the rewritten aa_name. Exact title wins; else one clear best by similarity, or all
-    words of the shorter title shared (≥ 3 words)."""
+    words of the shorter title shared (≥ 3 words).
+
+    AA-1414 (S314): `days` is each tour's length. Several tours share one title ("Classic Laos" of 6, 8 and 10 days):
+    the one of the folder's length is taken, and none when that is not exactly one tour. A tour more than one day
+    longer or shorter than the folder says is never taken. The answer does not depend on the order of `tours`."""
     f = norm(tour_title(folder or ""))
     if len(f) < 4:
         return None
-    best: dict[str, float] = {}
-    for tid, *names in tours:
-        for name in names:
-            n = norm(tour_title(name or ""))
-            if not n:
-                continue
-            if n == f:
-                return tid
-            score = SequenceMatcher(None, f, n).ratio()
-            if min(len(f.split()), len(n.split())) >= 3 and _token_share(f, n) >= TOKEN_SHARE:
-                score = max(score, TOUR_RATIO)
-            best[tid] = max(best.get(tid, 0.0), score)
-    ranked = sorted(best.items(), key=lambda kv: -kv[1])
-    if ranked and ranked[0][1] >= TOUR_RATIO and (len(ranked) == 1 or ranked[1][1] < ranked[0][1] - 0.05):
-        return ranked[0][0]
-    return None
+    days = days or {}
+    folder_days = name_days(folder)
+    exact, best = _score_names(f, tours)
+    if exact:
+        return _exact_by_length(exact, folder_days, days)
+    found = _rank_similar(best)
+    if found.outcome != TOUR_SIMILAR or _days_off(folder_days, days.get(found.tour_id)) > MAX_DAYS_OFF:
+        return None
+    return found.tour_id
 
 
 # ── AA-1367 (S308, D6 / D7): folder -> tour by the tour SKU ──────────────────────────────────────────────────────
@@ -226,10 +249,10 @@ def folder_sku(folder: Optional[str], index: SkuIndex) -> tuple[Optional[str], b
 
 
 def match_folder(folder: Optional[str], index: SkuIndex, tours: Iterable[tuple[str, ...]],
-                 name_fallback: bool) -> FolderMatch:
+                 name_fallback: bool, days: Optional[Mapping[str, Optional[int]]] = None) -> FolderMatch:
     """The tour of a Drive folder: by SKU first (D7, at the start or the end of the name); a SKU two tours share or
     two different SKUs in one name are refused; otherwise, when `name_fallback` is on, the name match of match_tour
-    (the rule before D7, while the folders are renamed)."""
+    (the rule before D7, while the folders are renamed; `days`: each tour's length, AA-1414)."""
     found = find_folder_sku(folder, index)
     if found.conflict:
         return FolderMatch(SKU_CONFLICT, None, None, found.conflict)
@@ -238,7 +261,7 @@ def match_folder(folder: Optional[str], index: SkuIndex, tours: Iterable[tuple[s
     if found.sku:
         return FolderMatch(SKU, index.tours[found.sku], found.sku)
     if name_fallback:
-        tid = match_tour(folder, tours)
+        tid = match_tour(folder, tours, days)
         if tid:
             return FolderMatch(NAME, tid)
     return FolderMatch(UNMATCHED)
