@@ -33,7 +33,9 @@ from services.jobs import tripplanner_purge_job as purge  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 MASTER = "00000000-0000-0000-0000-000000000001"
-TEXT = "Day 1 — Velmora\nWalk along the canal in Velmora.\n\nDay 2 — Corran Ridge\nClimb Corran Ridge to the chapel."
+TEXT = ("Day 1 — Velmora\nWalk along the canal. Overnight in Velmora Mill.\n\n"
+        "Day 2 — Corran Ridge\nClimb Corran Ridge to the chapel.")
+HIGHLIGHTS = '["Canal walk", "Corran Ridge chapel"]'          # as process_export hands them over: JSON text
 ATOMS = {1: [("Velmora Canal", "walk"), ("Velmora Mill", "visit")], 2: [("Corran Ridge", "climb")]}
 
 
@@ -66,8 +68,8 @@ async def _version(conn, tour: str, n: int) -> str:
     return str(await conn.fetchval(
         "INSERT INTO silver_aa_internal.generated_content (tour_id, tenant_id, version_num, aa_name, aa_summary, "
         "aa_highlights, aa_itineraries, seo_title, seo_meta, status, metadata) VALUES ($1::uuid, $2, $3, "
-        "'Velmora Canal Walk', 'Two days in Velmora.', '[]'::jsonb, $4, 'Velmora Canal Walk', 'Two days in Velmora.', "
-        "'approved', '{}'::jsonb) RETURNING id", tour, MASTER, n, TEXT))
+        "'Velmora Canal Walk', 'Two days in Velmora.', $5::jsonb, $4, 'Velmora Canal Walk', 'Two days in Velmora.', "
+        "'approved', '{}'::jsonb) RETURNING id", tour, MASTER, n, TEXT, HIGHLIGHTS))
 
 
 async def _tour(conn) -> tuple[str, str]:
@@ -80,8 +82,9 @@ async def _tour(conn) -> tuple[str, str]:
     version = await _version(conn, tour, 1)
     await conn.execute(
         "INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, tenant_id, aa_name, aa_summary, "
-        "aa_itineraries, master_status) VALUES ($1::uuid, $2::uuid, $3, 'Velmora Canal Walk', 'Two days in Velmora.', "
-        "$4, 'active')", tour, version, MASTER, TEXT)
+        "aa_highlights, aa_itineraries, seo_title, seo_meta, master_status) SELECT tour_id, id, tenant_id, aa_name, "
+        "aa_summary, aa_highlights, aa_itineraries, seo_title, seo_meta, 'active' "
+        "FROM silver_aa_internal.generated_content WHERE id = $1::uuid", version)
     return tour, version
 
 
@@ -110,8 +113,9 @@ async def _atomize(conn, tour: str, version: str, atoms=ATOMS, on_read=None, **k
             patch.object(a3_atomize, "ground_day_atoms", AsyncMock(side_effect=lambda found, *a: found)), \
             patch.object(a3_atomize, "get_stage_config",
                          AsyncMock(return_value=SimpleNamespace(model_id="fake", role="data"))):
-        out = await a3_atomize.run_a3_atomize(tour, {"name": "Velmora Canal Walk", "itineraries": TEXT},
-                                              OnePool(conn), version_id=version, **kw)
+        out = await a3_atomize.run_a3_atomize(
+            tour, {"name": "Velmora Canal Walk", "summary": "Two days in Velmora.", "highlights": HIGHLIGHTS,
+                   "itineraries": TEXT}, OnePool(conn), version_id=version, **kw)
     return {**out, "read": days, "ledger_rows": ledger.await_count}
 
 
@@ -286,8 +290,8 @@ async def test_a_publish_closes_its_own_reviews_and_leaves_the_agencys(conn):
     new = await _version(conn, tour, 2)
     # the stand-in table of this database; the live column is nullable since the agency rows exist (CIS 103)
     await conn.execute("ALTER TABLE silver_aa_internal.review_queue ALTER COLUMN generated_content_id DROP NOT NULL")
-    agency_tenant = await conn.fetchval("SELECT tenant_id::text FROM shared.tenants ORDER BY tenant_id <> $1::uuid DESC "
-                                        "LIMIT 1", MASTER)
+    agency_tenant = await conn.fetchval(
+        "SELECT tenant_id::text FROM shared.tenants ORDER BY tenant_id <> $1::uuid DESC LIMIT 1", MASTER)
     own, agency = [await conn.fetchval(
         "INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, review_status) "
         "VALUES ($1::uuid, $2::uuid, $3::uuid, 'pending') RETURNING id", tour, gc, tenant)
