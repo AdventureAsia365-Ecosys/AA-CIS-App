@@ -40,6 +40,22 @@ def test_day_plan_follows_source_markers_and_expands_ranges():
     assert "Free days" in p["days"][1]["source"]
 
 
+def test_day_plan_gives_the_writer_every_block_of_a_repeated_day():
+    """AA-1428: the plan kept the first block of a day number, so a heading that stood twice in a row left day 2 empty
+    and the page said the supplier gives no schedule."""
+    tour = {**MULTI, "duration": "3 days", "itineraries": (
+        "Day 1 Itinerary\nWalk up to Fenmoor hut.\nDay One Schedule\n06:00 Leave Ostley\n"
+        "Day 2 Itinerary\nDay 2 Itinerary\nSunrise on Harrow Peak.\nDay 2 Hiking Notes\nDistance: 11 km\n"
+        "Day 3: Ostley\nDrive home.\n")}
+    facts = build_fact_table(tour)
+    plan = v2.day_plan(tour, facts)
+    assert [d["day"] for d in plan["days"]] == [1, 2, 3] and all(d["range"] is None for d in plan["days"])
+    sheet = v2.render_fact_sheet(tour, facts, plan)
+    day2 = sheet.split("[Day 2]")[1].split("[Day 3]")[0]
+    assert "Sunrise on Harrow Peak." in day2 and "Distance: 11 km" in day2
+    assert "06:00 Leave Ostley" in sheet.split("[Day 1]")[1].split("[Day 2]")[0]
+
+
 def test_day_plan_one_block_for_a_one_day_tour_and_duration_days_without_markers():
     assert [d["day"] for d in plan_of(RAFT)["days"]] == [1]
     assert plan_of(RAFT)["mode"] == "single_day"

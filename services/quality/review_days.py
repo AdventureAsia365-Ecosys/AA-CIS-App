@@ -378,6 +378,11 @@ def _structure_findings(preamble: str, days: list[Day], itinerary: str, source: 
         for n in gap["missing"]:
             out.append(_finding(DAY_MISSING, BLOCK, f"Day {n} of the source is missing ({n_source} source days)",
                                 field="aa_itineraries", day_num=n))
+        for d in gap["denied"]:
+            out.append(_finding(DAY_MISSING, BLOCK, f"Day {d['day']} says the source has no details "
+                                f"(\"{d['quote']}\"), but the source describes that day",
+                                field="aa_itineraries",
+                                day=next(x for x in days if x.first <= d["day"] <= x.last)))
     return out
 
 

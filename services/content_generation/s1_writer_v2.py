@@ -32,6 +32,7 @@ import re
 from typing import Any, Optional
 
 from services.ai_safety import prompt_fence as _pf
+from services.content_generation.day_parse import source_day_blocks, source_days  # noqa: F401 (blocks: re-exported)
 from services.quality import writing_policy as _wp
 from services.seo_intelligence import keyword_fit as _keyword_fit
 from services.quality.s1_facts import build_fact_table, field_text, item_lines
@@ -62,28 +63,12 @@ def with_agency_fields(tour: dict, row: Optional[dict] = None) -> dict:
     return {**tour, "description": (desc + "\n\n" if desc else "") + "\n".join(extra)}
 
 
-def source_day_blocks(itineraries: str) -> list[tuple[int, int, str]]:
-    """(first day, last day, block text) per source "Day N" marker, line breaks KEPT (the fact lines of a day are
-    lines) and the marker prefix stripped from the first line. Same markers as the day oracle
-    (`day_parse.source_day_markers`); `prompts.parse_source_day_word_counts` joins a block into one line instead."""
-    from services.content_generation.day_parse import _DAY_MARKER_RE, source_day_markers
-
-    lines = (itineraries or "").splitlines()
-    markers = source_day_markers(itineraries or "")
-    out = []
-    for i, (first, last, idx) in enumerate(markers):
-        end = markers[i + 1][2] if i + 1 < len(markers) else len(lines)
-        block = list(lines[idx:end])
-        block[0] = _DAY_MARKER_RE.sub("", block[0].strip(), count=1)
-        out.append((first, last, "\n".join(x.rstrip() for x in block).strip()))
-    return out
-
-
 def day_plan(tour: dict, facts: Optional[dict] = None) -> dict:
     """The day blocks the page must have, decided by code (the day-count oracle as an INPUT):
 
     * source "Day N" markers (≥ 2): one block per source day, a range ("Days 4–5") expanded to one block per day
-      sharing the range's source text; a duration that disagrees with the markers is a source conflict (fact table
+      sharing the range's source text, and every block of a repeated day number kept in source order
+      (`day_parse.source_days`, AA-1428); a duration that disagrees with the markers is a source conflict (fact table
       `conflicts`) and the markers win — the writer cannot invent days;
     * a sub-day or one-day tour, or no markers and no usable duration: exactly one block (Day 1);
     * multi-day, no markers: one block per stated day; the source itinerary is given once, not split.
@@ -93,14 +78,8 @@ def day_plan(tour: dict, facts: Optional[dict] = None) -> dict:
     kind = facts["duration"]["value"]
     itin = field_text(tour.get("itineraries"))
     if facts["day_source"] == "day_markers" and kind != "hours":
-        days, seen = [], set()
-        for first, last, text in source_day_blocks(itin):
-            for n in range(first, last + 1):
-                if n in seen:      # a source that repeats a day number: the oracle reports it, the plan keeps one
-                    continue
-                seen.add(n)
-                days.append({"day": n, "source": text, "range": (first, last) if last > first else None})
-        return {"mode": "source_days", "kind": kind, "days": sorted(days, key=lambda d: d["day"])}
+        return {"mode": "source_days", "kind": kind,
+                "days": [{"day": d.day, "source": d.text, "range": d.range} for d in source_days(itin)]}
     count = facts["duration"].get("day_count") if kind == "multi_day" else None
     if count and count > 1:
         return {"mode": "duration_days", "kind": kind,
