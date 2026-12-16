@@ -12,6 +12,9 @@ one function).
 * `parse_duration(text)` → `Duration(days, nights, sub_day, hours, ambiguous, range)`.
 * `source_day_markers(text)` → `[(day_from, day_to, line_idx)]` — the source "Day N" lines with ranges
   expanded ("Days 1–3:" → (1, 3)); the marker regex is the one `parse_source_day_word_counts` splits on.
+  A "Day 3 Notes" / "Day Three Hiking Notes" / "Day 3 Schedule" line under day 3 is no new marker (AA-1428).
+* `source_day_blocks(text)` → `[(day_from, day_to, block_text)]`, one per marker, and `source_days(text)` →
+  `[SourceDay(day, text, range)]`: one entry per source day with EVERY block of that day in source order (AA-1428).
 * `trusted_day_ranges(text, markers, duration)` → `{first: last}` — the subset of those ranges the day gap check
   and the v1/T2 per-day length list count (a separator after the range end, cut at the next marker and the duration).
 * `output_days(text)` → `[(n, title, first_sentence)]` — the canonical "Day N — Title" blocks of a written
@@ -194,11 +197,18 @@ def marker_match(line: str):
     return m if m and _day_num(m.group(1)) > 0 else None
 
 
+# AA-1428: the label of a part of a day: "Day 3 Schedule", "Day Three Notes:", "Day 3 - Hiking Notes".
+_DAY_PART_RE = re.compile(r"(?:schedule|(?:[^\W\d_]+[ \t]+)?notes?)\b", re.IGNORECASE)
+
+
 def source_day_markers(text: str) -> list[tuple[int, int, int]]:
     """(day_from, day_to, line_idx) for every source line that starts with a "Day N" marker; a range
     "Days 1–3" gives (1, 3), a single day (n, n). A "range" followed by a unit ("Day 1 - 3 hours …", "Day 2 -
-    4-hour trek") or one that runs backwards / spans more than two weeks is read as a single day."""
-    out = []
+    4-hour trek") or one that runs backwards / spans more than two weeks is read as a single day.
+
+    AA-1428: a part label ("Day 3 Schedule", "Day Three Hiking Notes") right under the same day's marker is a line of
+    that day's block, not a marker; with no day-3 marker just before it, it is the marker of day 3 as before."""
+    out: list[tuple[int, int, int]] = []
     for idx, line in enumerate((text or "").splitlines()):
         stripped = line.strip()
         m = marker_match(stripped)
@@ -218,6 +228,8 @@ def source_day_markers(text: str) -> list[tuple[int, int, int]]:
                 nums = [first] + [int(n) for n in re.findall(r"\d{1,3}", lst.group(0))]
                 if all(b == a + 1 for a, b in zip(nums, nums[1:])) and nums[-1] <= first + _MAX_RANGE_SPAN:
                     last = nums[-1]
+        if out and out[-1][:2] == (first, last) and _DAY_PART_RE.match(stripped[m.end():]):
+            continue
         out.append((first, last, idx))
     return out
 
@@ -226,6 +238,12 @@ _DAY_LIST_RE = re.compile(r"(?:\s*(?:,|&|\band\b)\s*\d{1,3}\b)+", re.IGNORECASE)
 # what may follow the end of a source range heading the day checks trust: nothing, or a heading separator
 # (":", "|", ".", a dash followed by a space) — "Days 12-15: Beach", "Day 12 - 15 – Beach", "**Days 12-15**"
 _RANGE_HEAD_END_RE = re.compile(r"[*\s]*(?:$|[:|.]|[-–—](?:\s|$))")
+
+
+def _range_heading_ends(stripped: str) -> bool:
+    """False when a "Day A - B" line goes on as a title ("Day 3 - 5 temples of Hue"), so B may not be a range end."""
+    m = marker_match(stripped)
+    return m is not None and not (m.group(2) and not _RANGE_HEAD_END_RE.match(stripped[m.end(2):]))
 
 
 def trusted_day_ranges(text: str, markers: list[tuple[int, int, int]], duration=None) -> dict[int, int]:
@@ -245,9 +263,7 @@ def trusted_day_ranges(text: str, markers: list[tuple[int, int, int]], duration=
     for i, (first, last, idx) in enumerate(markers):
         if last <= first or idx >= len(lines):
             continue
-        stripped = lines[idx].strip()
-        m = marker_match(stripped)
-        if m is None or (m.group(2) and not _RANGE_HEAD_END_RE.match(stripped[m.end(2):])):
+        if not _range_heading_ends(lines[idx].strip()):
             continue
         nxt = markers[i + 1][0] if i + 1 < len(markers) else None
         if nxt is not None and nxt > first:
@@ -256,6 +272,68 @@ def trusted_day_ranges(text: str, markers: list[tuple[int, int, int]], duration=
             last = min(last, cap)
         if last > first:
             out[first] = last
+    return out
+
+
+def source_day_blocks(itineraries: str) -> list[tuple[int, int, str]]:
+    """(first day, last day, block text) per source "Day N" marker (``source_day_markers``), line breaks KEPT (the
+    fact lines of a day are lines) and the marker prefix stripped from the first line.
+    `prompts.parse_source_day_word_counts` joins a block into one line instead."""
+    lines = (itineraries or "").splitlines()
+    markers = source_day_markers(itineraries or "")
+    out = []
+    for i, (first, last, idx) in enumerate(markers):
+        end = markers[i + 1][2] if i + 1 < len(markers) else len(lines)
+        block = list(lines[idx:end])
+        block[0] = _DAY_MARKER_RE.sub("", block[0].strip(), count=1)
+        out.append((first, last, "\n".join(x.rstrip() for x in block).strip()))
+    return out
+
+
+@dataclass(frozen=True)
+class SourceDay:
+    day: int
+    text: str                                # every block of the day, in source order
+    range: Optional[tuple[int, int]] = None  # set when the day's only text is the block it shares with days A..B
+
+
+def _day_texts(itineraries: str) -> dict[int, list[tuple[str, tuple[int, int]]]]:
+    """{day: [(text, the (first, last) days of the block it comes from), ...]} in source order, for ``source_days``;
+    a day whose blocks are all empty has one ("", span) entry."""
+    lines = (itineraries or "").splitlines()
+    markers = source_day_markers(itineraries or "")
+    own = {first for first, _last, _idx in markers}
+    found: dict[int, dict[str, tuple[str, tuple[int, int]]]] = {}
+    for (first, last, idx), (_f, _l, text) in zip(markers, source_day_blocks(itineraries or "")):
+        heading = lines[idx].strip()
+        days = list(range(first, last + 1))
+        if last > first and not _range_heading_ends(heading):
+            days = [n for n in days if n == first or n not in own]
+        whole = "\n".join([heading, *text.split("\n")[1:]]) if text[:1].islower() else text
+        key = " ".join(text.split()).casefold()
+        for n in days:
+            later = any(found.get(n, {}))      # the day has text already ("" is the key of an empty block)
+            found.setdefault(n, {}).setdefault(key, (whole if later else text, (first, last)))
+    return {n: [v for k, v in day.items() if k] or [day[""]] for n, day in found.items()}
+
+
+def source_days(itineraries: str) -> list[SourceDay]:
+    """AA-1428: one entry per day the source's "Day N" markers cover, in day order, with the text of EVERY block of
+    that day joined in source order. Before, the first block of a repeated day won, so a source with "Day 3 Itinerary"
+    twice in a row gave day 3 an empty block and the page lost the day.
+
+    * The same block pasted twice (spacing and case ignored) counts once, an empty block adds nothing.
+    * A later block that is prose ("Day 3 is short and easy ...") keeps its "Day 3", the subject of its sentence.
+    * A range block ("Days 4–5") is the text of each of its days. ``range`` is kept only while no day of it has any
+      other text: otherwise its days can be told apart and each stands alone.
+    * "Day 3 - 5 temples of Hue" reads as days 3-5 but may be day 3 alone (``_range_heading_ends``): it adds nothing
+      to a day that has a heading of its own."""
+    texts = _day_texts(itineraries)
+    out = []
+    for n in sorted(texts):
+        first, last = texts[n][0][1]
+        shared = last > first and all(texts.get(d) == texts[n][:1] for d in range(first, last + 1))
+        out.append(SourceDay(n, "\n".join(text for text, _span in texts[n]), (first, last) if shared else None))
     return out
 
 

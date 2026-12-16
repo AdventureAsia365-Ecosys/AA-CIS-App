@@ -68,6 +68,53 @@ def test_source_day_markers(text, expected):
     assert dp.source_day_markers(text) == expected
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("Day 2: b\nDay 3 Itinerary\nDay 3 Itinerary\nWalk.", [(2, 2, 0), (3, 3, 1), (3, 3, 2)]),     # both stay markers
+    ("Day 3 Itinerary\nWalk.\nDay 3 Schedule\n06:00 up\nDay 4: d", [(3, 3, 0), (4, 4, 4)]),
+    ("Day 3: Ridge\nDay 3 Notes: bring water\nDay 3 - Hiking Notes:\n11 km", [(3, 3, 0)]),
+    ("**Day Three**\nDay Three Hiking Notes\nDAY THREE SCHEDULE\nDay Four: d", [(3, 3, 0), (4, 4, 3)]),
+    ("Days 2-3: Camp\nDays 2-3 Notes\nDay 3 Notes", [(2, 3, 0), (3, 3, 2)]),      # day 3 of a range: its own block
+    ("Day 2: b\nDay 3 Schedule\n06:00 up", [(2, 2, 0), (3, 3, 1)]),                # the only day-3 line: its marker
+    ("Day 1 Schedule\nDay 2 Schedule", [(1, 1, 0), (2, 2, 1)]),
+    ("Day 1: a\nDay 1: Scheduled flight", [(1, 1, 0), (1, 1, 1)]),                  # a word, not the label
+])
+def test_source_day_markers_part_labels_stay_in_their_day(text, expected):
+    """AA-1428: "Day N Schedule" / "Day N Notes" / "Day N Hiking Notes" under day N is no new marker."""
+    assert dp.source_day_markers(text) == expected
+
+
+def _days(text):
+    return [(d.day, d.text, d.range) for d in dp.source_days(text)]
+
+
+def test_source_days_joins_every_block_of_a_repeated_day_in_order():
+    src = ("Day 1 Itinerary\nUp to Fenmoor hut.\nDay One Hiking Notes\nDay One Total distance: 9 km\n"
+           "Day 2 Itinerary\nDay 2 Itinerary\nDown to Ostley.\nDay Two Schedule\n05:00 Wake up")
+    assert _days(src) == [
+        (1, "Itinerary\nUp to Fenmoor hut.\nDay One Hiking Notes\nTotal distance: 9 km", None),
+        (2, "Itinerary\nItinerary\nDown to Ostley.\nDay Two Schedule\n05:00 Wake up", None)]
+
+
+def test_source_days_skips_empty_and_twice_pasted_blocks_and_keeps_the_subject_of_prose():
+    assert _days("Day 1\nDay 1: Ostley  \nA walk.\nDay 2: B\nDay 1: OSTLEY\nA  walk.") == [
+        (1, "Ostley\nA walk.", None), (2, "B", None)]
+    assert _days("Day 1: Ostley\nDay 1 is short and easy.\nDay 2") == [
+        (1, "Ostley\nDay 1 is short and easy.", None), (2, "", None)]
+
+
+def test_source_days_keeps_a_range_only_while_its_days_share_one_block():
+    assert _days("Days 1-2: Camp\nDay 3: Home") == [(1, "Camp", (1, 2)), (2, "Camp", (1, 2)), (3, "Home", None)]
+    assert _days("Days 1-2\nDay 3: Home")[:2] == [(1, "", (1, 2)), (2, "", (1, 2))]
+    assert _days("Days 1-3: Camp\nDay 2: Boat trip") == [
+        (1, "Camp", None), (2, "Camp\nBoat trip", None), (3, "Camp", None)]
+
+
+def test_a_title_that_starts_with_a_number_adds_nothing_to_the_next_days():
+    """"Day 1 - 3 chapels of Ostley" reads as days 1-3 (the marker takes the 3): days 2 and 3 keep their own text."""
+    assert _days("Day 1 - 3 chapels of Ostley\nDay 2: Boat\nDay 3: Home") == [
+        (1, "chapels of Ostley", None), (2, "Boat", None), (3, "Home", None)]
+
+
 def test_parse_source_day_word_counts_keeps_its_split_and_adds_markers():
     out = parse_source_day_word_counts("Days 1–2: walk the valley\nDay 3: drive home", "3 days")
     assert out["used_fallback"] is False
