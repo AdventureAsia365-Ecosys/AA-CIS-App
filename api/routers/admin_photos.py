@@ -22,6 +22,8 @@ Admin (`/admin/photos`, behind the admin BFF):
   - POST /sku-backfill            — AA-1427: {rows: [{country, tour_name, sku, status}], dry_run: true}: set the SKU
                                      of existing tours from a reviewed mapping (only Match rows; DRY RUN by default;
                                      never overwrites a different SKU; one audit row per tour written).
+  - /review, /folders/…/decision, /match — AA-1414 (CIS 548): which tour each Drive folder belongs to, in
+                                     api/routers/admin_photo_folders.py.
   - /sources …                    — AA-1413 (CIS 541): the Drive source registry, in api/routers/admin_photo_sources.py.
 
 Public (`/content/photos/{photo_id}?size=large|medium|small|original`): the stable path the catalog views,
@@ -441,6 +443,7 @@ async def destination_match(body: DestinationMatchRequest, request: Request, x_a
     return {"job_id": job_id, "created": created, "status": "queued", "dry_run": body.dry_run}
 
 
+# A folder without a link row yet (AA-1414 _assign_folder): every photo of the folder, by its path.
 FOLDER_ASSIGN_SQL = """
     UPDATE shared.place_photo
        SET tour_id = $3::uuid, status = 'matched', match_source = 'manual', updated_at = now(),
@@ -487,8 +490,26 @@ class AssignRequest(BaseModel):
     whole_folder: bool = True   # a tour assignment applies to every photo in the same Drive folder
 
 
+async def _assign_folder(conn, photo: dict, tour_id: str, photo_id: str, actor: str) -> tuple[int, Optional[dict]]:
+    """The rest of the photo's folder gets the tour; returns (the other photos changed, the folder's decision). AA-1414:
+    a folder with a link row is linked by hand (services/photos/folder_links.py), so the photos added later follow too,
+    and a photo a person set to another tour alone stays. Before its source has link rows (no photo_match apply yet)
+    only the photos are written; that apply then reads a folder set by hand as a hand link."""
+    from services.photos import folder_links as FL
+    if photo.get("drive_folder_id"):
+        try:
+            done = await FL.decide_folder(conn, photo["drive_folder_id"], "link", tour_id=tour_id, actor=actor)
+            return done["photos_moved"], done
+        except FL.LinkError as e:
+            if e.status != 404:
+                raise HTTPException(status_code=e.status, detail=e.detail) from None
+    res = await conn.execute(FOLDER_ASSIGN_SQL, photo["country"], photo["folder_path"], tour_id, photo_id)
+    return int(res.split()[-1]), None
+
+
 @router.post("/{photo_id}/assign", summary="Manual tour/destination assignment or reject")
-async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_secret: str = Header(None)):
+async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_secret: str = Header(None),
+                 x_admin_user_id: Optional[str] = Header(None)):
     verify_admin_secret(x_admin_secret)
     pid = _uuid(photo_id, "photo_id")
     tour_id = _uuid(body.tour_id, "tour_id")
@@ -496,9 +517,9 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
     if not body.reject and not (tour_id or dest_id):
         raise HTTPException(status_code=422, detail="give tour_id and/or destination_id, or reject")
     pool = request.app.state.pool
-    async with pool.acquire() as conn:
+    async with pool.acquire() as conn, conn.transaction():   # the photo, its folder and the folder's link together
         photo = await conn.fetchrow(
-            "SELECT country, folder_path, status FROM shared.place_photo WHERE id = $1::uuid", pid)
+            "SELECT country, folder_path, status, drive_folder_id FROM shared.place_photo WHERE id = $1::uuid", pid)
         if not photo:
             raise HTTPException(status_code=404, detail="photo not found")
         if photo["status"] == "gone" and not body.reject:
@@ -515,18 +536,21 @@ async def assign(photo_id: str, body: AssignRequest, request: Request, x_admin_s
         # A destination given here is a person's choice ('manual', CIS 303): the sync and the destination job never
         # change it. Without one the photo's destination is emptied, and the sync fills it from the (new) tour.
         await conn.execute(ASSIGN_SQL, pid, None if body.reject else tour_id, None if body.reject else dest_id, status)
-        folder_count = 1
+        folder_count, decision = 1, None
+        actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
         if tour_id and not body.reject and body.whole_folder:
             # Same tour for the rest of the folder; rejections and hand-set destinations are kept. An automatic
             # destination was matched against the OLD tour: where the tour changes it is emptied, and the next sync
             # (or photo_destination_match run) matches it against the new tour (AA-671 S257 review).
-            res = await conn.execute(
-                FOLDER_ASSIGN_SQL, photo["country"], photo["folder_path"], tour_id, pid)
-            folder_count += int(res.split()[-1])
+            moved, decision = await _assign_folder(conn, dict(photo), tour_id, pid, actor)
+            folder_count += moved
         covers = 0
         if not body.reject and dest_id:
             from services.photos.sync import fill_destination_covers
             covers = await fill_destination_covers(conn)
+        if decision:
+            from services.photos.folder_links import audit_decision
+            await audit_decision(conn, photo["drive_folder_id"], "link", decision, actor)
     return {"id": pid, "status": status, "tour_id": tour_id, "destination_id": dest_id,
             "photos_updated": folder_count if not body.reject else 1, "covers_set": covers}
 

@@ -83,6 +83,7 @@ from api.routers.admin_decisions import router as admin_decisions_router  # AA-6
 from api.routers.admin_platform import router as admin_platform_router  # AA-883
 from api.routers.admin_platform_roles import router as admin_platform_roles_router  # AA-1155 T13 / T14
 from api.routers.admin_photos import router as admin_photos_router, public_router as photos_public_router  # AA-708
+from api.routers.admin_photo_folders import router as admin_photo_folders_router  # AA-1414
 from api.routers.admin_photo_sources import router as admin_photo_sources_router  # AA-1413
 from api.routers.content_tour_preview import public_router as tour_preview_public_router  # AA-1181 b
 from api.routers.admin_places import router as admin_places_router  # AA-712
@@ -452,6 +453,7 @@ app.include_router(admin_reports_router)  # AA-1003 — /admin/reports (report r
 app.include_router(admin_quality_funnel_router)  # AA-900 W0 — GET /admin/quality/funnel (CIS-08 snapshot, $0)
 app.include_router(admin_quality_lineage_router)  # AA-1052 W6 — GET /admin/quality/lineage/* (stored fields, $0)
 app.include_router(admin_photos_router)  # AA-708 — /admin/photos (Drive photo sync, matching)
+app.include_router(admin_photo_folders_router)  # AA-1414 — /admin/photos/review, /folders/…/decision, /match (CIS 548)
 app.include_router(admin_photo_sources_router)  # AA-1413 — /admin/photos/sources (Drive source registry, CIS 541)
 app.include_router(admin_places_router)  # AA-712 — /admin/places/backfill (place pipeline)
 app.include_router(admin_supply_content_router)  # AA-835 — /admin/supply-content (Booking supply content review)

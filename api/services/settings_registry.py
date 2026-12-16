@@ -384,12 +384,14 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
     an optional ``trust_after_days``. ``cis.platform.mail_role_mailboxes`` (AA-1384, CIS 529): one plain address per
     role (technical, agency, supplier) and copy_roles a list of those roles.
     ``cis.content.review.policy_reword_hint`` (AA-1404, CIS 537): one line per two-letter language, English required.
-    ``cis.content.s1.custom_role_auto_publish`` (AA-1410, CIS 538): 'on' is refused while it is locked."""
+    ``cis.content.s1.custom_role_auto_publish`` (AA-1410, CIS 538): 'on' is refused while it is locked.
+    ``cis.photos.match_weights`` (AA-1414, CIS 549): the four parts, each 0 to 1, sum 1."""
     from api.services import aws_budget_settings, cost_statement_settings
     from shared import mail_roles
     from services.acp_content_writing import ai_disclosure_setting
     from services.llm_cost import reconcile_settings
     from services.content_generation import s1_custom_role_auto, s1_custom_role_settings
+    from services.photos import policy as photo_policy
     from services.quality import policy_reword, review_settings
 
     checks = {ai_disclosure_setting.KEY: ai_disclosure_setting.value_problem,
@@ -398,6 +400,7 @@ def shape_problem(key: str, value: Any) -> Optional[str]:
               mail_roles.KEY: mail_roles.value_problem,
               review_settings.POLICY_REWORD_HINT: policy_reword.hint_problem,
               s1_custom_role_settings.AUTO_PUBLISH: s1_custom_role_auto.shadow_problem,
+              photo_policy.MATCH_WEIGHTS_KEY: photo_policy.weights_problem,
               **{k: (lambda v, k=k: aws_budget_settings.value_problem(k, v)) for k in aws_budget_settings.ALL}}
     check = checks.get(key)
     return check(value) if check else None
