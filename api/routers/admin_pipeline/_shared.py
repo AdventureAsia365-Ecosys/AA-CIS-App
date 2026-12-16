@@ -722,11 +722,11 @@ def _derive_field_failures(gc: dict, codes: list, extra_forbidden=None) -> list:
                     "aa_itineraries", "seo_title", "seo_meta"):
             val = gc.get(col)
             txt = (val if isinstance(val, str) else _json.dumps(val or "")).lower()
-            hit = next((w for w in _words if has_word(txt, w)), None)
-            if hit:
-                add(col, "FORBIDDEN_WORD", f"contains a forbidden word: '{hit}'")
-            for s in source_wording.sentences(hl if col == "aa_highlights" else val)[:1]:   # AA-1428
-                add(col, "FORBIDDEN_WORD", f"names its source text: '{s}'")
+            hits = ([f"contains a forbidden word: '{w}'" for w in _words if has_word(txt, w)]
+                    + [f"names its source text: '{s}'" for s in source_wording.sentences(
+                        {**gc, "aa_highlights": hl}.get(col))])   # AA-1428
+            if hits:
+                add(col, "FORBIDDEN_WORD", hits[0])
 
     # static-label codes (no live numeric re-measure available)
     _static = {
