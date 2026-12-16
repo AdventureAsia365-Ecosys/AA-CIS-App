@@ -22,7 +22,7 @@ from .flag_fix_node import flag_fix_node
 from .grounding import REPAIR_RUN_KEYS, grounding_node, regrounding, repair_and_recheck
 from .grounding import degraded_entries as grounding_degraded_entries, source_text as grounding_source_text
 from .judge_node import judge_node
-from . import t2_interim
+from . import copy_guards, t2_interim
 from . import writer_reply
 from .t2_repair import (
     increment_retry_t2, restore_best_node, revise_block, targeted_repair_enabled, track_best_node,
@@ -230,7 +230,7 @@ HARD_CODE_REPAIR = {
     "SEO_META_TOO_LONG":        "llm: flag_fix seo_meta repair + _rerepair_meta after sentence-boundary salvage",
     "META_INCOMPLETE_SENTENCE": "deterministic: seo_meta_utils.fit_seo_meta_final (close sentence)",
     "SEO_TITLE_TOO_LONG":       "deterministic: seo_meta_utils.fit_seo_title",
-    "FORBIDDEN_WORD":           "deterministic: forbidden_strip.strip_forbidden",
+    "FORBIDDEN_WORD":           "deterministic: forbidden_strip.strip_forbidden (source wording: one redraft)",
     "BRAND_SEO_META_VIOLATION": "llm: flag_fix seo_meta repair, then one haiku->sonnet retry (AA-736)",
     "MISSING_FIELD":            "llm: one haiku->sonnet retry (AA-736)",
     # AA-925: an enforced day-oracle code (struct.day_structure) — the writer rewrites the itinerary.
@@ -1023,9 +1023,7 @@ def validate_node(state: ContentState) -> ContentState:
     else:
         all_forbidden = all_forbidden_words(state.get("brand_forbidden_words"))
 
-    # AA-738: scan the copy only. seo_keywords_used holds DFS keywords (e.g. "cheap summer getaways",
-    # or the source title "Explore Amazing Five ...") — data the writer did not author and no repair
-    # can change, so a hit there blocked Master permanently (S218: 13/538 latest versions).
+    # AA-738: scan the copy only: seo_keywords_used holds DFS keywords, data no repair can change (S218: 13/538).
     # Plain text, not json.dumps — the dump's escapes hide a word after "\n" or "—" (copy_text).
     content_text = copy_text({k: v for k, v in generated.items()
                               if k not in _FORBIDDEN_SCAN_SKIP}).lower()
@@ -1034,6 +1032,8 @@ def validate_node(state: ContentState) -> ContentState:
             issues.append(f"Forbidden word: '{word}'")
             fired.append("FORBIDDEN_WORD")
             score -= 0.5
+    _copy_issues, _copy_codes, _copy_shadow = copy_guards.check(state, generated)   # AA-1428 (A1 only)
+    issues, fired = issues + _copy_issues, fired + _copy_codes
     if state.get("is_tenant_rewrite"):
         # AA-800: one stock superlative in a tenant tour is a warning (soft code, no deduction); a second
         # one made them all FORBIDDEN_WORD above.
@@ -1256,7 +1256,7 @@ def validate_node(state: ContentState) -> ContentState:
         "sub_scores":    sub_scores,
         "passed_count":  passed_count,
         "failed_count":  failed_count,
-        "quality_shadow": shadow + _v2_report,  # AA-925: recomputed on every validate (the latest content's findings)
+        "quality_shadow": shadow + _v2_report + _copy_shadow,  # AA-925: of the latest content, on every validate
         # AA-925: the day check that could not run, for the latest content (replaced on every validate)
         "degraded": degraded.replace_detector(state.get("degraded"), day_oracle.DETECTOR, _day_degraded),
     }

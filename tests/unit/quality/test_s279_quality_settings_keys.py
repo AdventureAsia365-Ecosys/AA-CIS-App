@@ -20,11 +20,13 @@ def _seed_412() -> dict[str, dict]:
 
 def test_the_index_names_exactly_the_412_seed():
     # AA-1169 (CIS 512, S300 review): the blog trip-fact check switches and threshold joined the quality keys;
-    # (CIS 513, r4) the pipeline-word kill switch too; (CIS 515, r5) the wildlife sighting and place geography modes
+    # (CIS 513, r4) the pipeline-word kill switch too; (CIS 515, r5) the wildlife sighting and place geography modes;
+    # AA-1428: the modes of the two copy checks of a catalogue tour
     assert set(sk.ALL_KEYS) == (set(_seed_412()) | set(sk.T9_TRIP_FACT_CHECKS) | {sk.T9_PIPELINE_WORDS_CHECK}
-                                | set(sk.T9_TRIP_PLACE_CHECKS))
+                                | set(sk.T9_TRIP_PLACE_CHECKS) | set(sk.A1_COPY_CHECKS))
     assert len(sk.ALL_KEYS) == len(set(sk.ALL_KEYS)) == (151 + len(sk.T9_TRIP_FACT_CHECKS) + 1
-                                                        + len(sk.T9_TRIP_PLACE_CHECKS)) == 157
+                                                        + len(sk.T9_TRIP_PLACE_CHECKS)
+                                                        + len(sk.A1_COPY_CHECKS)) == 159
 
 
 def test_every_quality_key_needs_evidence_and_a_second_person():

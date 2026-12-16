@@ -1,0 +1,68 @@
+[
+ {
+  "id": "a1-names-its-source",
+  "class_id": "struct.leaked_instruction",
+  "severity": "hard",
+  "writer": "A1",
+  "artefact": "output",
+  "chain": "a1",
+  "detector": "FORBIDDEN_WORD",
+  "expected": "fire",
+  "note": "AA-1428 S314: the page tells the reader what 'the source' gives (261 of 929 live tours). On main nothing read it and the page was publishable; now it is FORBIDDEN_WORD, hard.",
+  "expect": {
+   "publishable": false
+  },
+  "input": {
+   "base": "a1-bhutan-4d",
+   "writer_patch": {
+    "summary": "This tour covers the western valleys of Bhutan. It opens in Paro with its dzong and museum, climbs to Taktsang Monastery on its cliff, and crosses Dochula Pass to the river confluence at Punakha. The source gives March to May as the best time to go."
+   }
+  }
+ },
+ {
+  "id": "a1-names-a-water-source",
+  "class_id": "struct.leaked_instruction",
+  "severity": "hard",
+  "writer": "A1",
+  "artefact": "output",
+  "chain": "a1",
+  "detector": "FORBIDDEN_WORD",
+  "expected": "no_fire",
+  "red_on_base": false,
+  "twin_of": "a1-names-its-source",
+  "note": "Negative twin: a source of something is not the source text.",
+  "expect": {
+   "publishable": true
+  },
+  "input": {
+   "base": "a1-bhutan-4d",
+   "writer_patch": {
+    "summary": "This tour covers the western valleys of Bhutan. It opens in Paro with its dzong and museum, climbs to Taktsang Monastery on its cliff, and crosses Dochula Pass to the river confluence at Punakha. The trail has no water source before the village."
+   }
+  }
+ },
+ {
+  "id": "a1-promises-an-excluded-meal",
+  "class_id": "fact.inclusion",
+  "severity": "hard",
+  "writer": "A1",
+  "artefact": "output",
+  "chain": "a1",
+  "detector": "INCLUSION_CONTRADICTED",
+  "expected": "fire",
+  "note": "AA-1428 S314: the exclusions say 'Meals or refreshments' and the page says 'with lunch'. Recorded in quality_shadow (mode shadow), verdict unchanged.",
+  "expect": {
+   "publishable": true
+  },
+  "input": {
+   "base": "a1-bhutan-4d",
+   "tour_patch": {
+    "inclusions": "Guide and transport",
+    "exclusions": "Flights\nMeals or refreshments"
+   },
+   "writer_patch": {
+    "summary": "This tour covers the western valleys of Bhutan. It opens in Paro with its dzong and museum, climbs to Taktsang Monastery on its cliff, and crosses Dochula Pass to the river confluence at Punakha. The last day ends at a farm, with lunch."
+   }
+  }
+ }
+]

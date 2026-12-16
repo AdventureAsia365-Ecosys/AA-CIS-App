@@ -39,6 +39,9 @@ BLOCK_RE = re.compile(r"--\s*settings-seed:begin.*?\$seed\$(.*?)\$seed\$.*?--\s*
 GUIDE_RE = re.compile(r"--\s*settings-guide:begin.*?\$guide\$(.*?)\$guide\$.*?--\s*settings-guide:end", re.S)
 EDIT_RE = re.compile(r"--\s*settings-edit:begin.*?\$edit\$(.*?)\$edit\$.*?--\s*settings-edit:end", re.S)
 FILE_RE = re.compile(r"^(\d{3})_.*\.sql$")
+# A branch's file before its number is assigned at ship (root tools/github/mig_number.py, which then runs this script
+# again). It sorts after every numbered file, as it will once numbered.
+PLACEHOLDER_RE = re.compile(r"^NEXT_[a-z]+\d*_.*\.sql$")
 FIELDS = ("key", "app", "area", "label", "description", "value_type", "unit", "min_value", "max_value",
           "allowed_values", "default_value", "scope_kind", "impact", "approval", "evidence_required", "env_override",
           "cache_s", "enforced")
@@ -48,7 +51,8 @@ OPTIONAL = ("guide",)
 
 def seed_rows(migrations: Path = MIGRATIONS) -> tuple[list[dict], list[str]]:
     rows: dict[str, dict] = {}
-    files = sorted((p for p in migrations.glob("*.sql") if FILE_RE.match(p.name)), key=lambda p: p.name)
+    files = sorted((p for p in migrations.glob("*.sql") if FILE_RE.match(p.name) or PLACEHOLDER_RE.match(p.name)),
+                   key=lambda p: p.name)
     sources = []
     for path in files:
         text = path.read_text(encoding="utf-8")

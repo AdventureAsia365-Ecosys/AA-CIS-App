@@ -15991,12 +15991,6 @@
           "tour_id": {
             "title": "Tour Id",
             "type": "string"
-          },
-          "validation_feedback": {
-            "default": [],
-            "items": {},
-            "title": "Validation Feedback",
-            "type": "array"
           }
         },
         "required": [

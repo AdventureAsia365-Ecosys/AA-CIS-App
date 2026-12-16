@@ -64,6 +64,13 @@
   final contract, the reviewer's day checks) refuses a page that misses a source day OR has a day saying the source
   gives no details while the source describes it (`services/quality/day_source_claim.py`): both are
   `ITINERARY_DAY_COUNT_MISMATCH`, hard on a writer v2 draft. A tenant rewrite is checked for missing days only.
+- **A1 copy guards** (AA-1428, `content_generation/copy_guards.py`, A1 only): a page that names the text it was written
+  from ("The source rates the day as moderate", `services/quality/source_wording.py`) is `FORBIDDEN_WORD`, hard; a page
+  that promises a meal the exclusions leave out for the whole tour ("plus lunch", `services/quality/meal_promise.py`) is
+  recorded in `quality_shadow` as `INCLUSION_CONTRADICTED`, never a hold. On the S1 train either one sends the first
+  draft back to the writer once. The meta call checks both; the S1 final contract, the Review Queue and the reviewer's
+  marks read the first. Settings `cis.quality_modes.a1_source_wording` (enforce / shadow / off) and
+  `cis.quality_modes.a1_meal_promise` (redraft / shadow / off), read by `services/quality/copy_guard_modes.py`.
   Two written-day readers, on purpose (AA-1049 S273): `output_days` / `canonical_blocks` read only the canonical
   "Day N — Title" heading (S1's storage contract and its SQL twin); `written_day_numbers` reads any written form (the
   dash-fixed T2 "Day N: Title" / "Day N · Title", markdown or bold headings, a writer-JSON day list) and is the ONE

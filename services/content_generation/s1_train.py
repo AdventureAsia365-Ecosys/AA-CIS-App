@@ -269,12 +269,18 @@ def enforced_codes(state: dict) -> list[str]:
 def route_after_judge(state: dict) -> str:
     """retry / done / hitl for an A1 v2 draft (replaces the score-only should_retry when the switch is on): a
     ``rewrite`` row left among the enforced codes redrafts once while drafts remain (MAX_DRAFTS), then goes to the
-    hitl exit; without one, the score decides as on main (it is saturated: in practice ``done``)."""
+    hitl exit; without one, the score decides as on main (it is saturated: in practice ``done``).
+
+    AA-1428: a draft that names its source text or promises an excluded meal (``copy_guards``) is redrafted once too.
+    Left after that, the first goes to the hitl exit (FORBIDDEN_WORD is hard), the second is only recorded."""
     from services.acp_content_writing import route_table as rt
+    from . import copy_guards
     from .graph import min_quality
     rewrite = [c for c in enforced_codes(state) if rt.s1_route(c).action == rt.REWRITE]
-    if rewrite:
-        return "retry" if (state.get("retry_count", 0) + 1) < MAX_DRAFTS else "hitl"
+    if (rewrite or copy_guards.wants_redraft(state)) and (state.get("retry_count", 0) + 1) < MAX_DRAFTS:
+        return "retry"
+    if rewrite or copy_guards.names_source(state):
+        return "hitl"
     return "done" if state.get("quality_score", 0) >= min_quality() else "hitl"
 
 

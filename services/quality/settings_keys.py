@@ -70,6 +70,10 @@ T9_PIPELINE_WORDS_CHECK = "cis.t9.pipeline_words_check"
 T9_WILDLIFE_SIGHTING_MODE = "cis.t9.wildlife_sighting_mode"
 T9_PLACE_GEOGRAPHY_MODE = "cis.t9.place_geography_mode"
 T9_TRIP_PLACE_CHECKS = (T9_WILDLIFE_SIGHTING_MODE, T9_PLACE_GEOGRAPHY_MODE)  # CIS 515
+# AA-1428 (S314): the two copy checks of a catalogue tour (A1), read through services/quality/copy_guard_modes.py: the
+# page names the text it was written from (enforce | shadow | off, default enforce: it holds the tour) and the page
+# promises a meal the price leaves out (redraft | shadow | off, default redraft: one paid redraft). Quality keys.
+A1_COPY_CHECKS = ("cis.quality_modes.a1_source_wording", "cis.quality_modes.a1_meal_promise")
 
 # gate modes (worker env vars before L2; the env var stays the definition's emergency override)
 MODES: dict[str, str] = {
@@ -228,7 +232,7 @@ ALL_KEYS: tuple[str, ...] = tuple(sorted(
     + list(F9_CLASS_ACTIONS.values()) + list(DETECTOR_MODES.values()) + [T7_DEBATE_CONTESTED_CUT,
                                                                    T7_DEBATE_MAX_CUT_FRACTION]
     + list(CHANNEL_BARS.values()) + list(T9_TRIP_FACT_CHECKS) + [T9_PIPELINE_WORDS_CHECK]
-    + list(T9_TRIP_PLACE_CHECKS)))
+    + list(T9_TRIP_PLACE_CHECKS) + list(A1_COPY_CHECKS)))
 # The keys a writer prompt renders at call time (the prompt fingerprint covers them: prompt_settings_fp)
 PROMPT_KEYS: tuple[str, ...] = tuple(sorted(list(SEO.values()) + [key for pair in WRITER_AIMS.values() for key in pair]
                                             + list(T9_BLOG_CHARS) + [QUALITY["t9.blog_length_target_margin"],
