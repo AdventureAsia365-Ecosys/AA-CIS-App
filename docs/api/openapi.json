@@ -1037,6 +1037,11 @@
       },
       "AssignRequest": {
         "properties": {
+          "allow_other_country": {
+            "default": false,
+            "title": "Allow Other Country",
+            "type": "boolean"
+          },
           "destination_id": {
             "anyOf": [
               {
@@ -7675,7 +7680,11 @@
               "folders"
             ],
             "items": {
-              "const": "folders",
+              "enum": [
+                "folders",
+                "places",
+                "flags"
+              ],
               "type": "string"
             },
             "title": "Parts",
@@ -9138,6 +9147,67 @@
           "status"
         ],
         "title": "PlaceCardVerdict",
+        "type": "object"
+      },
+      "PlaceDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "accept",
+              "set",
+              "dismiss",
+              "reject"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "country": {
+            "maxLength": 80,
+            "minLength": 2,
+            "title": "Country",
+            "type": "string"
+          },
+          "destination_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Id"
+          },
+          "expected": {
+            "minimum": 1.0,
+            "title": "Expected",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "place",
+              "no_place",
+              "wrong_country"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label_key": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "kind",
+          "label_key",
+          "action",
+          "expected"
+        ],
+        "title": "PlaceDecisionRequest",
         "type": "object"
       },
       "PlanCreateIn": {
@@ -41794,10 +41864,35 @@
           {
             "in": "query",
             "name": "country",
-            "required": true,
+            "required": false,
             "schema": {
-              "title": "Country",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {
@@ -41853,7 +41948,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Destinations of a country (assign picker)",
+        "summary": "Places of a country, or searched by name in every country (picker)",
         "tags": [
           "admin-photos"
         ]
@@ -42285,7 +42380,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Enqueue a photo_match job (photo folders to tours)",
+        "summary": "Enqueue a photo_match job (folders to tours, photos to places, wrong countries)",
         "tags": [
           "admin-photos"
         ]
@@ -42383,6 +42478,7 @@
     },
     "/admin/photos/review": {
       "get": {
+        "description": "``state`` applies to folders only. ``counts``: the open items of each kind for the same country.",
         "operationId": "review_admin_photos_review_get",
         "parameters": [
           {
@@ -42390,8 +42486,12 @@
             "name": "kind",
             "required": false,
             "schema": {
-              "const": "folder",
               "default": "folder",
+              "enum": [
+                "folder",
+                "place",
+                "country"
+              ],
               "title": "Kind",
               "type": "string"
             }
@@ -42513,7 +42613,96 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Photo folders a person must look at, with candidate tours",
+        "summary": "Photo folders, places and wrong countries a person must look at",
+        "tags": [
+          "admin-photos"
+        ]
+      }
+    },
+    "/admin/photos/review/places/decision": {
+      "post": {
+        "operationId": "decide_place_admin_photos_review_places_decision_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer which place (or country) the photos of one label show",
         "tags": [
           "admin-photos"
         ]
@@ -43441,15 +43630,41 @@
     },
     "/admin/photos/tours": {
       "get": {
+        "description": "``q``: every word must be in the tour's name, length or SKU.",
         "operationId": "tours_admin_photos_tours_get",
         "parameters": [
           {
             "in": "query",
             "name": "country",
-            "required": true,
+            "required": false,
             "schema": {
-              "title": "Country",
-              "type": "string"
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
             }
           },
           {
@@ -43505,7 +43720,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Active tours of a country (assign picker)",
+        "summary": "Active tours of a country, or searched by name in every country (picker)",
         "tags": [
           "admin-photos"
         ]

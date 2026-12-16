@@ -1843,6 +1843,10 @@
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
+  "POST /admin/photos/review/places/decision": {
+    "capability": "photos.write",
+    "module": "api.routers.admin_photo_folders"
+  },
   "POST /admin/photos/sku-backfill": {
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"

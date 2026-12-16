@@ -218,6 +218,10 @@ async def seeded():
                                                destination_id, match_source, status, s3_key_large)
                VALUES ($1::uuid, $2, 'root', 'x/y', $3, 'a.jpg', $4::uuid, 'auto', 'matched', 'k')""",
             photo, f"zq847-{tag}", country, d["merged"])
+        await c.execute(   # AA-1414: an open question about the photo suggests the place (removed with its photo)
+            """INSERT INTO shared.photo_place_review (photo_id, kind, label_key, source_country_iso2,
+                                                      suggested_destination_id)
+               VALUES ($1::uuid, 'place', 'tat kuang si', 'LA', $2::uuid)""", photo, d["merged"])
     yield dict(pool=pool, tag=tag, country=country, d=d, comp=comp, src=src, key=key, card=card, photo=photo)
     async with pool.acquire() as c:
         ids = list(d.values())
@@ -270,7 +274,7 @@ async def test_apply_flatten_and_undo(seeded):
         assert e.value.status == 409
         async with c.transaction():
             out = await merges.undo_merge(c, mid, actor="test", reason="wrong merge")
-        assert out["left"] == {} and sum(out["restored"].values()) == 5
+        assert out["left"] == {} and sum(out["restored"].values()) == 6
         assert all(v == 1 for v in (await _holders(c, d["merged"])).values())
         dup = {r["id"]: r["duplicate_of"] for r in await c.fetch(
             "SELECT id::text AS id, duplicate_of::text AS duplicate_of FROM shared.destinations "

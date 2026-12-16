@@ -46,6 +46,8 @@ SAMPLES = [
     ("admin_tenant_compliance", "POST", "/admin/tenant-qa/compliance/{flag_id}/release", {"reason": "ok"}),  # AA-1039
     ("admin_photos", "POST", "/admin/photos/{photo_id}/assign", {}),
     ("admin_photo_folders", "GET", "/admin/photos/review", None),                          # AA-1414 (a read)
+    ("admin_photo_folders", "POST", "/admin/photos/folders/{drive_folder_id}/decision", None),   # AA-1414 photos.write
+    ("admin_photo_folders", "POST", "/admin/photos/review/places/decision", None),         # AA-1414 photos.write
     ("admin_photo_folders", "POST", "/admin/photos/match", {}),                            # AA-1414 photos.bulk
     ("admin_photo_sources", "GET", "/admin/photos/sources", None),                         # AA-1413 (a read)
     ("admin_photo_sources", "POST", "/admin/photos/sources/{source_id}/sync", None),       # AA-1413 photos.bulk
