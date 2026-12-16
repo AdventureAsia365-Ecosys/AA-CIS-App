@@ -192,7 +192,8 @@ async def _sync(c, drive_id, *, tour, answer, keep=False, rematch=False, read=No
     ``read``: they were others at the start of the run)."""
     from services.photos.sync import UPSERT_SQL
     status = "matched" if (tour or answer) else "unmatched"
-    read = read or await c.fetchrow("SELECT match_source, tour_id FROM shared.place_photo WHERE drive_file_id = $1", drive_id)
+    read = read or await c.fetchrow("SELECT match_source, tour_id FROM shared.place_photo "
+                                    "WHERE drive_file_id = $1", drive_id)
     await c.execute(UPSERT_SQL, drive_id, "root", "f", COUNTRY, "f", "p.jpg", "p", tour, answer, status,
                     None, None, None, None, None, None, None, None, keep, rematch, None, None, None,
                     "sku" if tour else None, None, None, None, None, *(read or (None, None)))
