@@ -27,7 +27,11 @@
 
 ## Should know
 
-- The two keys move the change-control `gates` sha: the lock is accepted by the orchestrator, not by this lane.
+- The two keys move the change-control `gates` sha to `cce51fc5362f3d39`: the lock is accepted by the orchestrator, not
+  by this lane, on this branch and before the push (`python -m services.quality.change_control --accept gates --evidence
+  ... --refs AA-1428`). Until then `tests/unit/test_aa1052_change_control.py` fails two tests. It is not a parity change:
+  the checks act once the code PR deploys. Assigning the number does not move the sha. The code PR moves another
+  component, `prompt_registry`, and needs its own accept.
 - The number is a placeholder (`tools/github/mig_number.py` sets it at ship and regenerates `compiled_defaults.json`).
 - `copy_guard_modes.py` is in the code PR too, byte for byte the same, so that its branch runs on its own. After this PR
   merges, taking main into that branch leaves the file out of its diff.
