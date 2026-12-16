@@ -29,6 +29,7 @@ from shared.secrets import get_database_url
 
 from shared.aa_llm import ledger as core_ledger
 
+from .call_meter import meter as _meter, meter_calls  # noqa: F401 — meter_calls: kept importable here
 from .errors import TRUNCATED_STOP_REASONS  # noqa: F401 — kept importable here (the core's own frozenset)
 from .models import ANTHROPIC_API_LABEL_PREFIX, AZURE_OPENAI_LABEL_PREFIX
 
@@ -509,35 +510,6 @@ def bind_eval_stage(stage: str, run_id: str) -> Iterator[None]:
         _eval_label.reset(token)
 
 
-# AA-1049 W3 (T2 train): an observation-only meter of the billed calls a caller's step records through the sync
-# writers (``record_call_sync`` and ``record_unusable_sync``), so a per-version budget can count a step whose own
-# function does not return its attempts or cost (T3's meta regenerate: up to 3 t2_flag_fix calls). Unset (every
-# caller but the opt-in T2 orchestrator), it does nothing; set, it only appends (stage, cost_usd): the row written is
-# unchanged. Same propagation as ``_current_job_id`` (asyncio.to_thread copies the context).
-_call_meter: ContextVar[Optional[list]] = ContextVar("llm_call_log_meter", default=None)
-
-
-@contextmanager
-def meter_calls() -> Iterator[list]:
-    """Yield a list that receives (stage, cost_usd) for every billed call recorded in this context."""
-    sink: list = []
-    token = _call_meter.set(sink)
-    try:
-        yield sink
-    finally:
-        _call_meter.reset(token)
-
-
-def _meter(stage, cost_usd) -> None:
-    sink = _call_meter.get()
-    if sink is None:
-        return
-    try:
-        sink.append((str(stage), float(cost_usd or 0.0)))
-    except (TypeError, ValueError):
-        sink.append((str(stage), 0.0))
-
-
 # AA-1078 — which task of a multi-task stage the calls below run (flag_fix's stages run a field rewrite, the meta
 # re-repair loop and the grounding sentence repair under one stage name). Bound by the task's caller (``bind_task``),
 # same propagation as `_current_job_id`; every row written while bound (the caller's and the gateway's own attempt /
@@ -892,6 +864,14 @@ def _in_background(coro_fn, kwargs: dict) -> None:
     with _PENDING_LOCK:
         _PENDING_THREADS.add(t)
     t.start()
+
+
+def record_gateway_billed(rows: list[dict]) -> None:
+    """The gateway's own rows of billed attempts nobody else sees (``client.log_gateway_billed_failure`` /
+    ``log_gateway_cut_reply``): metered in the caller's thread (AA-1428), written in the background."""
+    for row in rows:
+        _meter(row["stage"], row["cost_usd"], gateway=True)
+    _in_background(record_calls, {"rows": rows})
 
 
 def wait_for_pending_writes(timeout: float = 10.0) -> None:

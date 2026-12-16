@@ -840,7 +840,7 @@ def log_gateway_billed_failure(request: LLMRequest, *, role: str, billed: list[d
     `billed_unusable: true`, no ok-rate key. Written fire-and-forget on a background thread so a slow or
     down database never delays the route's next model. Module-level so the AA-729 harness can see it.
     Never raises."""
-    from .call_log import _in_background, billed_unusable_rows, record_calls
+    from .call_log import billed_unusable_rows, record_gateway_billed
     try:
         rows = []
         for b in billed:
@@ -851,7 +851,7 @@ def log_gateway_billed_failure(request: LLMRequest, *, role: str, billed: list[d
                                       **({"provider_requests": b["provider_requests"]}
                                          if (b.get("provider_requests") or 1) > 1 else {})})
         if rows:
-            _in_background(record_calls, {"rows": rows})
+            record_gateway_billed(rows)
     except Exception as e:  # noqa: BLE001 — a log write never breaks the call it records
         logger.warning("llm_gateway_billed_failure_log_failed", stage=request.stage, error=str(e)[:200])
 
@@ -862,13 +862,13 @@ def log_gateway_cut_reply(request: LLMRequest, resp: LLMResponse, *, role: str, 
     (``LLMClient._call_key_logged``): nobody else sees that reply. Written fire-and-forget before the retry is sent
     (``call_log.cut_reply_row``: status truncated, ``budget_cut: true``, ``gateway_attempt: true``, no ok-rate key).
     Never raises."""
-    from .call_log import _in_background, cut_reply_row, record_calls
+    from .call_log import cut_reply_row, record_gateway_billed
     try:
         scope = _ATTEMPT_SCOPE.get()
         row = cut_reply_row(resp, stage=request.stage or "unstaged", role=role, max_tokens=max_tokens,
                             retry_max_tokens=retry_max_tokens, quality_signal_extra=extra,
                             is_shadow=bool(scope.extra.get("shadow")) if scope is not None else None)
-        _in_background(record_calls, {"rows": [row]})
+        record_gateway_billed([row])
     except Exception as e:  # noqa: BLE001 — a log write never breaks the call it records
         logger.warning("llm_gateway_cut_reply_log_failed", stage=request.stage, error=str(e)[:200])
 
