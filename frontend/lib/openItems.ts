@@ -36,8 +36,9 @@ export interface TodayText {
   open: string;
   /** The name of the unread alerts row. */
   alerts: string;
-  /** AA-1428: the name of the tour sync row. */
+  /** AA-1428: the name of the tour sync row while checks fail, and while nothing has been proved for too long. */
   tourSync: string;
+  tourSyncUnproven: string;
 }
 
 /** The band of a tile (or of an item of that tile). */
@@ -108,15 +109,18 @@ function shownTiles(summary: MyWorkSummary, statusSource: boolean): ReturnType<t
     && !(statusSource && tile.key === STATUS_REPLACES_TILE));
 }
 
-/** AA-1428: one Do row while the newest tour sync check fails, counted (the tech lead's work); never for the business
- *  owner. The link opens the section Tour sync of Data coverage. */
+/** AA-1428: one Do row while the newest tour sync check fails (counted by its failing checks), or while no check has
+ *  proved anything for too long (one thing to look at); the tech lead's work, never for the business owner. The link
+ *  opens the section Tour sync of Data coverage. */
 function tourSyncRows(summary: MyWorkSummary, text: TodayText): NeedsRow[] {
   const s = summary.tour_sync;
-  if (!s || s.count <= 0 || hidesEngineering(summary) || !s.href.startsWith("/admin/")) return [];
-  return [{
-    kind: "queue", id: "tour_sync", source: "cis", band: "do", label: text.tourSync, count: s.count,
-    oldestAt: s.oldest_at ?? null, countsTowardTotal: true, href: s.href, actionLabel: text.open,
-  }];
+  if (!s || hidesEngineering(summary) || !s.href.startsWith("/admin/")) return [];
+  const row = (label: string, count: number, since: string | null | undefined): NeedsRow => ({
+    kind: "queue", id: "tour_sync", source: "cis", band: "do", label, count, oldestAt: since ?? null,
+    countsTowardTotal: true, href: s.href, actionLabel: text.open,
+  });
+  if (s.count > 0) return [row(text.tourSync, s.count, s.oldest_at)];
+  return s.unproven_since ? [row(text.tourSyncUnproven, 1, s.unproven_since)] : [];
 }
 
 function alertsRow(alerts: NonNullable<MyWorkSummary["alerts"]>, text: TodayText): NeedsRow {

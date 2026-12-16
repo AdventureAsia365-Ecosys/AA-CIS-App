@@ -85,6 +85,7 @@ function TodayList({ data, failed, onRetry, platform }: {
     open: t("open"),
     alerts: t("alertsUnread"),
     tourSync: t("tourSync"),
+    tourSyncUnproven: t("tourSyncUnproven"),
   }, { statusSource: platform.on });
   const rows = cis && [...cis, ...platformRows(platform.data?.verdict, { label: t("platformNeedsYou"), open: t("open") })];
   const sources = [cisSource(data, failed, onRetry), ...(platform.source ? [platform.source] : [])];

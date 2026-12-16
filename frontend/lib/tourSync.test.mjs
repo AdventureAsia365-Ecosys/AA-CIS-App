@@ -42,7 +42,8 @@ test("a tour example opens the tour, another id is text", () => {
   assert.equal(say(CHECKS[0], "en"), "a_fine.");
 });
 
-const TEXT = { queueLabel: (k) => k, open: "Open", alerts: "alerts", tourSync: "Tours out of step" };
+const TEXT = { queueLabel: (k) => k, open: "Open", alerts: "alerts", tourSync: "Tours out of step",
+  tourSyncUnproven: "Not checked for too long" };
 const SUMMARY = { role: "admin", tiles: [], generated_at: "2026-12-17T00:00:00Z", viewer: { is_business_owner: false } };
 
 test("Today shows the failing checks as one counted Do row that opens the section", () => {
@@ -51,6 +52,16 @@ test("Today shows the failing checks as one counted Do row that opens the sectio
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].band, rows[0].count, rows[0].countsTowardTotal, rows[0].href, rows[0].label],
     ["do", 3, true, "/admin/data-coverage#tour-sync", "Tours out of step"]);
+});
+
+test("Today says when no check has proved anything for too long; a failing check comes first", () => {
+  const since = "2026-12-14T02:00:00Z", href = `/admin/data-coverage#${TOUR_SYNC_ANCHOR}`;
+  const row = (tour_sync) => todayRows({ ...SUMMARY, tour_sync: { href, ...tour_sync } }, TEXT).map(
+    (r) => [r.label, r.count, r.oldestAt, r.countsTowardTotal]);
+  assert.deepEqual(row({ count: 0, unproven_since: since }), [["Not checked for too long", 1, since, true]]);
+  assert.deepEqual(row({ count: 2, oldest_at: "2026-12-13T02:00:00Z", unproven_since: since }),
+    [["Tours out of step", 2, "2026-12-13T02:00:00Z", true]]);
+  assert.deepEqual(row({ count: 0, unproven_since: null }), []);
 });
 
 test("no row when nothing fails, for the business owner, or for an answer of an older API", () => {
