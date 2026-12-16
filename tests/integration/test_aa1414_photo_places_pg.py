@@ -205,9 +205,10 @@ async def test_an_accepted_country_moves_the_photos_and_later_ones_follow(x):
     with pytest.raises(HTTPException) as gone:
         await x.answer(item, "dismiss")
     assert gone.value.status_code == 404
-    audit = await w.pool.fetchrow("SELECT actor, details::text AS d FROM acp_shared.audit_log WHERE action = "
-                                  "'photo_place.decided' ORDER BY created_at DESC LIMIT 1")
-    assert audit["actor"] == "admin:zz1414" and json.loads(audit["d"])["left_tour"] == 2
+    audit = await w.pool.fetch("SELECT actor, details::text AS d FROM acp_shared.audit_log WHERE action = "
+                               "'photo_place.decided' AND resource_id = $1", f"UZ:wrong_country:{item['label_key']}")
+    accepted = [(a["actor"], d["left_tour"]) for a in audit if (d := json.loads(a["d"]))["decision"] == "accept"]
+    assert accepted and set(accepted) == {("admin:zz1414", 2)}
 
     w.add(loop, f"{TAG} Copper Loop - 4 days", f"{TAG} Quillan Bay 3.jpg")
     await w.sync()
