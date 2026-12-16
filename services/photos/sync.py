@@ -330,6 +330,11 @@ SET_FOLDER_SQL = """UPDATE shared.place_photo SET drive_folder_id = $2, updated_
                      WHERE drive_file_id = $1 AND drive_folder_id IS NULL"""
 
 
+async def _fill_folder(conn, file_id: str, old: dict, folder_id: Optional[str], dry_run: bool) -> None:
+    if old and folder_id and not old.get("drive_folder_id") and not dry_run:
+        await conn.execute(SET_FOLDER_SQL, file_id, folder_id)
+
+
 def _renditions(row) -> dict:
     return {"s3_key_original": row["s3_key_original"], "s3_key_medium": row.get("s3_key_medium"),
             "s3_key_large": row["s3_key_large"], "s3_key_small": row["s3_key_small"], "width": row["width"],
@@ -581,8 +586,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
         modified, old = _ts(f.modified_time), existing.get(f.id) or {}
         action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
         if action is None:               # past the per-run cap or too large: no row yet, or the row as it is
-            if old and folder_id and not old.get("drive_folder_id") and not dry_run:
-                await conn.execute(SET_FOLDER_SQL, f.id, folder_id)
+            await _fill_folder(conn, f.id, old, folder_id, dry_run)
             continue
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
