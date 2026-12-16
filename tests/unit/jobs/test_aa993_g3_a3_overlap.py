@@ -23,6 +23,7 @@ from services.export import handler
 from services.jobs import a3_atomize_job
 from shared.jobs import queue, registry
 from shared.jobs.registry import JobContext
+from tests.unit.a3_fake_conn import atomize_conn
 
 TOUR_ID = "44444444-4444-4444-4444-444444444444"
 OTHER_TOUR = "55555555-5555-5555-5555-555555555555"
@@ -46,7 +47,7 @@ def _pool(conn):
 
 
 def _conn():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = []          # no fingerprint yet: every day is read
     conn.execute.return_value = "UPDATE 0"
     return conn

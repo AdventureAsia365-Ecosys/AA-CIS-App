@@ -383,6 +383,20 @@ COPY_SCORE_SQL = """
      LIMIT 1
 """
 
+# AA-1428 (S314): the repaired version still tells the facts of the version it was made from, so an open "source facts
+# changed" mark of that version (shared.source_change_mark, AA-1052) goes with it. object_created_at stays the time the
+# facts were read. A mark of another source kind describes another object and is not carried.
+CARRY_MARKS_SQL = """
+    INSERT INTO shared.source_change_mark
+        (object_kind, object_id, tour_id, source_kind, source_ref, reason, changed_at, object_created_at, job_id,
+         details)
+    SELECT m.object_kind, $2::uuid, m.tour_id, m.source_kind, m.source_ref, m.reason, m.changed_at,
+           m.object_created_at, m.job_id, m.details || jsonb_build_object('carried_from', $1::text)
+      FROM shared.source_change_mark m
+     WHERE m.object_kind = 's1' AND m.object_id = $1::uuid AND m.source_kind = 'raw_tour' AND m.cleared_at IS NULL
+    ON CONFLICT (object_kind, object_id, source_kind, source_ref) WHERE cleared_at IS NULL DO NOTHING
+"""
+
 # metadata keys of the served version that do not describe the new one
 _DROP_KEYS = ("final_contract", "final_contract_log", "s1_job_id") + LINEAGE_KEYS
 
@@ -428,6 +442,7 @@ async def insert_recomposed_version(conn, decision: dict, kind: Kind = RECOMPOSE
                                  *_optional_values(decision, kind))
     await conn.execute(COPY_SCORE_SQL, decision["version_id"], new_id,
                        json.dumps(list(decision.get("failure_codes") or [])), kind.writer)
+    await conn.execute(CARRY_MARKS_SQL, decision["version_id"], new_id)
     # AA-1047 W1: the final contract of the stored recompose version (report mode, never raises)
     await record_s1_exit(conn, new_id, rc.EXIT, actual="approved")
     logger.info("s1_recompose_version_inserted", tour_id=decision["tour_id"], version_id=new_id,

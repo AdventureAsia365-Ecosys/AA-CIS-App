@@ -43,6 +43,7 @@ from pydantic import BaseModel
 
 from api.routers.admin import verify_admin_secret
 from api.routers.auth import verify_tenant_jwt
+from services.acp_contract.served_version import NOTES_WITH_MARK, NOTES_WITHOUT_MARK
 from services.acp_shared.atom_constants import THIN_TRIP_ATOM_MIN
 
 # AA-882 (GĐ3): staff_policy_if_staff narrows the staff calls (X-Admin-Secret) by role, per
@@ -446,6 +447,8 @@ async def patch_atom(
 
     if body.deleted is not None:
         _set("deleted", body.deleted)
+        # AA-1428: a staff delete is marked on the atom, so the next atomize of the tour does not bring it back
+        sets.append(f"human_seam_notes = {NOTES_WITH_MARK if body.deleted else NOTES_WITHOUT_MARK}")
     if body.text is not None:
         _set("text", body.text)
     sets.append("updated_at = now()")

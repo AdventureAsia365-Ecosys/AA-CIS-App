@@ -26,6 +26,7 @@ import pytest
 
 from services.acp_contract import a3_atomize
 from services.acp_shared.atom_extraction import SYSTEM_PROMPT as _SYSTEM_PROMPT
+from tests.unit.a3_fake_conn import atomize_conn
 
 TOUR_ID = "44444444-4444-4444-4444-444444444444"
 VERSION_ID = "77777777-7777-7777-7777-777777777777"
@@ -46,7 +47,7 @@ def _pool_ctx(conn):
 
 
 def _fake_conn():
-    conn = AsyncMock()
+    conn = atomize_conn()
     conn.fetch.return_value = []  # no fingerprints cached -> the one day is read
     return conn
 

@@ -80,7 +80,9 @@ REVIEW_SQL = f"""
      ORDER BY c.name, l.photos DESC, l.folder_path, l.drive_folder_id
      LIMIT $3 OFFSET $4"""
 COUNTS_SQL = f"SELECT count(*) AS folders, coalesce(sum(l.photos), 0) AS photos {_FROM} {_QUEUE}"
+# The run an administrator asked for; the automatic recheck after a place build (payload.trigger, AA-1428) is not one.
 ACTIVE_JOB_SQL = """SELECT id::text AS id, status FROM shared.job WHERE kind = $1 AND status IN ('queued', 'running')
+                       AND NOT payload ? 'trigger'
                      ORDER BY created_at DESC LIMIT 1"""
 
 
@@ -202,7 +204,8 @@ class MatchRequest(BaseModel):
     dry_run: bool = True             # DRY RUN by default: the folders that would change, nothing written
     source_id: Optional[str] = None  # one Drive source (active or not)
     country: Optional[str] = None    # or one country; neither = every active source
-    parts: list[Literal["folders", "places", "flags"]] = ["folders"]   # places and flags need linked folders
+    # places and flags need linked folders; recheck: the automatic places after the tours' places changed (AA-1428)
+    parts: list[Literal["folders", "places", "flags", "recheck"]] = ["folders"]
 
 
 @router.post("/match", summary="Enqueue a photo_match job (folders to tours, photos to places, wrong countries)")

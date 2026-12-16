@@ -231,7 +231,7 @@ class _JobPool:
             return "SELECT 1"
         if "shared.destinations d SET cover_image_url" in sql:
             self.cover_fills += 1
-            return "UPDATE 1"
+            return "UPDATE 0" if "cover_image_url = NULL" in sql else "UPDATE 1"    # AA-1428: the emptied covers
         raise AssertionError(sql)
 
     def _apply(self, ids, dests, tours):

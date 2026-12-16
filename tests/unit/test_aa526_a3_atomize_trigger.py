@@ -31,6 +31,7 @@ import pytest
 
 from services.acp_contract.a3_atomize import _llm_log_tenant_id
 from services.export import handler as export_handler
+from tests.unit.a3_fake_conn import atomize_conn
 
 
 @pytest.fixture(autouse=True)
@@ -77,7 +78,7 @@ class TestAtomizeForPlatformScope:
         days = parse_canonical_itinerary_days(row["itinerary_source"])
         assert days  # sanity — real parse, not empty
 
-        conn = AsyncMock()
+        conn = atomize_conn()
         conn.fetch.return_value = []  # atomize_day_fingerprint: nothing cached yet
         conn.execute = AsyncMock(return_value="UPDATE 0")
         ctx = AsyncMock()
@@ -107,7 +108,7 @@ class TestAtomizeForPlatformScope:
     async def test_atomize_whole_tour_legacy_succeeds_for_platform_scope(self):
         from services.acp_contract import a3_atomize
 
-        conn = AsyncMock()
+        conn = atomize_conn()
         conn.fetchval.return_value = None  # no prior source_hash
         conn.execute = AsyncMock()
         ctx = AsyncMock()

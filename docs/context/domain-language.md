@@ -200,6 +200,10 @@ reasons `version_approved` / `version_rejected` / `version_edited` / `approval_s
 `tripplanner_purge:tenant_text:<reason>:<ref>`), enqueued best effort by `PATCH /v1/tours/versions/{id}` and by an
 approved change of `cis.content.t2_requires_agency_approval`; no outbox row and no sweep (TripPlanner's own 30-minute
 bound covers a lost one). TripPlanner drops the agency's cache tag `tp-tenant:<tenant id>`.
+AA-1428 (S314): a catalogue change without a lifecycle event (a new text of a tour that stays live, a new tour graph,
+photos that moved) queues ONE shared job with payload `catalog_text: {reason}` (`master_published`, `graph_built`,
+`photos_changed`, `manual`): it starts 3 minutes after the last change, at most 20 after the first, so a wave of 200
+tours sends a handful of notices. On the wire it is the `tenant_text` notice with `tenant_id` null (the whole catalogue).
 Tenant fan-out (AA-1039 R6, root ADR 0019 d20; CIS 360): every `retired` / `restored` event also gets one
 `tour_retirement_fanout` job (`services/tour_lifecycle/fanout.py`, `services/jobs/tour_retirement_jobs.py`; same
 after-commit enqueue + 2 h sweep). `retired`: each live post of the key's tours gets a `tour_retired` row in

@@ -4,7 +4,8 @@ country (services/photos/photo_places.py), from what is in the database. No Driv
 
 Payload: {"dry_run": bool (default TRUE: counts and the folders that would change, nothing written),
           "source_id": uuid | None, "country": str | None (the country's name; neither = every active source),
-          "parts": a list of "folders", "places", "flags" (default ["folders"])}
+          "parts": a list of "folders", "places", "flags", "recheck" (default ["folders"]),
+          "trigger"?: "after_places" (the automatic recheck)}
 
 The first apply of a source writes its link rows; only then does the photo_sync use the score for it (the
 bootstrap gate: an unreviewed scorer never reaches the photos on a night run). In that first run a folder whose photos
@@ -22,6 +23,12 @@ the others), on the tours the photos have now: in a dry run together with ``fold
 Each is its own transaction after the folders. Result (``places``): counts per source and the distinct answers,
 questions and flags, to read before the apply.
 
+``recheck`` (AA-1428) looks again at the automatic places of every tour photo after the tours' places were built again,
+and brings the stored place covers in line (services/photos/place_recheck.py). It always reads every linked source, and
+is the one part the system queues by itself (trigger ``after_places``: after tour_graph_build and after a photo_sync
+that wrote); that run waits for a photo_sync instead of stopping, and queues the trip pages' purge when it changed
+something.
+
 The run stops (``stopped: photo_sync_running``) while a photo_sync is running. An apply is one transaction: the rows
 and the photos change together; a folder decided by a person meanwhile is skipped (``decided_meanwhile``).
 Result: folders and photos per source and state, and every folder that changes (``changes``) with its score and reason.
@@ -34,18 +41,20 @@ from typing import Any, Optional
 
 import structlog
 
-from shared.jobs.registry import JobContext, NonRetryable, job_kind
+from shared.jobs.registry import JobContext, NonRetryable, Reschedule, job_kind
 
 logger = structlog.get_logger()
 
 KIND = "photo_match"
 FOLDERS = "folders"
-PARTS = (FOLDERS, "places", "flags")
+RECHECK = "recheck"
+PARTS = (FOLDERS, "places", "flags", RECHECK)
 DEFAULT_PARTS = (FOLDERS,)
 FOLDERS_FIRST = "folders_first"
 ANSWERS_MAX = 1500   # technical-constant: keeps shared.job.result readable; answers_total is complete
 FOLDERS_MISSING = "folders_missing"
 CHANGES_MAX = 1000   # technical-constant: keeps shared.job.result readable; changes_total is complete
+SYNC_WAIT_SECONDS = 300   # technical-constant: the automatic run looks again every 5 minutes while a sync runs
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
 SOURCES_SQL = """
     SELECT s.id::text AS source_id, s.label, s.kind, s.supplier_hint, s.country_iso2, c.name AS country
@@ -207,32 +216,61 @@ async def _match_places(ctx: JobContext, conn, rows, parts: list[str], dry_run: 
     return res
 
 
-@job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=300, background=True)
-async def run(ctx: JobContext) -> dict:
+async def _recheck(ctx: JobContext, conn, dry_run: bool) -> dict:
+    """The ``recheck`` part; an apply that changed a photo or a cover drops the trip pages' cache."""
+    from services.jobs.tripplanner_purge_job import enqueue_catalog_text
+    from services.photos.place_recheck import recheck
+
+    await ctx.progress(phase="recheck")
+    res = await recheck(conn, dry_run=dry_run)
+    if not dry_run and (any(res["written"].values()) or res["covers_changed"]):
+        res["purge_job"] = await enqueue_catalog_text(conn, reason="photos_changed", created_by=KIND)
+    return res
+
+
+async def _sync_blocks(ctx: JobContext, res: dict) -> bool:
+    """A photo_sync is running: the run an administrator asked for stops, the automatic one looks again later."""
+    if not await ctx.pool.fetchval(SYNC_RUNNING_SQL):
+        return False
+    if (ctx.payload or {}).get("trigger"):
+        raise Reschedule(SYNC_WAIT_SECONDS, reason="photo_sync_running")
+    res["stopped"] = "photo_sync_running"
+    ctx.set_result(res)
+    return True
+
+
+async def _match_sources(ctx: JobContext, conn, payload: dict, parts: list[str], dry_run: bool, res: dict) -> None:
+    """The ``folders``, ``places`` and ``flags`` parts over the Drive sources of this run."""
     from services.photos import folder_links as FL
 
+    rows = await conn.fetch(SOURCES_SQL, payload.get("source_id"), payload.get("country"))
+    if not rows:
+        raise NonRetryable("no Drive source with photos for this source_id / country")
+    sources = {r["source_id"]: FL.Source(r["source_id"], r["kind"], r["country_iso2"].strip(), r["country"],
+                                         r["supplier_hint"]) for r in rows}
+    if FOLDERS in parts:
+        res.update(await _match_folders(ctx, conn, rows, sources, dry_run))
+    others = [p for p in parts if p not in (FOLDERS, RECHECK)]
+    if others:
+        res["places"] = await _match_places(ctx, conn, rows, others, dry_run)
+
+
+@job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=300, background=True)
+async def run(ctx: JobContext) -> dict:
     payload = ctx.payload or {}
     dry_run, parts = _flag(payload, "dry_run", True), _parts(payload)
     res: dict[str, Any] = {"dry_run": dry_run, "parts": parts, "source_id": payload.get("source_id"),
                            "country": payload.get("country"), "stopped": None}
-    if await ctx.pool.fetchval(SYNC_RUNNING_SQL):
-        res["stopped"] = "photo_sync_running"
-        ctx.set_result(res)
+    if await _sync_blocks(ctx, res):
         return res
     async with ctx.pool.acquire() as conn:
-        rows = await conn.fetch(SOURCES_SQL, payload.get("source_id"), payload.get("country"))
-        if not rows:
-            raise NonRetryable("no Drive source with photos for this source_id / country")
-        sources = {r["source_id"]: FL.Source(r["source_id"], r["kind"], r["country_iso2"].strip(), r["country"],
-                                             r["supplier_hint"]) for r in rows}
-        if FOLDERS in parts:
-            res.update(await _match_folders(ctx, conn, rows, sources, dry_run))
-        others = [p for p in parts if p != FOLDERS]
-        if others:
-            res["places"] = await _match_places(ctx, conn, rows, others, dry_run)
+        if parts != [RECHECK]:
+            await _match_sources(ctx, conn, payload, parts, dry_run, res)
+        if RECHECK in parts:
+            res["recheck"] = await _recheck(ctx, conn, dry_run)
     ctx.set_result(res)
     await ctx.progress(phase="done", changes=res.get("changes_total", 0))
     logger.info("photo_match_done", job_id=ctx.job_id, dry_run=dry_run, parts=parts,
                 changes=res.get("changes_total", 0), photos_moved=res.get("photos_moved", 0),
-                places=(res.get("places") or {}).get("written"))
+                places=(res.get("places") or {}).get("written"), recheck=(res.get("recheck") or {}).get("written"))
     return res
