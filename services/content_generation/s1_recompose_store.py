@@ -23,9 +23,11 @@ One run (``scripts/quality/recompose_masters.py``, CIS api container through ``t
 """
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 from collections import Counter
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
 import structlog
@@ -38,6 +40,23 @@ MASTER_TENANT = "00000000-0000-0000-0000-000000000001"   # aa_internal (admin_pi
 ACTOR = "system:recompose"
 RECOMPOSE, RESUME = "recompose", "resume"
 DUE = (RECOMPOSE, RESUME)
+
+
+@dataclass(frozen=True)
+class Kind:
+    """What tells one code-made version of a served Master from another (AA-1428: the copy repair shares this module).
+    ``lineage`` / ``stamp``: the metadata keys that name the served version and hold the run; ``optional_fields``: the
+    page fields the kind may write besides the itinerary and the SEO title / meta."""
+    lineage: str = "recompose_of"
+    stamp: str = "recompose"
+    writer: str = rc.WRITER
+    actor: str = ACTOR
+    optional_fields: tuple[str, ...] = ()
+
+
+RECOMPOSE_KIND = Kind()
+# every kind's keys: a new version names only the version it was made from itself
+LINEAGE_KEYS = ("recompose_of", "recompose", "copy_repair_of", "copy_repair")
 SOURCE_NOT_LIVE = "source_not_live"
 PENDING_REVIEW = "pending_review"
 NEWER_VERSION = "newer_version"
@@ -51,11 +70,14 @@ SETTLED_NEWER = ("hitl", "rejected")
 ACTIVE_JOB_KINDS = ("s1_rewrite", "a3_atomize", "revalidate", "llm_batch")
 
 
-def candidates_sql() -> str:
-    """The active Masters of the master tenant with their served version; ``$2`` = tour ids (NULL = every one)."""
+def candidates_sql(kind: Kind = RECOMPOSE_KIND) -> str:
+    """The active Masters of the master tenant with their served version; ``$2`` = tour ids (NULL = every one). The
+    ``newer_recompose_of`` column is the newest version's ``kind.lineage``."""
     from services.quality.final_contract_store import S1_ROW_COLUMNS, S1_ROW_FROM
     return f"""
-        SELECT pt.id::text AS published_tour_id, rt.exclusions, rt.group_size, rt.best_time_to_go,
+        SELECT pt.id::text AS published_tour_id, gc.mobile_card_text, pt.human_lock_at IS NOT NULL AS human_locked,
+               COALESCE(rt.entry_origin = 'manual', false) AS hand_made,
+               rt.exclusions, rt.group_size, rt.best_time_to_go,
                (rt.tour_id IS NOT NULL AND rt.source_status::text = 'active' AND rt.deleted_at IS NULL) AS source_live,
                EXISTS (SELECT 1 FROM silver_aa_internal.review_queue rq
                         WHERE rq.tour_id = gc.tour_id AND rq.review_status = 'pending') AS pending_review,
@@ -70,12 +92,12 @@ def candidates_sql() -> str:
           {S1_ROW_FROM}
           JOIN gold_aa_internal.published_tours pt ON pt.generated_content_id = gc.id
           LEFT JOIN LATERAL (
-              SELECT n.id, n.status, n.metadata->>'recompose_of' AS recompose_of,
+              SELECT n.id, n.status, n.metadata->>'{kind.lineage}' AS recompose_of,
                      -- a recompose version that was published once (then rolled back by a promote of the older
                      -- version): the stamp apply_one writes, the final contract of process_export step 5, or the
                      -- A3 job its step 3b enqueues (any of the three; the last two are best-effort writes)
-                     CASE WHEN n.metadata ? 'recompose_of' THEN (
-                         n.metadata->'recompose' ? 'published_at'
+                     CASE WHEN n.metadata ? '{kind.lineage}' THEN (
+                         n.metadata->'{kind.stamp}' ? 'published_at'
                          OR COALESCE(n.metadata->'final_contract_log', '[]'::jsonb)
                             @> '[{{"exit": "recompose", "actual": "published"}}]'::jsonb
                          OR EXISTS (SELECT 1 FROM shared.job aj
@@ -110,8 +132,8 @@ async def wave_set(conn, wave_id: str) -> tuple[Optional[list[str]], str]:
     return sorted(str(t) for t in row["expected"]), ""
 
 
-async def load(conn, tour_ids: Optional[list[str]]) -> list[Any]:
-    return list(await conn.fetch(candidates_sql(), MASTER_TENANT, tour_ids, list(ACTIVE_JOB_KINDS)))
+async def load(conn, tour_ids: Optional[list[str]], kind: Kind = RECOMPOSE_KIND) -> list[Any]:
+    return list(await conn.fetch(candidates_sql(kind), MASTER_TENANT, tour_ids, list(ACTIVE_JOB_KINDS)))
 
 
 # ── the decision (pure) ─────────────────────────────────────────────────────────────────────────────────────────
@@ -144,6 +166,24 @@ def tour_of(row: Any) -> dict:
                                      "best_time_to_go": _get(row, "best_time_to_go")})
 
 
+def standing(row: Any) -> tuple[str, str]:
+    """Why the Master's state holds a code-made version back, whatever its text: ("", "") when nothing does, (RESUME,
+    the written version's id) when one of THIS kind is written but was never published, else (a skip reason, "")."""
+    if not _get(row, "source_live"):
+        return SOURCE_NOT_LIVE, ""
+    if _get(row, "newer_id"):
+        if _get(row, "newer_recompose_of") == str(_get(row, "generated_content_id")) \
+                and _get(row, "newer_status") == "approved":
+            # published once, and the served version is this older one again: a person rolled it back. Never
+            # published: a run stopped between the insert and the publish
+            return (ROLLED_BACK, "") if _get(row, "newer_was_published") else (RESUME, str(_get(row, "newer_id")))
+        if _get(row, "newer_status") not in SETTLED_NEWER:
+            return NEWER_VERSION, ""
+    if _get(row, "pending_review"):
+        return PENDING_REVIEW, ""
+    return (JOB_ACTIVE, "") if _get(row, "job_active") else ("", "")
+
+
 def decide(row: Any, brand_words: list[str], *, include_human_edited: bool = False) -> dict:
     """One Master's decision: {tour_id, version_id, state, fields, changed, verdict, report, page?, failure_codes?}.
     ``state`` is RECOMPOSE / RESUME or a skip reason. Never raises (a failure is ``error``)."""
@@ -154,21 +194,11 @@ def decide(row: Any, brand_words: list[str], *, include_human_edited: bool = Fal
     def _skip(state: str) -> dict:
         return {**out, "state": state}
 
-    if not _get(row, "source_live"):
-        return _skip(SOURCE_NOT_LIVE)
-    if _get(row, "newer_id"):
-        if _get(row, "newer_recompose_of") == vid and _get(row, "newer_status") == "approved":
-            # published once, and the served version is this older one again: a person rolled the recompose back
-            if _get(row, "newer_was_published"):
-                return _skip(ROLLED_BACK)
-            # a recompose of THIS version written but never published (a run stopped between insert and publish)
-            return {**out, "state": RESUME, "new_version_id": str(_get(row, "newer_id"))}
-        if _get(row, "newer_status") not in SETTLED_NEWER:
-            return _skip(NEWER_VERSION)
-    if _get(row, "pending_review"):
-        return _skip(PENDING_REVIEW)
-    if _get(row, "job_active"):
-        return _skip(JOB_ACTIVE)
+    held, newer_id = standing(row)
+    if held == RESUME:
+        return {**out, "state": RESUME, "new_version_id": newer_id}
+    if held:
+        return _skip(held)
     md = rc._json(_get(row, "metadata"), {})
     if md.get("writer_version") != "v2":
         return _skip(rc.NOT_V2)
@@ -311,6 +341,8 @@ SERVED_SQL = """
      FOR UPDATE
 """
 
+# the page fields of $6..$11; NULL = the served version's own value
+OPTIONAL_FIELDS = ("name", "subtitle", "summary", "description", "highlights", "mobile_card_text")
 INSERT_VERSION_SQL = """
     INSERT INTO silver_aa_internal.generated_content (
         tour_id, tenant_id, version_num,
@@ -323,8 +355,9 @@ INSERT_VERSION_SQL = """
     )
     SELECT g.tour_id, g.tenant_id,
            (SELECT MAX(x.version_num) + 1 FROM silver_aa_internal.generated_content x WHERE x.tour_id = g.tour_id),
-           g.aa_name, g.aa_subtitle, g.aa_summary, g.aa_description, g.aa_highlights, $2,
-           g.mobile_card_text, $3, $4, g.seo_keywords_used, g.og_tags,
+           COALESCE($6::text, g.aa_name), COALESCE($7::text, g.aa_subtitle), COALESCE($8::text, g.aa_summary),
+           COALESCE($9::text, g.aa_description), COALESCE($10::jsonb, g.aa_highlights), $2,
+           COALESCE($11::text, g.mobile_card_text), $3, $4, g.seo_keywords_used, g.og_tags,
            g.model_editorial, g.model_schema, g.prompt_version, g.brand_rules_version,
            'approved'::content_status_enum, g.retry_count, $5::jsonb, g.fix_pass_applied, g.fix_pass_fields,
            g.requested_tier, g.fallback_used,
@@ -351,24 +384,32 @@ COPY_SCORE_SQL = """
 """
 
 # metadata keys of the served version that do not describe the new one
-_DROP_KEYS = ("final_contract", "final_contract_log", "s1_job_id")
+_DROP_KEYS = ("final_contract", "final_contract_log", "s1_job_id") + LINEAGE_KEYS
 
 
-def new_metadata(metadata: Any, decision: dict, at: str) -> dict:
-    """The served version's metadata for the recompose version: the writer's own keys kept (writer_version,
-    grounding, lineage: the narrative is the writer's), the contract log and the S1 job marker dropped, no model
-    cost, and the recompose stamp."""
+def new_metadata(metadata: Any, decision: dict, at: str, kind: Kind = RECOMPOSE_KIND) -> dict:
+    """The served version's metadata for the new version: the writer's own keys kept (writer_version, grounding,
+    lineage: the narrative is the writer's), the contract log and the S1 job marker dropped, the decision's model
+    cost (a recompose has none), and the stamp of the kind."""
     md = {k: v for k, v in rc._json(metadata, {}).items() if k not in _DROP_KEYS}
-    md.update(llm_cost_usd=0.0, recompose_of=decision["version_id"], writer=rc.WRITER,
-              recompose={"of": decision["version_id"], "writer": rc.WRITER, "at": at,
-                         "fields": list(decision.get("changed") or []),
-                         "verdict": decision.get("verdict"), "report": decision.get("report") or {}})
+    md.update({"llm_cost_usd": float(decision.get("cost_usd") or 0.0), kind.lineage: decision["version_id"],
+               "writer": kind.writer,
+               kind.stamp: {"of": decision["version_id"], "writer": kind.writer, "at": at,
+                            "fields": list(decision.get("changed") or []),
+                            "verdict": decision.get("verdict"), "report": decision.get("report") or {}}})
     return md
 
 
-async def insert_recomposed_version(conn, decision: dict) -> Optional[str]:
-    """The recompose version of one Master, in the caller's transaction: refuses (None) when the Master no longer
-    serves the decided version; else inserts the copy with the recomposed fixed fields, its score row (today's failure
+def _optional_values(decision: dict, kind: Kind) -> list[Optional[str]]:
+    """The INSERT's $6..$11: a field the kind may write and this decision changed, else None (copied as it is)."""
+    changed, page = decision.get("changed") or [], decision["page"]
+    values = [page.get(f) if f in kind.optional_fields and f in changed else None for f in OPTIONAL_FIELDS]
+    return [json.dumps(v, ensure_ascii=False) if isinstance(v, list) else v for v in values]
+
+
+async def insert_recomposed_version(conn, decision: dict, kind: Kind = RECOMPOSE_KIND) -> Optional[str]:
+    """The new version of one Master, in the caller's transaction: refuses (None) when the Master no longer serves
+    the decided version; else inserts the copy with the recomposed (or repaired) fields, its score row (today's failure
     codes) and the final contract record of exit ``recompose``. Returns the new version id."""
     import datetime
 
@@ -383,51 +424,53 @@ async def insert_recomposed_version(conn, decision: dict) -> Optional[str]:
     page = decision["page"]
     new_id = await conn.fetchval(INSERT_VERSION_SQL, decision["version_id"], page.get("itineraries"),
                                  page.get("seo_title"), page.get("seo_meta"),
-                                 json.dumps(new_metadata(metadata, decision, at), default=str))
+                                 json.dumps(new_metadata(metadata, decision, at, kind), default=str),
+                                 *_optional_values(decision, kind))
     await conn.execute(COPY_SCORE_SQL, decision["version_id"], new_id,
-                       json.dumps(list(decision.get("failure_codes") or [])), rc.WRITER)
+                       json.dumps(list(decision.get("failure_codes") or [])), kind.writer)
     # AA-1047 W1: the final contract of the stored recompose version (report mode, never raises)
     await record_s1_exit(conn, new_id, rc.EXIT, actual="approved")
     logger.info("s1_recompose_version_inserted", tour_id=decision["tour_id"], version_id=new_id,
-                recompose_of=decision["version_id"], fields=decision.get("changed"))
+                writer=kind.writer, made_from=decision["version_id"], fields=decision.get("changed"))
     return new_id
 
 
 Publish = Callable[..., Awaitable[dict]]
 
 
-async def _default_publish(version_id: str, **kw) -> dict:
+async def _default_publish(version_id: str, *, actor: str = ACTOR, **kw) -> dict:
     from services.export.handler import process_export
-    return await process_export(version_id, contract_exit=rc.EXIT, atomize_created_by=ACTOR, **kw)
+    return await process_export(version_id, contract_exit=rc.EXIT, atomize_created_by=actor, **kw)
 
 
 MARK_PUBLISHED_SQL = """
     UPDATE silver_aa_internal.generated_content
-       SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{recompose,published_at}', to_jsonb($2::text))
-     WHERE id = $1::uuid AND metadata ? 'recompose'
+       SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), ARRAY[$3::text, 'published_at'], to_jsonb($2::text))
+     WHERE id = $1::uuid AND metadata ? $3::text
 """
 
 
-async def mark_published(pool, version_id: str) -> None:
-    """Stamp ``metadata.recompose.published_at`` on a published recompose version, so a later run never resumes it
+async def mark_published(pool, version_id: str, kind: Kind = RECOMPOSE_KIND) -> None:
+    """Stamp ``metadata.<kind.stamp>.published_at`` on a published version of the kind, so a later run never resumes it
     after a rollback. Best-effort: the contract log and the A3 job of the publish say the same."""
     import datetime
     at = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     try:
         async with pool.acquire() as conn:
-            await conn.execute(MARK_PUBLISHED_SQL, version_id, at)
+            await conn.execute(MARK_PUBLISHED_SQL, version_id, at, kind.stamp)
     except Exception as e:  # noqa: BLE001
         logger.warning("s1_recompose_mark_published_failed", version_id=version_id, error_type=type(e).__name__)
 
 
-async def apply_one(pool, decision: dict, *, publish: Optional[Publish] = None) -> dict:
+async def apply_one(pool, decision: dict, *, publish: Optional[Publish] = None,
+                    kind: Kind = RECOMPOSE_KIND) -> dict:
     """Write and publish one due Master. {state: published | refused_moved | publish_failed, version_id?, ...}."""
-    publish = publish or _default_publish
+    publish = publish or functools.partial(_default_publish, actor=kind.actor)
     new_id = decision.get("new_version_id") if decision["state"] == RESUME else None
     if new_id is None:
         async with pool.acquire() as conn:
             async with conn.transaction():
-                new_id = await insert_recomposed_version(conn, decision)
+                new_id = await insert_recomposed_version(conn, decision, kind)
         if new_id is None:
             return {"state": "refused_moved"}
     try:
@@ -436,11 +479,12 @@ async def apply_one(pool, decision: dict, *, publish: Optional[Publish] = None) 
         logger.warning("s1_recompose_publish_failed", tour_id=decision["tour_id"], version_id=new_id,
                        error_type=type(e).__name__, error=str(e)[:200])
         return {"state": "publish_failed", "version_id": new_id, "error": type(e).__name__}
-    await mark_published(pool, new_id)
+    await mark_published(pool, new_id, kind)
     return {"state": "published", "version_id": new_id, "atomize_job_id": (res or {}).get("atomize_job_id")}
 
 
-__all__ = ["MASTER_TENANT", "ACTOR", "RECOMPOSE", "RESUME", "ROLLED_BACK", "candidates_sql", "wave_set", "load",
+__all__ = ["MASTER_TENANT", "ACTOR", "Kind", "RECOMPOSE_KIND", "standing", "RECOMPOSE", "RESUME",
+           "ROLLED_BACK", "OPTIONAL_FIELDS", "candidates_sql", "wave_set", "load",
            "decide", "pin_of", "summary", "apply_refusal", "report_lines", "sample_lines", "new_metadata",
            "insert_recomposed_version",
            "mark_published", "apply_one"]

@@ -413,10 +413,15 @@ def today_codes(stored: list[str], validate_today: list[str], writer_version: Op
     return sorted({c for c in stored if c not in hard} | set(validate_today))
 
 
-def _page_row(row: Any, page: dict, failure_codes: list[str]) -> dict:
+def _page_row(row: Any, page: dict, failure_codes: list[str], served: Optional[dict] = None) -> dict:
+    """``row`` with ``page`` in it. A narrative field is swapped only where it differs from ``served`` (a recompose
+    never changes one)."""
     out = {k: _get(row, k) for k in row.keys()} if hasattr(row, "keys") else dict(row)
     out.update(aa_itineraries=page.get("itineraries"), seo_title=page.get("seo_title"),
                seo_meta=page.get("seo_meta"), failure_codes=json.dumps(failure_codes))
+    for f in NARRATIVE_FIELDS if served is not None else ():
+        if page.get(f) != served.get(f):
+            out[f"aa_{f}"] = json.dumps(page[f], ensure_ascii=False) if isinstance(page[f], list) else page[f]
     return out
 
 
@@ -436,17 +441,18 @@ def contract_pair(row: Any, page: dict, new_page: dict, tour: dict, brand_words:
     new_codes = today_codes(stored_codes, validate_codes(new_page, tour, brand_words, wv), wv)
 
     def _rec(p: dict, codes: list[str]) -> dict:
-        inp = fc.s1_input_from_row(_page_row(row, p, codes), brand_forbidden_words=brand_words)
+        inp = fc.s1_input_from_row(_page_row(row, p, codes, served=page), brand_forbidden_words=brand_words)
         return fc.check_s1(inp, exit=EXIT, actual="approved").record()
 
     old, new = _rec(page, old_codes), _rec(new_page, new_codes)
     stored = (md.get("final_contract") or {}).get("verdict")
     rank = VERDICT_RANK.get
-    worse = (rank(new["verdict"], 9) > rank(old["verdict"], 9)
-             or (stored in VERDICT_RANK and rank(new["verdict"], 9) > rank(stored, 9))
-             or bool(set(blocks(new)) - set(blocks(old))))
+    worse_today = (rank(new["verdict"], 9) > rank(old["verdict"], 9)
+                   or bool(set(blocks(new)) - set(blocks(old))))
+    worse = worse_today or (stored in VERDICT_RANK and rank(new["verdict"], 9) > rank(stored, 9))
     policy = any(f.get("code") == fc.ELEPHANT_RIDING for f in (old.get("findings") or []) + (new.get("findings") or []))
-    return {"old": old["verdict"], "new": new["verdict"], "stored": stored, "worse": worse, "policy": policy,
+    return {"old": old["verdict"], "new": new["verdict"], "stored": stored, "worse": worse,
+            "worse_today": worse_today, "policy": policy,
             "old_blocks": blocks(old), "new_blocks": blocks(new), "new_failure_codes": new_codes}
 
 
