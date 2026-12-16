@@ -88,6 +88,12 @@ fires the check and none is an empty fact today.
 - `s1_recompose` skips these tours until they are repaired: their page today is worse than its stored verdict.
 - The migration-only PR of this slice registers the prompt version and the two settings: apply it before this code
   deploys.
+- **Two change-control components move, one per PR, and the orchestrator accepts each** (a lane never does): this PR
+  moves `prompt_registry` to `b9a8564d827f6ede` (the `s1_generate` v5 entry of `prompt_versions.json`), the
+  migration-only PR moves `gates`. Accepting one does not clear the other. Until then
+  `tests/unit/test_aa1052_change_control.py` fails two tests here. Accept after main, with the migration-only PR in it,
+  is merged into this branch: `python -m services.quality.change_control --accept prompt_registry --evidence ... --refs
+  AA-1428`. The evidence must say that v5 was not measured with a model (an `eval:` run id only if the eval has run).
 - To stop a check that misfires: Platform › Settings, set it to shadow (a second person approves, evidence required).
 - A tour held while the check was on enforce keeps its stored code after a switch to shadow, until it is validated again.
 - The prompt change was not measured with a model. After the deploy, run the R2 eval the runbook asks for, or count the
