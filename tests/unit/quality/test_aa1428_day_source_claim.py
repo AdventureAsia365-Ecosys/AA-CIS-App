@@ -44,6 +44,9 @@ BAD = _page(DENIAL)
     "Arrival in Ostley. Details of this day are not provided.",
     "The day is not described in the source.",
     "The supplier gives no daily schedule for the final day of the loop.",
+    # the sentence that was live on Dev on 16/12/2026 (S314): the first version of the pattern missed it
+    "The source gives no route details for this last day of the three-day tour.",
+    "The source gives no details for this day of the Harrow Ridge hike.",
     "The source gives no details or description of the route.",
     "The source gives no details beyond the title.",
     "The supplier does not provide a schedule for day 3, so the group follows the guide.",

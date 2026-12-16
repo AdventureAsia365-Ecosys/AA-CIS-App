@@ -39,7 +39,9 @@ _N = rf"(?:\d{{1,3}}|{'|'.join(sorted(_NUM_WORDS, key=len, reverse=True))})\b"
 # the whole day: "this day", "the final day of the trek", "day 3", "days 3 and 4"; never "the day's lunch", "day hike"
 _DAYS = (rf"(?:(?:this|the|that|each|every|these|those|both)\s+(?:(?:final|last|first|second|third|whole|entire|full)"
          rf"\s+)?days?\b(?:\s+{_N})?|days?\s+{_N}(?:\s*(?:[-–]|to\b|and\b|&)\s*(?:day\s+)?{_N})?)"
-         rf"(?!{_S}|-)(?:\s+of\s+(?:the|this)\s+\w+)?")
+         rf"(?!{_S}|-)(?:\s+of\s+(?:the|this|our|your)\s+(?:[\w'’]+(?:-\w+)*\s+){{0,3}}?"
+         r"(?:tour|trip|trek|trail|hike|walk|ride|journey|route|programme|program|itinerary|expedition|adventure|"
+         r"loop|circuit|crossing|traverse|stay)\b)?")
 _ROUTE = (r"(?:route|walk|trek|trail|hike|ride|stage|programme|program|schedule|plan|itinerary|activities)\b"
           rf"(?!{_S}|-)")
 _FOR_DAY = (rf"(?:\s+(?:for|of|on|about|regarding)\s+"
