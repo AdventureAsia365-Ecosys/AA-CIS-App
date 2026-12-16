@@ -69,7 +69,8 @@
   that promises a meal the exclusions leave out for the whole tour ("plus lunch", `services/quality/meal_promise.py`) is
   recorded in `quality_shadow` as `INCLUSION_CONTRADICTED`, never a hold. On the S1 train either one sends the first
   draft back to the writer once. The meta call checks both; the S1 final contract, the Review Queue and the reviewer's
-  marks read the first.
+  marks read the first. Settings `cis.quality_modes.a1_source_wording` (enforce / shadow / off) and
+  `cis.quality_modes.a1_meal_promise` (redraft / shadow / off), read by `services/quality/copy_guard_modes.py`.
   Two written-day readers, on purpose (AA-1049 S273): `output_days` / `canonical_blocks` read only the canonical
   "Day N — Title" heading (S1's storage contract and its SQL twin); `written_day_numbers` reads any written form (the
   dash-fixed T2 "Day N: Title" / "Day N · Title", markdown or bold headings, a writer-JSON day list) and is the ONE

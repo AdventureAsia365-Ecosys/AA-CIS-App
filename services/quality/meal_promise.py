@@ -17,7 +17,8 @@ only when all of this holds:
    not included are right.
 
 A warning, not a block (``content_generation.copy_guards``): the rule found 2 of 929 live tours, both right. That is
-too few to show the precision a hard code needs (D5: 0.70 with the Wilson bound).
+too few to show the precision a hard code needs (D5: 0.70 with the Wilson bound). What a finding does is the setting
+``cis.quality_modes.a1_meal_promise``, read by the caller.
 """
 from __future__ import annotations
 

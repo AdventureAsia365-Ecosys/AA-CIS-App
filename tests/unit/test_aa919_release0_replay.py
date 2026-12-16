@@ -21,6 +21,9 @@ words). Only the 20 T9 blog user prompts change (t9-blog-fake-00..19); every sys
 prompts keep their pins.
 Regenerated AA-1077 round 2 (S278, t9_write v7): the block carries the section plan and the never-mention rule. Only
 the 20 T9 blog user prompts change again; with the v6 block put back they give the previous pins.
+Regenerated AA-1428 (S314, s1_generate v5): the S1 writer's rule 8 names an excluded meal and rule 10 asks for the
+page's own voice. Only the 20 A1 system prompts change (a1-fake-00..19); every user prompt and the other 60 system
+prompts keep their pins.
 """
 from __future__ import annotations
 

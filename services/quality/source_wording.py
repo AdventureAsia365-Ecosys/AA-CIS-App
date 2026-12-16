@@ -12,11 +12,15 @@ Refused (``find``):
   does not state ...", "the source's note lists ...";
 * the same for a fact sheet, brochure, overview or tour description, and, with fewer verbs, for the supplier, operator,
   provider or vendor: those also name people who do things ("the operator provides helmets" is copy);
-* a fact line with no value ("Distance: not stated").
+* a fact line with no value ("Distance: not stated"). ``without_empty_facts`` takes such a fact out of a source line
+  that code copies into the page (``s1_writer_v2.source_fact_lines``), so code never writes what this refuses.
 
 Not refused: the source of something ("the source of the Mekong", "a hot spring source", "no water source") and what a
 page that speaks of one says about it ("the source has a small shrine"), the operator's office, a named operator, "the
-itinerary lists" (the reader holds the itinerary), "birds listed include".
+itinerary lists" (the reader holds the itinerary), "birds listed include", a thing the traveller does not get
+("Meals: not provided", "Lunch: not included").
+
+What a finding does is the setting ``cis.quality_modes.a1_source_wording``, read by the callers (``copy_guard_modes``).
 """
 from __future__ import annotations
 
@@ -52,6 +56,10 @@ _WHO_SAYS = r"(?:says?|said|states?|stated|specif(?:y|ies|ied))\b"
 _ADVERB = r"(?:\s+(?:also|only|itself|simply|further|highly|here|specifically|explicitly|generally|then|even))?"
 _NOT = r"(?:does|do|did)(?:\s+not|n['’]t)"
 
+# "Distance: not stated" at the start of a text, a line or a sentence. Never "not provided": the traveller does not get
+# it.
+_EMPTY_FACT = (r"(?:^|(?<=\n)|(?<=[.;] ))[ \t]*[A-Z][\w /-]{2,40}:[ \t]*(?:not|none|nothing)\s+"
+               r"(?:stated|specified|given|listed|mentioned)\b")
 _ALWAYS = tuple(re.compile(p, re.IGNORECASE) for p in (
     rf"\b(?:according\s+to|as\s+per|per|based\s+on)\s+{_SRC}(?!\s+of\b)(?!['’])",
     rf"{_SRC}(?:\s+{_NOT})?{_ADVERB}\s+{_WRITES}",
@@ -63,9 +71,9 @@ _ALWAYS = tuple(re.compile(p, re.IGNORECASE) for p in (
     rf"{_WHO}(?:\s+{_NOT})?{_ADVERB}\s+{_WHO_SAYS}",
     rf"\b(?:described|stated|listed|mentioned)\s+by\s+{_WHO}",
     r"\bthis\s+sheet\b",
-    r"(?:^|(?<=\n)|(?<=[.;] ))[ \t]*[A-Z][\w /-]{2,40}:[ \t]*(?:not|none|nothing)\s+(?:stated|specified|given|listed|"
-    r"provided|mentioned)\b",
+    _EMPTY_FACT,
 ))
+_EMPTY_FACT_CLAUSE_RE = re.compile(_EMPTY_FACT + r"(?:(?![.;](?:\s|$))[^\n])*[.;]?[ \t]*", re.IGNORECASE)
 _SOURCE_GIVES_RE = re.compile(rf"{_SRC}(?:\s+{_NOT})?{_ADVERB}\s+{_GIVES}", re.IGNORECASE)
 _IN_SOURCE_RE = re.compile(rf"\b(in|by|from)\s+{_SRC}(?!['’])(?!\s+(?:of|region|area|pools?|waters?|springs?|lakes?|"
                            r"river|glacier|stream|valley)\b)", re.IGNORECASE)
@@ -80,6 +88,12 @@ _CITED_RE = re.compile(
     r"rated|graded|quoted|highlighted|called|specified|shown|marked|known|options?|suggestions?|activit(?:y|ies)|"
     r"ideas|sights?|dishes|snacks|birds?|wildlife|fauna|address|details?)\b[^.;:!?\n]*$", re.IGNORECASE)
 _SENTENCE_END_RE = re.compile(r"[.!?;](?=\s)|\n")
+
+
+def without_empty_facts(line: str) -> str:
+    """``line`` without its facts that have no value ("Overnight: Ostley. Distance: not stated." keeps the first); ''
+    when nothing is left."""
+    return _EMPTY_FACT_CLAUSE_RE.sub("", line or "").strip()
 
 
 def _sentence_span(text: str, start: int, end: int) -> tuple[int, int]:

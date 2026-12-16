@@ -659,7 +659,7 @@ def _derive_field_failures(gc: dict, codes: list, extra_forbidden=None) -> list:
     from services.content_generation.seo_meta_utils import (
         SEO_META_MIN, SEO_META_MAX, SEO_META_FORBIDDEN, SEO_TITLE_MAX, meta_complete_sentence,
     )
-    from services.quality import source_wording
+    from services.quality import copy_guard_modes, source_wording
 
     seen = set(codes or [])
     meta = (gc.get("seo_meta") or "")
@@ -718,13 +718,14 @@ def _derive_field_failures(gc: dict, codes: list, extra_forbidden=None) -> list:
     if "FORBIDDEN_WORD" in seen:
         _words = list(dict.fromkeys(list(_VALIDATE_FORBIDDEN) + [
             w.lower().strip() for w in (extra_forbidden or []) if w and w.strip()]))
+        _names_source = copy_guard_modes.source_wording_mode() == copy_guard_modes.ENFORCE   # AA-1428
         for col in ("aa_name", "aa_subtitle", "aa_summary", "aa_description", "aa_highlights",
                     "aa_itineraries", "seo_title", "seo_meta"):
             val = gc.get(col)
             txt = (val if isinstance(val, str) else _json.dumps(val or "")).lower()
             hits = ([f"contains a forbidden word: '{w}'" for w in _words if has_word(txt, w)]
                     + [f"names its source text: '{s}'" for s in source_wording.sentences(
-                        {**gc, "aa_highlights": hl}.get(col))])   # AA-1428
+                        {**gc, "aa_highlights": hl}.get(col)) if _names_source])
             if hits:
                 add(col, "FORBIDDEN_WORD", hits[0])
 

@@ -368,12 +368,16 @@ def _forbidden(doc: dict, words: Iterable[str]) -> list[dict]:
 # ── S1 ────────────────────────────────────────────────────────────────────────────────────────────
 
 def _source_wording(content: dict) -> list[dict]:
-    """AA-1428: sentences that name the text the page was written from, under the code validate fires for them."""
+    """AA-1428: sentences that name the text the page was written from, under the code validate fires for them. The
+    setting of the check decides: enforce blocks, shadow is a warn (recorded only), off finds nothing."""
+    from services.quality import copy_guard_modes as modes
     from services.quality import source_wording
 
-    hits = source_wording.find(content)
-    return [finding("FORBIDDEN_WORD", BLOCK, class_id="lexicon.forbidden", field_name=hits[0]["field"],
-                    detail=f"names its source: {hits[0]['sentence']}"[:300], count=len(hits))] if hits else []
+    mode = modes.source_wording_mode()
+    hits = source_wording.find(content) if mode != modes.OFF else []
+    return [finding("FORBIDDEN_WORD", BLOCK if mode == modes.ENFORCE else WARN, class_id="lexicon.forbidden",
+                    field_name=hits[0]["field"], detail=f"names its source: {hits[0]['sentence']}"[:300],
+                    count=len(hits))] if hits else []
 
 
 # The day-oracle codes the contract counts as blocking (the source-vs-output count and order); the departure title

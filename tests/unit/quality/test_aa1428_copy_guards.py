@@ -14,10 +14,12 @@ from services.content_generation import copy_guards
 from services.content_generation import graph as g
 from services.content_generation import s1_train
 from services.content_generation import s1_writer_v2 as v2
+from services.quality import copy_guard_modes as cgm
 from services.quality import final_contract as fc
 from services.quality import meal_promise as mp
 from services.quality import review_days as rd
 from services.quality import source_wording as sw
+from tests.unit.settings_serve import serve
 
 NAMED = "The source rates the day as moderate."
 
@@ -102,9 +104,24 @@ def test_wording_that_names_the_source_text(text):
     "Harrow Pass, described as the highest motorable road, comes after lunch.",
     "According to legend, the temple was built over a lake.",
     "Meals: not included.",
+    # a thing the traveller does not get is a fact for the reader
+    "Meals: not provided.",
+    "Lunch: not provided.",
+    "Guide: not provided.",
+    "Overnight: Ostley. Bike helmet: none provided.",
 ])
 def test_wording_about_the_trip_passes(text):
     assert sw.spans(text) == [], text
+
+
+@pytest.mark.parametrize("line,kept", [
+    ("Meals: Not specified", ""), ("Distance: none stated.", ""), ("Walk: not given, about 3.5 km", ""),
+    ("Overnight: Ostley. Distance: not stated. Driving time: 3 hours.", "Overnight: Ostley. Driving time: 3 hours."),
+    ("Distance: not stated; Meals: not listed; Overnight: Ostley", "Overnight: Ostley"),
+    ("Meals: not provided", "Meals: not provided"), ("Meals: breakfast", "Meals: breakfast"), ("", ""),
+])
+def test_a_fact_with_no_value_is_taken_out_of_a_source_line(line, kept):
+    assert sw.without_empty_facts(line) == kept and sw.spans(kept) == []
 
 
 @pytest.mark.parametrize("field", sw.FIELDS)
@@ -258,6 +275,87 @@ def test_either_one_is_redrafted_once(summary, first, second):
              "quality_score": 10.0}
     assert s1_train.route_after_judge(state) == first
     assert s1_train.route_after_judge({**state, "retry_count": 1}) == second
+
+
+SOURCE_DAYS = ("Day 1: Ostley\nVisit the old fort.\nMeals: Not specified\nOvernight: Ostley. Distance: not stated.\n"
+               "Day 2: Fenmoor\nWalk round the lake.\nMeals: Not provided\nAccommodation: not given\n- Distance: None stated")
+
+
+def test_the_lines_code_copies_from_the_source_never_fire_the_guard():
+    """The S1 train drops the writer's fact lines and adds the source's own, so a redraft could never clear one."""
+    tour = {"name": "Ostley and Fenmoor", "duration": "2 days", "itineraries": SOURCE_DAYS}
+    facts = v2.build_fact_table(tour)
+    plan = v2.day_plan(tour)
+    assert plan["mode"] == "source_days"
+    page, report = s1_train.compose_itineraries(
+        [{"day": 1, "title": "Ostley", "body": "The group visits the old fort.\nMeals: not specified."},
+         {"day": 2, "title": "Fenmoor", "body": "The group walks round the lake."}], tour, facts, plan)
+    assert page.splitlines() == ["Day 1 — Ostley", "The group visits the old fort.", "Overnight: Ostley.", "",
+                                 "Day 2 — Fenmoor", "The group walks round the lake.", "Meals: Not provided"]
+    assert report["source_fact_lines"] == 2
+    state = _state(CLEAN)
+    state["generated"]["itineraries"] = page
+    assert "FORBIDDEN_WORD" not in g.validate_node(state)["failure_codes"]
+    assert not copy_guards.names_source(state)
+
+
+# ── the settings of the two checks ───────────────────────────────────────────────────────────────
+
+def _route(summary: str, retry_count: int = 0) -> str:
+    state = g.validate_node(_state(summary))
+    return s1_train.route_after_judge({
+        **state, "failure_codes": [c for c in state["failure_codes"] if c == "FORBIDDEN_WORD"], "quality_score": 10.0,
+        "retry_count": retry_count})
+
+
+def _readers(summary: str) -> dict:
+    """What each place that acts on the source wording says about a page."""
+    from api.routers.admin_pipeline._shared import _derive_field_failures
+
+    out = g.validate_node(_state(summary))
+    content = {"aa_summary": summary}
+    contract = fc.check_s1(fc.S1Input(content=_state(summary)["generated"], source=TOUR, writer_version="v2",
+                                      grounding_ran=True, quality_score=9.0), exit="done", actual="approved")
+    return {"validate": "FORBIDDEN_WORD" in out["failure_codes"], "feedback": "names the text" in str(out["feedback"]),
+            "recorded": [f["code"] for f in out["quality_shadow"] if f["detector"] == "source_wording"],
+            "block": "FORBIDDEN_WORD" in contract.codes(fc.BLOCK), "warn": "FORBIDDEN_WORD" in contract.codes(fc.WARN),
+            "marks": len(rd._forbidden_findings(content, [], "", [], frozenset())),
+            "queue": len(_derive_field_failures(content, ["FORBIDDEN_WORD"])),
+            "meta": any("names the text" in p for p in copy_guards.meta_problems(TOUR, {"seo_meta": summary}))}
+
+
+@pytest.mark.parametrize("mode,routes,want", [
+    ("enforce", ("retry", "hitl"), {"validate": True, "feedback": True, "recorded": [], "block": True, "warn": False,
+                                    "marks": 1, "queue": 1, "meta": True}),
+    ("shadow", ("done", "done"), {"validate": False, "feedback": False, "recorded": ["FORBIDDEN_WORD"], "block": False,
+                                  "warn": True, "marks": 0, "queue": 0, "meta": False}),
+    ("off", ("done", "done"), {"validate": False, "feedback": False, "recorded": [], "block": False, "warn": False,
+                               "marks": 0, "queue": 0, "meta": False}),
+])
+def test_every_reader_follows_the_source_wording_setting(mode, routes, want):
+    with serve({cgm.SOURCE_WORDING_KEY: mode}):
+        assert _readers(NAMED) == want
+        assert (_route(NAMED), _route(NAMED, 1)) == routes
+
+
+def test_a_word_of_the_forbidden_list_is_refused_in_every_mode():
+    """The setting is about the source wording only, never the forbidden words that share its code."""
+    word = g._VALIDATE_FORBIDDEN[0]
+    for mode in ("enforce", "shadow", "off"):
+        with serve({cgm.SOURCE_WORDING_KEY: mode}):
+            got = _readers(f"A {word} day at the abbey.")
+            assert got["validate"] and got["block"] and got["queue"] == 1, mode
+
+
+@pytest.mark.parametrize("mode,first,feedback,recorded", [
+    ("redraft", "retry", True, 1), ("shadow", "done", False, 1), ("off", "done", False, 0)])
+def test_every_reader_follows_the_meal_setting(mode, first, feedback, recorded):
+    with serve({cgm.MEAL_PROMISE_KEY: mode}):
+        out = g.validate_node(_state(MEAL))
+        assert ("a meal that is not included" in str(out["feedback"])) is feedback
+        assert len([f for f in out["quality_shadow"] if f["detector"] == "meal_promise"]) == recorded
+        assert bool(copy_guards.meta_problems(TOUR, {"seo_meta": MEAL})) is feedback
+        assert (_route(MEAL), _route(MEAL, 1)) == (first, "done")
 
 
 def test_the_meta_call_is_asked_again():

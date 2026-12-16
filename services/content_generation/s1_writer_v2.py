@@ -335,14 +335,18 @@ _MEAL_CODE_RE = re.compile(r"\(\s*((?:B|L|D|BB|HB|FB)(?:\s*[,/&]\s*(?:B|L|D)){0,
 
 def source_fact_lines(day_source: str) -> list[str]:
     """Verbatim fact lines of one source day ("Overnight: Phakding", "Meals: B, L"), plus a trailing meal code
-    "(B, L, D)" as "Meals: B, L, D". Order kept, duplicates dropped."""
+    "(B, L, D)" as "Meals: B, L, D". Order kept, duplicates dropped. A fact with no value ("Meals: Not specified") is
+    left out: validate refuses it, and no redraft can clear a line code writes (AA-1428)."""
+    from services.quality.source_wording import without_empty_facts
+
     out: list[str] = []
     for line in (day_source or "").splitlines():
         s = line.strip()
         if _FACT_LINE_RE.match(s) and len(s) <= 200:
             s = re.sub(r"^[-•*]\s*", "", s)
-            if s not in out:
-                out.append(s)
+            fact = without_empty_facts(s)
+            if fact and fact not in out:
+                out.append(fact)
         m = _MEAL_CODE_RE.search(s)
         if m:
             meal = "Meals: " + re.sub(r"\s*[,/&]\s*", ", ", m.group(1).upper())
