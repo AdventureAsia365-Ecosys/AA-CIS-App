@@ -153,6 +153,7 @@ class TestSegmentMatchingReadsByTourIdPlatformWide:
 
         conn = AsyncMock()
         conn.fetch.return_value = []  # no atoms for this tour -> early return
+        conn.transaction = MagicMock(return_value=AsyncMock())
         ctx = AsyncMock()
         ctx.__aenter__ = AsyncMock(return_value=conn)
         ctx.__aexit__ = AsyncMock(return_value=False)

@@ -222,7 +222,7 @@ async def test_thai_tour_does_not_land_in_or_relabel_the_india_segment():
     out = await _run(conn)
     new = _expected_remint(INDIA_ID, "thailand", 2)
     upserts = conn.rows("INSERT INTO acp_contract.atom_segment (")
-    members = conn.rows("INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) VALUES")
+    members = conn.rows("INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) SELECT")
     assert [r[0] for r in upserts] == [new]                     # India's row is never upserted
     assert upserts[0][3] is True                                # a fresh id: no row, no members yet
     assert members == [(new, THAI_ATOM)]
@@ -243,7 +243,7 @@ async def test_second_run_keeps_the_reminted_id():
     out = await _run(conn)
     upserts = conn.rows("INSERT INTO acp_contract.atom_segment (")
     assert [(r[0], r[3]) for r in upserts] == [(new, True)]     # claimed: its label may follow its atoms
-    assert conn.rows("INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) VALUES") == [
+    assert conn.rows("INSERT INTO acp_contract.atom_segment_member (segment_id, atom_id) SELECT") == [
         (new, THAI_ATOM)]
     assert out["reminted"] == 0 and conn.facts_queries == 0     # nothing unclaimed to look up
 

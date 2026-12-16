@@ -174,7 +174,8 @@ async def recompute_segment_score_route(tour_id: str, pool, *, log_tour_id: str 
     AA-1056 — `should_stop` / `on_stage` go to run_stages (the `recompute` job's cancel event and stage name)."""
     from services.recompute import TOUR_STAGES, RecomputeScope, run_stages
     from services.recompute.jev_scope import scope_enabled
-    scope = RecomputeScope(tour_id=tour_id, log_tour_id=log_tour_id, jev_changed_only=scope_enabled())   # AA-1083
+    scope = RecomputeScope(tour_id=tour_id, log_tour_id=log_tour_id, clear_brand_fit=True,   # AA-1428
+                           jev_changed_only=scope_enabled())   # AA-1083
     results = await run_stages(TOUR_STAGES, scope, pool=pool, progress=progress, should_stop=should_stop,
                                on_stage=on_stage)
     return {"segment": results["segment"], "ranking": results["score"], "route": results["route"],

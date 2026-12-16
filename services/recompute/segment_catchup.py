@@ -22,6 +22,7 @@ in the same pass):
      the tour's A3 lock taken without waiting (`a3_tour_lock`, max wait 0): a tour an `a3_atomize` job is working on is
      skipped (`busy`), that job runs its own segment step. A failure is counted per exception class and never fails the
      pass (the next pass tries again).
+     The stored brand-fit scores of the Segments a run changes go with its write (AA-1428).
 Cost: the same as the segment step of an atomize (Jev same-place pairs, mostly cached); no new LLM stage.
 The Segments the run touched are handed to `landing` (ctx.data `catchup_segment_ids`); brand-new ones are landed anyway
 (`questions_count IS NULL`).
@@ -123,7 +124,7 @@ async def run_segment_catchup(pool, *, max_tours: Optional[int] = None, scope_to
     for tour_id in chosen:
         try:
             async with a3_tour_lock(tour_id, poll_seconds=0, max_wait_seconds=0):
-                result = await run_segment_matching(tour_id, pool)
+                result = await run_segment_matching(tour_id, pool, clear_brand_fit=True)
         except TourLockTimeout:
             out["busy"] += 1
             continue
