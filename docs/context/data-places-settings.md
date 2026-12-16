@@ -101,7 +101,8 @@
   with the SKU of exactly one active tour (`raw_tours.sku`, compared trimmed and upper case; the SKU must end at a
   separator, so `BT-1` never matches `BT-12 …`) belongs to that tour, exactly; a SKU two active tours share is refused
   (reported as `sku_duplicate`, never matched). Only then, while the setting `cis.content.photo_sync.name_fallback` is
-  on (default, during the rename), the old name match (`match.match_folder` → `match_tour`). `place_photo.tour_match_rule`
+  on (default, during the rename), the old name match (`match.match_folder` → `match_tour`; AA-1414: never to
+  a same-named tour of another length, `services/photos/tour_length.py`). `place_photo.tour_match_rule`
   records `sku` / `name` (NULL = unmatched or set by hand); each `photo_sync` folder result carries the counts per rule,
   the active tours of the country without a SKU and `folder_report` (the folders still to rename), and
   `GET /admin/photos/sku-report` serves the same per country (Content › Photos › Import sheet). Most live tours have no
