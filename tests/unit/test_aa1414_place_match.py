@@ -79,6 +79,31 @@ def test_a_tour_that_goes_there_clears_the_photo(days, titles, covered):
     assert M.route_of(days, titles, HOME).covers(found) is covered
 
 
+@pytest.mark.parametrize("name,iso2,title,covered", [
+    ("Ormel Dunes.jpg", "CN", "Two Rivers", True),                      # a place name two countries have: the first
+    ("Ormel Dunes.jpg", "MN", "Two Rivers", True),                      # the second one
+    ("Ormel Dunes.jpg", "KH", "Two Rivers", False),
+    ("Ormel Dunes.jpg", HOME, "Uzbekistan and Mongolia", True),         # the second one, in the title only
+    ("Cambodia Vietnam border.jpg", "KH", "Two Rivers", True),
+    ("Cambodia Vietnam border.jpg", "VN", "Two Rivers", True),
+    ("Cambodia Vietnam border.jpg", "MN", "Two Rivers", False),
+])
+def test_a_label_of_two_countries_is_right_when_the_tour_goes_to_one_of_them(name, iso2, title, covered):
+    found = M.foreign(name, HOME, M.WorldIndex(ABROAD))
+    route = M.route_of([{"destination_id": "x", "name": "Other Town", "country_iso2": iso2}], [title], HOME)
+    assert route.covers(found) is covered
+    assert _plan(_photo(name), routes={"t1": route})[:2] == (
+        (PP.KEEP, "on_route") if covered else (PP.ASK, PP.WRONG_COUNTRY))
+
+
+def test_every_country_of_a_place_name_counts_not_only_the_places_offered():
+    many = [M.CatalogPlace(f"p{i}", "Ormel Dunes", c) for i, c in enumerate(["CN", "CN", "CN", "KH", "MN"])]
+    found = M.foreign("Ormel Dunes.jpg", HOME, M.WorldIndex(many))
+    assert len(found.candidates) == M.MAX_CANDIDATES and found.countries == {"CN", "KH", "MN"}
+    assert M.route_of([{"destination_id": "x", "name": "y", "country_iso2": "MN"}], [], HOME).covers(found)
+    assert M.route_of([], [], "CN").covers(M.Foreign("HK", ""))                    # sold with the tours of China
+
+
 def test_label_keys():
     key = M.label_key
     assert key("Velmora (2).jpg", "f1", HOME) == key("velmora_3.JPG", "f2", HOME) == "velmora"
@@ -86,6 +111,10 @@ def test_label_keys():
     assert key("IMG_1.jpg", "f1", HOME) == "- @ f1"
     assert key("Temple Maldives.jpg", "f1", HOME) == key("Temple Maldives 2.jpg", "f2", HOME) == "temple maldives"
     assert key("Temple Uzbekistan.jpg", "f1", HOME).endswith("@ f1")
+    for words in ("Sunset", "Happy guests", "Velmora"):                          # another country: another question
+        keys = {key(f"{words}{c}.jpg", "f1", HOME) for c in ("", " Maldives", " Cambodia")}
+        assert len(keys) == 3, keys
+        assert key(f"{words} Maldives 2.jpg", "f2", HOME) in keys
 
 
 # ── what a photo gets ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -169,9 +198,36 @@ def test_a_persons_answer_holds_for_the_label():
     assert _plan(_photo("Road to Velmora.jpg"), decided={key: decided})[0] == PP.FOLLOW
     for gone in (None, "deleted"):                                                   # the chosen place does not exist
         assert _plan(_photo("Road to Velmora.jpg"), decided={key: {**decided, "destination_id": gone}})[0] == PP.ASK
-    only_country = {"kind": PP.WRONG_COUNTRY, "state": PP.ACCEPTED, "destination_id": None}
+    only_country = {"kind": PP.WRONG_COUNTRY, "state": PP.ACCEPTED, "destination_id": None, "found_iso2": "MV"}
     key = (HOME, PP.WRONG_COUNTRY, "maldives")
     assert _plan(_photo("Maldives 3.jpg"), decided={key: only_country})[0] == PP.FOLLOW
+
+
+def test_an_answer_about_one_country_is_not_followed_for_another():
+    answers = [{"kind": PP.WRONG_COUNTRY, "state": PP.ACCEPTED, "destination_id": None},
+               {"kind": PP.WRONG_COUNTRY, "state": PP.DISMISSED, "destination_id": None}]
+    for a in answers:
+        decided = {(HOME, PP.WRONG_COUNTRY, "happy guests maldives"): {**a, "found_iso2": "MV"}}
+        assert _plan(_photo("Happy guests Maldives 2.jpg"), decided=decided)[0] == PP.FOLLOW
+        assert _plan(_photo("Happy guests Cambodia.jpg"), decided=decided)[:2] == (PP.ASK, PP.WRONG_COUNTRY)
+        # the same words are a place of another country now
+        decided = {(HOME, PP.WRONG_COUNTRY, "phon pelh"): {**a, "found_iso2": "VN"}}
+        assert _plan(_photo("phon pelh.jpg"), decided=decided)[:2] == (PP.ASK, PP.WRONG_COUNTRY)
+
+
+def test_following_an_answer_never_takes_a_photo_off_the_tour_a_person_gave_it():
+    """The answer was given for other photos of the label; only a person's answer for this photo does that."""
+    def follow(destination_id, state=PP.SET, **kw):
+        d = {"kind": PP.PLACE, "state": state, "destination_id": destination_id}
+        return _plan(_photo("Road to Velmora.jpg", **kw), decided={(HOME, PP.PLACE, "road to velmora"): d})[:2]
+    by_hand, asked = {"match_source": "manual"}, {"review_kind": PP.PLACE, "review_state": PP.OPEN,
+                                                  "review_label": "road to velmora"}
+    assert follow("phon")[0] == PP.FOLLOW                                            # on its tour by the matcher
+    assert follow("phon", **by_hand) == (PP.KEEP, "by_hand")
+    assert follow("phon", **by_hand, **asked) == (PP.CLOSE, "by_hand")
+    assert follow("phon", **by_hand, folder_state=fs.HAND)[0] == PP.FOLLOW           # with its folder
+    assert follow("misk", **by_hand)[0] == PP.FOLLOW                                 # the photo stays on its tour
+    assert follow(None, PP.DISMISSED, **by_hand)[0] == PP.FOLLOW
 
 
 def test_who_leaves_the_tour():

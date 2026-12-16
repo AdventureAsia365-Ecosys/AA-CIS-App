@@ -89,18 +89,19 @@ PHOTOS_SQL = """
      ORDER BY p.drive_source_id, p.folder_path, p.file_name, p.id"""
 
 # One question or followed decision per photo. A person's decision on the same label is never overwritten; a photo that
-# changed since it was read (another tour, a place, rejected) is left to the next run.
+# changed since it was read (another tour, a tour given by hand, a place, rejected) is left to the next run.
 SAVE_REVIEW_SQL = f"""
     INSERT INTO shared.photo_place_review AS r (photo_id, kind, label_key, source_country_iso2, found_country_iso2,
         suggested_destination_id, candidates, score, reason, state, decided_by, decided_at)
     SELECT x.id, x.kind, x.label_key, x.iso2, x.found, x.place, x.candidates::jsonb, x.score::numeric(4,3), x.reason,
            x.state, x.decided_by, x.decided_at
       FROM unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::uuid[], $7::text[], $8::float8[],
-                  $9::text[], $10::text[], $11::text[], $12::timestamptz[], $13::uuid[])
+                  $9::text[], $10::text[], $11::text[], $12::timestamptz[], $13::uuid[], $14::text[])
            AS x(id, kind, label_key, iso2, found, place, candidates, score, reason, state, decided_by, decided_at,
-                tour_id)
+                tour_id, match_source)
       JOIN shared.place_photo p ON p.id = x.id
-     WHERE p.tour_id IS NOT DISTINCT FROM x.tour_id AND p.destination_id IS NULL
+     WHERE p.tour_id IS NOT DISTINCT FROM x.tour_id AND p.match_source IS NOT DISTINCT FROM x.match_source
+       AND p.destination_id IS NULL
        AND p.status IN ('matched', 'unmatched')
      ORDER BY x.id
     ON CONFLICT (photo_id) DO UPDATE SET
@@ -180,7 +181,7 @@ class World:
 @dataclass
 class PhotoPlan:
     """What one photo gets. ``note`` says why nothing is done: has_place, decided, asked (the question is open
-    already), on_route (the tour goes to that country), by_hand (a person gave this photo its tour), waiting (the
+    already), on_route (the tour goes to that country), by_hand (a person gave this photo its tour alone), waiting (the
     folder's tour or the tour's places are not known yet), abroad / other_part (for the part that does not run now),
     nothing (a tour photo that names no place)."""
     photo: Mapping[str, Any]
@@ -242,6 +243,13 @@ def is_library(photo: Mapping) -> bool:
                                                    and photo["folder_reason"] == fs.LIBRARY)
 
 
+def set_alone(photo: Mapping) -> bool:
+    """A person gave this photo its tour, not with its folder: that person saw the photo. Only a person's own answer
+    takes it off the tour, never a flag or the answer somebody gave for other photos of the label."""
+    return bool(photo["tour_id"]) and photo["match_source"] == "manual" and (
+        photo["folder_state"], photo["folder_tour"]) != (fs.HAND, photo["tour_id"])
+
+
 def _judge_abroad(photo: Mapping, found: pm.Foreign, world: World) -> Optional[str]:
     """None: flag it. Else why not: its tour goes there, a person gave this photo its tour, or it is not known yet where
     the photo belongs."""
@@ -249,9 +257,8 @@ def _judge_abroad(photo: Mapping, found: pm.Foreign, world: World) -> Optional[s
         return "waiting"                           # a person is asked for the folder's tour first
     if not photo["tour_id"]:
         return None
-    if photo["match_source"] == "manual" and (photo["folder_state"], photo["folder_tour"]) != (
-            fs.HAND, photo["tour_id"]):
-        return "by_hand"                           # set alone, not with its folder: that person saw the photo
+    if set_alone(photo):
+        return "by_hand"
     route = world.routes.get(photo["tour_id"])
     if route is None:
         return "waiting"
@@ -295,13 +302,22 @@ def _decided_by_person(photo: Mapping) -> bool:
 
 
 def _followed(plan: PhotoPlan, world: World) -> Optional[dict]:
-    """The decision a person made for this label, when it can still be carried out (its place exists)."""
+    """The decision a person made for this label, when it can still be carried out (its place exists) and was about the
+    same country."""
     found = world.decided.get((plan.photo["iso2"].strip(), plan.kind or "", plan.label_key))
+    if found and plan.kind == WRONG_COUNTRY and (found["found_iso2"] or "").strip() != plan.found_iso2:
+        return None                           # the name is a place of another country now: not what was answered
     if not found or found["state"] == DISMISSED:
         return found
     if not found["destination_id"]:           # a country without a place, or a place that was deleted since
         return found if found["kind"] == WRONG_COUNTRY and found["state"] == ACCEPTED else None
     return found if found["destination_id"] in world.places else None
+
+
+def _loses_its_own_tour(photo: Mapping, decision: Mapping, world: World) -> bool:
+    """Following the decision would take a photo off the tour a person gave it alone."""
+    return decision["state"] != DISMISSED and set_alone(photo) and leaves_tour(
+        photo, world.places.get(decision["destination_id"] or ""), world.routes)
 
 
 def _same_question(plan: PhotoPlan) -> bool:
@@ -325,6 +341,8 @@ def plan_photo(photo: Mapping, world: World, parts: Iterable[str]) -> PhotoPlan:
         return plan
     if plan.action == ASK and plan.kind in kinds:
         plan.decision = _followed(plan, world)
+        if plan.decision and _loses_its_own_tour(photo, plan.decision, world):
+            return PhotoPlan(photo, CLOSE if asked else KEEP, "by_hand", label_key=plan.label_key)
         if plan.decision:
             plan.action = FOLLOW
         elif _same_question(plan):
@@ -378,7 +396,7 @@ def _review_args(plans: list[PhotoPlan]) -> list[list]:
         rows.append((p.photo["id"], p.kind, p.label_key, p.photo["iso2"].strip(), p.found_iso2, place,
                      json.dumps([candidate(c) for c in p.candidates], ensure_ascii=False), p.score, p.reason,
                      d["state"] if d else OPEN, d["decided_by"] if d else None, d["decided_at"] if d else None,
-                     p.photo["tour_id"]))
+                     p.photo["tour_id"], p.photo["match_source"]))
     return [list(c) for c in zip(*rows)]
 
 

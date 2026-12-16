@@ -222,6 +222,57 @@ async def test_an_accepted_country_moves_the_photos_and_later_ones_follow(x):
 
 
 @pytest.mark.asyncio
+async def test_the_same_words_about_two_countries_are_two_questions(x):
+    w = x.w
+    _loop, _tour, pictures = await _ready(x)
+    w.add(pictures, f"{TAG} pictures", "Happy guests Maldives.jpg", "Happy guests Cambodia.jpg")
+    await w.sync()
+    await w.match(parts=BOTH, dry_run=False)
+    cards = {i["found_country"]: i for i in (await x.listed())["items"]}
+    assert (cards["Maldives"]["photos"], cards["Cambodia"]["photos"]) == (1, 1)
+    await x.answer(cards["Maldives"], "dismiss")
+    w.add(pictures, f"{TAG} pictures", "Happy guests Maldives 2.jpg", "Happy guests Cambodia 2.jpg")
+    await w.sync()
+    later = (await w.match(parts=BOTH, dry_run=False))["places"]["written"]
+    assert (later["followed"], later["asked"]) == (0, 1)                 # "right here" changes no photo without a tour
+    assert (await x.question("Happy guests Maldives 2.jpg"))[1] == "dismissed"
+    assert (await x.question("Happy guests Cambodia 2.jpg"))[1] == "open"
+    await x.answer(next(i for i in (await x.listed())["items"] if i["found_country"] == "Cambodia"), "set",
+                   destination_id=x.ids[f"{TAG} Quillan Bay"])
+    assert (await x.photo("Happy guests Cambodia.jpg"))["place"] == f"{TAG} Quillan Bay"
+    assert (await x.photo("Happy guests Maldives.jpg"))["place"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_later_photo_a_person_gave_its_tour_stays_there(x):
+    """An answer about other photos of the label is not followed off a tour that a person gave this photo alone; a
+    person's own answer takes it off."""
+    w = x.w
+    loop, tour, _pictures = await _ready(x)
+    await w.match(parts=BOTH, dry_run=False)
+    card = next(i for i in (await x.listed("place"))["items"] if i["kind"] == "place")
+    done = await x.answer(card, "set", destination_id=x.ids[f"{TAG} Quillan Bay"])
+    assert (done["photos"], done["left_tour"]) == (1, 1)
+    alone, late, other = (f"Road to {TAG} Tolvina Caves {n}.jpg" for n in (2, 3, 4))
+    w.add(loop, f"{TAG} Copper Loop - 4 days", alone, late, other)
+    await w.sync()
+    await w.assign(alone, tour_id=tour)
+    await w.pool.execute("UPDATE shared.place_photo SET photo_kind = 'body', sort_order = 1 WHERE id = $1::uuid",
+                         await w.photo_id(alone))
+    async with w.pool.acquire() as conn:
+        plans, world = await PP.plan_sources(conn, [w.source], BOTH)
+        await w.assign(late, tour_id=tour)                               # between the plan and the write
+        assert (await PP.apply_plans(conn, plans, world))["followed"] == 1
+    assert _has(await x.photo(other), tour=None, place=f"{TAG} Quillan Bay")
+    for name in (alone, late):
+        assert _has(await x.photo(name), tour=tour, source="manual", status="matched", on_tour=True, place=None)
+    again = (await w.match(parts=BOTH, dry_run=False))["places"]
+    assert again["unchanged"]["by_hand"] == 2 and again["written"]["followed"] == 0
+    assert await w.pool.fetchval("SELECT photo_kind FROM shared.place_photo WHERE id = $1::uuid",
+                                 await w.photo_id(alone)) == "body"
+
+
+@pytest.mark.asyncio
 async def test_a_country_without_a_place_a_rejection_and_the_place_questions(x):
     w = x.w
     _loop, _tour, pictures = await _ready(x)
