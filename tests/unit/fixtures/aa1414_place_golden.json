@@ -8,7 +8,8 @@
  ],
  "abroad": [
   ["phon", "Phon Pelh", "KH", []], ["chaul", "Chaul Dok", "VN", []], ["river", "Yarrow River", "CN", []],
-  ["kesh", "Keshgarr", "CN", []], ["quay", "Harbour Quay of Tarn", "HK", []], ["market", "Night Market", "TH", []]
+  ["kesh", "Keshgarr", "CN", []], ["quay", "Harbour Quay of Tarn", "HK", []], ["market", "Night Market", "TH", []],
+  ["dune-a", "Ormel Dunes", "CN", []], ["dune-b", "Ormel Dunes", "MN", []]
  ],
  "labels": [
   ["Velmora (2).jpg", null, "auto", "velmora", "exact", null],
@@ -49,6 +50,10 @@
   ["Night Market.jpg", null, null, null],
   ["Khmer style gate.jpg", null, null, null],
   ["turkey dinner.jpg", null, null, null],
-  ["Harbour Quay of Tarn.jpg", "CN", "quay", "place_abroad"]
+  ["Harbour Quay of Tarn.jpg", "CN", "quay", "place_abroad"],
+  ["Ormel Dunes 4.jpg", "CN", "dune-a", "place_abroad"],
+  ["Ormel Dunes Mongolia.jpg", "MN", "dune-b", "country_name"],
+  ["Cambodia Vietnam border.jpg", "KH", null, "country_name"],
+  ["Uzbekistan Vietnam border.jpg", null, null, null]
  ]
 }
