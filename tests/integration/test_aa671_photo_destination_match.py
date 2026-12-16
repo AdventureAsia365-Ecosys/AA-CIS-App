@@ -184,16 +184,18 @@ async def _seed(c, *, tour, destination=None, source=None, match_source="auto", 
     return drive_id
 
 
-async def _sync(c, drive_id, *, tour, answer, keep=False, rematch=False):
+async def _sync(c, drive_id, *, tour, answer, keep=False, rematch=False, read=None):
     """One upsert as sync_folder sends it for an unchanged file (no download): $8 the folder's tour, $9 this run's
     destination answer, $10 the status from them, $19 keep the tour (manual / rejected row), $20 re-match, $24 the
     tour match rule (AA-1367, CIS 528), $25 / $26 the source and md5 (AA-1413, CIS 541),
-    $27 / $28 the match source and the Drive folder (AA-1414, CIS 548)."""
+    $27 / $28 the match source and the Drive folder, $29 / $30 the match source and tour the run read (AA-1414;
+    ``read``: they were others at the start of the run)."""
     from services.photos.sync import UPSERT_SQL
     status = "matched" if (tour or answer) else "unmatched"
+    read = read or await c.fetchrow("SELECT match_source, tour_id FROM shared.place_photo WHERE drive_file_id = $1", drive_id)
     await c.execute(UPSERT_SQL, drive_id, "root", "f", COUNTRY, "f", "p.jpg", "p", tour, answer, status,
                     None, None, None, None, None, None, None, None, keep, rematch, None, None, None,
-                    "sku" if tour else None, None, None, None, None)
+                    "sku" if tour else None, None, None, None, None, *(read or (None, None)))
     return await c.fetchrow("SELECT tour_id::text AS tour, destination_id::text AS dest, "
                             "destination_match_source AS source, status FROM shared.place_photo "
                             "WHERE drive_file_id = $1", drive_id)
@@ -251,6 +253,19 @@ async def test_sync_upsert_destination_rules(conn):
     d = await _seed(conn, tour=t1, source="manual", match_source="manual")
     got = await _sync(conn, d, tour=None, answer=y, keep=True)
     assert (got["tour"], got["dest"], got["source"]) == (t1, y, "auto")
+
+    # AA-1414: set to another tour by hand, or given back to the matcher, while the run was writing: this run's answer
+    # was read from the old tour's places, so the photo gets neither that tour nor that place, also on a re-match
+    for rematch in (False, True):
+        d = await _seed(conn, tour=t2, match_source="manual")
+        got = await _sync(conn, d, tour=t1, answer=x, read=("auto", t1), rematch=rematch)
+        assert tuple(got) == (t2, None, None, "matched")
+        d = await _seed(conn, tour=None, status="unmatched")
+        got = await _sync(conn, d, tour=t1, answer=x, read=("manual", t1), rematch=rematch)
+        assert tuple(got) == (None, None, None, "unmatched")
+        d = await _seed(conn, tour=t1, match_source="manual", status="rejected")
+        got = await _sync(conn, d, tour=t1, answer=x, read=("manual", t1), rematch=rematch)
+        assert tuple(got) == (t1, None, None, "rejected")
 
     # an empty destination is filled
     d = await _seed(conn, tour=t1)

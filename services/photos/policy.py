@@ -26,6 +26,8 @@ AA-1414 (CIS 549), how a photo folder is linked to a tour on its own (services/p
     cis.photos.match_auto_min                    the lowest score the matcher links a folder at without a person
     cis.photos.match_review_min                  the lowest score that still offers candidates to a person
     cis.photos.match_margin_min                  how far behind the second tour must be
+    cis.photos.match_code_name_min               the lowest name value of a folder that starts with a supplier's product
+                                                 code (below it: not in the catalogue, nobody is asked)
     cis.photos.match_weights                     what the name, the length, the supplier and the places count (sum 1)
     cis.photos.match_places_full_share           the share of photo labels among the tour's places that counts in full
 
@@ -55,10 +57,11 @@ DECODE_BUDGET_MB_KEY = "cis.photos.sync_decode_budget_mb"
 MATCH_AUTO_MIN_KEY = "cis.photos.match_auto_min"
 MATCH_REVIEW_MIN_KEY = "cis.photos.match_review_min"
 MATCH_MARGIN_MIN_KEY = "cis.photos.match_margin_min"
+MATCH_CODE_NAME_MIN_KEY = "cis.photos.match_code_name_min"
 MATCH_WEIGHTS_KEY = "cis.photos.match_weights"
 MATCH_PLACES_FULL_SHARE_KEY = "cis.photos.match_places_full_share"
-MATCH_KEYS: tuple[str, ...] = (MATCH_AUTO_MIN_KEY, MATCH_REVIEW_MIN_KEY, MATCH_MARGIN_MIN_KEY, MATCH_WEIGHTS_KEY,
-                               MATCH_PLACES_FULL_SHARE_KEY)   # CIS 549
+MATCH_KEYS: tuple[str, ...] = (MATCH_AUTO_MIN_KEY, MATCH_REVIEW_MIN_KEY, MATCH_MARGIN_MIN_KEY,
+                               MATCH_CODE_NAME_MIN_KEY, MATCH_WEIGHTS_KEY, MATCH_PLACES_FULL_SHARE_KEY)   # CIS 549
 WEIGHT_NAMES = ("name", "days", "supplier", "places")
 MEMORY_KEYS: tuple[str, ...] = (MAX_FILE_MB_KEY, DECODE_BUDGET_MB_KEY)   # CIS 544
 SCALE_KEYS: tuple[str, ...] = (MAX_PARALLEL_SOURCES_KEY, MAX_NEW_PER_RUN_KEY, WALK_MAX_DEPTH_KEY)
@@ -155,6 +158,7 @@ async def match_policy() -> MatchPolicy:
     return MatchPolicy(auto_min=float(await settings.aget(MATCH_AUTO_MIN_KEY)),
                        review_min=float(await settings.aget(MATCH_REVIEW_MIN_KEY)),
                        margin_min=float(await settings.aget(MATCH_MARGIN_MIN_KEY)),
+                       code_name_min=float(await settings.aget(MATCH_CODE_NAME_MIN_KEY)),
                        w_name=float(weights["name"]), w_days=float(weights["days"]),
                        w_supplier=float(weights["supplier"]), w_places=float(weights["places"]),
                        places_full_share=float(await settings.aget(MATCH_PLACES_FULL_SHARE_KEY)))

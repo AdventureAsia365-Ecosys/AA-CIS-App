@@ -104,6 +104,18 @@ def test_a_rejected_tour_is_never_offered_again():
     assert s.state != F.AUTO and "lake-9" not in [c.tour.tour_id for c in s.candidates]
 
 
+def test_a_product_code_folder_is_asked_about_from_the_setting_on():
+    """cis.photos.match_code_name_min decides it, match_review_min does not."""
+    name, tours = "ZQ-01 Copper Town Street Food - 1 day", [F.Tour("t1", "k1", ("Copper Town Food Walk",), 1, ISO2)]
+
+    def state(folder, **policy):
+        s = _decide([_folder(folder)], tours, policy=F.MatchPolicy(**policy))[f"zz-{folder}"]
+        return s.state, s.reason
+    assert state(name) == state(name, review_min=0.2) == (F.UNLINKED, F.R_NOT_IN_CATALOGUE)
+    assert state(name, code_name_min=0.5)[0] == F.REVIEW
+    assert state(name[6:]) == state(name[6:], code_name_min=1.0) and state(name[6:])[0] == F.REVIEW    # no code
+
+
 def test_a_sku_decides_before_any_score():
     tours = [F.Tour("t1", "k1", ("Copper Loop",), 4, ISO2, None, "ZQ-PBH-001"),
              F.Tour("t2", "k2", ("Misty Ridge",), 3, ISO2, None, "ZQ-PBH-002"),
@@ -165,7 +177,9 @@ async def test_the_policy_is_the_compiled_default_and_ignores_broken_weights(mon
     values[P.MATCH_WEIGHTS_KEY] = {"name": 5}
     assert await P.match_policy() == POLICY
     values[P.MATCH_AUTO_MIN_KEY] = 0.9
-    assert (await P.match_policy()).auto_min == 0.9
+    values[P.MATCH_CODE_NAME_MIN_KEY] = 0.7
+    policy = await P.match_policy()
+    assert (policy.auto_min, policy.code_name_min, policy.as_dict()["code_name_min"]) == (0.9, 0.7, 0.7)
 
 
 def test_the_golden_file_covers_every_band():

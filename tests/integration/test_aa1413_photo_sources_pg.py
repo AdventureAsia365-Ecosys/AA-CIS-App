@@ -77,7 +77,8 @@ async def _upsert(c, file_id, *, root, source, country="Vietnam", folder="Zz fol
     await c.execute(S.UPSERT_SQL, file_id, root, folder, country, folder, "zz.jpg", "zz", None, None, status,
                     large, "photos/zz/s.webp" if large else None, 10 if large else None, 10 if large else None,
                     99 if large else None, "e" * 64 if large else None, None, error, keep, False,
-                    "photos/zz/o.jpg" if large else None, None, None, None, source, md5, None, None)
+                    "photos/zz/o.jpg" if large else None, None, None, None, source, md5, None, None,
+                    None, None)
     return await c.fetchrow("SELECT drive_root_id, country, drive_source_id::text AS source, folder_path, status, "
                             "gone_at, md5 FROM shared.place_photo WHERE drive_file_id = $1", file_id)
 

@@ -8551,15 +8551,51 @@
      "what": "How sure the system must be before it links a photo folder to a tour without asking anyone.",
      "raise": "Fewer folders are linked automatically and more wait in the photo review list.",
      "lower": "More folders are linked automatically, and a photo may show on the wrong tour.",
-     "when": "Raise it if photos turn up on a wrong tour; lower it only after a check run (dry run) shows that the extra links are right.",
+     "when": "Raise it if photos turn up on a wrong tour; lower it in small steps, start a check run (dry run) right after saving, and set it back before the nightly photo sync if the extra links are wrong.",
      "example": "With the default of 0.80, a folder named like the tour and of the same length is linked, while a folder with a partly similar name waits for a person."
     },
     "vi": {
      "what": "Hệ thống phải chắc đến mức nào mới tự gắn một thư mục ảnh vào tour mà không hỏi ai.",
      "raise": "Ít thư mục được gắn tự động hơn và nhiều thư mục chờ trong danh sách duyệt ảnh hơn.",
      "lower": "Nhiều thư mục được gắn tự động hơn, và ảnh có thể hiện ở sai tour.",
-     "when": "Tăng nếu thấy ảnh nằm sai tour; chỉ giảm sau khi một lượt chạy thử (dry run) cho thấy các liên kết thêm là đúng.",
+     "when": "Tăng nếu thấy ảnh nằm sai tour; chỉ giảm từng bước nhỏ, chạy thử (dry run) ngay sau khi lưu, và trả lại giá trị cũ trước lượt đồng bộ ảnh ban đêm nếu các liên kết thêm bị sai.",
      "example": "Với mặc định 0,80, một thư mục trùng tên và cùng số ngày với tour được gắn, còn thư mục chỉ giống một phần tên thì chờ người xem."
+    }
+   }
+  },
+  {
+   "key": "cis.photos.match_code_name_min",
+   "app": "cis",
+   "area": "content",
+   "label": "Photo folders: name match needed after a product code",
+   "description": "A photo folder whose name starts with a supplier's product code (for example GB-01) is the folder of one product of that supplier, often one that is not in the catalogue. This is the lowest name match (0 to 1, the name part alone, not the whole score) the best tour must have before such a folder is linked or put in the photo review list. Under it, the folder is shown as not in the catalogue and nobody is asked. Other folders do not use this value. Read by services/photos/folder_score.py through services/photos/policy.py.",
+   "value_type": "numeric",
+   "unit": "score",
+   "min_value": 0,
+   "max_value": 1,
+   "allowed_values": null,
+   "default_value": 0.85,
+   "scope_kind": "platform",
+   "impact": "low",
+   "approval": "single",
+   "evidence_required": false,
+   "env_override": null,
+   "cache_s": 60,
+   "enforced": true,
+   "guide": {
+    "en": {
+     "what": "How close a tour's name must be before a photo folder that starts with a supplier's product code is linked to it or shown to a person.",
+     "raise": "Only folders named almost exactly like a tour are left, and the other product folders are set aside without asking anyone.",
+     "lower": "More product folders come to the review list, many of them for products that are not in the catalogue.",
+     "when": "Lower it if folders that start with a product code and do have a tour are listed as not in the catalogue; raise it if the review list fills up with products you do not sell.",
+     "example": "With the default of 0.85, a folder GB-01 Old Town Food Walk is compared with the tour Old Town Food Walk, while GB-02 Old Town by Night is set aside because no tour has a near name."
+    },
+    "vi": {
+     "what": "Tên tour phải gần đến mức nào thì một thư mục ảnh bắt đầu bằng mã sản phẩm của nhà cung cấp mới được gắn vào tour đó hoặc đưa cho người xem.",
+     "raise": "Chỉ còn những thư mục có tên gần như trùng với tour, các thư mục sản phẩm khác bị để riêng mà không hỏi ai.",
+     "lower": "Nhiều thư mục sản phẩm vào danh sách duyệt hơn, trong đó có nhiều sản phẩm không có trong danh mục.",
+     "when": "Giảm nếu thư mục bắt đầu bằng mã sản phẩm và thật ra có tour lại bị ghi là không có trong danh mục; tăng nếu danh sách duyệt đầy những sản phẩm mình không bán.",
+     "example": "Với mặc định 0,85, thư mục GB-01 Old Town Food Walk được so với tour Old Town Food Walk, còn GB-02 Old Town by Night bị để riêng vì không tour nào có tên gần giống."
     }
    }
   },
@@ -8640,7 +8676,7 @@
    "app": "cis",
    "area": "content",
    "label": "Photo folders: lowest score shown for review",
-   "description": "The lowest match score (0 to 1) at which a photo folder is put in the photo review list with its best tours. Under it, the folder is shown as having no tour in the catalogue and nobody is asked. Read by services/photos/folder_score.py through services/photos/policy.py.",
+   "description": "The lowest match score (0 to 1) at which a photo folder is put in the photo review list with its best tours. Under it, the folder is left without a tour and nobody is asked. A folder that starts with a supplier's product code must also reach the setting Photo folders: name match needed after a product code. Read by services/photos/folder_score.py through services/photos/policy.py.",
    "value_type": "numeric",
    "unit": "score",
    "min_value": 0.2,
@@ -8659,14 +8695,14 @@
      "what": "How close a tour must be before a person is asked whether a photo folder belongs to it.",
      "raise": "The review list gets shorter, and a folder whose name is very different from its tour is left without a tour silently.",
      "lower": "The review list gets longer, with more folders whose suggested tours are all wrong.",
-     "when": "Lower it if folders that do have a tour are listed as not in the catalogue; raise it if the review list is full of hopeless suggestions.",
+     "when": "Lower it if folders that do have a tour are left without one because their score is too low (for folders that start with a product code, change the product code setting instead); raise it if the review list is full of hopeless suggestions.",
      "example": "With the default of 0.45, a folder that shares two telling words with a tour is listed for review, and a folder that shares only the word tour is not."
     },
     "vi": {
      "what": "Một tour phải gần đến mức nào thì mới hỏi người xem thư mục ảnh có thuộc tour đó không.",
      "raise": "Danh sách duyệt ngắn hơn, và thư mục có tên rất khác tour của nó bị để trống mà không ai được hỏi.",
      "lower": "Danh sách duyệt dài hơn, có thêm nhiều thư mục mà mọi tour gợi ý đều sai.",
-     "when": "Giảm nếu thư mục thật ra có tour lại bị ghi là không có trong danh mục; tăng nếu danh sách duyệt toàn gợi ý vô ích.",
+     "when": "Giảm nếu thư mục thật ra có tour lại bị để trống vì điểm quá thấp (với thư mục bắt đầu bằng mã sản phẩm thì đổi giá trị riêng cho mã sản phẩm); tăng nếu danh sách duyệt toàn gợi ý vô ích.",
      "example": "Với mặc định 0,45, một thư mục có chung hai từ đặc trưng với tour sẽ vào danh sách duyệt, còn thư mục chỉ chung chữ tour thì không."
     }
    }

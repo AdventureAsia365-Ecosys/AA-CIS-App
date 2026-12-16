@@ -114,7 +114,7 @@ async def test_sync_upsert_writes_the_rule_and_clears_tour_bound_facts_on_a_tour
     async def upsert(tour, rule):
         await conn.execute(S.UPSERT_SQL, drive_id, "root", "ZQ-13 A", COUNTRY, "ZQ-13 A", "x.jpg", "x", tour, None,
                            "matched", None, None, None, None, None, None, None, None, False, False, None, None, None,
-                           rule, None, None, None, None)
+                           rule, None, None, None, None, None, None)
     await upsert(t1, "sku")
     await conn.execute("UPDATE shared.place_photo SET photo_kind = 'body', sort_order = 3 WHERE drive_file_id = $1",
                        drive_id)

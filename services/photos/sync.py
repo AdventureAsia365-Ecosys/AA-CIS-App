@@ -168,7 +168,13 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # comes back: gone_at cleared and its status recomputed (a hand-matched row is 'matched' again).
 # AA-1414 (CIS 548): $27 'manual' when a person linked the photo's folder to the tour (NULL = 'auto'), $28 the Drive
 # folder that holds the file. $19 is false for a photo that only followed its folder's hand link.
-UPSERT_SQL = """
+# AA-1414: what a person did to a photo while the run was writing wins over what the run read at its start ($29 its
+# match source, $30 its tour; NULL: no row then). A photo set to a tour (alone or with its folder) or given back to the
+# matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
+DECIDED_MEANWHILE = """((place_photo.match_source = 'manual' OR coalesce($29::text, '') = 'manual')
+            AND (place_photo.match_source, place_photo.tour_id) IS DISTINCT FROM ($29::text, $30::uuid))"""
+KEEP_ROW = f"($19 OR place_photo.status = 'rejected' OR {DECIDED_MEANWHILE})"
+UPSERT_SQL = f"""
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
         file_name, place_label, tour_id, destination_id, status, s3_key_large, s3_key_small, width,
         height, bytes, sha256, drive_modified_at, error, synced_at, s3_key_original, s3_key_medium,
@@ -183,18 +189,18 @@ UPSERT_SQL = """
         drive_root_id = EXCLUDED.drive_root_id, country = EXCLUDED.country,
         drive_source_id = coalesce(EXCLUDED.drive_source_id, place_photo.drive_source_id),
         md5 = coalesce($26, place_photo.md5), gone_at = NULL,
-        match_source = CASE WHEN $19 THEN place_photo.match_source ELSE EXCLUDED.match_source END,
+        match_source = CASE WHEN {KEEP_ROW} THEN place_photo.match_source ELSE EXCLUDED.match_source END,
         drive_folder_id = coalesce(EXCLUDED.drive_folder_id, place_photo.drive_folder_id),
         folder_path = EXCLUDED.folder_path, tour_folder = EXCLUDED.tour_folder,
         file_name = EXCLUDED.file_name, place_label = EXCLUDED.place_label,
-        tour_id = CASE WHEN $19 THEN place_photo.tour_id ELSE EXCLUDED.tour_id END,
-        tour_match_rule = CASE WHEN $19 THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END,
-        photo_kind = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+        tour_id = CASE WHEN {KEEP_ROW} THEN place_photo.tour_id ELSE EXCLUDED.tour_id END,
+        tour_match_rule = CASE WHEN {KEEP_ROW} THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END,
+        photo_kind = CASE WHEN NOT {KEEP_ROW} AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
                           WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country
                                AND place_photo.photo_kind = 'country_cover' THEN NULL
                           ELSE place_photo.photo_kind END,
-        sort_order = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+        sort_order = CASE WHEN NOT {KEEP_ROW} AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL
                           WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country
                                AND place_photo.photo_kind = 'country_cover' THEN NULL
@@ -203,7 +209,8 @@ UPSERT_SQL = """
                                    OR (place_photo.destination_match_source = 'manual'
                                        AND place_photo.destination_id IS NOT NULL)
                                    THEN place_photo.destination_id
-                              WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+                              WHEN {DECIDED_MEANWHILE} THEN place_photo.destination_id
+                              WHEN NOT {KEEP_ROW} AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                    THEN EXCLUDED.destination_id
                               WHEN $20 THEN EXCLUDED.destination_id
                               ELSE coalesce(place_photo.destination_id, EXCLUDED.destination_id) END,
@@ -211,16 +218,17 @@ UPSERT_SQL = """
                                              OR (place_photo.destination_match_source = 'manual'
                                                  AND place_photo.destination_id IS NOT NULL)
                                              THEN place_photo.destination_match_source
-                                        WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
+                                        WHEN {DECIDED_MEANWHILE} THEN place_photo.destination_match_source
+                                        WHEN NOT {KEEP_ROW} AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id
                                              THEN EXCLUDED.destination_match_source
                                         WHEN $20 THEN EXCLUDED.destination_match_source
                                         WHEN place_photo.destination_id IS NOT NULL
                                              THEN place_photo.destination_match_source
                                         ELSE EXCLUDED.destination_match_source END,
-        status = CASE WHEN $19 AND place_photo.status = 'gone'
+        status = CASE WHEN {KEEP_ROW} AND place_photo.status = 'gone'
                            THEN CASE WHEN place_photo.tour_id IS NOT NULL OR place_photo.destination_id IS NOT NULL
                                      THEN 'matched' ELSE 'unmatched' END
-                      WHEN $19 THEN place_photo.status
+                      WHEN {KEEP_ROW} THEN place_photo.status
                       WHEN NOT $20 AND EXCLUDED.status = 'unmatched'
                            AND place_photo.destination_id IS NOT NULL
                            AND place_photo.tour_id IS NOT DISTINCT FROM EXCLUDED.tour_id THEN 'matched'
@@ -314,6 +322,12 @@ MD5_STORED_SQL = """
 EXISTING_SQL = """SELECT drive_file_id, drive_modified_at, s3_key_small, s3_key_original, match_source, status, tour_id,
                          md5, drive_source_id::text AS drive_source_id, drive_folder_id
                     FROM shared.place_photo WHERE drive_file_id = ANY($1::text[])"""
+
+
+# A stored photo this run does not write (deferred, too large) still gets its Drive folder: the first photo_match apply
+# of a source waits until every photo has one.
+SET_FOLDER_SQL = """UPDATE shared.place_photo SET drive_folder_id = $2, updated_at = now()
+                     WHERE drive_file_id = $1 AND drive_folder_id IS NULL"""
 
 
 def _renditions(row) -> dict:
@@ -564,10 +578,12 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
     run = _Run(client, s3, country, c, skipped, stored, max_new, dry_run, memory)
 
     for n, (path, f, tour_folder, tour_id, photo_tour, keep_match, folder_id, found_tour) in enumerate(plan, 1):
-        modified = _ts(f.modified_time)
+        modified, old = _ts(f.modified_time), existing.get(f.id) or {}
         action, sizes_meta, md5_written, error = await run.renditions(f, existing.get(f.id), modified)
-        if action is None:
-            continue                     # past the per-run cap or too large: no row yet
+        if action is None:               # past the per-run cap or too large: no row yet, or the row as it is
+            if old and folder_id and not old.get("drive_folder_id") and not dry_run:
+                await conn.execute(SET_FOLDER_SQL, f.id, folder_id)
+            continue
         label = place_label(f.name)
         found = resolve_destination(label, tour_places.get(photo_tour, [])) if photo_tour else None
         dest_id = found.destination_id if found else None
@@ -584,10 +600,13 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             modified, error, keep_match, rematch, sizes_meta.get("s3_key_original"),
             sizes_meta.get("s3_key_medium"), sizes_meta.get("credit"),
             found_tour.rule if found_tour.rule in (SKU, NAME) else None, source_id, md5_written,
-            "manual" if found_tour.rule == FL.HAND_RULE and found_tour.tour_id else None, folder_id)
+            "manual" if found_tour.rule == FL.HAND_RULE and found_tour.tour_id else None, folder_id,
+            old.get("match_source"), old.get("tour_id"))
         if progress and (n % 10 == 0 or n == len(plan)):
             await progress(step=country, done=n, total=len(plan))
         if run.consecutive_errors >= MAX_CONSECUTIVE_ERRORS:
+            # the photos written so far follow the links too (a folder decided meanwhile)
+            await _save_links(conn, source_id, links, walked, bool(dry_run or limit))
             raise DriveQuotaStop(f"{run.consecutive_errors} downloads failed in a row in {country} (last: {error}); "
                                  "stopped — the next sync resumes where this one stopped")
     c.update(await _save_links(conn, source_id, links, walked, bool(dry_run or limit)))

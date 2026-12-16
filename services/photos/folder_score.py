@@ -62,7 +62,6 @@ R_SKU_DUPLICATE, R_SKU_CONFLICT = "sku_duplicate", "sku_conflict"
 
 MAX_CANDIDATES = 3         # technical-constant: the review card and the CHECK of shared.photo_folder_link
 MIN_LABELS = 3             # technical-constant: scorer version, fewer distinct labels say nothing about the places
-NOT_IN_CATALOGUE_NAME = .85   # technical-constant: scorer version, a product code needs at least this name value
 
 
 @dataclass(frozen=True)
@@ -71,6 +70,7 @@ class MatchPolicy:
     auto_min: float = 0.80
     review_min: float = 0.45
     margin_min: float = 0.08
+    code_name_min: float = 0.85
     w_name: float = 0.60
     w_days: float = 0.20
     w_supplier: float = 0.08
@@ -79,6 +79,7 @@ class MatchPolicy:
 
     def as_dict(self) -> dict:
         return {"auto_min": self.auto_min, "review_min": self.review_min, "margin_min": self.margin_min,
+                "code_name_min": self.code_name_min,
                 "weights": {"name": self.w_name, "days": self.w_days, "supplier": self.w_supplier,
                             "places": self.w_places}, "places_full_share": self.places_full_share}
 
@@ -446,7 +447,7 @@ def _band(folder: Folder, ranked: list[Candidate], policy: MatchPolicy) -> tuple
         return early
     if best.score < policy.review_min:
         return UNLINKED, R_BELOW_REVIEW
-    if product_code(folder.name) and best.name < NOT_IN_CATALOGUE_NAME:
+    if product_code(folder.name) and best.name < policy.code_name_min:
         return UNLINKED, R_NOT_IN_CATALOGUE
     if early[0]:
         return early

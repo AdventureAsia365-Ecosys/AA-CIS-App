@@ -1,4 +1,4 @@
-"""AA-1414 (S314) — CIS 549: the five photo folder match settings in shared.setting_definition (conftest replays every
+"""AA-1414 (S314) — CIS 549: the six photo folder match settings in shared.setting_definition (conftest replays every
 migration). Each row has the content-area shape (app cis, platform scope, single approval, no evidence, no env override,
 enforced, a label and a complete EN + VI guide) and equals the compiled default the reader serves; values within their
 bounds only; a re-run changes nothing. Runs in a transaction that is rolled back; invented values only."""
@@ -22,6 +22,7 @@ EXPECTED = {   # key: (default, min, max, type)
     P.MATCH_AUTO_MIN_KEY: (0.8, 0.7, 1, "numeric"),
     P.MATCH_REVIEW_MIN_KEY: (0.45, 0.2, 0.8, "numeric"),
     P.MATCH_MARGIN_MIN_KEY: (0.08, 0, 0.3, "numeric"),
+    P.MATCH_CODE_NAME_MIN_KEY: (0.85, 0, 1, "numeric"),
     P.MATCH_WEIGHTS_KEY: ({"name": 0.6, "days": 0.2, "supplier": 0.08, "places": 0.12}, 0, 1, "json"),
     P.MATCH_PLACES_FULL_SHARE_KEY: (0.6, 0.2, 1, "numeric"),
 }
@@ -62,7 +63,8 @@ async def test_549_registered_and_the_rows_are_the_compiled_defaults(conn):
 @pytest.mark.asyncio
 async def test_values_must_stay_within_their_bounds(conn):
     for key, value in ((P.MATCH_AUTO_MIN_KEY, "0.69"), (P.MATCH_AUTO_MIN_KEY, "1.01"), (P.MATCH_REVIEW_MIN_KEY, "0.81"),
-                       (P.MATCH_MARGIN_MIN_KEY, "0.31"), (P.MATCH_WEIGHTS_KEY, '{"name": 1.5}'),
+                       (P.MATCH_MARGIN_MIN_KEY, "0.31"), (P.MATCH_CODE_NAME_MIN_KEY, "1.01"),
+                       (P.MATCH_WEIGHTS_KEY, '{"name": 1.5}'),
                        (P.MATCH_PLACES_FULL_SHARE_KEY, "0.1")):
         with pytest.raises(asyncpg.exceptions.CheckViolationError):
             async with conn.transaction():

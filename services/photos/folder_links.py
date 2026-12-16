@@ -125,6 +125,9 @@ TOUR_SQL = """SELECT tour_id::text AS tour_id, COALESCE(source_group_id, tour_id
                 FROM silver_aa_internal.raw_tours
                WHERE tour_id = $1::uuid AND source_status = 'active' AND deleted_at IS NULL"""
 
+SOURCE_KEYS_SQL = """SELECT tour_id::text AS tour_id, COALESCE(source_group_id, tour_id)::text AS source_key
+                       FROM silver_aa_internal.raw_tours WHERE tour_id = ANY($1::uuid[])"""
+
 
 class LinkError(Exception):
     """A decision that cannot be made: the HTTP status, the message, and the row as it is now (a stale version)."""
@@ -246,9 +249,21 @@ def link_row(row) -> dict:
     return d
 
 
+async def _source_keys(conn, tour_ids: Iterable[str]) -> dict[str, str]:
+    """tour id -> its source key, for any version of a tour (a superseded one too); a deleted tour is its own key."""
+    ids = sorted({str(t) for t in tour_ids})
+    if not ids:
+        return {}
+    return {t: t for t in ids} | {r["tour_id"]: r["source_key"] for r in await conn.fetch(SOURCE_KEYS_SQL, ids)}
+
+
 async def load_links(conn, source_ids: Iterable[str], folder_ids: Iterable[str]) -> dict[str, dict]:
-    rows = await conn.fetch(LINKS_SQL, sorted(set(source_ids)), sorted({f for f in folder_ids if f}))
-    return {r["drive_folder_id"]: link_row(r) for r in rows}
+    """The link rows, each with ``rejected_keys``: the source keys of the tours a person ruled out, so that a new
+    version of such a tour stays ruled out."""
+    rows = [link_row(r) for r in await conn.fetch(LINKS_SQL, sorted(set(source_ids)),
+                                                  sorted({f for f in folder_ids if f}))]
+    keys = await _source_keys(conn, (t for r in rows for t in r["rejected_tours"]))
+    return {r["drive_folder_id"]: {**r, "rejected_keys": sorted({keys[t] for t in r["rejected_tours"]})} for r in rows}
 
 
 # ── planning (pure) ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -284,8 +299,15 @@ def _hand_plan(seen: SeenFolder, row: Optional[dict], ctx: Context) -> Plan:
     return plan
 
 
+def _rejected(row: Mapping, tours: fs.TourIndex) -> frozenset[str]:
+    """The tours a person ruled out for the folder, with the active version of each (a re-upload changes the id)."""
+    keys = set(row.get("rejected_keys") or ())
+    active = (t.tour_id for t in tours.tours.values() if t.source_key in keys) if keys else ()
+    return frozenset(row["rejected_tours"]).union(active)
+
+
 def _score_folder(seen: SeenFolder, row: Optional[dict], ctx: Context) -> fs.Folder:
-    rejected = frozenset(row["rejected_tours"]) if row else frozenset()
+    rejected = _rejected(row, ctx.tours) if row else frozenset()
     current = _active_version(ctx.tours, row["tour_id"], row["tour_source_key"]) if row else (
         _active_version(ctx.tours, seen.current, seen.current_key))
     return fs.Folder(seen.folder_id, seen.path, seen.source.country_iso2, seen.source.country, seen.files,
@@ -372,16 +394,27 @@ async def save_plans(conn, plans: Iterable[Plan]) -> list[Plan]:
     return [p for p in plans if await save_plan(conn, p) is None]
 
 
-async def restore_links(conn, source_ids: Iterable[str] = (), folder_ids: Iterable[str] = ()) -> int:
-    """Give the photos of these folders the link of their rows again: folders decided while a sync was running (the sync
-    wrote their photos from what it had read before). Returns the photos moved."""
-    folder_ids, source_ids = list(folder_ids), list(source_ids)
-    if not folder_ids and not source_ids:
-        return 0
+async def restore_source(conn, source_id: str) -> int:
+    """Give the photos of every folder of a source the link of its row again: a sync that still used the name match
+    ended after the source got its links. Returns the photos moved."""
     moved = 0
-    for row in (await load_links(conn, source_ids, folder_ids)).values():
+    for row in (await load_links(conn, [source_id], ())).values():
         moved += await move_photos(conn, row["drive_folder_id"], row["state"], row["tour_id"], row["rule"],
                                    was_hand=linked_by_hand(row), previous_tour=row["tour_id"])
+    return moved
+
+
+async def restore_decided(conn, plans: Iterable[Plan]) -> int:
+    """Folders a person decided while this run was writing: their photos get the link the row has now. The photos the
+    run wrote carry the plan's tour, as 'manual' when the plan was a hand link, so that is the tour they are moved from.
+    Returns the photos moved."""
+    plans = list(plans)
+    rows = await load_links(conn, (), [p.seen.folder_id for p in plans]) if plans else {}
+    moved = 0
+    for p in plans:
+        row = rows[p.seen.folder_id]
+        moved += await move_photos(conn, p.seen.folder_id, row["state"], row["tour_id"], row["rule"],
+                                   was_hand=p.hand and bool(p.tour_id), previous_tour=p.tour_id)
     return moved
 
 
@@ -433,13 +466,13 @@ async def save_sync(conn, source_id: str, links: Optional[SyncLinks], complete: 
     of a folder whose tour changed. A folder somebody decided during the run keeps that decision."""
     if links is None:
         # a photo_match apply may have opened the source while this run still used the name match
-        restored = await restore_links(conn, [source_id]) if await source_open(conn, source_id) else 0
+        restored = await restore_source(conn, source_id) if await source_open(conn, source_id) else 0
         return {"restored": restored}
     async with conn.transaction():
         meanwhile = await save_plans(conn, links.plans.values())
         left = {p.seen.folder_id for p in meanwhile}
         await move_plans(conn, [p for p in links.plans.values() if p.changed and p.seen.folder_id not in left])
-        restored = await restore_links(conn, (), left)
+        restored = await restore_decided(conn, meanwhile)
         if complete:
             await conn.execute(EMPTY_SQL, source_id, sorted(links.plans))
     return {"restored": restored, "decided_meanwhile": len(meanwhile)}
@@ -521,13 +554,14 @@ async def decide_folder(conn, folder_id: str, action: str, *, actor: str, tour_i
     if action in ("link", "reject_candidate") and not tour_id:
         raise LinkError(422, "Give the tour")
     rejected = set(row["rejected_tours"])
-    if action == "link":
-        rejected.discard(str(tour_id))
+    keys = await _source_keys(conn, rejected | ({str(tour_id)} if tour_id else set()))
+    if action == "link":        # with every older version of this tour
+        rejected = {t for t in rejected if keys[t] != keys[str(tour_id)]}
     elif action == "reject_candidate":
         if row["state"] == fs.HAND:
             raise LinkError(422, "A person decided this folder: reopen it first")
         rejected.add(str(tour_id))
-    row["rejected_tours"] = sorted(rejected)
+    row["rejected_tours"], row["rejected_keys"] = sorted(rejected), sorted({keys[t] for t in rejected})
     if action in ("link", "library", "no_tour"):
         plan = await _hand_decision(conn, row, action, tour_id, actor)
     else:

@@ -7,8 +7,11 @@ of a source with links, and the decision routes. Invented Drive ids ('zz1414…'
   * a photo added later follows its folder (a hand link as 'manual'); a photo set alone keeps its own tour; a rename and
     a new version of the tour keep a hand link; a folder renamed to another tour's SKU is kept and listed;
   * the decision route: stale version 409, link to a tour of another country, reject, no tour, reopen, one audit row,
-    the old tour's cover role cleared; a decision made while a sync runs wins;
-  * photo_match stops while a photo_sync runs, and the assign route links the folder.
+    the old tour's cover role cleared; a decision made while a sync runs wins, for the folder (also one that was linked
+    by hand already) and for one photo (assigned alone, rejected); a rejected tour stays rejected when it is uploaded
+    again;
+  * photo_match stops while a photo_sync runs, does not open a source whose photos have no Drive folder yet, and the
+    assign route links the folder.
 """
 import io
 import json
@@ -58,6 +61,23 @@ class _S3:
         pass
 
 
+class _Interrupted:
+    """The sync's connection; ``act`` runs once, just before upsert number ``at`` (on other connections)."""
+
+    def __init__(self, conn, act, at=1):
+        self._conn, self._act, self._left = conn, act, at
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    async def execute(self, sql, *args):
+        if sql == S.UPSERT_SQL:
+            self._left -= 1
+            if self._left == 0:
+                await self._act()
+        return await self._conn.execute(sql, *args)
+
+
 class World:
     """One Drive source with tours and folders, and the calls a person, the job and the sync make on it."""
 
@@ -90,13 +110,16 @@ class World:
     def rename(self, folder_id, path):
         self.files = {f: (path if d == folder_id else p, d, n) for f, (p, d, n) in self.files.items()}
 
-    async def sync(self, **kw):
+    async def sync(self, during=None, at=1, **kw):
+        """One photo_sync; ``during``: what a person does just before the run writes photo number ``at``."""
         walked = WalkResult()
         walked.photos = [WalkedFile(path.split(" › "), DriveFile(fid, n, "image/jpeg", "2026-12-01T00:00:00Z", 900),
                                     False, folder) for fid, (path, folder, n) in self.files.items()]
         async with self.pool.acquire() as conn:
-            return await S.sync_folder(conn, _Drive(), _S3(), country=COUNTRY, root_id=self.root, walked=walked,
-                                       source_id=self.source, kind="auto", max_new=500, name_fallback=True, **kw)
+            run = _Interrupted(conn, during, at) if during else conn
+            return await S.sync_folder(run, _Drive(), _S3(), country=COUNTRY, root_id=self.root, walked=walked,
+                                       source_id=self.source, kind="auto",
+                                       **{"max_new": 500, "name_fallback": True, **kw})
 
     async def match(self, **payload):
         out = {}
@@ -124,6 +147,10 @@ class World:
     async def photo_id(self, name) -> str:
         return await self.pool.fetchval("SELECT id::text FROM shared.place_photo WHERE file_name = $1 "
                                         "AND drive_source_id = $2::uuid", name, self.source)
+
+    async def assign(self, name, *, tour_id=None, reject=False):
+        return await AP.assign(await self.photo_id(name), AP.AssignRequest(tour_id=tour_id, reject=reject,
+                               whole_folder=False), self.req, x_admin_secret=None, x_admin_user_id="zz1414")
 
     async def cleanup(self):
         p = self.pool
@@ -306,6 +333,123 @@ async def test_a_decision_made_while_a_sync_runs_wins(w):
     async with w.pool.acquire() as conn:
         assert await FL.save_sync(conn, w.source, None, True) == {"restored": 2}
     assert {p[:2] for p in (await w.photos(fl)).values()} == {(ridge, "manual")}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("after_first_photo", [False, True])
+@pytest.mark.parametrize("action", ["link", "no_tour", "library", "reopen"])
+async def test_a_new_decision_on_a_hand_linked_folder_during_a_sync_wins(w, action, after_first_photo):
+    """The run read 'by hand: ridge'. The person decides before its first write, or between its two writes; one photo is
+    new in this run. Every photo has the new link after this run and after the next one."""
+    fl, _fr, loop, ridge = await _opened(w)
+    other = await w.tour(f"{TAG} Heron Coast Cruise", "9 days")
+    await w.decide(fl, "link", tour_id=ridge)
+    assert {p[:2] for p in (await w.photos(fl)).values()} == {(ridge, "manual")}
+    w.add(fl, f"{TAG} Copper Loop - 4 days", "a3.jpg")
+
+    async def decide():
+        await w.decide(fl, action, tour_id=other if action == "link" else None)
+    if after_first_photo:
+        w.files = dict(sorted(w.files.items(), key=lambda f: f[1][1] != fl))            # the folder's photos first
+    out = await w.sync(during=decide, at=2 if after_first_photo else 1)
+    assert out["links_saved"]["decided_meanwhile"] == 1
+    want = {"link": (other, "manual", "matched"), "reopen": (loop, "auto", "matched")}.get(
+        action, (None, "auto", "unmatched"))
+    link = await w.link(fl)
+    assert link["tour_id"] == want[0] and link["state"] == ("auto" if action == "reopen" else "hand")
+    for _ in range(2):
+        assert await w.photos(fl) == {"a1.jpg": want, "a2.jpg": want, "a3.jpg": want}
+        await w.sync()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("by_hand", [False, True])
+async def test_a_photo_decided_alone_during_a_sync_is_not_reverted(w, by_hand):
+    fl, _fr, loop, ridge = await _opened(w)
+    if by_hand:
+        await w.decide(fl, "link", tour_id=loop)
+    w.add(fl, f"{TAG} Copper Loop - 4 days", "a3.jpg")
+
+    async def decide():
+        await w.assign("a1.jpg", reject=True)
+        await w.assign("a2.jpg", tour_id=ridge)
+        await w.pool.execute("UPDATE shared.place_photo SET photo_kind = 'body', sort_order = 2 WHERE id = $1::uuid",
+                             await w.photo_id("a2.jpg"))
+    await w.sync(during=decide)
+    for _ in range(2):
+        got = await w.photos(fl)
+        assert got["a1.jpg"][1:] == ("manual", "rejected") and got["a2.jpg"] == (ridge, "manual", "matched")
+        assert got["a3.jpg"] == (loop, "manual" if by_hand else "auto", "matched")
+        row = await w.pool.fetchrow("SELECT photo_kind, sort_order FROM shared.place_photo WHERE id = $1::uuid",
+                                    await w.photo_id("a2.jpg"))
+        assert tuple(row) == ("body", 2)
+        await w.sync()
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_tour_stays_rejected_when_it_is_uploaded_again(w):
+    fl, _fr, loop, _ridge = await _opened(w)
+    await w.decide(fl, "reject_candidate", tour_id=loop)
+    await w.pool.execute("UPDATE silver_aa_internal.raw_tours SET source_status = 'superseded' "
+                         "WHERE tour_id = $1::uuid", loop)
+    newer = await w.tour(f"{TAG} Copper Loop", "4 days", group=loop, sku="ZQ-ZZZ-1415")
+    await w.sync()
+    link = await w.link(fl)
+    assert link["tour_id"] is None and newer not in [c["tour_id"] for c in link["candidates"]]
+    assert (await w.match(dry_run=False))["changes_total"] == 0
+    w.rename(fl, "Copper Loop ZQ-ZZZ-1415")                        # the SKU of a rejected tour does not link it either
+    await w.sync()
+    assert (await w.link(fl))["tour_id"] is None
+    assert {p[0] for p in (await w.photos(fl)).values()} == {None}
+    # a person who links the new version takes the old one off the rejected list too
+    done = await w.decide(fl, "link", tour_id=newer)
+    assert done["folder"]["tour_id"] == newer and (await w.link(fl))["rejected_tours"] == []
+    await w.decide(fl, "reopen")
+    assert ((await w.link(fl))["state"], (await w.link(fl))["tour_id"]) == ("auto", newer)
+
+
+@pytest.mark.asyncio
+async def test_a_source_with_photos_of_unknown_folders_is_not_opened(w):
+    await w.tour(f"{TAG} Copper Loop", "4 days")
+    fl, fr = _id("loop"), _id("ridge")
+    w.add(fl, f"{TAG} Copper Loop - 4 days", "a1.jpg")
+    w.add(fr, f"{TAG} Misty Ridge Trek - 3 days", "b1.jpg", "b2.jpg")
+    await w.sync()
+    await w.assign("b2.jpg", reject=True)
+    # as before CIS 548: the photos of one folder have no folder id (a trial sync filled only the other one's)
+    await w.pool.execute("UPDATE shared.place_photo SET drive_folder_id = NULL WHERE drive_folder_id = $1", fr)
+    dry = await w.match()
+    assert dry["stopped"] is None and dry["sources"][0]["stopped"] == J.FOLDERS_MISSING
+    assert dry["sources"][0]["photos_without_folder"] == 2
+    applied = await w.match(dry_run=False)
+    assert applied["stopped"] == applied["sources"][0]["stopped"] == J.FOLDERS_MISSING
+    assert (applied["rows_saved"], applied["photos_moved"], applied["changes"]) == (0, 0, [])
+    assert await w.link(fl) is None and (await w.sync())["folder_links"] is None            # the gate is still closed
+    # that full sync gave every photo its folder: now the source opens, and an open source is never held back
+    opened = await w.match(dry_run=False)
+    assert opened["stopped"] is None and opened["rows_saved"] == 2
+    await w.pool.execute("UPDATE shared.place_photo SET drive_folder_id = NULL WHERE file_name = 'b1.jpg' "
+                         "AND drive_folder_id = $1", fr)
+    assert (await w.match(dry_run=False))["sources"][0]["stopped"] is None
+
+
+@pytest.mark.asyncio
+async def test_what_holds_back_the_first_apply(w):
+    """A rejected photo that left Drive never gets a folder and does not count; a changed photo the run only defers gets
+    its folder without a download."""
+    await w.tour(f"{TAG} Copper Loop", "4 days")
+    fl = _id("loop")
+    w.add(fl, f"{TAG} Copper Loop - 4 days", "a1.jpg", "a2.jpg")
+    await w.sync()
+    await w.assign("a2.jpg", reject=True)
+    await w.pool.execute("UPDATE shared.place_photo SET drive_folder_id = NULL, drive_modified_at = now() - interval "
+                         "'1 year', gone_at = CASE WHEN file_name = 'a2.jpg' THEN now() END "
+                         "WHERE drive_source_id = $1::uuid", w.source)
+    assert (await w.match())["sources"][0]["photos_without_folder"] == 1
+    w.files = {f: v for f, v in w.files.items() if v[2] != "a2.jpg"}
+    out = await w.sync(max_new=0)
+    assert out["deferred"] == 1 and list(await w.photos(fl)) == ["a1.jpg"]
+    assert (await w.match(dry_run=False))["rows_saved"] == 1
 
 
 @pytest.mark.asyncio

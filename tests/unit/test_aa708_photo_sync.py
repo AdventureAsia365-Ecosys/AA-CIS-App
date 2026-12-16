@@ -472,7 +472,9 @@ def test_upsert_destination_rules_in_order():
     assert ("destination_id = CASE WHEN place_photo.status = 'rejected' "
             "OR (place_photo.destination_match_source = 'manual' AND place_photo.destination_id IS NOT NULL) "
             "THEN place_photo.destination_id "
-            "WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id THEN EXCLUDED.destination_id "
+            "WHEN {meanwhile} THEN place_photo.destination_id "                  # AA-1414: decided during the run
+            "WHEN NOT {keep} AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id THEN EXCLUDED.destination_id "
             "WHEN $20 THEN EXCLUDED.destination_id "
-            "ELSE coalesce(place_photo.destination_id, EXCLUDED.destination_id) END") in flat
+            "ELSE coalesce(place_photo.destination_id, EXCLUDED.destination_id) END").format(
+                meanwhile=" ".join(S.DECIDED_MEANWHILE.split()), keep=" ".join(S.KEEP_ROW.split())) in flat
     assert "CASE WHEN $9::uuid IS NULL THEN NULL ELSE 'auto' END" in flat

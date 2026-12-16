@@ -12,8 +12,12 @@ were all set to one tour by hand becomes a hand link (decided_by backfill:AA-141
 decisions and compare the rest with the links they have.
 
 A photo without its Drive folder yet (its source was not synced since CIS 548) is counted as photos_without_folder and
-left alone. The run stops (``stopped: photo_sync_running``) while a photo_sync is running. An apply is one transaction:
-the rows and the photos change together; a folder decided by a person meanwhile is skipped (``decided_meanwhile``).
+left alone. A source without link rows that still has such photos is not applied (``stopped: folders_missing`` on the
+source, and on the run when no source is left): its first rows would open the gate for folders nobody reviewed. Sync the
+whole source first.
+
+The run stops (``stopped: photo_sync_running``) while a photo_sync is running. An apply is one transaction: the rows
+and the photos change together; a folder decided by a person meanwhile is skipped (``decided_meanwhile``).
 Result: folders and photos per source and state, and every folder that changes (``changes``) with its score and reason.
 """
 from __future__ import annotations
@@ -30,6 +34,7 @@ logger = structlog.get_logger()
 
 KIND = "photo_match"
 PARTS = ("folders",)
+FOLDERS_MISSING = "folders_missing"
 CHANGES_MAX = 1000   # technical-constant: keeps shared.job.result readable; changes_total is complete
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
 SOURCES_SQL = """
@@ -41,7 +46,7 @@ SOURCES_SQL = """
      ORDER BY c.name, s.label, s.id"""
 PHOTOS_SQL = """
     SELECT p.drive_source_id::text AS source_id, p.drive_folder_id, p.folder_path, p.file_name, p.match_source,
-           p.status, p.tour_id::text AS tour_id, COALESCE(rt.source_group_id, rt.tour_id)::text AS source_key
+           p.status, p.gone_at, p.tour_id::text AS tour_id, COALESCE(rt.source_group_id, rt.tour_id)::text AS source_key
       FROM shared.place_photo p
       LEFT JOIN silver_aa_internal.raw_tours rt ON rt.tour_id = p.tour_id
      WHERE p.drive_source_id = ANY($1::uuid[]) AND p.status <> 'gone'
@@ -81,7 +86,7 @@ def stored_folders(rows, sources: dict) -> tuple[list, Counter]:
     for r in rows:
         if r["drive_folder_id"]:
             groups.setdefault((r["source_id"], r["drive_folder_id"]), []).append(dict(r))
-        else:
+        elif not r["gone_at"]:       # a rejected photo that left Drive keeps its status and never gets a folder
             missing[r["source_id"]] += 1
     seen = []
     for (source_id, folder_id), photos in groups.items():
@@ -92,12 +97,19 @@ def stored_folders(rows, sources: dict) -> tuple[list, Counter]:
     return seen, missing
 
 
-def summarise(plans: list, labels: dict[str, str], missing: Counter) -> list[dict]:
-    """Per source: folders and photos per action and per state."""
+def sources_to_sync_first(sources, missing: Counter, links: dict) -> set[str]:
+    """The sources an apply may not open yet: no link row, and photos whose Drive folder is not known."""
+    opened = {row["drive_source_id"] for row in links.values()}
+    return {s for s in sources if missing.get(s) and s not in opened}
+
+
+def summarise(plans: list, labels: dict[str, str], missing: Counter, waiting: set[str]) -> list[dict]:
+    """Per source: folders and photos per action and per state, and why it cannot be applied (``stopped``)."""
     out: dict[str, dict] = {}
     for source_id, label in labels.items():
         out[source_id] = {"source_id": source_id, "label": label, "folders": 0, "photos": 0, "by_state": {},
-                          "by_action": {}, "photos_without_folder": missing.get(source_id, 0)}
+                          "by_action": {}, "photos_without_folder": missing.get(source_id, 0),
+                          "stopped": FOLDERS_MISSING if source_id in waiting else None}
     for p in plans:
         s = out[p.seen.source.source_id]
         s["folders"] += 1
@@ -142,12 +154,15 @@ async def run(ctx: JobContext) -> dict:
         await ctx.progress(phase="scoring", folders=len(seen), tours=len(match.tours.tours))
         # CPU work (seconds for the whole catalogue): off the worker's event loop
         plans = await asyncio.to_thread(FL.plan_folders, seen, links, match)
-        changed = [p for p in plans if FL.is_change(p)]
+        waiting = sources_to_sync_first(sources, missing, links)
+        writable = plans if dry_run else [p for p in plans if p.seen.source.source_id not in waiting]
+        changed = [p for p in writable if FL.is_change(p)]
         res.update(settings=match.policy.as_dict(), name_match=match.name_match,
-                   sources=summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing),
+                   sources=summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing, waiting),
                    changes=[FL.describe(p, match) for p in changed[:CHANGES_MAX]], changes_total=len(changed))
         if not dry_run:
-            res.update(await _apply(conn, plans))
+            res["stopped"] = FOLDERS_MISSING if waiting == set(sources) else None
+            res.update(await _apply(conn, writable))
     ctx.set_result(res)
     await ctx.progress(phase="done", folders=len(plans), changes=len(changed))
     logger.info("photo_match_done", job_id=ctx.job_id, dry_run=dry_run, folders=len(plans), changes=len(changed),
