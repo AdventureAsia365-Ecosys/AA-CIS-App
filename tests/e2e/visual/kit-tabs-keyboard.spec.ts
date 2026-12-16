@@ -62,6 +62,19 @@ test('kit Tabs v2: arrow keys, the More list and the link strip', async ({ page 
   await page.keyboard.press('ArrowDown');
   expect(await page.evaluate(() => document.activeElement?.outerHTML ?? '')).toBe(outside);
 
+  // That ArrowDown also scrolls the page, and the scroll can land after the key press resolved. Wait until the button has
+  // stood still for 300 ms, or the late scroll closes the list opened next (merge queue run of PR 1914, S314).
+  await more.evaluate((el) => new Promise<void>((resolve) => {
+    let top = el.getBoundingClientRect().top;
+    let since = performance.now();
+    const step = (now: number) => {
+      const next = el.getBoundingClientRect().top;
+      if (next !== top) { top = next; since = now; }
+      if (now - since >= 300) resolve(); else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }));
+
   // A scroll that moves the button closes an open list.
   await more.click();
   await expect(more).toHaveAttribute('aria-expanded', 'true');
