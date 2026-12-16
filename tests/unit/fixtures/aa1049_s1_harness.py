@@ -10,6 +10,7 @@ stage, and returns a TRACE of what the run did:
 The parity test (tests/unit/test_aa1049_s1_train.py) compares the trace of every scenario with the golden recorded on
 CIS main BEFORE the S1 train existed (``aa1049_s1_parity_golden.json``): with ``S1_CONTROL`` unset (or any value but
 ``contract``) the trace must be equal byte for byte (writer calls, retries, statuses, stored fields).
+AA-1428 (S314): the writer call's prompt sha moved with s1_generate v5; every other line of the golden is as recorded.
 
 Scenario texts are invented (no DB, audit or prompt text). No network, no DB, no AWS: LLMClient never builds a client,
 Jev (``grounding.judge_units``) answers ``skipped`` for every unit, the call-log writers and the lessons writer are

@@ -67,7 +67,7 @@ longer matches its source. To change a prompt:
 <!-- register:start -->
 | Prompt id | Stage | Role | File · symbol | Version | Eval baseline |
 |---|---|---|---|---|---|
-| `s1_generate.v2` | `s1_generate` | writer | `services/content_generation/s1_writer_v2.py` · `w_system_prompt`, `w_user_prompt`, `VERSION` (manifest v4, AA-1167: the untrusted-data fence of setting cis.llm.prompt_data_fence, off = v3's prompt byte for byte) | `VERSION` constant, sha8 of the final system prompt in `generation_meta.prompt_version` | R2 `a1` |
+| `s1_generate.v2` | `s1_generate` | writer | `services/content_generation/s1_writer_v2.py` · `w_system_prompt`, `w_user_prompt`, `VERSION` (manifest v5, AA-1428: rule 10, the page never names its source, and rule 8, excluded meals; the untrusted-data fence of setting cis.llm.prompt_data_fence since v4) | `VERSION` constant, sha8 of the final system prompt in `generation_meta.prompt_version` | R2 `a1` |
 | `s1_generate.v1` | `s1_generate` | writer | `services/content_generation/batch_prompt.py` · `build_s1_system_prompt` | sha8 of the system prompt (`graph.py` `prompt_version`) | R2 `a1`; Q0, Q3 |
 | `s1_generate.base` | `s1_generate` | writer | `services/content_generation/prompts.py` · `SYSTEM_PROMPT`, `build_rewrite_prompt` | sha8 (through `build_s1_system_prompt`) | R2 `a1`; Q0, Q3 |
 | `t2_generate` | `t2_generate` | writer | `services/content_generation/prompts.py` · `T2_SYSTEM_PROMPT`, `build_t2_base_prompt` | sha8 of the system prompt in `generation_meta.prompt_version` | R2 `t2`; Q0, Q3 |

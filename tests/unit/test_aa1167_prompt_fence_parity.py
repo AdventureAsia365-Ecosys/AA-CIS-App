@@ -17,8 +17,8 @@ from services.content_generation.batch_prompt import build_s1_system_prompt, bui
 from tests.unit import test_aa1167_prompt_fence_guard as g
 
 # sha256 of the main renders (60867997c), fixtures of the guard module
-MAIN_S1 = [  # (system, user) for writer, editor, meta
-    ("3053411d4ec74a603d60416ef00dd5801db140e35665308725fd69c8b2fe0551",
+MAIN_S1 = [  # (system, user) for writer, editor, meta; the writer system is s1_generate v5 (AA-1428 S314)
+    ("210d41456f0cc8f46f201241bc45c0045a3df501fdbdc563880c16106fc996fd",
      "3bb924c4504e2c61495bec8eb0fa7975d1a49717cd43d9a344e181d3be72a508"),
     ("a02a175a773f35f525c548556963a77ad20229897f43ec60ebd26f00662feb5b",
      "015e753bd0399f4ee0f4bbccc4d0b0db13501cff2e81f617a78f417df5d29a25"),
