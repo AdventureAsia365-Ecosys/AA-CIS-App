@@ -139,7 +139,8 @@
   statement that writes `place_photo.status` keeps it hidden (`folder_links.open_flag`). `GET
   /admin/photos/review?kind=place|country` lists one row per label, `POST /admin/photos/review/places/decision`
   (accept, set, dismiss, reject; 409 when the label has more photos than the person saw) answers all its photos, and
-  later photos with the label follow the answer (a rejection is not followed). An accepted other country takes the photo
+  later photos with the label follow the answer (a rejection is not followed, and no photo leaves a tour that a person
+  gave it alone). The name of another country is part of the label. An accepted other country takes the photo
   off its tour and into that country's library: the photo library goes by the country of the photo's place, then of its
   folder. `services/photos/photo_places.py` is the one writer; a place merge moves the suggestion (`merges.REPOINT`,
   `validity_fix.REPOINT`). The nightly `photo_sync` does the same once `cis.photos.place_match_on_sync` is on (seeded
