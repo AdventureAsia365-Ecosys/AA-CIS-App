@@ -157,6 +157,7 @@ class World:
         await p.execute("DELETE FROM shared.job WHERE kind IN ('photo_match', 'photo_sync') "
                         "AND created_by = 'admin:zz1414'")
         await p.execute("DELETE FROM shared.place_photo WHERE drive_source_id = $1::uuid", self.source)
+        await p.execute("DELETE FROM shared.destinations WHERE name = $1 AND country = $2", f"{TAG} Cove", COUNTRY)
         await p.execute("DELETE FROM shared.photo_folder_link WHERE drive_source_id = $1::uuid", self.source)
         await p.execute("DELETE FROM shared.drive_source WHERE id = $1::uuid", self.source)
         await p.execute("DELETE FROM silver_aa_internal.raw_tours WHERE tour_id = ANY($1::uuid[])", self.tours)
@@ -270,6 +271,43 @@ async def test_a_rename_to_another_tours_sku_is_kept_and_listed(w):
     w.rename(fr, "Some name ZQ-ZZZ-1414")
     await w.sync()
     assert ((await w.link(fr))["rule"], (await w.link(fr))["state"]) == ("sku", "auto")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reason", ["sku_duplicate", "sku_conflict"])
+async def test_a_link_kept_on_an_unclear_sku_keeps_its_photos(w, reason):
+    """The folder's SKU stops naming one tour (a second tour gets it, or the folder name gets a second SKU): the link is
+    kept for a person to confirm, so the photos keep their tour, cover role and place, sync after sync."""
+    tour = await w.tour(f"{TAG} Copper Loop", "4 days", sku="ZQ-ZZZ-1416")
+    fl = _id("loop")
+    w.add(fl, f"ZQ-ZZZ-1416 {TAG} Copper Loop - 4 days", "a1.jpg", "a2.jpg")
+    await w.sync()
+    await w.match(dry_run=False)
+    assert ((await w.link(fl))["state"], (await w.link(fl))["rule"]) == ("auto", "sku")
+    place = await w.pool.fetchval("INSERT INTO shared.destinations (name, country, lat, lng) "
+                                  "VALUES ($1, $2, 10, 100) RETURNING id", f"{TAG} Cove", COUNTRY)
+    await w.pool.execute("UPDATE shared.place_photo SET photo_kind = 'tour_cover', destination_id = $2, "
+                         "destination_match_source = 'auto' WHERE file_name = 'a1.jpg' AND drive_folder_id = $1",
+                         fl, place)
+    if reason == "sku_duplicate":
+        await w.tour(f"{TAG} Heron Coast Cruise", "9 days", sku="ZQ-ZZZ-1416")
+    else:
+        await w.tour(f"{TAG} Heron Coast Cruise", "9 days", sku="ZQ-ZZZ-1417")
+        w.rename(fl, f"ZQ-ZZZ-1416 {TAG} Copper Loop - 4 days ZQ-ZZZ-1417")
+    for n in range(3):
+        if n == 2:
+            w.add(fl, next(p for p, d, _n in w.files.values() if d == fl), "a3.jpg")       # a new photo follows too
+        out = await w.sync()
+        link = await w.link(fl)
+        assert (link["state"], link["reason"], link["tour_id"]) == ("confirm", reason, tour)
+        assert set((await w.photos(fl)).values()) == {(tour, "auto", "matched")}
+        assert (out["matched_tour"], out["unmatched"]) == (3 if n == 2 else 2, 0)
+        todo = out["folder_report"][0]                          # still listed to rename, with the SKU(s) that are unclear
+        assert (todo["rule"], todo["tour_id"]) == ("name", tour) and (todo["sku"] or todo["conflict"])
+        row = await w.pool.fetchrow("SELECT photo_kind, destination_id FROM shared.place_photo "
+                                    "WHERE file_name = 'a1.jpg' AND drive_folder_id = $1", fl)
+        assert tuple(row) == ("tour_cover", place)
+    assert (await w.match(dry_run=False))["photos_moved"] == 0
 
 
 @pytest.mark.asyncio

@@ -193,14 +193,15 @@ class Plan:
         return self.state == fs.HAND
 
     def folder_match(self) -> FolderMatch:
-        """The link as the sync's folder report reads it (services/photos/match.py)."""
+        """The link as the sync writes it on the photos and reports it (services/photos/match.py). Its tour is always
+        the tour of the link row: a link kept to confirm although the SKU is unclear keeps its photos."""
         if self.hand:
             return FolderMatch(HAND_RULE, self.tour_id, self.sku)
+        if self.tour_id:
+            return FolderMatch(SKU if self.rule == fs.RULE_SKU else NAME, self.tour_id, self.sku, self.skus)
         if self.conflict:
             return FolderMatch(self.conflict, None, self.sku, self.skus)
-        if not self.tour_id:
-            return FolderMatch(UNMATCHED)
-        return FolderMatch(SKU if self.rule == fs.RULE_SKU else NAME, self.tour_id, self.sku)
+        return FolderMatch(UNMATCHED)
 
 
 @dataclass

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from services.photos import folder_links as FL
 from services.photos import folder_score as F
 from services.photos import policy as P
 
@@ -129,6 +130,20 @@ def test_a_sku_decides_before_any_score():
     assert {c.tour.tour_id for c in shared.candidates} == {"t2", "t3"}
     assert (two.state, two.reason) == (F.REVIEW, F.R_SKU_CONFLICT)
     assert (abroad.rule, abroad.tour.tour_id) == (F.RULE_SKU, "t4")
+
+
+@pytest.mark.parametrize("state, tour, rule", [
+    (F.AUTO, "t1", F.RULE_SKU), (F.AUTO, "t1", F.EXACT), (F.CONFIRM, "t1", F.EXACT), (F.CONFIRM, "t1", None),
+    (F.HAND, "t1", F.RULE_HAND), (F.HAND, None, None), (F.REVIEW, None, None), (F.UNLINKED, None, None),
+    (F.LIBRARY, None, None)])
+@pytest.mark.parametrize("conflict", [None, "sku_duplicate", "sku_conflict"])
+def test_the_sync_gives_the_photos_the_tour_and_rule_of_the_link_row(state, tour, rule, conflict):
+    plan = FL.Plan(None, state, tour, tour, rule, None, conflict, [], "keep", conflict=conflict, sku="ZQ-1")
+    written = plan.folder_match()
+    photo_tour, source, photo_rule = FL.photo_values(state, tour, rule)
+    assert written.tour_id == photo_tour == tour
+    assert (written.rule if written.rule in ("sku", "name") else None) == photo_rule
+    assert (written.rule == FL.HAND_RULE and bool(tour)) == (source == "manual")
 
 
 def test_the_name_match_switch_leaves_only_the_sku():
