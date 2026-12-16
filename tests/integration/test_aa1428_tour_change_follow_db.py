@@ -159,6 +159,19 @@ async def test_a_publish_during_the_read_stops_the_write_and_keeps_the_ledger(co
 
 # ── (d) what staff deleted ──────────────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.asyncio
+async def test_a_curated_atom_queues_the_places_of_its_tour_once(conn, monkeypatch):
+    monkeypatch.setenv("PLACE_PIPELINE_AUTO", "on")
+    tour, version = await _tour(conn)
+    await _atomize(conn, tour, version)
+    mill = await _atom(conn, tour, "Velmora Mill")
+    await _patch(conn, mill, True)
+    await _patch(conn, mill, False)
+    jobs = await conn.fetch("SELECT payload FROM shared.job WHERE kind = 'place_extract' AND payload->>'tour_id' = $1",
+                            tour)
+    assert len(jobs) == 1 and json.loads(jobs[0]["payload"])["reason"] == f"atom_curated:{mill}"
+
+
 async def _patch(conn, atom: str, deleted: bool) -> None:
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(pool=OnePool(conn))))
     with patch("services.quality.source_fanout.enqueue_safe", AsyncMock()), \

@@ -41,7 +41,8 @@ photos, caches and marks must follow. PR 1 closes the gaps found in code; PR 2 a
 - `services/photos/place_recheck.py` (new), `photo_match_job.py`, `sync.py`, `tour_graph_job.py`, `photo_sync_job.py`,
   `admin_photo_folders.py` (part `recheck`; the admin run is never mistaken for the automatic one).
 - `services/content_generation/s1_recompose_store.py`: the open `raw_tour` mark goes to the repaired version.
-- `api/routers/admin_atoms.py`: the staff mark.
+- `api/routers/admin_atoms.py`: the staff mark, and a delete or its undo also queues the tour's place job
+  (`services/places/enqueue.after_atom_curation`): a place could keep resting on a deleted atom.
 
 ## Tradeoffs
 

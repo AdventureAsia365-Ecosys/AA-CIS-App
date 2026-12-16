@@ -501,6 +501,9 @@ async def patch_atom(
         except Exception:
             _recompute_logger.warning("atom_delete_recompute_enqueue_failed", atom_id=atom_id,
                                       exc_info=True)
+        # AA-1428: and the tour's places, which rest on its atoms (a pinned place kept a deleted atom before)
+        from services.places.enqueue import after_atom_curation
+        await after_atom_curation(pool, tour_id=str(row["tour_id"]), atom_id=atom_id, created_by="admin:atom_curate")
 
         # AA-756 — best-effort: a soft-delete / undo is a human verdict on a3_atom_in_text. deleted
         # = the atom is NOT in the day's text (truth=False); undo (deleted=false) = it IS (truth
