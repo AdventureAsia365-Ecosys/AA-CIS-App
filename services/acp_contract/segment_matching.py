@@ -1021,8 +1021,8 @@ async def run_segment_matching(tour_id: str, pool, *, clear_brand_fit: bool = Fa
     this run's candidate read and its write.
 
     AA-1428 — the write transactions of all runs go one after another, on the inputs each run planned on (a changed tour
-    is planned again, segment_members.hold_inputs). `clear_brand_fit`: the stored brand-fit scores of the changed Segments
-    go with the write (the callers that do not clear them themselves: the tour recompute and the catch-up).
+    is planned again, segment_members.hold_inputs). `clear_brand_fit`: the stored brand-fit scores of the changed
+    Segments go with the write (for the callers that do not clear them: the tour recompute and the catch-up).
     """
     async with pool.acquire() as conn:
         planned = await tour_inputs(conn, tour_id)

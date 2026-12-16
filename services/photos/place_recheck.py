@@ -10,12 +10,12 @@ Drive, no S3, no model):
     move    the rules now give another place (the old one was merged, or the tour names another)
     clear   nothing confirms the old place any more: the photo stays on its tour, without a place
     place   a tour photo without a place whose file name is now one of its tour's places
-    wait    the new place would come from the search of the whole country, and this run may not use it: the photo stays as
-            it is and is counted
+    wait    the new place would come from the search of the whole country, and this run may not use it: the photo stays
+            as it is and is counted
 
 The run the system queues by itself gives a photo a place of the whole country only while the setting
-``cis.photos.place_match_on_sync`` is on, like the photo_sync; off, it moves a photo only to a place of its own tour. The
-run an administrator starts uses both.
+``cis.photos.place_match_on_sync`` is on, like the photo_sync; off, it moves a photo only to a place of its own tour.
+The run an administrator starts uses both.
 
 Never touched: a place a person set, a rejected or hidden photo, a photo without a tour, and a tour whose places are not
 known (a build that is still to come). Only sources whose folders are linked are read, as in the photo_match job; a
@@ -102,8 +102,8 @@ def _near(label: Optional[str], nearby: Mapping[str, list]) -> list:
 
 
 def answer_left(photo: Mapping, known: Known, country_wide: bool = True) -> Answer:
-    """Keep, move or clear an automatic place that left the tour. ``country_wide`` False: a place that only the search of
-    the whole country gives waits. Pure."""
+    """Keep, move or clear an automatic place that left the tour. ``country_wide`` False: a place that only the search
+    of the whole country gives waits. Pure."""
     tour, label = photo["tour_id"], place_label(photo["file_name"])
     hit = resolve_destination(label, known.world.tour_places.get(tour, ()), known.places.get(tour, {}),
                               _near(label, known.nearby))
@@ -159,11 +159,13 @@ async def _write(conn, found: list[Answer], world: PP.World) -> dict:
 
 
 async def recheck(conn, *, dry_run: bool, country_wide: bool = True) -> dict:
-    """One run over every tour photo (``country_wide``: answer_left). Returns counts, the changes (a sample) and, when applied, what was written."""
+    """One run over every tour photo (``country_wide``: answer_left). Returns counts, the changes (a sample) and, when
+    applied, what was written."""
     from services.photos.sync import fill_destination_covers
 
     photos, known = await _load(conn)
-    found = await asyncio.to_thread(answers, photos, known, country_wide) if known else []     # CPU work: off the event loop
+    # CPU work: off the event loop
+    found = await asyncio.to_thread(answers, photos, known, country_wide) if known else []
     counts = Counter(a.action for a in found)
     changes = [a for a in found if a.action != KEEP]
     out: dict[str, Any] = {
