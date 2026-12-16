@@ -616,9 +616,7 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             await _save_links(conn, source_id, links, walked, bool(dry_run or limit))
             raise DriveQuotaStop(f"{run.consecutive_errors} downloads failed in a row in {country} (last: {error}); "
                                  "stopped — the next sync resumes where this one stopped")
-    c.update(await _save_links(conn, source_id, links, walked, bool(dry_run or limit)))
-    if not (dry_run or limit):      # AA-1414: places in the whole country and other countries (None: switched off)
-        c["place_match"] = await _match_places(conn, source_id)
+    c.update(await _finish(conn, source_id, links, walked, bool(dry_run or limit)))
     c["skipped"] = dict(sorted(skipped.items()))
     return c
 
@@ -632,6 +630,15 @@ async def _match_places(conn, source_id: Optional[str]) -> Optional[dict]:
     except Exception as e:  # noqa: BLE001 — reported in the result and the log
         logger.error("photo_sync_place_match_failed", source_id=source_id, error=str(e)[:200])
         return {"error": type(e).__name__}
+
+
+async def _finish(conn, source_id: Optional[str], links: Optional[FL.SyncLinks], walked: WalkResult,
+                  trial: bool) -> dict:
+    """After every photo is written: the link rows, then the places (nothing in a dry run or a trial)."""
+    if trial:
+        return {}
+    return {**await _save_links(conn, source_id, links, walked, trial),
+            "place_match": await _match_places(conn, source_id)}
 
 
 def link_report(links: Optional[FL.SyncLinks]) -> dict:

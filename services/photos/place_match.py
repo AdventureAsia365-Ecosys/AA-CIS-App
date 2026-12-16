@@ -214,9 +214,9 @@ def _keys_of(name: str) -> frozenset[str]:
 
 
 def _pick(places: Iterable[CatalogPlace], key: str) -> tuple[CatalogPlace, bool]:
-    """(the place whose own name is closest to the key, whether another place is as good an answer). Two rows of one name
-    ("Lake Zarn", "Zarn Lake") are one place stored twice: the first id is taken. A key that is only another name of
-    several places tells none of them."""
+    """(the place whose own name is closest to the key, whether another place is as good an answer). Two rows of one
+    name ("Lake Zarn", "Zarn Lake") are one place stored twice: the first id is taken. A key that is only another name
+    of several places tells none of them."""
     places = list(places)
     places = [p for p in places if key in _keys_of(p.name)] or places
     ranked = sorted(places, key=lambda p: (-SequenceMatcher(None, key, name_norm(p.name)).ratio(), p.destination_id))

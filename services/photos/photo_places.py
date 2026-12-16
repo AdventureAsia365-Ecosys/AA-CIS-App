@@ -279,8 +279,8 @@ def _wanted(photo: Mapping, world: World, parts: Iterable[str]) -> PhotoPlan:
         return PhotoPlan(photo, ASK, None, PLACE, key, answer.label, answer.place, answer.rule, answer.score,
                          answer.reason, None, answer.candidates)
     if is_library(photo):
-        return PhotoPlan(photo, ASK, None, NO_PLACE, pm.folder_key(answer.label, photo["drive_folder_id"]), answer.label,
-                         reason=answer.reason)
+        here = pm.folder_key(answer.label, photo["drive_folder_id"])
+        return PhotoPlan(photo, ASK, None, NO_PLACE, here, answer.label, reason=answer.reason)
     return PhotoPlan(photo, KEEP, "nothing", label_key=key)       # a tour photo belongs to its tour already
 
 
