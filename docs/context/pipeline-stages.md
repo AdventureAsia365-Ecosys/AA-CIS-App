@@ -27,7 +27,7 @@
   matched, off sale, missing, only in CIS, removal list still active, with a reason per row and a CSV. Matcher
   `services/ingestion/sheet_reconcile.py` (also the offline command `scripts/aa1415/sheets_reconcile.py`); sheet side = the
   stored records `content-sheets/latest.json` in the bronze bucket (`scripts/aa1415/sheets_to_cis.py snapshot`; no file
-  ids, suppliers or source text); score limits = `cis.content.sheet_reconcile.min_score` (CIS 548) and
+  ids, suppliers or source text); score limits = `cis.content.sheet_reconcile.min_score` (CIS 547) and
   `cis.content.sheet_backfill.min_match_score`.
 - **A1 — Generic Rewrite (S1)**: the admin S1 pipeline rewrites A0's raw content into
   `generated_content` with a neutral, brand-agnostic voice (see AA-535) — the shared base every

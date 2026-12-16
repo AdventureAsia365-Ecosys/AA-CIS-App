@@ -1,4 +1,4 @@
-"""AA-1415 (S313, CIS 546; S314, CIS 548) — the policy values of the multi-tab Upload, of the sheet backfill and of the
+"""AA-1415 (S313, CIS 546; S314, CIS 547) — the policy values of the multi-tab Upload, of the sheet backfill and of the
 sheet reconcile, read from the platform settings registry (Platform › Settings; tech lead S279: a threshold or limit is
 a setting, never a code literal or an env var alone).
 
@@ -13,7 +13,7 @@ a setting, never a code literal or an env var alone).
                                                  catalogue or outlasts the request timeout)
     cis.content.sheet_reconcile.min_score        the lowest match score at which the Sheet reconcile page reads a
                                                  sheet tour and a CIS tour as the same tour; below it the sheet tour
-                                                 is missing (CIS 548). A pair is sure from min_match_score up
+                                                 is missing (CIS 547). A pair is sure from min_match_score up
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled

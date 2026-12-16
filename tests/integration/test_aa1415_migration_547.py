@@ -1,4 +1,4 @@
-"""AA-1415 (S314) — CIS 548: the match score setting of the Sheet reconcile page in shared.setting_definition (conftest
+"""AA-1415 (S314) — CIS 547: the match score setting of the Sheet reconcile page in shared.setting_definition (conftest
 replays every migration). Registered once; the row has the content-area shape (app
 cis, platform scope, single approval, no evidence, no env override, enforced, a label and a complete EN + VI guide) and
 equals the compiled default the reader serves; values within their bounds only; a re-run changes nothing. Runs in a
@@ -18,8 +18,8 @@ from services.ingestion import policy as P  # noqa: E402
 from shared import settings  # noqa: E402
 
 DSN = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-M548 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
-                    "548_aa1415_sheet_reconcile_setting.sql")
+M547 = os.path.join(os.path.dirname(__file__), "..", "..", "api", "migrations",
+                    "547_aa1415_sheet_reconcile_setting.sql")
 EXPECTED = {P.RECONCILE_MIN_SCORE_KEY: (0.75, 0.5, 1, "score", "numeric")}   # key: (default, min, max, unit, value_type)
 INS = ("INSERT INTO shared.setting_value (key, value, version, proposed_by, reason, evidence_ref) "
        "VALUES ($1, $2::jsonb, 1, 'admin:zz-a', 'zz test: a reason of at least twenty characters', NULL) RETURNING id")
@@ -44,7 +44,7 @@ async def _refused(c, *args):
 
 
 @pytest.mark.asyncio
-async def test_548_setting_rows_are_the_compiled_defaults(conn):
+async def test_547_setting_rows_are_the_compiled_defaults(conn):
     for key, (default, lo, hi, unit, vtype) in EXPECTED.items():
         row = await conn.fetchrow(
             "SELECT default_value::text AS d, min_value::float AS lo, max_value::float AS hi, unit, app, area, "
@@ -67,10 +67,10 @@ async def test_a_value_must_stay_within_its_bounds(conn):
 
 
 @pytest.mark.asyncio
-async def test_548_registered_and_rerun_changes_nothing(conn):
-    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '548'") == 1
-    body = open(M548, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
+async def test_547_registered_and_rerun_changes_nothing(conn):
+    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '547'") == 1
+    body = open(M547, encoding="utf-8").read().replace("BEGIN;", "", 1).rsplit("COMMIT;", 1)[0]
     before = await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition")
     await conn.execute(body)
     assert await conn.fetchval("SELECT count(*) AS n FROM shared.setting_definition") == before
-    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '548'") == 1
+    assert await conn.fetchval("SELECT count(*) AS n FROM shared.schema_versions WHERE version = '547'") == 1
