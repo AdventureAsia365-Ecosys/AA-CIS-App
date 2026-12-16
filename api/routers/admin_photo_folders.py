@@ -1,4 +1,5 @@
-"""AA-1414 (CIS 548) — which tour each Drive photo folder belongs to (shared.photo_folder_link).
+"""AA-1414 (CIS 548) — which tour each Drive photo folder belongs to (shared.photo_folder_link), and the photos whose
+place a person must look at (shared.photo_place_review).
 
 Admin (`/admin/photos`, behind the admin BFF; split from admin_photos.py, same prefix and guards):
   - GET  /review?kind=folder                     — the folders a person must look at: candidates without a link
@@ -6,13 +7,22 @@ Admin (`/admin/photos`, behind the admin BFF; split from admin_photos.py, same p
                                                    (``confirm``) and a hand-linked folder renamed to another tour's SKU,
                                                    most photos first, each with its candidates and four sample photos.
                                                    ``state=`` lists the folders of one state instead.
+  - GET  /review?kind=place | country            — the photo labels a person must look at: an unsure place or a library
+                                                   photo without one (place), a photo that seems to show another country
+                                                   (country; hidden until somebody answers). One row per label.
+                                                   ``counts`` has every kind, whatever is listed.
   - POST /folders/{drive_folder_id}/decision     — {action, tour_id, version}: link (any active tour, any country),
                                                    library (a folder of places), no_tour, reject_candidate (never offer
                                                    this tour again) or reopen (back to the matcher). The link and the
                                                    folder's photos change together, one audit row; 409 when the folder
                                                    changed since it was read. Later photos follow the folder.
+  - POST /review/places/decision                 — {country, kind, label_key, action, destination_id, expected}: accept
+                                                   the suggestion, set another place, dismiss (no place / it is right
+                                                   here) or reject every photo with the label; one audit row; 409 when
+                                                   more photos have the label than the person saw. Later photos with the
+                                                   label follow the answer (services/photos/place_decisions.py).
   - POST /match                                  — enqueue a `photo_match` job (DRY RUN by default).
-A decision needs photos.write, the job photos.bulk (api/core/staff_authz.py); the list is a read.
+Both decisions need photos.write, the job photos.bulk (api/core/staff_authz.py); the list is a read.
 """
 from __future__ import annotations
 
@@ -21,12 +31,15 @@ from typing import Literal, Optional
 
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from api.core.staff_authz import staff_policy
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_photos import _url, _uuid
 from services.photos import folder_links as FL
+from services.photos import photo_places as PP
+from services.photos import place_decisions as PD
+from shared import countries
 
 logger = structlog.get_logger()
 
@@ -76,18 +89,34 @@ def _item(row) -> dict:
     return d
 
 
-@router.get("/review", summary="Photo folders a person must look at, with candidate tours")
-async def review(request: Request, kind: Literal["folder"] = "folder",
+# What each list of the review page holds (shared.photo_place_review.kind).
+LABEL_KINDS = {"place": (PP.PLACE, PP.NO_PLACE), "country": (PP.WRONG_COUNTRY,)}
+
+
+@router.get("/review", summary="Photo folders, places and wrong countries a person must look at")
+async def review(request: Request, kind: Literal["folder", "place", "country"] = "folder",
                  country: Optional[str] = Query(None, max_length=80),
                  state: Optional[Literal["auto", "hand", "confirm", "review", "unlinked", "library"]] = None,
                  limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    """``state`` applies to folders only. ``counts``: the open items of each kind for the same country."""
+    where = country or None
     async with request.app.state.pool.acquire() as conn:
-        rows = await conn.fetch(REVIEW_SQL, state, country or None, limit, offset)
-        queue = await conn.fetchrow(COUNTS_SQL, None, country or None)
-        total = rows[0]["total"] if rows else (
-            (await conn.fetchrow(COUNTS_SQL, state, country or None))["folders"] if offset else 0)
-    return {"kind": kind, "total": total, "items": [_item(r) for r in rows],
-            "counts": {"folder": {"items": queue["folders"], "photos": int(queue["photos"])}}}
+        if kind == "folder":
+            items, total = await _folders(conn, state, where, limit, offset)
+        else:
+            groups, total = await PD.label_groups(conn, LABEL_KINDS[kind], where, limit, offset)
+            items = [{**g, "sample": [_url(i) for i in g["sample"]]} for g in groups]
+        queue = await conn.fetchrow(COUNTS_SQL, None, where)
+        counts = {"folder": {"items": queue["folders"], "photos": int(queue["photos"])},
+                  **{k: await PD.counts(conn, kinds, where) for k, kinds in LABEL_KINDS.items()}}
+    return {"kind": kind, "total": total, "items": items, "counts": counts}
+
+
+async def _folders(conn, state: Optional[str], country: Optional[str], limit: int, offset: int) -> tuple[list, int]:
+    rows = await conn.fetch(REVIEW_SQL, state, country, limit, offset)
+    total = rows[0]["total"] if rows else (
+        (await conn.fetchrow(COUNTS_SQL, state, country))["folders"] if offset else 0)
+    return [_item(r) for r in rows], total
 
 
 class FolderDecisionRequest(BaseModel):
@@ -123,15 +152,46 @@ async def decide(body: FolderDecisionRequest, request: Request,
             "photos_kept": done["photos_kept"]}
 
 
+class PlaceDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    country: str = Field(min_length=2, max_length=80)      # the country of the photo source, as the list names it
+    kind: Literal["place", "no_place", "wrong_country"]
+    label_key: str = Field(min_length=1, max_length=500)
+    action: Literal["accept", "set", "dismiss", "reject"]
+    destination_id: Optional[str] = None                   # set: the place; accept: the suggestion the person saw
+    expected: int = Field(ge=1)                            # the photos the person saw
+
+
+@router.post("/review/places/decision", summary="Answer which place (or country) the photos of one label show")
+async def decide_place(body: PlaceDecisionRequest, request: Request, x_admin_user_id: Optional[str] = Header(None)):
+    actor = f"admin:{x_admin_user_id or 'unknown'}"[:64]
+    country = countries.resolve(body.country)
+    if country is None:
+        raise HTTPException(status_code=422, detail="unknown country")
+    answer = {"iso2": country.iso2, "kind": body.kind, "label_key": body.label_key, "action": body.action}
+    try:
+        async with request.app.state.pool.acquire() as conn, conn.transaction():
+            done = await PD.decide_label(conn, **answer, expected=body.expected, actor=actor,
+                                         destination_id=_uuid(body.destination_id, "destination_id"))
+            if done["place"]:
+                from services.photos.sync import fill_destination_covers
+                done["covers_set"] = await fill_destination_covers(conn)
+            await PD.audit_label(conn, **answer, done=done, actor=actor)
+    except PD.DecisionError as e:
+        raise HTTPException(status_code=e.status, detail=e.detail) from None
+    logger.info("admin_photo_place_decided", **answer, photos=done["photos"], left_tour=done["left_tour"], actor=actor)
+    return done
+
+
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     dry_run: bool = True             # DRY RUN by default: the folders that would change, nothing written
     source_id: Optional[str] = None  # one Drive source (active or not)
     country: Optional[str] = None    # or one country; neither = every active source
-    parts: list[Literal["folders"]] = ["folders"]
+    parts: list[Literal["folders", "places", "flags"]] = ["folders"]   # places and flags need linked folders
 
 
-@router.post("/match", summary="Enqueue a photo_match job (photo folders to tours)")
+@router.post("/match", summary="Enqueue a photo_match job (folders to tours, photos to places, wrong countries)")
 async def match(body: MatchRequest, request: Request, x_admin_user_id: Optional[str] = Header(None)):
     """DRY RUN unless dry_run is false (services/jobs/photo_match_job.py). One queued or running job at a time: a second
     call returns that job."""

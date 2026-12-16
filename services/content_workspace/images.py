@@ -42,7 +42,8 @@ _KM = ("2 * 6371 * asin(least(1, sqrt(power(sin(radians(n.lat - lib.lat) / 2), 2
 # alphabetical page of other regions. Photos without a place come last, then the old order.
 # The canonical row of each file: the earliest served row of the same sha256 (CIS 290), else the row itself, chosen
 # across every country (the id shared.v_tour_photos names in ``path``); a file is listed for a country when any served
-# copy of it is in that country (the window runs before DISTINCT ON).
+# copy of it is in that country (the window runs before DISTINCT ON). A photo's country is the one of its place, else
+# the one of its Drive folder (AA-1414: a photo of Cambodia in a Laos folder is offered for Cambodia, never for Laos).
 _LIBRARY_SQL = f"""
     WITH near AS MATERIALIZED (
         SELECT d.lat, d.lng
@@ -53,9 +54,10 @@ _LIBRARY_SQL = f"""
          LIMIT 50
     ), lib AS (
         SELECT DISTINCT ON (COALESCE(p.sha256, p.id::text))
-               p.id, p.place_label, p.country, p.credit, p.width, p.height, p.tour_folder, p.file_name,
+               p.id, p.place_label, COALESCE(d.country, p.country) AS country, p.credit, p.width, p.height,
+               p.tour_folder, p.file_name,
                d.name AS place, COALESCE(d.name_norm, lower(d.name)) AS place_key, d.lat, d.lng, p.created_at,
-               bool_or($1::text IS NULL OR lower(p.country) = lower($1))
+               bool_or($1::text IS NULL OR lower(COALESCE(d.country, p.country)) = lower($1))
                    OVER (PARTITION BY COALESCE(p.sha256, p.id::text)) AS in_country
           FROM shared.place_photo p
           LEFT JOIN shared.destinations d ON d.id = p.destination_id

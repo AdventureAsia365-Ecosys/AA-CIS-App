@@ -516,7 +516,7 @@ async def test_the_review_list_and_the_match_route(w):
     await w.tour(f"{TAG} Copper Loop", "4 days")                                  # a second tour of that name and length
     await w.sync()
     listed = await APF.review(w.req, kind="folder", country=COUNTRY, state=None, limit=10, offset=0)
-    assert listed["counts"] == {"folder": {"items": 1, "photos": 2}} and listed["total"] == 1
+    assert listed["counts"]["folder"] == {"items": 1, "photos": 2} and listed["total"] == 1
     item = listed["items"][0]
     assert (item["drive_folder_id"], item["state"], item["reason"]) == (fl, "confirm", "close_second")
     assert item["tour"]["id"] == loop and len(item["candidates"]) == 3 and len(item["sample"]) == 2

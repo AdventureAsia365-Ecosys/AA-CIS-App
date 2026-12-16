@@ -126,7 +126,25 @@
   what a person must look at; `POST /admin/photos/folders/{id}/decision` (link, library, no_tour, reject_candidate,
   reopen; 409 on a stale `version`; one audit row) decides it; a whole-folder `assign` goes the same way. A sync reports
   `folder_links` and every changed folder (`link_changes`). `cis.content.photo_sync.name_fallback = false` leaves the SKU
-  and hand links only. `shared.photo_place_review` (CIS 548) is empty until the place matching of the same issue.
+  and hand links only.
+  **AA-1414 (CIS 551): places in the whole country, and photos of another country.** The `places` and `flags` parts of
+  `photo_match` (DRY RUN by default; only for sources whose folders are linked) look at every photo without a place:
+  the places of its own tour first (unchanged), then every usable place of its country (`services/photos/place_match.py`,
+  pure: whole name, name without kind words, name inside the file name, near spelling; limits in the settings
+  `cis.photos.match_place_auto_min`, `match_place_review_min`, `match_place_min_chars`), and in a folder of places the
+  folder's own place. An unsure answer, and a photo of a folder of places without one, becomes a question in
+  `shared.photo_place_review` (kinds `place`, `no_place`). A file name that names another country or a place of one is
+  flagged (`wrong_country`) unless the photo's tour goes there: the photo turns `unmatched` (its tour is kept), so it
+  leaves `shared.v_tour_photos`, `v_destination_photos`, the picker and the covers until a person decides; every
+  statement that writes `place_photo.status` keeps it hidden (`folder_links.open_flag`). `GET
+  /admin/photos/review?kind=place|country` lists one row per label, `POST /admin/photos/review/places/decision`
+  (accept, set, dismiss, reject; 409 when the label has more photos than the person saw) answers all its photos, and
+  later photos with the label follow the answer (a rejection is not followed, and no photo leaves a tour that a person
+  gave it alone). The name of another country is part of the label. An accepted other country takes the photo
+  off its tour and into that country's library: the photo library goes by the country of the photo's place, then of its
+  folder. `services/photos/photo_places.py` is the one writer; a place merge moves the suggestion (`merges.REPOINT`,
+  `validity_fix.REPOINT`). The nightly `photo_sync` does the same once `cis.photos.place_match_on_sync` is on (seeded
+  off: on after the reviewed first apply of every source).
   **Photo import sheet** (`services/photos/sheet.py`, `GET /admin/photos/import/template`, `POST /admin/photos/import`,
   DRY RUN by default): an .xlsx naming synced photos by country + file name (narrowed by the Drive folder column and
   the tour SKU when given; a tour row without a SKU keeps the photo's current tour, since most tours have none) and

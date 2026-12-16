@@ -1,10 +1,10 @@
 """AA-1414 (CIS 548) — job kind `photo_match`: decide again which tour each stored photo folder belongs to
-(services/photos/folder_links.py: hand decision, SKU, score), from what is in the database. No Drive or S3 call, no
-model call, $0.
+(services/photos/folder_links.py: hand decision, SKU, score), which place each photo shows and whether it shows another
+country (services/photos/photo_places.py), from what is in the database. No Drive or S3 call, no model call, $0.
 
 Payload: {"dry_run": bool (default TRUE: counts and the folders that would change, nothing written),
           "source_id": uuid | None, "country": str | None (the country's name; neither = every active source),
-          "parts": ["folders"]}
+          "parts": a list of "folders", "places", "flags" (default ["folders"])}
 
 The first apply of a source writes its link rows; only then does the photo_sync use the score for it (the
 bootstrap gate: an unreviewed scorer never reaches the photos on a night run). In that first run a folder whose photos
@@ -15,6 +15,12 @@ A photo without its Drive folder yet (its source was not synced since CIS 548) i
 left alone. A source without link rows that still has such photos is not applied (``stopped: folders_missing`` on the
 source, and on the run when no source is left): its first rows would open the gate for folders nobody reviewed. Sync the
 whole source first.
+
+``places`` gives a photo without a place the one its file name shows, or asks a person; ``flags`` hides a photo that
+shows another country until a person decides. Both look only at sources whose folders are linked (``folders_first`` on
+the others), on the tours the photos have now: in a dry run together with ``folders`` the tours are the ones before it.
+Each is its own transaction after the folders. Result (``places``): counts per source and the distinct answers,
+questions and flags, to read before the apply.
 
 The run stops (``stopped: photo_sync_running``) while a photo_sync is running. An apply is one transaction: the rows
 and the photos change together; a folder decided by a person meanwhile is skipped (``decided_meanwhile``).
@@ -33,7 +39,11 @@ from shared.jobs.registry import JobContext, NonRetryable, job_kind
 logger = structlog.get_logger()
 
 KIND = "photo_match"
-PARTS = ("folders",)
+FOLDERS = "folders"
+PARTS = (FOLDERS, "places", "flags")
+DEFAULT_PARTS = (FOLDERS,)
+FOLDERS_FIRST = "folders_first"
+ANSWERS_MAX = 1500   # technical-constant: keeps shared.job.result readable; answers_total is complete
 FOLDERS_MISSING = "folders_missing"
 CHANGES_MAX = 1000   # technical-constant: keeps shared.job.result readable; changes_total is complete
 SYNC_RUNNING_SQL = "SELECT 1 FROM shared.job WHERE kind = 'photo_sync' AND status = 'running' LIMIT 1"
@@ -61,7 +71,7 @@ def _flag(payload: dict, name: str, default: bool) -> bool:
 
 
 def _parts(payload: dict) -> list[str]:
-    parts = payload.get("parts") or list(PARTS)
+    parts = payload.get("parts") or list(DEFAULT_PARTS)
     if not isinstance(parts, list) or not set(parts) <= set(PARTS):
         raise NonRetryable(f"parts must be a list of: {', '.join(PARTS)}")
     return parts
@@ -130,6 +140,73 @@ async def _apply(conn, plans: list) -> dict:
     return {"rows_saved": len(plans) - len(meanwhile), "photos_moved": moved, "decided_meanwhile": len(meanwhile)}
 
 
+async def _match_folders(ctx: JobContext, conn, rows, sources: dict, dry_run: bool) -> dict:
+    """The ``folders`` part: the link of every folder, and with an apply the rows and the photos that follow them."""
+    from services.photos import folder_links as FL
+
+    match = await FL.load_context(conn)
+    seen, missing = stored_folders(await conn.fetch(PHOTOS_SQL, list(sources)), sources)
+    links = await FL.load_links(conn, sources, [s.folder_id for s in seen])
+    await ctx.progress(phase="scoring", folders=len(seen), tours=len(match.tours.tours))
+    # CPU work (seconds for the whole catalogue): off the worker's event loop
+    plans = await asyncio.to_thread(FL.plan_folders, seen, links, match)
+    waiting = sources_to_sync_first(sources, missing, links)
+    writable = plans if dry_run else [p for p in plans if p.seen.source.source_id not in waiting]
+    changed = [p for p in writable if FL.is_change(p)]
+    res = {"settings": match.policy.as_dict(), "name_match": match.name_match,
+           "sources": summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing, waiting),
+           "changes": [FL.describe(p, match) for p in changed[:CHANGES_MAX]], "changes_total": len(changed)}
+    if not dry_run:
+        res["stopped"] = FOLDERS_MISSING if waiting == set(sources) else None
+        res.update(await _apply(conn, writable))
+    return res
+
+
+def describe_places(plans: list, countries: dict[str, str]) -> list[dict]:
+    """The distinct answers of a run (one row per country, label and answer, with its photos and one example), the
+    flags and the questions first. Pure."""
+    from services.photos import photo_places as PP
+
+    rows: dict[tuple, dict] = {}
+    for p in plans:
+        if p.action == PP.KEEP and p.note != "on_route":
+            continue
+        place = p.place.name if p.place else None
+        key = (p.photo["source_id"], p.action, p.note, p.kind, p.label_key, place, p.rule)
+        row = rows.setdefault(key, {
+            "country": countries[p.photo["source_id"]], "answer": p.action, "note": p.note, "kind": p.kind,
+            "label": p.label, "place": place, "rule": p.rule, "score": p.score, "reason": p.reason,
+            "found_country": p.found_iso2, "candidates": [c.name for c in p.candidates], "photos": 0,
+            "file": p.photo["file_name"], "folder": p.photo["folder_path"]})
+        row["photos"] += 1
+    order = {PP.ASK: 0, PP.FOLLOW: 1, PP.CLOSE: 2, PP.AUTO: 3, PP.KEEP: 4}
+    return sorted(rows.values(), key=lambda r: (order[r["answer"]], r["kind"] != PP.WRONG_COUNTRY, r["country"],
+                                                -r["photos"], r["label"], r["file"]))
+
+
+async def _match_places(ctx: JobContext, conn, rows, parts: list[str], dry_run: bool) -> dict:
+    """The ``places`` and ``flags`` parts, for the sources whose folders are linked."""
+    from services.photos import photo_places as PP
+    from services.photos.folder_links import source_open
+
+    ready = [r for r in rows if await source_open(conn, r["source_id"])]
+    await ctx.progress(phase="places", sources=len(ready))
+    plans, world = await PP.plan_sources(conn, [r["source_id"] for r in ready], parts)
+    by_source: dict[str, list] = {r["source_id"]: [] for r in ready}
+    for p in plans:
+        by_source[p.photo["source_id"]].append(p)
+    answers = describe_places(plans, {r["source_id"]: r["country"] for r in rows})
+    res: dict[str, Any] = {
+        "settings": world.policy.as_dict(), **PP.count(plans),
+        "sources": [{"source_id": r["source_id"], "label": r["label"], "country": r["country"],
+                     "stopped": None if r["source_id"] in by_source else FOLDERS_FIRST,
+                     **PP.count(by_source.get(r["source_id"], []))} for r in rows],
+        "answers": answers[:ANSWERS_MAX], "answers_total": len(answers)}
+    if not dry_run:
+        res["written"] = await PP.apply_plans(conn, plans, world)
+    return res
+
+
 @job_kind(KIND, concurrency=1, max_attempts=2, expected_seconds=300, background=True)
 async def run(ctx: JobContext) -> dict:
     from services.photos import folder_links as FL
@@ -148,23 +225,14 @@ async def run(ctx: JobContext) -> dict:
             raise NonRetryable("no Drive source with photos for this source_id / country")
         sources = {r["source_id"]: FL.Source(r["source_id"], r["kind"], r["country_iso2"].strip(), r["country"],
                                              r["supplier_hint"]) for r in rows}
-        match = await FL.load_context(conn)
-        seen, missing = stored_folders(await conn.fetch(PHOTOS_SQL, list(sources)), sources)
-        links = await FL.load_links(conn, sources, [s.folder_id for s in seen])
-        await ctx.progress(phase="scoring", folders=len(seen), tours=len(match.tours.tours))
-        # CPU work (seconds for the whole catalogue): off the worker's event loop
-        plans = await asyncio.to_thread(FL.plan_folders, seen, links, match)
-        waiting = sources_to_sync_first(sources, missing, links)
-        writable = plans if dry_run else [p for p in plans if p.seen.source.source_id not in waiting]
-        changed = [p for p in writable if FL.is_change(p)]
-        res.update(settings=match.policy.as_dict(), name_match=match.name_match,
-                   sources=summarise(plans, {r["source_id"]: r["label"] for r in rows}, missing, waiting),
-                   changes=[FL.describe(p, match) for p in changed[:CHANGES_MAX]], changes_total=len(changed))
-        if not dry_run:
-            res["stopped"] = FOLDERS_MISSING if waiting == set(sources) else None
-            res.update(await _apply(conn, writable))
+        if FOLDERS in parts:
+            res.update(await _match_folders(ctx, conn, rows, sources, dry_run))
+        others = [p for p in parts if p != FOLDERS]
+        if others:
+            res["places"] = await _match_places(ctx, conn, rows, others, dry_run)
     ctx.set_result(res)
-    await ctx.progress(phase="done", folders=len(plans), changes=len(changed))
-    logger.info("photo_match_done", job_id=ctx.job_id, dry_run=dry_run, folders=len(plans), changes=len(changed),
-                photos_moved=res.get("photos_moved", 0))
+    await ctx.progress(phase="done", changes=res.get("changes_total", 0))
+    logger.info("photo_match_done", job_id=ctx.job_id, dry_run=dry_run, parts=parts,
+                changes=res.get("changes_total", 0), photos_moved=res.get("photos_moved", 0),
+                places=(res.get("places") or {}).get("written"))
     return res

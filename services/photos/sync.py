@@ -173,6 +173,8 @@ async def destination_candidates(conn, tour_ids) -> Optional[dict[str, list[tupl
 # matcher meanwhile keeps its tour, status and destination; a photo rejected meanwhile stays rejected.
 DECIDED_MEANWHILE = """((place_photo.match_source = 'manual' OR coalesce($29::text, '') = 'manual')
             AND (place_photo.match_source, place_photo.tour_id) IS DISTINCT FROM ($29::text, $30::uuid))"""
+# A photo flagged as another country's (an open wrong_country question, AA-1414) stays 'unmatched', so out of both photo
+# views, until a person decides; a person's answer given while the run writes is seen here too (the live row is read).
 KEEP_ROW = f"($19 OR place_photo.status = 'rejected' OR {DECIDED_MEANWHILE})"
 UPSERT_SQL = f"""
     INSERT INTO shared.place_photo (drive_file_id, drive_root_id, folder_path, country, tour_folder,
@@ -225,7 +227,8 @@ UPSERT_SQL = f"""
                                         WHEN place_photo.destination_id IS NOT NULL
                                              THEN place_photo.destination_match_source
                                         ELSE EXCLUDED.destination_match_source END,
-        status = CASE WHEN {KEEP_ROW} AND place_photo.status = 'gone'
+        status = CASE WHEN place_photo.status <> 'rejected' AND {FL.open_flag("place_photo")} THEN 'unmatched'
+                      WHEN {KEEP_ROW} AND place_photo.status = 'gone'
                            THEN CASE WHEN place_photo.tour_id IS NOT NULL OR place_photo.destination_id IS NOT NULL
                                      THEN 'matched' ELSE 'unmatched' END
                       WHEN {KEEP_ROW} THEN place_photo.status
@@ -613,9 +616,29 @@ async def sync_folder(conn, client: DriveClient, s3, *, country: str, root_id: s
             await _save_links(conn, source_id, links, walked, bool(dry_run or limit))
             raise DriveQuotaStop(f"{run.consecutive_errors} downloads failed in a row in {country} (last: {error}); "
                                  "stopped — the next sync resumes where this one stopped")
-    c.update(await _save_links(conn, source_id, links, walked, bool(dry_run or limit)))
+    c.update(await _finish(conn, source_id, links, walked, bool(dry_run or limit)))
     c["skipped"] = dict(sorted(skipped.items()))
     return c
+
+
+async def _match_places(conn, source_id: Optional[str]) -> Optional[dict]:
+    """The place part of the run. Fails open, loudly, like destination_candidates: the photos are synced already, and
+    the next run (or a photo_match job) looks at the same photos again."""
+    from services.photos.photo_places import sync_source
+    try:
+        return await sync_source(conn, source_id)
+    except Exception as e:  # noqa: BLE001 — reported in the result and the log
+        logger.error("photo_sync_place_match_failed", source_id=source_id, error=str(e)[:200])
+        return {"error": type(e).__name__}
+
+
+async def _finish(conn, source_id: Optional[str], links: Optional[FL.SyncLinks], walked: WalkResult,
+                  trial: bool) -> dict:
+    """After every photo is written: the link rows, then the places (nothing in a dry run or a trial)."""
+    if trial:
+        return {}
+    return {**await _save_links(conn, source_id, links, walked, trial),
+            "place_match": await _match_places(conn, source_id)}
 
 
 def link_report(links: Optional[FL.SyncLinks]) -> dict:

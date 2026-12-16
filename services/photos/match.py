@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Iterable, Mapping, Optional
 
-from services.photos.tour_length import name_days
+from services.photos.tour_length import MAX_DAYS_OFF, name_days
 
 _EXT = re.compile(r"\.[a-z0-9]{2,5}$", re.IGNORECASE)
 # A trailing run of copy markers (" (2)", "copy", "_3", "-12"), matched REVERSED at the start of the reversed
@@ -72,9 +72,6 @@ def tour_title(name: str) -> str:
 def _token_share(a: str, b: str) -> float:
     ta, tb = set(a.split()), set(b.split())
     return len(ta & tb) / max(1, min(len(ta), len(tb)))
-
-
-MAX_DAYS_OFF = 1   # technical-constant: staff count a travel day differently; two days apart is another tour
 
 
 def _days_off(folder_days: Optional[int], tour_days: Optional[int]) -> int:

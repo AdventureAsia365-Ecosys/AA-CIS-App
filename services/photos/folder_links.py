@@ -30,6 +30,15 @@ BACKFILL_ACTOR = "backfill:AA-1414"          # folders whose photos were all set
 R_NO_TOUR = "no_tour"                        # hand: this folder belongs to no tour
 R_RENAMED_OTHER_SKU = "renamed_other_sku"    # hand: the folder was renamed to another tour's SKU; the link is kept
 R_REJECTED = "candidates_rejected"
+
+
+def open_flag(photo: str) -> str:
+    """SQL: the photo (the table or alias ``photo``) waits for a person because it seems to show another country
+    (services/photos/photo_places.py). Every statement that writes place_photo.status keeps such a photo hidden."""
+    return (f"EXISTS (SELECT 1 FROM shared.photo_place_review flag WHERE flag.photo_id = {photo}.id "
+            "AND flag.kind = 'wrong_country' AND flag.state = 'open')")
+
+
 HAND_RULE = "hand"                           # FolderMatch.rule of a folder a person decided
 
 # Every title a tour has had: a folder often carries an older one.
@@ -59,8 +68,9 @@ LINK_FOR_UPDATE_SQL = f"""SELECT {_LINK_COLUMNS} FROM shared.photo_folder_link l
                            FOR UPDATE"""
 SOURCE_OPEN_SQL = "SELECT EXISTS (SELECT 1 FROM shared.photo_folder_link WHERE drive_source_id = $1::uuid) AS open"
 # Tours other folders hold: given by a person anywhere, or by a similar name in a source that is not being planned now.
+# A folder that holds no photos any more (emptied, or deleted in Drive) claims nothing.
 HELD_SQL = """SELECT drive_folder_id, tour_id::text AS tour_id, state FROM shared.photo_folder_link
-               WHERE tour_id IS NOT NULL
+               WHERE tour_id IS NOT NULL AND photos > 0
                  AND (state = 'hand' OR (state IN ('auto', 'confirm') AND rule IN ('head', 'fuzzy')))"""
 SOURCE_OF_FOLDER_SQL = """
     SELECT s.id::text AS source_id, s.kind, s.supplier_hint, s.country_iso2, c.name AS country
@@ -91,10 +101,12 @@ SAVE_SQL = """
 EMPTY_SQL = """UPDATE shared.photo_folder_link SET photos = 0
                 WHERE drive_source_id = $1::uuid AND NOT (drive_folder_id = ANY($2::text[])) AND photos > 0"""
 
-# The photos a folder's link moves: the automatic ones and the ones that followed the folder's hand link ($5: the link
-# was a person's, $6 its tour). A photo a person set to another tour alone, and a rejected one, stay. What belongs to
-# the old tour is cleared with it: its cover / in-article role, and a place matched automatically against its itinerary.
-MOVE_PHOTOS_SQL = """
+# The photos a folder's link moves: the automatic ones and, when $5, the hand-set ones that are on the folder's previous
+# tour ($6). $5 is true when the link was a person's (they followed it) and when a person decides about the folder now
+# (decide_folder). A photo a person set to another tour alone, and a rejected one, stay. What belongs to the old tour is
+# cleared with it: its cover / in-article role, and a place matched automatically against its itinerary. A photo flagged
+# as another country's stays hidden.
+MOVE_PHOTOS_SQL = f"""
     UPDATE shared.place_photo p
        SET tour_id = $2::uuid, match_source = $3, tour_match_rule = $4, updated_at = now(),
            photo_kind = CASE WHEN p.tour_id IS DISTINCT FROM $2::uuid AND p.photo_kind IN ('tour_cover', 'body')
@@ -108,11 +120,12 @@ MOVE_PHOTOS_SQL = """
                                                 AND p.destination_match_source IS DISTINCT FROM 'manual'
                                            THEN NULL ELSE p.destination_match_source END,
            status = CASE WHEN p.status IN ('gone', 'error') THEN p.status
+                         WHEN {open_flag("p")} THEN 'unmatched'
                          WHEN $2::uuid IS NOT NULL THEN 'matched'
                          WHEN p.destination_id IS NOT NULL AND p.destination_match_source = 'manual' THEN 'matched'
                          ELSE 'unmatched' END
      WHERE p.drive_folder_id = $1 AND p.status <> 'rejected'
-       AND (p.match_source = 'auto' OR ($5::boolean AND p.tour_id IS NOT DISTINCT FROM $6::uuid))
+       AND (p.match_source = 'auto' OR ($5::boolean AND p.tour_id = $6::uuid))
        AND (p.tour_id, p.match_source, p.tour_match_rule) IS DISTINCT FROM ($2::uuid, $3::text, $4::text)
     RETURNING p.id"""
 KEPT_PHOTOS_SQL = """
@@ -541,6 +554,21 @@ async def _ask_matcher(conn, row: dict) -> Plan:
 SET_REJECTED_SQL = "UPDATE shared.photo_folder_link SET rejected_tours = $2::uuid[] WHERE drive_folder_id = $1"
 
 
+def _against_old_tour(action: str, tour_id: Optional[str], old_tour: Optional[str]) -> bool:
+    """A person says the folder does not belong to the tour it had: the photos set to that tour by hand leave it too.
+    (When the matcher moves a folder on its own, they stay: the last person to look chose that tour.)"""
+    if action == "reject_candidate":
+        return bool(old_tour) and str(tour_id) == old_tour
+    return action in ("link", "library", "no_tour")
+
+
+async def lock_folder(conn, folder_id: Optional[str]) -> None:
+    """Take the folder's link row before any photo of it is written: every writer locks the link first, then the photos
+    (the assign route wrote its photo first and could deadlock with a decision on the same folder)."""
+    if folder_id:
+        await conn.fetch("SELECT 1 FROM shared.photo_folder_link WHERE drive_folder_id = $1 FOR UPDATE", folder_id)
+
+
 async def decide_folder(conn, folder_id: str, action: str, *, actor: str, tour_id: Optional[str] = None,
                         version: Optional[int] = None) -> dict:
     """Apply one decision in the caller's transaction: the link row and the folder's photos together. ``version``: the
@@ -569,7 +597,8 @@ async def decide_folder(conn, folder_id: str, action: str, *, actor: str, tour_i
         plan = await _ask_matcher(conn, row)
     await conn.execute(SET_REJECTED_SQL, folder_id, row["rejected_tours"])
     await save_plan(conn, plan)
-    moved = await move_photos(conn, folder_id, plan.state, plan.tour_id, plan.rule, was_hand=plan.previous_hand,
+    moved = await move_photos(conn, folder_id, plan.state, plan.tour_id, plan.rule,
+                              was_hand=plan.previous_hand or _against_old_tour(action, tour_id, row["tour_id"]),
                               previous_tour=plan.previous_tour)
     kept = await conn.fetchval(KEPT_PHOTOS_SQL, folder_id, plan.tour_id)
     after = link_row(await conn.fetchrow(LINK_FOR_UPDATE_SQL, folder_id))

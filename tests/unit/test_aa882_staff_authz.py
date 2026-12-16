@@ -252,7 +252,8 @@ def test_content_work_routes_are_the_every_staff_pages():
         # AA-1393: Photos per photo (assign / reject; the bulk jobs stay photos.bulk) and Place cards (the reads, a
         # card's status only: PATCH {card_id})
         "/admin/photos/{photo_id}/assign",
-            "/admin/photos/folders/{drive_folder_id}/decision",   # AA-1414: which tour one photo folder belongs to
+        "/admin/photos/folders/{drive_folder_id}/decision",   # AA-1414: which tour one photo folder belongs to
+        "/admin/photos/review/places/decision",               # AA-1414: which place the photos of one label show
         "/admin/content-quality/place-cards", "/admin/content-quality/place-cards/duplicates",
         "/admin/content-quality/place-cards/{card_id}",
     }

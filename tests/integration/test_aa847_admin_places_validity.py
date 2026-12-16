@@ -131,6 +131,10 @@ async def env(monkeypatch):
                                                tour_id, destination_id, match_source, status, s3_key_large)
                VALUES ($1::uuid, $2, 'root', 'Laos/x', $3, 'a.jpg', $4::uuid, $5::uuid, 'auto', 'matched', 'k')""",
             photo, f"zq847-{tag}", country, tour_id, d["dup"])
+        await c.execute(   # AA-1414: an open question about the photo suggests the place (removed with its photo)
+            """INSERT INTO shared.photo_place_review (photo_id, kind, label_key, source_country_iso2,
+                                                      suggested_destination_id)
+               VALUES ($1::uuid, 'place', 'tat kuang si', 'LA', $2::uuid)""", photo, d["dup"])
     yield SimpleNamespace(pool=pool, tag=tag, country=country, actor=actor, tour_id=tour_id, group=group, d=d,
                           comps=comps, dup_key=dup_key, card=card, photo=photo)
     async with pool.acquire() as c:
@@ -213,6 +217,8 @@ async def _holders(c, dest):
                                        dest),
         "place_photo": await c.fetchval("SELECT count(*) FROM shared.place_photo WHERE destination_id = $1::uuid",
                                         dest),
+        "photo_question": await c.fetchval("SELECT count(*) FROM shared.photo_place_review "
+                                           "WHERE suggested_destination_id = $1::uuid", dest),
     }
 
 
@@ -225,7 +231,7 @@ async def test_duplicate_merge_dry_run_apply_lookup_and_undo(env):
     assert ch["destination_id"] == dup and ch["keeper_id"] == keep
     assert {t: len(v) for t, v in ch["repointed"].items()} == {
         "geo.tour_place": 1, "geo.tour_day": 1, "geo.place_name": 1, "acp_shared.place_card": 1,
-        "shared.place_photo": 1}
+        "shared.place_photo": 1, "shared.photo_place_review": 1}
     assert set(dry["cross_app_references"]) == set(validity_fix.CROSS_APP_TABLES)
     async with env.pool.acquire() as c:
         assert await c.fetchval("SELECT duplicate_of FROM shared.destinations WHERE id = $1::uuid", dup) is None
@@ -238,7 +244,7 @@ async def test_duplicate_merge_dry_run_apply_lookup_and_undo(env):
         assert set((await _holders(c, dup)).values()) == {0}
         held = await _holders(c, keep)
         assert held["tour_place"] == 2 and held["tour_day"] == 1 and held["place_name"] == 1
-        assert held["place_card"] == 1 and held["place_photo"] == 1
+        assert held["place_card"] == 1 and held["place_photo"] == 1 and held["photo_question"] == 1
         audit = await c.fetchrow("SELECT action, actor, tenant_id, details FROM acp_shared.audit_log "
                                  "WHERE id = $1::uuid", done["audit_id"])
         assert audit["action"] == "places.validity_fix.duplicate_place" and audit["actor"] == env.actor
@@ -266,7 +272,7 @@ async def test_duplicate_merge_dry_run_apply_lookup_and_undo(env):
     async with env.pool.acquire() as c:
         assert await c.fetchval("SELECT duplicate_of FROM shared.destinations WHERE id = $1::uuid", dup) is None
         assert await _holders(c, dup) == {"tour_place": 1, "tour_day": 1, "place_name": 1, "place_card": 1,
-                                          "place_photo": 1}
+                                          "place_photo": 1, "photo_question": 1}
         assert (await _holders(c, keep))["tour_place"] == 1
     with pytest.raises(HTTPException) as e:
         await _fix(env, undo=done["audit_id"], dry_run=False)

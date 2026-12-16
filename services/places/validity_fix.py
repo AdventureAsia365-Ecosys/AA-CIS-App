@@ -14,7 +14,8 @@
                    duplicate_of always names a root; undo puts them back) and
                    every CIS row pointing at them is repointed to the keeper: geo.tour_place, geo.tour_day
                    (overnight), geo.place_name (so the store lookup answers the keeper, not a new geocode),
-                   acp_shared.place_card, shared.place_photo. Booking and TripPlanner rows are reported, never
+                   acp_shared.place_card, shared.place_photo, shared.photo_place_review
+                   (the suggestion). Booking and TripPlanner rows are reported, never
                    written (other owners' schemas; cis_app may not read them, then the report says so).
                    AA-847 lines: geo.place_shape follows the merge (shape_merge): the keeper keeps its shape when it
                    has a drawable one; else the duplicate's shape moves to the keeper; the row that goes is saved
@@ -55,6 +56,7 @@ REPOINT = (
     ("geo.place_name", ("name_norm", "country_norm", "locality_norm"), "destination_id"),
     ("acp_shared.place_card", ("card_id",), "destination_id"),
     ("shared.place_photo", ("id",), "destination_id"),
+    ("shared.photo_place_review", ("photo_id",), "suggested_destination_id"),      # AA-1414 (CIS 548)
 )
 
 
