@@ -33,6 +33,7 @@ export const NAV_MESSAGES = defineMessages(
     "Plans & add-ons": "Plans & add-ons",
     // AA Catalogue
     "Upload (S0)": "Upload (S0)",
+    "Sheet reconcile": "Sheet reconcile",
     "Rewrite (S1)": "Rewrite (S1)",
     "Content workspace": "Content workspace",
     "Review Queue": "Review Queue",
@@ -110,6 +111,7 @@ export const NAV_MESSAGES = defineMessages(
     "Data erasure": "Xoá dữ liệu",
     "Plans & add-ons": "Gói & add-on",
     "Upload (S0)": "Tải lên (S0)",
+    "Sheet reconcile": "Đối chiếu sheet",
     "Rewrite (S1)": "Viết lại (S1)",
     "Content workspace": "Khu làm nội dung",
     "Review Queue": "Hàng chờ duyệt",

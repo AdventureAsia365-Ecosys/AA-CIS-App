@@ -28,7 +28,7 @@ skipped (listed, nothing written) when it is not live (retired, trashed, superse
 (its facts live in the content workspace), or it holds an open facts draft (publishing that draft would find the tour
 changed). The planning rules (empty fields only, hand edits, price text, country never touched):
 services/ingestion/sheet_backfill.py. The request body is built by scripts/aa1415_sheet_backfill_payload.py from the
-reconcile JSON of tools/content/sheets_reconcile.py.
+reconcile JSON of scripts/aa1415/sheets_reconcile.py.
 """
 from __future__ import annotations
 

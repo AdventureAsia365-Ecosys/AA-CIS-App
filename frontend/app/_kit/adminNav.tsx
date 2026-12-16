@@ -22,6 +22,7 @@ import {
   Boxes, ScrollText, ShieldUser, FlaskConical, BellRing, MapPin, Network, Eraser, Building2, FileText, Hotel, Table2, BookMarked, Quote,
   Newspaper, CreditCard, FileStack, PenLine, UserCheck, ChartColumn, Palette, MapPinned,
   CalendarCheck, Receipt, Layers, Briefcase, Tag, Server, Map as MapIcon, GitBranch, Inbox, ClipboardCheck, FileSearch,
+  GitCompareArrows,
 } from "lucide-react";
 import { useCallback } from "react";
 import { canSeeNavItem, type Capability } from "@/lib/rbac";
@@ -61,6 +62,7 @@ const ICONS: Record<NavIcon, React.ReactNode> = {
   plans: <CreditCard size={16} />,
   assignments: <UserCheck size={16} />,
   upload: <Upload size={16} />,
+  sheetReconcile: <GitCompareArrows size={16} />,   // AA-1415
   contentWorkspace: <PenLine size={16} />,   // AA-1148
   rewrite: <Wand2 size={16} />,
   review: <ClipboardList size={16} />,

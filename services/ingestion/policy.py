@@ -1,6 +1,6 @@
-"""AA-1415 (S313, CIS 546) — the policy values of the multi-tab Upload and of the sheet backfill, read from the platform
-settings registry (Platform › Settings; tech lead S279: a threshold or limit is a setting, never a code literal or an
-env var alone).
+"""AA-1415 (S313, CIS 546; S314, CIS 547) — the policy values of the multi-tab Upload, of the sheet backfill and of the
+sheet reconcile, read from the platform settings registry (Platform › Settings; tech lead S279: a threshold or limit is
+a setting, never a code literal or an env var alone).
 
     cis.content.upload.header_scan_rows          rows at the top of a tab searched for the header row
     cis.content.upload.llm_column_map_min_pct    below this share (percent) of a tour tab's columns matching the known
@@ -11,11 +11,14 @@ env var alone).
     cis.content.sheet_backfill.max_items         the most items one sheet backfill request may carry (a larger body is
                                                  refused with 422, so one call never row-locks and rewrites the whole
                                                  catalogue or outlasts the request timeout)
+    cis.content.sheet_reconcile.min_score        the lowest match score at which the Sheet reconcile page reads a
+                                                 sheet tour and a CIS tour as the same tour; below it the sheet tour
+                                                 is missing (CIS 547). A pair is sure from min_match_score up
 
 The readers are synchronous (the parser runs in a sync code path): ``settings.get`` reads the reader's last snapshot,
 and the compiled defaults when the database was never read (a unit test, the reader not installed). A key the compiled
-defaults do not hold yet (a checkout without CIS 546) serves its ``SEEDED`` value, the default the migration seeds;
-tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the 546 seed rows and to compiled_defaults.json.
+defaults do not hold yet (a checkout without CIS 546 or CIS 547) serves its ``SEEDED`` value, the default the migration
+seeds; tests/unit/test_aa1415_upload_policy.py keeps ``SEEDED`` equal to the seed rows and to compiled_defaults.json.
 """
 from __future__ import annotations
 
@@ -25,14 +28,16 @@ HEADER_SCAN_ROWS_KEY = "cis.content.upload.header_scan_rows"
 LLM_COLUMN_MAP_MIN_PCT_KEY = "cis.content.upload.llm_column_map_min_pct"
 BACKFILL_MIN_SCORE_KEY = "cis.content.sheet_backfill.min_match_score"
 BACKFILL_MAX_ITEMS_KEY = "cis.content.sheet_backfill.max_items"
-# The default_value of each key's CIS 546 seed row (served only before the compiled defaults hold the key).
+RECONCILE_MIN_SCORE_KEY = "cis.content.sheet_reconcile.min_score"
+# The default_value of each key's seed row (served only before the compiled defaults hold the key).
 SEEDED: dict[str, Any] = {
     HEADER_SCAN_ROWS_KEY: 10,
     LLM_COLUMN_MAP_MIN_PCT_KEY: 30,
     BACKFILL_MIN_SCORE_KEY: 0.95,
     BACKFILL_MAX_ITEMS_KEY: 200,
+    RECONCILE_MIN_SCORE_KEY: 0.75,
 }
-KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546
+KEYS: tuple[str, ...] = tuple(SEEDED)   # CIS 546, CIS 547
 
 
 def _value(key: str) -> Any:
@@ -63,3 +68,8 @@ def backfill_min_score() -> float:
 def backfill_max_items() -> int:
     """The most items one sheet backfill request may carry (at least 1)."""
     return max(1, int(_value(BACKFILL_MAX_ITEMS_KEY)))
+
+
+def reconcile_min_score() -> float:
+    """The lowest match score at which a sheet tour and a CIS tour are the same tour (0.5..1)."""
+    return float(_value(RECONCILE_MIN_SCORE_KEY))
