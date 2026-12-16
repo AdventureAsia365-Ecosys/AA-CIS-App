@@ -17,6 +17,8 @@
 // Today filters as a typed address does.
 // AA-1413 (CIS 541): tab Sources (SourcesPanel): the Google Drive folders the sync reads, added by pasting a link (no
 // deploy); the daily sync is one job per source, so the daily line lists sources; a file deleted in Drive is "gone".
+// AA-1414: tab Review (ReviewPanel): the folders, places and countries the photo match is not sure about, with the number
+// that waits in the tab label; ?tab=review&list=folder|place|country opens one list.
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,8 +30,12 @@ import {
   type Tone, SPACE, TYPE, useCanWrite,
 } from "../../_kit";
 import { PH } from "./messages";
+import { openItems } from "@/lib/photoReview";
 import { PhotoImportPanel } from "./PhotoImportPanel";
+import { Thumbs } from "./PhotoThumbs";
+import { ReviewPanel } from "./ReviewPanel";
 import { SourcesPanel } from "./SourcesPanel";
+import { useReviewCounts } from "./usePhotoReview";
 
 type CountryRow = {
   country: string; photos: number; with_file: number; with_tour: number; with_destination: number;
@@ -65,7 +71,7 @@ const STATUS_COLOR: Record<string, Tone> = {
 const PAGE = 120;
 // Tab labels and photo status words are message keys (messages.ts); the status filter value stays the API code.
 const TABS = [
-  { key: "overview", label: "tabOverview" }, { key: "tours", label: "tabTours" },
+  { key: "overview", label: "tabOverview" }, { key: "review", label: "tabReview" }, { key: "tours", label: "tabTours" },
   { key: "folders", label: "tabFolders" }, { key: "gallery", label: "tabGallery" },
   { key: "sources", label: "tabSources" }, { key: "import", label: "tabImport" },
 ] as const;
@@ -95,17 +101,13 @@ function Bar({ value, total, color = K.accent }: { value: number; total: number;
   );
 }
 
-function Thumbs({ urls, h = 56 }: { urls: string[]; h?: number }) {
-  const t = useT(PH);
-  if (!urls.length) return <span style={{ fontSize: TYPE.caption, color: K.muted }}>{t("noPhoto")}</span>;
-  return (
-    <div style={{ display: "flex", gap: SPACE.xs }}>
-      {urls.map(u => (
-        // eslint-disable-next-line @next/next/no-img-element -- public redirect URL, small thumbnails
-        <img key={u} src={u} alt="" loading="lazy" style={{ width: h * 1.4, height: h, objectFit: "cover", borderRadius: 6, background: K.line2 }} />
-      ))}
-    </div>
-  );
+/** The tabs that are panels of their own: Review, Import sheet, Sources. */
+function PanelTab({ tab, country, mayBulk, review }: {
+  tab: string; country: string; mayBulk: boolean; review: Omit<React.ComponentProps<typeof ReviewPanel>, "country">;
+}) {
+  if (tab === "review") return <ReviewPanel country={country} {...review} />;
+  if (tab === "import") return <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>;
+  return tab === "sources" ? <SourcesPanel mayBulk={mayBulk} country={country} /> : null;
 }
 
 // A link inside running text is underlined, not told apart by its colour alone (axe link-in-text-block, WCAG 1.4.1).
@@ -216,7 +218,7 @@ function ToursTable({ tours }: { tours: TourCov[] }) {
 }
 
 // The tabs a link may open (?tab=); the Import sheet tab is opened by hand only.
-const LINK_TABS = ["overview", "tours", "folders", "gallery", "sources"];
+const LINK_TABS = ["overview", "review", "tours", "folders", "gallery", "sources"];
 
 /** The tab and the cover filter a link asks for (?tab=, ?cover=missing). */
 function usePhotosLink() {
@@ -262,6 +264,8 @@ function PhotosPage() {
   const [lastJob, setLastJob] = useState<LastJob | null>(null);
   const [lastScheduled, setLastScheduled] = useState<LastScheduled | null>(null);
   const [country, setCountry] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [reviewCounts, setReviewCounts] = useReviewCounts(country, refreshKey);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [matchPlaces, setMatchPlaces] = useState(false);
@@ -323,6 +327,7 @@ function PhotosPage() {
 
   function refresh() {
     loadSummary();
+    setRefreshKey((n) => n + 1);       // the Review tab and its number
     if (tab === "tours") loadTours();
     if (tab === "folders") loadFolders();
     if (tab === "gallery") loadPhotos();
@@ -393,6 +398,9 @@ function PhotosPage() {
 
   if (!countries || !totals) return <PageFrame><LoadingScreen message={t("loading")} /></PageFrame>;
   const jobRunning = isRunning(lastJob);
+  const tabItems = tabsFor(mayBulk).map((x) => ({
+    key: x.key, label: x.key === "review" ? t("tabReviewCount", openItems(reviewCounts)) : t(x.label),
+  }));
   const shownFolders = folders.filter(f => folderFilter === "all" || (folderFilter === "unmatched" ? !f.tour_id : !!f.tour_id));
 
   return (
@@ -425,7 +433,7 @@ function PhotosPage() {
           <Callout tone="danger" role="alert" onDismiss={() => setError(null)} style={{ marginBottom: SPACE.lg }}>{error}</Callout>
         )}
 
-        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={tabsFor(mayBulk).map((x) => ({ key: x.key, label: t(x.label) }))} active={tab} onChange={setTab} urlParam="tab" /></div>
+        <div style={{ marginBottom: SPACE.lg }}><Tabs tabs={tabItems} active={tab} onChange={setTab} urlParam="tab" /></div>
 
         {tab === "overview" && (
           <>
@@ -540,9 +548,7 @@ function PhotosPage() {
           </>
         )}
 
-        {tab === "import" && <BulkOnly show={mayBulk}><PhotoImportPanel country={country} /></BulkOnly>}
-
-        {tab === "sources" && <SourcesPanel mayBulk={mayBulk} country={country} />}
+        <PanelTab tab={tab} country={country} mayBulk={mayBulk} review={{ refreshKey, counts: reviewCounts, onCounts: setReviewCounts }} />
 
         {tab === "gallery" && (
           <>
