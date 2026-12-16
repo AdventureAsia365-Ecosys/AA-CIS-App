@@ -310,6 +310,13 @@
     facts_lost), 8-char ids, the pin and a capped before / after sample (SAMPLE=n); APPLY needs an open rerun wave
     holding the set and the pin, refuses when a Master due has facts_lost > 0, and stops before the next Master once
     the wave is paused or closed.
+  - **Copy repair of a live Master (AA-1428, one writer call per tour)** (`services/content_generation/copy_repair.py`
+    pure, `copy_repair_store.py` DB on the recompose's store, runner `scripts/aa1428/copy_repair_masters.py`): only the
+    sentences the two copy checks flag are rewritten (stage `s1_flag_fix`, system prompt `COPY_REPAIR_SYSTEM`); every
+    other byte stays. PLAN ($0), GENERATE (paid, writes proposals for a person to read, no tour), APPLY (no model call:
+    the same answers must give the page that was read). The result is a new approved version
+    (`metadata.copy_repair_of`, `metadata.writer` = `copy-repair-v1`) published through exit `recompose`, with the
+    recompose's skip reasons plus locked by a person and made by hand. A tour that cannot be repaired stays as it is.
 - **A3 — Master Content Pool**: `gold_aa_internal.published_tours` — a tour is "in Master
   Content" once it lands here. Atomize (see Atom above) now fires automatically right after a
   tour is published here (AA-526, `services/export/handler.py::process_export()`), as a

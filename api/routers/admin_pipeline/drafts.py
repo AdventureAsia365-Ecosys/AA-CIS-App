@@ -182,7 +182,8 @@ _INSERT_DRAFT_SQL = """
            g.mobile_card_text, g.seo_title, g.seo_meta, g.seo_keywords_used, g.og_tags,
            g.model_editorial, g.model_schema, g.prompt_version, g.brand_rules_version,
            'draft', 0,
-           g.metadata - 'final_contract' - 'final_contract_log' - 's1_job_id' - 'recompose_of' - 'sent_for_approval',
+           g.metadata - 'final_contract' - 'final_contract_log' - 's1_job_id' - 'recompose_of' - 'copy_repair_of'
+           - 'sent_for_approval',
            false, true, now(), $3::jsonb, NULL,
            false, g.fs_id, 'human', g.version_num, $4, $5
       FROM silver_aa_internal.generated_content g
