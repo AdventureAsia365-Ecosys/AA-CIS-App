@@ -10,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { Button, Callout, EmptyState, K, SegmentedControl, SPACE, TableSkeleton, TYPE, useCanWrite, useConfirm,
   useT } from "../../_kit";
 import { LoadError } from "../../_kit/core/LoadError";
-import { folderDecision, isFolder, itemKey, labelDecision, leavesPublishedTour, listOf, NO_COUNTS, type Counts, type FolderAction,
+import { folderDecision, isFolder, itemKey, labelDecision, labelLeavesPublishedTour, leavesPublishedTour, listOf, NO_COUNTS, type Counts, type FolderAction,
   type FolderItem, type LabelAction, type LabelItem, type PlaceRef, type ReviewItem, type ReviewList } from "@/lib/photoReview";
 import { FolderCard, LabelCard } from "./ReviewCards";
 import { ReviewPicker, type Picked } from "./ReviewPicker";
@@ -73,14 +73,23 @@ function ReviewItems({ list, country, refreshKey, onCounts }: {
     }
     answer(item, folderDecision(item, action, tour?.id), said.folder(item, action, tour));
   }
-  const answerLabel = (item: LabelItem, action: LabelAction, place?: PlaceRef) =>
+  async function answerLabel(item: LabelItem, action: LabelAction, place?: PlaceRef) {
+    if (labelLeavesPublishedTour(item, action, place)) {
+      const rejected = action === "reject";
+      const ok = await confirm({ title: t("confirmLabelTitle"), objectLabel: t("confirmTours"),
+        object: t("tourNames", item.live.tours.join(", "), item.live.tour_count - item.live.tours.length),
+        body: t("confirmLabelBody", item.live.photos), consequence: t(rejected ? "confirmReject" : "confirmAbroad"),
+        confirmLabel: t(rejected ? "reject" : "confirmAction") });
+      if (!ok) return;
+    }
     answer(item, labelDecision(item, action, place?.destination_id), said.label(item, action, place));
+  }
 
   function pick(found: Picked) {
     if (!picking) return;
     setPicking(null);
     if (isFolder(picking)) void answerFolder(picking, "link", found);
-    else answerLabel(picking, "set", { destination_id: found.id, name: found.name });
+    else void answerLabel(picking, "set", { destination_id: found.id, name: found.name, country_iso2: found.country_iso2 });
   }
 
   if (state === "loading") return <div role="status" aria-label={t("loading")}><TableSkeleton rows={4} cols={2} /></div>;
@@ -93,7 +102,7 @@ function ReviewItems({ list, country, refreshKey, onCounts }: {
         ? <FolderCard key={itemKey(item)} item={item} canWrite={canWrite} onSearch={() => setPicking(item)}
             onAnswer={(action, tour) => void answerFolder(item, action, tour)} />
         : <LabelCard key={itemKey(item)} item={item} canWrite={canWrite} onSearch={() => setPicking(item)}
-            onAnswer={(action, place) => answerLabel(item, action, place)} />))}
+            onAnswer={(action, place) => void answerLabel(item, action, place)} />))}
       <Pager offset={offset} total={total} onMove={setOffset} />
       {picking && <ReviewPicker key={itemKey(picking)} what={isFolder(picking) ? "tour" : "place"} onPick={pick}
         onClose={() => setPicking(null)} />}

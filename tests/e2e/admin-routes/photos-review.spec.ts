@@ -24,17 +24,18 @@ const FOLDERS = [
     reason: "no_length", version: 1, country: "Laos", country_iso2: "LA", source: "Laos", sample: [], url: "https://drive.google.com/drive/folders/x",
     tour: null, candidates: [] },
 ];
+const NOT_LIVE = { photos: 0, tours: [] as string[], tour_count: 0 };
 const PLACES = [
-  { country: "Laos", kind: "place", label_key: "road to velmora", label: "Road to Velmora", photos: 3, reason: "several_places",
-    suggestion: { destination_id: "d-1", name: "Velmora", country: "Laos" }, found_country: null, sample: [photo(3)],
-    candidates: [{ destination_id: "d-1", name: "Velmora" }, { destination_id: "d-2", name: "Khelavash" }],
+  { country: "Laos", country_iso2: "LA", live: { photos: 2, tours: ["Copper Loop"], tour_count: 1 }, kind: "place", label_key: "road to velmora", label: "Road to Velmora", photos: 3, reason: "several_places",
+    suggestion: { destination_id: "d-1", name: "Velmora", country: "Laos", country_iso2: "LA" }, found_country: null, sample: [photo(3)],
+    candidates: [{ destination_id: "d-1", name: "Velmora", country_iso2: "LA" }, { destination_id: "d-2", name: "Khelavash", country_iso2: "LA" }],
     folders: ["Copper tours › Copper Loop - 9 days"], folder_count: 3, tours: ["Copper Loop"] },
-  { country: "Laos", kind: "no_place", label_key: "sunset @ f", label: "sunset", photos: 1, reason: "no_place_of_country",
+  { country: "Laos", country_iso2: "LA", live: NOT_LIVE, kind: "no_place", label_key: "sunset @ f", label: "sunset", photos: 1, reason: "no_place_of_country",
     suggestion: null, found_country: null, sample: [photo(4)], candidates: [], folders: ["Pictures"], folder_count: 1, tours: [] },
 ];
 const ABROAD = [
-  { country: "Laos", kind: "wrong_country", label_key: "phon pelh", label: "Phon Pelh", photos: 2, reason: "place_abroad",
-    suggestion: { destination_id: "d-9", name: "Phon Pelh", country: "Cambodia" }, found_country: "Cambodia", sample: [photo(5)],
+  { country: "Laos", country_iso2: "LA", live: NOT_LIVE, kind: "wrong_country", label_key: "phon pelh", label: "Phon Pelh", photos: 2, reason: "place_abroad",
+    suggestion: { destination_id: "d-9", name: "Phon Pelh", country: "Cambodia", country_iso2: "KH" }, found_country: "Cambodia", sample: [photo(5)],
     candidates: [], folders: ["Pictures"], folder_count: 1, tours: ["Copper Loop"] },
 ];
 const SUMMARY = { countries: [{ country: "Laos", photos: 22, with_file: 22, with_tour: 12, with_destination: 0, unmatched: 5, rejected: 0,
@@ -74,7 +75,8 @@ async function reviewApi(page: Page) {
   await page.route("**/api/admin/photos/tours?*", (r) => r.fulfill({ status: 200, json: { tours: [
     { id: "t-7", name: "Misty Ridge Trek", country: "Laos", duration: "3 days", supplier: null }] } }));
   await page.route("**/api/admin/photos/destinations?*", (r) => r.fulfill({ status: 200, json: { destinations: [
-    { id: "d-7", name: "Tolvina Caves", country: "Laos" }] } }));
+    { id: "d-7", name: "Tolvina Caves", country: "Laos", country_iso2: "LA" },
+    { id: "d-8", name: "Tolmar Bay", country: "Cambodia", country_iso2: "KH" }] } }));
   return api;
 }
 
@@ -152,10 +154,35 @@ test("places: accept, another place, a place found by name, no place", async ({ 
   await expect(sunset.getByRole("button", { name: "Yes, that is it" })).toHaveCount(0);       // there is nothing to accept
   await sunset.getByRole("button", { name: "Choose a place…" }).click();
   await page.getByRole("searchbox", { name: "Place name" }).fill("tol");
-  await page.getByTestId("photo-review-result").click();
+  await page.getByTestId("photo-review-result").filter({ hasText: "Tolvina Caves" }).click();
   await closeToast(page);
   await expect.poll(() => api.sent.at(-1)?.body).toMatchObject({ kind: "no_place", action: "set", destination_id: "d-7", expected: 1 });
   await expect(page.getByTestId("kit-empty-state")).toContainText("Nothing to review");
+});
+
+test("places: rejected photos and a place of another country leave a live tour only after a question", async ({ page }) => {
+  const api = await reviewApi(page);
+  await open(page, "place");
+  const road = card(page, "Road to Velmora");
+  const dialog = page.getByRole("dialog");
+  await road.getByRole("button", { name: "Reject photos" }).click();
+  await expect(dialog).toContainText("2 photos are on tours travellers can see.");
+  await expect(dialog).toContainText("Copper Loop");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(road).toBeVisible();
+  await road.getByRole("button", { name: "Choose a place…" }).click();
+  await page.getByRole("searchbox", { name: "Place name" }).fill("tol");
+  await page.getByTestId("photo-review-result").filter({ hasText: "Tolmar Bay" }).click();
+  await expect(dialog).toContainText("does not go to that country");
+  expect(api.sent).toEqual([]);
+  await dialog.getByRole("button", { name: "Take them off" }).click();
+  await expect(road).toHaveCount(0);
+  await closeToast(page);
+  await expect.poll(() => api.sent.map((s) => s.body)).toEqual([{ country: "Laos", kind: "place", label_key: "road to velmora",
+    expected: 3, action: "set", destination_id: "d-8" }]);
+  await card(page, "sunset").getByRole("button", { name: "Reject photos" }).click();        // on no live tour: nothing to ask
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page, "sunset")).toHaveCount(0);
 });
 
 test("wrong country: a refused answer brings the card back with the reason", async ({ page }) => {

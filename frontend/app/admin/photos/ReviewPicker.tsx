@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Drawer, Field, Input, K, ListButton, SPACE, TYPE, useT } from "../../_kit";
 import { RV } from "./ReviewPanel.messages";
 
-export type Picked = { id: string; name: string };
+export type Picked = { id: string; name: string; country_iso2?: string | null };
 type Row = Picked & { country: string | null; duration?: string | null; supplier?: string | null };
 type Found = { state: "idle" | "searching" | "ready" | "error"; rows: Row[] };
 
@@ -44,7 +44,7 @@ function Results({ found, onPick }: { found: Found; onPick: (p: Picked) => void 
     <div style={{ marginTop: SPACE.md }}>
       <div role="status" style={{ fontSize: TYPE.small, color: found.state === "error" ? K.danger : K.muted }}>{note}</div>
       {found.rows.map((r) => (
-        <ListButton key={r.id} testId="photo-review-result" onClick={() => onPick({ id: r.id, name: r.name })}>
+        <ListButton key={r.id} testId="photo-review-result" onClick={() => onPick({ id: r.id, name: r.name, country_iso2: r.country_iso2 })}>
           <span style={{ minWidth: 0 }}>
             <span style={{ fontWeight: 600 }}>{r.name}</span>
             <span style={{ display: "block", fontSize: TYPE.caption, color: K.muted }}>

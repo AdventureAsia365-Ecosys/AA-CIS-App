@@ -244,6 +244,36 @@ async def test_the_same_words_about_two_countries_are_two_questions(x):
 
 
 @pytest.mark.asyncio
+async def test_a_label_says_which_of_its_photos_are_on_a_live_tour(x):
+    w = x.w
+    _loop, tour, _pictures = await _ready(x)
+    await w.match(parts=BOTH, dry_run=False)
+
+    async def live() -> dict:
+        items = (await x.listed("place"))["items"] + (await x.listed())["items"]
+        assert all(i["country_iso2"] == "UZ" for i in items)
+        return {(i["kind"], i["photos"]): i["live"] for i in items}
+    nothing = {"photos": 0, "tours": [], "tour_count": 0}
+    assert set(map(str, (await live()).values())) == {str(nothing)}                          # the tour is not published
+    await w.pool.execute("INSERT INTO gold_aa_internal.published_tours (tour_id, generated_content_id, aa_name, "
+                         "aa_highlights, master_status) VALUES ($1::uuid, $1::uuid, $2, '[]'::jsonb, 'active')",
+                         tour, f"{TAG} Copper Loop")
+    try:
+        got = await live()
+        assert got["place", 1] == {"photos": 1, "tours": [f"{TAG} Copper Loop"], "tour_count": 1}
+        assert got["no_place", 1] == got["wrong_country", 2] == nothing                      # no tour; hidden already
+        card = next(i for i in (await x.listed("place"))["items"] if i["kind"] == "place")
+        assert card["suggestion"]["country_iso2"] == "UZ"
+        await w.pool.execute("UPDATE gold_aa_internal.published_tours SET deleted_at = now() "
+                             "WHERE tour_id = $1::uuid", tour)
+        assert (await live())["place", 1] == nothing
+    finally:
+        await w.pool.execute("DELETE FROM gold_aa_internal.published_tours WHERE tour_id = $1::uuid", tour)
+    found = (await AP.destinations(w.req, country=None, q=f"{TAG} quillan"))["destinations"]
+    assert [d["country_iso2"] for d in found] == ["KG"]
+
+
+@pytest.mark.asyncio
 async def test_a_later_photo_a_person_gave_its_tour_stays_there(x):
     """An answer about other photos of the label is not followed off a tour that a person gave this photo alone; a
     person's own answer takes it off."""

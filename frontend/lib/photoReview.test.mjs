@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { evidence, folderDecision, isFolder, itemKey, labelDecision, leavesPublishedTour, listOf, NO_COUNTS, openItems,
+import { evidence, folderDecision, isFolder, itemKey, labelDecision, labelLeavesPublishedTour, leavesPublishedTour, listOf, NO_COUNTS, openItems,
   otherPlaces } from "./photoReview.ts";
 
 const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -15,8 +15,8 @@ const CANDIDATE = { tour_id: "t1", name: "Copper Loop", days: 4, country: "ZZ", 
 const FOLDER = { drive_folder_id: "folder 1", folder_path: "A › B", folder_name: "B", photos: 3, state: "confirm", reason: "close_second",
   candidates: [CANDIDATE], version: 4, country: "Zalm", country_iso2: "ZZ", source: "Zalm", sample: [], url: "",
   tour: { id: "t1", name: "Copper Loop", duration: "4 days", published: true } };
-const LABEL = { country: "Zalm", kind: "place", label_key: "road to velmora", label: "Road to Velmora", photos: 2,
-  suggestion: { destination_id: "d1", name: "Velmora" }, found_country: null, reason: "route", sample: [], folders: [], folder_count: 0,
+const LABEL = { country: "Zalm", country_iso2: "ZZ", live: { photos: 2, tours: ["Copper Loop"], tour_count: 1 }, kind: "place", label_key: "road to velmora", label: "Road to Velmora", photos: 2,
+  suggestion: { destination_id: "d1", name: "Velmora", country_iso2: "ZZ" }, found_country: null, reason: "route", sample: [], folders: [], folder_count: 0,
   candidates: [{ destination_id: "d1", name: "Velmora" }, { destination_id: "d2", name: "Khelavash" }], tours: [] };
 
 test("the evidence of a tour, in words, without what is not known", () => {
@@ -48,6 +48,17 @@ test("only photos that leave a published tour ask first", () => {
   assert.deepEqual([leaves("reject_candidate", "t1"), leaves("reject_candidate", "t2")], [true, false]);
   assert.equal(leavesPublishedTour({ ...FOLDER, tour: { ...FOLDER.tour, published: false } }, "no_tour"), false);
   assert.equal(leavesPublishedTour({ ...FOLDER, tour: null }, "link", "t2"), false);
+});
+
+test("a photo name asks first when its photos leave a published tour", () => {
+  const leaves = (...a) => labelLeavesPublishedTour(LABEL, ...a);
+  const here = { destination_id: "d2", name: "Khelavash", country_iso2: "ZZ" }, abroad = { ...here, country_iso2: "QQ" };
+  assert.deepEqual([leaves("reject"), leaves("dismiss"), leaves("accept"), leaves("set", here), leaves("set", abroad)],
+    [true, false, false, false, true]);
+  assert.equal(leaves("set", { destination_id: "d3", name: "Nowhere", country_iso2: null }), true);          // not known: ask
+  assert.equal(labelLeavesPublishedTour({ ...LABEL, suggestion: abroad }, "accept"), true);
+  const hidden = { ...LABEL, kind: "wrong_country", suggestion: abroad, live: { photos: 0, tours: [], tour_count: 0 } };
+  assert.deepEqual(["reject", "accept", "dismiss"].map((a) => labelLeavesPublishedTour(hidden, a)), [false, false, false]);
 });
 
 test("keys, lists and counts", () => {

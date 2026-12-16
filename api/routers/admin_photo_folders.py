@@ -9,7 +9,8 @@ Admin (`/admin/photos`, behind the admin BFF; split from admin_photos.py, same p
                                                    ``state=`` lists the folders of one state instead.
   - GET  /review?kind=place | country            — the photo labels a person must look at: an unsure place or a library
                                                    photo without one (place), a photo that seems to show another country
-                                                   (country; hidden until somebody answers). One row per label.
+                                                   (country; hidden until somebody answers). One row per label, with
+                                                   its photos that are shown on a live tour now (``live``).
                                                    ``counts`` has every kind, whatever is listed.
   - POST /folders/{drive_folder_id}/decision     — {action, tour_id, version}: link (any active tour, any country),
                                                    library (a folder of places), no_tour, reject_candidate (never offer
