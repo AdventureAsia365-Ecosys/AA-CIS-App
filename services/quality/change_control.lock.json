@@ -12,9 +12,9 @@
       "refs": "AA-1428"
     },
     "prompt_registry": {
-      "sha": "0d51af378cadf463",
-      "evidence": "break-glass:AA-1169 S301 r5 (tech lead go on the S301 list after the w5-t9-r4 panel): t9_write v13 claim-check lines against wildlife sightings, lost place words and route starts, plus the KEYWORD PLACE line, behind cis.t9.blog_claim_rule; measured by the w5-t9-r5 re-measure",
-      "refs": "AA-1169"
+      "sha": "b9a8564d827f6ede",
+      "evidence": "break-glass:AA-1428 S314 (tech lead go 16/12/2026, \"Ok đề xuất\"): s1_generate v5 adds rule 10, state the fact in the page own voice and never name the source, and one sentence to rule 8 on excluded meals. v5 is not measured with a model yet: after deploy it is measured on 11 regenerated tours (count of the two checks, read against the source) and by the weekly golden eval; a full R2 run (cap 8 USD) only if those 11 show a problem",
+      "refs": "AA-1428"
     },
     "route_defaults": {
       "sha": "cb9811986582d658",

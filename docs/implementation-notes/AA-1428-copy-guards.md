@@ -13,8 +13,7 @@ Slice 1 (day parsing) is `AA-1428.md`.
   reach a reader. The code is hard, has its review severity, a reviewer's tick for a false positive and its labels. No
   taxonomy or route-table change.
 - **What each check does is a setting** (review): `cis.quality_modes.a1_source_wording` (enforce, shadow, off; default
-  enforce) and `cis.quality_modes.a1_meal_promise` (redraft, shadow, off; default redraft), seeded by the migration-only
-  PR of this slice. One reader, `services/quality/copy_guard_modes.py`, for validate, the redraft route, the meta call,
+  enforce) and `cis.quality_modes.a1_meal_promise` (redraft, shadow, off; default redraft), seeded by CIS 550. One reader, `services/quality/copy_guard_modes.py`, for validate, the redraft route, the meta call,
   the S1 contract, the reviewer's marks and the queue's reasons. shadow: recorded in `quality_shadow` (and a warn in the
   contract), no redraft, no hold, no mark. An unreadable setting is the default. The forbidden words themselves, which
   share the code, do not follow the setting.
@@ -39,7 +38,7 @@ Slice 1 (day parsing) is `AA-1428.md`.
 ## Changed
 
 - `services/quality/source_wording.py`, `services/quality/meal_promise.py`, `services/content_generation/copy_guards.py`
-  (new), `services/quality/copy_guard_modes.py` (the same file as in the migration-only PR). `graph.validate_node`,
+  (new), `services/quality/copy_guard_modes.py`. `graph.validate_node`,
   `s1_train.route_after_judge`, `s1_writer_v2` (rules 8 and 10, `meta_problems`, `source_fact_lines`).
 - `final_contract.py` (report mode), `review_days.py` (the reviewer's marks), `_shared._derive_field_failures` (the
   queue names the field and the sentence).
@@ -86,14 +85,12 @@ fires the check and none is an empty fact today.
 - Nothing unpublishes a live tour. The checks act on its next run, re-validation, edit or approve. A reviewer who edits
   one of the 261 sees the sentences marked.
 - `s1_recompose` skips these tours until they are repaired: their page today is worse than its stored verdict.
-- The migration-only PR of this slice registers the prompt version and the two settings: apply it before this code
-  deploys.
-- **Two change-control components move, one per PR, and the orchestrator accepts each** (a lane never does): this PR
-  moves `prompt_registry` to `b9a8564d827f6ede` (the `s1_generate` v5 entry of `prompt_versions.json`), the
-  migration-only PR moves `gates`. Accepting one does not clear the other. Until then
-  `tests/unit/test_aa1052_change_control.py` fails two tests here. Accept after main, with the migration-only PR in it,
-  is merged into this branch: `python -m services.quality.change_control --accept prompt_registry --evidence ... --refs
-  AA-1428`. The evidence must say that v5 was not measured with a model (an `eval:` run id only if the eval has run).
+- **One PR, not two** (S314, at ship): the settings seed has to ship with the code that reads it (Settings Lint), so the
+  migration 550 and the code were combined, as CIS 547 did. 550 is applied right after the merge. An S1 call between the
+  deploy and the apply would be logged without its prompt version; no S1 run is started in that window.
+- **Change control.** Both components (`gates`, `prompt_registry`) are accepted in this PR on the tech lead's approval of
+  16/12/2026. The evidence says that v5 was not measured with a model. Follow-up: 11 regenerated tours, then the weekly
+  golden eval; a full R2 run only if those tours show a problem.
 - To stop a check that misfires: Platform › Settings, set it to shadow (a second person approves, evidence required).
 - A tour held while the check was on enforce keeps its stored code after a switch to shadow, until it is validated again.
 - The prompt change was not measured with a model. After the deploy, run the R2 eval the runbook asks for, or count the

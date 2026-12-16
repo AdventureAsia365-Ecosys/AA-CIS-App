@@ -3,7 +3,7 @@
 --
 -- Why. 261 of the 929 live tours name the text they were written from ("The source gives April to June as the best time
 -- to go", "described in the source as the oldest temple"), and 3 promise a meal the exclusions leave out. The writer
--- prompt speaks of "the source" in seven of its nine rules and never said that the reader does not see it. The code PR
+-- prompt speaks of "the source" in seven of its nine rules and never said that the reader does not see it. This PR
 -- adds rule 10 (state the fact itself, never name the source, the supplier or the sheet, never say a fact is missing)
 -- and one sentence to rule 8 (a meal NOT INCLUDED leaves out is a "lunch stop (not included)"):
 -- services/content_generation/s1_writer_v2.py w_system_prompt. Two checks stand behind the prompt (services/quality/
@@ -21,23 +21,22 @@
 --      .ALL_KEYS: in quality_settings.settings_fp and the change-control 'gates' lock), like the CIS 512 / 515 modes.
 --   2. One shared.prompt_version row (sha256 of the hashed symbols' source text, never the text; created_by
 --      'migration-550'), the output of `python3 scripts/prompt_registry_check.py --sql --unregistered --created-by
---      migration-550` on the code PR's tree:
+--      migration-550` on this PR's tree:
 --        s1_generate  v5  (w_system_prompt, w_user_prompt, VERSION)
 --      Without this row every s1_generate call after the code deploy would carry prompt_version NULL
 --      (shared/llm_client/prompt_registry).
 --   3. Guards: both settings are the rows of this file; the prompt row exists with exactly this hash and path.
 --   4. Register 550.
 --
--- Behaviour on apply. None for running code: no value row is seeded; the checks that read the keys and the prompt v5
--- arrive with the code PR. The reader (services/quality/copy_guard_modes.py) ships with this file and nothing calls it
--- yet.
+-- Behaviour on apply. No value row is seeded: the running code already serves the same defaults (compiled_defaults.json)
+-- until the rows exist. After the apply the two modes show on Platform > Settings and s1_generate calls carry v5.
 --
 -- Class: CONTRACT (root ADR 0017 decision 3; no migrate directive line): config rows INSERTed into existing tables.
--- MIG-4: a migration-only PR, applied on Dev by Infra Migration Apply when the job tables are idle (ADR 0017a), then the
--- code PR (no readiness raise: the reader falls back to the compiled defaults). DM-6.1: no personal data. DM-7.1: no
--- new table.
+-- Shipped WITH its reader and the prompt (CIS 542 / 546 / 547 pattern of a settings seed), applied on Dev by Infra
+-- Migration Apply right after the merge, when the job tables are idle (ADR 0017a); no readiness raise: the reader falls
+-- back to the compiled defaults. DM-6.1: no personal data. DM-7.1: no new table.
 --
--- The hash is of the code PR's prompt text: if that text changes in review before this file is applied, regenerate the
+-- The hash is of this PR's prompt text: if that text changes in review before this file is applied, regenerate the
 -- row here with the command above. After the apply, a change is v6 in a new file (a version is never edited).
 --
 -- Locks. Three single-statement INSERTs into tables owned by cis_owner (the definition guard trigger allows it).
@@ -45,7 +44,7 @@
 --
 -- The SQL that is applied to Dev is the copy in AA-CIS-Infra db/migrations/cis/; keep the two byte-identical.
 --
--- Rollback (a NEW forward migration, after the code PR is reverted): remove the two keys' value rows, then the keys,
+-- Rollback (a NEW forward migration, after this PR is reverted): remove the two keys' value rows, then the keys,
 -- then the prompt_version row created by 'migration-550'. To switch a check off, use the setting instead.
 
 BEGIN;
