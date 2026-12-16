@@ -314,7 +314,7 @@ async def tour_coverage(request: Request, country: Optional[str] = None, only_mi
 PICKER_LIMIT = 50   # technical-constant: the rows a picker shows for a search; the person types more letters
 # $1 the country's name (NULL: every country), $2 the words searched (NULL: all of the country), $3 the limit or NULL.
 PICK_PLACES_SQL = """
-    SELECT d.id::text AS id, d.name, d.country FROM shared.destinations d
+    SELECT d.id::text AS id, d.name, d.country, d.country_iso2 FROM shared.destinations d
      WHERE d.duplicate_of IS NULL AND ($1::text IS NULL OR d.country = $1)
        AND ($2::text IS NULL OR d.name_norm LIKE '%' || $2 || '%' OR lower(d.name) LIKE '%' || $2 || '%')
      ORDER BY (d.name_norm = $2) DESC NULLS LAST, starts_with(d.name_norm, $2) DESC NULLS LAST, d.name LIMIT $3"""

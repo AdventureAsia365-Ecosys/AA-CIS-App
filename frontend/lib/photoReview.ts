@@ -15,9 +15,11 @@ export type FolderItem = {
   country_iso2: string; source: string;
   tour: { id: string; name: string; duration: string | null; published: boolean } | null; sample: string[]; url: string;
 };
-export type PlaceRef = { destination_id: string; name: string; country_iso2?: string; country?: string | null };
+export type PlaceRef = { destination_id: string; name: string; country_iso2?: string | null; country?: string | null };
+/** `live`: the photos of the label that are shown on a tour travellers can see, and those tours (at most three named). */
 export type LabelItem = {
-  country: string; kind: "place" | "no_place" | "wrong_country"; label_key: string; label: string | null; photos: number;
+  country: string; country_iso2: string; live: { photos: number; tours: string[]; tour_count: number };
+  kind: "place" | "no_place" | "wrong_country"; label_key: string; label: string | null; photos: number;
   suggestion: PlaceRef | null; found_country: string | null; reason: string | null; candidates: PlaceRef[];
   sample: string[]; folders: string[]; folder_count: number; tours: string[];
 };
@@ -89,6 +91,14 @@ export function leavesPublishedTour(item: FolderItem, action: FolderAction, tour
   if (!item.tour?.published) return false;
   const same = item.tour.id === tourId;
   return action === "reject_candidate" ? same : action !== "link" || !same;
+}
+
+/** The same for a photo name: rejected photos leave every tour, and photos of another country leave each tour that does not
+ *  go there (the server knows which). Hidden photos (a wrong country) are on no tour. `place`: the one to set. */
+export function labelLeavesPublishedTour(item: LabelItem, action: LabelAction, place?: PlaceRef): boolean {
+  if (!item.live.photos || action === "dismiss") return false;
+  const chosen = action === "accept" ? item.suggestion : place;
+  return action === "reject" || chosen?.country_iso2 !== item.country_iso2;
 }
 
 /** The places offered as one click each: the candidates, without the suggestion (it has its own button). */

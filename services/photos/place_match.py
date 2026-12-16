@@ -94,11 +94,13 @@ class PlaceAnswer:
 
 @dataclass(frozen=True)
 class Foreign:
-    """The label names another country, or a place of one."""
+    """The label names another country, or a place of one. ``countries``: every country it can mean (a border named
+    after two countries, a place name that several countries have); ``country_iso2`` is the one a person is shown."""
     country_iso2: str
     reason: str
     place: Optional[CatalogPlace] = None
     candidates: tuple[CatalogPlace, ...] = ()
+    countries: frozenset[str] = frozenset()
 
 
 def _sold_as(iso2: Optional[str]) -> str:
@@ -136,17 +138,21 @@ def clean_label(file_name: str) -> str:
     return " ".join(_country_noise().sub(" ", name_norm(file_label(file_name))).split())
 
 
+def _named_countries(file_name: str) -> list[str]:
+    """The countries whose own name is in a file name, in its order."""
+    pattern, words = _country_names()
+    return list(dict.fromkeys(words[m.group(0)] for m in pattern.finditer(name_norm(file_label(file_name)))))
+
+
 def label_key(file_name: str, folder_id: Optional[str], iso2: str) -> str:
-    """The label one decision answers: every photo of the country with the same place words. Words that name no place
-    ("Sunset", "IMG_0012") mean something else in every folder, so their key holds the folder too, unless they name
-    another country ("Sunset Maldives")."""
+    """The label one decision answers: every photo of the country with the same place words. The name of another country
+    stays in the key: "Sunset Maldives" and "Sunset Cambodia" are two questions. Words that name no place ("Sunset",
+    "IMG_0012") mean something else in every folder, so their key holds the folder too."""
+    if any(c != _sold_as(iso2) for c in _named_countries(file_name)):
+        return name_norm(file_label(file_name))
     label = clean_label(file_name)
     if len(label) >= 3 and label not in _KINDS and not is_generic_name(label):
         return label
-    pattern, words = _country_names()
-    whole = name_norm(file_label(file_name))
-    if any(words[m.group(0)] != _sold_as(iso2) for m in pattern.finditer(whole)):
-        return whole
     return folder_key(label, folder_id)
 
 
@@ -391,17 +397,18 @@ def _places_abroad(label: str, iso2: str, world: WorldIndex) -> list[CatalogPlac
 
 def foreign(file_name: str, iso2: str, world: WorldIndex) -> Optional[Foreign]:
     """The other country a file name points to, or None. A country's own name beats a place name."""
-    pattern, words = _country_names()
-    home = _sold_as(iso2)
-    named = [words[m.group(0)] for m in pattern.finditer(name_norm(file_label(file_name)))]
-    places = _places_abroad(clean_label(file_name), iso2, world)
-    others = list(dict.fromkeys(c for c in named if c != home))
-    if others:
-        there = [p for p in places if _sold_as(p.country_iso2) == others[0]]
-        return Foreign(others[0], R_COUNTRY, there[0] if there else None, tuple(there[:MAX_CANDIDATES]))
-    if home in named or not places:          # "... Laos" in the name of a photo of Laos: not a place abroad
+    named = _named_countries(file_name)
+    if _sold_as(iso2) in named:              # "... Laos", "Laos Vietnam border": a photo of Laos can be right here
         return None
-    return Foreign(_sold_as(places[0].country_iso2), R_PLACE_ABROAD, places[0], tuple(places[:MAX_CANDIDATES]))
+    places = _places_abroad(clean_label(file_name), iso2, world)
+    countries = frozenset([*named, *(_sold_as(p.country_iso2) for p in places)])
+    if named:
+        there = [p for p in places if _sold_as(p.country_iso2) == named[0]]
+        return Foreign(named[0], R_COUNTRY, there[0] if there else None, tuple(there[:MAX_CANDIDATES]), countries)
+    if not places:
+        return None
+    return Foreign(_sold_as(places[0].country_iso2), R_PLACE_ABROAD, places[0], tuple(places[:MAX_CANDIDATES]),
+                   countries)
 
 
 @dataclass(frozen=True)
@@ -413,14 +420,16 @@ class Route:
     text: str = ""
 
     def covers(self, found: Foreign) -> bool:
-        """The tour goes there, so the photo is right: the country or the place is on its days or in its title."""
-        if found.country_iso2 in self.countries:
+        """The tour goes there, so the photo is right: one of the countries the label can mean, or the place, is on
+        its days or in its title."""
+        there = {_sold_as(c) for c in (found.country_iso2, *found.countries)}
+        if there & self.countries:
             return True
         if any(p.destination_id in self.place_ids or name_norm(p.name) in self.place_names
                for p in (found.place, *found.candidates) if p):
             return True
         pattern, words = _country_names()
-        return any(words[m.group(0)] == found.country_iso2 for m in pattern.finditer(self.text))
+        return any(words[m.group(0)] in there for m in pattern.finditer(self.text))
 
 
 def route_of(places: Iterable[Mapping], titles: Iterable[Optional[str]], iso2: Optional[str]) -> Route:
