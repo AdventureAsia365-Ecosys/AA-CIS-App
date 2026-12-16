@@ -106,10 +106,10 @@ def test_each_flag_is_the_exact_text_of_its_field_with_its_day():
 
 
 @pytest.mark.parametrize("text, want", [
-    ("Dinner is free; the source suggests a street stall. Sleep in Velmora.",
-     "Dinner is free; the source suggests a street stall."),
-    ("The source says it was built in 1732 A.D. by the Corran family. It is small.",
-     "The source says it was built in 1732 A.D. by the Corran family."),
+    ("Dinner is free; the source suggests the pier kitchen. Sleep in Velmora.",
+     "Dinner is free; the source suggests the pier kitchen."),
+    ("The source says it was built in 1604 A.D. by the Corran family. It is small.",
+     "The source says it was built in 1604 A.D. by the Corran family."),
     ("Stop at St. Orla, described in the source as a quiet cove. Sleep in Velmora.",
      "Stop at St. Orla, described in the source as a quiet cove."),
     ("- The source rates the walk as easy.", "The source rates the walk as easy."),

@@ -67,7 +67,7 @@ description or highlights, so the live run can allow a few more numbers and name
 ## Tradeoffs
 
 - The model's reading is not measured: the first 10 tours are the measurement. Every before / after is printed.
-- A stated fact that only "the source" vouched for ("the highest motorable road") becomes the page's own claim. That is
+- A stated fact that only "the source" vouched for ("the oldest chapel in the valley") becomes the page's own claim. That is
   what rule 10 of the writer prompt asks for too.
 - The ledger rows of these calls look like any `s1_flag_fix` sentence repair; they are found by tour and time.
 
