@@ -83,7 +83,7 @@ _PROMISE_RE = re.compile(r"\b(?:is|are|all|fully|also)\s+included\b|\bcompliment
 
 _WORD_RE = re.compile(r"[^\W_]+")
 # Words a rewritten sentence may open with although neither the old sentence nor the source has them. Plain function
-# words, travel nouns and verbs only: nothing that is also (part of) a place or company name ("Golden", "Great", "North").
+# words, travel nouns and verbs only: nothing that is also (part of) a place or company name ("Golden", "North").
 _OPENERS = frozenset("""
     about accommodation activities additional admission afterwards airport alternatively alternatives altitude among
     another any anyone anything approaching arrival arriving ascent back baggage bags because bed beds below besides
