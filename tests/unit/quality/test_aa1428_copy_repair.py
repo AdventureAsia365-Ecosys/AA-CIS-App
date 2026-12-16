@@ -215,6 +215,14 @@ DAY_1 = "The source rates the day as moderate."
     ("The day is moderate, about 14 km.", "adds 14"),
     ("The day is moderate, with seven hills.", "adds seven"),
     ("The day is moderate near Brindle.", "adds Brindle"),
+    ("The day is moderate. Brindle rises ahead.", "adds Brindle"),
+    ("The day is moderate: Brindle views, a long walk.", "adds Brindle"),
+    ("The day is moderate, a QRST walk.", "adds QRST"),
+    ("QRST rates it moderate.", "adds QRST"),
+    ("Brindle is moderate, with a long walk.", "adds Brindle"),
+    ("\"Brindle\" is a moderate day.", "adds Brindle"),
+    ("The day is moderate, a trans-Brindle walk.", "adds Brindle"),
+    ("The day is moderate. Groups walk on.", "adds Groups"),
     ("The day is velvety.", "forbidden word"),
     ("The day is moderate and dinner is included.", "adds a promise"),
     ("The day is moderate and it goes on and on by the water for a long while.", "words for"),
@@ -231,6 +239,20 @@ def test_an_answer_is_refused_and_the_sentence_kept(answer, why):
 def test_a_number_or_name_of_the_source_may_be_stated():
     assert settle(page(), ["The day is moderate.", "Walk 9 km up Corran Ridge to the oldest chapel, then return to the "
                                                    "station."]).lines[1]["ok"]
+
+
+@pytest.mark.parametrize("answer", [
+    "Velmora is moderate.", "The day is moderate: Corran Ridge, a long walk.", "VELMORA is moderate.",
+    "The day is moderate. Walk to the inn."])
+def test_a_name_the_source_has_may_open_a_sentence(answer):
+    line = settle(page(), [answer, None]).lines[0]
+    assert (line["why"], line["notes"]) == ("", [])
+
+
+def test_an_all_caps_word_needs_a_word_with_a_capital_in_the_source():
+    t = tour(src_itineraries=SOURCE + "\nThe guide walks with us, and the canal Trust (cbt) opens the gate.")
+    assert "adds US" in settle(page(), ["The day is a moderate US walk.", None], t).lines[0]["why"]
+    assert settle(page(), ["The day is a moderate TRUST walk.", None], t).lines[0]["ok"]
 
 
 def test_not_included_never_turns_into_included():
@@ -277,7 +299,11 @@ def test_a_meal_becomes_a_stop_or_is_refused():
 
 def test_the_reader_is_told_what_code_cannot_judge():
     p = page(itineraries="Day 1 — Velmora\nThe source gives the group size as 4-12 in Velmora.")
-    assert settle(p, ["Groups are small."]).lines[0]["notes"] == ["drops 12, 4, Velmora", "new first word Groups"]
+    line = settle(p, ["Groups are small."]).lines[0]
+    assert line["ok"] and line["notes"] == ["drops 12, 4, Velmora", "new first word Groups"]
+    p = page(itineraries="Day 1 — Velmora\nThe source rates the day as moderate.")
+    assert settle(p, ["Expect a moderate day. Brindle: a QRST walk."]).lines[0]["notes"] == [
+        "new first word Expect, Brindle"]
 
 
 def test_no_answer_changes_nothing():
@@ -395,6 +421,84 @@ def test_a_failed_call_counts_at_its_estimate_and_gives_no_proposal():
     run = asyncio.run(store.generate(due, max_usd=5.0, rates=RATES, repair=_down))
     assert run.results[0]["state"] == "model_error" and store.proposals(run.results) == []
     assert run.spend.spent == pytest.approx(store.estimate_usd(due[0][1], RATES))
+
+
+def test_a_failed_call_counts_what_its_attempts_billed():
+    due = _due(1)
+
+    def _billed_then_down(*_a, **_kw):
+        from shared.llm_client.call_log import _meter
+        _meter("s1_flag_fix", 0.4, gateway=True)
+        raise RuntimeError("gateway down")
+    run = asyncio.run(store.generate(due, max_usd=5.0, rates=RATES, repair=_billed_then_down))
+    assert run.spend.spent == run.results[0]["cost_usd"] == pytest.approx(0.4)
+
+
+def _gateway_run(monkeypatch, outcomes: list) -> tuple[store.Run, list]:
+    """One tour through the real ``grounding.repair`` and the real gateway route; only the provider attempt is a fake
+    (``outcomes``: a reply or an exception per attempt). Returns (the run, the ledger rows)."""
+    from shared.llm_client import call_log, client
+    rows: list = []
+
+    async def _rows(rows_):
+        rows.extend(rows_)
+
+    async def _one(**kw):
+        rows.append(kw)
+    monkeypatch.setattr(call_log, "record_calls", lambda rows: _rows(rows))
+    monkeypatch.setattr(call_log, "record_call", _one)
+    monkeypatch.setattr(client, "get_stage_config_sync", lambda *_a, **_k: None)
+    monkeypatch.setattr(client.LLMClient, "__init__", lambda self: None)
+    it = iter(outcomes)
+
+    def _attempt(_self, _request, _key, _acct):
+        out = next(it)
+        if isinstance(out, Exception):
+            raise out
+        return out
+    monkeypatch.setattr(client.LLMClient, "_call_key", _attempt)
+    monkeypatch.setattr(client.LLMClient, "generate", lambda self, req: self._call_key_logged(
+        req, cr.MODEL, "acc1", role="writer", position=0))
+    monkeypatch.setattr(client.LLMClient, "_budget_retry_request",
+                        lambda self, req, _key: (req.model_copy(update={"max_tokens": 8192}), 4096))
+    run = asyncio.run(store.generate(_due(1), max_usd=5.0, rates=RATES))
+    call_log.wait_for_pending_writes()
+    return run, rows
+
+
+def _reply(content: str, cost: float, stop: str = "end_turn"):
+    from shared.llm_client.models import LLMResponse
+    return LLMResponse(content=content, model_used="fake", provider="fake", cost_usd=cost, stop_reason=stop)
+
+
+ANSWER = json.dumps({"1": "The day is moderate.", "2": GOOD[DAY2]})
+
+
+def test_a_reply_cut_at_its_ceiling_is_counted_with_its_retry(monkeypatch):
+    run, rows = _gateway_run(monkeypatch, [_reply("{", 0.05, "max_tokens"), _reply(ANSWER, 0.02)])
+    assert run.results[0]["state"] == "repaired" and len(rows) == 2
+    assert run.spend.spent == pytest.approx(sum(r["cost_usd"] for r in rows)) == pytest.approx(0.07)
+    assert store.proposals(run.results)[0]["cost_usd"] == pytest.approx(0.07)
+
+
+def test_a_billed_reply_that_was_unusable_is_counted(monkeypatch):
+    from shared.llm_client.client import _billed_unusable
+    run, rows = _gateway_run(monkeypatch, [_billed_unusable("empty reply", [{"model": "fake", "cost_usd": 0.3}])])
+    assert run.results[0]["state"] == "model_error" and len(rows) == 1
+    assert run.spend.spent == pytest.approx(0.3)
+
+
+def test_a_meter_leaves_the_gateways_own_rows_out_unless_asked(monkeypatch):
+    """The T2 train counts one entry per call of its step: a cut reply and its retry stay one."""
+    from shared.llm_client import call_log
+    monkeypatch.setattr(call_log, "_in_background", lambda *_a: None)
+    rows = [{"stage": "t2_flag_fix", "cost_usd": 0.05}]
+    with call_log.meter_calls() as plain:
+        call_log.record_gateway_billed(rows)
+    with call_log.meter_calls(gateway=True) as full:
+        call_log.record_gateway_billed(rows)
+    call_log.record_gateway_billed(rows)
+    assert plain == [] and full == [("t2_flag_fix", 0.05)]
 
 
 def test_a_tour_where_nothing_improved_gives_no_proposal():

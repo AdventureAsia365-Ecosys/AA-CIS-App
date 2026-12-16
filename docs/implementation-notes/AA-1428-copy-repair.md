@@ -27,7 +27,12 @@ only those sentences, for 3 to 6 USD.
 - **What code refuses and what a person reads.** Refused: see the docstring of `copy_repair.py`. Added to the plan: a
   number written as a word, a new promise ("not included" that turns into "included"), and a deletion of a sentence that
   states something (only "the source does not say ..." may go). Not refused but printed as `look:`: a number or name the
-  sentence lost, a deletion, a first word no text of the tour has.
+  sentence lost, a deletion, a word opening a sentence that neither the old sentence nor the source has.
+- **A proper name is read strictly, here only** (review). `repair_contract.new_names` passes every word that opens a
+  sentence and never sees an all-caps word, which fits a writer draft but lets an invented name through here.
+  `_unknown_words` takes every word with a capital, whole words compared; only the first word of the answer may also be
+  an ordinary opener (`_OPENERS`: function words, travel nouns and verbs, no word that is also part of a name). An
+  all-caps word needs a known word with a capital ("US" is not "us"). The shared contract is unchanged.
 - **The yardstick is the served page's contract today**, not the stored verdict (deviation from the recompose). Every
   flagged page was stored as `publish` before the check existed and is `review` today, so a partly repaired page is
   always "worse than stored". `contract_pair` returns `worse_today` for this.
@@ -40,13 +45,19 @@ only those sentences, for 3 to 6 USD.
   does not move while tours are applied, and the same command resumes a stopped run.
 - **First the calls, then the checks, in rounds of 16**: the checks run inside `no_model`, which replaces the gateway
   client for the whole process. The proposals are saved after each round.
-- **The cost stop** holds twice the estimate for every running call; a failed call counts at its estimate.
+- **The cost stop** holds twice the estimate for every running call and counts every billed attempt. A reply cut at its
+  token ceiling is billed, logged by the gateway and asked once more: `meter_calls(gateway=True)` counts that first
+  reply and a billed reply that was unusable (review: only the caller's own row was counted). The T2 train keeps the
+  default, which leaves the gateway's rows out: it counts one entry per call of its step. A failed call counts at what
+  it billed, at least its estimate.
 
 ## Changed
 
 - New: `services/content_generation/copy_repair.py`, `copy_repair_store.py`, `scripts/aa1428/copy_repair_masters.py`,
   `tests/unit/quality/test_aa1428_copy_repair.py`, `tests/integration/test_aa1428_copy_repair_db.py`.
 - `s1_recompose_store.py`: `Kind`, `standing`, optional text fields in the INSERT, three more columns in the selection.
+  `shared/llm_client/call_meter.py` (new, moved out of `call_log.py`, which still exports it) and `client.py`: the
+  gateway's rows of billed attempts pass through `call_log.record_gateway_billed`. The rows written are the same.
   `s1_recompose.py`: `contract_pair` puts a changed narrative field into the new row and returns `worse_today`.
 - `drafts.py`: a person's draft drops `copy_repair_of` like `recompose_of`.
 - `docs/llm/prompt-register.md`, `docs/context/pipeline-stages.md`.
@@ -64,11 +75,19 @@ A fake writer made of a dozen text rules got 373 of 461 sentences through the ch
 its rules did not change. No page got worse in the deterministic grounding check. The export has no source summary,
 description or highlights, so the live run can allow a few more numbers and names than this one.
 
+The name check, run on the 27,571 live itinerary sentences as if each were an answer with no old sentence: 431 (1.6%)
+would be refused. 97 of them for their first word (some are real names), the others for a name or an all-caps word the
+day-by-day source does not have.
+
 ## Tradeoffs
 
 - The model's reading is not measured: the first 10 tours are the measurement. Every before / after is printed.
 - A stated fact that only "the source" vouched for ("the oldest chapel in the valley") becomes the page's own claim. That is
   what rule 10 of the writer prompt asks for too.
+- MAX_USD is kept to within the running calls: one whose reply is cut and asked again can cost more than the two
+  estimates held for it. It is counted when it ends, and no call starts after the limit.
+- The strict name check refuses some good answers (a season or a language the source does not name). The sentence keeps
+  its old text and is listed.
 - The ledger rows of these calls look like any `s1_flag_fix` sentence repair; they are found by tour and time.
 
 ## Should know

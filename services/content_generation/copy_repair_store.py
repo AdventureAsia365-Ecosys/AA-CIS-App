@@ -186,10 +186,14 @@ class Spend:
 
 
 def _call(plan: dict, model: str, repair: Optional[Callable[..., dict]]) -> dict:
-    """One tour's writer call, in a thread: {replies, error, usd}. The ledger rows carry the tour."""
+    """One tour's writer call, in a thread: {replies, error, usd}. The ledger rows carry the tour. ``usd`` is every
+    billed attempt, the gateway's own included: a reply cut at its ceiling is billed, and so is its retry."""
     from shared.llm_client.call_log import bind_attribution, meter_calls
-    with bind_attribution(tour_id=plan["tour_id"]), meter_calls() as billed:
-        res = cr.ask(plan["plan"], plan["tour"], forbidden_of(plan["words"]), model=model, repair=repair)
+    with bind_attribution(tour_id=plan["tour_id"]), meter_calls(gateway=True) as billed:
+        try:
+            res = cr.ask(plan["plan"], plan["tour"], forbidden_of(plan["words"]), model=model, repair=repair)
+        except Exception as e:  # noqa: BLE001 — one tour's failure is reported with what it cost, the run goes on
+            res = {"replies": None, "error": f"{type(e).__name__}: {str(e)[:160]}"}
     return {**res, "usd": sum(usd for _stage, usd in billed)}
 
 
@@ -202,13 +206,12 @@ async def _answer(plan: dict, rates: tuple[float, float], spend: Spend, gate: as
         reserve = spend.start(estimate)
         if reserve is None:
             return {"replies": None, "error": COST_STOP, "usd": 0.0}
-        usd = estimate                      # what a call that dies unseen is counted at
+        usd = estimate
         try:
             res = await asyncio.to_thread(_call, plan, model, repair)
-            usd = res["usd"] or (estimate if res["error"] else 0.0)
+            # a failed call can have an attempt nobody saw billed: at least its estimate
+            usd = max(res["usd"], estimate) if res["error"] else res["usd"]
             return {**res, "usd": usd}
-        except Exception as e:  # noqa: BLE001 — one tour's failure is reported, the run goes on
-            return {"replies": None, "error": f"{type(e).__name__}: {str(e)[:160]}", "usd": usd}
         finally:
             spend.end(reserve, usd)
 

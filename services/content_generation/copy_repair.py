@@ -12,8 +12,11 @@ proper name, a promise or a forbidden word; grow or shrink out of proportion; de
 "the source does not say ..." may go); empty a field, a day's prose or the highlights below their minimum; move the SEO
 title or meta out of its band or leave it cut; break the repair contract.
 
+A proper name is read strictly (``_unknown_words``): every word with a capital anywhere in the answer, all-caps ones
+included, must be in the old sentence or the source. Only the first word may also be an ordinary sentence opener.
+
 What code cannot judge is a note for the person who reads the proposals before they are applied (``_notes``): a number
-or name the sentence lost, and a first word no text of the tour has.
+or name the sentence lost, and a word opening a sentence that neither the old sentence nor the source has.
 
 The unit is the whole sentence: the two checks quote a piece that can end at a semicolon, and a rewriter needs (and a
 deletion must take) the full sentence around it. The database half is ``copy_repair_store``.
@@ -78,6 +81,27 @@ _NUMBER_WORD_RE = re.compile(
 _PROMISE_RE = re.compile(r"\b(?:is|are|all|fully|also)\s+included\b|\bcomplimentary\b|\bguarante\w+|"
                          r"\bfree\s+of\s+charge\b|\bno\s+extra\b|\bincluded\s+in\s+the\s+price\b", re.IGNORECASE)
 
+_WORD_RE = re.compile(r"[^\W_]+")
+# Words a rewritten sentence may open with although neither the old sentence nor the source has them. Plain function
+# words, travel nouns and verbs only: nothing that is also (part of) a place or company name ("Golden", "Great", "North").
+_OPENERS = frozenset("""
+    about accommodation activities additional admission afterwards airport alternatively alternatives altitude among
+    another any anyone anything approaching arrival arriving ascent back baggage bags because bed beds below besides
+    beyond bicycles book bookings both breakfasts bring camping carry check children climb climbing cost costs cross
+    cycle cycling cyclists daily departure departures depending descend descent despite dinners distance distances
+    domestic dress drinks driving during earlier early either elevation elsewhere enough entrance entry equipment
+    everyone everything expect extra fees few first five flight flights follow following food four free further gear
+    going grade group groups guests guided guides half hikers hiking hotel hotels how however include included
+    including inside instead international its join just keep late later leave leaving lodging luggage lunches many
+    meal meals meet much near nearby neither next nights nine none nothing once only onward optional options other
+    others otherwise outside overnight participants passengers permits pickup please possible prices private reach
+    rest return returning ride riders riding road roads room rooms route routes same second see services set seven
+    several short sightseeing since six sleep snacks start starting stay staying steep stops such suggested
+    suggestions swim temperatures ten thereafter third three throughout tickets time times timings today together
+    tour tours trail trails transfers transport travel travellers trek trekkers trekking under until upon use
+    vehicles views visas visitors visits walkers walking walks water weather what where whether who why within
+    without yes
+    """.split())
 _PROMISED_RE = re.compile(r"\bincluded\b|\bcomplimentary\b|\bguarante\w+|\bfree\s+of\s+charge\b", re.IGNORECASE)
 _NEGATION_RE = re.compile(r"\b(?:not|no|without|excluded|excluding)\b|n['’]t\b", re.IGNORECASE)
 
@@ -344,12 +368,31 @@ def _cut(text: str, start: int, end: int) -> str:
     return text[:start].rstrip(" \t") + tail
 
 
-def _problem_numbers(old: str, new: str, ctx: _Ctx) -> list[str]:
-    known = " ".join((old, *ctx.parts)).lower()
+def _first_word(text: str) -> int:
+    """Where the first word of ``text`` starts (-1: it has none)."""
+    m = _WORD_RE.search(text)
+    return m.start() if m else -1
+
+
+def _unknown_words(old: str, new: str, ctx: _Ctx) -> list[re.Match]:
+    """The words of ``new`` with a capital that neither the old sentence nor the source has, whole words compared.
+    ``repair_contract.new_names`` passes every word that opens a sentence and every all-caps one; here they count. An
+    all-caps word needs a known word with a capital: "US" is not the "us" of the source."""
+    known = _WORD_RE.findall("\n".join((old, *ctx.parts)))
+    any_case, capital = {w.lower() for w in known}, {w.lower() for w in known if w != w.lower()}
+    return [m for m in _WORD_RE.finditer(new) if m[0] != m[0].lower() and m[0] not in repair_contract._COMMON_CAPS
+            and m[0].lower() not in (capital if len(m[0]) > 1 and m[0].isupper() else any_case)]
+
+
+def _added(old: str, new: str, ctx: _Ctx) -> list[str]:
+    """The numbers, proper names and number words of ``new`` that neither the old sentence nor the source has."""
+    source, first = "\n".join(ctx.parts), _first_word(new)
+    names = [m[0] for m in _unknown_words(old, new, ctx)
+             if m.start() != first or m[0] != m[0].capitalize() or m[0].lower() not in _OPENERS]
     words = {w.lower() for w in _NUMBER_WORD_RE.findall(new)}
-    return (repair_contract.new_numbers(old, new, "\n".join(ctx.parts))
-            + repair_contract.new_names(old, new, "\n".join(ctx.parts))
-            + sorted(w for w in words if not re.search(rf"\b{w}\b", known)))
+    return list(dict.fromkeys(
+        repair_contract.new_numbers(old, new, source) + names
+        + sorted(w for w in words if not re.search(rf"\b{w}\b", f"{old}\n{source}", re.IGNORECASE))))
 
 
 def _promises_more(old: str, new: str) -> bool:
@@ -364,7 +407,7 @@ def _text_refusal(flag: Flag, new: str, ctx: _Ctx) -> str:
     old = flag.text
     if source_wording.spans(new):
         return "still names the source"
-    added = _problem_numbers(old, new, ctx)
+    added = _added(old, new, ctx)
     if added:
         return "adds " + ", ".join(added[:5])
     if forbidden_in(new, ctx.forbidden) - forbidden_in(old, ctx.forbidden):
@@ -441,11 +484,9 @@ def _notes(flag: Flag, new: str, ctx: _Ctx) -> list[str]:
     """What the reader of the proposals must look at: code does not refuse it."""
     lost = repair_contract.new_numbers(new, flag.text) + repair_contract.new_names(new, flag.text)
     out = ([] if new else ["deleted"]) + ([f"drops {', '.join(lost)}"] if lost else [])
-    first = re.match(r"\W*([A-Z][\w'’-]+)", new)
-    known = " ".join((flag.text, *ctx.parts)).lower()
-    if first and first.group(1) not in repair_contract._COMMON_CAPS and first.group(1).lower() not in known:
-        out.append(f"new first word {first.group(1)}")
-    return out
+    opening = [m[0] for m in _unknown_words(flag.text, new, ctx)
+               if m.start() == _first_word(new) or repair_contract._sentence_initial(new, m.start())]
+    return out + ([f"new first word {', '.join(opening)}"] if opening else [])
 
 
 class _Draft:

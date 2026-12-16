@@ -14,8 +14,9 @@ asked, the estimated cost, and prints the pin of the tours due.
 
 GENERATE=1: needs PIN of the PLAN with the same TOUR_IDS / LIMIT, and MAX_USD. One writer call per tour
 (``s1_flag_fix``, the writer MODEL, 4 at a time), logged in shared.llm_call_log with the tour. No call starts that could
-pass MAX_USD. Prints every sentence before and after for a person to read, saves the proposals on the bronze bucket
-(``scripts/out/aa1428/``) after every round, and prints their key and pin. Writes no tour.
+pass MAX_USD, every running call counted at twice its estimate; what a call really billed counts when it ends. Prints
+every sentence before and after for a person to read, saves the proposals on the bronze bucket (``scripts/out/aa1428/``)
+after every round, and prints their key and pin. Writes no tour.
 
 APPLY=1: needs PROPOSALS and the PIN that GENERATE printed. No model call. Each proposal is checked again on the version
 the tour serves now and must give the same page; then it becomes a new approved version and is published
