@@ -8333,6 +8333,16 @@
             "title": "Tiles",
             "type": "array"
           },
+          "tour_sync": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TourSyncOpen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "viewer": {
             "anyOf": [
               {
@@ -16271,6 +16281,295 @@
         "title": "TourSentenceSuggestBody",
         "type": "object"
       },
+      "TourSyncAnswer": {
+        "properties": {
+          "active_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Job Id"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/TourSyncCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "closed_with_reason": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WaveClosedWithReason"
+            },
+            "title": "Closed With Reason",
+            "type": "array"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TourSyncRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "title": "TourSyncAnswer",
+        "type": "object"
+      },
+      "TourSyncCheck": {
+        "properties": {
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "example_kind": {
+            "title": "Example Kind",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/TourSyncExample"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "older": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older"
+          },
+          "repair": {
+            "$ref": "#/components/schemas/TourSyncRepair"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "vi": {
+            "title": "Vi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "dataset",
+          "severity",
+          "en",
+          "vi",
+          "state",
+          "example_kind",
+          "examples",
+          "repair"
+        ],
+        "title": "TourSyncCheck",
+        "type": "object"
+      },
+      "TourSyncExample": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "TourSyncExample",
+        "type": "object"
+      },
+      "TourSyncOpen": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "href": {
+            "default": "/admin/data-coverage#tour-sync",
+            "title": "Href",
+            "type": "string"
+          },
+          "oldest_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest At"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "title": "TourSyncOpen",
+        "type": "object"
+      },
+      "TourSyncQueued": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "created"
+        ],
+        "title": "TourSyncQueued",
+        "type": "object"
+      },
+      "TourSyncRepair": {
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "how": {
+            "title": "How",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "vi": {
+            "title": "Vi",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "how",
+          "en",
+          "vi"
+        ],
+        "title": "TourSyncRepair",
+        "type": "object"
+      },
+      "TourSyncRun": {
+        "properties": {
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "queue_open": {
+            "title": "Queue Open",
+            "type": "integer"
+          },
+          "requested_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "trigger",
+          "started_at",
+          "finished_at",
+          "status",
+          "queue_open",
+          "failing"
+        ],
+        "title": "TourSyncRun",
+        "type": "object"
+      },
       "TripPlannerModule": {
         "properties": {
           "active": {
@@ -16979,6 +17278,54 @@
           "is_business_owner"
         ],
         "title": "Viewing",
+        "type": "object"
+      },
+      "WaveClose": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "WaveClose",
+        "type": "object"
+      },
+      "WaveClosedWithReason": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "closed_at",
+          "reason",
+          "failing"
+        ],
+        "title": "WaveClosedWithReason",
         "type": "object"
       },
       "WaveCreate": {
@@ -62386,6 +62733,152 @@
         ]
       }
     },
+    "/admin/tour-sync": {
+      "get": {
+        "operationId": "tour_sync_admin_tour_sync_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourSyncAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tour sync: is everything made from the live tours in step?",
+        "tags": [
+          "admin-tour-sync"
+        ]
+      }
+    },
+    "/admin/tour-sync/run": {
+      "post": {
+        "operationId": "run_now_admin_tour_sync_run_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-User-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Secret"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-admin-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Admin-Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TourSyncQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a tour sync check now",
+        "tags": [
+          "admin-tour-sync"
+        ]
+      }
+    },
     "/admin/tours": {
       "get": {
         "operationId": "get_all_tours_admin_tours_get",
@@ -66746,6 +67239,15 @@
           },
           {
             "in": "header",
+            "name": "x-admin-user-id",
+            "required": false,
+            "schema": {
+              "title": "X-Admin-User-Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
             "name": "x-admin-role",
             "required": false,
             "schema": {
@@ -66761,6 +67263,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/WaveClose"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -66781,7 +67300,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Close a wave (ends its job window)",
+        "summary": "Close a wave (needs a passing tour sync check, or an administrator's reason)",
         "tags": [
           "admin-waves"
         ]

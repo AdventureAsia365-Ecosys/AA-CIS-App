@@ -4,7 +4,10 @@
                                     (explicit tour_ids, or every active raw tour of a country)
   GET  /admin/waves                 list (newest first), optional ?status=
   GET  /admin/waves/{id}/report     4-column report + states + failure class + Jev coverage + cost
-  POST /admin/waves/{id}/close      close it (ends the job window)
+  POST /admin/waves/{id}/close      close it (ends the job window). AA-1428: only when the newest tour sync check passed
+                                    and started after the wave's last job, else 409 ``tour_sync_not_clean`` with the
+                                    failing checks; an administrator may close with a written reason (``close`` on the
+                                    wave says how it was closed, services/tour_sync/gate.py)
   POST /admin/waves/{id}/pause      AA-1025 H2: pause it (paused_by the staff actor, migration 349): the bulk job
                                     kinds wait in the queue until a person resumes it
   POST /admin/waves/{id}/resume     AA-1025 H2: resume it; the worker pauses it again while a prod guard circuit
@@ -19,14 +22,16 @@ from __future__ import annotations
 
 from typing import Optional
 
+import asyncpg
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from api.core.error_ref import log_exception_ref, public_error
-from api.core.staff_authz import staff_policy
-from pydantic import BaseModel, Field
+from api.core.staff_authz import OPS_WRITE, StaffPrincipal, staff_policy
+from pydantic import BaseModel, Field, field_validator
 
 from api.routers.admin import verify_admin_secret
 from shared import settings as platform_settings
+from services.tour_sync import gate, store as tour_sync_store
 from services.waves import report as wave_report
 
 logger = structlog.get_logger()
@@ -100,7 +105,17 @@ async def list_waves(request: Request, status: Optional[str] = Query(None, descr
     rows = await request.app.state.pool.fetch(
         "SELECT * FROM shared.rerun_wave WHERE ($1::text IS NULL OR status = $1) "
         "ORDER BY created_at DESC LIMIT $2", status, limit)
-    return {"data": [wave_report._wave_dict(r) for r in rows]}
+    return {"data": await _with_close(request.app.state.pool, [wave_report._wave_dict(r) for r in rows])}
+
+
+async def _with_close(db, waves: list[dict]) -> list[dict]:
+    """AA-1428: ``close`` of each wave: on which run it was closed, or the administrator's reason (None: not closed, or
+    closed before CIS 552)."""
+    try:
+        how = await tour_sync_store.closes(db, [w["id"] for w in waves]) if waves else {}
+    except asyncpg.exceptions.UndefinedTableError:
+        how = {}
+    return [{**w, "close": how.get(w["id"])} for w in waves]
 
 
 @router.post("/check", summary="Evaluate open waves; bell when one ends incomplete")
@@ -125,20 +140,64 @@ async def wave_report_endpoint(wave_id: str, request: Request, x_admin_secret: s
     verify_admin_secret(x_admin_secret)
     async with request.app.state.pool.acquire() as conn:
         rep = await wave_report.report(conn, _uuid(wave_id))
-    if rep is None:
-        raise HTTPException(status_code=404, detail="wave not found")
+        if rep is None:
+            raise HTTPException(status_code=404, detail="wave not found")
+        rep["wave"] = (await _with_close(conn, [rep["wave"]]))[0]
     return rep
 
 
-@router.post("/{wave_id}/close", summary="Close a wave (ends its job window)")
-async def close_wave(wave_id: str, request: Request, x_admin_secret: str = Header(None)):
+class WaveClose(BaseModel):
+    reason: Optional[str] = Field(None, min_length=gate.REASON_MIN, max_length=gate.REASON_MAX)
+
+    @field_validator("reason")
+    @classmethod
+    def _written(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and len(value.strip()) < gate.REASON_MIN:
+            raise ValueError(f"write at least {gate.REASON_MIN} characters")
+        return value.strip() if value else None
+
+
+_CLOSE_SQL = """
+    UPDATE shared.rerun_wave SET status = 'closed', closed_at = coalesce(closed_at, now())
+     WHERE id = $1::uuid RETURNING *
+"""
+
+
+async def _close(conn, wave: dict, reason: Optional[str], actor: str, may_override: bool) -> dict:
+    """The close in the caller's transaction: 409 without a passing run, unless an administrator gives a reason."""
+    found = await gate.verdict(conn, wave)
+    if found.why is not None and not (reason and may_override):
+        raise HTTPException(status_code=409, detail={
+            **gate.refusal(found), "may_close_with_reason": may_override,
+            **({"reason_refused": "only an administrator may close a wave with a reason"} if reason else {})})
+    override = reason if found.why is not None else None
+    await tour_sync_store.record_close(conn, str(wave["id"]), closed_by=actor, reason=override,
+                                       run_id=None if override else found.run_id,
+                                       failing=[{"id": f["id"], "n": f["n"]} for f in found.failing])
+    if override:
+        logger.warning("rerun_wave_closed_with_reason", wave_id=str(wave["id"]), why=found.why, actor=actor,
+                       failing=len(found.failing))
+    return wave_report._wave_dict(await conn.fetchrow(_CLOSE_SQL, str(wave["id"])))
+
+
+@router.post("/{wave_id}/close", summary="Close a wave (needs a passing tour sync check, or an administrator's reason)")
+async def close_wave(wave_id: str, request: Request, body: Optional[WaveClose] = None,
+                     x_admin_secret: str = Header(None), x_admin_user_id: str = Header(None),
+                     principal: StaffPrincipal = Depends(staff_policy)):
     verify_admin_secret(x_admin_secret)
-    row = await request.app.state.pool.fetchrow(
-        "UPDATE shared.rerun_wave SET status = 'closed', closed_at = coalesce(closed_at, now()) "
-        "WHERE id = $1::uuid RETURNING *", _uuid(wave_id))
-    if row is None:
-        raise HTTPException(status_code=404, detail="wave not found")
-    return wave_report._wave_dict(row)
+    actor = f"admin:{x_admin_user_id}" if x_admin_user_id else "admin"
+    async with request.app.state.pool.acquire() as conn, conn.transaction():
+        row = await conn.fetchrow("SELECT * FROM shared.rerun_wave WHERE id = $1::uuid FOR UPDATE", _uuid(wave_id))
+        if row is None:
+            raise HTTPException(status_code=404, detail="wave not found")
+        if row["status"] == "closed":
+            out = wave_report._wave_dict(row)
+        else:
+            try:
+                out = await _close(conn, dict(row), body.reason if body else None, actor, OPS_WRITE in principal.perms)
+            except asyncpg.exceptions.UndefinedTableError:
+                raise HTTPException(status_code=503, detail="closing a wave needs migration 552") from None
+        return (await _with_close(conn, [out]))[0]
 
 
 class WavePause(BaseModel):
@@ -159,7 +218,6 @@ _PAUSE_MISSING = "pausing a wave needs migration 349"
 
 
 async def _pause_write(request: Request, wave_id: str, sql: str, *args) -> dict:
-    import asyncpg
     try:
         row = await request.app.state.pool.fetchrow(sql, _uuid(wave_id), *args)
     except asyncpg.exceptions.UndefinedColumnError:

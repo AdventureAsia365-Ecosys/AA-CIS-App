@@ -98,9 +98,8 @@ The AA-832 chain (EventBridge -> ops-probe Lambda -> admin POST -> shared.job ->
   latest not_before, dry_run, apply, verify) has one live `tenant_erasure_saga` job ($0; services/jobs/
   tenant_erasure_saga_job.ensure_jobs), only while the kind is registered and CIS 408 is applied. Field
   `tenant_erasure` (the jobs created) or `tenant_erasure_error`.
-- AA-1140 / AA-1173 / AA-1142 (S293): each tick queues once per bucket ($0; field `<kind>` with the job id, or
-  `<kind>_error`) the Ecosystem status sampler (5 minutes, services/jobs/ops_status_sample_job), the compliance DB
-  checks (daily, compliance_db_checks_job) and the worker's external checks (cis.ops.external_check_interval_min).
+- AA-1140 / AA-1173 / AA-1142 / AA-1428: each tick queues when due ($0; `<kind>` or `<kind>_error`) the status sampler
+  (5 minutes), the compliance DB checks (daily), the external checks and the tour sync check (services/tour_sync).
 - AA-845: every JEV_CREDIT_CHECK_EVERY_S (shared/jev_credit.py, 30 min) the loop also runs the Jev low-credit
   check (estimated TypeSafe credit below the threshold -> throttled bell + operator e-mail). It runs after the
   tick, outside sample_once, under its own PART_TIMEOUT_S, and logs its own line (`jev_credit_low_checked` /
@@ -658,7 +657,8 @@ async def sample_once(pool, client, kinds: Optional[dict] = None,
     await _guarded_part(_s.tick_part(pool, kinds, ts, out), out, "ops_status_sample_error", timeout=5.0)  # AA-1140
     await _guarded_part(_c.tick_part(pool, kinds, ts, out), out, "compliance_db_checks_error", timeout=5.0)  # AA-1173
     await _guarded_part(_x.tick_part(pool, kinds, ts, out), out, "ops_external_check_error", timeout=5.0)  # AA-1142
-    from services.jobs import golden_weekly_job as _g, review_assignment_tick_job as _r   # AA-1281, AA-1368
+    from services.jobs import golden_weekly_job as _g, review_assignment_tick_job as _r, tour_sync_check_job as _t
+    await _guarded_part(_t.tick_part(pool, kinds, ts, out), out, "tour_sync_check_error", timeout=5.0)
     await _guarded_part(_g.tick_part(pool, kinds, ts, out), out, "golden_weekly_eval_error", timeout=5.0)
     await _guarded_part(_r.tick_part(pool, kinds, ts, out), out, "review_assignment_tick_error", timeout=5.0)
 

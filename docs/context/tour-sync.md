@@ -1,0 +1,71 @@
+# Tour data lineage and the tour sync check
+
+> Detail page of [CONTEXT.md](../../CONTEXT.md): what is made from a tour's text, how a change reaches it and how the
+> system proves that it did (AA-1428, S314). Code: `services/tour_sync/`.
+
+The rule (tech lead, 16/12/2026): a change of a tour spreads to many apps and agencies, so nothing may hang on a tour
+unless a change reaches it by itself and the system can prove it did.
+
+## What follows a tour's text
+
+A change of a tour always ends in one place: a version is published (`services/export/handler.process_export`). From
+there each step queues the next one.
+
+| Made from the text | Made by | Follows because |
+|---|---|---|
+| The page every app serves (`published_tours`) | the publish itself | same transaction |
+| Atoms, per day (`acp_contract.tour_atoms`, `atomize_day_fingerprint`) | job `a3_atomize` | queued by the publish; writes only for the version the tour serves |
+| Segments, one per atom (`atom_segment_member`) | the segment stage of the same job | same job; a failed step repeats the job |
+| Scores and routes (`atom_ranking`, `route`) | job `recompute` | queued by the atomize, one job for a burst |
+| Places, days and stops (`geo.*`) | jobs `place_extract`, `place_geocode`, `tour_graph_build` | queued by the atomize and by a curated atom |
+| Photo places and place covers (`place_photo`, `destinations.cover_image_url`) | job `photo_match`, part `recheck` | queued by the new graph and by a photo sync |
+| Public trip pages (TripPlanner cache) | job `tripplanner_purge`, `catalog_text` | queued by the publish, the new graph and moved photos |
+| Marks "source changed" on agency copies and articles | job `source_fanout` | queued by the publish; a sentence repair takes the tour's own mark along |
+
+An agency's text is never rewritten for it: it is marked, and the agency decides.
+
+## The check
+
+`services/tour_sync/registry.py` lists every check: one read-only statement, one plain sentence (English and
+Vietnamese), what must be true and the supported repair.
+
+- **must be zero**: the stored row contradicts the tour's text by the rule of the code that wrote it. A count above zero
+  fails the run.
+- **information**: a list for a person, or a count that is above zero by design. It never fails anything.
+- Some checks show `older`: the same difference on tours whose text was written before 15/12/2026, when the whole
+  catalogue was first proved by hand. It is shown and does not fail.
+
+The job kind `tour_sync_check` runs them one by one, each with its own time limit, and stores the run
+(`shared.tour_sync_run`). It repairs nothing.
+
+| A run ends | When |
+|---|---|
+| `passed` | every must-be-zero check ran and is zero, and the pipeline was idle from start to end |
+| `failed` | at least one is not zero |
+| `not_ready` | nothing failed, but the pipeline was working or a check could not run: it proves nothing |
+
+It runs by itself after the pipeline has been quiet for a while (after a change) and once a night, and on demand:
+`POST /admin/tour-sync/run`. `GET /admin/tour-sync` answers the newest run with the tours by name. The times are
+settings: `cis.ops.tour_sync_check_timeout_s`, `tour_sync_quiet_minutes`, `tour_sync_nightly_hour_utc`,
+`tour_sync_keep_days`. A failed run is a row on Today for the tech lead; where staff read the result is in
+[staff roles](staff-roles.md), Data coverage.
+
+## A wave cannot close while data lags
+
+`POST /admin/waves/{id}/close` needs the newest run to have passed and to have started after the wave's last job ended.
+Otherwise it answers 409 `tour_sync_not_clean` with the reason (`jobs_running`, `no_run_after_the_wave`,
+`checks_failed`, `not_ready`) and the failing checks. An administrator may close with a written reason
+(`{"reason": "..."}`, at least 10 characters); the reason and what differed stay with the wave
+(`shared.rerun_wave_close`, field `close` of the wave).
+
+## Adding something that reads tours
+
+A CI test finds every module whose SQL reads a tour table and fails when `services/tour_sync/readers.py` does not list
+it. Two answers are possible:
+
+1. It stores something made from a tour. Name the check that finds it lagging. No such check: add one to
+   `services/tour_sync/checks/`, with a planted fault in `tests/integration/test_aa1428_tour_sync_checks_db.py` (that
+   test also proves that every must-be-zero check is zero after the pipeline's own functions ran).
+2. It stores nothing made from a tour, or what it stores must stay as it was. Write that reason.
+
+A new table made from a tour also goes into `readers.TABLES` and into the table above.

@@ -91,6 +91,7 @@ to [`docs/context/`](docs/context/); read the page of the area you change before
 | [Content pipeline domain language](docs/context/domain-language.md) | The glossary of master, platform-derived and tenant content, model operations and Jev decisions |
 | [Writing memory](docs/context/writing-memory.md) | Governed writing memory: rules, examples, gates (platform and tenant) |
 | [Pipeline stages](docs/context/pipeline-stages.md) | The A-series and both T-series, stage by stage |
+| [Tour data lineage and the tour sync check](docs/context/tour-sync.md) | What is made from a tour's text, how a change reaches it, the check that proves it, and why a rerun wave cannot close while data lags |
 | [Ownership, frequency and cross-tenant mechanisms](docs/context/ownership.md) | Who owns each content object, how often it is computed and every cross-tenant mechanism |
 | [UI kit Today patterns](docs/context/kit-today-patterns.md) | The kit NeedsYouNow list (bands, queue rows, sources and the all-clear rule, fixed-height skeleton) and KpiTile v2 (link, delta, target, sparkline, not enough data) |
 | [UI kit navigation and notice patterns](docs/context/kit-nav-patterns.md) | Tabs v2 (URL param, "More" overflow, link variant), Callout, PageHeader v2 (title from the IA, `back`, one product name) and PageNotFound |
