@@ -112,12 +112,15 @@
   the reason, up to three candidates and the hand decision. `services/photos/folder_score.py` (pure) scores every tour of
   the source's country: name, length, supplier, the places named by the photo files. It links a folder on its own only
   from `cis.photos.match_auto_min`, with `match_margin_min` to the next tour and no veto (another length or supplier, two
-  equal tours, two folders for one tour); from `match_review_min` a person picks, below it nobody is asked (settings of
+  equal tours, two folders for one tour); from `match_review_min` a person picks, below it nobody is asked; a
+  folder that starts with a supplier's product code also needs a name value of `match_code_name_min` (settings of
   CIS 549). `services/photos/folder_links.py` is the one writer of the links and of the photos that follow them: a hand
   decision first (kept through a rename and a new version of the tour; later photos get it as `match_source = manual`),
   then the SKU, then the score, always against the link the folder has (an unsure answer keeps a plausible link as
-  `confirm`). A photo set by hand alone to another tour stays. **Bootstrap gate:** a source uses the links once it has
-  rows, and the first rows are written by a reviewed apply of the `photo_match` job (`POST /admin/photos/match`, DRY RUN
+  `confirm`). A photo set by hand alone to another tour stays. A decision on a folder or a photo made while a sync runs
+  wins over the sync, and a rejected tour stays rejected when it is uploaded again. **Bootstrap gate:** a source uses the
+  links once it has rows, and the first rows are written by a reviewed apply (refused as `folders_missing` while a photo
+  of the source has no Drive folder: sync it fully first) of the `photo_match` job (`POST /admin/photos/match`, DRY RUN
   by default, database only, $0); until then its sync keeps the name match. `GET /admin/photos/review?kind=folder` lists
   what a person must look at; `POST /admin/photos/folders/{id}/decision` (link, library, no_tour, reject_candidate,
   reopen; 409 on a stale `version`; one audit row) decides it; a whole-folder `assign` goes the same way. A sync reports
