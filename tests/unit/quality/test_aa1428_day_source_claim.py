@@ -11,7 +11,7 @@ from services.content_generation import graph as g
 from services.content_generation.day_gap import day_gap_issue, itinerary_day_gap
 from services.quality import final_contract as fc
 from services.quality import review_days as rd
-from services.quality.day_source_claim import denied_days, denies_source
+from services.quality.day_source_claim import denied_days, denies_source, describes_day
 
 CODE = "ITINERARY_DAY_COUNT_MISMATCH"
 SOURCE = ("Day 1: Ostley to Fenmoor hut\nWalk up the forest road to the hut, 9 km.\n"
@@ -43,6 +43,13 @@ BAD = _page(DENIAL)
     "There is no text in the source for this day.",
     "Arrival in Ostley. Details of this day are not provided.",
     "The day is not described in the source.",
+    "The supplier gives no daily schedule for the final day of the loop.",
+    "The source gives no details or description of the route.",
+    "The source gives no details beyond the title.",
+    "The supplier does not provide a schedule for day 3, so the group follows the guide.",
+    "The source text for this day is empty.",
+    "The exact schedule is not given in the source.",
+    "No information is available.",
 ])
 def test_wording_that_says_the_source_has_no_details(text):
     assert denies_source(text)
@@ -61,19 +68,76 @@ def test_wording_that_says_the_source_has_no_details(text):
     "The day is free. No activities are planned.",
     "The schedule is not fixed: the guide adapts it to the weather.",
     "There is no road to the hut, so bags go up by mule.",
+    # the item stands after the noun
+    "The source gives no details of the hotel.",
+    "The source gives no details of the hut.",
+    "The source gives no information on meals.",
+    "The supplier gives no information about lunch.",
+    "The operator provides no text on the hut.",
+    "The source does not give any details about the night stop.",
+    "No details are given for the hotel.",
+    "No information is available on water points.",
+    "There is no information in the itinerary about lunch.",
+    "Details of the boat are not given.",
+    # part of a day, or a place or time the details are missing at
+    "The supplier gives no schedule for the afternoon.",
+    "The supplier gives no schedule for this day after lunch.",
+    "The supplier gives no details of the day's lunch.",
+    "No information is available at the trailhead, so carry a map.",
+    "At the trailhead no information is available.",
+    "The exact schedule is not given until the evening before.",
+    "The day is not covered by the park ticket.",
+    # the sentence goes on from "the itinerary", or is about somebody else
+    "The itinerary climbs to a summit that is empty at dawn.",
+    "The itinerary leaves time for the beach, which is empty in the morning.",
+    "The programme visits a small museum that gives no information.",
+    "The ferry operator gives no schedule for this day.",
+    "The group reaches the lake; the source does not describe it.",
 ])
 def test_other_wording_is_left_alone(text):
     assert denies_source(text) is None
 
 
 def test_only_a_day_the_source_describes_is_denied():
-    assert denied_days(SOURCE, BAD) == [{"day": 2, "quote": "supplier provides no hourly plan"}]
+    assert denied_days(SOURCE, BAD) == [{"day": 2, "quote": DENIAL.rstrip(".")}]
     assert denied_days(SOURCE, GOOD) == []
     empty = "Day 1: Ostley\nWalk.\nDay 2 Itinerary\nDay 2 Hiking Notes:\nDay 3: Home\nDrive."
     assert denied_days(empty, BAD) == []                                      # labels only: the page is right
     assert denied_days("Walk for three days between huts.", BAD) == []        # no block per day to compare with
     assert denied_days("Day 1: Ostley\nWalk.\nDay 2: Peak", "Day 1-2 — Walk\nNo details are given for these days.") == [
-        {"day": 1, "quote": "No details are given"}, {"day": 2, "quote": "No details are given"}]
+        {"day": n, "quote": "No details are given for these days"} for n in (1, 2)]
+
+
+@pytest.mark.parametrize("sentence", [
+    "The source gives no details of the hut.",
+    "No information is available on water points.",
+    "The source gives no further detail for this day.",
+    "The supplier gives no hourly schedule for this day.",
+    "The exact schedule is not given.",
+])
+def test_a_written_day_that_notes_one_missing_item_passes(sentence):
+    page = _page(f"The group is on Harrow Peak for sunrise and then walks down to the road. {sentence}")
+    assert denied_days(SOURCE, page) == []
+
+
+@pytest.mark.parametrize("block", [
+    "", "TBA", "TBC.", "tbd", "N/A", "T.B.A.", "To be confirmed", "To be advised by the operator", "Details to follow",
+    "Details: to be announced", "No details provided", "No details", "Details not available", "Not available yet",
+    "Not applicable", "No information is available for this day.", "The supplier gives no schedule for this day.",
+    "Daily schedule", "Detailed itinerary", "Trek itinerary", "Tour highlights", "TBA\nMeals: Breakfast, dinner",
+])
+def test_a_source_block_that_says_nothing_never_refuses_the_page(block):
+    source = f"Day 1: Ostley\nWalk.\nDay 2: {block}\nDay 3: Home\nDrive."
+    assert not describes_day(block)
+    assert denied_days(source, BAD) == []
+
+
+@pytest.mark.parametrize("block", [
+    "Harrow Peak", "Rest day", "Free day. No details provided.", "Climb to the hut, hotel to be confirmed",
+    "No details of the hotel. Climb the ridge.", "Trek to the tarn", "9 km", "TBA\nWalk down to the road.",
+])
+def test_a_source_block_that_says_anything_describes_the_day(block):
+    assert describes_day(block)
 
 
 def _state(itinerary: str, **over) -> dict:
@@ -88,7 +152,7 @@ def test_validate_refuses_the_page_and_tells_the_writer_why():
 
     out = g.validate_node(_state(BAD))
     assert CODE in out["failure_codes"]
-    assert 'Day 2 says the source has no details ("supplier provides no hourly plan")' in out["feedback"]
+    assert 'Day 2 says the source has no details ("The supplier provides no hourly plan for this day")' in out["feedback"]
     assert CODE in g.hard_block_codes(out)
     assert not _is_publishable({**out, "brand_audit_status": "fixed", "quality_score": 10.0})
     assert CODE not in g.validate_node(_state(GOOD))["failure_codes"]

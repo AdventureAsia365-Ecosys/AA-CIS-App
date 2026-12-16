@@ -69,6 +69,31 @@ def test_sentence_units_carry_day_number_for_itinerary_units():
 
 # ── unit_source ───────────────────────────────────────────────────────────────────────────────
 
+def test_unit_source_holds_every_block_of_a_repeated_day():
+    """AA-1428: the writer v2 reads every block of a day; judged against the last one only, its sentences from the
+    first block were unsupported."""
+    tour = {**TOUR_DAYS, "itineraries": (
+        "Day 1 Itinerary\nCross the rope bridge and follow the forest road to the pavilion.\n"
+        "Day One Total Hiking Distance\n11 km, 900 m up.\n"
+        "Day 2: Fenmoor\nWalk down  to the road.\n\nBus home.\n")}
+    day1 = gr.unit_source(tour, {"field": "itineraries", "sentence": "The group crosses the rope bridge.", "day": 1})
+    assert "Cross the rope bridge and follow the forest road" in day1 and "11 km, 900 m up." in day1
+    assert day1.index("rope bridge") < day1.index("11 km")
+    # the neighbouring day's source holds them too
+    day2 = gr.unit_source(tour, {"field": "itineraries", "sentence": "The group walks down to the road.", "day": 2})
+    assert "rope bridge" in day2
+
+
+def test_the_text_of_a_day_that_stands_once_is_the_splitter_string():
+    """It is hashed into the subject_key of the logged verdicts and reviewer labels: not one space may move."""
+    from services.content_generation.prompts import parse_source_day_word_counts
+
+    for itin in (TOUR_DAYS["itineraries"],
+                 "Day 1: Ostley\nWalk  up.\n\n  Rest.\nDays 2-3: Camp\nTwo nights.\nday 4 is short\nDrive.",
+                 "Day 1: Ostley\nWalk.\nDay 2: Peak\nUp.\nDay 2: PEAK\nup."):
+        assert gr._source_days({"itineraries": itin})[0] == parse_source_day_word_counts(itin)["day_text"]
+
+
 def test_unit_source_sends_only_the_day_slice_and_header_for_itinerary_units():
     unit = {"field": "itineraries", "sentence": "Drive to Thimphu and tour the fortress before lunch.",
             "day": 2}
