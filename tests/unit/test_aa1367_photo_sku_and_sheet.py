@@ -168,9 +168,11 @@ class _FreshConn(_Conn):
 
 
 def test_upsert_keeps_the_rule_of_a_manual_row_and_clears_tour_bound_facts_when_the_tour_changes():
-    flat = " ".join(S.UPSERT_SQL.split())
-    assert "tour_match_rule = CASE WHEN $19 THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END" in flat
-    assert ("photo_kind = CASE WHEN NOT $19 AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id "
+    # the kept rows (AA-1414): $19, a live rejected row, or one a person changed during the run
+    assert S.KEEP_ROW.startswith("($19 OR place_photo.status = 'rejected' OR ") and S.DECIDED_MEANWHILE in S.KEEP_ROW
+    flat = " ".join(S.UPSERT_SQL.split()).replace(" ".join(S.KEEP_ROW.split()), "KEEP")
+    assert "tour_match_rule = CASE WHEN KEEP THEN place_photo.tour_match_rule ELSE EXCLUDED.tour_match_rule END" in flat
+    assert ("photo_kind = CASE WHEN NOT KEEP AND place_photo.tour_id IS DISTINCT FROM EXCLUDED.tour_id "
             "AND place_photo.photo_kind IN ('tour_cover', 'body') THEN NULL "
             # AA-1413: a photo moved to another country leaves its country cover role
             "WHEN place_photo.country IS DISTINCT FROM EXCLUDED.country AND place_photo.photo_kind = 'country_cover' "

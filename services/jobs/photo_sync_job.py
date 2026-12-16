@@ -28,6 +28,9 @@ sources of one country both run the same night). /admin/photos/summary reports t
 AA-1367: each result carries the folder rules (folders_by_sku / _by_name / _unmatched / _sku_duplicate), the photos
 matched by SKU and by name, the active tours of the country without a SKU and folder_report (the folders still to
 rename). The name fallback follows the setting cis.content.photo_sync.name_fallback.
+
+AA-1414 (CIS 548): a source with link rows (services/photos/folder_links.py) reports folder_links (folders per state),
+link_changes (every folder whose tour changed, or new in the review list) and links_saved.
 """
 from __future__ import annotations
 
@@ -66,7 +69,7 @@ SOURCE_FAILED_SQL = """
 TOTAL_KEYS = ("images", "downloaded", "reused", "unchanged", "deferred", "too_large", "gone", "matched_tour",
               "matched_destination", "destination_ambiguous", "destination_weak", "unmatched", "errors",
               "matched_by_sku", "matched_by_name", "folders_by_sku", "folders_by_name", "folders_unmatched",
-              "folders_sku_duplicate", "folders_sku_conflict", "tours_without_sku")
+              "folders_sku_duplicate", "folders_sku_conflict", "folders_by_hand", "tours_without_sku")
 
 
 def _parallel_ceiling() -> int:
@@ -157,7 +160,7 @@ async def sync_one_source(conn, client, s3, source: dict, *, limit: Optional[int
     res["label"] = source["label"]
     if not dry_run:
         counts = {k: v for k, v in res.items() if k not in ("folder_report", "folder_report_truncated", "label",
-                                                            "country", "source_id")}
+                                                            "country", "source_id", "link_changes")}
         await conn.execute(SOURCE_DONE_SQL, source["id"], json.dumps(counts, default=str))
     return res
 

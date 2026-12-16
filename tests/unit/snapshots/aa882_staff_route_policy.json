@@ -699,6 +699,10 @@
     "capability": null,
     "module": "api.routers.admin_photos"
   },
+  "GET /admin/photos/review": {
+    "capability": null,
+    "module": "api.routers.admin_photo_folders"
+  },
   "GET /admin/photos/sku-report": {
     "capability": null,
     "module": "api.routers.admin_photos"
@@ -1823,9 +1827,17 @@
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
   },
+  "POST /admin/photos/folders/{drive_folder_id}/decision": {
+    "capability": "photos.write",
+    "module": "api.routers.admin_photo_folders"
+  },
   "POST /admin/photos/import": {
     "capability": "photos.bulk",
     "module": "api.routers.admin_photos"
+  },
+  "POST /admin/photos/match": {
+    "capability": "photos.bulk",
+    "module": "api.routers.admin_photo_folders"
   },
   "POST /admin/photos/medium-backfill": {
     "capability": "photos.bulk",
