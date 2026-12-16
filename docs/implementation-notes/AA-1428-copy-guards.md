@@ -70,6 +70,6 @@ plan"), a meal the source day gives ("a buffet lunch will be served"), and "Lunc
 - Nothing unpublishes a live tour. The checks act on its next run, re-validation, edit or approve. A reviewer who edits
   one of the 261 sees the sentences marked.
 - `s1_recompose` skips these tours until they are repaired: their page today is worse than its stored verdict.
-- CIS NEXT_cis registers the prompt version: apply it before this code deploys.
+- The migration-only PR of this slice registers the prompt version: apply it before this code deploys.
 - The prompt change was not measured with a model. After the deploy, run the R2 eval the runbook asks for, or count the
   guard on the next regenerated tours.
