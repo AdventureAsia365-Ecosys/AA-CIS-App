@@ -56,6 +56,14 @@
   (`itinerary_utils`, `output_days`), validate's dash normaliser, the day gap check / `final_day_guard`,
   `places/validity`, `places/days`, the T2 day markers and the SQL twin `catalog._tour_day_text` /
   `v_tour.duration_days` (CIS 289) all apply it, so a ranged day is never folded into the day before.
+  `day_parse.source_days` (AA-1428) is the ONE reader of what the source says about a day: EVERY block of a repeated
+  day number in source order (the same block pasted twice counts once); the writer v2 day plan, the meal-line check
+  and the grounding source of a day (`day_gap.source_day_texts`) read it. "Day N Schedule" / "Day N Notes" / "Day N
+  Hiking Notes" under day N is part of that day, not a new marker.
+  The source-vs-page day check (`content_generation/day_gap.itinerary_day_gap`: validate, the final day guard, the S1
+  final contract, the reviewer's day checks) refuses a page that misses a source day OR has a day saying the source
+  gives no details while the source describes it (`services/quality/day_source_claim.py`): both are
+  `ITINERARY_DAY_COUNT_MISMATCH`, hard on a writer v2 draft. A tenant rewrite is checked for missing days only.
   Two written-day readers, on purpose (AA-1049 S273): `output_days` / `canonical_blocks` read only the canonical
   "Day N — Title" heading (S1's storage contract and its SQL twin); `written_day_numbers` reads any written form (the
   dash-fixed T2 "Day N: Title" / "Day N · Title", markdown or bold headings, a writer-JSON day list) and is the ONE

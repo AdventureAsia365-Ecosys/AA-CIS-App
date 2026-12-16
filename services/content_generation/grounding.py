@@ -174,12 +174,11 @@ def _tour_header(tour: dict) -> str:
 
 
 def _source_days(tour: dict) -> tuple[dict[int, str], bool]:
-    """Source itinerary split by day, reusing prompts.parse_source_day_word_counts (the one day
-    splitter — never a second one). Returns ({day_num: text}, used_fallback)."""
-    from .prompts import parse_source_day_word_counts
+    """Source itinerary split by day (day_gap.source_day_texts: the one day splitter, every block of a repeated
+    day). Returns ({day_num: text}, used_fallback)."""
+    from .day_gap import source_day_texts
 
-    parsed = parse_source_day_word_counts(_as_text(tour.get("itineraries")), tour.get("duration") or "")
-    return parsed["day_text"], parsed["used_fallback"]
+    return source_day_texts(_as_text(tour.get("itineraries")), tour.get("duration") or "")
 
 
 def unit_source(tour: dict, unit: dict, days: Optional[tuple[dict[int, str], bool]] = None) -> str:

@@ -485,6 +485,9 @@ def _s1_day_findings(content: dict, source: dict) -> list[dict]:
                            field_name="itineraries",
                            detail="source day " + "/".join(str(d) for d in gap["missing"]) + " missing",
                            count=len(gap["missing"])))
+    out += [finding("ITINERARY_DAY_COUNT_MISMATCH", BLOCK, class_id="struct.day_structure", field_name="itineraries",
+                    detail=f"day {d['day']} says the source has no details: {d['quote']}"[:300])
+            for d in (gap or {}).get("denied") or []]
     try:
         oracle = day_oracle.check(str(src_itin), source.get("duration"), written)
     except Exception as exc:

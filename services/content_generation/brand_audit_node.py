@@ -240,18 +240,15 @@ def page_meal_set(value: str) -> set[str] | None:
 
 
 def source_day_meal_blocks(tour: dict, itin_text: str) -> dict:
-    """{page day: that day's source text} for the meal-line check. Source "Day N" blocks (ranges expanded, the first
-    block of a repeated day kept: s1_writer_v2.source_day_blocks, the blocks the v2 plan is built from). A source with
-    no day markers maps to a ONE-day page only (day 1, and None for claims above any day heading); a multi-day page
-    over an unmarked source has no per-day block, so its meal lines are left to Jev."""
-    from services.content_generation.s1_writer_v2 import source_day_blocks
+    """{page day: that day's source text} for the meal-line check. Source "Day N" blocks (ranges expanded, every block
+    of a repeated day joined: day_parse.source_days, the days the v2 plan is built from). A source with no day markers
+    maps to a ONE-day page only (day 1, and None for claims above any day heading); a multi-day page over an unmarked
+    source has no per-day block, so its meal lines are left to Jev."""
+    from services.content_generation.day_parse import source_days
     from services.quality.s1_facts import field_text
 
     src = field_text((tour or {}).get("itineraries") or (tour or {}).get("itinerary"))
-    out: dict = {}
-    for first, last, text in source_day_blocks(src):
-        for n in range(first, last + 1):
-            out.setdefault(n, text)
+    out: dict = {d.day: d.text for d in source_days(src)}
     if not out and src.strip():
         from services.content_generation import grounding as g
         page_days = {int(m.group(1)) for m in (g._GEN_DAY_NUM_RE.match(ln) for ln in str(itin_text or "").splitlines())
