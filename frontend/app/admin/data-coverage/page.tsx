@@ -17,6 +17,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowUpRight, Download, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { ContentPipeline } from "./ContentPipeline";
+import { TourSync } from "./TourSync";
 import { useEffect, useMemo, useState } from "react";
 import {
   Badge,
@@ -127,6 +128,9 @@ export default function DataCoveragePage() {
           </div>
         }
       />
+
+      {/* AA-1428: is everything made from the live tours in step (Today's row opens it here) */}
+      <TourSync />
 
       {error && !data ? (
         <ErrorState message={error.message || t("loadError")} onRetry={() => query.refetch()} />

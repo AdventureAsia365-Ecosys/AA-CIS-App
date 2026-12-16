@@ -158,6 +158,9 @@ export interface MyWorkSummary {
   /** AA-1404: Today's "Tours to reword (animal interaction): N", the caller's own pending elephant-riding policy rows
    *  (null when there are none). */
   policy_reword?: { count: number; late?: number; due_today?: number; href: string } | null;
+  /** AA-1428: the failing checks of the newest tour sync check (administrators who are not the business owner; null when
+   *  nothing fails). */
+  tour_sync?: { count: number; oldest_at?: string | null; href: string } | null;
 }
 
 /** AA-1404: the rewording line Today shows above its list, or null (no line). `late` is left out for the business
