@@ -93,15 +93,29 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 - **A second question** for permit, visa, insurance, age, health, safety, "not included", fee and cancellation text. Such a
   sentence is never ticked elsewhere. The word lists are wide on purpose ("at least 12 years old", "under 10", "isn't
   included", "pay locally", "heart conditions"): a needless question costs one click, a missed one loses a condition. A
-  number with a unit is no age ("at least 5 km"). An unusual wording can still be missed.
-- **Other places**: exact copies are ticked. The same figure with the same noun, the same year or the same name is listed
-  unticked, and only when the source does not have it; a fact the source states ties nothing together. The text never
-  says that every place was found, and always offers Summary, Highlights, SEO and the mobile card to read again.
+  number with a unit is no age ("at least 5 km"). "Not provided", "not part of the tour", "extra", "your own", "not
+  allowed", "minimum age: 12", "able to swim" are on the lists too. An unusual wording can still be missed, so a copy with
+  any "not", "no", "only", "must", "minimum" or the like is never ticked beforehand, on a list or not.
+- **Other places**: exact copies are ticked. The same figure with the same noun ("14 stone bridges", "14 bridges") or the
+  same year is listed unticked, **also when the source has it** (changed after the review): the usual "not sure" sentence
+  has nothing the source lacks, so the list was empty and the page said there was nothing. A name is listed when the
+  source lacks it. A name the source has is mostly a town that stands in every day: its places are not listed, the page
+  names it and says why. The text never says that every place was found, and always offers Summary, Highlights, SEO and
+  the mobile card to read again.
+- **The words are cut where they stand on their own.** A highlight that IS the sentence wins over a longer one with the
+  same words, in the browser (`placeNow`) and on the server (`Page.target`). When the line was edited by hand and no line
+  is the sentence any more, the page does not go to another line that only holds the words: that is another highlight.
+- **A possible half sentence is shown** (`half`). The title list cannot be complete, so a short word with a stop on the
+  edge of a cut gets a warning, unless the page or the source has the same word without the stop ("Hue").
+- **Several removals before one save** are all remembered: the places still to edit stay listed until their words are
+  gone, and Undo takes back the newest removal whose text nobody typed in since.
 - **The next sentence** that opens with "It", "There", "From there" is named in the preview and opened after it.
 - **Two people**: a save sends the hash of each field it was edited on (`field_shas`). The API refuses only a field that
   changed (409 `stale_fields`, nothing saved, the other text and name in the answer). The page then puts the edits on the
-  new text by day number: different days are saved together and the page says so; the same place is shown side by side,
-  and the edits stay in the page until the person chooses.
+  new text: different days are saved together and the page says so; the same place is shown side by side, and the edits
+  stay in the page until the person chooses. A day is found by its unchanged text, wherever it stands now. A changed day is
+  found by its place, only while both texts have the same days in the same order and its number stands once. Otherwise
+  nothing is put together or saved, and the page says it is not certain: after an added day "Day 3" is another day.
 - **Removing writes no "not in the source" answer.** People also remove for style, and that would spoil the labels.
 
 ### Changed
@@ -116,6 +130,7 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 
 - The search finds words: "130 years old" is not found from "built in 1893".
 - The word lists (what needs a second question, number words up to twelve) are English and fixed in code.
+- A figure the source has can stand in many places ("2 hours"): the list gets longer, nothing in it is ticked.
 - `expected` is optional: the draft editor in Master Content does not send it yet and saves as before.
 
 ### Should know

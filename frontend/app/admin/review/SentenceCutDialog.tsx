@@ -47,6 +47,7 @@ function Results({ plan }: { plan: CutPlan }) {
       {plan.results.map((r) => (
         <div key={[r.field, r.day_index, r.item].join(":")} style={{ display: "grid", gap: SPACE.sm }}>
           <ChangeBlock title={name(r)} pieces={wordDiff(r.before, r.after)} emptyAfter={t("removedItem")} />
+          {r.half.map((s) => <Callout key={s} tone="warning">{t("half", s)}</Callout>)}
           {r.leaning.map((l) => <Callout key={l.start} tone="warning">{t("leaning", l.text)}</Callout>)}
         </div>
       ))}
@@ -89,8 +90,8 @@ function Reread({ onGo }: { onGo: (field: string) => void }) {
   );
 }
 
-function Others({ list, ticked, byHand, onTick, onHand, onGo }: {
-  list: CutChange[]; ticked: string[]; byHand: Set<string>; onTick: (id: string, on: boolean) => void;
+function Others({ list, known, ticked, byHand, onTick, onHand, onGo }: {
+  list: CutChange[]; known: string[]; ticked: string[]; byHand: Set<string>; onTick: (id: string, on: boolean) => void;
   onHand: (id: string) => void; onGo: (field: string) => void;
 }) {
   const t = useT(C);
@@ -98,6 +99,7 @@ function Others({ list, ticked, byHand, onTick, onHand, onGo }: {
     <section aria-labelledby="rv-cut-others" style={{ display: "grid", gap: SPACE.sm }}>
       <h3 id="rv-cut-others" style={{ margin: 0, fontSize: TYPE.h3, color: K.ink }}>{t("others")}</h3>
       {list.length === 0 && <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{t("othersNone")}</p>}
+      {known.length > 0 && <p style={{ margin: 0, fontSize: TYPE.small, color: K.ink }}>{t("known", known.join(", "))}</p>}
       {list.some((c) => c.match === "fact") && <p style={NOTE}>{t("factHelp")}</p>}
       {list.length > 0 && (
         <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: SPACE.sm }}>
@@ -171,7 +173,7 @@ function Body({ cut }: { cut: SentenceCut }) {
           <>
             <Target c={plan.changes[0]} sure={sure} onSure={setSure} />
             <Results plan={plan} />
-            <Others list={plan.changes.slice(1)} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
+            <Others list={plan.changes.slice(1)} known={plan.known} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
               onHand={(id) => setByHand((s) => flipped(s, id))} onGo={go} />
           </>
         )}
@@ -184,21 +186,22 @@ export function SentenceCutDialog({ cut }: { cut: SentenceCut }) {
   return cut.asking ? <Body cut={cut} /> : null;
 }
 
-/** After "Put into the text": not saved yet, Undo, and what is left to edit by hand. It takes the focus once. */
+/** After "Put into the text": not saved yet, Undo, and what every removal so far left to edit by hand. It takes the focus
+ * when a removal comes or goes. */
 export function CutBanner({ cut }: { cut: SentenceCut }) {
   const t = useT(C);
   const name = useBoxName();
-  const { applied } = cut;
-  if (!applied) return null;
+  const { removed, todo } = cut;
+  if (!removed) return null;
   return (
-    <div ref={focusOnce} tabIndex={-1} key={applied.results.map((r) => r.after).join("|")}>
-      <Callout tone="warning" role="status" title={t("applied")} testId="sentence-cut-banner"
+    <div ref={focusOnce} tabIndex={-1} key={removed}>
+      <Callout tone="warning" role="status" title={t("applied", removed)} testId="sentence-cut-banner"
         actions={<Button variant="secondary" size="sm" onClick={cut.undo}>{t("undo")}</Button>}>
         {t("appliedNote")}
-        {applied.todo.length > 0 && (
+        {todo.length > 0 && (
           <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE.sm, marginTop: SPACE.xs }}>
             <AlertTriangle size={13} aria-hidden /> {t("todo")}
-            {applied.todo.map((x, i) => (
+            {todo.map((x, i) => (
               <Button key={i} variant="ghost" size="sm" title={x.words} onClick={() => cut.goTo(x.place, x.words)}>{name(x.place)}</Button>
             ))}
           </span>

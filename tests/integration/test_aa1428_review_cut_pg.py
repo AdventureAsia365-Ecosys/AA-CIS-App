@@ -48,7 +48,8 @@ async def test_the_plan_reads_the_editor_and_writes_nothing(conn):
     typed = _text(view, aa_summary=f"{SUMMARY} The lodge has nine rooms.")
     out = await _plan(conn, review, {"field": "aa_summary"}, "The lodge has nine rooms.", typed)
     assert out["results"] == [{"field": "aa_summary", "day_index": None, "day": None, "item": None, "part": None,
-                               "before": typed["aa_summary"], "after": SUMMARY, "leaning": []}]
+                               "before": typed["aa_summary"], "after": SUMMARY, "leaning": [], "half": []}]
+    assert out["known"] == []
     out = await _plan(conn, review, {"field": "aa_summary"}, SUMMARY.split(". ")[0] + ".", _text(view))
     assert [x["text"] for x in out["results"][0]["leaning"]] == [IT]
     assert await _state(conn, tour_id) == before

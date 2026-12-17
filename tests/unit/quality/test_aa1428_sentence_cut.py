@@ -5,9 +5,12 @@
 3. what is never cut: a fact line, riding, the only sentence, a day's only prose, the third highlight, an SEO text that
    would be too short, a title; and two cuts that are fine alone but not together;
 4. the sentence after the cut that opens with "It" / "From there" is named;
-5. other places: exact copies ticked; the same figure with the same noun, the same year or name listed unticked; "12 km"
-   is not "12 rooms"; what the source has ties nothing together; a sensitive sentence is never ticked elsewhere;
-6. the plan is the same for the same input, writes nothing, and a sentence that is gone is an error.
+5. other places: exact copies ticked; the same figure with the same noun, the same year or name listed unticked, a figure
+   also when the source has it, a name of the source only named; a sensitive sentence or one with a "not" is never ticked
+   elsewhere;
+6. words that also stand inside a longer sentence or highlight are cut where they stand on their own; what may be half a
+   sentence is shown;
+7. the plan is the same for the same input, writes nothing, and a sentence that is gone is an error.
 Invented tour text only."""
 from __future__ import annotations
 
@@ -72,6 +75,50 @@ def test_the_whole_sentence_goes_not_the_piece_the_checker_read():
     out = _plan({"field": "aa_summary"}, "Visit the old church of St.", fields)
     assert out["changes"][0]["old"] == "Visit the old church of St. Orla by the pier."
     assert out["results"][0]["after"] == "A gentle walk. Tea follows."
+
+
+@pytest.mark.parametrize("title,name", [("Gen.", "Giap"), ("Prof.", "Nguyen"), ("Capt.", "Orla")])
+def test_a_cut_takes_the_sentence_with_its_title(title, name):
+    sentence = f"The house of {title} {name} was built in 1893."
+    fields = {**FIELDS, "aa_summary": f"We walk the hill. {sentence} Lunch follows."}
+    out = _plan({"field": "aa_summary"}, f"{name} was built in 1893.", fields)
+    assert out["changes"][0]["old"] == sentence
+    assert (out["results"][0]["after"], out["results"][0]["half"]) == ("We walk the hill. Lunch follows.", [])
+
+
+def test_what_may_be_half_a_sentence_is_shown():
+    text = "We walk the hill. The house of Cmdr. Giap was built in 1893. Lunch follows."
+    fields = {**FIELDS, "aa_summary": text}
+    out = _plan({"field": "aa_summary"}, "Giap was built in 1893.", fields)["results"][0]
+    assert out["after"] == "We walk the hill. The house of Cmdr. Lunch follows." and out["half"] == ["The house of Cmdr."]
+    out = _plan({"field": "aa_summary"}, "The house of Cmdr.", fields)["results"][0]
+    assert out["half"] == ["Giap was built in 1893."]
+    # a short name of a place ends a sentence: the page or the source has it without the stop too
+    fields = {**FIELDS, "aa_summary": "The night is in Hue. The old gate is red. Lunch follows.", "seo_title": "Three days in Hue"}
+    assert _plan({"field": "aa_summary"}, "The old gate is red.", fields)["results"][0]["half"] == []
+    fields["seo_title"] = "Three days"
+    assert _plan({"field": "aa_summary"}, "The old gate is red.", fields)["results"][0]["half"] == ["The night is in Hue."]
+    source = {**SOURCE, "summary": "Two nights in Hue by the river."}
+    assert _plan({"field": "aa_summary"}, "The old gate is red.", fields, source=source)["results"][0]["half"] == []
+
+
+def test_the_highlight_that_is_the_sentence_goes_not_the_one_that_holds_its_words():
+    long, short = "Hanoi Old Quarter food tour", "Hanoi Old Quarter"
+    fields = {**FIELDS, "aa_highlights": [long, short, "Fern gullies", "Tea with the keeper"]}
+    for item in (0, 1, 9):                                                      # also when the list moved meanwhile
+        target = _plan({"field": "aa_highlights", "item": item}, short, fields)["changes"][0]
+        assert (target["item"], target["old"]) == (1, short)
+    assert _plan({"field": "aa_highlights", "item": 0}, long, fields)["changes"][0]["item"] == 0
+    with pytest.raises(sc.SentenceGone):
+        _plan({"field": "aa_highlights", "item": 1}, short, {**fields, "aa_highlights": [long, "Old lanes", "A", "B"]})
+
+
+def test_the_sentence_goes_where_it_stands_on_its_own():
+    text = "He says: Walk the old town. Tea at five.\nWalk the old town"
+    fields = {**FIELDS, "aa_summary": f"At dusk, Walk the old town by lamp. {text}"}
+    out = _plan({"field": "aa_summary"}, "Walk the old town", fields)
+    assert out["changes"][0]["start"] == fields["aa_summary"].rindex("Walk the old town")
+    assert out["changes"][0]["old"] == "Walk the old town"
 
 
 @pytest.mark.parametrize("place,sentence,problem", [
@@ -142,11 +189,38 @@ def test_the_other_places_are_copies_ticked_and_facts_not():
                                                                 ("aa_itineraries", 1), ("seo_meta", None)}
 
 
-def test_the_same_number_needs_the_same_noun_and_the_source_must_lack_it():
+def test_the_same_number_needs_the_same_noun_and_counts_also_when_the_source_has_it():
     out = _plan({"field": "aa_itineraries", "day_index": 0}, "Walk 12 km along the bay.")
     assert [(c["old"], c["shared"]) for c in out["changes"][1:]] == [("A 12 km path leads home.", ["12 km"])]
     stated = {**SOURCE, "itineraries": SOURCE["itineraries"].replace("5 km", "12 kilometres")}
-    assert len(_plan({"field": "aa_itineraries", "day_index": 0}, "Walk 12 km along the bay.", source=stated)["changes"]) == 1
+    assert _plan({"field": "aa_itineraries", "day_index": 0}, "Walk 12 km along the bay.", source=stated) == out
+
+
+@pytest.mark.parametrize("sentence,other,shared", [
+    ("The chapel of 1893 is a wedding hall.", "The wedding hall dates from 1893.", ["1893"]),
+    ("The inn has 12 rooms and a spa.", "Its 12 rooms share one spa.", ["12 rooms"]),
+    ("The path crosses 14 stone bridges.", "The 14 bridges are old.", ["14 stone bridges"]),
+    ("The path crosses 14 bridges.", "Its 14 narrow stone bridges are old.", ["14 bridges"]),
+    ("The bus leaves at 7:30.", "Be at the pier at 7:30 sharp.", ["7:30"]),
+    ("The bus leaves at 7:30.", "The boat is back by 6:30.", None),
+    ("The path crosses 14 stone bridges.", "The inn has 14 rooms.", None),
+])
+@pytest.mark.parametrize("in_source", [True, False])
+def test_the_places_with_the_same_figure_are_listed_and_never_ticked(sentence, other, shared, in_source):
+    fields = {"aa_summary": f"A gentle walk. {sentence}", "aa_itineraries": f"Day 1 — Arrive\nMeet the guide. {other}"}
+    out = _plan({"field": "aa_summary"}, sentence, fields, source={**SOURCE, "summary": sentence if in_source else ""})
+    assert [(c["old"], c["shared"], c["ticked"]) for c in out["changes"][1:]] == ([(other, shared, False)] if shared else [])
+
+
+def test_a_name_the_source_has_is_named_and_its_places_are_not_listed():
+    fields = {"aa_summary": "A gentle walk in Thailand. Orla Finch owns the spa in Thailand.",
+              "aa_itineraries": "Day 1 — Arrive\nMeet the guide. The spa belongs to Orla Finch.\n\nDay 2 — Rest\nTea in Thailand."}
+    place, sentence = {"field": "aa_summary"}, "Orla Finch owns the spa in Thailand."
+    out = _plan(place, sentence, fields, source={**SOURCE, "summary": "A spa owned by Orla Finch."})
+    assert (len(out["changes"]), out["known"]) == (1, ["Orla", "Finch"])           # the tour's own country says nothing
+    out = _plan(place, sentence, fields)
+    assert [c["shared"] for c in out["changes"][1:]] == [["Orla", "Finch"]] and out["known"] == []
+    assert _plan({"field": "aa_itineraries", "day_index": 1}, "Tea in Thailand.", fields)["known"] == []
 
 
 def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not():
@@ -179,7 +253,20 @@ def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not()
     ("Lunch is at own expense.", ["not_included"]), ("No meals on this day.", ["not_included"]),
     ("Dinner is on your own.", ["not_included"]), ("Not for children under five.", ["health"]),
     ("Minimum age 12.", ["health"]), ("The weight limit is 90 kg.", ["health"]),
+    ("Drinks are not provided.", ["not_included"]), ("Lunch is not provided.", ["not_included"]),
+    ("Lunch is not part of the tour.", ["not_included"]), ("Towels are never supplied.", ["not_included"]),
+    ("International flights are not part of the tour.", ["not_included"]), ("Flights are extra.", ["not_included"]),
+    ("You pay your own lunch.", ["not_included"]), ("Guests buy their own drinks.", ["not_included"]),
+    # who may come
+    ("Children are not allowed.", ["health", "rule"]), ("Children are not permitted.", ["health", "rule"]),
+    ("This tour is not for young children.", ["health"]), ("Kids cannot join the dive.", ["health"]),
+    ("Minimum age: 12.", ["health"]), ("The minimum age for this trek is 10.", ["health"]),
+    ("Maximum weight is 90 kg.", ["health"]), ("Age 12 minimum.", ["health"]), ("Min. height 120 cm.", ["health"]),
+    ("You must be able to swim.", ["safety"]), ("The dive is for swimmers.", ["safety"]),
+    ("Drones are not allowed.", ["rule"]), ("Photos are prohibited inside.", ["rule"]),
     # what only looks like one
+    ("The beds are extra large.", []), ("Visit the Forbidden City at dawn.", []), ("Children love the puppet show.", []),
+    ("Swim in the pool before dinner.", []), ("The tour is part of the trip of a lifetime.", []),
     ("Explore the lanes on your own.", []),
     ("Guests walk at least 5 km along the bay.", []), ("The lane is under 10 minutes from the pier.", []),
     ("The inn hosts travellers from 12 countries.", []), ("The market is in the heart of the old town.", []),
@@ -199,6 +286,18 @@ def test_a_sensitive_copy_is_never_ticked_beforehand():
         [("target", True, ["not_included", "fee"]), ("same", False, ["not_included", "fee"])]
     taken = _plan({"field": "aa_summary"}, fee, fields, take=[c["id"] for c in changes])
     assert all(c["ticked"] for c in taken["changes"])
+
+
+@pytest.mark.parametrize("sentence,ticked", [
+    ("Drinks are not provided.", False), ("The gate does not open on Mondays.", False), ("Only boats reach the bay.", False),
+    ("Shoes must come off at the door.", False), ("There is no road to the bay.", False), ("The bay isn’t lit.", False),
+    ("The bell rings at six.", True), ("The north gate is red.", True),
+])
+def test_a_copy_that_can_be_a_condition_is_not_ticked_beforehand(sentence, ticked):
+    fields = {**FIELDS, "aa_summary": f"A gentle walk. {sentence}", "aa_itineraries":
+              f"Day 1 — Arrive\nMeet the guide. {sentence}\n\nDay 2 — Home\nA bus goes home. {sentence}"}
+    changes = _plan({"field": "aa_itineraries", "day_index": 0}, sentence, fields)["changes"]
+    assert [(c["match"], c["ticked"]) for c in changes] == [("target", True), ("same", ticked), ("same", ticked)]
 
 
 def test_the_plan_is_stable_and_changes_nothing():

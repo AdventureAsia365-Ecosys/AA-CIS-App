@@ -4,11 +4,12 @@
 //   - editorFields: the text in the editor as the columns the server reads (unsaved edits included);
 //   - putSlots: every box is set only while its text is still the one the plan was made on, all of them or none; the
 //     answer also gives the way back (Undo);
+//   - undoable, openTodos: several removals before one save, taken back one at a time, with every place still to edit;
 //   - rebase: my edits on the text another person saved in the meantime, and the places both of us changed.
 
 import {
-  PREAMBLE, draftFields, editedHeading, headingTitle, type CutProblem, type ReviewFinding,
-  type ReviewWorkspace,
+  PREAMBLE, draftFields, editedHeading, headingTitle, type CutProblem, type ReviewDay,
+  type ReviewFinding, type ReviewWorkspace,
 } from "./reviewDays.ts";
 import { fieldText } from "./reviewWorkspace.ts";
 
@@ -24,9 +25,12 @@ export type CutResult = CutPlace & {
   before: string; after: string;
   /** The sentence after a cut that opens with "It", "There" ...: it may be about the one that goes. */
   leaning: { start: number; end: number; text: string }[];
+  /** What stays beside a cut and may be half a sentence ("The house of Cmdr."). */
+  half: string[];
 };
 
-export type CutPlan = { changes: CutChange[]; results: CutResult[] };
+/** `known`: names that also stand in other sentences and are not in `changes`, because the source has them. */
+export type CutPlan = { changes: CutChange[]; results: CutResult[]; known: string[] };
 
 export type Edits = { plain: Record<string, string>; edits: Record<number, string>; titles: Record<number, string> };
 
@@ -44,12 +48,16 @@ export function editorFields(ws: ReviewWorkspace, e: Edits): Record<string, unkn
   return { aa_itineraries: fieldText(ws.fields.aa_itineraries), ...plain, ...draftFields(ws, e.edits, {}, e.titles) };
 }
 
-/** Where a finding's sentence is in the edited page: a highlight may stand on another line than when it was checked. */
+/** Where a finding's sentence is in the edited page. A highlight may stand on another line than when it was checked: the
+ * line that still IS the sentence, its own first. A line that only holds the same words is another highlight, so without
+ * such a line the place stays, and the server says when the sentence is not there any more. */
 export function placeNow(e: Edits, f: ReviewFinding): CutPlace {
   const place = { field: f.field, day_index: f.day_index, item: f.item };
   if (f.item == null) return place;
   const items = columnValue(f.field, e.plain[f.field] ?? "") as string[];
-  const at = items.findIndex((x) => x.includes(f.check?.sentence ?? ""));
+  const sentence = (f.check?.sentence ?? "").trim();
+  if (items[f.item] === sentence) return place;
+  const at = items.indexOf(sentence);
   return { ...place, item: at < 0 ? f.item : at };
 }
 
@@ -114,6 +122,27 @@ export function putBack(now: Edits, before: Edits, results: CutResult[]): Edits 
   return out;
 }
 
+// ── several removals before one save ─────────────────────────────────────────────────────────────────────────────
+
+/** A place the person still edits by hand after a cut, with the words to look at. */
+export type Todo = { place: CutPlace; words: string };
+
+/** One removal put into the text: the edits before and after it. */
+export type Applied = { before: Edits; after: Edits; results: CutResult[]; todo: Todo[] };
+
+/** Which removal Undo takes back: the newest one whose text nobody touched since (a later removal counts); -1: none. */
+export function undoable(ws: ReviewWorkspace, now: Edits, applied: Applied[]): number {
+  return applied.findLastIndex((a) => untouched(ws, now, a.after, a.results));
+}
+
+/** The places of every removal still to edit by hand, one of each; a place whose words are gone is done. */
+export function openTodos(ws: ReviewWorkspace, now: Edits, applied: Applied[]): Todo[] {
+  const text = (p: CutPlace) => (p.field === "aa_itineraries" ? dayText(ws, now, p.day_index ?? PREAMBLE) : now.plain[p.field]) ?? "";
+  const key = (x: Todo) => [x.place.field, x.place.day_index ?? "", x.words].join(":");
+  const all = applied.flatMap((a) => a.todo).filter((x) => text(x.place).includes(x.words));
+  return all.filter((x, i) => all.findIndex((y) => key(y) === key(x)) === i);
+}
+
 // ── two people on one review ─────────────────────────────────────────────────────────────────────────────────────
 
 /** A place both people changed: the text we both started from, the other one's and mine. `day`: the itinerary. */
@@ -121,16 +150,33 @@ export type Clash = { field: string; day: number | null; theirs: string; mine: s
 
 export type Rebased = { fields: Record<string, unknown>; clashes: Clash[] };
 
-/** My edited days and titles, keyed by the day number: the same day in the other text may have another index. */
+/** My edited days and titles. */
 function myDays(ws: ReviewWorkspace, bodies: Record<number, string>, heads: Record<number, string>) {
   return ws.days.filter((d) => d.index in bodies || d.index in heads)
     .map((d) => ({ was: d, body: bodies[d.index], title: heads[d.index] }));
 }
 
+/** The day of the other text that is my day `d`, or null when that is not certain. A day whose text is unchanged is found
+ * by its text, wherever it stands now. A changed one is found by its place, and only while both texts have the same days
+ * in the same order and its number stands once: after an added or removed day "Day 3" is another day. */
+function sameDay(was: ReviewWorkspace, now: ReviewWorkspace, d: ReviewDay): ReviewDay | null {
+  const numbers = (w: ReviewWorkspace) => w.days.map((x) => `${x.day}-${x.last_day}`).join();
+  const here = numbers(was) === numbers(now) ? now.days[was.days.indexOf(d)] : undefined;
+  if (here?.body === d.body) return here;
+  const same = (w: ReviewWorkspace) => w.days.filter((x) => x.body.trim() && x.body === d.body);
+  const [mine, theirs] = [same(was), same(now)];
+  if (theirs.length) return mine.length === 1 && theirs.length === 1 ? theirs[0] : null;
+  return here && was.days.filter((x) => x.day === d.day).length === 1 ? here : null;
+}
+
+/** The text before day 1 is another thing once days were made of it, or taken away. */
+const sameFrame = (was: ReviewWorkspace, now: ReviewWorkspace) => (was.days.length === 0) === (now.days.length === 0);
+
 /** My changes on the text `now` that another person saved: the fields to send, and the places we both changed. A day I
- * did not edit keeps their text. null: a day I edited is not there any more, so nothing can be put together. */
+ * did not edit keeps their text. null: a day I edited cannot be found for certain, so nothing is put together. */
 export function rebase(was: ReviewWorkspace, now: ReviewWorkspace, plain: Record<string, unknown>,
   bodies: Record<number, string>, heads: Record<number, string>): Rebased | null {
+  if (PREAMBLE in bodies && !sameFrame(was, now)) return null;
   const clashes: Clash[] = [];
   const clash = (field: string, day: number | null, before: string, theirs: string, mine: string) => {
     if (before !== theirs && theirs !== mine) clashes.push({ field, day, theirs, mine });
@@ -142,7 +188,7 @@ export function rebase(was: ReviewWorkspace, now: ReviewWorkspace, plain: Record
   const newBodies: Record<number, string> = PREAMBLE in bodies ? { [PREAMBLE]: bodies[PREAMBLE] } : {};
   const newHeads: Record<number, string> = {};
   for (const m of myDays(was, bodies, heads)) {
-    const there = now.days.find((d) => d.day === m.was.day);
+    const there = sameDay(was, now, m.was);
     if (!there) return null;
     if (m.body !== undefined) {
       newBodies[there.index] = m.body;

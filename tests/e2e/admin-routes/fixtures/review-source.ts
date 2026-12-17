@@ -106,15 +106,17 @@ export function breakfastPlan(take: string[] | null, over: Record<string, unknow
       change("seo", box("seo_meta"), "Twelve rooms wait.", { match: "fact", shared: ["12 rooms"], ticked: false, problem: "seo_meta" }),
     ],
     results: [
-      ...(one ? [{ ...day1, before: BODY1, after: "Meet your guide at the pier.", leaning: [] }] : []),
-      ...(two ? [{ ...day2, before: BODY2, after: `${PATH} ${RIDE}`, leaning: [] }] : []),
-      ...(three ? [{ ...box("aa_summary"), before: SUMMARY, after: `${CHAPEL} ${IT}`, leaning: [] }] : []),
+      ...(one ? [{ ...day1, before: BODY1, after: "Meet your guide at the pier.", leaning: [], half: [] }] : []),
+      ...(two ? [{ ...day2, before: BODY2, after: `${PATH} ${RIDE}`, leaning: [], half: [] }] : []),
+      ...(three ? [{ ...box("aa_summary"), before: SUMMARY, after: `${CHAPEL} ${IT}`, leaning: [], half: [] }] : []),
     ],
+    known: [] as string[],
   };
 }
 
 /** The plan for the chapel sentence: the next sentence ("It was built ...") may be about it. */
-export const chapelPlan = () => ({
+export const chapelPlan = (over: { half?: string[]; known?: string[] } = {}) => ({
   changes: [change("c", box("aa_summary"), CHAPEL, { match: "target" })],
-  results: [{ ...box("aa_summary"), ...CUT_SUMMARY, leaning: [{ start: 0, end: IT.length, text: IT }] }],
+  results: [{ ...box("aa_summary"), ...CUT_SUMMARY, leaning: [{ start: 0, end: IT.length, text: IT }], half: over.half ?? [] }],
+  known: over.known ?? [],
 });

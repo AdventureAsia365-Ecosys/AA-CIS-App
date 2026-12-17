@@ -140,12 +140,14 @@ test("text a traveller may need asks a second time; what code cannot cut says wh
 });
 
 test("the next sentence that may be about the one that goes is named and opened; typing meanwhile stops the change", async ({ page }) => {
-  await reviewApi(page, chapelPlan);
+  await reviewApi(page, () => chapelPlan({ half: ["The house of Cmdr."], known: ["Orla"] }));
   await open(page);
   await page.getByRole("tab", { name: /Other fields/ }).click();
   await card(page, CHAPEL).getByRole("button", { name: "Remove this sentence" }).click();
   await expect(dialog(page)).toContainText(`The next sentence may be about the one that goes: “${IT}”`);
-  await expect(dialog(page)).toContainText("No identical sentence and no sentence with the same number or name was found.");
+  await expect(dialog(page)).toContainText("No identical sentence was found, and none with the same number of the same thing or with a name that the source does not have.");
+  await expect(dialog(page)).toContainText("Other sentences also have: Orla. They are not listed, because the source has the same names.");
+  await expect(dialog(page)).toContainText("This may be only half a sentence: “The house of Cmdr.”");
   await dialog(page).getByRole("button", { name: "Put into the text" }).click();
   await expect(banner(page)).toContainText("Still to edit by hand:");
   await expect(banner(page).locator("..")).toBeFocused();
@@ -154,6 +156,37 @@ test("the next sentence that may be about the one that goes is named and opened;
   await expect(area).toBeFocused();
   expect(await area.evaluate((el: HTMLTextAreaElement) => [el.value, el.value.slice(el.selectionStart, el.selectionEnd)]))
     .toEqual([CUT_SUMMARY.after, IT]);
+});
+
+test("two sentences removed before one save: what the first left to edit stays listed, Undo goes back one at a time", async ({ page }) => {
+  let plan: (take: string[] | null) => unknown = () => chapelPlan();
+  const api = await reviewApi(page, (take) => plan(take));
+  await open(page);
+  await page.getByRole("tab", { name: /Other fields/ }).click();
+  const summary = page.locator("#rf-aa_summary");
+  const before = await summary.inputValue();
+  await card(page, CHAPEL).getByRole("button", { name: "Remove this sentence" }).click();
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await page.getByRole("tab", { name: /Days/ }).click();
+  plan = (take) => breakfastPlan(take);
+  await removeOn(page, 1);
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await expect(banner(page)).toContainText("2 changes put into the text, not saved yet. Press “Save draft”.");
+  await expect(banner(page)).toContainText("Still to edit by hand:");
+  await banner(page).getByRole("button", { name: "Undo" }).click();               // the last one only
+  await expect(text(page, 1)).toHaveValue(`Meet your guide at the pier. ${BREAKFAST}`);
+  await banner(page).getByRole("button", { name: "Summary" }).click();
+  await expect(summary).toHaveValue(CUT_SUMMARY.after);
+  await banner(page).getByRole("button", { name: "Undo" }).click();               // then the first
+  await expect(summary).toHaveValue(before);
+  await expect(banner(page)).toHaveCount(0);
+  // again, and the next sentence edited by hand: nothing is left to do, and one save carries it
+  plan = () => chapelPlan();
+  await card(page, CHAPEL).getByRole("button", { name: "Remove this sentence" }).click();
+  await dialog(page).getByRole("button", { name: "Put into the text" }).click();
+  await summary.fill("A chapel was built by fishermen long ago. The lodge has twelve rooms.");
+  await expect(banner(page)).not.toContainText("Still to edit by hand:");
+  expect(api.saved).toEqual([]);
 });
 
 /** The same review after another person saved: `body` is their day, `n` its number. */
