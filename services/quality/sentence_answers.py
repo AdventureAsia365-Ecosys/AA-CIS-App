@@ -54,10 +54,10 @@ AUDIT = {(KEPT, False): "review.sentence_kept", (KEPT, True): "review.sentence_k
 class AnswerRefused(Exception):
     """An answer that was not stored: the HTTP status, a code for the page and the detail it shows."""
 
-    def __init__(self, status: int, code: str, message: str, **extra: Any):
-        super().__init__(message)
+    def __init__(self, status: int, code: str, message: str, extra: Optional[dict] = None):
+        super().__init__(status, code, message, extra)
         self.status, self.code = status, code
-        self.detail = {"code": code, "message": message, **extra}
+        self.detail = {"code": code, "message": message, **(extra or {})}
 
 
 # ── the sentence before ─────────────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +262,8 @@ def _find(row: Mapping[str, Any], key: str, kind: str) -> tuple[dict, list[str]]
 def _refuse_other(outcome: Optional[Mapping[str, Any]], kind: str, by: Optional[str], view: Optional[dict]) -> None:
     if view is None or (by and str(outcome.get("by")) == by):
         return
-    raise AnswerRefused(409, "other_answer", "Another person already answered this sentence", answer=view, asked=kind)
+    raise AnswerRefused(409, "other_answer", "Another person already answered this sentence",
+                        {"answer": view, "asked": kind})
 
 
 def _same(outcome: Optional[Mapping[str, Any]], kind: str, basis: Optional[str], before: list[str]) -> bool:
