@@ -265,7 +265,9 @@ def test_the_job_kind_is_registered_and_runs_the_fan_out():
 # ── the hooks on the write paths ────────────────────────────────────────────────────────────────────────────────────
 
 def _req(pool):
-    return MagicMock(app=MagicMock(state=MagicMock(pool=pool)))
+    # AA-1429: a role that publishes. A bare MagicMock header is an unknown staff role without content.publish,
+    # which now sends for approval (403 approval_required) before the behaviour under test.
+    return MagicMock(app=MagicMock(state=MagicMock(pool=pool)), headers={"x-admin-role": "content_lead"})
 
 
 def _pool_with(conn):
