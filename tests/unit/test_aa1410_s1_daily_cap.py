@@ -2,7 +2,8 @@
 
 1. The pure decision: under both limits, tours that would pass the limit, USD spent reaching the limit, the plain
    message with the reset time.
-2. Who is limited: a custom role only; built-in roles and the machine never read the ledger. A custom role without a
+2. Who is limited: a custom role, and (AA-1429) every role without content.publish; administrators, content leads and
+   the machine never read the ledger. A custom role without a
    verified person, or with an unreadable ledger, is refused (fail closed).
 3. The five S1 entry points refuse an over-limit caller before anything is queued, written or paid; the sync run
    refuses a custom role even under the limit (async_only); jobs carry the verified person, never a forged header.
@@ -133,9 +134,9 @@ def as_caller(monkeypatch):
     monkeypatch.setattr(cap, "_limits", limits)
 
 
-@pytest.mark.parametrize("principal", [principal_from_role("admin"), principal_from_role("content_lead"),
-                                       principal_from_role("content"), None])
-def test_builtin_roles_and_machine_are_not_capped(as_caller, principal):
+# AA-1429: the built-in content role (no content.publish) is capped now (tests/unit/test_aa1429_*.py)
+@pytest.mark.parametrize("principal", [principal_from_role("admin"), principal_from_role("content_lead"), None])
+def test_publishing_roles_and_machine_are_not_capped(as_caller, principal):
     conn = _Conn(error=AssertionError("no ledger read for an uncapped caller"))
     d = asyncio.run(cap.check(_Pool(conn), _request(principal, WRITER_ID), 99, now=NOW))
     assert d is cap.NOT_CAPPED and conn.calls == []

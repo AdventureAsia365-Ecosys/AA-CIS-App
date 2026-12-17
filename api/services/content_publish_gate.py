@@ -1,19 +1,23 @@
 """AA-1146 D1 (tech lead S285) — the two-person rule of tour content publishing.
 
-Who may publish a tour version (Review Queue approve, promote, publish of a draft version) is a route capability:
-``content.publish`` (admin, content_lead), or ``review.act`` (content) while the switch below is off. Whether the person
-who wrote a draft may also publish it is the setting ``cis.content.publish_two_person`` (CIS 458, Platform › Settings,
-admin only, maker_checker): a policy value, never a code literal or an env var (tech lead S279).
+Who may publish a tour version (Review Queue approve, promote, publish of a draft version): the route capability is
+``content.publish`` or ``review.act``, and this gate lets only a ``content.publish`` holder through (AA-1429, below).
+Whether the person who wrote a draft may also publish it is the setting ``cis.content.publish_two_person`` (CIS 458,
+Platform › Settings, admin only, maker_checker): a policy value, never a code literal or an env var (tech lead S279).
 
-- :func:`refusal` is the pure decision: with the switch on, a caller without ``content.publish`` gets
-  ``two_person_required`` and the author of the draft gets ``same_person``; with it off, nothing is refused here (the
-  route capability and the re-check gate still apply).
-- AA-1393 (S308): a CUSTOM role (``custom_<name>``) publishes only when it holds ``content.publish`` itself, whatever
-  the switch: one without it (the "Content writer" role of the Content + B2B desk preset) gets ``approval_required``,
-  its drafts wait for an administrator or a content lead (the business owner approves tour content). The built-in
-  ``content`` role keeps "review.act publishes while the switch is off" (unchanged). An S1 run such a role starts is
-  held (:data:`HELD_SUMMARY` names its Review Queue row) and the role never dismisses or supersedes a held row
-  (``held_for_approval``): only an approver closes it; the writer withdraws her own submission with a reject.
+- :func:`refusal` is the pure decision: a staff caller without ``content.publish`` gets ``approval_required``
+  (AA-1429); with the switch on, the machine (no role) gets ``two_person_required`` and the author of the draft gets
+  ``same_person``; with it off, nothing else is refused here (the route capability and the re-check gate still
+  apply).
+- AA-1393 (S308) made a CUSTOM role (``custom_<name>``) without ``content.publish`` send for approval; AA-1429 (S314,
+  owner meeting 17/12) extends it to EVERY staff role: a person publishes only when her role holds ``content.publish``
+  (admin, content_lead, a custom role granted it), whatever the switch. Anyone else (the built-in ``content`` role
+  "Content Team" with ``review.act``, the "Content writer" custom role of the Content + B2B desk preset) gets
+  ``approval_required``: her drafts wait for an administrator or a content lead (the business owner approves tour
+  content). An S1 run such a role starts is held (:data:`HELD_SUMMARY` names its Review Queue row) and the role never
+  dismisses or supersedes a held row (``held_for_approval``): only an approver closes it; the writer withdraws her own
+  submission with a reject. The machine (the secret session without a role: scheduled jobs, ops scripts) is not a
+  person and is never routed to approval here (``machine=True``); the switch still applies to it.
 - :func:`switch_on` reads the switch inside the caller's transaction (never the 30 s process cache, the rule of
   ``settings_registry.two_person_on``), failing closed: an unreadable row or a value that is not a boolean counts as
   on. Before CIS 458 is applied the row cannot exist and the definition's default (off) applies.
@@ -33,7 +37,7 @@ PUBLISH_TWO_PERSON_KEY = "cis.content.publish_two_person"
 CONTENT_PUBLISH = "content.publish"     # api/core/staff_authz.CONTENT_PUBLISH (kept literal: no import cycle)
 TWO_PERSON_REQUIRED = "two_person_required"
 SAME_PERSON = "same_person"
-APPROVAL_REQUIRED = "approval_required"   # AA-1393: a custom role without content.publish, whatever the switch
+APPROVAL_REQUIRED = "approval_required"   # AA-1393/AA-1429: any staff role without content.publish, whatever the switch
 HELD_FOR_APPROVAL = "held_for_approval"   # AA-1393: that role dismissing or superseding a held Review Queue row
 # AA-1393: the Review Queue summary of an S1 run held for approval (the version passed every gate). The row is known by
 # this text (a policy review may prefix it), so it is a contract: change it only with a data fix of the pending rows.
@@ -90,19 +94,21 @@ async def switch_on(conn: Any) -> bool:
     return value is not False
 
 
-def needs_approval(perms: Iterable[str], custom: bool) -> bool:
-    """AA-1393: a custom role without ``content.publish`` never publishes (switch on or off). Pure."""
-    return custom and CONTENT_PUBLISH not in set(perms)
+def needs_approval(perms: Iterable[str], *, machine: bool = False) -> bool:
+    """AA-1429: a staff person without ``content.publish`` never publishes (switch on or off), whether her role is
+    built-in or custom (AA-1393 applied it to custom roles only). ``machine``: the secret session without a role, not
+    a person, is never routed to approval. Keyword-only on purpose: the old second argument was ``custom``. Pure."""
+    return not machine and CONTENT_PUBLISH not in set(perms)
 
 
 def refusal(*, switch: bool, perms: Iterable[str], actor: Optional[str],
-            author: Optional[str], custom: bool = False) -> Optional[str]:
+            author: Optional[str], machine: bool = False) -> Optional[str]:
     """The refusal code for a publish, or None. Pure.
 
     ``perms`` are the caller's role capabilities; ``actor`` the publisher (admin:<id> or admin), ``author`` the
-    draft's author (None when unknown: a writer run, a version from before CIS 457); ``custom`` the caller holds a
-    custom role (AA-1393: then it needs content.publish whatever the switch)."""
-    if needs_approval(perms, custom):
+    draft's author (None when unknown: a writer run, a version from before CIS 457); ``machine`` the caller is the
+    secret session without a role (AA-1429: every staff caller needs content.publish whatever the switch)."""
+    if needs_approval(perms, machine=machine):
         return APPROVAL_REQUIRED
     if not switch:
         return None

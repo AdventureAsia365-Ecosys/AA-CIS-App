@@ -2,8 +2,8 @@
 
 1. The publish rule of a custom role (api/services/content_publish_gate.py, api/routers/admin_pipeline/_publish.py): a
    custom role publishes tour content only when it holds ``content.publish`` itself, whatever the two-person switch;
-   one without it gets 403 ``approval_required`` (the business owner approves tour content). Built-in roles keep their
-   rules (the built-in ``content`` role still publishes through ``review.act`` while the switch is off).
+   one without it gets 403 ``approval_required`` (the business owner approves tour content). AA-1429: the built-in
+   ``content`` role follows the same rule now (tests/unit/test_aa1429_publish_rule_every_role.py).
 2. Photos and Places / Place cards for the content roles (api/core/staff_authz.py): allowed and refused actions per
    route, for the built-in ``content`` role and for a custom role holding only the two new capabilities.
 
@@ -27,22 +27,20 @@ LEAD = WRITER | {"content.publish"}
 
 # ── 1. The publish rule ─────────────────────────────────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("switch,perms,custom,expected", [
-    (False, WRITER, True, gate.APPROVAL_REQUIRED),      # the Content writer role: never publishes
-    (True, WRITER, True, gate.APPROVAL_REQUIRED),
-    (False, LEAD, True, None),                          # a custom role that holds content.publish: as before
-    (True, LEAD, True, None),
-    (False, WRITER, False, None),                       # the built-in content role, switch off: unchanged
-    (True, WRITER, False, gate.TWO_PERSON_REQUIRED),
+@pytest.mark.parametrize("switch,perms,expected", [
+    (False, WRITER, gate.APPROVAL_REQUIRED),      # the Content writer role: never publishes
+    (True, WRITER, gate.APPROVAL_REQUIRED),
+    (False, LEAD, None),                          # a custom role that holds content.publish: as before
+    (True, LEAD, None),
 ])
-def test_refusal_of_a_custom_role(switch, perms, custom, expected):
-    assert gate.refusal(switch=switch, perms=perms, actor="admin:zz-1", author=None, custom=custom) == expected
+def test_refusal_of_a_custom_role(switch, perms, expected):
+    assert gate.refusal(switch=switch, perms=perms, actor="admin:zz-1", author=None) == expected
 
 
-def test_needs_approval_is_custom_and_no_publish():
-    assert gate.needs_approval(WRITER, True) is True
-    assert gate.needs_approval(LEAD, True) is False
-    assert gate.needs_approval(WRITER, False) is False
+def test_needs_approval_is_no_publish():
+    assert gate.needs_approval(WRITER) is True
+    assert gate.needs_approval(LEAD) is False
+    assert gate.needs_approval(frozenset(), machine=True) is False   # AA-1429: the machine is not a person
     assert gate.APPROVAL_REQUIRED in gate.MESSAGES and "approval" in gate.MESSAGES[gate.APPROVAL_REQUIRED]
 
 
@@ -52,19 +50,19 @@ def _request():
                            state=SimpleNamespace())
 
 
-def _gate(monkeypatch, *, switch: bool, perms, custom: bool):
+def _gate(monkeypatch, *, switch: bool, perms, machine: bool = False):
     async def switch_on(_conn):
         return switch
 
     monkeypatch.setattr(gate, "switch_on", switch_on)
     monkeypatch.setattr(_publish, "request_perms", lambda _r: frozenset(perms))
-    monkeypatch.setattr(_publish, "request_is_custom", lambda _r: custom)
+    monkeypatch.setattr(_publish, "request_is_machine", lambda _r: machine)
     monkeypatch.setattr(_publish, "request_actor", lambda _r: "admin:zz-1")
 
 
 @pytest.mark.parametrize("switch", [False, True])
 def test_enforce_refuses_a_custom_role_without_publish_whatever_the_switch(monkeypatch, switch):
-    _gate(monkeypatch, switch=switch, perms=WRITER, custom=True)
+    _gate(monkeypatch, switch=switch, perms=WRITER)
     with pytest.raises(HTTPException) as e:
         asyncio.run(_publish.enforce_publish_gate(object(), _request()))
     assert e.value.status_code == 403
@@ -72,19 +70,19 @@ def test_enforce_refuses_a_custom_role_without_publish_whatever_the_switch(monke
     assert e.value.detail["code"] == gate.APPROVAL_REQUIRED
 
 
-def test_enforce_lets_the_builtin_content_role_publish_while_the_switch_is_off(monkeypatch):
-    _gate(monkeypatch, switch=False, perms=WRITER, custom=False)
+def test_enforce_lets_the_machine_publish_while_the_switch_is_off(monkeypatch):
+    _gate(monkeypatch, switch=False, perms=frozenset(), machine=True)
     assert asyncio.run(_publish.enforce_publish_gate(object(), _request())) is None
 
 
 def test_enforce_lets_a_custom_role_with_publish_through(monkeypatch):
-    _gate(monkeypatch, switch=False, perms=LEAD, custom=True)
+    _gate(monkeypatch, switch=False, perms=LEAD)
     assert asyncio.run(_publish.enforce_publish_gate(object(), _request())) is None
 
 
 def test_review_approve_gate_runs_the_custom_rule_while_the_switch_is_off(monkeypatch):
     """The Review Queue approve skips its editor reads while the switch is off, but not the custom-role rule."""
-    _gate(monkeypatch, switch=False, perms=WRITER, custom=True)
+    _gate(monkeypatch, switch=False, perms=WRITER)
 
     class _NoRead:
         async def fetchrow(self, *a, **k):
@@ -109,7 +107,6 @@ def test_supply_content_publish_refuses_a_custom_role_without_publish(monkeypatc
     from tests.unit.test_aa1151_supply_content_publish_gate import AUTHOR, _client, _post
 
     c, conn = _client(monkeypatch, switch=False)
-    monkeypatch.setattr(_publish, "request_is_custom", lambda _r: True)
     monkeypatch.setattr(_publish, "request_perms", lambda _r: WRITER)
     r = _post(c, "content", AUTHOR)
     assert r.status_code == 403, r.text

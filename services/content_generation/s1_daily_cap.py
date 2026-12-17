@@ -1,8 +1,11 @@
-"""AA-1410 (S311 wave 1): the daily AI limit of S1 runs a custom staff role starts.
+"""AA-1410 (S311 wave 1): the daily AI limit of S1 runs a custom staff role starts; AA-1429 (S314): and every role
+without content.publish.
 
 A person with a CIS custom role (``custom_<name>``: the content writer of the Content + B2B desk preset, and any other
-custom role) may start S1 runs up to a daily limit, in tours and in USD, per person and per UTC day (reset 00:00 UTC,
-07:00 in Vietnam). Built-in roles (admin, content_lead, content) and the machine secret are not limited here.
+custom role) or with any staff role that does not hold ``content.publish`` (the built-in Content Team role
+``content``, AA-1429) may start S1 runs up to a daily limit, in tours and in USD, per person and per UTC day (reset
+00:00 UTC, 07:00 in Vietnam). Administrators, content leads and the machine secret are not limited here
+(:func:`is_capped`).
 
 - What counts (:data:`USAGE_SQL`): the person's S1 jobs created today (``shared.job.created_by`` = the verified
   ``admin:<id>``, kinds :data:`KINDS`), minus a job cancelled before it started. Tours = one per ``s1_rewrite`` job plus
@@ -134,10 +137,13 @@ def verified_actor(request: Any) -> Optional[str]:
 
 
 def is_capped(request: Any) -> bool:
-    """Does the limit apply to this caller? Any CIS custom role (from the verified principal), never the machine."""
-    from api.routers.admin_pipeline._publish import request_is_custom
+    """Does the limit apply to this caller (from the verified principal)? Every staff role without content.publish,
+    built-in (the Content Team role ``content``) or custom (AA-1429, the "sends for approval" rule of
+    ``hold_for_approval_of``), and any CIS custom role (AA-1410, also one granted content.publish); never the machine,
+    an administrator or a content lead."""
+    from api.routers.admin_pipeline._publish import hold_for_approval_of, request_is_custom
 
-    return request_is_custom(request)
+    return hold_for_approval_of(request) or request_is_custom(request)
 
 
 async def read_usage(conn: Any, actor: str, since: datetime) -> Usage:

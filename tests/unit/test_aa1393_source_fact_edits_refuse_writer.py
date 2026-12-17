@@ -5,8 +5,8 @@ writer included) and write silver_aa_internal.raw_tours, whose country, duration
 the live view (catalog._live_tour, CIS 516) serves for a published tour: an edit there changes live facts without a
 publish. The in-route check (tour_detail._refuse_live_facts → _publish.refuse_live_change) refuses a role that sends
 tour content for approval (gate.needs_approval) with 403 ``approval_required`` before any write when the tour's key
-was ever published. A key never published stays hers; an administrator, a content lead, the built-in Content role,
-a custom role holding content.publish and the machine keep their behaviour and never pay the published-key read.
+was ever published. A key never published stays hers; an administrator, a content lead, a custom role holding
+content.publish and the machine keep their behaviour (AA-1429: the built-in Content role is refused like the writer) and never pay the published-key read.
 
 The principal is patched (a verified custom session); the check, key_was_published and the handlers are the real
 code; the history row, the audit row and the fan-out are mocks. No DB: a fake connection answers the reads; invented
@@ -143,8 +143,19 @@ def test_the_content_writer_keeps_a_tour_never_published(setup, route):
     assert tour_detail._source_fanout_raw.await_count == 1
 
 
-@pytest.mark.parametrize("principal", [ADMIN, LEAD, CONTENT, WRITER_WHO_PUBLISHES, MACHINE],
-                         ids=["admin", "content_lead", "content", "custom_with_publish", "machine"])
+@pytest.mark.parametrize("route", sorted(ROUTES))
+def test_the_builtin_content_role_is_refused_like_the_writer(setup, route):
+    """AA-1429: the built-in Content Team role (no content.publish) gets the same 403 before any write."""
+    setup.as_role(CONTENT)
+    conn = _Conn(published=True)
+    with pytest.raises(HTTPException) as e:
+        asyncio.run(ROUTES[route](conn))
+    assert e.value.status_code == 403 and e.value.headers["X-Error-Code"] == gate.APPROVAL_REQUIRED
+    assert conn.writes == []
+
+
+@pytest.mark.parametrize("principal", [ADMIN, LEAD, WRITER_WHO_PUBLISHES, MACHINE],
+                         ids=["admin", "content_lead", "custom_with_publish", "machine"])
 @pytest.mark.parametrize("route", sorted(ROUTES))
 def test_a_caller_who_may_publish_keeps_the_edit_without_the_read(setup, route, principal):
     setup.as_role(principal)
