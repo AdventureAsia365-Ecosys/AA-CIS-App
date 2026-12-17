@@ -40,6 +40,15 @@ async def _seed(p, subject, *, zone="grey", prob=0.3, outcome=None, age_min=0, q
         question, subject, zone, prob, outcome, age_min)
 
 
+async def _mark(p, subject, **kw):
+    """What services/quality/sentence_answers.answer writes for "not in the source"."""
+    return await d.record_outcome(p, Q, subject, truth=False, source=gr.REVIEW_UNSUPPORTED_SOURCE, **kw)
+
+
+async def _unmark(p, subject):
+    return await d.clear_outcome(p, Q, subject, gr.REVIEW_UNSUPPORTED_SOURCE)
+
+
 async def _outcomes(p, subject):
     rows = await p.fetch("SELECT outcome FROM shared.decision_log WHERE subject_key = $1 ORDER BY id", subject)
     return [json.loads(r["outcome"]) if r["outcome"] else None for r in rows]
@@ -53,7 +62,7 @@ async def test_approve_does_not_overwrite_a_reviewer_unsupported(pool):
     await _seed(p, marked, age_min=5)
     await _seed(p, plain)
 
-    assert await gr.record_rejected_outcome(p, marked, ref="rq-1", by="u-1") == 2
+    assert await _mark(p, marked, ref="rq-1", by="u-1") == 2
     for s in (marked, plain):
         await d.record_outcome(p, Q, s, truth=True, source=gr.REVIEW_APPROVE_SOURCE,
                                keep_sources=(gr.REVIEW_UNSUPPORTED_SOURCE,))
@@ -62,7 +71,7 @@ async def test_approve_does_not_overwrite_a_reviewer_unsupported(pool):
     assert [o["truth"] for o in await _outcomes(p, plain)] == [True]
 
     # A mark after an approve wins (explicit per-sentence act).
-    assert await gr.record_rejected_outcome(p, plain, ref="rq-2") == 1
+    assert await _mark(p, plain, ref="rq-2") == 1
     assert (await _outcomes(p, plain))[0]["truth"] is False
 
 
@@ -74,7 +83,7 @@ async def test_mark_survives_a_newer_unlabelled_row_and_a_later_approve(pool):
     p, prefix = pool
     s = prefix + "re"
     await _seed(p, s, zone="grey", prob=0.3, age_min=30)
-    assert await gr.record_rejected_outcome(p, s, ref="rq-1", by="u-1") == 1
+    assert await _mark(p, s, ref="rq-1", by="u-1") == 1
     await p.execute(
         """INSERT INTO shared.decision_log (stage, question_key, subject_key, mode, zone, probability, cached)
            VALUES ('s1_grounding', $1, $2, 'enforce', 'grey', 0.3, true)""", Q, s)
@@ -90,7 +99,7 @@ async def test_mark_survives_a_newer_unlabelled_row_and_a_later_approve(pool):
     assert outcomes[0]["source"] == gr.REVIEW_UNSUPPORTED_SOURCE and outcomes[1] is None
 
     # Undo, then approve: the whole subject (newer row included) becomes truth=True.
-    assert await gr.clear_rejected_outcome(p, s) == 1
+    assert await _unmark(p, s) == 1
     assert await d.record_outcome(p, Q, s, truth=True, source=gr.REVIEW_APPROVE_SOURCE,
                                   keep_sources=(gr.REVIEW_UNSUPPORTED_SOURCE,)) == 2
     assert [o["truth"] for o in await _outcomes(p, s)] == [True, True]
@@ -102,10 +111,10 @@ async def test_clear_only_removes_the_reviewer_label(pool):
     marked, approved = prefix + "m", prefix + "a"
     await _seed(p, marked)
     await _seed(p, approved, outcome=json.dumps({"truth": True, "source": "review_approve"}))
-    await gr.record_rejected_outcome(p, marked)
+    await _mark(p, marked)
 
-    assert await gr.clear_rejected_outcome(p, marked) == 1
-    assert await gr.clear_rejected_outcome(p, approved) == 0
+    assert await _unmark(p, marked) == 1
+    assert await _unmark(p, approved) == 0
     assert await _outcomes(p, marked) == [None]
     assert (await _outcomes(p, approved))[0]["source"] == "review_approve"
 

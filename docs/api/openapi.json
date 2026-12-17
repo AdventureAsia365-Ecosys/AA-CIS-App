@@ -3166,7 +3166,39 @@
         "type": "object"
       },
       "ClaimLabelBody": {
+        "description": "One answer about one sentence: ``unsupported`` (AA-845) or ``kept`` (AA-1428), true to set it, false to take it\nback. ``basis`` (kept only): where the fact comes from. ``replace``: yes, over another person's answer.",
         "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "in_source",
+                  "background"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          },
+          "replace": {
+            "default": false,
+            "title": "Replace",
+            "type": "boolean"
+          },
           "subject_key": {
             "maxLength": 64,
             "minLength": 1,
@@ -54058,6 +54090,7 @@
     },
     "/admin/review-queue/{review_id}/claims/label": {
       "post": {
+        "description": "AA-845 / AA-1428: the answer is stored on the sentence's own check rows (services/quality/sentence_answers.py).\n404 ``sentence_gone``; 409 ``not_logged`` (nothing to stamp), ``other_answer`` (another person answered: send\n``replace``), ``policy_sentence`` (elephant riding has its own finding) and ``not_stored`` (0 rows updated).",
         "operationId": "admin_label_review_claim_admin_review_queue__review_id__claims_label_post",
         "parameters": [
           {
@@ -54148,7 +54181,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Mark (or unmark) one sentence as not supported by the source",
+        "summary": "Answer one doubtful sentence: not in the source, or correct and kept (or take the answer back)",
         "tags": [
           "admin-pipeline"
         ]

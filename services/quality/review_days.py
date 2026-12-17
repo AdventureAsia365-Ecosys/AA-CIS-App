@@ -44,7 +44,9 @@ finding with no place in the text (a missing source day, an empty field) has ``s
   line the source does not back (the deterministic part of the brand audit's meal check; Jev is not asked). A
   confirmable code the setting leaves out is a ``block``.
 * ``warning`` — shown, never checked at publish: the sentences the source check (Jev / grounding) marked as not in the
-  source on an earlier run, read from what is stored (``unsupported`` input), never asked again here.
+  source on an earlier run, read from what is stored (``unsupported`` input), never asked again here. Each carries a
+  ``check``: the sentence, the closest passage of the source and the reviewer's answer (AA-1428,
+  services/quality/sentence_source.cards). A sentence a reviewer kept is not a finding: it is in ``kept``.
 """
 from __future__ import annotations
 
@@ -53,6 +55,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Iterable, Mapping, Optional
 
 from services.content_generation.day_parse import CANONICAL_DAY_RE, day_range
+from services.quality import sentence_source, sentence_text
 
 BLOCK, CONFIRM, WARNING = "block", "confirm", "warning"
 
@@ -439,6 +442,12 @@ def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional
         return None
     field = u.get("field") or ""
     col = field if field.startswith("aa_") else f"aa_{field}"
+
+    def _found(text: str, at: int, **place) -> dict:
+        start, end = sentence_text.whole(text, at, at + len(sentence))
+        return {**_finding(code, WARNING, msg, field=col, start=at, end=at + len(sentence), **place),
+                "check": {"sentence": text[start:end]}}
+
     code, msg = u.get("code") or "UNSUPPORTED_CLAIM", u.get("message") or "The source does not support this sentence"
     if col == "aa_itineraries":
         wanted = u.get("day")
@@ -446,13 +455,13 @@ def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional
         for d in ordered:
             at = d.body.find(sentence)
             if at >= 0:
-                return _finding(code, WARNING, msg, field=col, day=d, start=at, end=at + len(sentence))
+                return _found(d.body, at, day=d)
         return None
     for f, _d, item, text in _locations(content, days):
         if f == col:
             at = text.find(sentence)
             if at >= 0:
-                return _finding(code, WARNING, msg, field=col, item=item, start=at, end=at + len(sentence))
+                return _found(text, at, item=item)
     return None
 
 
@@ -574,8 +583,8 @@ def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmab
     """The per-day view of ``content`` (generated_content columns) against its raw ``source`` (grounding.tour_from_row
     shape). ``confirmable``: the lowercase codes a tick may clear (the setting cis.content.human_attest_confirm_codes,
     resolved by the caller; a confirmable code left out is a block); ``forbidden_words``: the AA list and the brand's
-    own; ``unsupported``: the stored source-check sentences ({field, day, sentence, code, message}). Returns
-    {preamble, days: [view + counts + source_facts], findings, counts}."""
+    own; ``unsupported``: the stored source-check sentences ({field, day, sentence, code, message} and the answer keys
+    of sentence_answers.doubtful). Returns {preamble, days: [view + counts + source_facts], findings, kept, counts}."""
     itinerary = content.get("aa_itineraries") or ""
     if not isinstance(itinerary, str):
         itinerary = str(itinerary)
@@ -589,12 +598,9 @@ def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmab
     out += _forbidden_findings(content, days, preamble, words, allowed)
     out += _riding_findings(content, days, preamble, country or source.get("country"))
     out += _meal_findings(days, itinerary, source, allowed)
-    seen_spans = set()
-    for u in unsupported:
-        f = _locate_sentence(content, days, u)
-        if f is not None and (f["field"], f["day_index"], f["item"], f["start"], f["code"]) not in seen_spans:
-            seen_spans.add((f["field"], f["day_index"], f["item"], f["start"], f["code"]))
-            out.append(f)
+    located = [(f, u) for u in unsupported if (f := _locate_sentence(content, days, u)) is not None]
+    doubtful, kept = sentence_source.cards(located, source, [f for f in out if f["code"] == ELEPHANT_RIDING])
+    out += doubtful
     counts: dict[int, int] = {}
     for f in out:
         if f["day_index"] is not None:
@@ -605,6 +611,7 @@ def findings(content: Mapping[str, Any], *, source: Mapping[str, Any], confirmab
         "days": [{**d.view(), "findings": counts.get(d.index, 0), "source_facts": facts.get(d.index, [])}
                  for d in days],
         "findings": out,
+        "kept": kept,
         "counts": {s: sum(1 for f in out if f["severity"] == s) for s in (BLOCK, CONFIRM, WARNING)},
     }
 

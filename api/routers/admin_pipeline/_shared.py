@@ -750,7 +750,7 @@ async def _record_review_reason(pool, review_id: str, action: str, reason_code: 
     """AA-916 WM-06 — a reason-only writing signal (no text) for an admin action on a review row: writer a1, or
     t2 for a tenant tour version's row; the row's tenant decides the scope (the AA master's rows are platform).
     Best-effort, after the action committed: a lost signal never fails the reject / dismiss / regenerate. The
-    whole-version Jev write stays off (S245 scope change in grounding.record_rejected_outcome)."""
+    whole-version Jev write stays off (S245 scope change: a label is per sentence)."""
     if not reason_code:
         return
     from services.writing_memory import signals as wm

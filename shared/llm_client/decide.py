@@ -769,28 +769,24 @@ async def _execute(conn_or_pool, sql: str, *args):
     return await conn_or_pool.execute(sql, *args)
 
 
-async def record_outcome(conn_or_pool, question_key: str, subject_key: str, truth: bool,
+async def record_outcome(conn_or_pool, question_key: str, subject_key: str, truth: Optional[bool],
                          source: str, ref: Optional[str] = None, *, keep_sources: tuple = (),
-                         by: Optional[str] = None) -> int:
+                         by: Optional[str] = None, extra: Optional[dict] = None) -> int:
     """Stamp `outcome` on every decision_log row of (question_key, subject_key) with the truth a
     human later established. Returns the number of rows updated.
 
     AA-845: `keep_sources` — if any row of the subject carries an outcome from one of these sources,
     nothing is written for that subject (the approve path keeps a reviewer's per-sentence label, also
-    against rows logged after the mark). `by` — who established the
-    truth (an admin user id); added to the JSON object only when given.
+    against rows logged after the mark). `by` — who established the truth (an admin user id), `extra` — more keys
+    of the answer (AA-1428); both only when given. `truth` None: answered, but not whether the source says it.
 
     Best-effort by contract: never raises into the caller's request and never blocks the user action
     (log + return 0 on any failure). No Jev call. `conn_or_pool` may be an asyncpg Pool/_SingleConn
     (anything with `.acquire()`) or a bare connection."""
     payload = {
-        "truth": bool(truth),
-        "source": source,
-        "ref": ref,
-        "at": datetime.now(timezone.utc).isoformat(),
+        "truth": None if truth is None else bool(truth), "source": source, "ref": ref,
+        "at": datetime.now(timezone.utc).isoformat(), **(extra or {}), **({"by": by} if by else {}),
     }
-    if by:
-        payload["by"] = by
     outcome = json.dumps(payload)
     try:
         if keep_sources:
