@@ -32,7 +32,7 @@ def whole(text: str, start: int, end: int) -> tuple[int, int]:
 
 
 def _checked(text: str) -> set[tuple[int, int]]:
-    """(start, end) of every piece the checker cuts ``text`` into: an itinerary line by line, any other field at once."""
+    """(start, end) of each piece the checker cuts ``text`` into: an itinerary line by line, any other field at once."""
     out: set[tuple[int, int]] = set()
     parts, at = [(0, text)], 0
     for line in text.split("\n"):

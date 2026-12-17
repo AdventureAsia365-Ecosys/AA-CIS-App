@@ -228,7 +228,7 @@ def _units_page(content, doubted):
 @pytest.mark.parametrize("items,doubted,at", [
     ([DAWN, PLAIN], [PLAIN], [(1, PLAIN)]), ([DAWN, PLAIN], [DAWN], [(0, DAWN)]),
     ([DAWN, PLAIN], [DAWN, PLAIN], [(0, DAWN), (1, PLAIN)]), ([PLAIN, DAWN], [DAWN, PLAIN], [(1, DAWN), (0, PLAIN)]),
-    ([f"Sleep by the lake. {PLAIN}.", f"{PLAIN}."], [f"{PLAIN}."], [(1, f"{PLAIN}.")]),      # a sentence of another item
+    ([f"Sleep by the lake. {PLAIN}.", f"{PLAIN}."], [f"{PLAIN}."], [(1, f"{PLAIN}.")]),  # a sentence of another item
 ])
 def test_a_highlight_that_is_part_of_another_one_keeps_its_own_card(items, doubted, at):
     cards, keys = _units_page({"aa_highlights": items}, doubted)
