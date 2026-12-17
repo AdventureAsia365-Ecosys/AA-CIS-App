@@ -436,8 +436,8 @@ def _field_findings(content: Mapping[str, Any]) -> list[dict]:
 
 def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional[dict]:
     """The place of a stored source-check sentence in the current text, or None when it is no longer there (the
-    reviewer already rewrote it). The place is the WHOLE sentence: the checked piece can stop at "St.". The same words can
-    also be part of a longer sentence or highlight, which nobody doubted: where they stand on their own comes first."""
+    reviewer already rewrote it). The place is the WHOLE sentence: the checked piece can stop at "St.". The same words
+    can also be part of a longer sentence or highlight nobody doubted: where they stand on their own comes first."""
     sentence = (u.get("sentence") or "").strip()
     field = u.get("field") or ""
     col = field if field.startswith("aa_") else f"aa_{field}"
