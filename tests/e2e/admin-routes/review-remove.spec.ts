@@ -111,12 +111,15 @@ test("one draft save carries every change and the hash of each field", async ({ 
   await dialog(page).getByRole("button", { name: "Put into the text" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect.poll(() => api.saved.length).toBe(1);
-  const [save] = api.saved as { fields: Record<string, string>; expected: Body; base_version_num: number }[];
+  const [save] = api.saved as { fields: Record<string, string>; expected: Body; base_version_num: number;
+    cuts: { field: string; sentence: string }[] }[];
   expect(save.fields.aa_itineraries).not.toContain(BREAKFAST);
   expect(save.fields.aa_itineraries).toContain(`${PATH} ${RIDE}`);
   expect(save.fields.aa_summary).toBe(`${CHAPEL} ${IT}`);
   expect(save.expected).toEqual({ aa_itineraries: "i".repeat(64), aa_summary: "s".repeat(64) });
   expect(save.base_version_num).toBe(4);
+  expect(save.cuts).toHaveLength(3);         // the audit row names what "Remove this sentence" took out
+  expect(save.cuts.map((c) => c.field)).toContain("aa_summary");
 });
 
 test("text a traveller may need asks a second time; what code cannot cut says why", async ({ page }) => {

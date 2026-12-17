@@ -7,7 +7,7 @@ import { adminHeaders, apiGet, apiSend } from "../../_kit";
 import type { ReasonCode } from "@/lib/writingReasons";
 import type { ReviewWorkspace, SentenceAnswer } from "@/lib/reviewDays";
 import { assignQuery } from "@/lib/reviewPolicy";
-import type { CutPlace, CutPlan } from "@/lib/sentenceCut";
+import type { CutNote, CutPlace, CutPlan } from "@/lib/sentenceCut";
 
 export type ReviewRaw = Record<string, unknown> & {
   id: string | number;
@@ -270,11 +270,13 @@ export function saveReviewDraft(
   // AA-1428: the hashes of the text the edit was made on; a field someone else changed since is refused (409
   // stale_fields) instead of overwritten
   shas: Record<string, string> = {},
+  // AA-1428: the sentences "Remove this sentence" took out; the audit row of the save names them
+  cuts: CutNote[] = [],
 ): Promise<unknown> {
   const expected = Object.fromEntries(Object.keys(fields).filter((f) => shas[f]).map((f) => [f, shas[f]]));
   return apiSend(`/api/admin/tours/${tourId}/draft`, {
     method: "PUT",
-    body: { fields, reason, base_version_num: baseVersionNum, expected },
+    body: { fields, reason, base_version_num: baseVersionNum, expected, ...(cuts.length ? { cuts } : {}) },
     admin: true,
   });
 }

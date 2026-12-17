@@ -244,7 +244,7 @@ function WorkspaceForm({ ws, row, readOnly, closed, canLabel, canAnswer, mayPubl
   const cut = useSentenceCut(ws, ed, fnav.goTo);
   const { source, panel, closePanel } = useSourceAnswers({ ws, queryKey, dirty: ed.dirty, confirm,
     canAnswer, nav: fnav, canRemove: !readOnly, onRemove: cut.open });
-  const draft = useDraftSave(ws, ed, act);
+  const draft = useDraftSave(ws, ed, act, cut);
   const answered = allAnswered(ws, ed.dirty);
   const links: EditorLinks = {
     keyOf: fnav.keyOf, activeKey: fnav.activeKey, onSelect: (k) => fnav.select(k, true), register: fnav.register,

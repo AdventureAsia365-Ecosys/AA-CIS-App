@@ -5087,6 +5087,51 @@
         "title": "DraftBody",
         "type": "object"
       },
+      "DraftCut": {
+        "description": "AA-1428: one sentence this save removes through \"Remove this sentence\" (for the audit row only).",
+        "properties": {
+          "day_index": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day Index"
+          },
+          "field": {
+            "maxLength": 40,
+            "title": "Field",
+            "type": "string"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          },
+          "sentence": {
+            "maxLength": 4000,
+            "title": "Sentence",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "sentence"
+        ],
+        "title": "DraftCut",
+        "type": "object"
+      },
       "DraftPublishBody": {
         "properties": {
           "attest": {
@@ -5116,6 +5161,14 @@
               }
             ],
             "title": "Base Version Num"
+          },
+          "cuts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftCut"
+            },
+            "maxItems": 100,
+            "title": "Cuts",
+            "type": "array"
           },
           "expected": {
             "additionalProperties": {
@@ -13525,6 +13578,7 @@
         "properties": {
           "fields": {
             "additionalProperties": true,
+            "maxProperties": 40,
             "title": "Fields",
             "type": "object"
           },

@@ -58,6 +58,14 @@ NOT_READY = {"code": "versions_not_ready",
 RESOURCE = "tour_version"
 
 
+class DraftCut(BaseModel):
+    """AA-1428: one sentence this save removes through "Remove this sentence" (for the audit row only)."""
+    field: str = Field(..., max_length=40)
+    day_index: Optional[int] = Field(None, ge=0)
+    item: Optional[int] = Field(None, ge=0)
+    sentence: str = Field(..., max_length=4000)
+
+
 class DraftSave(BaseModel):
     fields: dict = Field(default_factory=dict)
     reason: str = Field(min_length=td.REASON_MIN, max_length=td.REASON_MAX)
@@ -65,6 +73,8 @@ class DraftSave(BaseModel):
     # AA-1428: {field: hash of the text this save was made on} (field_shas of GET .../findings); a field left out is
     # saved as before
     expected: dict[str, str] = Field(default_factory=dict)
+    # AA-1428: the sentences "Remove this sentence" took out of this save's text, for the audit row (details.cuts)
+    cuts: list[DraftCut] = Field(default_factory=list, max_length=100)
 
 
 class AttestBody(BaseModel):
@@ -252,7 +262,17 @@ _LAST_SAVE_SQL = """
 """
 
 
-async def _refuse_stale(conn, draft_id: str, stored: dict, body: DraftSave) -> None:
+def _named_saver(last, actor: str, edited_at) -> str:
+    """Whose name the stale answer may give: the last saver of those fields, but not the caller (another tab of mine is
+    "someone"), and not when that save is older than the draft's last change (the text changed some other way)."""
+    if last is None or last["actor"] == actor:
+        return ""
+    if edited_at is not None and last["created_at"] is not None and last["created_at"] < edited_at:
+        return ""
+    return str(last["actor"]).partition(":")[2]
+
+
+async def _refuse_stale(conn, draft, stored: dict, body: DraftSave, actor: str) -> None:
     """AA-1428: 409 ``stale_fields`` when a field of this save was changed by someone else since it was loaded: the
     page names the field, keeps the person's edits and shows the other text beside them. Another field's change is no
     reason to refuse."""
@@ -260,10 +280,10 @@ async def _refuse_stale(conn, draft_id: str, stored: dict, body: DraftSave) -> N
     if not stale:
         return
     from services.quality.sentence_answers import names_of
-    last = await conn.fetchrow(_LAST_SAVE_SQL, draft_id, [s["field"] for s in stale])
-    by = str(last["actor"]).partition(":")[2] if last else ""
+    last = await conn.fetchrow(_LAST_SAVE_SQL, draft["id"], [s["field"] for s in stale])
+    by = _named_saver(last, actor, draft["edited_at"])
     raise HTTPException(status_code=409, headers={"X-Error-Code": "stale_fields"}, detail={
-        "code": "stale_fields", "fields": stale, "by_name": (await names_of(conn, [by])).get(by),
+        "code": "stale_fields", "fields": stale, "by_name": (await names_of(conn, [by])).get(by) if by else None,
         "at": _iso(last["created_at"]) if last else None,
         "message": "Another person changed the same text since you opened it: " + ", ".join(
             s["field"] for s in stale)})
@@ -306,7 +326,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                         "message": (f"This tour already has an open draft (v{draft['version_num']}, from "
                                     f"v{draft['parent_version_num']}): publish or discard it first")})
             before = td.fields_of(draft)
-            await _refuse_stale(conn, draft_id, before, body)
+            await _refuse_stale(conn, draft, before, body, actor)
             # AA-1406: a save of the text takes back a sent-for-approval mark (the approver never publishes another
             # text); the writer sends it again
             mark_cleared = bool(fields) and to_publish.is_current(draft)
@@ -333,6 +353,7 @@ async def put_tour_draft(tour_id: str, request: Request, body: DraftSave = Body(
                     "base_version_num": draft["parent_version_num"],
                     **({"sent_mark_cleared": True} if mark_cleared else {}),
                     "before": {f: before[f] for f in fields}, "after": {f: body.fields[f] for f in fields},
+                    **({"cuts": [c.model_dump() for c in body.cuts]} if body.cuts else {}),
                     # AA-1376: the before / after text of each itinerary day the save changed
                     **({"days": day_checks.day_diff(before["aa_itineraries"], body.fields["aa_itineraries"])}
                        if "aa_itineraries" in fields else {})})

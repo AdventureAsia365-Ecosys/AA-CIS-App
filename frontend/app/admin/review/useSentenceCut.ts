@@ -16,7 +16,7 @@ import type { useFindingNav } from "./useFindingNav";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import type { ReviewFinding, ReviewWorkspace } from "@/lib/reviewDays";
 import {
-  editorFields, inText, openBoxes, openTodos, placeNow, putBack, putSlots, undoable, type Applied, type CutChange, type CutPlace, type CutPlan,
+  cutNotes, editorFields, inText, openBoxes, openTodos, placeNow, putBack, putSlots, undoable, type Applied, type CutChange, type CutPlace, type CutPlan,
   type Todo,
 } from "@/lib/sentenceCut";
 
@@ -66,7 +66,7 @@ export function useSentenceCut(ws: ReviewWorkspace, ed: WorkspaceEdits, goTo: Re
       toast.error(t("changed"));
       return;
     }
-    setApplied((list) => [...list, { before: ed.all, after: next, results: p.results, todo: todoOf(p, byHand) }]);
+    setApplied((list) => [...list, { before: ed.all, after: next, results: p.results, todo: todoOf(p, byHand), cuts: cutNotes(p) }]);
     ed.replaceAll(next);
     setAsk(null);
   }
@@ -91,6 +91,10 @@ export function useSentenceCut(ws: ReviewWorkspace, ed: WorkspaceEdits, goTo: Re
     open, plan, ticked, asking: ask !== null, close, apply, undo, goTo,
     /** How many removals are in the text and not saved, and every place they leave to edit by hand. */
     removed: left.length, todo: openTodos(ws, ed.all, left),
+    /** The sentences the removals in the text took out: the draft save names them in its audit row. */
+    cuts: left.flatMap((a) => a.cuts ?? []),
+    /** The draft is saved: the removals are in it, nothing to undo or name again. */
+    saved: () => setApplied([]),
     /** The text the plan was made on. */
     fields: ask?.fields ?? {},
     tick: (id: string, on: boolean) => setTake(on ? [...ticked, id] : ticked.filter((x) => x !== id)),

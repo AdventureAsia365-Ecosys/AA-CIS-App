@@ -128,6 +128,13 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
   texts. The price: "not certain" also when the other person rewrote a day's text and title together, and when one person
   changed the title and the other the text of the same day.
 - **Removing writes no "not in the source" answer.** People also remove for style, and that would spoil the labels.
+- **Review fixes (18/12).** A sentence that cannot be cut (only sentence, title, fact line, policy ...) takes nothing else
+  with it: the plan ticks nothing unless the page sent `take`, and "Put into the text" stays off. Kept findings carry
+  `cut_problem` too (Undo moves one back from the cache). The second question shows when any ticked sentence is
+  sensitive. More "not included" / fee wordings (self-paid, pay on board, pay half price, settle ... themselves). The plan
+  request is bounded (120k characters of text, 200 list items, 40 fields; 422) and runs in a thread. The stale answer
+  names nobody for my own save or a save older than the draft's last change. A save sends `cuts` (the removed sentences)
+  for its audit row (`details.cuts`); the removals are forgotten once saved.
 
 ### Changed
 

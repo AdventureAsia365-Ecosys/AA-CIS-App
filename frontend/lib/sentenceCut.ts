@@ -36,6 +36,25 @@ export type CutPlan = { changes: CutChange[]; results: CutResult[]; known: strin
 
 export type Edits = { plain: Record<string, string>; edits: Record<number, string>; titles: Record<number, string> };
 
+/** Does "Put into the text" ask a second time? When any ticked sentence is about a fee, a permit, an age ... */
+export const asksTwice = (plan: CutPlan): boolean => plan.changes.some((c) => c.ticked && c.sensitive.length > 0);
+
+/** What the preview's footer says: the sentence itself cannot go (then nothing else goes either), nothing ticked, the
+ * second question first, or how many sentences go. */
+export function footerState(plan: CutPlan, sure: boolean): { kind: "blocked" | "nothing" | "confirm" | "ready"; n: number } {
+  const n = plan.changes.filter((c) => c.ticked).length;
+  if (plan.changes[0]?.problem) return { kind: "blocked", n };
+  if (n === 0) return { kind: "nothing", n };
+  return { kind: asksTwice(plan) && !sure ? "confirm" : "ready", n };
+}
+
+/** One sentence a removal took out, as the draft save's audit row names it. */
+export type CutNote = { field: string; day_index: number | null; item: number | null; sentence: string };
+
+/** The ticked sentences of a plan. */
+export const cutNotes = (plan: CutPlan): CutNote[] => plan.changes.filter((c) => c.ticked)
+  .map((c) => ({ field: c.field, day_index: c.day_index, item: c.item, sentence: c.old }));
+
 const LISTS = new Set(["aa_highlights", "seo_keywords_used"]);
 
 /** A text box of the page as the column it is stored in (a list: one item per line, empty lines dropped). */
@@ -138,7 +157,7 @@ export function putBack(now: Edits, before: Edits, results: CutResult[]): Edits 
 export type Todo = { place: CutPlace; words: string };
 
 /** One removal put into the text: the edits before and after it. */
-export type Applied = { before: Edits; after: Edits; results: CutResult[]; todo: Todo[] };
+export type Applied = { before: Edits; after: Edits; results: CutResult[]; todo: Todo[]; cuts?: CutNote[] };
 
 /** The boxes of a removal that do not hold their old text again (the day's own "Undo changes" puts the stored one back). */
 export function openBoxes(ws: ReviewWorkspace, now: Edits, a: Applied): CutResult[] {

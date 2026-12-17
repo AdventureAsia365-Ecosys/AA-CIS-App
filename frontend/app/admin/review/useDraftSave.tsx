@@ -14,17 +14,24 @@ import { C } from "./sentenceCut.messages";
 import type { useReviewActions } from "./useReviewActions";
 import type { WorkspaceEdits } from "./useWorkspaceEdits";
 import { draftFields, type ReviewWorkspace } from "@/lib/reviewDays";
-import { bothTexts, columnValue, rebase, type Clash, type Rebased } from "@/lib/sentenceCut";
+import { bothTexts, columnValue, rebase, type Clash, type CutNote, type Rebased } from "@/lib/sentenceCut";
 
 /** `texts`: what the person reads side by side; `rebased` null: nothing can be saved. */
 type Stale = { now: ReviewWorkspace; who: string; rebased: Rebased | null; texts: Clash[] };
 
-export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: ReturnType<typeof useReviewActions>) {
+/** `cuts`: the sentences "Remove this sentence" took out of the text being saved (named in the save's audit row);
+ * `saved` is called once they are in a saved draft. */
+export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: ReturnType<typeof useReviewActions>,
+  cut: { cuts: CutNote[]; saved: () => void } = { cuts: [], saved: () => {} }) {
   const t = useT(C);
   const td = useT(D);
   const toast = useToast();
   const [stale, setStale] = useState<Stale | null>(null);
   const plain = () => Object.fromEntries(ed.changedPlain.map((f) => [f, columnValue(f, ed.plain[f])]));
+  const done = (ok: boolean) => {
+    if (ok) cut.saved();
+    return ok;
+  };
 
   /** The save met another person's: put mine on their text; ask only when both changed the same place. */
   async function meet(e: ApiError) {
@@ -35,7 +42,7 @@ export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: Retur
       setStale({ now, who, rebased, texts: rebased?.clashes ?? bothTexts(now, ws, plain(), ed.bodies, ed.heads) });
       return;
     }
-    if (await act.save(rebased.fields, ed.reason.trim(), now.field_shas)) toast.success(t("merged", who));
+    if (done(await act.save(rebased.fields, ed.reason.trim(), now.field_shas, undefined, cut.cuts))) toast.success(t("merged", who));
   }
 
   async function save() {
@@ -43,11 +50,11 @@ export function useDraftSave(ws: ReviewWorkspace, ed: WorkspaceEdits, act: Retur
       toast.error(td("reasonShort"));
       return;
     }
-    await act.save(draftFields(ws, ed.bodies, plain(), ed.heads), ed.reason.trim(), ws.field_shas, meet);
+    done(await act.save(draftFields(ws, ed.bodies, plain(), ed.heads), ed.reason.trim(), ws.field_shas, meet, cut.cuts));
   }
 
   async function saveMine() {
-    if (stale?.rebased && await act.save(stale.rebased.fields, ed.reason.trim(), stale.now.field_shas, meet)) setStale(null);
+    if (stale?.rebased && done(await act.save(stale.rebased.fields, ed.reason.trim(), stale.now.field_shas, meet, cut.cuts))) setStale(null);
   }
 
   return { save, stale, saveMine, closeStale: () => setStale(null) };

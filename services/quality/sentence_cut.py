@@ -67,8 +67,10 @@ _AGE = (
     rf"{_WHO}[^.!?]{{0,40}}?\b{_LIMIT}{_NO_AGE}|{_WHO}\s+must\s+be\s+{_N}{_NO_AGE}|"
     rf"\b{_N}(?:\s+years?(?:\s+(?:old|of\s+age))?)?\s+(?:or|and)\s+"
     r"(?:over|older|above|up|upwards|under|younger|below)\b|"
-    rf"{_LEAST}\.?\s+(?:\w+\s+){{0,2}}(?:age|weight|height)\b|\b(?:age|weight|height)\s*[:(–-]?\s*(?:\w+\s+){{0,2}}{_LEAST}|"
-    rf"{_CHILD}[^.!?]{{0,40}}?(?:\b(?:not|never|cannot)\b|n['’]t\b)|(?:\b(?:not|never)\b|n['’]t\b)[^.!?]{{0,40}}?{_CHILD}|"
+    rf"{_LEAST}\.?\s+(?:\w+\s+){{0,2}}(?:age|weight|height)\b|"
+    rf"\b(?:age|weight|height)\s*[:(–-]?\s*(?:\w+\s+){{0,2}}{_LEAST}|"
+    rf"{_CHILD}[^.!?]{{0,40}}?(?:\b(?:not|never|cannot)\b|n['’]t\b)|"
+    rf"(?:\b(?:not|never)\b|n['’]t\b)[^.!?]{{0,40}}?{_CHILD}|"
     r"\b(?:height|weight)\s+limits?\b|\b(?:under|over)[-–\s]\d{1,2}['’]?s\b|\b\d{1,2}[-\s]year[-\s]olds\b|"
     r"\badults?[-\s]only\b|\bno\s+(?:children|kids|infants|minors)\b|"
     r"\baccompanied\s+by\s+(?:an?\s+)?(?:adult|parent|guardian)")
@@ -86,22 +88,29 @@ SENSITIVE = {
     "insurance": r"\b(?:un)?insur\w+",
     "health": f"{_AGE}|{_BODY}",
     "safety": r"\bsafe(?:ty|ly)?\b|\bunsafe\b|\bdanger\w*|\bhazard\w*|\brisks?\b|\bwarning\b|\bcaution\b|"
-              r"\b(?:able|how)\s+to\s+swim\b|\b(?:must|cannot|can['’]t)\s+swim\b|\bswimmers?\b|\bswimming\s+(?:ability|skills?)\b|"
+              r"\b(?:able|how)\s+to\s+swim\b|\b(?:must|cannot|can['’]t)\s+swim\b|\bswimmers?\b|"
+              r"\bswimming\s+(?:ability|skills?)\b|"
               r"\bemergenc\w+|\bslippery\b|\bhelmets?\b|\bharness\w*|\bseat\s?belts?\b|\blife\s?(?:jackets?|vests?)\b",
     "not_included": rf"{_NOT}(?:included?|includes|cover(?:ed|s)?|provided?|provides|supplied)\b|"
                     rf"{_NOT}(?:part\s+of|in)\s+(?:the|your|this)\s+(?:\w+\s+)?(?:price|package|rate|cost)\b|"
-                    rf"{_NOT}part\s+of\s+(?:the|your|this|our)\s+(?:\w+\s+)?(?:tours?|trips?|program(?:me)?|itinerary)\b|"
-                    r"\b(?:is|are)\s+(?:an?\s+)?extra\b(?![-\s]+(?:large|big|long|wide|soft|special|quiet|careful|comfortable))|"
-                    r"\b(?:pay|buy|cover|bring|arrange|book|purchase)(?:s|ing)?\s+(?:for\s+)?(?:your|their|his|her)\s+own\b|"
+                    rf"{_NOT}part\s+of\s+(?:the|your|this|our)\s+(?:\w+\s+)?"
+                    r"(?:tours?|trips?|program(?:me)?|itinerary)\b|"
+                    r"\b(?:is|are)\s+(?:an?\s+)?extra\b"
+                    r"(?![-\s]+(?:large|big|long|wide|soft|special|quiet|careful|comfortable))|"
+                    r"\b(?:pay|buy|cover|bring|arrange|book|purchase)(?:s|ing)?\s+(?:for\s+)?"
+                    r"(?:your|their|his|her)\s+own\b|"
                     r"\bexclud\w+|\bown\s+(?:cost|expense|account)\b|\bno\s+(?:meals?|breakfast|lunch|dinner|drinks)\b|"
                     r"\b(?:breakfast|lunch|dinner|meals?|drinks)\s+(?:is|are)\s+on\s+your\s+own\b|"
                     r"\bpay(?:s|ing)?\s+for\b|\bpayable\b|"
                     r"\b(?:pay(?:s|ing)?|paid)\s+(?:\w+\s+){0,3}(?:locally|directly|separately|extra|in\s+cash|"
-                    r"on\s+(?:site|arrival|the\s+(?:spot|day)))\b",
+                    r"on\s+(?:site|arrival|board|the\s+(?:spot|day)))\b|"
+                    r"\bself[-\s]?(?:paid|pay|funded|financed)\b|"
+                    r"\bsettle[sd]?\b[^.!?]{0,60}?\b(?:themselves|yourself|yourselves|himself|herself)\b",
     "rule": rf"{_NOT}(?:allowed|permitted|accepted|admitted)\b|\bprohibited\b|"
             r"\bforbidden\b(?!\s+(?:purple\s+)?(?:city|palace))",
     "fee": r"\bfees?\b|\bsurcharges?\b|\bsupplements?\b|\bdeposits?\b|"
-           r"\b(?:extra|additional)\s+(?:cost|charge|payment)s?\b|\bcosts?\s+extra\b|\bgratuit(?:y|ies)\b",
+           r"\b(?:extra|additional)\s+(?:cost|charge|payment)s?\b|\bcosts?\s+extra\b|\bgratuit(?:y|ies)\b|"
+           r"\bpays?\s+(?:half|full|the)\s+(?:price|fare|rate)\b",
     "cancellation": r"\bcancel\w*|\b(?:non)?refund\w*|\bno[- ]shows?\b|\brebook\w*|\breschedul\w+|"
                     r"\bdays?['’]?\s+notice\b",
 }
@@ -502,7 +511,8 @@ def _plain(sentence: str) -> bool:
 def plan(fields: Mapping[str, Any], source: Mapping[str, Any], place: Mapping[str, Any], sentence: str,
          take: Optional[Iterable[str]] = None) -> dict:
     """What removing ``sentence`` at ``place`` does to the page ``fields`` (the text in the editor, unsaved edits
-    included): {changes, results, known}. ``take``: the ids ticked (None: the sentence and its plain copies).
+    included): {changes, results, known}. ``take``: the ids ticked (None: the sentence and its plain copies, or
+    nothing at all when the sentence itself cannot be cut).
 
     A change: its place, ``old``, ``match``, ``shared``, ``sensitive``, ``ticked``, ``problem`` (why it cannot be cut).
     A result: one changed text box with ``before`` / ``after``, the ``leaning`` sentences, possible ``half`` ones.
@@ -512,8 +522,12 @@ def plan(fields: Mapping[str, Any], source: Mapping[str, Any], place: Mapping[st
     target = page.target(place, sentence)
     more, known = others(page, target, source)
     hits = [target, *more]
-    wanted = set(take) if take is not None else {
-        h.id for h in hits if h.match == TARGET or (h.match == SAME and _plain(h.text))}
+    if take is not None:
+        wanted = set(take)
+    elif page.problem(target) is not None:      # the sentence itself cannot go: nothing else goes with it
+        wanted = set()
+    else:
+        wanted = {h.id for h in hits if h.match == TARGET or (h.match == SAME and _plain(h.text))}
     ticked = set()
     for h in hits:
         if h.id in wanted and page.problem(h) is None:

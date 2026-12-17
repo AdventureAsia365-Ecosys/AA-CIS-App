@@ -90,6 +90,14 @@ def _source_days(source: dict) -> list[dict]:
             for first, last, text in source_day_blocks(field_text(source.get("itineraries")))]
 
 
+def mark_cut_problems(view: dict, page: sentence_cut.Page) -> None:
+    """AA-1428: why each checked sentence cannot be removed, before a click (None: it can). Kept findings too: Undo
+    moves one back to the open list from the page's cache, and its Remove button must still know."""
+    for f in [*view.get("findings", []), *view.get("kept", [])]:
+        if f.get("check"):
+            f["check"]["cut_problem"] = sentence_cut.cut_problem(page, f, f["check"]["sentence"])
+
+
 async def _workspace(conn: Any, review_id: str, request: Optional[Request] = None) -> dict:
     """The review workspace. AA-1407: ``publish_refusal`` / ``publish_refusal_message`` say whether the caller's
     Publish to Master of this review's edited copy would be refused (the gate of publish_open_draft, with the open
@@ -107,10 +115,7 @@ async def _workspace(conn: Any, review_id: str, request: Optional[Request] = Non
     view = day_checks.findings(fields, source=source, confirmable=await human_attest.confirmable(conn),
                                 forbidden_words=words, country=country,
                                 unsupported=await sentence_answers.doubtful(conn, source, fields, row["metadata"]))
-    page = sentence_cut.Page(fields, country)
-    for f in view["findings"]:
-        if f.get("check"):   # AA-1428: why this sentence cannot be removed, before a click (None: it can)
-            f["check"]["cut_problem"] = sentence_cut.cut_problem(page, f, f["check"]["sentence"])
+    mark_cut_problems(view, sentence_cut.Page(fields, country))
     return {
         "review_id": row["review_id"], "tour_id": row["tour_id"], "review_status": row["review_status"],
         "version": {"id": row["version_id"], "version_num": row["version_num"]},

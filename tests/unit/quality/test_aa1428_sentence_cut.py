@@ -171,6 +171,13 @@ def test_what_cannot_be_cut_says_why(place, sentence, problem):
     assert _plan(place, sentence, take=[target])["results"] == []         # asking for it does not help
 
 
+def test_a_sentence_that_cannot_go_takes_nothing_else_with_it():
+    out = _plan({"field": "aa_description"}, CHAPEL)          # the only sentence there; plain copies stand elsewhere
+    assert out["changes"][0]["problem"] == "only_sentence"
+    assert [c for c in out["changes"] if c["match"] == "same"]
+    assert not any(c["ticked"] for c in out["changes"]) and out["results"] == []
+
+
 def test_a_riding_sentence_is_never_cut_here():
     fields = {**FIELDS, "aa_summary": "A gentle walk. Take an elephant ride to the river. Tea follows."}
     assert _plan({"field": "aa_summary"}, "Take an elephant ride to the river.", fields)["changes"][0]["problem"] == "policy"
@@ -314,6 +321,9 @@ def test_a_name_the_source_lacks_ties_two_sentences_and_a_known_place_does_not()
     ("Lunch is not part of the tour.", ["not_included"]), ("Towels are never supplied.", ["not_included"]),
     ("International flights are not part of the tour.", ["not_included"]), ("Flights are extra.", ["not_included"]),
     ("You pay your own lunch.", ["not_included"]), ("Guests buy their own drinks.", ["not_included"]),
+    ("Lunch is self-paid.", ["not_included"]), ("Meals are self-funded.", ["not_included"]),
+    ("Pay the boatman on board.", ["not_included"]), ("Children 4 to 11 pay half price.", ["fee"]),
+    ("Guests settle the bill for drinks themselves.", ["not_included"]),
     # who may come
     ("Children are not allowed.", ["health", "rule"]), ("Children are not permitted.", ["health", "rule"]),
     ("This tour is not for young children.", ["health"]), ("Kids cannot join the dive.", ["health"]),
@@ -348,6 +358,8 @@ def test_a_sensitive_copy_is_never_ticked_beforehand():
 @pytest.mark.parametrize("sentence,ticked", [
     ("Drinks are not provided.", False), ("The gate does not open on Mondays.", False), ("Only boats reach the bay.", False),
     ("Shoes must come off at the door.", False), ("There is no road to the bay.", False), ("The bay isn’t lit.", False),
+    ("Lunch is self-paid.", False), ("Pay the boatman on board.", False), ("Children 4 to 11 pay half price.", False),
+    ("Guests settle the bill for drinks themselves.", False),
     ("The bell rings at six.", True), ("The north gate is red.", True),
 ])
 def test_a_copy_that_can_be_a_condition_is_not_ticked_beforehand(sentence, ticked):

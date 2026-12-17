@@ -483,7 +483,8 @@ POLICY: dict[tuple[str, str], Any] = {
        for a in ("approve", "publish")}, ("GET", "/admin/review-queue/reviewers"): REVIEW_ACT,  # AA-1368: picker
     **{("POST", "/admin/review-queue/{review_id}/" + a): REVIEW_ACT  # AA-845 claims/label; AA-1368 assign (below)
        for a in ("reject", "dismiss", "supersede", "claims/label")}, ("POST", "/admin/review-queue/assign"): REVIEW_ACT,
-    ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE, ("POST", "/admin/review-queue/{review_id}/sentences/plan"): CONTENT_WRITE,  # noqa: E501  AA-1409: admins (they set expire_live_days); AA-1428: a preview, writes nothing
+    ("POST", "/admin/review-queue/{review_id}/reopen"): SETTINGS_WRITE,  # AA-1409: admins (they set expire_live_days)
+    ("POST", "/admin/review-queue/{review_id}/sentences/plan"): CONTENT_WRITE,  # AA-1428: a preview, writes nothing
     ("POST", "/admin/review-queue/approve-batch"): any_of(CONTENT_PUBLISH, REVIEW_ACT),  # AA-1410: would-publish rows
     ("PATCH", "/admin/tours/{tour_id}/country"): CONTENT_WRITE, ("PATCH", "/admin/tours/{tour_id}/raw"): CONTENT_WRITE,
     ("PATCH", "/admin/tours/{tour_id}/generated/{content_id}"): CONTENT_WRITE,
@@ -662,8 +663,7 @@ POLICY: dict[tuple[str, str], Any] = {
     ("GET", "/admin/platform/apps"): OPS_READ, ("GET", "/admin/platform/apps/{app_id}"): OPS_READ,
     ("GET", "/admin/platform/apps/crm/jobs"): OPS_READ,  # AA-936: CRM jobs (crm.ops.v1), staff token relayed
     ("GET", "/admin/platform/audit"): AUDIT_READ, ("GET", "/admin/platform/audit/verify"): AUDIT_READ,
-    ("GET", "/admin/platform/cost"): SPEND_READ,
-    ("GET", "/admin/platform/infra"): OPS_READ,
+    ("GET", "/admin/platform/cost"): SPEND_READ, ("GET", "/admin/platform/infra"): OPS_READ,
     # ── admin_crm_console (AA-941, CRM-13a S-01) — the partner CRM's L1 console, relayed with the staff member's own
     # Cognito token; the CRM re-checks its own groups (cis-admin / crm-platform-admin read, crm-platform-admin writes).
     # AA-1035 R2 close-out (root ADR 0019 d4): the desk roles read the CRM L1 console of their book. CIS scopes the

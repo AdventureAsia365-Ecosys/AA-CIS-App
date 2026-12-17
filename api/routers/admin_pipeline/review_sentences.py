@@ -11,10 +11,12 @@
 """
 from __future__ import annotations
 
+import asyncio
+import json
 from typing import Any, Optional
 
 from fastapi import Header, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from api.routers.admin import verify_admin_secret
 from api.routers.admin_pipeline._publish import MASTER_TENANT_ID, attest_inputs
@@ -34,11 +36,32 @@ class SentencePlace(BaseModel):
     item: Optional[int] = Field(None, ge=0)
 
 
+MAX_TEXT_CHARS = 120_000   # technical-constant: the whole text of one tour page is far below this; the plan is CPU work
+MAX_LIST_ITEMS = 200       # technical-constant: highlights / keywords of one page
+
+
+def _size(value: Any) -> int:
+    if isinstance(value, str):
+        return len(value)
+    if isinstance(value, list):
+        if len(value) > MAX_LIST_ITEMS:
+            raise ValueError(f"a list holds at most {MAX_LIST_ITEMS} items")
+        return sum(_size(v) for v in value)
+    return len(json.dumps(value, default=str))
+
+
 class SentencePlanBody(BaseModel):
     place: SentencePlace
     sentence: str = Field(..., min_length=1, max_length=4000)
-    fields: dict[str, Any]
+    fields: dict[str, Any] = Field(..., max_length=40)
     take: Optional[list[str]] = Field(None, max_length=200)
+
+    @field_validator("fields")
+    @classmethod
+    def _not_too_big(cls, v: dict[str, Any]) -> dict[str, Any]:
+        if sum(_size(x) for x in v.values()) > MAX_TEXT_CHARS:
+            raise ValueError(f"the text is longer than {MAX_TEXT_CHARS} characters")
+        return v
 
 
 @router.post("/review-queue/{review_id}/sentences/plan",
@@ -59,7 +82,9 @@ async def admin_plan_sentence_cut(review_id: str, body: SentencePlanBody, reques
             raise HTTPException(status_code=404, detail="review not found")
         source, _words, _country = await attest_inputs(conn, tour_id)
     try:
-        out = sentence_cut.plan(body.fields, source, body.place.model_dump(), body.sentence, body.take)
+        # pure CPU work (regexes over the page): off the event loop
+        out = await asyncio.to_thread(sentence_cut.plan, body.fields, source, body.place.model_dump(), body.sentence,
+                                      body.take)
     except sentence_cut.SentenceGone as e:
         raise HTTPException(status_code=404, headers={"X-Error-Code": "sentence_gone"},
                             detail={"code": "sentence_gone", "message": str(e)})

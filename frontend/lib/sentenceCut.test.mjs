@@ -11,7 +11,9 @@
 //      showing it, or puts an edit on another day;
 //   7. several removals before one save: every place to edit stays listed until it is done, a day's title included, Undo
 //      goes back one at a time, and a removal the person took back in the text itself is no removal any more;
-//   8. every text is there in both languages, carries no issue id and never says that every place was found.
+//   8. every text is there in both languages, carries no issue id and never says that every place was found;
+//   9. the preview's footer: a sentence that cannot go puts nothing in, any ticked sentence about a fee asks twice, and
+//      the ticked sentences are what the save's audit row names.
 // Invented text only. Run: npm run test:unit.
 
 import assert from "node:assert/strict";
@@ -19,7 +21,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  bothTexts, columnValue, editorFields, inText, openBoxes, openTodos, placeNow, putBack, putSlots, rebase, textWithCuts,
+  asksTwice, bothTexts, columnValue, cutNotes, editorFields, footerState, inText, openBoxes, openTodos, placeNow, putBack, putSlots, rebase, textWithCuts,
   undoable, untouched,
 } from "./sentenceCut.ts";
 import { PREAMBLE } from "./reviewDays.ts";
@@ -337,4 +339,23 @@ test("8. the texts", () => {
   // the same in both languages: an answer about riding names its place
   assert.match(texts, /policy: "This sentence is about elephant riding\. Answer it in the elephant riding finding\."/);
   assert.doesNotMatch(texts, /all places|every place|no other place|nowhere else|tất cả các chỗ|mọi chỗ|không còn chỗ nào/i);
+});
+
+const change = (id, o = {}) => ({ id, field: "aa_summary", day_index: null, item: null, start: 0, end: 3, old: `S${id}.`,
+  match: "same", shared: [], sensitive: [], ticked: false, problem: null, ...o });
+
+test("9. the footer and the audit of a preview", () => {
+  const plan = (changes) => ({ changes, results: [], known: [] });
+  const blocked = plan([change("t", { match: "target", problem: "only_sentence" }), change("c", { ticked: true })]);
+  assert.equal(footerState(blocked, true).kind, "blocked");
+  assert.equal(footerState(plan([change("t", { match: "target" })]), false).kind, "nothing");
+  const fee = plan([change("t", { match: "target", ticked: true }), change("c", { ticked: true, sensitive: ["fee"] })]);
+  assert.ok(asksTwice(fee));
+  assert.deepEqual(footerState(fee, false), { kind: "confirm", n: 2 });
+  assert.deepEqual(footerState(fee, true), { kind: "ready", n: 2 });
+  const plain = plan([change("t", { match: "target", ticked: true }), change("c", { sensitive: ["fee"] })]);
+  assert.ok(!asksTwice(plain));                         // a sentence about a fee that is not ticked asks nothing
+  assert.deepEqual(footerState(plain, false), { kind: "ready", n: 1 });
+  assert.deepEqual(cutNotes(fee).map((c) => c.sentence), ["St.", "Sc."]);
+  assert.deepEqual(Object.keys(cutNotes(fee)[0]).sort(), ["day_index", "field", "item", "sentence"]);
 });

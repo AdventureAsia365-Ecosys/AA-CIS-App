@@ -16,7 +16,7 @@ import { FIELD } from "./messages";
 import { C, CP, CS } from "./sentenceCut.messages";
 import type { SentenceCut } from "./useSentenceCut";
 import { wordDiff } from "@/lib/reviewWorkspace";
-import { textWithCuts, type CutChange, type CutPlace, type CutPlan, type CutResult } from "@/lib/sentenceCut";
+import { asksTwice, footerState, textWithCuts, type CutChange, type CutPlace, type CutPlan, type CutResult } from "@/lib/sentenceCut";
 
 const NOTE = { fontSize: TYPE.caption, color: K.muted, margin: 0, lineHeight: 1.5 } as const;
 /** The fields a person reads again after a cut: the source check never reads the last two. */
@@ -128,15 +128,18 @@ function Others({ plan, fields, ticked, byHand, onTick, onHand }: {
   );
 }
 
-/** The sentence itself: why it cannot go, or the second question about a text a traveller may need. */
-function Target({ c, sure, onSure }: { c: CutChange; sure: boolean; onSure: (on: boolean) => void }) {
+/** The sentence itself: why it cannot go, or the second question about a text a traveller may need (this sentence or
+ * any other ticked one). */
+function Target({ plan, sure, onSure }: { plan: CutPlan; sure: boolean; onSure: (on: boolean) => void }) {
   const t = useT(C);
   const problem = useT(CP);
   const about = useSensitive();
+  const c = plan.changes[0];
   if (c.problem) return <Callout tone="warning">{problem(c.problem)}</Callout>;
-  if (!c.sensitive.length) return null;
+  if (!asksTwice(plan)) return null;
+  const codes = [...new Set(plan.changes.filter((x) => x.ticked).flatMap((x) => x.sensitive))];
   return (
-    <Callout tone="warning" title={t("sensitive", about(c.sensitive))}>
+    <Callout tone="warning" title={t(c.sensitive.length ? "sensitive" : "sensitiveTicked", about(codes))}>
       <Checkbox checked={sure} onChange={(e) => onSure(e.target.checked)} label={t("sensitiveOk")} />
     </Callout>
   );
@@ -151,11 +154,12 @@ function flipped(s: Set<string>, id: string): Set<string> {
 /** Why "Put into the text" is not ready, or how many sentences go. */
 function useFooterLine(plan: CutPlan | undefined, sure: boolean): { line: string; ready: boolean } {
   const t = useT(C);
+  const problem = useT(CP);
   if (!plan) return { line: "", ready: false };
-  const n = plan.changes.filter((c) => c.ticked).length;
-  if (n === 0) return { line: t("nothing"), ready: false };
-  const asks = plan.changes[0].ticked && plan.changes[0].sensitive.length > 0;
-  return asks && !sure ? { line: t("confirmFirst"), ready: false } : { line: t("applyCount", n), ready: true };
+  const { kind, n } = footerState(plan, sure);
+  if (kind === "blocked") return { line: problem(plan.changes[0].problem!), ready: false };
+  if (kind === "nothing") return { line: t("nothing"), ready: false };
+  return kind === "confirm" ? { line: t("confirmFirst"), ready: false } : { line: t("applyCount", n), ready: true };
 }
 
 function Body({ cut }: { cut: SentenceCut }) {
@@ -183,7 +187,7 @@ function Body({ cut }: { cut: SentenceCut }) {
         )}
         {plan && !isError && (
           <>
-            <Target c={plan.changes[0]} sure={sure} onSure={setSure} />
+            <Target plan={plan} sure={sure} onSure={setSure} />
             <Results plan={plan} />
             <Others plan={plan} fields={cut.fields} ticked={cut.ticked} byHand={byHand} onTick={cut.tick}
               onHand={(id) => setByHand((s) => flipped(s, id))} />

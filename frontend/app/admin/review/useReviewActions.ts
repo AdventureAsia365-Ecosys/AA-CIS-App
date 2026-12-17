@@ -10,6 +10,7 @@ import { ApiError, useT, useToast } from "../../_kit";
 import { D } from "./days.messages";
 import { fetchReviewFindings, pollJob, publishCheckedDraft, publishReview, saveReviewDraft, startRevalidate } from "./reviewApi";
 import type { ReviewWorkspace } from "@/lib/reviewDays";
+import type { CutNote } from "@/lib/sentenceCut";
 
 export type Busy = "save" | "publish" | "checks" | null;
 
@@ -24,10 +25,10 @@ export function useReviewActions(ws: ReviewWorkspace, onChanged: () => Promise<v
 
   /** AA-1428: `onStale` handles a save that met another person's (409 stale_fields: nothing was saved). */
   async function save(fields: Record<string, unknown>, reason: string, shas?: Record<string, string>,
-    onStale?: (e: ApiError) => Promise<void>): Promise<boolean> {
+    onStale?: (e: ApiError) => Promise<void>, cuts?: CutNote[]): Promise<boolean> {
     setBusy("save");
     try {
-      await saveReviewDraft(ws.tour_id, ws.version.version_num, fields, reason, shas);
+      await saveReviewDraft(ws.tour_id, ws.version.version_num, fields, reason, shas, cuts);
       toast.success(t("saved"));
       await onChanged();
       return true;
