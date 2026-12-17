@@ -115,7 +115,8 @@ def _job_pool():
 def test_the_kind_is_due_again_only_after_the_old_task_is_gone():
     kind = registry.get_kind("recompute")
     assert kind.release_delay_seconds == rc.RELEASE_DELAY_SECONDS == registry.WORKER_STOP_TIMEOUT_SECONDS == 120
-    assert kind.concurrency == 1 and kind.expected_seconds == rc.EXPECTED_SECONDS == rc.LOCK_MAX_WAIT_SECONDS
+    assert kind.concurrency == 1 and kind.expected_seconds == rc.EXPECTED_SECONDS == 3600
+    assert rc.lock_max_wait_seconds() == 2 * rc.EXPECTED_SECONDS      # stuck = overdue (cis.ops.jobs_overdue_factor)
     # a3_atomize reads the same constant (one number for the ECS stopTimeout)
     assert registry.get_kind("a3_atomize").release_delay_seconds == a3_atomize_job.RELEASE_DELAY_SECONDS == 120
 
@@ -187,7 +188,7 @@ async def test_a_tour_and_a_platform_job_share_the_one_lock(locks):
 
 @pytest.mark.asyncio
 async def test_the_lock_context_still_times_out_a_long_wait(locks, monkeypatch):
-    monkeypatch.setattr(rc, "LOCK_MAX_WAIT_SECONDS", 0.05)
+    monkeypatch.setattr(rc, "lock_max_wait_seconds", lambda: 0.05)
     async with rc.recompute_lock():
         with pytest.raises(RecomputeLockTimeout, match=f"^{LOCK_TIMEOUT}: "):
             async with rc.recompute_lock():
@@ -197,9 +198,9 @@ async def test_the_lock_context_still_times_out_a_long_wait(locks, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_lock_busy_past_the_window_is_a_lock_timeout(locks):
-    """S282: an attempt that has found the lock busy for LOCK_MAX_WAIT_SECONDS across its reschedules gives up."""
+    """S282: an attempt that has found the lock busy for lock_max_wait_seconds() across its reschedules gives up."""
     plat = AsyncMock()
-    since = (datetime.now(timezone.utc) - timedelta(seconds=rc.LOCK_MAX_WAIT_SECONDS + 5)).isoformat()
+    since = (datetime.now(timezone.utc) - timedelta(seconds=rc.lock_max_wait_seconds() + 5)).isoformat()
     ctx = _ctx({"scope": "platform", "reason": "r"})
     ctx.job.progress = {"lock_busy": {"attempt": 1, "since": since}}
     async with rc.recompute_lock():

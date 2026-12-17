@@ -6,7 +6,7 @@ also run inside the API process (started from the FastAPI lifespan) for local/de
 default/stray API deploy runs a second worker against shared.job.
 
 Lifecycle of one job:
-  claim (lease) -> heartbeat every `heartbeat_seconds` -> handler returns   -> succeeded
+  claim (lease) -> renewed every `heartbeat_seconds`   -> handler returns   -> succeeded
                                                          raises BudgetExceeded -> stopped_budget
                                                          raises                -> retry w/ backoff or failed
   admin cancel  -> the heartbeat sees cancel_requested -> handler task cancelled -> cancelled
@@ -14,6 +14,7 @@ Lifecycle of one job:
                    (AA-993 G1: `JOB_WORKER_GRACE_SECONDS`; a release during a deploy does not count toward
                    queue.MAX_RELEASES; the kind's `release_delay_seconds` delays the re-claim)
   worker dies   -> lease expires -> reaper (any worker) re-queues or fails the job
+The service worker renews its leases from a thread of their own (AA-1428, shared/jobs/lease.py).
 """
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ from shared.llm_client.tenant_budget import approval_stop_in
 from shared.pg_connection import StableSavepointConnection
 from shared.sentry_init import release  # AA-884: APP_GIT_SHA of this image, written to shared.job_worker
 
-from . import lanes, queue
+from . import lanes, lease, queue
 from .registry import (
     HANDLED_FAILURES, RESCHEDULE_MAX_COUNT, JobContext, NonRetryable, Reschedule, kinds, run_terminal_hook,
 )
@@ -178,7 +179,7 @@ class Worker:
     def __init__(self, pool, *, worker_id: Optional[str] = None, poll_seconds: float = 5.0,
                  lease_seconds: int = 90, heartbeat_seconds: float = 20.0,
                  reap_every_seconds: float = 30.0, grace_seconds: float = 20.0,
-                 max_parallel: int = 4, resources: Optional[dict] = None):
+                 max_parallel: int = 4, resources: Optional[dict] = None, lease_connect=None):
         self.pool = pool
         self.resources = resources or {}
         self.worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
@@ -188,6 +189,8 @@ class Worker:
         self.reap_every_seconds = reap_every_seconds
         self.grace_seconds = grace_seconds
         self.max_parallel = max_parallel
+        self.leases = lease.for_worker(pool, self.worker_id, lease_connect, lease_seconds=lease_seconds,
+                                       heartbeat_seconds=heartbeat_seconds)   # AA-1428
         self._stopping = asyncio.Event()
         self._running: dict[str, asyncio.Task] = {}
         self._running_kinds: dict[str, str] = {}   # job id -> kind (background group cap, AA-712)
@@ -249,7 +252,7 @@ class Worker:
             reaped = None
             try:
                 if loop.time() - last_reap >= self.reap_every_seconds:
-                    reaped = await queue.reap(self.pool)
+                    reaped = await queue.reap(self.pool, worker_id=self.worker_id, running=list(self._running))
                     if reaped["requeued"] or reaped["failed"]:
                         logger.warning("job_reaped", **reaped)
                     for job_id in reaped["failed"]:
@@ -365,7 +368,7 @@ class Worker:
                 caps = capacity.without_held(caps, held)
             if not caps:
                 break
-            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds)
+            job = await queue.claim(self.pool, self.worker_id, caps, self.lease_seconds, exclude=list(self._running))
             if job is None:
                 break
             task = asyncio.create_task(self._execute(job), name=f"job:{job.kind}:{job.id}")
@@ -435,31 +438,25 @@ class Worker:
         # AA-1025 H2: and the job's kind, so each LLM call reserves its tokens on its line (capacity.KIND_LINES).
         # AA-1058: and the tour / content piece the payload names, so every ledger row of the job carries them.
         # AA-1126 G4: and the payload's cap_usd, the hard cap of a capped run (run_cap: S1 rewrite, eval, ad-hoc).
+        held = self.leases.hold(job, kind)
         with call_log.bind_job(job.id), call_log.bind_tenant(job_tenant_id(job.payload)), \
                 call_log.bind_attribution(**job_attribution(job.payload)), \
                 capacity.bind_kind(job.kind), run_cap.bind_payload(job.payload), _degraded_collect() as degraded_box:
             handler_task = asyncio.create_task(kind.handler(ctx))
         cancelled_by_admin = False
         try:
-            while True:
-                done, _ = await asyncio.wait({handler_task}, timeout=self.heartbeat_seconds)
-                if done:
-                    break
-                owned, cancel = await queue.heartbeat(self.pool, job.id, self.worker_id,
-                                                      self.lease_seconds)
-                if not owned:  # the reaper took it (lease lost) — stop, someone else owns it now
+            ended = await self.leases.watch(held, handler_task)
+            if ended is not None:
+                cancelled_by_admin = ended == lease.CANCEL
+                if not cancelled_by_admin:   # the reaper took it: stop, someone else owns it now
                     log.warning("job_lease_lost")
-                    handler_task.cancel()
-                    await asyncio.gather(handler_task, return_exceptions=True)
-                    return
-                if cancel:
-                    cancelled_by_admin = True
-                    handler_task.cancel()
-                    await asyncio.gather(handler_task, return_exceptions=True)
+                handler_task.cancel()
+                await asyncio.gather(handler_task, return_exceptions=True)
+                if cancelled_by_admin:
                     await queue.mark_cancelled(self.pool, job.id, self.worker_id, ctx.cost_usd)
                     await run_terminal_hook(self.pool, job.id)
                     log.info("job_cancelled")
-                    return
+                return
             result = _degraded_result(handler_task.result() or ctx.result, degraded_box)
             await queue.complete(self.pool, job.id, self.worker_id, result,
                                  round(ctx.cost_usd, 6))
@@ -514,6 +511,8 @@ class Worker:
             log_job_failed(log, e, next_status=status, reason=reason)
             if status == "failed":
                 await run_terminal_hook(self.pool, job.id)
+        finally:
+            self.leases.drop(held)      # nothing renews the row once this wrapper is gone
 
     async def _newer_worker_alive_safe(self) -> bool:
         """AA-993 G1 — is a worker of a newer task revision alive (this task is being replaced by a deploy)?
@@ -763,10 +762,10 @@ async def _main() -> None:
     # from it; a background refresh every 30 s (off under ENVIRONMENT=test).
     from shared import settings as platform_settings
     settings_refresh_task = platform_settings.start_refresher(pool)
-    worker = Worker(pool, max_parallel=max_parallel, grace_seconds=grace_seconds, resources={"redis": redis})
+    worker = Worker(pool, max_parallel=max_parallel, grace_seconds=grace_seconds, resources={"redis": redis},
+                    lease_connect=lease.connect)
     logger.info("job_worker_config", max_parallel=max_parallel, monitor_slots=slots - max_parallel,
-                executor_threads=2 * slots,
-                grace_seconds=grace_seconds)
+                executor_threads=2 * slots, grace_seconds=grace_seconds)
     # AA-919 (WM-18 scope 5): a deploy can change the gate taxonomy (services/quality/registry.TAXONOMY_VERSION): flag
     # the active writing-memory releases whose fingerprint no longer matches (they keep serving). Never fails the start.
     # AA-900 W0: the writers run here, so this process's env is the writers' (config_fp mode_flags is compared only
@@ -794,6 +793,7 @@ async def serve(worker: Worker, signals: tuple = (signal.SIGTERM, signal.SIGINT)
     finally:
         for sig in signals:
             loop.remove_signal_handler(sig)
+        worker.leases.stop()     # renewed until every job was released
 
 
 if __name__ == "__main__":
