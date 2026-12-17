@@ -147,8 +147,8 @@ async def test_a_run_nobody_stops_scores_every_market():
 
 
 def test_a_large_catalogue_is_scored_in_seconds_not_minutes():
-    """6,000 Segments x 24,000 rows took ~20 s per market on a laptop (the full scan), hours-long at half a vCPU with
-    other jobs beside it. A wide bound: it fails on a return to the scan, not on a slow CI machine."""
+    """6,000 Segments x 24,000 rows: ~20 s of CPU per market with the full scan on a laptop core, ~0.1 s with the index.
+    A wide bound: it fails on a return to the scan, not on a slow CI machine."""
     r = random.Random(5)
     names = [f"Zar{i}vok" for i in range(3000)]
     rows = [(f"{r.choice(names).lower()} {r.choice(names).lower()} tour", m, i)
