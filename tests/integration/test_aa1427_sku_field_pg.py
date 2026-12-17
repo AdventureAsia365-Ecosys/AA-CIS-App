@@ -92,7 +92,10 @@ async def test_set_one_stores_the_sku_refuses_a_taken_one_and_needs_a_reason_to_
     assert e.value.code == "reason_required" and await _sku(conn, a) == "ZQF-01"
 
     out = await S.set_one(pool, a, "ZQF-02", reason="Folder sheet says 02", actor="admin:test")
-    assert out["previous_sku"] == "ZQF-01" and (await _audits(conn, a))[-1]["reason"] == "Folder sheet says 02"
+    assert out["previous_sku"] == "ZQF-01"
+    # one transaction: every audit row has the same created_at, so the rows are compared as a set
+    assert {(d["sku"], d["previous_sku"], d["reason"]) for d in await _audits(conn, a)} == {
+        ("ZQF-01", None, None), ("ZQF-02", "ZQF-01", "Folder sheet says 02")}
 
 
 @pytest.mark.asyncio
