@@ -233,3 +233,23 @@ for (const [lang, width, height] of [["en", 1440, 900], ["vi", 1440, 900], ["en"
     await look("removed");
   });
 }
+
+test("another sentence never shows the preview of the last one", async ({ page }) => {
+  let wait: (() => void) | null = null;
+  await reviewApi(page);
+  await open(page);
+  await removeOn(page, 1);
+  await expect(dialog(page).locator("del").first()).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await page.route(`**/api/admin/review-queue/${REVIEW_ID}/sentences/plan`, async (r) => {
+    await new Promise<void>((go) => { wait = go; });
+    await r.fulfill({ status: 404, json: { detail: { code: "sentence_gone", message: "x" } } });
+  });
+  await card(page, PATH).getByRole("button", { name: "Remove this sentence" }).click();
+  await expect(dialog(page)).toContainText("Looking at the text…");
+  await expect(dialog(page).locator("del")).toHaveCount(0);
+  await expect.poll(() => wait !== null).toBe(true);
+  wait!();
+  await expect(dialog(page)).toContainText("Could not prepare the change.");
+  await expect(dialog(page).getByRole("button", { name: "Put into the text" })).toBeDisabled();
+});

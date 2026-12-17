@@ -4,7 +4,7 @@
 // the edits of the page only. "Save draft" then stores everything in one save. Undo gives the text back, unless the
 // person typed in it since.
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useT, useToast } from "../../_kit";
 import { planSentenceCut } from "./reviewApi";
@@ -38,7 +38,9 @@ export function useSentenceCut(ws: ReviewWorkspace, ed: WorkspaceEdits, goTo: Re
   const plan = useQuery({
     queryKey: ["sentence-cut", ws.review_id, ask?.n, take],
     queryFn: () => planSentenceCut(ws.review_id, ask!.place, ask!.sentence, ask!.fields, take),
-    enabled: ask !== null, placeholderData: keepPreviousData, retry: false, gcTime: 0,
+    // a tick keeps the preview on screen until the new one is there; another sentence never shows the last one's
+    enabled: ask !== null, retry: false, gcTime: 0,
+    placeholderData: (last, q) => (q?.queryKey[2] === ask?.n ? last : undefined),
   });
 
   function open(f: ReviewFinding) {

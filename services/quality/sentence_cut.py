@@ -10,9 +10,9 @@ piece would leave "The church of St.". A paragraph of one sentence goes with the
 What is never cut (``problem``)
 -------------------------------
 ``policy`` elephant riding (its own finding answers it), ``fact_line`` ("Meals: ...", "Overnight: ..."), ``title`` (a
-name or a heading is edited, not cut), ``only_sentence`` (the field would be empty), ``day_prose`` (the day would keep no
-text), ``highlights_min``, ``seo_meta`` (too short, or no longer a sentence). Each is read on the page with every other
-ticked cut already in it, so two cuts that are fine alone cannot empty a day together.
+name or a heading is edited, not cut), ``only_sentence`` (the field would be empty), ``day_prose`` (the day would keep
+no text), ``highlights_min``, ``seo_meta`` (too short, or no longer a sentence). Each is read on the page with every
+other ticked cut already in it, so two cuts that are fine alone cannot empty a day together.
 
 What needs a second look (``sensitive``)
 ----------------------------------------
@@ -23,8 +23,8 @@ Other places
 ------------
 ``same``: the same sentence (spacing and case aside), ticked. ``fact``: the same figure with the same noun ("12 km" is
 not "12 rooms"), the same year, or the same name, and only one the source does not have; never ticked, the same year can
-be another fact. This finds words, not meaning: "130 years old" is not found from "built in 1893", so the page always asks
-the person to read the other fields too, and never says that every place was found.
+be another fact. This finds words, not meaning: "130 years old" is not found from "built in 1893", so the page always
+asks the person to read the other fields too, and never says that every place was found.
 """
 from __future__ import annotations
 
@@ -130,8 +130,8 @@ def slots_of(fields: Mapping[str, Any]) -> list[Slot]:
 
 
 def cut(text: str, start: int, end: int) -> tuple[str, int]:
-    """(``text`` without ``start``..``end``, where the cut was). A line with nothing else goes whole, with the blank line
-    it would leave; inside a line one space stays between the neighbours."""
+    """(``text`` without ``start``..``end``, where the cut was). A line with nothing else goes whole, with the
+    blank line it would leave; inside a line one space stays between the neighbours."""
     head, tail = text[:start], text[end:]
     line = head[head.rfind("\n") + 1:]
     if not line.strip(" \t-•*") and not tail.split("\n", 1)[0].strip():
@@ -316,7 +316,7 @@ def plan(fields: Mapping[str, Any], source: Mapping[str, Any], place: Mapping[st
     """What removing ``sentence`` at ``place`` does to the page ``fields`` (the text in the editor, unsaved edits
     included): {changes, results}. ``take``: the ids ticked (None: the sentence itself and its plain copies).
 
-    A change: its place, ``old``, ``match``, ``shared``, ``sensitive``, ``ticked`` and ``problem`` when it cannot be cut.
+    A change: its place, ``old``, ``match``, ``shared``, ``sensitive``, ``ticked``, ``problem`` (why it cannot be cut).
     A result: one changed text box with ``before`` / ``after`` and the ``leaning`` sentences. Raises SentenceGone."""
     page = Page(fields, source.get("country"))
     target = page.target(place, sentence)
