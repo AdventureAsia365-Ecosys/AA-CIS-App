@@ -9,7 +9,8 @@ preview and the Commit of one file report the same outcome. Four lists:
              with ``deleted_at``: almost the same as a deleted tour)
   blocked    skipped: not written and not held (``duplicate_in_file``, ``empty_itinerary``, ``duplicate_of_existing``,
              ``not_a_tour``, ``thin_itinerary``, ``missing_name``)
-  warnings   the ready rows with a missing field
+  warnings   the ready rows with a missing field, and (AA-1427) the ready rows whose SKU is refused because another
+             active tour or an earlier row of the file has it (reason ``sku_shared``: written without the SKU)
 """
 from __future__ import annotations
 
@@ -106,12 +107,21 @@ async def _kept_out(conn: Any, tenant_id: str, row: dict, seen: set, near: Any, 
     return None
 
 
+def refused_label(row: dict) -> str:
+    from services.content_workspace.sku import row_label
+
+    return f"another row of this file, {row_label(row)}"
+
+
 async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: dict[int, Any],
                        near_dups: Any) -> UploadPreview:
     """Sort the parsed ``rows`` into the four lists. ``jev_by_row``: row index -> its Jev verdict (rows with an
     itinerary only); ``near_dups``: a services/ingestion/near_duplicate.py Checker of the same connection."""
+    from services.content_workspace.sku import normal as sku_normal, upload_refusal
+
     out = UploadPreview()
     seen: set = set()
+    skus: dict[str, str] = {}
     for i, row in enumerate(rows):
         jev = jev_by_row.get(i)
         near = await near_dups.check(row)
@@ -123,7 +133,14 @@ async def preview_rows(conn: Any, tenant_id: str, rows: list[dict], jev_by_row: 
         near_dups.accept(row)
         missing = [f for f in EXPECTED_FIELDS if not row.get(f)]
         notes = _jev_notes(row, jev)
-        out.ready.append(_ready_tour(row, missing, notes + ([near.note()] if near.note() else [])))
+        refused = await upload_refusal(conn, row, skus)
+        if refused is None and sku_normal(row.get("sku")):
+            skus[sku_normal(row.get("sku"))] = refused_label(row)
+        shown = {**row, "sku": None} if refused else row
+        out.ready.append(_ready_tour(shown, missing, notes + ([near.note()] if near.note() else [])))
+        if refused:
+            out.warnings.append(_entry(row, "sku_shared", refused["message"], sku=refused["sku"],
+                                       holder=refused["holder"]))
         if missing:
             out.warnings.append(_entry(row, "missing_fields", f"Missing fields: {', '.join(missing)}",
                                        missing_fields=missing, jev_notes=notes))

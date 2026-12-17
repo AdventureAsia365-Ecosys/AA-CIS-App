@@ -805,6 +805,9 @@ POLICY: dict[tuple[str, str], Any] = {
     ("PUT", "/admin/content-workspace/tours/{tour_id}/facts"): CONTENT_WRITE,
     ("POST", "/admin/content-workspace/tours/{tour_id}/tripplanner-preview"): CONTENT_WRITE,
     ("POST", "/admin/content-workspace/supplier-links/apply-suggestions"): CONTENT_PUBLISH,
+    # AA-1427: the tour SKU (editor field and the missing-SKU list); refusals and the reason in the service
+    ("PUT", "/admin/content-workspace/tours/{tour_id}/sku"): CONTENT_WRITE,
+    ("POST", "/admin/content-workspace/skus"): CONTENT_WRITE,
 }
 
 # POLICY entries whose route is not on main yet: (method, route) -> the change that adds it. The route-policy test

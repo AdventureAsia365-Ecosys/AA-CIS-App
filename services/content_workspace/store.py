@@ -137,7 +137,7 @@ _TOUR_SQL = """
            rt.duration, rt.group_size, rt.inclusions, rt.exclusions, rt.best_time_to_go, rt.country,
            rt.country_iso2::text AS country_iso2, rt.provider, rt.supplier_id::text AS supplier_id, rt.entry_origin,
            rt.manual_facts::text AS manual_facts, rt.source_status::text AS source_status, rt.deleted_at,
-           rt.ingest_at, (COALESCE(rt.source_group_id, rt.tour_id))::text AS catalog_key,
+           rt.ingest_at, (COALESCE(rt.source_group_id, rt.tour_id))::text AS catalog_key, rt.sku,
            pt.master_status::text AS master_status, pt.deleted_at AS master_deleted_at, pt.published_at,
            pt.human_lock_at
       FROM silver_aa_internal.raw_tours rt
@@ -385,6 +385,8 @@ async def read_tour(pool, tour_id: str) -> dict:
         "reason_required": manual and published, "facts_draft": facts_draft,
         "facts": {**stored, "country": row["country_iso2"], "supplier_id": row["supplier_id"]},
         "country_name": row["country"], "provider": row["provider"], "supplier": supplier,
+        "sku": live_row.get("sku"),   # AA-1427: the SKU field (PUT /tours/{id}/sku), any active tour
+        "active": live_row.get("source_status") == "active" and live_row.get("deleted_at") is None,
         "checklist": items, "completeness": F.completeness(items), "has_draft": has_draft,
         "published_at": _iso(row["published_at"]), "locked": row["human_lock_at"] is not None,
         "from_price": await _from_price(pool, row["catalog_key"]), "limits": lim.as_dict(),

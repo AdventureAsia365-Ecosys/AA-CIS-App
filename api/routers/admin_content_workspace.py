@@ -30,6 +30,14 @@ AA-Booking, and link the old tours whose supplier is only the sheet's text.
   POST /admin/content-workspace/supplier-links/apply-suggestions
                                                               link the suggested matches (DRY RUN first)
                                                                                                content.publish
+  GET  /admin/content-workspace/skus                          AA-1427: the active tours without a SKU, the SKUs two
+                                                              or more tours share (conflicts), or all, with counts
+  GET  /admin/content-workspace/skus/check                    may this tour take this SKU? (asked while typing)
+  POST /admin/content-workspace/skus                          set many tours' SKUs (DRY RUN first, one reason)
+                                                                                               content.write
+  PUT  /admin/content-workspace/tours/{tour_id}/sku           the tour editor's SKU field: a SKU another tour has is
+                                                              refused (409 sku_taken), a change needs a reason; the
+                                                              photo match of the country runs again content.write
 
 The wording of a hand-made tour is a draft version like every other tour's (AA-1146): PUT /admin/tours/{id}/draft,
 the re-validation, then POST /admin/tours/{id}/draft/publish, which for a hand-made tour also requires the complete
@@ -54,6 +62,7 @@ from services.content_workspace import impact as IM
 from services.content_workspace import places as P
 from services.content_workspace import policy
 from services.content_workspace import preview as PV
+from services.content_workspace import sku as SKU
 from services.content_workspace import store
 from services.content_workspace import suppliers as S
 
@@ -77,6 +86,29 @@ class ApplyBody(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     dry_run: bool = True
     reason: str = Field(..., min_length=3, max_length=500)
+
+
+class SkuSave(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    sku: Optional[str] = Field(None, max_length=200)          # blank clears it; the format check names the problem
+    reason: Optional[str] = Field(None, max_length=500)
+
+
+class SkuItem(BaseModel):
+    tour_id: str = Field(..., max_length=36)
+    sku: str = Field(..., max_length=200)
+
+
+class SkuBulk(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    # technical-constant: a request size bound (about the whole active catalogue), not a business limit
+    items: list[SkuItem] = Field(..., min_length=1, max_length=2000)
+    reason: str = Field(..., min_length=3, max_length=500)
+    dry_run: bool = True
+
+
+def _sku_raise(e: SKU.SkuError):
+    raise HTTPException(status_code=e.status, detail=e.detail(), headers={"X-Error-Code": e.code})
 
 
 def _raise(e: store.WorkspaceError):
@@ -180,6 +212,35 @@ async def link_tours(request: Request, body: LinkBody):
                                       reason=body.reason.strip(), actor=request_actor(request))
     except store.WorkspaceError as e:
         _raise(e)
+
+
+@router.get("/skus", summary="Tours without a SKU and SKUs two tours share")
+async def sku_report(request: Request, view: str = Query("missing", pattern="^(missing|conflicts|all)$"),
+                     country: Optional[str] = Query(None, pattern="^[A-Za-z]{2}$"), q: str = Query("", max_length=100),
+                     limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)):
+    return await SKU.report(request.app.state.pool, view=view, country=country, q=q, limit=limit, offset=offset)
+
+
+@router.get("/skus/check", summary="May this tour take this SKU?")
+async def sku_check(request: Request, sku: str = Query("", max_length=200),
+                    tour_id: Optional[str] = Query(None, max_length=36)):
+    return await SKU.check(request.app.state.pool, sku, tour_id)
+
+
+@router.post("/skus", summary="Set the SKUs of many tours (DRY RUN first)")
+async def sku_bulk(request: Request, body: SkuBulk):
+    return await SKU.bulk(request.app.state.pool, [i.model_dump() for i in body.items], reason=body.reason,
+                          dry_run=body.dry_run, actor=request_actor(request))
+
+
+@router.put("/tours/{tour_id}/sku", summary="Set a tour's SKU (the tour editor's SKU field)")
+async def save_sku(tour_id: str, request: Request, body: SkuSave):
+    _uuid(tour_id)
+    try:
+        return await SKU.set_one(request.app.state.pool, tour_id, body.sku, reason=body.reason,
+                                 actor=request_actor(request))
+    except SKU.SkuError as e:
+        _sku_raise(e)
 
 
 @router.get("/tours/{tour_id}", summary="A tour in the content workspace")
