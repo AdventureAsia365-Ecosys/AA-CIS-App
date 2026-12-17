@@ -55,7 +55,7 @@ export function ClaimChecks({ reviewId, canLabel, onAnswer }: {
   });
   const label = useMutation({
     mutationFn: (v: { subjectKey: string; unsupported: boolean }) =>
-      onAnswer(v.subjectKey, { unsupported: v.unsupported }),
+      onAnswer([v.subjectKey], { unsupported: v.unsupported }),
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 

@@ -17,7 +17,11 @@ What a Keep may not do
   and an answer that updated 0 rows is an error (``not_stored``).
 * Hide a sentence: a kept one stays in the list (``kept``), with who and when, in every later version.
 * Outlive its meaning: a sentence that opens with "It" or "There" is asked again when the sentence before it changed.
-* Stand in for the elephant-riding confirmation: a sentence with riding has no answer here at all (``policy``).
+* Speak for words nobody read: the checker stops at "St. Mary", so one sentence can be two pieces with a key each. The
+  page sends every key of its card and one answer stamps them all or none; a piece that is still open keeps the sentence
+  open, and a kept piece is asked again when the rest of its sentence changed (``whole``).
+* Stand in for the elephant-riding confirmation: a sentence with riding anywhere in it has no answer here at all
+  (``policy``), also when the riding is in the other piece.
 * Silently replace another person's answer (``other_answer``, 409, until the caller sends ``replace``).
 
 The AI writer does not read these answers: a new run may still cut or reword a kept sentence.
@@ -25,6 +29,7 @@ The AI writer does not read these answers: a new run may still cut or reword a k
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from typing import Any, Iterable, Mapping, Optional
 from uuid import UUID
 
@@ -105,11 +110,37 @@ def answer_view(outcome: Optional[Mapping[str, Any]], names: Mapping[str, str]) 
             "at": outcome.get("at")}
 
 
-def _asked_again(outcome: Optional[Mapping[str, Any]], sentence: str, before: str) -> bool:
-    """Was this sentence kept behind another one than today's, while its first word points back at it?"""
-    told = (outcome or {}).get("before")
-    return bool(kind_of(outcome) == KEPT and told and sentence_text.leans_back(sentence)
-                and _hash(before) not in told)
+def whole_sentences(generated: Mapping[str, Any], unit: Mapping[str, Any]) -> list[tuple[str, int, int]]:
+    """(text, start, end) of the whole sentence around each place of a checked piece, in its field or its day."""
+    text, sentence = gr._as_text(generated.get(unit["field"])), unit["sentence"]
+    texts = [text]
+    if unit["field"] == "itineraries" and unit.get("day") is not None:
+        from services.quality.review_days import split_days
+        days = [d.body for d in split_days(text)[1] if d.first <= unit["day"] <= d.last]
+        texts = [body for body in days if sentence in body] or texts
+    out = []
+    for t in texts:
+        at = t.find(sentence) if sentence else -1
+        while at >= 0:
+            out.append((t, *sentence_text.whole(t, at, at + len(sentence))))
+            at = t.find(sentence, at + 1)
+    return out
+
+
+def _wholes(generated: Mapping[str, Any], unit: Mapping[str, Any]) -> list[str]:
+    """The hashes of those whole sentences."""
+    return list(dict.fromkeys(_hash(t[s:e]) for t, s, e in whole_sentences(generated, unit)))
+
+
+def _asked_again(outcome: Optional[Mapping[str, Any]], unit: Mapping[str, Any], before: str,
+                 generated: Mapping[str, Any]) -> bool:
+    """Was this piece kept behind another sentence than today's, while its first word points back at it, or inside a
+    sentence whose other words are not the ones that were read?"""
+    if kind_of(outcome) != KEPT:
+        return False
+    told, read = outcome.get("before"), outcome.get("whole") or [_hash(unit["sentence"])]
+    return bool((told and sentence_text.leans_back(unit["sentence"]) and _hash(before) not in told)
+                or set(_wholes(generated, unit)) - set(read))
 
 
 async def names_of(conn: Any, ids: Iterable[Any]) -> dict[str, str]:
@@ -154,7 +185,8 @@ def _verdict_code(verdict: Optional[Mapping[str, Any]]) -> Optional[str]:
     return UNCERTAIN if zone == "grey" and p is not None and p < 0.5 else None
 
 
-def _ordered(codes: Iterable[Optional[str]]) -> list[str]:
+def ordered(codes: Iterable[Optional[str]]) -> list[str]:
+    """The codes once each, the strongest reason first."""
     found = {c for c in codes if c}
     return [c for c in STRENGTH if c in found] + sorted(found - set(STRENGTH))
 
@@ -190,14 +222,14 @@ async def doubtful(conn: Any, source: Mapping[str, Any], fields: Mapping[str, An
     for i, (u, v, before) in enumerate(zip(units, found, previous_sentences(generated, units))):
         outcome = (v or {}).get("outcome")
         kind = kind_of(outcome)
-        codes = _ordered([MARKED if kind == UNSUPPORTED else None, stored.get(i), _verdict_code(v)])
+        codes = ordered([MARKED if kind == UNSUPPORTED else None, stored.get(i), _verdict_code(v)])
         if not codes and kind != KEPT:
             continue
         code = codes[0] if codes else UNCERTAIN
         out.append({"field": u["field"], "day": u["day"], "sentence": u["sentence"], "code": code, "codes": codes,
                     "message": MESSAGES.get(code, MESSAGES[NUMBER]), "subject_key": u["subject_key"],
                     "logged": v is not None, "answer": answer_view(outcome, names),
-                    "asked_again": bool(codes) and _asked_again(outcome, u["sentence"], before)})
+                    "asked_again": bool(codes) and _asked_again(outcome, u, before, generated)})
     return out
 
 
@@ -229,34 +261,32 @@ def _current(row: Mapping[str, Any]) -> dict:
     return gr.generated_from_row({f"aa_{f}": row[f"draft_{f}"] for f in gr.GROUNDED_FIELDS})
 
 
-def names_riding(text: str, sentence: str, country: Optional[str]) -> bool:
-    """Does ``sentence``, read where it stands in ``text``, offer elephant riding?"""
+def names_riding(generated: Mapping[str, Any], unit: Mapping[str, Any], country: Optional[str]) -> bool:
+    """Does the whole sentence around a checked piece, read where it stands, offer elephant riding?"""
     from services.quality.elephant_policy import riding_spans
-    at, places = text.find(sentence), []
-    while at >= 0 and sentence:
-        places.append((at, at + len(sentence)))
-        at = text.find(sentence, at + 1)
-    return any(s < end and start < e for s, e, _w in riding_spans(text, country) for start, end in places)
+    return any(s < end and start < e for text, start, end in whole_sentences(generated, unit)
+               for s, e, _w in riding_spans(text, country))
 
 
-def _find(row: Mapping[str, Any], key: str, kind: str) -> tuple[dict, list[str]]:
-    """(the unit, the hashes of the sentences in front of it today) of a key; refuses a sentence that is not there."""
+def _find(row: Mapping[str, Any], key: str, kind: str, undo: bool = False) -> tuple[dict, dict]:
+    """(the unit, what a Keep stores about its place: {before, whole}) of a key; refuses a sentence that is gone."""
     tour, current = gr.tour_from_row(row), _current(row)
     units = gr.review_units(tour, current)
     here = [(u, _hash(b)) for u, b in zip(units, previous_sentences(current, units)) if u["subject_key"] == key]
     if here:
         unit = here[0][0]
-        if kind == KEPT and any(names_riding(gr._as_text(current.get(u["field"])), u["sentence"], tour.get("country"))
-                                for u, _b in here):
+        if kind == KEPT and not undo and any(names_riding(current, u, tour.get("country")) for u, _b in here):
             raise AnswerRefused(409, "policy_sentence", "This sentence offers elephant riding: it is answered by the "
                                                         "elephant riding finding, not by the source check")
-        return unit, list(dict.fromkeys(b for _u, b in here))
+        whole = list(dict.fromkeys(h for u, _b in here for h in _wholes(current, u)))
+        place = {"before": list(dict.fromkeys(b for _u, b in here))}
+        return unit, place if whole == [_hash(unit["sentence"])] else {**place, "whole": whole}
     written = [] if kind == KEPT else gr.review_units(tour, gr.generated_from_row(row))
     unit = next((u for u in written if u["subject_key"] == key), None)
     if unit is None:
         raise AnswerRefused(404, "sentence_gone", "This sentence is not in the text of this review any more: reload "
                                                   "the page")
-    return unit, []
+    return unit, {}
 
 
 def _refuse_other(outcome: Optional[Mapping[str, Any]], kind: str, by: Optional[str], view: Optional[dict]) -> None:
@@ -266,49 +296,76 @@ def _refuse_other(outcome: Optional[Mapping[str, Any]], kind: str, by: Optional[
                         {"answer": view, "asked": kind})
 
 
-def _same(outcome: Optional[Mapping[str, Any]], kind: str, basis: Optional[str], before: list[str]) -> bool:
-    return bool(kind_of(outcome) == kind and (outcome or {}).get("basis") == basis
-                and (kind != KEPT or (outcome or {}).get("before") == before))
+def _same(outcome: Optional[Mapping[str, Any]], kind: str, basis: Optional[str], place: Mapping[str, Any]) -> bool:
+    told = outcome or {}
+    return bool(kind_of(outcome) == kind and told.get("basis") == basis
+                and (kind != KEPT or all(told.get(k) == place.get(k) for k in ("before", "whole"))))
 
 
-async def answer(conn: Any, review_id: str, key: str, *, kind: str, undo: bool = False, basis: Optional[str] = None,
-                 replace: bool = False, by: Optional[str] = None) -> dict:
-    """Store (or take back) one answer in the caller's transaction: {rows_updated, answer}. ``by`` is the admin user id.
-    Raises :class:`AnswerRefused`; nothing is stored then."""
+@dataclass(frozen=True)
+class _Ask:
+    """One answer as it was asked for."""
+    review_id: str
+    kind: str
+    undo: bool
+    basis: Optional[str]
+    replace: bool
+    by: Optional[str]
+
+
+async def _store(conn: Any, ask: _Ask, unit: Mapping[str, Any], place: Mapping[str, Any],
+                 verdict: Optional[Mapping[str, Any]]) -> int:
+    """One key stamped, with its audit row: the rows updated (0: this very answer is already there)."""
     from services.acp_shared.audit_log import write_audit_log
     from shared.llm_client.decide import clear_outcome, record_outcome
-    # two reviewers on one sentence: the second sees what the first stored
-    await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1428))", key)
-    row = await conn.fetchrow(_SENTENCES_SQL, review_id)
-    if row is None:
-        raise AnswerRefused(404, "not_found", "review not found")
-    unit, before = _find(row, key, kind)
-    verdict = (await gr.latest_verdicts(conn, [key])).get((gr.QUESTION, key))
+    key, kind = unit["subject_key"], ask.kind
     if verdict is None:
         raise AnswerRefused(409, "not_logged", "No Jev verdict is logged for this sentence (edited after the source "
                                                "check, or aged out), so there is nothing to label.")
     old = verdict.get("outcome")
     view = answer_view(old, await names_of(conn, [(old or {}).get("by")]))
-    if undo:
+    if ask.undo:
         rows = await clear_outcome(conn, gr.QUESTION, key, SOURCE_OF[kind])
     else:
-        if _same(old, kind, basis, before):
-            return {"rows_updated": 0, "answer": view}
-        if not replace:
-            _refuse_other(old, kind, by, view)
-        extra = {"basis": basis, "before": before} if kind == KEPT else None
-        rows = await record_outcome(conn, gr.QUESTION, key, truth=TRUTH_OF[basis] if kind == KEPT else False,
-                                    source=SOURCE_OF[kind], ref=review_id, by=by, extra=extra)
+        if _same(old, kind, ask.basis, place):
+            return 0
+        if not ask.replace:
+            _refuse_other(old, kind, ask.by, view)
+        rows = await record_outcome(conn, gr.QUESTION, key, truth=TRUTH_OF[ask.basis] if kind == KEPT else False,
+                                    source=SOURCE_OF[kind], ref=ask.review_id, by=ask.by,
+                                    extra={"basis": ask.basis, **place} if kind == KEPT else None)
     if not rows:
         raise AnswerRefused(409, "not_stored", "The answer was not saved: reload the page and try again")
-    await write_audit_log(conn, tenant_id=None, actor=f"admin:{by}" if by else "admin", action=AUDIT[(kind, undo)],
-                          resource_type="review_queue", resource_id=review_id, details={
-                              "subject_key": key, "field": unit["field"], "day": unit["day"], "basis": basis,
-                              "replaced": {k: view[k] for k in ("kind", "by", "at")} if view and not undo else None})
-    now = (await gr.latest_verdicts(conn, [key])).get((gr.QUESTION, key)) or {}
-    return {"rows_updated": rows,
-            "answer": answer_view(now.get("outcome"), await names_of(conn, [by] if by else []))}
+    await write_audit_log(conn, tenant_id=None, actor=f"admin:{ask.by}" if ask.by else "admin",
+                          action=AUDIT[(kind, ask.undo)], resource_type="review_queue", resource_id=ask.review_id,
+                          details={"subject_key": key, "field": unit["field"], "day": unit["day"], "basis": ask.basis,
+                                   "replaced": {k: view[k] for k in ("kind", "by", "at")} if view and not ask.undo
+                                   else None})
+    return rows
+
+
+async def answer(conn: Any, review_id: str, keys: Iterable[str], *, kind: str, undo: bool = False,
+                 basis: Optional[str] = None, replace: bool = False, by: Optional[str] = None) -> dict:
+    """Store (or take back) one answer about one sentence in the caller's transaction: {rows_updated, answer}. ``keys``:
+    every checked piece of the sentence, all answered or none. ``by`` is the admin user id. Raises
+    :class:`AnswerRefused`, which has to roll the transaction back."""
+    keys = list(dict.fromkeys(keys))
+    # two reviewers on one sentence: the second sees what the first stored; one lock order, so there is no deadlock
+    for key in sorted(keys):
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 1428))", key)
+    row = await conn.fetchrow(_SENTENCES_SQL, review_id)
+    if row is None:
+        raise AnswerRefused(404, "not_found", "review not found")
+    found = [_find(row, key, kind, undo) for key in keys]
+    verdicts = await gr.latest_verdicts(conn, keys)
+    ask = _Ask(review_id, kind, undo, basis, replace, by)
+    rows = 0
+    for unit, place in found:
+        rows += await _store(conn, ask, unit, place, verdicts.get((gr.QUESTION, unit["subject_key"])))
+    now = ((await gr.latest_verdicts(conn, keys[:1])).get((gr.QUESTION, keys[0])) or {}).get("outcome")
+    return {"rows_updated": rows, "answer": answer_view(now, await names_of(conn, [(now or {}).get("by")]))}
 
 
 __all__ = ["BACKGROUND", "IN_SOURCE", "KEPT", "UNSUPPORTED", "AnswerRefused", "answer", "answer_view", "doubtful",
-           "grounded", "kind_of", "names_of", "names_riding", "previous_sentences"]
+           "grounded", "kind_of", "names_of", "names_riding", "ordered",
+           "previous_sentences", "whole_sentences"]

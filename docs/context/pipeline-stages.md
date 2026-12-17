@@ -408,7 +408,8 @@
     the whole day or field) and the whole source one click away (`source_fields`). Keep is stored per source + sentence
     in `decision_log.outcome` (`POST .../claims/label` `{kept, basis?}`), so it holds in later versions; a kept sentence
     moves to `kept`, always listed with who and when, and is asked again when it opens with "It" / "There" and the
-    sentence before it changed. No Keep without a stored check row, none for an elephant-riding sentence, another
+    sentence before it changed. A sentence the checker read in two pieces ("St.") is one card; `also` sends its other keys,
+    stored together or not at all. No Keep without a stored check row, none for an elephant-riding sentence, another
     day's copy is asked separately, another person's answer is replaced only on request. A save is the draft
     save with `base_version_num` = the review's version (409 `draft_other_base` against another version's draft) and
     its audit row keeps the before / after text of each changed day (and its heading when the title changed). `POST /admin/review-queue/{id}/publish`

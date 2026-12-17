@@ -9,7 +9,9 @@ what the supplier wrote, POST .../claims/label keeps it or takes the answer back
 4. the same sentence on two days: Keep answers the asked day only;
 5. another person's answer is replaced only on request (409 ``other_answer`` with the name), in both directions;
 6. a sentence of the open draft can be kept, one that left the text is a 404;
-7. an elephant-riding sentence has no answer here, and a Keep never stands in for that confirmation.
+7. an elephant-riding sentence has no answer here, and a Keep never stands in for that confirmation;
+8. a sentence the checker read in two pieces ("St.") is one card: one Keep or Undo stamps both, or neither when one is
+   refused, and riding in one piece refuses the other.
 
 Each test runs in one transaction that is rolled back. Invented names and places only."""
 import json
@@ -50,7 +52,7 @@ async def _staff(conn):
             f"zz-{uid[-2:]}", f"zz-{uid[-2:]}@adventure.asia", name)
 
 
-async def _review(conn, violations=()):
+async def _review(conn, violations=(), summary=SUMMARY):
     await _staff(conn)
     tour_id = uuid.uuid4()
     await conn.execute(
@@ -63,7 +65,7 @@ async def _review(conn, violations=()):
         "'Quillmoor Ferns', 'Three days of ferns and falls', $6, $3, "
         "'[\"Fern gullies\", \"Larkspur falls\", \"Wharf lanes\"]'::jsonb, 'Quillmoor Ferns: three easy days', $4, "
         "'hitl', $5::jsonb) RETURNING id::text", tour_id, MASTER, ITIN, META,
-        json.dumps({"grounding": {"violations": list(violations)}}), SUMMARY)
+        json.dumps({"grounding": {"violations": list(violations)}}), summary)
     review = await conn.fetchval(
         "INSERT INTO silver_aa_internal.review_queue (tour_id, generated_content_id, tenant_id, failure_summary, "
         "review_status) VALUES ($1, $2::uuid, $3, 'codes=UNSUPPORTED_CLAIM', 'pending') RETURNING id::text",
@@ -259,3 +261,40 @@ async def test_a_riding_sentence_is_answered_by_its_own_finding_only(conn):
     assert refused.status_code == 409 and refused.detail["code"] == "policy_sentence"
     assert await _outcome(conn, key) is None
     assert [f["code"] for f in view["findings"] if f["severity"] == "confirm" and f["code"] == "ELEPHANT_RIDING"]
+
+
+@pytest.mark.asyncio
+async def test_a_sentence_in_two_pieces_is_answered_whole(conn):
+    head, tail = "The church of St.", "Orla was built in 1893 by French sailors."
+    _tour, version, review = await _review(conn, summary=f"A gentle walk starts here. {head} {tail}")
+    keys = [await _doubt(conn, version, s) for s in (head, tail)]
+    _view, cards, _kept = await _findings(conn, review)
+    assert [(f["check"]["sentence"], f["check"]["subject_keys"]) for f in cards] == [(f"{head} {tail}", keys)]
+    await _answer(conn, review, keys[0], kept=True)                        # half an answer: the sentence stays open
+    _view, cards, kept = await _findings(conn, review)
+    assert kept == [] and [f["check"]["subject_keys"] for f in cards] == [keys]
+    await _answer(conn, review, keys[0], kept=False)
+
+    await _answer(conn, review, keys[1], user=LEAD, unsupported=True)
+    refused = await _refused(conn, review, keys[0], also=keys[1:], kept=True)
+    assert refused.detail["code"] == "other_answer" and await _outcome(conn, keys[0]) is None       # all or none
+    out = await _answer(conn, review, keys[0], also=keys[1:], kept=True, replace=True)
+    assert out["rows_updated"] == 2 and out["answer"]["by_name"] == "Lan Vo"
+    _view, cards, kept = await _findings(conn, review)
+    assert cards == [] and [f["check"]["sentence"] for f in kept] == [f"{head} {tail}"]
+    assert (await _answer(conn, review, keys[0], also=keys[1:], kept=True))["rows_updated"] == 0
+    assert (await _answer(conn, review, keys[0], also=keys[1:], kept=False))["rows_updated"] == 2
+    assert [await _outcome(conn, k) for k in keys] == [None, None]
+
+
+@pytest.mark.asyncio
+async def test_riding_in_the_other_piece_of_a_sentence_refuses_the_keep(conn):
+    head, tail = "We visit the old camp at Mt.", "Kala and take an elephant ride to the river."
+    _tour, version, review = await _review(conn, summary=f"{head} {tail}")
+    keys = [await _doubt(conn, version, s) for s in (head, tail)]
+    _view, cards, _kept = await _findings(conn, review)
+    assert [f["check"]["blocked"] for f in cards] == ["policy"]
+    for key in keys:
+        refused = await _refused(conn, review, key, kept=True)
+        assert (refused.status_code, refused.detail["code"]) == (409, "policy_sentence")
+        assert await _outcome(conn, key) is None

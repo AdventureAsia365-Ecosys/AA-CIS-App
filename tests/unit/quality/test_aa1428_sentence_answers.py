@@ -126,10 +126,35 @@ def test_the_sentence_before_is_read_per_field_and_day():
     assert before[("The falls of the Larkspur valley", None)] == ""
 
 
+CAMP, RIDE = "We visit the old camp at Mt.", "Kala and take an elephant ride to the river."
+
+
 @pytest.mark.parametrize("text,sentence,rides", [
     ("Meet the herd. Take an elephant ride at dusk.", "Take an elephant ride at dusk.", True),
     ("There is no elephant riding here.", "There is no elephant riding here.", False),
     ("Take an elephant ride at dusk. Dinner follows.", "Dinner follows.", False),
+    (f"{CAMP} {RIDE} Dinner follows.", CAMP, True),                # the riding is in the other piece of the sentence
+    (f"{CAMP} {RIDE} Dinner follows.", RIDE, True),
+    (f"{CAMP} {RIDE} Dinner follows.", "Dinner follows.", False),
 ])
 def test_a_riding_sentence_is_known_where_it_stands(text, sentence, rides):
-    assert sa.names_riding(text, sentence, "Invented Land") is rides
+    assert sa.names_riding({"summary": text}, {"field": "summary", "sentence": sentence}, "Invented Land") is rides
+
+
+def test_riding_is_read_in_the_day_of_the_piece():
+    text = f"Day 1 — Camp\n{CAMP} Kala on foot.\n\nDay 2 — River\n{CAMP} {RIDE}"
+    on = [sa.names_riding({"itineraries": text}, {"field": "itineraries", "day": d, "sentence": CAMP}, None)
+          for d in (1, 2)]
+    assert on == [False, True]
+
+
+@pytest.mark.asyncio
+async def test_a_kept_piece_is_asked_again_when_the_rest_of_its_sentence_changed():
+    piece = "The old chapel of St."
+    fields = {**FIELDS, "aa_summary": f"{piece} Orla was painted blue by the sailors."}
+    key = _key(piece, fields=fields)
+    kept = _kept([sa._hash("")], whole=[sa._hash(fields["aa_summary"])])
+    assert (await _doubtful({key: ("grey", 0.2, kept)}, fields=fields))[0]["asked_again"] is False
+    moved = {**fields, "aa_summary": f"{piece} Orla was built of gold."}
+    assert _key(piece, fields=moved) == key
+    assert (await _doubtful({key: ("grey", 0.2, kept)}, fields=moved))[0]["asked_again"] is True

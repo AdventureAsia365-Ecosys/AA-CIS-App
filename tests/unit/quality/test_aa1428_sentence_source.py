@@ -6,13 +6,16 @@ sentences it reads (sentence_text.py).
 3. the right field and day, a repeated source day, accented text, a weak match shown as the whole day, no match;
 4. a fact that stands only in a day that was not compared is named as such;
 5. the panel is the whole source, and a passage points into it;
-6. one card per sentence, a kept one apart, a riding sentence without an answer.
+6. one card per sentence, also when the checker read it in two pieces ("St."), a kept one apart, a riding sentence
+   without an answer.
 Invented tour text only."""
 from __future__ import annotations
 
 import pytest
 
 from services.content_generation import grounding as gr
+from services.quality import review_days as rd
+from services.quality import sentence_answers as sa
 from services.quality import sentence_source as ss
 from services.quality import sentence_text as st
 
@@ -147,6 +150,66 @@ def test_the_cards_split_open_and_kept_and_block_what_cannot_be_answered():
         [(0, None), (30, "not_logged"), (90, None), (100, "policy")]
     assert [f["start"] for f in done] == [60]
     assert ss.cards([], SOURCE, []) == ([], [])
+
+
+HEAD, TAIL = "The church of St.", "Orla was built in 1893 by French sailors."
+CHURCH = f"{HEAD} {TAIL}"
+RIDE_HEAD, RIDE_TAIL = "We visit the old camp at Mt.", "Kala and take an elephant ride to the river."
+
+
+def _page(text, **pieces):
+    """The findings of a summary; ``pieces``: the state of a checked piece by its first word (each is doubtful)."""
+    content = {"aa_summary": text}
+    units = gr.review_units(SOURCE, sa.grounded(content))
+    rows = [{**u, "code": "CLAIM_UNCERTAIN", "codes": ["CLAIM_UNCERTAIN"], "message": "not sure", "logged": True,
+             "answer": None, "asked_again": False, **pieces.get(u["sentence"].split()[0], {})} for u in units]
+    view = rd.findings(content, source=SOURCE, confirmable=frozenset({"elephant_riding"}), unsupported=rows)
+    return [f for f in view["findings"] if f.get("check")], view["kept"], [u["subject_key"] for u in units]
+
+
+def test_a_sentence_the_checker_read_in_two_pieces_is_one_card():
+    text = f"A gentle walk starts here. {CHURCH} Tea follows at the pier."
+    calm = {"codes": [], "answer": {"kind": "kept"}}                       # the neighbours are no part of it
+    cards, kept, keys = _page(text, A=calm, Tea=calm, Orla={
+        "code": "UNSUPPORTED_NUMBER", "message": "no source", "codes": ["UNSUPPORTED_NUMBER", "CLAIM_UNCERTAIN"]})
+    assert [f["check"]["sentence"] for f in cards] == [CHURCH] and len(kept) == 2
+    one = cards[0]
+    assert text[one["start"]:one["end"]] == CHURCH and one["check"]["subject_keys"] == keys[1:3]
+    assert (one["code"], one["message"], one["check"]["subject_key"]) == ("UNSUPPORTED_NUMBER", "no source", keys[1])
+    assert one["check"]["codes"] == ["UNSUPPORTED_NUMBER", "CLAIM_UNCERTAIN"] and one["check"]["blocked"] is None
+    assert "1893" in one["check"]["missing"]
+
+
+def test_one_open_piece_keeps_the_sentence_open():
+    kept = {"kind": "kept", "basis": None, "by": None, "by_name": "Lan Vo", "at": None}
+    marked = {**kept, "kind": "unsupported"}
+    cards, done, _keys = _page(CHURCH, The={"answer": kept})
+    assert done == [] and [f["check"]["answer"] for f in cards] == [None]
+    cards, done, _keys = _page(CHURCH, The={"answer": kept}, Orla={"answer": marked})
+    assert done == [] and cards[0]["check"]["answer"] == marked
+    cards, done, _keys = _page(CHURCH, The={"answer": kept}, Orla={"answer": kept})
+    assert cards == [] and done[0]["check"]["answer"] == kept and len(done[0]["check"]["subject_keys"]) == 2
+    cards, done, _keys = _page(CHURCH, The={"answer": kept, "asked_again": True}, Orla={"answer": kept})
+    assert done == [] and cards[0]["check"]["asked_again"] and cards[0]["check"]["answer"] == kept
+    cards, _done, _keys = _page(CHURCH, Orla={"logged": False})
+    assert [f["check"]["blocked"] for f in cards] == ["not_logged"]           # half a sentence is not kept
+
+
+def test_riding_in_one_piece_blocks_the_whole_sentence():
+    cards, kept, keys = _page(f"{RIDE_HEAD} {RIDE_TAIL}")
+    assert kept == [] and [(f["check"]["blocked"], f["check"]["subject_keys"]) for f in cards] == [("policy", keys)]
+    answer = {"kind": "kept", "basis": None, "by": None, "by_name": None, "at": None}
+    cards, kept, _keys = _page(f"{RIDE_HEAD} {RIDE_TAIL}", We={"answer": answer}, Kala={"answer": answer})
+    assert kept == [] and [f["check"]["blocked"] for f in cards] == ["policy"]
+
+
+def test_a_stored_violation_without_a_key_on_the_same_words_does_not_take_the_button_away():
+    entry = _entry(sentence="Walk on.")
+    same = {**entry, "subject_key": None, "logged": False, "codes": ["UNSUPPORTED_NUMBER"], "code": "UNSUPPORTED_NUMBER"}
+    cards, _kept = ss.cards([(_finding(), same), (_finding(), entry)], SOURCE, [])
+    assert [(f["check"]["blocked"], f["check"]["subject_key"], f["code"]) for f in cards] == [(None, "k", "UNSUPPORTED_NUMBER")]
+    cards, _kept = ss.cards([(_finding(), {**same, "sentence": "Other words."}), (_finding(), entry)], SOURCE, [])
+    assert [f["check"]["blocked"] for f in cards] == ["not_logged"]
 
 
 # ── sentences ─────────────────────────────────────────────────────────────────────────────────────────────────

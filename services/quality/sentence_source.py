@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
 from services.content_generation import grounding
-from services.quality import repair_contract, sentence_text
+from services.quality import repair_contract, sentence_answers, sentence_text
 
 STRONG_WORDS = 2      # technical-constant: shared words of one passage below which it is only a guess (display only)
 STRONG_SHARE = 1 / 3  # technical-constant: share of the sentence's word weight a close passage holds (display only)
@@ -223,30 +223,69 @@ def _touches(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
             and one["start"] < other["end"] and other["start"] < one["end"])
 
 
+def _joined(one: dict, other: dict) -> dict:
+    """The finding over the words of both (two pieces of one sentence have the same words)."""
+    first, last = sorted((one, other), key=lambda f: (f["start"], -f["end"]))
+    more = last["check"]["sentence"][max(0, first["end"] - last["start"]):] if last["end"] > first["end"] else ""
+    return {**first, "end": max(first["end"], last["end"]),
+            "check": {**first["check"], "sentence": first["check"]["sentence"] + more}}
+
+
+def _by_sentence(located: list[tuple[dict, Mapping[str, Any]]]) -> list[tuple[dict, list[Mapping[str, Any]]]]:
+    """(the finding over the whole sentence, its checked pieces), one per sentence a person reads. The checker stops at
+    "St. Mary", so one sentence can have two pieces with a key and a verdict each."""
+    out: list[tuple[dict, list[Mapping[str, Any]]]] = []
+    for finding, entry in located:
+        at = next((i for i, (f, _pieces) in enumerate(out) if _touches(f, finding)), None)
+        if at is None:
+            out.append((finding, [entry]))
+        else:
+            out[at] = (_joined(out[at][0], finding), [*out[at][1], entry])
+    return out
+
+
+def _state(pieces: list[Mapping[str, Any]]) -> dict:
+    """{answer, asked_again, kept} of a sentence: kept only when EVERY piece is, so one open piece keeps it open."""
+    answers = [p.get("answer") for p in pieces]
+    marked = next((a for a in answers if a and a["kind"] != sentence_answers.KEPT), None)
+    again = None if marked else next((p["answer"] for p in pieces if p.get("asked_again")), None)
+    kept = all(a and a["kind"] == sentence_answers.KEPT for a in answers)
+    return {"answer": marked or again or (answers[0] if kept else None), "asked_again": again is not None,
+            "kept": kept and again is None}
+
+
+def _card(finding: dict, pieces: list[Mapping[str, Any]], index: SourceIndex, policy: bool) -> tuple[dict, bool]:
+    """(the finding with its ``check``, is it a kept one) of one whole sentence."""
+    keyed = [p for p in pieces if p.get("subject_key")]
+    # a stored violation without a key on the words of a keyed piece is that piece; any other one has nothing to stamp
+    loose = [p for p in pieces if not p.get("subject_key") and not any(p["sentence"] in k["sentence"] for k in keyed)]
+    keys = list(dict.fromkeys(p["subject_key"] for p in keyed))
+    codes = sentence_answers.ordered(c for p in pieces for c in p.get("codes", [finding["code"]]))
+    first = next((p for p in pieces if codes and p.get("code") == codes[0]), {})
+    state = _state(keyed + loose)
+    storable = bool(keyed) and not loose and all(p.get("logged") for p in keyed)
+    check = {**finding["check"], "subject_key": keys[0] if keys else None, "subject_keys": keys,
+             "blocked": "policy" if policy else None if storable else "not_logged", "codes": codes,
+             "answer": state["answer"], "asked_again": state["asked_again"],
+             **index.explain({**(keyed or pieces)[0], "sentence": finding["check"]["sentence"]})}
+    return ({**finding, "code": codes[0] if codes else finding["code"],
+             "message": first.get("message", finding["message"]), "check": check}, state["kept"] and not policy)
+
+
 def cards(located: list[tuple[dict, Mapping[str, Any]]], source: Mapping[str, Any],
           riding: list[dict]) -> tuple[list[dict], list[dict]]:
     """(the open source-check findings, the kept ones): each located finding with its ``check``, one per sentence.
 
     ``located``: (finding, its entry of ``sentence_answers.doubtful``). ``riding``: the elephant-riding findings; a
-    sentence they touch is answered there (``blocked`` = ``policy``). A kept sentence is never dropped: it goes to the
-    second list, unless it has to be asked again."""
+    sentence they touch anywhere is answered there (``blocked`` = ``policy``). A kept sentence is never dropped: it goes
+    to the second list, unless it has to be asked again. ``check.subject_keys``: every key an answer has to stamp."""
     if not located:
         return [], []
     index = SourceIndex(source)
-    open_, kept, seen = [], [], set()
-    for finding, entry in located:
-        place = tuple(finding[k] for k in ("field", "day_index", "item", "start"))
-        if place in seen:
-            continue
-        seen.add(place)
-        answer = entry.get("answer")
-        blocked = ("policy" if any(_touches(finding, r) for r in riding)
-                   else None if entry.get("subject_key") and entry.get("logged") else "not_logged")
-        check = {**finding["check"], "subject_key": entry.get("subject_key"), "blocked": blocked,
-                 "codes": list(entry.get("codes", [finding["code"]])), "answer": answer,
-                 "asked_again": bool(entry.get("asked_again")), **index.explain(entry)}
-        done = bool(answer and answer["kind"] == "kept" and not check["asked_again"])
-        (kept if done else open_).append({**finding, "check": check})
+    open_, kept = [], []
+    for finding, pieces in _by_sentence(located):
+        card, done = _card(finding, pieces, index, any(_touches(finding, r) for r in riding))
+        (kept if done else open_).append(card)
     return open_, kept
 
 

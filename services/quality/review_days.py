@@ -436,7 +436,7 @@ def _field_findings(content: Mapping[str, Any]) -> list[dict]:
 
 def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional[dict]:
     """The place of a stored source-check sentence in the current text, or None when it is no longer there (the
-    reviewer already rewrote it)."""
+    reviewer already rewrote it). The place is the WHOLE sentence: the checked piece can stop at "St."."""
     sentence = (u.get("sentence") or "").strip()
     if not sentence:
         return None
@@ -445,7 +445,7 @@ def _locate_sentence(content, days: list[Day], u: Mapping[str, Any]) -> Optional
 
     def _found(text: str, at: int, **place) -> dict:
         start, end = sentence_text.whole(text, at, at + len(sentence))
-        return {**_finding(code, WARNING, msg, field=col, start=at, end=at + len(sentence), **place),
+        return {**_finding(code, WARNING, msg, field=col, start=start, end=end, **place),
                 "check": {"sentence": text[start:end]}}
 
     code, msg = u.get("code") or "UNSUPPORTED_CLAIM", u.get("message") or "The source does not support this sentence"

@@ -32,6 +32,11 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
   (`before`).
 - **Elephant riding**: a sentence with riding has no answer here (409 `policy_sentence`), only a link to its own finding. A
   Keep is never read by the publish gate.
+- **One sentence is one card, also at "St. Mary".** The checker stops there, so a sentence can be two pieces with a key
+  and a verdict each. The card is the whole sentence (`sentence_text.whole`): its place, its passage, its riding test and
+  its keys (`check.subject_keys`). The page sends all of them (`also`) and they are stored together or not at all. It is
+  kept only when every doubtful piece is; a piece without a check row takes the button away. The text of the whole
+  sentence is hashed with the answer (`whole`), so a kept piece is asked again when the rest of its sentence changed.
 - **Another person's answer** is replaced only after a question that names them (409 `other_answer`), in both directions.
 - **No reload after an answer.** Only that sentence changes in the loaded review, so typing that is not saved survives,
   also when someone else saved in between.
@@ -42,7 +47,7 @@ a sentence with AI is not built (a later PR, after both are used on real tours).
 
 - New `services/quality/sentence_text.py`, `sentence_source.py`, `sentence_answers.py`; `review_days.findings` returns
   `check` on a source-check finding and `kept`; `GET .../findings` returns `source_fields`.
-- `POST .../claims/label` takes `kept`, `basis`, `replace`; its errors carry a code. Audit actions `review.sentence_kept`,
+- `POST .../claims/label` takes `kept`, `basis`, `replace`, `also`; its errors carry a code. Audit actions `review.sentence_kept`,
   `review.sentence_keep_undone`, `review.sentence_marked_unsupported`, `review.sentence_unsupported_undone`.
 - `decide.record_outcome` takes `truth=None` and `extra`; an approve keeps both answers. `grounding.record_rejected_outcome`
   and `clear_rejected_outcome` are gone (their one caller is `sentence_answers.answer`).
